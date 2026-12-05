@@ -1,0 +1,5121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>孤城血戰：城下單挑</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <!-- Load classic Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --gold: #e0b36a;
+      --gold-bright: #ffd98e;
+      --crimson: #b82520;
+      --crimson-bright: #ff473e;
+      --obsidian: rgba(14, 11, 10, 0.86);
+      --border-gold: rgba(224, 179, 106, 0.42);
+      --text-main: #f4ece1;
+      --text-muted: #b7a896;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #160c0a;
+      color: var(--text-main);
+      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    /* Damage red vignette */
+    #damage-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 48%, rgba(185, 18, 12, 0.68) 100%);
+      opacity: 0;
+      transition: opacity 0.14s ease-out;
+      z-index: 15;
+    }
+
+    /* HUD Layer */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: none;
+    }
+
+    /* Boss HP Bar - Top Center */
+    #boss-hud {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(680px, 86vw);
+      text-align: center;
+    }
+
+    .boss-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+    }
+
+    .boss-name {
+      font-family: 'Noto Serif TC', serif;
+      font-size: clamp(16px, 2.2vw, 22px);
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      color: var(--gold-bright);
+    }
+
+    .phase-badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(184, 37, 32, 0.25);
+      border: 1px solid rgba(255, 92, 68, 0.55);
+      color: #ffb8a8;
+      letter-spacing: 0.08em;
+      transition: all 0.35s ease;
+    }
+
+    .phase-badge.phase2 {
+      background: linear-gradient(90deg, rgba(184, 24, 18, 0.85), rgba(235, 102, 24, 0.85));
+      border-color: #ffd080;
+      color: #fff5dc;
+      box-shadow: 0 0 16px rgba(255, 86, 48, 0.65);
+    }
+
+    .hp-bar-outer {
+      position: relative;
+      height: 18px;
+      background: rgba(15, 10, 9, 0.85);
+      border: 1px solid rgba(224, 179, 106, 0.55);
+      border-radius: 999px;
+      overflow: hidden;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.7), inset 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    .hp-bar-drain {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      background: rgba(255, 240, 220, 0.82);
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hp-bar-fill {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      background: linear-gradient(90deg, #75110e 0%, #c62822 55%, #f05a38 100%);
+      box-shadow: 0 0 12px rgba(240, 90, 56, 0.45);
+      transition: width 0.12s ease-out;
+    }
+
+    .hp-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #fff6ea;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+    }
+
+    /* Top Right Controls */
+    #top-right-controls {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      background: var(--obsidian);
+      border: 1px solid var(--border-gold);
+      color: var(--gold-bright);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+      backdrop-filter: blur(6px);
+    }
+
+    .icon-btn:hover {
+      background: rgba(48, 28, 22, 0.92);
+      border-color: var(--gold-bright);
+      transform: translateY(-1px);
+    }
+
+    /* Player HUD - Bottom Left */
+    #player-hud {
+      position: absolute;
+      bottom: 24px;
+      left: 24px;
+      width: min(340px, 84vw);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .player-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 5px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+    }
+
+    .player-title {
+      font-family: 'Noto Serif TC', serif;
+      font-weight: 900;
+      font-size: 16px;
+      color: var(--gold-bright);
+      letter-spacing: 0.08em;
+    }
+
+    .player-hp-num {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f4e3cf;
+    }
+
+    .player-hp-outer {
+      position: relative;
+      height: 15px;
+      background: rgba(14, 10, 9, 0.85);
+      border: 1px solid rgba(224, 179, 106, 0.5);
+      border-radius: 999px;
+      overflow: hidden;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+    }
+
+    .player-hp-drain {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.78);
+      transition: width 0.5s ease;
+    }
+
+    .player-hp-fill {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      background: linear-gradient(90deg, #1f7a4c 0%, #37b86f 65%, #7de59e 100%);
+      transition: width 0.12s ease-out;
+    }
+
+    /* Horse Stamina Bar */
+    .stamina-row {
+      margin-top: 6px;
+    }
+
+    .stamina-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #e6cfa0;
+      margin-bottom: 3px;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    .stamina-outer {
+      position: relative;
+      height: 10px;
+      background: rgba(14, 10, 9, 0.85);
+      border: 1px solid rgba(224, 179, 106, 0.42);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .stamina-fill {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      background: linear-gradient(90deg, #b87c1e 0%, #eab338 65%, #ffe07d 100%);
+      transition: width 0.06s linear;
+    }
+
+    .stamina-fill.exhausted {
+      background: linear-gradient(90deg, #7a261e 0%, #c44432 100%);
+    }
+
+    /* Weapon Switcher [1] Sword / [2] Bow */
+    .weapon-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .weapon-slot {
+      flex: 1;
+      background: rgba(14, 11, 10, 0.78);
+      border: 1px solid rgba(224, 179, 106, 0.28);
+      border-radius: 10px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      transition: all 0.18s ease;
+    }
+
+    .weapon-slot.active {
+      background: linear-gradient(135deg, rgba(64, 38, 22, 0.92), rgba(26, 16, 12, 0.95));
+      border-color: var(--gold-bright);
+      color: var(--gold-bright);
+      box-shadow: 0 0 14px rgba(224, 179, 106, 0.35);
+    }
+
+    .weapon-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: rgba(224, 179, 106, 0.16);
+      border: 1px solid rgba(224, 179, 106, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 12px;
+      color: var(--gold-bright);
+    }
+
+    /* Minimal Bow Aim Reticle (Visible only while drawing bow) */
+    #bow-reticle {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 24;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .reticle-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 245, 220, 0.9);
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.95), 0 0 8px rgba(255, 217, 142, 0.7);
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    #bow-reticle.full .reticle-dot {
+      background: #ffe07d;
+      transform: scale(1.45);
+      box-shadow: 0 0 12px #ffd060;
+    }
+
+    .bow-charge-bar {
+      width: 52px;
+      height: 4px;
+      background: rgba(0, 0, 0, 0.65);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 224, 150, 0.35);
+    }
+
+    .bow-charge-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #e0a040, #fff0a8);
+    }
+
+    .skills-row {
+      display: flex;
+      gap: 12px;
+    }
+
+    .skill-box {
+      position: relative;
+      flex: 1;
+      height: 58px;
+      background: var(--obsidian);
+      border: 1px solid var(--border-gold);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow: hidden;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .skill-box.ready {
+      border-color: rgba(255, 217, 142, 0.72);
+    }
+
+    .skill-box.cooling {
+      border-color: rgba(160, 140, 120, 0.28);
+      opacity: 0.82;
+    }
+
+    .skill-key {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(145deg, #3a261a, #1d120c);
+      border: 1px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 15px;
+      color: var(--gold-bright);
+      flex-shrink: 0;
+    }
+
+    .skill-info {
+      display: flex;
+      flex-direction: column;
+      z-index: 2;
+    }
+
+    .skill-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .skill-status {
+      font-size: 11px;
+      color: var(--gold);
+      font-weight: 600;
+    }
+
+    .skill-cd-overlay {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 0%;
+      background: rgba(0, 0, 0, 0.65);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Bottom Right Quick Controls Hint */
+    #controls-mini {
+      position: absolute;
+      bottom: 24px;
+      right: 24px;
+      background: rgba(14, 10, 9, 0.65);
+      border: 1px solid rgba(224, 179, 106, 0.25);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.65;
+      backdrop-filter: blur(4px);
+    }
+
+    #controls-mini b {
+      color: var(--gold-bright);
+      font-weight: 700;
+    }
+
+    @media (max-width: 720px) {
+      #controls-mini {
+        display: none;
+      }
+    }
+
+    /* Floating Combat Text & Damage Numbers */
+    #floating-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 25;
+      overflow: hidden;
+    }
+
+    .dmg-num {
+      position: absolute;
+      font-family: 'Noto Serif TC', serif;
+      font-weight: 900;
+      font-size: 24px;
+      color: #ffe7a8;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95), 0 0 10px rgba(255, 168, 60, 0.55);
+      transform: translate(-50%, -50%);
+      animation: floatUp 0.85s ease-out forwards;
+      white-space: nowrap;
+    }
+
+    .dmg-num.qi {
+      font-size: 30px;
+      color: #8cf5ff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95), 0 0 14px rgba(80, 225, 255, 0.8);
+    }
+
+    .dmg-num.player-hit {
+      font-size: 24px;
+      color: #ff5648;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.85); }
+      20% { opacity: 1; transform: translate(-50%, -75%) scale(1.15); }
+      100% { opacity: 0; transform: translate(-50%, -145%) scale(0.95); }
+    }
+
+    /* Center Callout Banner */
+    #callout-banner {
+      position: fixed;
+      top: 23%;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 28;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .callout-item {
+      font-family: 'Noto Serif TC', serif;
+      font-size: clamp(20px, 3vw, 32px);
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      padding: 6px 22px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, rgba(20, 12, 10, 0.82), transparent);
+      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.95);
+      animation: calloutPop 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .callout-item.dodge { color: #8cf8ff; }
+    .callout-item.interrupt { color: #ffd670; }
+    .callout-item.phase { color: #ff6245; font-size: clamp(24px, 3.6vw, 38px); }
+
+    @keyframes calloutPop {
+      0% { opacity: 0; transform: scale(0.75) translateY(10px); }
+      18% { opacity: 1; transform: scale(1.06) translateY(0); }
+      80% { opacity: 1; transform: scale(1) translateY(-4px); }
+      100% { opacity: 0; transform: scale(0.95) translateY(-16px); }
+    }
+
+    /* Fullscreen Overlays (Start, Pause, Victory/Defeat) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(32, 14, 11, 0.72) 0%, rgba(10, 6, 6, 0.92) 100%);
+      backdrop-filter: blur(6px);
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .panel {
+      width: min(580px, 94vw);
+      background: linear-gradient(165deg, rgba(28, 18, 15, 0.95), rgba(14, 10, 9, 0.97));
+      border: 1px solid rgba(224, 179, 106, 0.5);
+      border-radius: 20px;
+      padding: clamp(22px, 4vw, 36px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 224, 160, 0.16);
+      text-align: center;
+    }
+
+    .game-title {
+      font-family: 'Noto Serif TC', serif;
+      font-size: clamp(28px, 4.6vw, 44px);
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      margin: 0 0 10px;
+      background: linear-gradient(180deg, #fff1c9 0%, #e0a958 60%, #b56c2c 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.85));
+    }
+
+    .subtitle {
+      font-size: 14px;
+      line-height: 1.8;
+      color: #d7c7b4;
+      margin: 0 0 22px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 10px;
+      margin-bottom: 24px;
+      text-align: left;
+    }
+
+    .ctrl-card {
+      background: rgba(255, 235, 200, 0.04);
+      border: 1px solid rgba(224, 179, 106, 0.22);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .ctrl-key {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      background: rgba(224, 179, 106, 0.14);
+      border: 1px solid rgba(224, 179, 106, 0.4);
+      border-radius: 6px;
+      padding: 2px 8px;
+      margin-bottom: 4px;
+    }
+
+    .ctrl-desc {
+      font-size: 12px;
+      color: #cfc0ae;
+      line-height: 1.4;
+    }
+
+    .primary-btn {
+      font-family: 'Noto Serif TC', serif;
+      font-size: 19px;
+      font-weight: 900;
+      letter-spacing: 0.18em;
+      color: #fff6e5;
+      background: linear-gradient(180deg, #c93326 0%, #8a1912 100%);
+      border: 1px solid #f0b868;
+      border-radius: 14px;
+      padding: 14px 40px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(168, 28, 20, 0.55), inset 0 1px 0 rgba(255, 230, 180, 0.35);
+      transition: transform 0.15s ease, filter 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.1);
+      box-shadow: 0 12px 30px rgba(210, 42, 28, 0.7);
+    }
+
+    .primary-btn:active {
+      transform: translateY(1px);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 20px 0 26px;
+    }
+
+    .stat-card {
+      background: rgba(255, 235, 200, 0.05);
+      border: 1px solid rgba(224, 179, 106, 0.25);
+      border-radius: 12px;
+      padding: 14px 10px;
+    }
+
+    .stat-val {
+      font-family: 'Noto Serif TC', serif;
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--gold-bright);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .end-title.victory {
+      background: linear-gradient(180deg, #fff5cc 0%, #f0b550 65%, #b86a1d 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .end-title.defeat {
+      background: linear-gradient(180deg, #ffb4a8 0%, #d4382c 65%, #73130d 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Persistent Author Dev Button (Top Left) */
+    #btn-dev-toggle {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      z-index: 46;
+      opacity: 0.78;
+      font-size: 12px;
+      padding: 7px 12px;
+    }
+
+    #btn-dev-toggle:hover {
+      opacity: 1;
+    }
+
+    /* Scrollable Panel for Post-Victory Progression */
+    #end-overlay .panel,
+    #upgrade-overlay .panel {
+      width: min(650px, 94vw);
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+
+    .reward-banner {
+      display: inline-block;
+      margin-bottom: 14px;
+      padding: 6px 18px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(224, 169, 88, 0.22), rgba(255, 217, 142, 0.32), rgba(224, 169, 88, 0.22));
+      border: 1px solid rgba(255, 217, 142, 0.65);
+      color: #ffe8a6;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.06em;
+    }
+
+    .upgrade-section {
+      background: rgba(255, 235, 200, 0.04);
+      border: 1px solid rgba(224, 179, 106, 0.32);
+      border-radius: 16px;
+      padding: 16px;
+      margin: 14px 0 18px;
+      text-align: left;
+    }
+
+    .upgrade-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .upgrade-title {
+      font-family: 'Noto Serif TC', serif;
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--gold-bright);
+      letter-spacing: 0.08em;
+    }
+
+    .points-pill {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1c120b;
+      background: linear-gradient(180deg, #ffe299, #d99b43);
+      padding: 4px 12px;
+      border-radius: 999px;
+      box-shadow: 0 2px 10px rgba(224, 169, 88, 0.35);
+    }
+
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px;
+    }
+
+    .upgrade-card {
+      background: rgba(14, 10, 9, 0.75);
+      border: 1px solid rgba(224, 179, 106, 0.28);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .upgrade-card-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .upgrade-card-val {
+      font-size: 12px;
+      color: #d7c7b4;
+    }
+
+    .upgrade-card-val b {
+      color: var(--gold-bright);
+      font-size: 14px;
+    }
+
+    .upgrade-btn {
+      margin-top: 4px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 217, 142, 0.55);
+      background: linear-gradient(180deg, #52331f, #2e1b10);
+      color: var(--gold-bright);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.15s ease, opacity 0.15s ease;
+    }
+
+    .upgrade-btn:hover:not(:disabled) {
+      filter: brightness(1.18);
+      transform: translateY(-1px);
+    }
+
+    .upgrade-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      border-color: rgba(160, 140, 120, 0.3);
+      color: #a99b8c;
+    }
+
+    .end-notice {
+      display: none;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(184, 37, 32, 0.22);
+      border: 1px solid rgba(255, 118, 88, 0.55);
+      color: #ffd3c4;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .end-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .secondary-btn {
+      font-family: 'Noto Serif TC', serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--gold-bright);
+      background: linear-gradient(180deg, #3c261b 0%, #20130d 100%);
+      border: 1px solid var(--border-gold);
+      border-radius: 14px;
+      padding: 14px 24px;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.2s ease, filter 0.2s ease;
+    }
+
+    .secondary-btn:hover {
+      border-color: var(--gold-bright);
+      filter: brightness(1.15);
+      transform: translateY(-2px);
+    }
+
+    .atk-badge {
+      font-size: 11px;
+      color: #ffd98e;
+      background: rgba(224, 179, 88, 0.16);
+      border: 1px solid rgba(224, 179, 88, 0.4);
+      padding: 1px 8px;
+      border-radius: 999px;
+      margin-left: 6px;
+    }
+
+    /* Author Dev Modal */
+    #dev-overlay {
+      z-index: 60;
+    }
+
+    .dev-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-gold);
+      background: rgba(10, 7, 6, 0.85);
+      color: var(--text-main);
+      font-size: 16px;
+      text-align: center;
+      letter-spacing: 0.15em;
+      outline: none;
+      margin: 12px 0;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .dev-input:focus {
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 12px rgba(224, 179, 106, 0.3);
+    }
+
+    .dev-error {
+      min-height: 20px;
+      font-size: 13px;
+      color: #ff6b5a;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    .dev-success {
+      min-height: 20px;
+      font-size: 13px;
+      color: #7de59e;
+      margin: 8px 0;
+      font-weight: 600;
+    }
+
+    .dev-quick-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin: 12px 0;
+    }
+
+    /* Grassland Pursuit Mini-Radar */
+    #pursuit-radar {
+      position: absolute;
+      top: 66px;
+      left: 20px;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    #radar-canvas {
+      width: 128px;
+      height: 128px;
+      border-radius: 50%;
+      background: rgba(12, 18, 12, 0.78);
+      border: 2px solid rgba(224, 179, 106, 0.58);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.72), inset 0 0 18px rgba(0, 0, 0, 0.65);
+    }
+
+    .radar-legend {
+      font-size: 11px;
+      color: #e6d7c3;
+      background: rgba(14, 11, 10, 0.72);
+      border: 1px solid rgba(224, 179, 106, 0.3);
+      border-radius: 999px;
+      padding: 2px 10px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="damage-vignette"></div>
+  <div id="floating-layer"></div>
+  <div id="callout-banner"></div>
+  <div id="bow-reticle">
+    <div class="reticle-dot"></div>
+    <div class="bow-charge-bar"><div id="bow-charge-fill" class="bow-charge-fill"></div></div>
+  </div>
+
+  <!-- Author Dev Panel Trigger -->
+  <button id="btn-dev-toggle" class="icon-btn" title="作者測試面板">🛠 作者測試</button>
+
+  <!-- In-Game HUD -->
+  <div id="hud">
+    <div id="boss-hud">
+      <div class="boss-header">
+        <span class="boss-name">敵軍先鋒大將・玄甲鐵騎</span>
+        <span id="boss-phase-badge" class="phase-badge">一階段・鐵騎破陣</span>
+      </div>
+      <div class="hp-bar-outer">
+        <div id="boss-hp-drain" class="hp-bar-drain"></div>
+        <div id="boss-hp-fill" class="hp-bar-fill"></div>
+        <div id="boss-hp-text" class="hp-text">1200 / 1200</div>
+      </div>
+    </div>
+
+    <div id="top-right-controls">
+      <button id="btn-open-upgrade" class="icon-btn" title="分配體強點">💪 體強 (<span id="hud-points">0</span>)</button>
+      <button id="btn-mute" class="icon-btn" title="切換音效">🔊 音效：開</button>
+      <button id="btn-pause" class="icon-btn" title="暫停 (ESC)">⏸ 暫停 (ESC)</button>
+    </div>
+
+    <div id="pursuit-radar">
+      <canvas id="radar-canvas" width="128" height="128"></canvas>
+      <div class="radar-legend"><span style="color:#6ee7ff;">●</span> 我軍　<span style="color:#ff5447;">●</span> 敵兵</div>
+    </div>
+
+    <div id="player-hud">
+      <div>
+        <div class="player-label">
+          <span>
+            <span class="player-title">守城大將軍</span>
+            <span id="player-atk-badge" class="atk-badge">基礎攻擊 10</span>
+          </span>
+          <span id="player-hp-num" class="player-hp-num">100 / 100</span>
+        </div>
+        <div class="player-hp-outer">
+          <div id="player-hp-drain" class="player-hp-drain"></div>
+          <div id="player-hp-fill" class="player-hp-fill"></div>
+        </div>
+        <div class="stamina-row">
+          <div class="stamina-label">
+            <span>戰馬耐力 (按住 Shift 奔跑)</span>
+            <span id="stamina-text">100%</span>
+          </div>
+          <div class="stamina-outer">
+            <div id="stamina-fill" class="stamina-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="weapon-row">
+        <div id="weapon-1" class="weapon-slot active">
+          <span class="weapon-num">1</span>
+          <span>戰劍（斬擊 / Q劍氣）</span>
+        </div>
+        <div id="weapon-2" class="weapon-slot">
+          <span class="weapon-num">2</span>
+          <span>強弓（按住R拉弦+左鍵）</span>
+        </div>
+      </div>
+
+      <div class="skills-row">
+        <div id="skill-e" class="skill-box ready">
+          <div id="skill-e-cd" class="skill-cd-overlay"></div>
+          <div class="skill-key">E</div>
+          <div class="skill-info">
+            <span class="skill-name">疾風衝刺</span>
+            <span id="skill-e-status" class="skill-status">就緒（無敵閃避）</span>
+          </div>
+        </div>
+        <div id="skill-q" class="skill-box ready">
+          <div id="skill-q-cd" class="skill-cd-overlay"></div>
+          <div class="skill-key">Q</div>
+          <div class="skill-info">
+            <span class="skill-name">破陣劍氣</span>
+            <span id="skill-q-status" class="skill-status">就緒（可斷蓄力）</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="controls-mini">
+      <div><b>WASD</b> 策馬移動　|　<b>按住 Shift</b> 戰馬奔跑　|　<b>按住右鍵</b> 轉動視角</div>
+      <div><b>1 / 2</b> 切換戰劍／強弓　|　<b>左鍵</b> 斬擊或射箭　|　<b>按住 R</b> 拉弓蓄力(2秒滿傷)</div>
+      <div><b>E</b> 戰馬衝刺閃避　|　<b>Q</b> 揮出劍氣（戰劍模式）</div>
+    </div>
+  </div>
+
+  <!-- Start Screen Overlay -->
+  <div id="start-overlay" class="overlay">
+    <div class="panel">
+      <h1 class="game-title">孤城血戰：城下單挑</h1>
+      <p class="subtitle">
+        敵軍鐵騎兵臨城下，城門緊閉、援軍未至。<br />
+        你身為守城大將，唯有孤身出城斬殺敵將，方能挽救全城。<br />
+        <span style="color:#e6b66e;">※ 本戰無地板紅圈提示，請觀察戰馬騰躍、兵器反光與馬嘶聲判斷出招時機。</span>
+      </p>
+      <div class="controls-grid">
+        <div class="ctrl-card">
+          <div class="ctrl-key">WASD + Shift</div>
+          <div class="ctrl-desc">策馬八向移動，按住 Shift 奔跑（3秒耗盡／5秒恢復）</div>
+        </div>
+        <div class="ctrl-card">
+          <div class="ctrl-key">按住滑鼠右鍵</div>
+          <div class="ctrl-desc">拖曳自由旋轉視角（滾輪調距）</div>
+        </div>
+        <div class="ctrl-card">
+          <div class="ctrl-key">1 / 2 鍵</div>
+          <div class="ctrl-desc">切換【1 戰劍】與【2 強弓】</div>
+        </div>
+        <div class="ctrl-card">
+          <div class="ctrl-key">戰劍：左鍵 / Q</div>
+          <div class="ctrl-desc">左鍵馬上三段連斬，Q 鍵揮出劍氣可斷敵將蓄力</div>
+        </div>
+        <div class="ctrl-card">
+          <div class="ctrl-key">強弓：按住 R + 左鍵</div>
+          <div class="ctrl-desc">按住 R 拉弦 2 秒滿傷，左鍵朝面向平射最高 100 傷害羽箭</div>
+        </div>
+        <div class="ctrl-card">
+          <div class="ctrl-key">E 鍵 / ESC</div>
+          <div class="ctrl-desc">E 鍵戰馬衝刺閃避（無敵幀），ESC 暫停</div>
+        </div>
+      </div>
+      <button id="btn-start" class="primary-btn">出城迎戰</button>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="overlay hidden">
+    <div class="panel">
+      <h2 class="game-title" style="font-size:34px;">戰局暫停</h2>
+      <p id="pause-subtitle" class="subtitle">重整呼吸，觀察敵將戰馬起手動作與兵器閃光。</p>
+      <div style="display:flex; gap:14px; justify-content:center; flex-wrap:wrap;">
+        <button id="btn-resume" class="primary-btn">繼續決戰</button>
+        <button id="btn-switch-mode" class="secondary-btn" style="display:none;">🐎 前往草原篇</button>
+        <button id="btn-restart-pause" class="icon-btn" style="padding:14px 24px; font-size:16px;">重新開始</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Overlay -->
+  <div id="end-overlay" class="overlay hidden">
+    <div class="panel">
+      <h2 id="end-title" class="game-title end-title victory">斬將解圍！</h2>
+      <p id="end-desc" class="subtitle">敵軍先鋒大將落馬陣亡，城外鐵騎軍心潰散，孤城得以保全！</p>
+      <div id="end-reward-banner" class="reward-banner" style="display:none;">🎉 擊敗敵將獎勵：體強點 +5</div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div id="stat-time" class="stat-val">00:00</div>
+          <div class="stat-label">決戰耗時</div>
+        </div>
+        <div class="stat-card">
+          <div id="stat-dmg" class="stat-val">0</div>
+          <div class="stat-label">總計傷害</div>
+        </div>
+        <div class="stat-card">
+          <div id="stat-dodge" class="stat-val">0</div>
+          <div class="stat-label">完美閃避</div>
+        </div>
+      </div>
+
+      <!-- Post-Battle Attribute Upgrade Panel -->
+      <div class="upgrade-section">
+        <div class="upgrade-header">
+          <span class="upgrade-title">體強屬性強化（每點消耗 1 體強點）</span>
+          <span class="points-pill">剩餘體強點：<span data-ui="points">0</span></span>
+        </div>
+        <div class="upgrade-grid">
+          <div class="upgrade-card">
+            <div class="upgrade-card-name">❤️ 血量上限</div>
+            <div class="upgrade-card-val">目前：<b data-ui="max-hp">100</b></div>
+            <button class="upgrade-btn" data-upgrade="hp">血量 +20（1點）</button>
+          </div>
+          <div class="upgrade-card">
+            <div class="upgrade-card-name">⚔️ 基本攻擊力</div>
+            <div class="upgrade-card-val">目前：<b data-ui="base-atk">10</b></div>
+            <button class="upgrade-btn" data-upgrade="atk">攻擊力 +2（1點）</button>
+          </div>
+          <div class="upgrade-card">
+            <div class="upgrade-card-name">⚡ 戰馬能量</div>
+            <div class="upgrade-card-val">目前：<b data-ui="max-stamina">100</b></div>
+            <button class="upgrade-btn" data-upgrade="stamina">能量 +20（1點）</button>
+          </div>
+          <div class="upgrade-card">
+            <div class="upgrade-card-name">🔋 能量回復速度</div>
+            <div class="upgrade-card-val">目前：<b data-ui="stamina-regen">20/秒</b></div>
+            <button class="upgrade-btn" data-upgrade="staminaRegen">回復 +5/秒（1點）</button>
+          </div>
+          <div class="upgrade-card">
+            <div class="upgrade-card-name">💚 血量回復</div>
+            <div class="upgrade-card-val">目前：<b data-ui="hp-regen">0.0/秒</b></div>
+            <button class="upgrade-btn" data-upgrade="hpRegen">回血 +0.3/秒（1點）</button>
+          </div>
+          <div class="upgrade-card">
+            <div class="upgrade-card-name">🏹 弓箭拉弦速度</div>
+            <div class="upgrade-card-val">滿弦：<b data-ui="bow-draw">2.00 秒</b></div>
+            <button class="upgrade-btn" data-upgrade="bowSpeed">拉弦 -0.15秒（1點）</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="end-notice" class="end-notice"></div>
+
+      <div class="end-actions">
+        <button id="btn-charge-soldiers" class="secondary-btn">⚔️ 殺向敵軍小兵</button>
+        <button id="btn-restart" class="primary-btn">🐎 帶著數值重打敵將</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mid-Game Upgrade Overlay -->
+  <div id="upgrade-overlay" class="overlay hidden" style="z-index: 50;">
+    <div class="panel">
+      <h2 class="game-title" style="font-size:32px;">將軍體強面板</h2>
+      <p class="subtitle" style="margin-bottom:10px;">消耗體強點永久強化大將軍數值，強化後立即生效並保留至下一場決戰。</p>
+      <div class="upgrade-section">
+        <div class="upgrade-header">
+          <span class="upgrade-title">體強屬性強化（每點消耗 1 體強點）</span>
+          <span class="points-pill">剩餘體強點：<span data-ui="points">0</span></span>
+        </div>
+        <div class="upgrade-grid">
+          <div class="upgrade-card">
+            <div class="upgrade-card-name">❤️ 血量上限</div>
+            <div class="upgrade-card-val">目前：<b data-ui="max-hp">100</b></div>
+            <button class="upgrade-btn" data-upgrade="hp">血量 +20（1點）</button>
+          </div>
+          <div class="upgrade-card">
+            <div class="upgrade-card-name">⚔️ 基本攻擊力</div>
+            <div class="upgrade-card-val">目前：<b data-ui="base-atk">10</b></div>
+            <button class="upgrade-btn" data-upgrade="atk">攻擊力 +2（1點）</button>
+          </div>
+          <div class="upgrade-card">
+            <div class="upgrade-card-name">⚡ 戰馬能量</div>
+            <div class="upgrade-card-val">目前：<b data-ui="max-stamina">100</b></div>
+            <button class="upgrade-btn" data-upgrade="stamina">能量 +20（1點）</button>
+          </div>
+          <div class="upgrade-card">
+            <div class="upgrade-card-name">🔋 能量回復速度</div>
+            <div class="upgrade-card-val">目前：<b data-ui="stamina-regen">20/秒</b></div>
+            <button class="upgrade-btn" data-upgrade="staminaRegen">回復 +5/秒（1點）</button>
+          </div>
+          <div class="upgrade-card">
+            <div class="upgrade-card-name">💚 血量回復</div>
+            <div class="upgrade-card-val">目前：<b data-ui="hp-regen">0.0/秒</b></div>
+            <button class="upgrade-btn" data-upgrade="hpRegen">回血 +0.3/秒（1點）</button>
+          </div>
+          <div class="upgrade-card">
+            <div class="upgrade-card-name">🏹 弓箭拉弦速度</div>
+            <div class="upgrade-card-val">滿弦：<b data-ui="bow-draw">2.00 秒</b></div>
+            <button class="upgrade-btn" data-upgrade="bowSpeed">拉弦 -0.15秒（1點）</button>
+          </div>
+        </div>
+      </div>
+      <button id="btn-close-upgrade" class="primary-btn">返回戰場</button>
+    </div>
+  </div>
+
+  <!-- Author Dev Panel Overlay (Password: 15208) -->
+  <div id="dev-overlay" class="overlay hidden">
+    <div class="panel" style="width: min(440px, 92vw);">
+      <h2 class="game-title" style="font-size:28px;">🛠 作者測試面板</h2>
+
+      <!-- Step 1: Password Gate -->
+      <div id="dev-auth-view">
+        <p class="subtitle" style="margin-bottom:8px;">請輸入作者密碼以開啟測試功能：</p>
+        <input id="dev-password-input" class="dev-input" type="password" inputmode="numeric" placeholder="請輸入密碼" autocomplete="off" />
+        <div id="dev-auth-error" class="dev-error"></div>
+        <div class="end-actions">
+          <button id="btn-dev-unlock" class="primary-btn" style="padding:11px 28px; font-size:16px;">驗證開啟</button>
+          <button id="btn-dev-cancel" class="secondary-btn" style="padding:11px 22px; font-size:15px;">關閉</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Unlocked Dev Panel (Add Points Only) -->
+      <div id="dev-panel-view" style="display:none;">
+        <p class="subtitle" style="margin-bottom:10px;">目前測試權限：僅可增加體強點數</p>
+        <div style="margin-bottom:12px;">
+          <span class="points-pill">目前體強點：<span data-ui="points">0</span></span>
+        </div>
+        <div class="dev-quick-row">
+          <button class="upgrade-btn" data-dev-add="5">+5 體強點</button>
+          <button class="upgrade-btn" data-dev-add="10">+10 體強點</button>
+          <button class="upgrade-btn" data-dev-add="50">+50 體強點</button>
+        </div>
+        <input id="dev-points-input" class="dev-input" type="number" min="1" max="9999" value="5" placeholder="輸入增加點數" />
+        <div id="dev-status-msg" class="dev-success"></div>
+        <div class="end-actions">
+          <button id="btn-dev-add-custom" class="primary-btn" style="padding:11px 24px; font-size:15px;">增加自訂點數</button>
+          <button id="btn-dev-close" class="secondary-btn" style="padding:11px 22px; font-size:15px;">關閉面板</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    /* =========================================================================
+       1. SYNTHESIZED WEB AUDIO ENGINE (No external audio files)
+       ========================================================================= */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.drumTimer = 0;
+        this.hoofTimer = 0;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playNoiseBurst(duration, freq, q, gainVal, type = 'bandpass') {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.45));
+        }
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = type;
+        filter.frequency.setValueAtTime(freq, now);
+        filter.Q.setValueAtTime(q, now);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(now);
+      }
+
+      playSwordSwing(comboStep = 1) {
+        if (this.muted || !this.ctx) return;
+        const baseFreq = comboStep === 3 ? 320 : 480 + comboStep * 90;
+        this.playNoiseBurst(0.18, baseFreq, 1.8, 0.22, 'bandpass');
+      }
+
+      playSwordHit(heavy = false) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        // Metallic ring
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(heavy ? 680 : 920, now);
+        osc.frequency.exponentialRampToValueAtTime(heavy ? 180 : 280, now + 0.16);
+        gain.gain.setValueAtTime(heavy ? 0.28 : 0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.19);
+        this.playNoiseBurst(0.12, 1600, 1.2, heavy ? 0.26 : 0.18, 'highpass');
+      }
+
+      playDash() {
+        if (this.muted || !this.ctx) return;
+        this.playNoiseBurst(0.24, 650, 0.9, 0.24, 'bandpass');
+      }
+
+      playPerfectDodge() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [587.33, 880].forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + idx * 0.05);
+          g.gain.setValueAtTime(0.16, now + idx * 0.05);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.35 + idx * 0.05);
+          osc.connect(g);
+          g.connect(this.ctx.destination);
+          osc.start(now + idx * 0.05);
+          osc.stop(now + 0.4 + idx * 0.05);
+        });
+      }
+
+      playSwordQi() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(840, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.35);
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1200, now);
+        g.gain.setValueAtTime(0.2, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.connect(filter);
+        filter.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.4);
+        this.playNoiseBurst(0.28, 1400, 1.5, 0.18, 'bandpass');
+      }
+
+      playHorseNeigh() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.linearRampToValueAtTime(760, now + 0.14);
+        osc.frequency.exponentialRampToValueAtTime(280, now + 0.65);
+
+        lfo.frequency.setValueAtTime(22, now);
+        lfoGain.gain.setValueAtTime(42, now);
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(950, now);
+        filter.Q.setValueAtTime(2.5, now);
+
+        g.gain.setValueAtTime(0.01, now);
+        g.gain.linearRampToValueAtTime(0.22, now + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+
+        osc.connect(filter);
+        filter.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        lfo.start(now);
+        osc.stop(now + 0.7);
+        lfo.stop(now + 0.7);
+      }
+
+      playBladeChime() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1480, now);
+        osc.frequency.exponentialRampToValueAtTime(1020, now + 0.25);
+        g.gain.setValueAtTime(0.16, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      }
+
+      playStompBoom() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(135, now);
+        osc.frequency.exponentialRampToValueAtTime(34, now + 0.42);
+        g.gain.setValueAtTime(0.42, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.46);
+        this.playNoiseBurst(0.32, 220, 0.8, 0.28, 'lowpass');
+      }
+
+      playWarHorn() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [110, 164.8].forEach((f) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          const filter = this.ctx.createBiquadFilter();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(f * 0.96, now);
+          osc.frequency.linearRampToValueAtTime(f, now + 0.2);
+          osc.frequency.setValueAtTime(f, now + 0.85);
+          osc.frequency.linearRampToValueAtTime(f * 0.92, now + 1.25);
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(420, now);
+          g.gain.setValueAtTime(0.01, now);
+          g.gain.linearRampToValueAtTime(0.16, now + 0.18);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 1.3);
+          osc.connect(filter);
+          filter.connect(g);
+          g.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 1.32);
+        });
+      }
+
+      playHoofbeat(intensity = 1) {
+        if (this.muted || !this.ctx) return;
+        this.playNoiseBurst(0.06, 260 + Math.random() * 80, 1.4, 0.1 * intensity, 'lowpass');
+      }
+
+      playWarDrum() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(86, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.35);
+        g.gain.setValueAtTime(0.11, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.4);
+      }
+
+      playWeaponSwitch(isBow) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = isBow ? 'triangle' : 'sawtooth';
+        osc.frequency.setValueAtTime(isBow ? 360 : 880, now);
+        osc.frequency.exponentialRampToValueAtTime(isBow ? 220 : 1480, now + 0.14);
+        g.gain.setValueAtTime(0.14, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+      }
+
+      playBowDrawStart() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.linearRampToValueAtTime(240, now + 0.35);
+        g.gain.setValueAtTime(0.07, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.4);
+      }
+
+      playBowFullChime() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1180, now);
+        osc.frequency.exponentialRampToValueAtTime(1560, now + 0.16);
+        g.gain.setValueAtTime(0.14, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
+      }
+
+      playArrowRelease() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(160, now + 0.14);
+        g.gain.setValueAtTime(0.22, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+        this.playNoiseBurst(0.14, 1900, 1.4, 0.18, 'bandpass');
+      }
+
+      updateAmbience(dt, bossSpeed, isPlaying) {
+        if (!isPlaying || this.muted || !this.ctx) return;
+        this.drumTimer -= dt;
+        if (this.drumTimer <= 0) {
+          this.playWarDrum();
+          this.drumTimer = 2.6 + Math.random() * 0.9;
+        }
+        if (bossSpeed > 1.8) {
+          this.hoofTimer -= dt;
+          const interval = Math.max(0.11, 0.44 - bossSpeed * 0.015);
+          if (this.hoofTimer <= 0) {
+            this.playHoofbeat(Math.min(1.5, bossSpeed / 10));
+            this.hoofTimer = interval;
+          }
+        }
+      }
+    }
+
+    const sfx = new SoundEngine();
+
+    /* =========================================================================
+       2. PROCEDURAL CANVAS TEXTURES (Ground & City Stone Wall)
+       ========================================================================= */
+    function createGroundTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      // Base scorched battlefield dirt
+      ctx.fillStyle = '#3d2c22';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Grit, ash & soil variation
+      for (let i = 0; i < 4500; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const r = Math.random() * 3.2 + 0.6;
+        const shade = Math.random();
+        if (shade < 0.35) ctx.fillStyle = 'rgba(28, 18, 14, 0.35)';
+        else if (shade < 0.7) ctx.fillStyle = 'rgba(92, 68, 50, 0.28)';
+        else ctx.fillStyle = 'rgba(130, 96, 68, 0.22)';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Subtle chariot ruts & battle scars
+      ctx.strokeStyle = 'rgba(22, 14, 10, 0.24)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 24; i++) {
+        ctx.beginPath();
+        const sx = Math.random() * 512;
+        const sy = Math.random() * 512;
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + (Math.random() - 0.5) * 90, sy + (Math.random() - 0.5) * 90);
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(9, 9);
+      return tex;
+    }
+
+    function createStoneWallTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      // Mortar base
+      ctx.fillStyle = '#25211e';
+      ctx.fillRect(0, 0, 512, 512);
+
+      const rows = 12;
+      const cols = 6;
+      const brickH = 512 / rows;
+      const brickW = 512 / cols;
+
+      for (let r = 0; r < rows; r++) {
+        const offset = (r % 2) * (brickW * 0.5);
+        for (let c = -1; c <= cols; c++) {
+          const x = c * brickW + offset;
+          const y = r * brickH;
+          const v = 58 + Math.floor(Math.random() * 28);
+          ctx.fillStyle = `rgb(${v + 6}, ${v + 2}, ${v - 2})`;
+          ctx.fillRect(x + 2, y + 2, brickW - 4, brickH - 4);
+
+          // Weathering highlight & soot
+          ctx.fillStyle = 'rgba(255, 240, 220, 0.05)';
+          ctx.fillRect(x + 2, y + 2, brickW - 4, 4);
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+          ctx.fillRect(x + 2, y + brickH - 6, brickW - 4, 4);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(8, 2);
+      return tex;
+    }
+
+    function createGrassTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      // Dark dusk war-torn prairie base matching the siege twilight style
+      ctx.fillStyle = '#25311e';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Layered shadowed grass, dry turf & scorched ash patches
+      for (let i = 0; i < 6000; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const r = Math.random() * 3.4 + 0.8;
+        const shade = Math.random();
+        if (shade < 0.38) ctx.fillStyle = 'rgba(18, 23, 15, 0.45)';
+        else if (shade < 0.72) ctx.fillStyle = 'rgba(54, 66, 33, 0.34)';
+        else if (shade < 0.90) ctx.fillStyle = 'rgba(78, 58, 38, 0.28)';
+        else ctx.fillStyle = 'rgba(98, 72, 46, 0.22)';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Subtle horse hoof tracks & dry grass streaks
+      ctx.strokeStyle = 'rgba(32, 22, 16, 0.28)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 18; i++) {
+        ctx.beginPath();
+        const sx = Math.random() * 512;
+        const sy = Math.random() * 512;
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + (Math.random() - 0.5) * 110, sy + (Math.random() - 0.5) * 110);
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(30, 30);
+      return tex;
+    }
+
+    /* =========================================================================
+       3. THREE.JS SCENE & ENVIRONMENT BUILDER
+       ========================================================================= */
+    const ARENA_RADIUS = 40;
+    const GRASSLAND_RADIUS = 160;
+    const container = document.getElementById('game-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x281412);
+    scene.fog = new THREE.FogExp2(0x281412, 0.0115);
+
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 480);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(0xffb485, 0x2a1814, 0.72);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xff9c66, 1.35);
+    sunLight.position.set(36, 48, 28);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 160;
+    const d = 62;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+    scene.add(sunLight.target);
+
+    // Separate Scene Groups for Chapter 1 (City Gate Duel) & Chapter 2 (Grassland Pursuit)
+    const duelEnvGroup = new THREE.Group();
+    scene.add(duelEnvGroup);
+
+    const grasslandEnvGroup = new THREE.Group();
+    grasslandEnvGroup.visible = false;
+    scene.add(grasslandEnvGroup);
+
+    // Ground (City Gate Battlefield)
+    const groundGeo = new THREE.CircleGeometry(115, 64);
+    const groundMat = new THREE.MeshStandardMaterial({
+      map: createGroundTexture(),
+      roughness: 0.92,
+      metalness: 0.05
+    });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    duelEnvGroup.add(ground);
+
+    // Stone path leading out of the city gate
+    const pathGeo = new THREE.PlaneGeometry(14, 34);
+    const pathMat = new THREE.MeshStandardMaterial({ color: 0x4e4640, roughness: 0.9 });
+    const stonePath = new THREE.Mesh(pathGeo, pathMat);
+    stonePath.rotation.x = -Math.PI / 2;
+    stonePath.position.set(0, 0.03, -28);
+    stonePath.receiveShadow = true;
+    duelEnvGroup.add(stonePath);
+
+    // Flickering brazier lights list
+    const brazierLights = [];
+    const grasslandBraziers = [];
+    const banners = [];
+
+    function buildBattlefield() {
+      const stoneTex = createStoneWallTexture();
+      const wallMat = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.9, metalness: 0.05 });
+      const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x2c1b12, roughness: 0.85 });
+      const ironMat = new THREE.MeshStandardMaterial({ color: 0x25262a, roughness: 0.4, metalness: 0.8 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0x352522, roughness: 0.75 });
+      const crimsonMat = new THREE.MeshStandardMaterial({ color: 0x8f1c18, roughness: 0.8, side: THREE.DoubleSide });
+      const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xc99645, roughness: 0.35, metalness: 0.75 });
+
+      // Massive City Wall (North, z = -45)
+      const wallGroup = new THREE.Group();
+      wallGroup.position.set(0, 0, -45);
+
+      const mainWall = new THREE.Mesh(new THREE.BoxGeometry(150, 16, 10), wallMat);
+      mainWall.position.y = 8;
+      mainWall.receiveShadow = true;
+      mainWall.castShadow = true;
+      wallGroup.add(mainWall);
+
+      // Battlements (垛口)
+      for (let x = -70; x <= 70; x += 5) {
+        if (Math.abs(x) < 12) continue;
+        const merlon = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2, 1.4), wallMat);
+        merlon.position.set(x, 17.1, 4.3);
+        merlon.castShadow = true;
+        wallGroup.add(merlon);
+      }
+
+      // Gatehouse Tower (城樓)
+      const towerBase = new THREE.Mesh(new THREE.BoxGeometry(26, 20, 12), wallMat);
+      towerBase.position.set(0, 10, 0.5);
+      towerBase.castShadow = true;
+      wallGroup.add(towerBase);
+
+      const upperPavilion = new THREE.Mesh(new THREE.BoxGeometry(20, 7, 9), darkWoodMat);
+      upperPavilion.position.set(0, 23.5, 0.5);
+      upperPavilion.castShadow = true;
+      wallGroup.add(upperPavilion);
+
+      // Two-tier Chinese roof
+      const roof1 = new THREE.Mesh(new THREE.ConeGeometry(16, 4.5, 4), roofMat);
+      roof1.rotation.y = Math.PI / 4;
+      roof1.scale.set(1.2, 1, 0.65);
+      roof1.position.set(0, 28.5, 0.5);
+      wallGroup.add(roof1);
+
+      // Giant Closed City Gates (緊閉城門)
+      const gateFrame = new THREE.Mesh(new THREE.BoxGeometry(12.6, 11.4, 2), ironMat);
+      gateFrame.position.set(0, 5.7, 6.2);
+      wallGroup.add(gateFrame);
+
+      const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(5.6, 10.6, 1.2), darkWoodMat);
+      leftDoor.position.set(-2.9, 5.3, 6.9);
+      wallGroup.add(leftDoor);
+      const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(5.6, 10.6, 1.2), darkWoodMat);
+      rightDoor.position.set(2.9, 5.3, 6.9);
+      wallGroup.add(rightDoor);
+
+      // Gate iron studs & knockers
+      for (let gx of [-4.2, -1.6, 1.6, 4.2]) {
+        for (let gy = 2; gy <= 9; gy += 2.3) {
+          const stud = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), goldTrimMat);
+          stud.position.set(gx, gy, 7.55);
+          wallGroup.add(stud);
+        }
+      }
+
+      // Banners on City Wall
+      [-14, 14].forEach((bx) => {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 9, 6), darkWoodMat);
+        pole.position.set(bx, 20.5, 5);
+        wallGroup.add(pole);
+        const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.2, 4, 4), crimsonMat);
+        flag.position.set(bx + 1.3, 21.8, 5);
+        wallGroup.add(flag);
+        banners.push(flag);
+      });
+
+      duelEnvGroup.add(wallGroup);
+
+      // War Braziers (火盆)
+      const brazierCoords = [
+        [-10, -37], [10, -37],
+        [-34, -18], [34, -18],
+        [-34, 20], [34, 20]
+      ];
+      brazierCoords.forEach(([bx, bz], idx) => {
+        const g = new THREE.Group();
+        g.position.set(bx, 0, bz);
+        const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.2, 1.4, 8), ironMat);
+        stand.position.y = 0.7;
+        g.add(stand);
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 0.8, 0.9, 8), ironMat);
+        bowl.position.y = 1.6;
+        g.add(bowl);
+        const fire = new THREE.Mesh(
+          new THREE.ConeGeometry(1.1, 2.2, 6),
+          new THREE.MeshBasicMaterial({ color: 0xff6b22 })
+        );
+        fire.position.y = 2.6;
+        g.add(fire);
+        duelEnvGroup.add(g);
+
+        if (idx < 4) {
+          const pt = new THREE.PointLight(0xff6b24, 2.4, 28);
+          pt.position.set(bx, 3.6, bz);
+          duelEnvGroup.add(pt);
+          brazierLights.push({ light: pt, baseIntensity: 2.4, phase: Math.random() * 10, fireMesh: fire });
+        } else {
+          brazierLights.push({ light: null, baseIntensity: 0, phase: Math.random() * 10, fireMesh: fire });
+        }
+      });
+
+      // Perimeter Chevaux-de-frise (拒馬木樁) & Distant Enemy Siege Banners
+      const stakeMat = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.9 });
+      const count = 34;
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2;
+        const x = Math.cos(angle) * (ARENA_RADIUS + 1.6);
+        const z = Math.sin(angle) * (ARENA_RADIUS + 1.6);
+        if (z < -36 && Math.abs(x) < 16) continue; // Leave city gate entrance clear
+
+        const barrier = new THREE.Group();
+        barrier.position.set(x, 0, z);
+        barrier.lookAt(0, 0, 0);
+
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 5.2, 6), stakeMat);
+        beam.rotation.z = Math.PI / 2;
+        beam.position.y = 1.1;
+        barrier.add(beam);
+
+        for (let s = -1.6; s <= 1.6; s += 1.6) {
+          const spike1 = new THREE.Mesh(new THREE.ConeGeometry(0.14, 3.2, 5), stakeMat);
+          spike1.position.set(s, 1.3, 0);
+          spike1.rotation.x = 0.62;
+          barrier.add(spike1);
+
+          const spike2 = new THREE.Mesh(new THREE.ConeGeometry(0.14, 3.2, 5), stakeMat);
+          spike2.position.set(s, 1.3, 0);
+          spike2.rotation.x = -0.62;
+          barrier.add(spike2);
+        }
+        duelEnvGroup.add(barrier);
+
+        // Distant enemy siege army silhouettes & banners in southern/side perimeter
+        if (z > -15 && i % 2 === 0) {
+          const dist = ARENA_RADIUS + 14 + Math.random() * 10;
+          const ex = Math.cos(angle) * dist;
+          const ez = Math.sin(angle) * dist;
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 8, 5), darkWoodMat);
+          pole.position.set(ex, 4, ez);
+          duelEnvGroup.add(pole);
+          const eFlag = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 3.8), new THREE.MeshBasicMaterial({ color: 0x3b1210, side: THREE.DoubleSide }));
+          eFlag.position.set(ex + 0.9, 6, ez);
+          duelEnvGroup.add(eFlag);
+          banners.push(eFlag);
+        }
+      }
+    }
+
+    function buildGrasslandEnvironment() {
+      // Vast Extended Dusk Prairie Ground
+      const prairieGround = new THREE.Mesh(
+        new THREE.CircleGeometry(380, 64),
+        new THREE.MeshStandardMaterial({
+          map: createGrassTexture(),
+          roughness: 0.95,
+          metalness: 0.03
+        })
+      );
+      prairieGround.rotation.x = -Math.PI / 2;
+      prairieGround.receiveShadow = true;
+      grasslandEnvGroup.add(prairieGround);
+
+      const hillMat = new THREE.MeshStandardMaterial({ color: 0x22291c, roughness: 0.96 });
+      const distantHillMat = new THREE.MeshStandardMaterial({ color: 0x1b1d19, roughness: 0.96 });
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2b1c12, roughness: 0.92 });
+      const foliageMat1 = new THREE.MeshStandardMaterial({ color: 0x1d2c18, roughness: 0.88 });
+      const foliageMat2 = new THREE.MeshStandardMaterial({ color: 0x2a361e, roughness: 0.88 });
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x423833, roughness: 0.92 });
+      const tuftMat = new THREE.MeshStandardMaterial({ color: 0x354422, roughness: 0.92, side: THREE.DoubleSide });
+      const enemyBannerMat = new THREE.MeshBasicMaterial({ color: 0x4c1714, side: THREE.DoubleSide });
+      const ironMat = new THREE.MeshStandardMaterial({ color: 0x25262a, roughness: 0.45, metalness: 0.78 });
+
+      // Distant Rolling Hills Ring far across the horizon
+      for (let i = 0; i < 26; i++) {
+        const angle = (i / 26) * Math.PI * 2;
+        const dist = 215 + (i % 3) * 32;
+        const hill = new THREE.Mesh(
+          new THREE.ConeGeometry(42 + (i % 4) * 12, 22 + (i % 3) * 12, 7),
+          i % 2 === 0 ? hillMat : distantHillMat
+        );
+        hill.scale.set(1.8, 0.75, 1.3);
+        hill.position.set(Math.cos(angle) * dist, 6, Math.sin(angle) * dist);
+        hill.rotation.y = angle;
+        grasslandEnvGroup.add(hill);
+      }
+
+      // Extended Perimeter Trees & Boulders framing the vast Pursuit Plain
+      for (let i = 0; i < 76; i++) {
+        const angle = (i / 76) * Math.PI * 2 + (Math.random() - 0.5) * 0.06;
+        const dist = GRASSLAND_RADIUS + 6 + Math.random() * 44;
+        const tx = Math.cos(angle) * dist;
+        const tz = Math.sin(angle) * dist;
+
+        const tree = new THREE.Group();
+        tree.position.set(tx, 0, tz);
+        const h = 5.2 + Math.random() * 4.8;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.48, h * 0.45, 6), trunkMat);
+        trunk.position.y = h * 0.22;
+        tree.add(trunk);
+
+        const crown1 = new THREE.Mesh(new THREE.ConeGeometry(2.6, h * 0.65, 7), i % 2 === 0 ? foliageMat1 : foliageMat2);
+        crown1.position.y = h * 0.62;
+        tree.add(crown1);
+
+        const crown2 = new THREE.Mesh(new THREE.ConeGeometry(2.0, h * 0.52, 7), foliageMat2);
+        crown2.position.y = h * 0.92;
+        tree.add(crown2);
+
+        grasslandEnvGroup.add(tree);
+
+        if (i % 3 === 0) {
+          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6 + Math.random() * 1.8, 0), rockMat);
+          rock.position.set(tx + (Math.random() - 0.5) * 8, 0.8, tz + (Math.random() - 0.5) * 8);
+          rock.scale.set(1.3, 0.75, 1.1);
+          grasslandEnvGroup.add(rock);
+        }
+      }
+
+      // Scattered Dusk Grass Tufts across the extended plain
+      for (let i = 0; i < 200; i++) {
+        const r = Math.sqrt(Math.random()) * (GRASSLAND_RADIUS - 5);
+        const a = Math.random() * Math.PI * 2;
+        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.9, 4), tuftMat);
+        tuft.position.set(Math.cos(a) * r, 0.36, Math.sin(a) * r);
+        tuft.rotation.y = Math.random() * Math.PI;
+        grasslandEnvGroup.add(tuft);
+      }
+
+      // Abandoned Enemy War Flags scattered across the routed retreat path
+      for (let i = 0; i < 24; i++) {
+        const r = 18 + Math.random() * (GRASSLAND_RADIUS - 24);
+        const a = Math.random() * Math.PI * 2;
+        const flagGroup = new THREE.Group();
+        flagGroup.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+        flagGroup.rotation.z = (Math.random() - 0.5) * 0.42;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.6, 5), trunkMat);
+        pole.position.y = 2.3;
+        flagGroup.add(pole);
+        const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 2.3), enemyBannerMat);
+        cloth.position.set(0.58, 3.3, 0);
+        flagGroup.add(cloth);
+        banners.push(cloth);
+        grasslandEnvGroup.add(flagGroup);
+      }
+
+      // Burning Battlefield Braziers / Signal Fires across the dim prairie
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + 0.25;
+        const dist = i < 4 ? 32 : 85 + (i % 3) * 24;
+        const bx = Math.cos(a) * dist;
+        const bz = Math.sin(a) * dist;
+
+        const g = new THREE.Group();
+        g.position.set(bx, 0, bz);
+        const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.15, 1.3, 7), ironMat);
+        stand.position.y = 0.65;
+        g.add(stand);
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 0.75, 0.85, 7), ironMat);
+        bowl.position.y = 1.5;
+        g.add(bowl);
+        const fire = new THREE.Mesh(
+          new THREE.ConeGeometry(1.05, 2.3, 6),
+          new THREE.MeshBasicMaterial({ color: 0xff6b22 })
+        );
+        fire.position.y = 2.55;
+        g.add(fire);
+        grasslandEnvGroup.add(g);
+
+        if (i < 4) {
+          const pt = new THREE.PointLight(0xff6b24, 2.2, 34);
+          pt.position.set(bx, 3.6, bz);
+          grasslandEnvGroup.add(pt);
+          grasslandBraziers.push({ light: pt, baseIntensity: 2.2, phase: Math.random() * 10, fireMesh: fire });
+        } else {
+          grasslandBraziers.push({ light: null, baseIntensity: 0, phase: Math.random() * 10, fireMesh: fire });
+        }
+      }
+    }
+
+    function setEnvironmentMode(mode) {
+      const isPursuit = mode === 'pursuit';
+      duelEnvGroup.visible = !isPursuit;
+      grasslandEnvGroup.visible = isPursuit;
+      bossModel.root.visible = !isPursuit;
+
+      // Keep the same dim blood-dusk lighting atmosphere in both City Gate Duel & Grassland Pursuit
+      scene.background.setHex(0x281412);
+      scene.fog.color.setHex(0x281412);
+      scene.fog.density = isPursuit ? 0.0068 : 0.0115;
+      hemiLight.color.setHex(0xffb485);
+      hemiLight.groundColor.setHex(0x2a1814);
+      hemiLight.intensity = 0.72;
+      sunLight.color.setHex(0xff9c66);
+      sunLight.intensity = 1.35;
+
+      if (!isPursuit) {
+        sunLight.position.set(36, 48, 28);
+        sunLight.target.position.set(0, 0, 0);
+        sunLight.target.updateMatrixWorld();
+      }
+    }
+
+    function setEnvironmentMode(mode) {
+      const isPursuit = mode === 'pursuit';
+      duelEnvGroup.visible = !isPursuit;
+      grasslandEnvGroup.visible = isPursuit;
+      bossModel.root.visible = !isPursuit;
+
+      if (isPursuit) {
+        scene.background.setHex(0x6d8ea3);
+        scene.fog.color.setHex(0x889f9b);
+        scene.fog.density = 0.0058;
+        hemiLight.color.setHex(0xfff1d2);
+        hemiLight.groundColor.setHex(0x364d28);
+        hemiLight.intensity = 0.92;
+        sunLight.color.setHex(0xffe0a8);
+        sunLight.intensity = 1.48;
+      } else {
+        scene.background.setHex(0x281412);
+        scene.fog.color.setHex(0x281412);
+        scene.fog.density = 0.0115;
+        hemiLight.color.setHex(0xffb485);
+        hemiLight.groundColor.setHex(0x2a1814);
+        hemiLight.intensity = 0.72;
+        sunLight.color.setHex(0xff9c66);
+        sunLight.intensity = 1.35;
+      }
+    }
+
+    buildBattlefield();
+    buildGrasslandEnvironment();
+
+    /* =========================================================================
+       4. PARTICLE EFFECTS SYSTEM (Sparks, Dust, Embers)
+       ========================================================================= */
+    const particles = [];
+    const particleGeo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+
+    function spawnParticles(pos, count, colorHex, speed = 6, life = 0.5, isDust = false) {
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: isDust ? 0.55 : 0.92
+        });
+        const mesh = new THREE.Mesh(particleGeo, mat);
+        const s = isDust ? (1.1 + Math.random() * 1.4) : (0.55 + Math.random() * 0.9);
+        mesh.scale.setScalar(s);
+        mesh.position.set(
+          pos.x + (Math.random() - 0.5) * (isDust ? 1.4 : 0.7),
+          Math.max(0.15, pos.y + (isDust ? 0.2 : 0.4) + Math.random() * 0.6),
+          pos.z + (Math.random() - 0.5) * (isDust ? 1.4 : 0.7)
+        );
+        const angle = Math.random() * Math.PI * 2;
+        const spd = speed * (0.4 + Math.random() * 0.8);
+        const vel = new THREE.Vector3(
+          Math.cos(angle) * spd,
+          isDust ? (1.2 + Math.random() * 2.2) : (2.2 + Math.random() * 4.5),
+          Math.sin(angle) * spd
+        );
+        scene.add(mesh);
+        particles.push({ mesh, mat, vel, life, maxLife: life, isDust });
+      }
+    }
+
+    function updateParticles(dt) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          p.mat.dispose();
+          particles.splice(i, 1);
+          continue;
+        }
+        p.mesh.position.addScaledVector(p.vel, dt);
+        if (p.isDust) {
+          p.vel.multiplyScalar(0.95);
+          p.mesh.scale.multiplyScalar(1 + dt * 1.4);
+        } else {
+          p.vel.y -= 14 * dt;
+          p.mesh.rotation.x += dt * 7;
+          p.mesh.rotation.y += dt * 5;
+        }
+        p.mat.opacity = (p.life / p.maxLife) * (p.isDust ? 0.52 : 0.92);
+      }
+    }
+
+    /* =========================================================================
+       5. PLAYER MODEL (守城大將軍 — 銀甲白馬＋戰劍／強弓)
+       ========================================================================= */
+    function createPlayerModel() {
+      const root = new THREE.Group();
+
+      const horseCoatMat = new THREE.MeshStandardMaterial({ color: 0xe6e0d5, roughness: 0.65 });
+      const silverArmorMat = new THREE.MeshStandardMaterial({ color: 0xc8d2de, roughness: 0.3, metalness: 0.82 });
+      const armorMat = new THREE.MeshStandardMaterial({ color: 0x3a4350, roughness: 0.35, metalness: 0.78 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xe4b457, roughness: 0.28, metalness: 0.88 });
+      const capeMat = new THREE.MeshStandardMaterial({ color: 0xb8221c, roughness: 0.78, side: THREE.DoubleSide });
+      const bowWoodMat = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.65 });
+      const stringMat = new THREE.MeshBasicMaterial({ color: 0xf4ecd8 });
+      const bladeMat = new THREE.MeshStandardMaterial({ color: 0xe8f0f8, roughness: 0.16, metalness: 0.95 });
+
+      // Silver-Armored White Warhorse Pivot
+      const horsePivot = new THREE.Group();
+      horsePivot.position.y = 1.65;
+      root.add(horsePivot);
+
+      const horseBody = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.18, 2.75), horseCoatMat);
+      horseBody.castShadow = true;
+      horsePivot.add(horseBody);
+
+      const horseArmor = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.82, 1.98), silverArmorMat);
+      horseArmor.position.set(0, 0.12, 0.14);
+      horseArmor.castShadow = true;
+      horsePivot.add(horseArmor);
+
+      const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.28, 1.02), capeMat);
+      saddle.position.set(0, 0.66, -0.08);
+      horsePivot.add(saddle);
+
+      // Horse Neck & Head
+      const neckGroup = new THREE.Group();
+      neckGroup.position.set(0, 0.34, 1.24);
+      const neck = new THREE.Mesh(new THREE.BoxGeometry(0.64, 1.32, 0.7), horseCoatMat);
+      neck.position.set(0, 0.56, 0.22);
+      neck.rotation.x = 0.42;
+      neck.castShadow = true;
+      neckGroup.add(neck);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.58, 1.12), silverArmorMat);
+      head.position.set(0, 1.18, 0.62);
+      head.rotation.x = 0.28;
+      head.castShadow = true;
+      neckGroup.add(head);
+
+      const mane = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.1, 0.24), goldMat);
+      mane.position.set(0, 0.72, -0.08);
+      mane.rotation.x = 0.42;
+      neckGroup.add(mane);
+      horsePivot.add(neckGroup);
+
+      // Horse Tail
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 0.28, -1.38);
+      const tailMesh = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.15, 6), horseCoatMat);
+      tailMesh.position.set(0, -0.55, -0.15);
+      tailMesh.rotation.x = -0.35;
+      tailPivot.add(tailMesh);
+      horsePivot.add(tailPivot);
+
+      // 4 Articulated Horse Legs
+      function makePlayerHorseLeg(x, z) {
+        const hip = new THREE.Group();
+        hip.position.set(x, -0.38, z);
+        const upper = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.78, 0.32), horseCoatMat);
+        upper.position.y = -0.36;
+        upper.castShadow = true;
+        hip.add(upper);
+
+        const knee = new THREE.Group();
+        knee.position.y = -0.78;
+        const lower = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.82, 0.26), silverArmorMat);
+        lower.position.y = -0.38;
+        lower.castShadow = true;
+        knee.add(lower);
+        hip.add(knee);
+        horsePivot.add(hip);
+        return { hip, knee };
+      }
+
+      const legFL = makePlayerHorseLeg(-0.46, 1.02);
+      const legFR = makePlayerHorseLeg(0.46, 1.02);
+      const legBL = makePlayerHorseLeg(-0.46, -1.02);
+      const legBR = makePlayerHorseLeg(0.46, -1.02);
+
+      // Mounted Defender General (Seated on Saddle)
+      const riderGroup = new THREE.Group();
+      riderGroup.position.set(0, 0.74, -0.08);
+      horsePivot.add(riderGroup);
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.08, 0.56), armorMat);
+      torso.position.y = 0.62;
+      torso.castShadow = true;
+      riderGroup.add(torso);
+
+      const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.54, 0.62), goldMat);
+      chestPlate.position.y = 0.72;
+      riderGroup.add(chestPlate);
+
+      // Pauldrons
+      [-0.58, 0.58].forEach((px) => {
+        const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), silverArmorMat);
+        pauldron.position.set(px, 1.02, 0);
+        pauldron.castShadow = true;
+        riderGroup.add(pauldron);
+      });
+
+      // Helmet & Crimson Plume
+      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 10), silverArmorMat);
+      helmet.position.y = 1.42;
+      helmet.castShadow = true;
+      riderGroup.add(helmet);
+
+      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.62, 6), capeMat);
+      crest.position.set(0, 1.72, -0.18);
+      crest.rotation.x = -0.65;
+      riderGroup.add(crest);
+
+      // Flowing Crimson Cape
+      const capePivot = new THREE.Group();
+      capePivot.position.set(0, 1.08, -0.3);
+      const cape = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.75), capeMat);
+      cape.position.set(0, -0.86, -0.08);
+      cape.rotation.x = 0.2;
+      capePivot.add(cape);
+      riderGroup.add(capePivot);
+
+      // Back Bow (visible when sword is equipped)
+      const backBow = new THREE.Mesh(
+        new THREE.TorusGeometry(0.68, 0.045, 6, 14, Math.PI * 1.15),
+        bowWoodMat
+      );
+      backBow.position.set(0, 0.72, -0.34);
+      backBow.rotation.z = -Math.PI * 0.25;
+      riderGroup.add(backBow);
+
+      // Sheathed Sword at Left Hip (visible when bow is equipped)
+      const sheathSword = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.5, 0.12), armorMat);
+      sheathSword.position.set(-0.56, 0.25, -0.15);
+      sheathSword.rotation.x = 0.55;
+      sheathSword.visible = false;
+      riderGroup.add(sheathSword);
+
+      // Left Arm + War Bow (弓)
+      const armL = new THREE.Group();
+      armL.position.set(-0.62, 0.98, 0);
+      const armLMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.78, 0.24), armorMat);
+      armLMesh.position.y = -0.34;
+      armL.add(armLMesh);
+
+      const bowGroup = new THREE.Group();
+      bowGroup.position.set(0, -0.64, 0.28);
+      bowGroup.visible = false;
+
+      const bowArc = new THREE.Mesh(
+        new THREE.TorusGeometry(0.75, 0.045, 6, 16, Math.PI * 1.1),
+        bowWoodMat
+      );
+      bowArc.rotation.y = Math.PI / 2;
+      bowArc.rotation.z = -Math.PI * 0.55;
+      bowGroup.add(bowArc);
+
+      const bowString = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.44, 5), stringMat);
+      bowString.position.set(0, 0, -0.05);
+      bowGroup.add(bowString);
+
+      // Nocked Arrow + Full-Draw Tip Glow
+      const nockedArrow = new THREE.Group();
+      nockedArrow.visible = false;
+      const nShaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.025, 1.35, 5),
+        new THREE.MeshBasicMaterial({ color: 0xf2dfc0 })
+      );
+      nShaft.rotation.x = Math.PI / 2;
+      nShaft.position.z = 0.42;
+      nockedArrow.add(nShaft);
+
+      const arrowGlowMat = new THREE.MeshBasicMaterial({
+        color: 0xffe484,
+        transparent: true,
+        opacity: 0
+      });
+      const arrowGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), arrowGlowMat);
+      arrowGlow.position.z = 1.1;
+      nockedArrow.add(arrowGlow);
+      bowGroup.add(nockedArrow);
+
+      armL.add(bowGroup);
+      riderGroup.add(armL);
+
+      // Right Arm + General's War Sword (戰劍)
+      const armR = new THREE.Group();
+      armR.position.set(0.62, 0.98, 0);
+      const armRMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.78, 0.24), armorMat);
+      armRMesh.position.y = -0.34;
+      armR.add(armRMesh);
+
+      const swordGroup = new THREE.Group();
+      swordGroup.position.set(0, -0.68, 0.16);
+      swordGroup.rotation.x = Math.PI / 2;
+
+      const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 6), goldMat);
+      swordGroup.add(hilt);
+
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.1), goldMat);
+      guard.position.y = 0.24;
+      swordGroup.add(guard);
+
+      const swordBlade = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.05, 0.04), bladeMat);
+      swordBlade.position.y = 1.28;
+      swordBlade.castShadow = true;
+      swordGroup.add(swordBlade);
+
+      armR.add(swordGroup);
+      riderGroup.add(armR);
+
+      // Melee / Qi Slash Arc Effect
+      const slashGeo = new THREE.RingGeometry(1.7, 4.4, 24, 1, -Math.PI * 0.48, Math.PI * 0.96);
+      const slashMat = new THREE.MeshBasicMaterial({
+        color: 0xffd27a,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide
+      });
+      const slashMesh = new THREE.Mesh(slashGeo, slashMat);
+      slashMesh.rotation.x = -Math.PI / 2;
+      slashMesh.position.set(0, 2.45, 0.55);
+      root.add(slashMesh);
+
+      return {
+        root, horsePivot, neckGroup, tailPivot,
+        legFL, legFR, legBL, legBR,
+        capePivot, armL, armR,
+        swordGroup, backBow, sheathSword,
+        bowGroup, bowString, nockedArrow, arrowGlowMat,
+        slashMesh
+      };
+    }
+
+    /* =========================================================================
+       6. ENEMY BOSS MODEL (敵軍先鋒大將 — 玄甲黑馬＋青龍大刀)
+       ========================================================================= */
+    function createBossModel() {
+      const root = new THREE.Group();
+
+      const horseCoatMat = new THREE.MeshStandardMaterial({ color: 0x1b1719, roughness: 0.7 });
+      const bardingMat = new THREE.MeshStandardMaterial({ color: 0x26262c, roughness: 0.36, metalness: 0.82 });
+      const crimsonGoldMat = new THREE.MeshStandardMaterial({ color: 0x991c18, roughness: 0.55, metalness: 0.35 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xd8a346, roughness: 0.3, metalness: 0.85 });
+      const halberdShaftMat = new THREE.MeshStandardMaterial({ color: 0x3a2214, roughness: 0.8 });
+      const halberdBladeMat = new THREE.MeshStandardMaterial({
+        color: 0xd8e2ec,
+        roughness: 0.2,
+        metalness: 0.94,
+        emissive: 0x000000
+      });
+
+      // Heavy Armored Warhorse Pivot
+      const horsePivot = new THREE.Group();
+      horsePivot.position.y = 1.85;
+      root.add(horsePivot);
+
+      const horseBody = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.38, 3.18), horseCoatMat);
+      horseBody.castShadow = true;
+      horsePivot.add(horseBody);
+
+      const horseBarding = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.95, 2.35), bardingMat);
+      horseBarding.position.set(0, 0.14, 0.16);
+      horseBarding.castShadow = true;
+      horsePivot.add(horseBarding);
+
+      const saddle = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.32, 1.15), crimsonGoldMat);
+      saddle.position.set(0, 0.78, -0.1);
+      horsePivot.add(saddle);
+
+      // Horse Neck & Armored Head
+      const neckGroup = new THREE.Group();
+      neckGroup.position.set(0, 0.42, 1.44);
+      const neck = new THREE.Mesh(new THREE.BoxGeometry(0.74, 1.5, 0.82), horseCoatMat);
+      neck.position.set(0, 0.62, 0.25);
+      neck.rotation.x = 0.42;
+      neck.castShadow = true;
+      neckGroup.add(neck);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.68, 1.28), bardingMat);
+      head.position.set(0, 1.32, 0.7);
+      head.rotation.x = 0.28;
+      head.castShadow = true;
+      neckGroup.add(head);
+
+      const browHorn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.58, 6), goldMat);
+      browHorn.position.set(0, 1.65, 1.05);
+      browHorn.rotation.x = 0.65;
+      neckGroup.add(browHorn);
+      horsePivot.add(neckGroup);
+
+      // Horse Tail
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 0.34, -1.6);
+      const tailMesh = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.32, 6), horseCoatMat);
+      tailMesh.position.set(0, -0.62, -0.16);
+      tailMesh.rotation.x = -0.35;
+      tailPivot.add(tailMesh);
+      horsePivot.add(tailPivot);
+
+      // 4 Articulated Warhorse Legs
+      function makeHorseLeg(x, z) {
+        const hip = new THREE.Group();
+        hip.position.set(x, -0.44, z);
+        const upper = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.86, 0.36), horseCoatMat);
+        upper.position.y = -0.4;
+        upper.castShadow = true;
+        hip.add(upper);
+
+        const knee = new THREE.Group();
+        knee.position.y = -0.86;
+        const lower = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.9, 0.3), bardingMat);
+        lower.position.y = -0.42;
+        lower.castShadow = true;
+        knee.add(lower);
+        hip.add(knee);
+        horsePivot.add(hip);
+        return { hip, knee };
+      }
+
+      const legFL = makeHorseLeg(-0.52, 1.15);
+      const legFR = makeHorseLeg(0.52, 1.15);
+      const legBL = makeHorseLeg(-0.52, -1.15);
+      const legBR = makeHorseLeg(0.52, -1.15);
+
+      // Mounted Heavy-Armored General (Seated in Saddle)
+      const riderGroup = new THREE.Group();
+      riderGroup.position.set(0, 0.9, -0.1);
+      horsePivot.add(riderGroup);
+
+      const rTorso = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.35, 0.72), bardingMat);
+      rTorso.position.y = 0.72;
+      rTorso.castShadow = true;
+      riderGroup.add(rTorso);
+
+      const rChestTrim = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.6, 0.78), goldMat);
+      rChestTrim.position.y = 0.85;
+      riderGroup.add(rChestTrim);
+
+      // Massive Pauldrons
+      [-0.78, 0.78].forEach((px) => {
+        const p = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 6), crimsonGoldMat);
+        p.position.set(px, 1.25, 0);
+        p.castShadow = true;
+        riderGroup.add(p);
+      });
+
+      // Horned War Helmet + Plume
+      const rHead = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 10), bardingMat);
+      rHead.position.y = 1.68;
+      riderGroup.add(rHead);
+
+      [-0.34, 0.34].forEach((hx) => {
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.55, 6), goldMat);
+        horn.position.set(hx, 1.92, 0.08);
+        horn.rotation.z = hx > 0 ? -0.55 : 0.55;
+        riderGroup.add(horn);
+      });
+
+      const plume = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.95, 6), crimsonGoldMat);
+      plume.position.set(0, 2.08, -0.32);
+      plume.rotation.x = -0.9;
+      riderGroup.add(plume);
+
+      // Billowing Dark Crimson Cape
+      const rCapePivot = new THREE.Group();
+      rCapePivot.position.set(0, 1.28, -0.38);
+      const rCape = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 2.1), new THREE.MeshStandardMaterial({
+        color: 0x6b110f,
+        roughness: 0.85,
+        side: THREE.DoubleSide
+      }));
+      rCape.position.set(0, -1.02, -0.1);
+      rCape.rotation.x = 0.22;
+      rCapePivot.add(rCape);
+      riderGroup.add(rCapePivot);
+
+      // Right Arm + Massive Guandao / Crescent Halberd (青龍大刀)
+      const rightArm = new THREE.Group();
+      rightArm.position.set(0.82, 1.18, 0);
+      const armMesh = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.95, 0.34), bardingMat);
+      armMesh.position.y = -0.42;
+      rightArm.add(armMesh);
+
+      const weaponGroup = new THREE.Group();
+      weaponGroup.position.set(0, -0.82, 0.15);
+      weaponGroup.rotation.x = Math.PI / 2;
+
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.4, 8), halberdShaftMat);
+      shaft.position.y = 1.2;
+      shaft.castShadow = true;
+      weaponGroup.add(shaft);
+
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.55, 0.06), halberdBladeMat);
+      blade.position.set(0.12, 3.65, 0);
+      blade.castShadow = true;
+      weaponGroup.add(blade);
+
+      // Blade Glint Flash (visual telegraph without ground circles!)
+      const glintMat = new THREE.MeshBasicMaterial({
+        color: 0xffe082,
+        transparent: true,
+        opacity: 0
+      });
+      const glintMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 0), glintMat);
+      glintMesh.position.set(0.15, 3.85, 0);
+      weaponGroup.add(glintMesh);
+
+      rightArm.add(weaponGroup);
+      riderGroup.add(rightArm);
+
+      // Boss fiery sweep arc mesh (only visible during active sweep)
+      const bossSweepGeo = new THREE.RingGeometry(2.4, 6.2, 28, 1, -Math.PI * 0.55, Math.PI * 1.1);
+      const bossSweepMat = new THREE.MeshBasicMaterial({
+        color: 0xff5a2a,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide
+      });
+      const bossSweepMesh = new THREE.Mesh(bossSweepGeo, bossSweepMat);
+      bossSweepMesh.rotation.x = -Math.PI / 2;
+      bossSweepMesh.position.set(0, 1.8, 0.6);
+      root.add(bossSweepMesh);
+
+      return {
+        root, horsePivot, neckGroup, tailPivot,
+        legFL, legFR, legBL, legBR,
+        riderGroup, rCapePivot, rightArm, weaponGroup,
+        halberdBladeMat, glintMesh, bossSweepMesh
+      };
+    }
+
+    const playerModel = createPlayerModel();
+    scene.add(playerModel.root);
+
+    const bossModel = createBossModel();
+    scene.add(bossModel.root);
+
+    /* =========================================================================
+       6.5 SOLDIER MODELS & GRASSLAND PURSUIT SYSTEM (率領小兵・追殺五十敵軍)
+       ========================================================================= */
+    const soldierSharedMats = {
+      allyArmor: new THREE.MeshStandardMaterial({ color: 0xb6c2d0, roughness: 0.38, metalness: 0.74 }),
+      allyCloth: new THREE.MeshStandardMaterial({ color: 0xb8221c, roughness: 0.78 }),
+      allyGold: new THREE.MeshStandardMaterial({ color: 0xe3b152, roughness: 0.32, metalness: 0.8 }),
+      enemyArmor: new THREE.MeshStandardMaterial({ color: 0x262326, roughness: 0.52, metalness: 0.65 }),
+      enemyCloth: new THREE.MeshStandardMaterial({ color: 0x4f1714, roughness: 0.85 }),
+      enemyAccent: new THREE.MeshStandardMaterial({ color: 0x993322, roughness: 0.5 }),
+      wood: new THREE.MeshStandardMaterial({ color: 0x4a2f1c, roughness: 0.85 }),
+      steel: new THREE.MeshStandardMaterial({ color: 0xdde6f0, roughness: 0.2, metalness: 0.9 })
+    };
+
+    const soldierGeos = {
+      torso: new THREE.BoxGeometry(0.62, 0.84, 0.38),
+      head: new THREE.SphereGeometry(0.22, 8, 8),
+      plume: new THREE.ConeGeometry(0.11, 0.42, 5),
+      leg: new THREE.BoxGeometry(0.2, 0.72, 0.22),
+      arm: new THREE.BoxGeometry(0.18, 0.64, 0.18),
+      spearShaft: new THREE.CylinderGeometry(0.03, 0.03, 2.2, 5),
+      spearTip: new THREE.ConeGeometry(0.08, 0.38, 5),
+      saber: new THREE.BoxGeometry(0.08, 1.25, 0.03),
+      hpBg: new THREE.PlaneGeometry(1.1, 0.14),
+      hpFill: new THREE.PlaneGeometry(1.06, 0.1)
+    };
+
+    function createSoldierModel(isAlly) {
+      const root = new THREE.Group();
+      const armorMat = isAlly ? soldierSharedMats.allyArmor : soldierSharedMats.enemyArmor;
+      const clothMat = isAlly ? soldierSharedMats.allyCloth : soldierSharedMats.enemyCloth;
+      const accentMat = isAlly ? soldierSharedMats.allyGold : soldierSharedMats.enemyAccent;
+
+      const torso = new THREE.Mesh(soldierGeos.torso, armorMat);
+      torso.position.y = 1.15;
+      torso.castShadow = true;
+      root.add(torso);
+
+      const sash = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.26, 0.41), clothMat);
+      sash.position.y = 0.96;
+      root.add(sash);
+
+      const head = new THREE.Mesh(soldierGeos.head, armorMat);
+      head.position.y = 1.78;
+      root.add(head);
+
+      const plume = new THREE.Mesh(soldierGeos.plume, isAlly ? clothMat : accentMat);
+      plume.position.set(0, 2.08, -0.05);
+      plume.rotation.x = -0.35;
+      root.add(plume);
+
+      const legL = new THREE.Mesh(soldierGeos.leg, armorMat);
+      legL.position.set(-0.17, 0.38, 0);
+      root.add(legL);
+
+      const legR = new THREE.Mesh(soldierGeos.leg, armorMat);
+      legR.position.set(0.17, 0.38, 0);
+      root.add(legR);
+
+      const armR = new THREE.Group();
+      armR.position.set(0.42, 1.44, 0);
+      const armMesh = new THREE.Mesh(soldierGeos.arm, armorMat);
+      armMesh.position.y = -0.26;
+      armR.add(armMesh);
+
+      if (isAlly) {
+        const shaft = new THREE.Mesh(soldierGeos.spearShaft, soldierSharedMats.wood);
+        shaft.position.set(0, -0.45, 0.55);
+        shaft.rotation.x = Math.PI / 2;
+        armR.add(shaft);
+        const tip = new THREE.Mesh(soldierGeos.spearTip, soldierSharedMats.steel);
+        tip.position.set(0, -0.45, 1.72);
+        tip.rotation.x = Math.PI / 2;
+        armR.add(tip);
+      } else {
+        const blade = new THREE.Mesh(soldierGeos.saber, soldierSharedMats.steel);
+        blade.position.set(0, -0.45, 0.52);
+        blade.rotation.x = Math.PI / 2;
+        armR.add(blade);
+      }
+      root.add(armR);
+
+      let hpBarGroup = null;
+      let hpFillMesh = null;
+      if (!isAlly) {
+        hpBarGroup = new THREE.Group();
+        hpBarGroup.position.set(0, 2.55, 0);
+        const bg = new THREE.Mesh(
+          soldierGeos.hpBg,
+          new THREE.MeshBasicMaterial({ color: 0x160a0a, side: THREE.DoubleSide })
+        );
+        hpBarGroup.add(bg);
+        hpFillMesh = new THREE.Mesh(
+          soldierGeos.hpFill,
+          new THREE.MeshBasicMaterial({ color: 0xf04838, side: THREE.DoubleSide })
+        );
+        hpFillMesh.position.z = 0.01;
+        hpBarGroup.add(hpFillMesh);
+        hpBarGroup.visible = false;
+        root.add(hpBarGroup);
+      }
+
+      return { root, legL, legR, armR, hpBarGroup, hpFillMesh };
+    }
+
+    const alliedSoldiers = [];
+    const enemySoldiers = [];
+    let nextEnemyId = 1;
+
+    const pursuit = {
+      kills: 0,
+      targetKills: 50,
+      spawned: 0,
+      spawnTimer: 0
+    };
+
+    function clearSoldiers() {
+      for (const a of alliedSoldiers) scene.remove(a.model.root);
+      alliedSoldiers.length = 0;
+      for (const e of enemySoldiers) {
+        if (e.model.hpBarGroup) {
+          e.model.hpBarGroup.children.forEach((c) => c.material.dispose());
+        }
+        scene.remove(e.model.root);
+      }
+      enemySoldiers.length = 0;
+    }
+
+    function spawnAlliedSquad(count = 10) {
+      for (let i = 0; i < count; i++) {
+        const model = createSoldierModel(true);
+        const row = Math.floor(i / 5);
+        const col = (i % 5) - 2;
+        const offsetX = col * 3.2 + (Math.random() - 0.5) * 0.8;
+        const offsetZ = -4.2 - row * 3.0 + (Math.random() - 0.5) * 0.8;
+        const pos = new THREE.Vector3(player.pos.x + offsetX, 0, player.pos.z + offsetZ);
+        clampToArena(pos, 2.0);
+        model.root.position.copy(pos);
+        scene.add(model.root);
+
+        alliedSoldiers.push({
+          model,
+          pos,
+          yaw: 0,
+          hp: 140,
+          maxHp: 140,
+          speed: 10.6 + Math.random() * 1.4,
+          formX: offsetX,
+          formZ: offsetZ,
+          attackCd: Math.random() * 0.4,
+          swingTimer: 0,
+          walkCycle: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function spawnEnemySoldier(nearFront = false) {
+      // Unlimited routed army: no 50-soldier cap; player only needs 50 kills to win
+      pursuit.spawned++;
+      const model = createSoldierModel(false);
+
+      let pos;
+      if (nearFront) {
+        const spreadX = (Math.random() - 0.5) * 92;
+        const spreadZ = -10 + Math.random() * 78;
+        pos = new THREE.Vector3(spreadX, 0, spreadZ);
+      } else {
+        // Continuously spawn waves of fleeing enemies across the extended plain around/ahead of player
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 28 + Math.random() * 38;
+        pos = new THREE.Vector3(
+          player.pos.x + Math.cos(angle) * dist,
+          0,
+          player.pos.z + Math.sin(angle) * dist
+        );
+      }
+      clampToArena(pos, 4.0);
+      model.root.position.copy(pos);
+      scene.add(model.root);
+
+      const maxHp = 75;
+      enemySoldiers.push({
+        id: nextEnemyId++,
+        model,
+        pos,
+        yaw: Math.random() * Math.PI * 2,
+        hp: maxHp,
+        maxHp,
+        speed: 6.8 + Math.random() * 1.9,
+        brave: Math.random() < 0.45, // Some turn to fight when cornered, others flee desperately
+        attackCd: 0.4 + Math.random() * 0.6,
+        swingTimer: 0,
+        hitFlash: 0,
+        fleeBias: (Math.random() - 0.5) * 0.9,
+        walkCycle: Math.random() * Math.PI * 2
+      });
+    }
+
+    function initPursuitBattle() {
+      clearSoldiers();
+      pursuit.kills = 0;
+      pursuit.spawned = 0;
+      pursuit.spawnTimer = 0.35;
+      nextEnemyId = 1;
+
+      spawnAlliedSquad(10);
+      // Populate the battlefield with a large routed army right from the start
+      for (let i = 0; i < 36; i++) {
+        spawnEnemySoldier(true);
+      }
+    }
+
+    function damageEnemySoldier(enemy, amount, isSpecial = false, knockDir = null, fromPlayer = true) {
+      if (game.status !== 'playing' || enemy.hp <= 0) return;
+
+      enemy.hp = Math.max(0, enemy.hp - amount);
+      enemy.hitFlash = 0.16;
+
+      if (enemy.model.hpBarGroup) {
+        enemy.model.hpBarGroup.visible = true;
+        const ratio = Math.max(0.001, enemy.hp / enemy.maxHp);
+        enemy.model.hpFillMesh.scale.x = ratio;
+        enemy.model.hpFillMesh.position.x = -(1 - ratio) * 0.53;
+      }
+
+      if (fromPlayer) {
+        game.totalDamage += amount;
+        spawnFloatingNumber(enemy.pos, `-${Math.round(amount)}`, isSpecial ? 'qi' : 'normal');
+        sfx.playSwordHit(isSpecial || amount >= 45);
+        camState.shake = Math.max(camState.shake, isSpecial ? 0.18 : 0.08);
+      }
+
+      spawnParticles(
+        new THREE.Vector3(enemy.pos.x, 1.5, enemy.pos.z),
+        isSpecial ? 10 : (fromPlayer ? 6 : 3),
+        isSpecial ? 0x8cf5ff : 0xffbe55,
+        7,
+        0.34
+      );
+
+      if (knockDir) {
+        enemy.pos.addScaledVector(knockDir, isSpecial ? 1.8 : 1.0);
+        clampToArena(enemy.pos, 2.5);
+      }
+
+      if (enemy.hp <= 0) {
+        const idx = enemySoldiers.indexOf(enemy);
+        if (idx !== -1) enemySoldiers.splice(idx, 1);
+
+        spawnParticles(new THREE.Vector3(enemy.pos.x, 1.3, enemy.pos.z), 12, 0xd44634, 8, 0.45);
+        if (enemy.model.hpBarGroup) {
+          enemy.model.hpBarGroup.children.forEach((c) => c.material.dispose());
+        }
+        scene.remove(enemy.model.root);
+
+        pursuit.kills++;
+        if (pursuit.kills === 10) showCallout('已斬敵 10 人！全軍突擊！', 'interrupt');
+        else if (pursuit.kills === 25) showCallout('已斬敵 25 人！敵軍潰不成軍！', 'interrupt');
+        else if (pursuit.kills === 40) showCallout('已斬敵 40 人！乘勝追擊！', 'phase');
+
+        if (pursuit.kills >= pursuit.targetKills) {
+          endGame(true);
+        }
+      }
+    }
+
+    function updatePursuit(dt) {
+      // Continuously reinforce the massive retreating enemy army (no 50-enemy cap)
+      const MAX_ACTIVE_ENEMIES = 38;
+      pursuit.spawnTimer -= dt;
+      if (pursuit.spawnTimer <= 0 && enemySoldiers.length < MAX_ACTIVE_ENEMIES) {
+        spawnEnemySoldier(false);
+        pursuit.spawnTimer = 0.22;
+      }
+
+      // 1. Update Allied Soldiers led by Player
+      for (let i = 0; i < alliedSoldiers.length; i++) {
+        const a = alliedSoldiers[i];
+        if (a.attackCd > 0) a.attackCd -= dt;
+        if (a.swingTimer > 0) a.swingTimer = Math.max(0, a.swingTimer - dt);
+
+        // Find nearest enemy within chase range (22 units)
+        let targetEnemy = null;
+        let bestDistSq = 22 * 22;
+        for (let j = 0; j < enemySoldiers.length; j++) {
+          const e = enemySoldiers[j];
+          const dx = e.pos.x - a.pos.x;
+          const dz = e.pos.z - a.pos.z;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            targetEnemy = e;
+          }
+        }
+
+        let moveX = 0;
+        let moveZ = 0;
+        let moving = false;
+
+        if (targetEnemy) {
+          const dist = Math.sqrt(bestDistSq);
+          const dx = targetEnemy.pos.x - a.pos.x;
+          const dz = targetEnemy.pos.z - a.pos.z;
+          if (dist > 1.85) {
+            moveX = dx / dist;
+            moveZ = dz / dist;
+            moving = true;
+          } else if (a.attackCd <= 0) {
+            a.attackCd = 0.95 + Math.random() * 0.3;
+            a.swingTimer = 0.28;
+            const knock = new THREE.Vector3(dx, 0, dz).normalize();
+            damageEnemySoldier(targetEnemy, 12, false, knock, false);
+          }
+          a.yaw = angleLerp(a.yaw, Math.atan2(dx, dz), dt * 9);
+        } else {
+          // Regroup behind/beside Player General in charge formation
+          const sinY = Math.sin(player.yaw);
+          const cosY = Math.cos(player.yaw);
+          const targetX = player.pos.x + a.formX * cosY + a.formZ * sinY;
+          const targetZ = player.pos.z - a.formX * sinY + a.formZ * cosY;
+          const dx = targetX - a.pos.x;
+          const dz = targetZ - a.pos.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 1.6) {
+            moveX = dx / dist;
+            moveZ = dz / dist;
+            moving = true;
+            a.yaw = angleLerp(a.yaw, Math.atan2(dx, dz), dt * 8);
+          }
+        }
+
+        if (moving) {
+          const spd = targetEnemy ? a.speed * 1.08 : a.speed * 1.25;
+          a.pos.x += moveX * spd * dt;
+          a.pos.z += moveZ * spd * dt;
+          a.walkCycle += dt * 13;
+        }
+
+        clampToArena(a.pos, 2.0);
+        a.model.root.position.copy(a.pos);
+        a.model.root.rotation.y = a.yaw;
+        a.model.legL.rotation.x = moving ? Math.sin(a.walkCycle) * 0.65 : 0;
+        a.model.legR.rotation.x = moving ? -Math.sin(a.walkCycle) * 0.65 : 0;
+        if (a.swingTimer > 0) {
+          const p = 1 - a.swingTimer / 0.28;
+          a.model.armR.rotation.x = -0.9 + Math.sin(p * Math.PI) * 1.4;
+        } else {
+          a.model.armR.rotation.x = moving ? -0.35 + Math.cos(a.walkCycle) * 0.2 : -0.25;
+        }
+      }
+
+      // 2. Update Fleeing / Fighting Enemy Soldiers
+      for (let i = enemySoldiers.length - 1; i >= 0; i--) {
+        const e = enemySoldiers[i];
+        if (e.attackCd > 0) e.attackCd -= dt;
+        if (e.swingTimer > 0) e.swingTimer = Math.max(0, e.swingTimer - dt);
+        if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+
+        const toPlayerX = player.pos.x - e.pos.x;
+        const toPlayerZ = player.pos.z - e.pos.z;
+        const distPlayer = Math.hypot(toPlayerX, toPlayerZ);
+
+        // Recycle stragglers who fled far off into the distant dusk so new waves stay active near player
+        if (distPlayer > 105) {
+          if (e.model.hpBarGroup) {
+            e.model.hpBarGroup.children.forEach((c) => c.material.dispose());
+          }
+          scene.remove(e.model.root);
+          enemySoldiers.splice(i, 1);
+          continue;
+        }
+
+        // If player dashes directly through an enemy, knock them aside slightly
+        if (player.dashTimer > 0 && distPlayer < 2.6) {
+          const push = new THREE.Vector3(-toPlayerX, 0, -toPlayerZ).normalize();
+          e.pos.addScaledVector(push, 14 * dt);
+        }
+
+        let moveX = 0;
+        let moveZ = 0;
+        let moving = true;
+
+        if (e.brave && distPlayer < 7.5) {
+          // Cornered enemy turns to fight the general
+          if (distPlayer > 2.65) {
+            moveX = toPlayerX / Math.max(0.01, distPlayer);
+            moveZ = toPlayerZ / Math.max(0.01, distPlayer);
+          } else {
+            moving = false;
+            if (e.attackCd <= 0) {
+              e.attackCd = 1.25 + Math.random() * 0.4;
+              e.swingTimer = 0.3;
+              damagePlayer(8, new THREE.Vector3(toPlayerX, 0, toPlayerZ).normalize());
+            }
+          }
+          e.yaw = angleLerp(e.yaw, Math.atan2(toPlayerX, toPlayerZ), dt * 8);
+        } else {
+          // Flee away from the charging player, curving smoothly away from arena boundary
+          let fx = -toPlayerX / Math.max(0.01, distPlayer);
+          let fz = -toPlayerZ / Math.max(0.01, distPlayer);
+
+          // Apply slight flank bias so enemies spread across the prairie
+          const cosB = Math.cos(e.fleeBias);
+          const sinB = Math.sin(e.fleeBias);
+          const rx = fx * cosB - fz * sinB;
+          const rz = fx * sinB + fz * cosB;
+          fx = rx;
+          fz = rz;
+
+          // Pull inward smoothly if nearing edge of grassland so they circle the plain
+          const distCenter = Math.hypot(e.pos.x, e.pos.z);
+          if (distCenter > GRASSLAND_RADIUS - 18) {
+            const pull = (distCenter - (GRASSLAND_RADIUS - 18)) / 14;
+            fx -= (e.pos.x / distCenter) * pull * 1.4;
+            fz -= (e.pos.z / distCenter) * pull * 1.4;
+          }
+
+          const len = Math.hypot(fx, fz);
+          if (len > 0.001) {
+            moveX = fx / len;
+            moveZ = fz / len;
+          }
+          e.yaw = angleLerp(e.yaw, Math.atan2(moveX, moveZ), dt * 6);
+
+          // Even fleeing soldiers will poke if player rides right onto them
+          if (distPlayer < 2.4 && e.attackCd <= 0) {
+            e.attackCd = 1.55;
+            e.swingTimer = 0.25;
+            damagePlayer(6, new THREE.Vector3(toPlayerX, 0, toPlayerZ).normalize());
+          }
+        }
+
+        if (moving) {
+          e.pos.x += moveX * e.speed * dt;
+          e.pos.z += moveZ * e.speed * dt;
+          e.walkCycle += dt * 12;
+        }
+
+        // Light separation between enemies so they don't stack on one point
+        for (let j = i - 1; j >= 0; j--) {
+          const other = enemySoldiers[j];
+          const sx = e.pos.x - other.pos.x;
+          const sz = e.pos.z - other.pos.z;
+          const sSq = sx * sx + sz * sz;
+          if (sSq > 0.001 && sSq < 1.9 * 1.9) {
+            const sd = Math.sqrt(sSq);
+            const push = (1.9 - sd) * 0.5;
+            e.pos.x += (sx / sd) * push;
+            e.pos.z += (sz / sd) * push;
+            other.pos.x -= (sx / sd) * push;
+            other.pos.z -= (sz / sd) * push;
+          }
+        }
+
+        clampToArena(e.pos, 2.8);
+        e.model.root.position.copy(e.pos);
+        e.model.root.rotation.y = e.yaw;
+        e.model.legL.rotation.x = moving ? Math.sin(e.walkCycle) * 0.72 : 0;
+        e.model.legR.rotation.x = moving ? -Math.sin(e.walkCycle) * 0.72 : 0;
+        if (e.swingTimer > 0) {
+          const p = 1 - e.swingTimer / 0.3;
+          e.model.armR.rotation.x = -1.0 + Math.sin(p * Math.PI) * 1.5;
+        } else {
+          e.model.armR.rotation.x = moving ? -0.45 + Math.cos(e.walkCycle) * 0.3 : -0.2;
+        }
+
+        if (e.model.hpBarGroup && e.model.hpBarGroup.visible) {
+          e.model.hpBarGroup.lookAt(camera.position);
+        }
+      }
+    }
+
+    /* =========================================================================
+       7. GAME STATE, INPUT & CAMERA ORBIT SYSTEM
+       ========================================================================= */
+    const keys = { w: false, a: false, s: false, d: false, shift: false, r: false };
+    let isRightMouseDown = false;
+    let activeRightPointerId = null;
+    let lastMouseX = 0;
+    let lastMouseY = 0;
+
+    function releaseRightMouseControl() {
+      isRightMouseDown = false;
+      renderer.domElement.style.cursor = 'crosshair';
+      if (activeRightPointerId !== null) {
+        try {
+          if (renderer.domElement.hasPointerCapture(activeRightPointerId)) {
+            renderer.domElement.releasePointerCapture(activeRightPointerId);
+          }
+        } catch (_) {}
+        activeRightPointerId = null;
+      }
+    }
+
+    const camState = {
+      yaw: 0, // 0 = looking South (+Z) from behind player near city gate
+      pitch: 0.36,
+      distance: 13.0,
+      shake: 0
+    };
+
+    const game = {
+      status: 'start', // 'start' | 'playing' | 'paused' | 'victory' | 'defeat'
+      mode: 'duel',    // 'duel' (大將單挑篇) | 'pursuit' (草原追擊篇)
+      elapsed: 0,
+      totalDamage: 0,
+      perfectDodges: 0,
+      hitStop: 0
+    };
+
+    // Unified Damage Configuration (Base Damage = 10)
+    const DAMAGE_CONFIG = {
+      base: 10,
+      meleeMinMult: 3.0,        // 平A 起始倍率 (*3.0 = 30)
+      meleeMaxMult: 4.6,        // 平A 最高倍率 (*4.6 = 46)
+      meleeStepMult: 0.2,       // 每多打一下 +0.2
+      meleeStreakDuration: 4.0, // 連擊倍率維持時間（秒）
+      bowMinMult: 2.0,          // 弓箭未蓄力最低倍率 (*2.0 = 20)
+      bowMaxMult: 10.0,         // 弓箭滿弦最高倍率 (*10.0 = 100)
+      qiMult: 7.5               // 劍氣倍率 (*7.5 = 75)
+    };
+
+    // Persistent Post-Victory Progression & Author Dev State
+    const progression = {
+      points: 0,
+      victories: 0,
+      pursuitVictories: 0,
+      pursuitUnlocked: false,
+      hpLevel: 0,
+      atkLevel: 0,
+      staminaLevel: 0,
+      staminaRegenLevel: 0,
+      hpRegenLevel: 0,
+      bowSpeedLevel: 0,
+      devUnlocked: false
+    };
+
+    let modalPausedStatus = null;
+
+    const player = {
+      pos: new THREE.Vector3(0, 0, -24),
+      yaw: 0,
+      hp: 100,
+      maxHp: 100,
+      hpRegen: 0,
+      speed: 12.5,
+      sprintSpeed: 20.5,
+      // Horse Stamina (3s drain, default 20/s recovery upgradeable)
+      stamina: 100,
+      maxStamina: 100,
+      staminaRegen: 20,
+      exhausted: false,
+      sprinting: false,
+      // Weapon: 'sword' | 'bow'
+      weapon: 'sword',
+      bowDrawing: false,
+      bowCharge: 0,
+      bowDrawTime: 2.0,
+      bowGraceTimer: 0,
+      bowSavedCharge: 0,
+      bowFullChimed: false,
+      bowNockCooldown: 0,
+      // Melee combo & scaling damage streak
+      attackTimer: 0,
+      attackDuration: 0,
+      comboStep: 0,
+      comboWindow: 0,
+      meleeStreak: 0,
+      meleeStreakTimer: 0,
+      attackHasHit: false,
+      // Dash (E)
+      dashTimer: 0,
+      dashCooldown: 0,
+      dashDir: new THREE.Vector3(0, 0, 1),
+      iframeTimer: 0,
+      perfectDodgeTriggered: false,
+      afterimageTick: 0,
+      // Sword Qi (Q)
+      qiCooldown: 0,
+      qiCastTimer: 0,
+      // Hit recoil & horse gait
+      hurtTimer: 0,
+      gallopCycle: 0,
+      dustTimer: 0,
+      hoofTimer: 0
+    };
+
+    const boss = {
+      pos: new THREE.Vector3(0, 0, 14),
+      yaw: Math.PI,
+      hp: 1200,
+      maxHp: 1200,
+      phase: 1,
+      state: 'CIRCLE',
+      stateTimer: 1.5,
+      circleDir: 1,
+      speed: 0,
+      gallopCycle: 0,
+      chargeDir: new THREE.Vector3(),
+      chargeCount: 0,
+      attackHasHit: false,
+      glintIntensity: 0,
+      dustTimer: 0
+    };
+
+    const projectiles = [];
+    const arrows = [];
+    const afterimages = [];
+
+    /* =========================================================================
+       8. UI HELPERS (HUD, Floating Numbers, Callouts)
+       ========================================================================= */
+    const hudEl = document.getElementById('hud');
+    const startOverlay = document.getElementById('start-overlay');
+    const pauseOverlay = document.getElementById('pause-overlay');
+    const endOverlay = document.getElementById('end-overlay');
+    const damageVignette = document.getElementById('damage-vignette');
+    const floatingLayer = document.getElementById('floating-layer');
+    const calloutBanner = document.getElementById('callout-banner');
+
+    const bossHpFill = document.getElementById('boss-hp-fill');
+    const bossHpDrain = document.getElementById('boss-hp-drain');
+    const bossHpText = document.getElementById('boss-hp-text');
+    const bossPhaseBadge = document.getElementById('boss-phase-badge');
+    const bossNameEl = document.querySelector('.boss-name');
+    const pursuitRadarEl = document.getElementById('pursuit-radar');
+    const radarCanvas = document.getElementById('radar-canvas');
+    const radarCtx = radarCanvas.getContext('2d');
+    const btnSwitchMode = document.getElementById('btn-switch-mode');
+    const pauseSubtitle = document.getElementById('pause-subtitle');
+    const staminaFill = document.getElementById('stamina-fill');
+    const staminaText = document.getElementById('stamina-text');
+    const upgradeOverlay = document.getElementById('upgrade-overlay');
+    const devOverlay = document.getElementById('dev-overlay');
+    const devAuthView = document.getElementById('dev-auth-view');
+    const devPanelView = document.getElementById('dev-panel-view');
+    const devPasswordInput = document.getElementById('dev-password-input');
+    const devAuthError = document.getElementById('dev-auth-error');
+    const devPointsInput = document.getElementById('dev-points-input');
+    const devStatusMsg = document.getElementById('dev-status-msg');
+    const endRewardBanner = document.getElementById('end-reward-banner');
+    const endNoticeEl = document.getElementById('end-notice');
+    const btnChargeSoldiers = document.getElementById('btn-charge-soldiers');
+
+    const bowReticle = document.getElementById('bow-reticle');
+    const bowChargeFill = document.getElementById('bow-charge-fill');
+    const weapon1Slot = document.getElementById('weapon-1');
+    const weapon2Slot = document.getElementById('weapon-2');
+
+    const skillEBox = document.getElementById('skill-e');
+    const skillECd = document.getElementById('skill-e-cd');
+    const skillEStatus = document.getElementById('skill-e-status');
+    const skillQBox = document.getElementById('skill-q');
+    const skillQCd = document.getElementById('skill-q-cd');
+    const skillQStatus = document.getElementById('skill-q-status');
+
+    const playerHpFill = document.getElementById('player-hp-fill');
+    const playerHpDrain = document.getElementById('player-hp-drain');
+    const playerHpNum = document.getElementById('player-hp-num');
+    const playerAtkBadge = document.getElementById('player-atk-badge');
+    const hudPointsEl = document.getElementById('hud-points');
+
+    function spawnFloatingNumber(worldPos, text, type = 'normal') {
+      const v = worldPos.clone();
+      v.y += 3.2;
+      v.project(camera);
+      if (v.z > 1) return;
+
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+
+      const el = document.createElement('div');
+      el.className = 'dmg-num' + (type === 'qi' ? ' qi' : type === 'player' ? ' player-hit' : '');
+      el.textContent = text;
+      el.style.left = `${x + (Math.random() - 0.5) * 26}px`;
+      el.style.top = `${y + (Math.random() - 0.5) * 16}px`;
+      floatingLayer.appendChild(el);
+      setTimeout(() => el.remove(), 860);
+    }
+
+    function showCallout(text, type = 'dodge') {
+      const el = document.createElement('div');
+      el.className = `callout-item ${type}`;
+      el.textContent = text;
+      calloutBanner.appendChild(el);
+      setTimeout(() => el.remove(), 1460);
+    }
+
+    function applyProgressionStats(applyDelta = false, upgradedStat = null) {
+      player.maxHp = 100 + progression.hpLevel * 20;
+      DAMAGE_CONFIG.base = 10 + progression.atkLevel * 2;
+      player.maxStamina = 100 + progression.staminaLevel * 20;
+      player.staminaRegen = 20 + progression.staminaRegenLevel * 5;
+      player.hpRegen = Number((progression.hpRegenLevel * 0.3).toFixed(1));
+      player.bowDrawTime = Math.max(0.5, Number((2.0 - progression.bowSpeedLevel * 0.15).toFixed(2)));
+
+      if (applyDelta) {
+        if (upgradedStat === 'hp') {
+          player.hp = Math.min(player.maxHp, player.hp + 20);
+        } else if (upgradedStat === 'stamina') {
+          player.stamina = Math.min(player.maxStamina, player.stamina + 20);
+        }
+      }
+    }
+
+    function renderUpgradeUI() {
+      applyProgressionStats(false);
+      document.querySelectorAll('[data-ui="points"]').forEach((el) => {
+        el.textContent = progression.points;
+      });
+      document.querySelectorAll('[data-ui="max-hp"]').forEach((el) => {
+        el.textContent = player.maxHp;
+      });
+      document.querySelectorAll('[data-ui="base-atk"]').forEach((el) => {
+        el.textContent = DAMAGE_CONFIG.base;
+      });
+      document.querySelectorAll('[data-ui="max-stamina"]').forEach((el) => {
+        el.textContent = player.maxStamina;
+      });
+      document.querySelectorAll('[data-ui="stamina-regen"]').forEach((el) => {
+        el.textContent = `${player.staminaRegen}/秒`;
+      });
+      document.querySelectorAll('[data-ui="hp-regen"]').forEach((el) => {
+        el.textContent = `${player.hpRegen.toFixed(1)}/秒`;
+      });
+      const bowMaxed = player.bowDrawTime <= 0.5;
+      document.querySelectorAll('[data-ui="bow-draw"]').forEach((el) => {
+        el.textContent = `${player.bowDrawTime.toFixed(2)} 秒${bowMaxed ? '（最快）' : ''}`;
+      });
+      document.querySelectorAll('[data-upgrade]').forEach((btn) => {
+        const type = btn.getAttribute('data-upgrade');
+        if (type === 'bowSpeed') {
+          btn.disabled = progression.points <= 0 || bowMaxed;
+          btn.textContent = bowMaxed ? '已達最快（0.50秒）' : '拉弦 -0.15秒（1點）';
+        } else {
+          btn.disabled = progression.points <= 0;
+        }
+      });
+      if (hudPointsEl) hudPointsEl.textContent = progression.points;
+    }
+
+    function spendUpgradePoint(stat) {
+      if (progression.points <= 0) return;
+      if (stat === 'hp') progression.hpLevel++;
+      else if (stat === 'atk') progression.atkLevel++;
+      else if (stat === 'stamina') progression.staminaLevel++;
+      else if (stat === 'staminaRegen') progression.staminaRegenLevel++;
+      else if (stat === 'hpRegen') progression.hpRegenLevel++;
+      else if (stat === 'bowSpeed') {
+        if (player.bowDrawTime <= 0.5) return;
+        progression.bowSpeedLevel++;
+      } else return;
+
+      progression.points--;
+      applyProgressionStats(true, stat);
+      renderUpgradeUI();
+      updateHUD();
+      sfx.init();
+      sfx.playBowFullChime();
+    }
+
+    function drawPursuitRadar() {
+      if (game.mode !== 'pursuit' || !radarCtx) return;
+      const w = radarCanvas.width;
+      const h = radarCanvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const radarRange = 80;
+      const scale = (w * 0.45) / radarRange;
+
+      radarCtx.clearRect(0, 0, w, h);
+
+      // Subtle range rings
+      radarCtx.strokeStyle = 'rgba(224, 179, 106, 0.18)';
+      radarCtx.lineWidth = 1;
+      [0.45, 0.85].forEach((r) => {
+        radarCtx.beginPath();
+        radarCtx.arc(cx, cy, (w * 0.5) * r, 0, Math.PI * 2);
+        radarCtx.stroke();
+      });
+
+      // Camera-forward aligned coordinate transform (up = where camera is facing)
+      const sinC = Math.sin(camState.yaw);
+      const cosC = Math.cos(camState.yaw);
+
+      function plotDot(worldPos, color, radius) {
+        const dx = worldPos.x - player.pos.x;
+        const dz = worldPos.z - player.pos.z;
+        // Forward along camera = dx*sinC + dz*cosC; Right along camera = -dx*cosC + dz*sinC
+        const fwd = dx * sinC + dz * cosC;
+        const right = -dx * cosC + dz * sinC;
+        let px = cx + right * scale;
+        let py = cy - fwd * scale;
+        const distFromC = Math.hypot(px - cx, py - cy);
+        const maxR = w * 0.44;
+        if (distFromC > maxR) {
+          px = cx + ((px - cx) / distFromC) * maxR;
+          py = cy + ((py - cy) / distFromC) * maxR;
+        }
+        radarCtx.fillStyle = color;
+        radarCtx.beginPath();
+        radarCtx.arc(px, py, radius, 0, Math.PI * 2);
+        radarCtx.fill();
+      }
+
+      for (const a of alliedSoldiers) plotDot(a.pos, '#6ee7ff', 2.4);
+      for (const e of enemySoldiers) plotDot(e.pos, '#ff5447', 3.0);
+
+      // Center Player Gold Marker
+      radarCtx.fillStyle = '#ffe07d';
+      radarCtx.beginPath();
+      radarCtx.moveTo(cx, cy - 6);
+      radarCtx.lineTo(cx - 4.5, cy + 4.5);
+      radarCtx.lineTo(cx + 4.5, cy + 4.5);
+      radarCtx.closePath();
+      radarCtx.fill();
+    }
+
+    function updateHUD() {
+      if (game.mode === 'pursuit') {
+        const kPct = Math.min(100, (pursuit.kills / pursuit.targetKills) * 100);
+        const remain = Math.max(0, pursuit.targetKills - pursuit.kills);
+        bossNameEl.textContent = '草原追擊戰・斬敵五十';
+        bossPhaseBadge.textContent = `我軍 ${alliedSoldiers.length} 人衝鋒・潰軍無數（目標還差 ${remain} 斬）`;
+        bossPhaseBadge.classList.add('phase2');
+        bossHpFill.style.width = `${kPct}%`;
+        bossHpDrain.style.width = `${kPct}%`;
+        bossHpText.textContent = `擊殺目標：${pursuit.kills} / ${pursuit.targetKills}`;
+        pursuitRadarEl.style.display = 'flex';
+      } else {
+        const bPct = Math.max(0, (boss.hp / boss.maxHp) * 100);
+        bossNameEl.textContent = '敵軍先鋒大將・玄甲鐵騎';
+        bossHpFill.style.width = `${bPct}%`;
+        bossHpDrain.style.width = `${bPct}%`;
+        bossHpText.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
+        pursuitRadarEl.style.display = 'none';
+      }
+
+      const pPct = Math.max(0, (player.hp / player.maxHp) * 100);
+      playerHpFill.style.width = `${pPct}%`;
+      playerHpDrain.style.width = `${pPct}%`;
+      playerHpNum.textContent = `${Math.max(0, Math.ceil(player.hp))} / ${player.maxHp}`;
+      if (playerAtkBadge) playerAtkBadge.textContent = `基礎攻擊 ${DAMAGE_CONFIG.base}`;
+      if (hudPointsEl) hudPointsEl.textContent = progression.points;
+
+      // Horse Stamina Bar
+      const sPct = Math.max(0, Math.min(100, (player.stamina / player.maxStamina) * 100));
+      staminaFill.style.width = `${sPct}%`;
+      staminaFill.classList.toggle('exhausted', player.exhausted);
+      staminaText.textContent = player.exhausted
+        ? `力竭恢復中 ${Math.floor(player.stamina)} / ${player.maxStamina}`
+        : `${Math.floor(player.stamina)} / ${player.maxStamina}`;
+
+      // Active Weapon Highlight
+      weapon1Slot.classList.toggle('active', player.weapon === 'sword');
+      weapon2Slot.classList.toggle('active', player.weapon === 'bow');
+
+      // Minimal Bow Reticle (only while drawing bow)
+      if (player.weapon === 'bow' && player.bowDrawing && game.status === 'playing') {
+        bowReticle.style.display = 'flex';
+        const cPct = Math.min(100, (player.bowCharge / player.bowDrawTime) * 100);
+        bowChargeFill.style.width = `${cPct}%`;
+        bowReticle.classList.toggle('full', player.bowCharge >= player.bowDrawTime);
+      } else {
+        bowReticle.style.display = 'none';
+      }
+
+      // E Cooldown
+      if (player.dashCooldown > 0) {
+        skillEBox.classList.remove('ready');
+        skillEBox.classList.add('cooling');
+        skillECd.style.height = `${(player.dashCooldown / 1.8) * 100}%`;
+        skillEStatus.textContent = `冷卻 ${player.dashCooldown.toFixed(1)}s`;
+      } else {
+        skillEBox.classList.add('ready');
+        skillEBox.classList.remove('cooling');
+        skillECd.style.height = '0%';
+        skillEStatus.textContent = '就緒（無敵閃避）';
+      }
+
+      // Q Cooldown
+      if (player.qiCooldown > 0) {
+        skillQBox.classList.remove('ready');
+        skillQBox.classList.add('cooling');
+        skillQCd.style.height = `${(player.qiCooldown / 4.0) * 100}%`;
+        skillQStatus.textContent = `冷卻 ${player.qiCooldown.toFixed(1)}s`;
+      } else {
+        skillQBox.classList.add('ready');
+        skillQBox.classList.remove('cooling');
+        skillQCd.style.height = '0%';
+        skillQStatus.textContent = '就緒（可斷蓄力）';
+      }
+    }
+
+    /* =========================================================================
+       9. COMBAT ACTIONS: WEAPON SWITCH, MELEE, BOW, DASH, SWORD QI, DAMAGE
+       ========================================================================= */
+    function switchWeapon(targetWeapon) {
+      if (player.weapon === targetWeapon || game.status !== 'playing') return;
+      player.weapon = targetWeapon;
+      player.bowDrawing = false;
+      player.bowCharge = 0;
+      player.bowGraceTimer = 0;
+      player.bowSavedCharge = 0;
+      player.bowFullChimed = false;
+      player.attackTimer = 0;
+
+      const isBow = targetWeapon === 'bow';
+      playerModel.swordGroup.visible = !isBow;
+      playerModel.backBow.visible = !isBow;
+      playerModel.sheathSword.visible = isBow;
+      playerModel.bowGroup.visible = isBow;
+      playerModel.nockedArrow.visible = false;
+
+      sfx.playWeaponSwitch(isBow);
+    }
+
+    function fireArrow() {
+      if (player.weapon !== 'bow' || player.dashTimer > 0) return;
+
+      // Support firing while holding R, or within a brief 0.35s grace window right after releasing R
+      const effectiveCharge = player.bowDrawing
+        ? player.bowCharge
+        : (player.bowGraceTimer > 0 ? player.bowSavedCharge : 0);
+
+      if (!player.bowDrawing && player.bowGraceTimer <= 0) {
+        showCallout('請先按住 R 拉弦再按左鍵！', 'dodge');
+        return;
+      }
+
+      const drawTime = player.bowDrawTime;
+      const ratio = Math.min(1, effectiveCharge / drawTime);
+      const isFull = effectiveCharge >= drawTime - 0.02;
+      const bowMult = isFull
+        ? DAMAGE_CONFIG.bowMaxMult
+        : DAMAGE_CONFIG.bowMinMult + (DAMAGE_CONFIG.bowMaxMult - DAMAGE_CONFIG.bowMinMult) * ratio;
+      const dmg = Math.round(DAMAGE_CONFIG.base * bowMult);
+
+      // Fire strictly horizontally (flat angle, y = 0) along the player's facing direction
+      const dir = new THREE.Vector3(
+        Math.sin(player.yaw),
+        0,
+        Math.cos(player.yaw)
+      ).normalize();
+
+      const arrowGroup = new THREE.Group();
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.055, 1.85, 6),
+        new THREE.MeshBasicMaterial({ color: isFull ? 0xffe680 : 0xf0ddc0 })
+      );
+      shaft.rotation.x = Math.PI / 2;
+      arrowGroup.add(shaft);
+
+      const head = new THREE.Mesh(
+        new THREE.ConeGeometry(0.11, 0.34, 5),
+        new THREE.MeshBasicMaterial({ color: isFull ? 0xffffff : 0xdce6f2 })
+      );
+      head.rotation.x = Math.PI / 2;
+      head.position.z = 1.0;
+      arrowGroup.add(head);
+
+      const fletch = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.04, 0.32),
+        new THREE.MeshBasicMaterial({ color: isFull ? 0xff7b29 : 0xcc3328 })
+      );
+      fletch.position.z = -0.82;
+      arrowGroup.add(fletch);
+
+      const startPos = new THREE.Vector3(player.pos.x, 2.45, player.pos.z).addScaledVector(dir, 1.8);
+      arrowGroup.position.copy(startPos);
+      arrowGroup.lookAt(startPos.clone().add(dir));
+      scene.add(arrowGroup);
+
+      arrows.push({
+        mesh: arrowGroup,
+        vel: dir.clone().multiplyScalar(52 + 28 * ratio),
+        life: 2.6,
+        damage: dmg,
+        isFull
+      });
+
+      // Reset draw; brief nock delay before next draw if R is still held
+      player.bowDrawing = false;
+      player.bowCharge = 0;
+      player.bowGraceTimer = 0;
+      player.bowSavedCharge = 0;
+      player.bowFullChimed = false;
+      player.bowNockCooldown = 0.28;
+      playerModel.nockedArrow.visible = false;
+
+      sfx.playArrowRelease();
+      spawnParticles(startPos, isFull ? 8 : 4, isFull ? 0xffe484 : 0xddd4c5, 4, 0.25);
+      camState.shake = Math.max(camState.shake, isFull ? 0.16 : 0.07);
+    }
+
+    function normalizeAngle(a) {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    }
+
+    function angleLerp(a, b, t) {
+      const diff = normalizeAngle(b - a);
+      return a + diff * Math.min(1, t);
+    }
+
+    function clampToArena(pos, margin = 1.8) {
+      const radius = game.mode === 'pursuit' ? GRASSLAND_RADIUS : ARENA_RADIUS;
+      const maxR = radius - margin;
+      const distSq = pos.x * pos.x + pos.z * pos.z;
+      if (distSq > maxR * maxR) {
+        const dist = Math.sqrt(distSq);
+        pos.x = (pos.x / dist) * maxR;
+        pos.z = (pos.z / dist) * maxR;
+      }
+      if (game.mode === 'duel' && pos.z < -36.5) pos.z = -36.5;
+    }
+
+    function spawnAfterimage() {
+      const ghost = new THREE.Group();
+      const ghostMat = new THREE.MeshBasicMaterial({
+        color: 0x7ae8ff,
+        transparent: true,
+        opacity: 0.45,
+        wireframe: false
+      });
+
+      const horseGhost = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.15, 2.7), ghostMat);
+      horseGhost.position.y = 1.65;
+      ghost.add(horseGhost);
+
+      const riderGhost = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.35, 0.56), ghostMat);
+      riderGhost.position.set(0, 3.05, -0.08);
+      ghost.add(riderGhost);
+
+      ghost.position.copy(player.pos);
+      ghost.rotation.y = player.yaw;
+      scene.add(ghost);
+      afterimages.push({ mesh: ghost, mat: ghostMat, life: 0.26, maxLife: 0.26 });
+    }
+
+    function triggerMeleeAttack() {
+      if (game.status !== 'playing') return;
+      if (player.weapon === 'bow') {
+        fireArrow();
+        return;
+      }
+      if (player.attackTimer > 0.12 || player.dashTimer > 0 || player.qiCastTimer > 0) return;
+
+      player.comboStep = (player.comboWindow > 0 && player.comboStep < 3) ? player.comboStep + 1 : 1;
+      player.attackDuration = player.comboStep === 3 ? 0.46 : 0.34;
+      player.attackTimer = player.attackDuration;
+      player.comboWindow = 0.85;
+      player.attackHasHit = false;
+      player.yaw = angleLerp(player.yaw, camState.yaw, 0.65);
+
+      sfx.playSwordSwing(player.comboStep);
+    }
+
+    function triggerDash() {
+      if (game.status !== 'playing' || player.dashCooldown > 0 || player.dashTimer > 0) return;
+
+      // Cancel active bow draw on dash
+      player.bowDrawing = false;
+      player.bowCharge = 0;
+      playerModel.nockedArrow.visible = false;
+
+      const forward = new THREE.Vector3(Math.sin(camState.yaw), 0, Math.cos(camState.yaw));
+      const right = new THREE.Vector3(-Math.cos(camState.yaw), 0, Math.sin(camState.yaw));
+      const dir = new THREE.Vector3();
+      if (keys.w) dir.add(forward);
+      if (keys.s) dir.sub(forward);
+      if (keys.d) dir.add(right);
+      if (keys.a) dir.sub(right);
+      if (dir.lengthSq() < 0.001) dir.copy(forward);
+      dir.normalize();
+
+      player.dashDir.copy(dir);
+      player.yaw = Math.atan2(dir.x, dir.z);
+      player.dashTimer = 0.26;
+      player.iframeTimer = 0.36;
+      player.dashCooldown = 1.8;
+      player.perfectDodgeTriggered = false;
+      player.afterimageTick = 0;
+      player.attackTimer = 0;
+
+      sfx.playDash();
+      spawnParticles(player.pos, 10, 0xcab89d, 6, 0.4, true);
+    }
+
+    function triggerSwordQi() {
+      if (game.status !== 'playing') return;
+      if (player.weapon !== 'sword') {
+        showCallout('請先按 1 切換戰劍！', 'dodge');
+        return;
+      }
+      if (player.qiCooldown > 0 || player.dashTimer > 0) return;
+
+      player.qiCooldown = 4.0;
+      player.qiCastTimer = 0.32;
+      player.attackTimer = 0;
+      player.yaw = camState.yaw;
+
+      const dir = new THREE.Vector3(Math.sin(camState.yaw), 0, Math.cos(camState.yaw)).normalize();
+
+      const qiGroup = new THREE.Group();
+      const arcOuter = new THREE.Mesh(
+        new THREE.TorusGeometry(1.75, 0.14, 8, 20, Math.PI * 0.85),
+        new THREE.MeshBasicMaterial({ color: 0x7ef2ff, transparent: true, opacity: 0.92 })
+      );
+      arcOuter.rotation.x = Math.PI / 2;
+      arcOuter.rotation.z = -Math.PI * 0.425;
+      qiGroup.add(arcOuter);
+
+      const arcInner = new THREE.Mesh(
+        new THREE.TorusGeometry(1.5, 0.09, 6, 16, Math.PI * 0.78),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 })
+      );
+      arcInner.rotation.x = Math.PI / 2;
+      arcInner.rotation.z = -Math.PI * 0.39;
+      qiGroup.add(arcInner);
+
+      const startPos = new THREE.Vector3(player.pos.x, 2.35, player.pos.z).addScaledVector(dir, 2.2);
+      qiGroup.position.copy(startPos);
+      qiGroup.rotation.y = Math.atan2(dir.x, dir.z);
+      scene.add(qiGroup);
+
+      projectiles.push({
+        mesh: qiGroup,
+        vel: dir.clone().multiplyScalar(36),
+        life: 1.5,
+        damage: DAMAGE_CONFIG.base * DAMAGE_CONFIG.qiMult,
+        trailTick: 0
+      });
+
+      sfx.playSwordQi();
+      camState.shake = Math.max(camState.shake, 0.16);
+      spawnParticles(startPos, 10, 0x8cf5ff, 7, 0.35);
+    }
+
+    function damageBoss(amount, isSpecial = false, canInterrupt = false) {
+      if (game.status !== 'playing' || boss.hp <= 0) return;
+
+      boss.hp = Math.max(0, boss.hp - amount);
+      game.totalDamage += amount;
+
+      spawnFloatingNumber(boss.pos, `-${Math.round(amount)}`, isSpecial ? 'qi' : 'normal');
+      sfx.playSwordHit(isSpecial || amount >= 40);
+      spawnParticles(
+        new THREE.Vector3(boss.pos.x, 2.5, boss.pos.z),
+        isSpecial ? 16 : 9,
+        isSpecial ? 0x8cf5ff : 0xffbe55,
+        9,
+        0.4
+      );
+
+      game.hitStop = isSpecial ? 0.05 : 0.028;
+      camState.shake = Math.max(camState.shake, isSpecial ? 0.26 : 0.14);
+
+      if (canInterrupt && (boss.state === 'CHARGE_WINDUP' || boss.state === 'STOMP_WINDUP')) {
+        boss.state = 'STAGGER';
+        boss.stateTimer = 1.65;
+        boss.glintIntensity = 0;
+        boss.speed = 0;
+        showCallout('打斷蓄力！', 'interrupt');
+        sfx.playPerfectDodge();
+      }
+
+      if (boss.phase === 1 && boss.hp > 0 && boss.hp <= 150) {
+        boss.phase = 2;
+        bossPhaseBadge.textContent = '二階段・無雙鐵騎';
+        bossPhaseBadge.classList.add('phase2');
+        showCallout('敵將怒火爆發・無雙鐵騎！', 'phase');
+        sfx.playWarHorn();
+        sfx.playHorseNeigh();
+        camState.shake = 0.55;
+        spawnParticles(boss.pos, 26, 0xff5a22, 12, 0.7);
+      }
+
+      if (boss.hp <= 0) {
+        endGame(true);
+      }
+    }
+
+    function damagePlayer(amount, knockDir = null) {
+      if (game.status !== 'playing' || player.hp <= 0) return;
+
+      if (player.iframeTimer > 0) {
+        if (!player.perfectDodgeTriggered) {
+          player.perfectDodgeTriggered = true;
+          game.perfectDodges++;
+          game.hitStop = 0.06;
+          player.dashCooldown = Math.max(0, player.dashCooldown - 0.6);
+          showCallout('完美閃避！', 'dodge');
+          sfx.playPerfectDodge();
+        }
+        return;
+      }
+
+      if (player.hurtTimer > 0) return;
+
+      player.hp = Math.max(0, player.hp - amount);
+      player.hurtTimer = 0.45;
+
+      // Interrupt bow draw on taking damage
+      player.bowDrawing = false;
+      player.bowCharge = 0;
+      playerModel.nockedArrow.visible = false;
+
+      spawnFloatingNumber(player.pos, `-${Math.round(amount)}`, 'player');
+      sfx.playSwordHit(true);
+      camState.shake = Math.max(camState.shake, 0.42);
+      spawnParticles(new THREE.Vector3(player.pos.x, 2.3, player.pos.z), 12, 0xff4433, 8, 0.4);
+
+      damageVignette.style.opacity = '1';
+      setTimeout(() => {
+        damageVignette.style.opacity = '0';
+      }, 180);
+
+      if (knockDir) {
+        player.pos.addScaledVector(knockDir, 2.4);
+        clampToArena(player.pos, 2.0);
+      }
+
+      if (player.hp <= 0) {
+        endGame(false);
+      }
+    }
+
+    /* =========================================================================
+       10. PLAYER UPDATE & MOUNTED ANIMATION
+       ========================================================================= */
+    function updatePlayer(dt) {
+      if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+      if (player.qiCooldown > 0) player.qiCooldown = Math.max(0, player.qiCooldown - dt);
+      if (player.qiCastTimer > 0) player.qiCastTimer = Math.max(0, player.qiCastTimer - dt);
+      if (player.iframeTimer > 0) player.iframeTimer = Math.max(0, player.iframeTimer - dt);
+      if (player.hurtTimer > 0) player.hurtTimer = Math.max(0, player.hurtTimer - dt);
+      if (player.comboWindow > 0) player.comboWindow = Math.max(0, player.comboWindow - dt);
+      if (player.meleeStreakTimer > 0) {
+        player.meleeStreakTimer = Math.max(0, player.meleeStreakTimer - dt);
+        if (player.meleeStreakTimer === 0) player.meleeStreak = 0;
+      }
+      if (player.bowNockCooldown > 0) player.bowNockCooldown = Math.max(0, player.bowNockCooldown - dt);
+      if (player.bowGraceTimer > 0) player.bowGraceTimer = Math.max(0, player.bowGraceTimer - dt);
+
+      // Passive HP Regeneration (upgraded via 體強面板)
+      if (player.hpRegen > 0 && player.hp > 0 && player.hp < player.maxHp) {
+        player.hp = Math.min(player.maxHp, player.hp + player.hpRegen * dt);
+      }
+
+      // Movement vector based on current camera yaw
+      const forward = new THREE.Vector3(Math.sin(camState.yaw), 0, Math.cos(camState.yaw));
+      const right = new THREE.Vector3(-Math.cos(camState.yaw), 0, Math.sin(camState.yaw));
+      const moveDir = new THREE.Vector3();
+      if (keys.w) moveDir.add(forward);
+      if (keys.s) moveDir.sub(forward);
+      if (keys.d) moveDir.add(right);
+      if (keys.a) moveDir.sub(right);
+      const isMoving = moveDir.lengthSq() > 0.001;
+      if (isMoving) moveDir.normalize();
+
+      // Bow Draw Logic (Hold R for player.bowDrawTime for max damage, fastest 0.5s)
+      if (player.weapon === 'bow' && keys.r && player.dashTimer <= 0 && player.bowNockCooldown <= 0) {
+        if (!player.bowDrawing) {
+          player.bowDrawing = true;
+          player.bowCharge = 0;
+          player.bowFullChimed = false;
+          playerModel.nockedArrow.visible = true;
+          sfx.playBowDrawStart();
+        }
+        player.bowCharge = Math.min(player.bowDrawTime, player.bowCharge + dt);
+        player.bowSavedCharge = player.bowCharge;
+        player.bowGraceTimer = 0.35;
+
+        if (player.bowCharge >= player.bowDrawTime && !player.bowFullChimed) {
+          player.bowFullChimed = true;
+          sfx.playBowFullChime();
+        }
+      } else if (player.bowDrawing) {
+        player.bowSavedCharge = player.bowCharge;
+        player.bowGraceTimer = 0.35;
+        player.bowDrawing = false;
+        player.bowCharge = 0;
+        player.bowFullChimed = false;
+        playerModel.nockedArrow.visible = false;
+      }
+
+      // Horse Stamina: 3s base drain (100/3 per sec), upgradeable recovery speed (default 20/sec)
+      const wantsSprint = keys.shift && isMoving && !player.exhausted && player.dashTimer <= 0 && !player.bowDrawing;
+      if (wantsSprint) {
+        player.sprinting = true;
+        player.stamina -= (100 / 3.0) * dt;
+        if (player.stamina <= 0) {
+          player.stamina = 0;
+          player.exhausted = true;
+          player.sprinting = false;
+        }
+      } else {
+        player.sprinting = false;
+        player.stamina = Math.min(player.maxStamina, player.stamina + player.staminaRegen * dt);
+        if (player.exhausted && player.stamina >= 25) {
+          player.exhausted = false;
+        }
+      }
+
+      // Apply movement (Dash vs Mounted Move/Sprint/Bow-Draw)
+      let currentMoveSpeed = 0;
+      if (player.dashTimer > 0) {
+        player.dashTimer = Math.max(0, player.dashTimer - dt);
+        currentMoveSpeed = 34;
+        player.pos.addScaledVector(player.dashDir, currentMoveSpeed * dt);
+        player.afterimageTick -= dt;
+        if (player.afterimageTick <= 0) {
+          spawnAfterimage();
+          player.afterimageTick = 0.055;
+        }
+      } else if (isMoving) {
+        let speed = player.sprinting ? player.sprintSpeed : player.speed;
+        if (player.bowDrawing) speed *= 0.68;
+        else if (player.attackTimer > 0) speed *= 0.78;
+        currentMoveSpeed = speed;
+        player.pos.addScaledVector(moveDir, speed * dt);
+
+        // Steer warhorse smoothly toward movement direction
+        const targetYaw = Math.atan2(moveDir.x, moveDir.z);
+        player.yaw = angleLerp(player.yaw, targetYaw, dt * (player.sprinting ? 8.5 : 10.5));
+      } else if (player.weapon === 'bow' && (player.bowDrawing || isRightMouseDown)) {
+        // When standing still with bow, align facing smoothly to camera direction
+        player.yaw = angleLerp(player.yaw, camState.yaw, dt * 10);
+      }
+
+      clampToArena(player.pos, 2.0);
+
+      // Soft body separation from Boss warhorse (Duel Mode Only)
+      if (game.mode === 'duel' && player.dashTimer <= 0) {
+        const toPlayer = new THREE.Vector3().subVectors(player.pos, boss.pos);
+        toPlayer.y = 0;
+        const dist = toPlayer.length();
+        const minSep = 2.95;
+        if (dist > 0.001 && dist < minSep) {
+          toPlayer.divideScalar(dist);
+          player.pos.addScaledVector(toPlayer, minSep - dist);
+          clampToArena(player.pos, 2.0);
+        }
+      }
+
+      // Melee Attack Hitbox Check
+      if (player.attackTimer > 0) {
+        player.attackTimer = Math.max(0, player.attackTimer - dt);
+        const progress = 1 - player.attackTimer / player.attackDuration;
+
+        if (!player.attackHasHit && progress >= 0.24 && progress <= 0.64) {
+          const pForward = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+          const meleeMult = Math.min(
+            DAMAGE_CONFIG.meleeMaxMult,
+            Number((DAMAGE_CONFIG.meleeMinMult + player.meleeStreak * DAMAGE_CONFIG.meleeStepMult).toFixed(1))
+          );
+          const dmg = Math.round(DAMAGE_CONFIG.base * meleeMult);
+          const maxStreakSteps = Math.round(
+            (DAMAGE_CONFIG.meleeMaxMult - DAMAGE_CONFIG.meleeMinMult) / DAMAGE_CONFIG.meleeStepMult
+          );
+
+          if (game.mode === 'duel') {
+            const toBoss = new THREE.Vector3().subVectors(boss.pos, player.pos);
+            toBoss.y = 0;
+            const dist = toBoss.length();
+            if (dist <= 5.4) {
+              toBoss.normalize();
+              const dot = pForward.dot(toBoss);
+              if (dot > 0.12 || dist < 3.4) {
+                player.attackHasHit = true;
+                player.meleeStreak = Math.min(maxStreakSteps, player.meleeStreak + 1);
+                player.meleeStreakTimer = DAMAGE_CONFIG.meleeStreakDuration;
+                damageBoss(dmg, false, false);
+              }
+            }
+          } else {
+            // Grassland Pursuit Mode: Wide mounted cleave hitting multiple enemy soldiers!
+            let hitAny = false;
+            const targets = [];
+            for (let i = 0; i < enemySoldiers.length; i++) {
+              const e = enemySoldiers[i];
+              const toE = new THREE.Vector3().subVectors(e.pos, player.pos);
+              toE.y = 0;
+              const dist = toE.length();
+              if (dist <= 5.8) {
+                const dirE = dist > 0.01 ? toE.divideScalar(dist) : pForward;
+                if (pForward.dot(dirE) > 0.02 || dist < 3.2) {
+                  targets.push({ enemy: e, dir: dirE });
+                }
+              }
+            }
+            if (targets.length > 0) {
+              hitAny = true;
+              player.attackHasHit = true;
+              player.meleeStreak = Math.min(maxStreakSteps, player.meleeStreak + 1);
+              player.meleeStreakTimer = DAMAGE_CONFIG.meleeStreakDuration;
+              for (const t of targets) {
+                damageEnemySoldier(t.enemy, dmg, false, t.dir, true);
+              }
+            }
+            if (hitAny) game.hitStop = 0.022;
+          }
+        }
+      }
+
+      // Update Mounted Player 3D Model Animation
+      playerModel.root.position.copy(player.pos);
+      playerModel.root.rotation.y = player.yaw;
+
+      if (currentMoveSpeed > 0.5) {
+        const gaitRate = player.sprinting ? 17 : player.dashTimer > 0 ? 22 : 11.5;
+        player.gallopCycle += dt * gaitRate;
+        const s = Math.sin(player.gallopCycle);
+        const c = Math.cos(player.gallopCycle);
+
+        playerModel.legFL.hip.rotation.x = s * 0.68;
+        playerModel.legFL.knee.rotation.x = Math.max(0, -c) * 0.55;
+        playerModel.legFR.hip.rotation.x = Math.sin(player.gallopCycle + 0.6) * 0.68;
+        playerModel.legFR.knee.rotation.x = Math.max(0, -Math.cos(player.gallopCycle + 0.6)) * 0.55;
+        playerModel.legBL.hip.rotation.x = -s * 0.65;
+        playerModel.legBL.knee.rotation.x = Math.max(0, c) * 0.45;
+        playerModel.legBR.hip.rotation.x = -Math.sin(player.gallopCycle + 0.6) * 0.65;
+        playerModel.legBR.knee.rotation.x = Math.max(0, Math.cos(player.gallopCycle + 0.6)) * 0.45;
+
+        playerModel.horsePivot.position.y = 1.65 + Math.abs(s) * (player.sprinting ? 0.16 : 0.09);
+        playerModel.horsePivot.rotation.x = Math.cos(player.gallopCycle) * 0.06;
+        playerModel.neckGroup.rotation.x = Math.sin(player.gallopCycle) * 0.09;
+        playerModel.tailPivot.rotation.x = 0.25 + Math.sin(player.gallopCycle) * 0.22;
+        playerModel.capePivot.rotation.x = (player.sprinting ? 0.68 : 0.42) + Math.sin(player.gallopCycle * 1.3) * 0.12;
+
+        // Hoof dust & beat SFX
+        player.dustTimer -= dt;
+        if (player.dustTimer <= 0) {
+          spawnParticles(player.pos, player.sprinting ? 3 : 1, 0x9c8266, player.sprinting ? 4.5 : 2.5, 0.45, true);
+          player.dustTimer = player.sprinting ? 0.08 : 0.18;
+        }
+        player.hoofTimer -= dt;
+        if (player.hoofTimer <= 0) {
+          sfx.playHoofbeat(player.sprinting ? 0.95 : 0.55);
+          player.hoofTimer = player.sprinting ? 0.16 : 0.28;
+        }
+      } else {
+        playerModel.legFL.hip.rotation.x *= 0.85;
+        playerModel.legFR.hip.rotation.x *= 0.85;
+        playerModel.legBL.hip.rotation.x *= 0.85;
+        playerModel.legBR.hip.rotation.x *= 0.85;
+        playerModel.horsePivot.position.y = 1.65 + Math.sin(game.elapsed * 2.6) * 0.03;
+        playerModel.horsePivot.rotation.x *= 0.85;
+        playerModel.capePivot.rotation.x = 0.18 + Math.sin(game.elapsed * 3.1) * 0.05;
+      }
+
+      // Arms, Sword Slash & Bow Draw Poses
+      if (player.weapon === 'bow') {
+        playerModel.slashMesh.material.opacity = 0;
+        if (player.bowDrawing) {
+          const pull = Math.min(1, player.bowCharge / player.bowDrawTime);
+          playerModel.armL.rotation.set(-Math.PI * 0.48, 0, 0.1);
+          playerModel.armR.rotation.set(-Math.PI * 0.46, 0.35 + pull * 0.4, -0.15);
+          playerModel.bowString.position.z = -0.05 - pull * 0.42;
+          playerModel.nockedArrow.position.z = -pull * 0.42;
+          playerModel.arrowGlowMat.opacity = pull >= 0.99 ? 0.85 : pull * 0.35;
+        } else {
+          playerModel.armL.rotation.set(-0.35, 0, 0.12);
+          playerModel.armR.rotation.set(-0.15, 0, -0.08);
+          playerModel.bowString.position.z = -0.05;
+          playerModel.arrowGlowMat.opacity = 0;
+        }
+      } else {
+        playerModel.armL.rotation.set(-0.22, 0, 0.08);
+        if (player.qiCastTimer > 0) {
+          const p = 1 - player.qiCastTimer / 0.32;
+          playerModel.armR.rotation.set(-1.3 + p * 2.2, 0.5 - p * 1.4, -0.35);
+          playerModel.slashMesh.material.color.setHex(0x8cf5ff);
+          playerModel.slashMesh.material.opacity = Math.sin(p * Math.PI) * 0.78;
+          playerModel.slashMesh.rotation.z = -0.9 + p * 2.0;
+        } else if (player.attackTimer > 0) {
+          const p = 1 - player.attackTimer / player.attackDuration;
+          const dirSign = player.comboStep === 2 ? -1 : 1;
+          playerModel.armR.rotation.set(-1.15 + p * 1.9, dirSign * (-1.1 + p * 2.4), -0.45 * dirSign);
+          playerModel.slashMesh.material.color.setHex(player.comboStep === 3 ? 0xff9a44 : 0xffd27a);
+          playerModel.slashMesh.material.opacity = Math.sin(p * Math.PI) * 0.72;
+          playerModel.slashMesh.rotation.z = dirSign * (-1.0 + p * 2.2);
+        } else {
+          playerModel.armR.rotation.set(-0.38, -0.18, -0.12);
+          playerModel.slashMesh.material.opacity = 0;
+        }
+      }
+
+      // Fade out Dash Afterimages
+      for (let i = afterimages.length - 1; i >= 0; i--) {
+        const a = afterimages[i];
+        a.life -= dt;
+        if (a.life <= 0) {
+          scene.remove(a.mesh);
+          a.mat.dispose();
+          afterimages.splice(i, 1);
+        } else {
+          a.mat.opacity = (a.life / a.maxLife) * 0.42;
+        }
+      }
+    }
+
+    /* =========================================================================
+       11. MOUNTED ENEMY BOSS AI & ANIMATION (No Ground Red Circles!)
+       ========================================================================= */
+    function updateBoss(dt) {
+      const toPlayer = new THREE.Vector3().subVectors(player.pos, boss.pos);
+      toPlayer.y = 0;
+      const dist = toPlayer.length();
+      const targetYaw = Math.atan2(toPlayer.x, toPlayer.z);
+      const p2 = boss.phase === 2;
+
+      boss.stateTimer -= dt;
+      boss.glintIntensity = Math.max(0, boss.glintIntensity - dt * 2.4);
+      bossModel.bossSweepMesh.material.opacity = Math.max(0, bossModel.bossSweepMesh.material.opacity - dt * 4.5);
+
+      let horseRearAngle = 0;
+      let armPoseX = -0.35;
+      let armPoseY = 0;
+      let armPoseZ = -0.15;
+
+      switch (boss.state) {
+        case 'CIRCLE': {
+          const desiredDist = 14.5;
+          const radial = dist > 0.01 ? toPlayer.clone().divideScalar(dist) : new THREE.Vector3(0, 0, 1);
+          const tangent = new THREE.Vector3(-radial.z * boss.circleDir, 0, radial.x * boss.circleDir);
+          const pull = THREE.MathUtils.clamp((dist - desiredDist) * 0.14, -0.75, 0.75);
+          const move = tangent.addScaledVector(radial, pull).normalize();
+
+          boss.speed = p2 ? 13.8 : 11.0;
+          boss.pos.addScaledVector(move, boss.speed * dt);
+          boss.yaw = angleLerp(boss.yaw, Math.atan2(move.x, move.z), dt * 6);
+
+          if (boss.stateTimer <= 0) {
+            if (dist < 8.5) {
+              if (Math.random() < 0.62) {
+                boss.state = 'SWEEP_WINDUP';
+                boss.stateTimer = p2 ? 0.56 : 0.72;
+                boss.attackHasHit = false;
+                boss.glintIntensity = 1.0;
+                sfx.playBladeChime();
+              } else {
+                boss.state = 'STOMP_WINDUP';
+                boss.stateTimer = p2 ? 0.72 : 0.88;
+                boss.attackHasHit = false;
+                sfx.playHorseNeigh();
+              }
+            } else {
+              boss.state = 'CHARGE_WINDUP';
+              boss.stateTimer = p2 ? 0.78 : 0.96;
+              boss.chargeCount = p2 ? 2 : 1;
+              boss.attackHasHit = false;
+              boss.glintIntensity = 1.0;
+              sfx.playHorseNeigh();
+            }
+          }
+          break;
+        }
+
+        case 'CHARGE_WINDUP': {
+          boss.speed = 0;
+          boss.yaw = angleLerp(boss.yaw, targetYaw, dt * 8.5);
+          horseRearAngle = -0.44;
+          armPoseX = -1.65;
+          armPoseZ = -0.5;
+          boss.glintIntensity = 0.75 + Math.sin(game.elapsed * 22) * 0.25;
+
+          if (boss.stateTimer <= 0) {
+            boss.state = 'CHARGE';
+            boss.stateTimer = p2 ? 0.98 : 1.08;
+            boss.attackHasHit = false;
+            boss.chargeDir.set(Math.sin(boss.yaw), 0, Math.cos(boss.yaw)).normalize();
+            sfx.playHoofbeat(1.5);
+          }
+          break;
+        }
+
+        case 'CHARGE': {
+          boss.speed = p2 ? 33.5 : 27.5;
+          boss.pos.addScaledVector(boss.chargeDir, boss.speed * dt);
+          horseRearAngle = 0.12;
+          armPoseX = -0.95;
+          armPoseY = 0.35;
+
+          boss.dustTimer -= dt;
+          if (boss.dustTimer <= 0) {
+            spawnParticles(boss.pos, 4, 0xa88a68, 6, 0.55, true);
+            boss.dustTimer = 0.05;
+          }
+
+          if (!boss.attackHasHit && dist < 3.45) {
+            boss.attackHasHit = true;
+            const knock = boss.chargeDir.clone();
+            damagePlayer(p2 ? 28 : 22, knock);
+          }
+
+          const hitEdge = boss.pos.length() >= ARENA_RADIUS - 3.2 || boss.pos.z <= -35.5;
+          if (boss.stateTimer <= 0 || hitEdge) {
+            boss.chargeCount--;
+            if (boss.chargeCount > 0 && !hitEdge) {
+              boss.state = 'CHARGE_WINDUP';
+              boss.stateTimer = 0.62;
+              sfx.playHorseNeigh();
+            } else {
+              boss.state = 'RECOVER';
+              boss.stateTimer = p2 ? 0.85 : 1.15;
+              boss.circleDir = Math.random() < 0.5 ? 1 : -1;
+            }
+          }
+          break;
+        }
+
+        case 'SWEEP_WINDUP': {
+          boss.speed = 3.5;
+          boss.yaw = angleLerp(boss.yaw, targetYaw, dt * 7);
+          armPoseX = -1.75;
+          armPoseY = -1.25;
+          boss.glintIntensity = 0.85;
+
+          if (boss.stateTimer <= 0) {
+            boss.state = 'SWEEP';
+            boss.stateTimer = 0.42;
+            boss.attackHasHit = false;
+            bossModel.bossSweepMesh.material.opacity = 0.78;
+            sfx.playSwordSwing(3);
+          }
+          break;
+        }
+
+        case 'SWEEP': {
+          boss.speed = 6.5;
+          const p = 1 - boss.stateTimer / 0.42;
+          armPoseX = -0.9;
+          armPoseY = -1.4 + p * 3.1;
+          bossModel.bossSweepMesh.rotation.z = -1.2 + p * 2.5;
+
+          if (!boss.attackHasHit && p > 0.15 && p < 0.72 && dist < 6.5) {
+            const bForward = new THREE.Vector3(Math.sin(boss.yaw), 0, Math.cos(boss.yaw));
+            const dirP = dist > 0.01 ? toPlayer.clone().divideScalar(dist) : bForward;
+            if (bForward.dot(dirP) > -0.15 || dist < 3.6) {
+              boss.attackHasHit = true;
+              damagePlayer(p2 ? 26 : 20, dirP);
+            }
+          }
+
+          if (boss.stateTimer <= 0) {
+            boss.state = 'RECOVER';
+            boss.stateTimer = p2 ? 0.8 : 1.1;
+          }
+          break;
+        }
+
+        case 'STOMP_WINDUP': {
+          boss.speed = 0;
+          boss.yaw = angleLerp(boss.yaw, targetYaw, dt * 6);
+          horseRearAngle = -0.62;
+          armPoseX = -1.8;
+
+          if (boss.stateTimer <= 0) {
+            boss.state = 'STOMP';
+            boss.stateTimer = 0.45;
+            boss.attackHasHit = false;
+            sfx.playStompBoom();
+            camState.shake = Math.max(camState.shake, 0.45);
+            spawnParticles(boss.pos, 24, 0xc99f72, 12, 0.65, true);
+
+            if (dist < 6.8) {
+              boss.attackHasHit = true;
+              const knock = dist > 0.01 ? toPlayer.clone().divideScalar(dist) : new THREE.Vector3(0, 0, -1);
+              damagePlayer(p2 ? 30 : 24, knock);
+            }
+          }
+          break;
+        }
+
+        case 'STOMP': {
+          boss.speed = 0;
+          horseRearAngle = 0.14;
+          if (boss.stateTimer <= 0) {
+            boss.state = 'RECOVER';
+            boss.stateTimer = p2 ? 0.9 : 1.25;
+          }
+          break;
+        }
+
+        case 'STAGGER': {
+          boss.speed = 0;
+          horseRearAngle = Math.sin(game.elapsed * 14) * 0.12;
+          armPoseX = 0.25;
+          if (boss.stateTimer <= 0) {
+            boss.state = 'CIRCLE';
+            boss.stateTimer = 1.4;
+          }
+          break;
+        }
+
+        case 'RECOVER':
+        default: {
+          boss.speed = 4.2;
+          boss.yaw = angleLerp(boss.yaw, targetYaw, dt * 4.5);
+          if (boss.stateTimer <= 0) {
+            boss.state = 'CIRCLE';
+            boss.stateTimer = (p2 ? 1.1 : 1.7) + Math.random() * 0.9;
+          }
+          break;
+        }
+      }
+
+      clampToArena(boss.pos, 2.4);
+
+      // Update Boss 3D Skeleton
+      bossModel.root.position.copy(boss.pos);
+      bossModel.root.rotation.y = boss.yaw;
+      bossModel.horsePivot.rotation.x += (horseRearAngle - bossModel.horsePivot.rotation.x) * Math.min(1, dt * 10);
+
+      if (boss.speed > 1.2) {
+        boss.gallopCycle += dt * (boss.speed * 0.85);
+        const s = Math.sin(boss.gallopCycle);
+        const c = Math.cos(boss.gallopCycle);
+
+        bossModel.legFL.hip.rotation.x = s * 0.72;
+        bossModel.legFL.knee.rotation.x = Math.max(0, -c) * 0.58;
+        bossModel.legFR.hip.rotation.x = Math.sin(boss.gallopCycle + 0.55) * 0.72;
+        bossModel.legFR.knee.rotation.x = Math.max(0, -Math.cos(boss.gallopCycle + 0.55)) * 0.58;
+        bossModel.legBL.hip.rotation.x = -s * 0.68;
+        bossModel.legBL.knee.rotation.x = Math.max(0, c) * 0.5;
+        bossModel.legBR.hip.rotation.x = -Math.sin(boss.gallopCycle + 0.55) * 0.68;
+        bossModel.legBR.knee.rotation.x = Math.max(0, Math.cos(boss.gallopCycle + 0.55)) * 0.5;
+
+        bossModel.horsePivot.position.y = 1.85 + Math.abs(s) * 0.16;
+        bossModel.rCapePivot.rotation.x = 0.45 + Math.min(0.45, boss.speed * 0.015);
+      } else {
+        const rearLift = Math.max(0, -bossModel.horsePivot.rotation.x);
+        bossModel.legFL.hip.rotation.x = -rearLift * 1.4;
+        bossModel.legFR.hip.rotation.x = -rearLift * 1.1;
+        bossModel.legBL.hip.rotation.x *= 0.85;
+        bossModel.legBR.hip.rotation.x *= 0.85;
+        bossModel.horsePivot.position.y = 1.85 + rearLift * 0.85;
+        bossModel.rCapePivot.rotation.x = 0.2;
+      }
+
+      bossModel.rightArm.rotation.x += (armPoseX - bossModel.rightArm.rotation.x) * Math.min(1, dt * 14);
+      bossModel.rightArm.rotation.y += (armPoseY - bossModel.rightArm.rotation.y) * Math.min(1, dt * 14);
+      bossModel.rightArm.rotation.z += (armPoseZ - bossModel.rightArm.rotation.z) * Math.min(1, dt * 14);
+
+      bossModel.glintMesh.material.opacity = boss.glintIntensity;
+      bossModel.glintMesh.scale.setScalar(0.65 + boss.glintIntensity * 0.85);
+      bossModel.glintMesh.rotation.y += dt * 7;
+      bossModel.halberdBladeMat.emissive.setHex(
+        boss.glintIntensity > 0.1 ? 0x6b3a10 : (p2 ? 0x3b0f0a : 0x000000)
+      );
+    }
+
+    /* =========================================================================
+       12. PROJECTILES UPDATE (Sword Qi & Bow Arrows)
+       ========================================================================= */
+    function updateProjectiles(dt) {
+      const boundLimit = (game.mode === 'pursuit' ? GRASSLAND_RADIUS : ARENA_RADIUS) + 22;
+
+      // Sword Qi Waves
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.life -= dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+
+        p.trailTick -= dt;
+        if (p.trailTick <= 0) {
+          spawnParticles(p.mesh.position, 2, 0x8cf5ff, 3, 0.25);
+          p.trailTick = 0.035;
+        }
+
+        if (game.mode === 'duel') {
+          const dx = p.mesh.position.x - boss.pos.x;
+          const dz = p.mesh.position.z - boss.pos.z;
+          const hitBoss = dx * dx + dz * dz < 3.4 * 3.4;
+
+          if (hitBoss) {
+            damageBoss(p.damage, true, true);
+            scene.remove(p.mesh);
+            projectiles.splice(i, 1);
+            continue;
+          }
+        } else {
+          // Piercing Sword Qi Wave slices through all enemy soldiers in its path!
+          if (!p.hitIds) p.hitIds = new Set();
+          const qiDir = p.vel.clone().normalize();
+          for (let j = enemySoldiers.length - 1; j >= 0; j--) {
+            const e = enemySoldiers[j];
+            if (p.hitIds.has(e.id)) continue;
+            const dx = p.mesh.position.x - e.pos.x;
+            const dz = p.mesh.position.z - e.pos.z;
+            if (dx * dx + dz * dz < 3.1 * 3.1) {
+              p.hitIds.add(e.id);
+              damageEnemySoldier(e, p.damage, true, qiDir, true);
+            }
+          }
+        }
+
+        if (p.life <= 0 || p.mesh.position.length() > boundLimit) {
+          scene.remove(p.mesh);
+          projectiles.splice(i, 1);
+        }
+      }
+
+      // Bow Arrows (Flat horizontal trajectory with swept collision check)
+      for (let i = arrows.length - 1; i >= 0; i--) {
+        const a = arrows[i];
+        a.life -= dt;
+        const prevX = a.mesh.position.x;
+        const prevZ = a.mesh.position.z;
+        a.mesh.position.addScaledVector(a.vel, dt);
+        a.mesh.lookAt(a.mesh.position.clone().add(a.vel));
+
+        if (a.isFull && Math.random() < 0.55) {
+          spawnParticles(a.mesh.position, 1, 0xffe484, 2, 0.18);
+        }
+
+        const segX = a.mesh.position.x - prevX;
+        const segZ = a.mesh.position.z - prevZ;
+        const segLenSq = segX * segX + segZ * segZ;
+
+        if (game.mode === 'duel') {
+          let t = 0;
+          if (segLenSq > 0.0001) {
+            t = THREE.MathUtils.clamp(((boss.pos.x - prevX) * segX + (boss.pos.z - prevZ) * segZ) / segLenSq, 0, 1);
+          }
+          const closestX = prevX + segX * t;
+          const closestZ = prevZ + segZ * t;
+          const dx = closestX - boss.pos.x;
+          const dz = closestZ - boss.pos.z;
+          const hitBoss = (dx * dx + dz * dz < 2.85 * 2.85) && a.mesh.position.y >= 0.3 && a.mesh.position.y <= 5.4;
+
+          if (hitBoss) {
+            damageBoss(a.damage, a.isFull, a.isFull);
+            scene.remove(a.mesh);
+            arrows.splice(i, 1);
+            continue;
+          }
+        } else {
+          if (!a.hitIds) a.hitIds = new Set();
+          if (a.pierceLeft === undefined) a.pierceLeft = a.isFull ? 3 : 1;
+          const arrowDir = a.vel.clone().normalize();
+          let destroyed = false;
+
+          for (let j = enemySoldiers.length - 1; j >= 0; j--) {
+            const e = enemySoldiers[j];
+            if (a.hitIds.has(e.id)) continue;
+            let t = 0;
+            if (segLenSq > 0.0001) {
+              t = THREE.MathUtils.clamp(((e.pos.x - prevX) * segX + (e.pos.z - prevZ) * segZ) / segLenSq, 0, 1);
+            }
+            const closestX = prevX + segX * t;
+            const closestZ = prevZ + segZ * t;
+            const dx = closestX - e.pos.x;
+            const dz = closestZ - e.pos.z;
+            if (dx * dx + dz * dz < 1.85 * 1.85) {
+              a.hitIds.add(e.id);
+              damageEnemySoldier(e, a.damage, a.isFull, arrowDir, true);
+              a.pierceLeft--;
+              if (a.pierceLeft <= 0) {
+                destroyed = true;
+                break;
+              }
+            }
+          }
+
+          if (destroyed) {
+            scene.remove(a.mesh);
+            arrows.splice(i, 1);
+            continue;
+          }
+        }
+
+        if (a.life <= 0 || a.mesh.position.length() > boundLimit + 6) {
+          scene.remove(a.mesh);
+          arrows.splice(i, 1);
+        }
+      }
+    }
+
+    /* =========================================================================
+       13. CAMERA & ENVIRONMENT ANIMATION
+       ========================================================================= */
+    function updateCamera(dt) {
+      const target = new THREE.Vector3(player.pos.x, 3.15, player.pos.z);
+      const horiz = Math.cos(camState.pitch) * camState.distance;
+      const vert = Math.sin(camState.pitch) * camState.distance;
+
+      const desired = new THREE.Vector3(
+        target.x - Math.sin(camState.yaw) * horiz,
+        Math.max(1.2, target.y + vert),
+        target.z - Math.cos(camState.yaw) * horiz
+      );
+
+      camera.position.lerp(desired, Math.min(1, dt * 12));
+
+      if (camState.shake > 0) {
+        camState.shake = Math.max(0, camState.shake - dt * 1.9);
+        const s = camState.shake * 0.75;
+        camera.position.x += (Math.random() - 0.5) * s;
+        camera.position.y += (Math.random() - 0.5) * s;
+        camera.position.z += (Math.random() - 0.5) * s;
+      }
+
+      camera.lookAt(target);
+    }
+
+    function updateEnvironment(time) {
+      const t = time * 0.001;
+
+      // Flickering War Braziers (Both City Gate Duel & Dusk Grassland Pursuit)
+      const activeBraziers = game.mode === 'duel' ? brazierLights : grasslandBraziers;
+      for (const b of activeBraziers) {
+        const flick = Math.sin(t * 9 + b.phase) * 0.25 + Math.cos(t * 15 + b.phase) * 0.15;
+        if (b.light) b.light.intensity = b.baseIntensity + flick * 1.1;
+        if (b.fireMesh) {
+          b.fireMesh.scale.y = 0.92 + flick * 0.35;
+          b.fireMesh.rotation.y = t * 2.5 + b.phase;
+        }
+      }
+
+      // Keep directional twilight shadow frustum centered around player across the vast grassland
+      if (game.mode === 'pursuit') {
+        sunLight.position.set(player.pos.x + 36, 48, player.pos.z + 28);
+        sunLight.target.position.set(player.pos.x, 0, player.pos.z);
+        sunLight.target.updateMatrixWorld();
+      }
+
+      // Wind-blown War Banners
+      for (let i = 0; i < banners.length; i++) {
+        banners[i].rotation.y = Math.sin(t * 3.2 + i * 0.9) * 0.24;
+      }
+
+      // Ambient Battlefield Embers (Consistent dark fiery dusk atmosphere in both chapters)
+      if (Math.random() < 0.24) {
+        const range = game.mode === 'pursuit' ? 36 : 28;
+        const pos = new THREE.Vector3(
+          player.pos.x + (Math.random() - 0.5) * range * 2,
+          0.6 + Math.random() * 2.4,
+          player.pos.z + (Math.random() - 0.5) * range * 2
+        );
+        spawnParticles(pos, 1, 0xff7b29, 1.4, 1.2, true);
+      }
+    }
+
+    /* =========================================================================
+       14. GAME FLOW (Reset, End, Pause, Upgrade & Author Dev Modals)
+       ========================================================================= */
+    function resetGame(targetMode = game.mode) {
+      // Clear active projectiles, afterimages & soldiers
+      for (const p of projectiles) scene.remove(p.mesh);
+      projectiles.length = 0;
+      for (const a of arrows) scene.remove(a.mesh);
+      arrows.length = 0;
+      for (const g of afterimages) {
+        scene.remove(g.mesh);
+        g.mat.dispose();
+      }
+      afterimages.length = 0;
+      clearSoldiers();
+
+      floatingLayer.innerHTML = '';
+      calloutBanner.innerHTML = '';
+
+      // Apply persistent upgraded stats before refilling HP & stamina
+      applyProgressionStats(false);
+
+      game.mode = targetMode === 'pursuit' ? 'pursuit' : 'duel';
+      setEnvironmentMode(game.mode);
+
+      game.status = 'playing';
+      game.elapsed = 0;
+      game.totalDamage = 0;
+      game.perfectDodges = 0;
+      game.hitStop = 0;
+
+      player.pos.set(0, 0, game.mode === 'pursuit' ? -30 : -24);
+      player.yaw = 0;
+      player.hp = player.maxHp;
+      player.stamina = player.maxStamina;
+      player.exhausted = false;
+      player.sprinting = false;
+      player.weapon = 'sword';
+      player.bowDrawing = false;
+      player.bowCharge = 0;
+      player.bowGraceTimer = 0;
+      player.bowSavedCharge = 0;
+      player.bowFullChimed = false;
+      player.bowNockCooldown = 0;
+      player.attackTimer = 0;
+      player.comboStep = 0;
+      player.comboWindow = 0;
+      player.meleeStreak = 0;
+      player.meleeStreakTimer = 0;
+      player.dashTimer = 0;
+      player.dashCooldown = 0;
+      player.iframeTimer = 0;
+      player.qiCooldown = 0;
+      player.qiCastTimer = 0;
+      player.hurtTimer = 0;
+
+      playerModel.swordGroup.visible = true;
+      playerModel.backBow.visible = true;
+      playerModel.sheathSword.visible = false;
+      playerModel.bowGroup.visible = false;
+      playerModel.nockedArrow.visible = false;
+
+      if (game.mode === 'pursuit') {
+        progression.pursuitUnlocked = true;
+        initPursuitBattle();
+        showCallout('草原追擊篇・率軍斬殺五十敵兵！', 'interrupt');
+        sfx.playWarHorn();
+      } else {
+        boss.pos.set(0, 0, 14);
+        boss.yaw = Math.PI;
+        boss.hp = boss.maxHp;
+        boss.phase = 1;
+        boss.state = 'CIRCLE';
+        boss.stateTimer = 1.4;
+        boss.circleDir = 1;
+        boss.speed = 0;
+        boss.glintIntensity = 0;
+
+        bossPhaseBadge.textContent = '一階段・鐵騎破陣';
+        bossPhaseBadge.classList.remove('phase2');
+      }
+
+      camState.yaw = 0;
+      camState.pitch = 0.36;
+      camState.distance = 13.0;
+      camState.shake = 0;
+
+      keys.w = keys.a = keys.s = keys.d = keys.shift = keys.r = false;
+      releaseRightMouseControl();
+      modalPausedStatus = null;
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
+
+      startOverlay.classList.add('hidden');
+      pauseOverlay.classList.add('hidden');
+      upgradeOverlay.classList.add('hidden');
+      devOverlay.classList.add('hidden');
+      endOverlay.classList.add('hidden');
+      hudEl.style.display = 'block';
+      renderUpgradeUI();
+      updateHUD();
+    }
+
+    function endGame(isVictory) {
+      game.status = isVictory ? 'victory' : 'defeat';
+      const titleEl = document.getElementById('end-title');
+      const descEl = document.getElementById('end-desc');
+      const restartBtn = document.getElementById('btn-restart');
+
+      endNoticeEl.style.display = 'none';
+      endNoticeEl.textContent = '';
+
+      if (game.mode === 'pursuit') {
+        if (isVictory) {
+          progression.points += 7;
+          progression.pursuitVictories += 1;
+          titleEl.textContent = '草原大捷・連斬五十！';
+          titleEl.className = 'game-title end-title victory';
+          descEl.textContent = '你率領守城精銳深入昏暗草原，在無數潰逃敵軍中連斬五十人，敵軍徹底喪膽！';
+          endRewardBanner.textContent = `🎉 斬殺五十敵軍獎勵：體強點 +7（累計大捷 ${progression.pursuitVictories} 次）`;
+          endRewardBanner.style.display = 'inline-block';
+        } else {
+          titleEl.textContent = '草原力竭';
+          titleEl.className = 'game-title end-title defeat';
+          descEl.textContent = `你在草原追擊戰中斬殺了 ${pursuit.kills} 名敵軍，強化屬性後可再度率軍追擊！`;
+          endRewardBanner.style.display = 'none';
+        }
+        btnChargeSoldiers.style.display = 'inline-block';
+        btnChargeSoldiers.textContent = '🐎 再次追殺敵軍（草原篇）';
+        restartBtn.textContent = '🏯 帶著數值回到大將篇';
+      } else {
+        if (isVictory) {
+          progression.points += 5;
+          progression.victories += 1;
+          progression.pursuitUnlocked = true;
+          titleEl.textContent = '斬將解圍！';
+          titleEl.className = 'game-title end-title victory';
+          descEl.textContent = '敵軍先鋒大將落馬陣亡，敵兵正向草原四散潰逃！即刻率軍追殺或重戰敵將！';
+          endRewardBanner.textContent = `🎉 擊敗敵將獎勵：體強點 +5（累計擊敗 ${progression.victories} 次）`;
+          endRewardBanner.style.display = 'inline-block';
+          btnChargeSoldiers.style.display = 'inline-block';
+          btnChargeSoldiers.textContent = '⚔️ 追殺敵軍小兵（進入草原篇）';
+          restartBtn.textContent = '🐎 帶著數值重打敵將';
+        } else {
+          titleEl.textContent = '力竭陣亡';
+          titleEl.className = 'game-title end-title defeat';
+          descEl.textContent = '守城大將倒於城門之前，可先強化數值後再度迎戰玄甲鐵騎！';
+          endRewardBanner.style.display = 'none';
+          btnChargeSoldiers.style.display = progression.pursuitUnlocked ? 'inline-block' : 'none';
+          btnChargeSoldiers.textContent = '🐎 前往草原追殺小兵';
+          restartBtn.textContent = '🐎 帶著數值重打敵將';
+        }
+      }
+
+      const mins = String(Math.floor(game.elapsed / 60)).padStart(2, '0');
+      const secs = String(Math.floor(game.elapsed % 60)).padStart(2, '0');
+      document.getElementById('stat-time').textContent = `${mins}:${secs}`;
+      document.getElementById('stat-dmg').textContent = Math.round(game.totalDamage);
+      document.getElementById('stat-dodge').textContent = game.mode === 'pursuit'
+        ? `${pursuit.kills} 斬`
+        : game.perfectDodges;
+
+      keys.w = keys.a = keys.s = keys.d = keys.shift = keys.r = false;
+      releaseRightMouseControl();
+      renderUpgradeUI();
+      updateHUD();
+      endOverlay.classList.remove('hidden');
+    }
+
+    function openUpgradeModal() {
+      if (game.status === 'playing') {
+        modalPausedStatus = 'playing';
+        game.status = 'paused';
+        keys.w = keys.a = keys.s = keys.d = keys.shift = keys.r = false;
+        releaseRightMouseControl();
+      }
+      renderUpgradeUI();
+      upgradeOverlay.classList.remove('hidden');
+    }
+
+    function closeUpgradeModal() {
+      upgradeOverlay.classList.add('hidden');
+      if (modalPausedStatus === 'playing' && devOverlay.classList.contains('hidden')) {
+        game.status = 'playing';
+        modalPausedStatus = null;
+      }
+    }
+
+    function openDevModal() {
+      if (game.status === 'playing') {
+        modalPausedStatus = 'playing';
+        game.status = 'paused';
+        keys.w = keys.a = keys.s = keys.d = keys.shift = keys.r = false;
+        releaseRightMouseControl();
+      }
+      devAuthError.textContent = '';
+      devStatusMsg.textContent = '';
+      if (progression.devUnlocked) {
+        devAuthView.style.display = 'none';
+        devPanelView.style.display = 'block';
+        renderUpgradeUI();
+      } else {
+        devAuthView.style.display = 'block';
+        devPanelView.style.display = 'none';
+        devPasswordInput.value = '';
+        setTimeout(() => devPasswordInput.focus(), 40);
+      }
+      devOverlay.classList.remove('hidden');
+    }
+
+    function closeDevModal() {
+      devOverlay.classList.add('hidden');
+      if (modalPausedStatus === 'playing' && upgradeOverlay.classList.contains('hidden')) {
+        game.status = 'playing';
+        modalPausedStatus = null;
+      }
+    }
+
+    function verifyDevPassword() {
+      if (devPasswordInput.value.trim() === '15208') {
+        progression.devUnlocked = true;
+        devAuthError.textContent = '';
+        devAuthView.style.display = 'none';
+        devPanelView.style.display = 'block';
+        renderUpgradeUI();
+        sfx.init();
+        sfx.playPerfectDodge();
+      } else {
+        devAuthError.textContent = '密碼錯誤，無法開啟作者測試面板。';
+        devPasswordInput.select();
+      }
+    }
+
+    function addDevPoints(amount) {
+      const n = Math.floor(Number(amount));
+      if (!Number.isFinite(n) || n <= 0) {
+        devStatusMsg.style.color = '#ff6b5a';
+        devStatusMsg.textContent = '請輸入大於 0 的正整數點數。';
+        return;
+      }
+      progression.points += n;
+      devStatusMsg.style.color = '#7de59e';
+      devStatusMsg.textContent = `已增加 +${n} 體強點！（目前共 ${progression.points} 點）`;
+      renderUpgradeUI();
+      updateHUD();
+      sfx.init();
+      sfx.playBowFullChime();
+    }
+
+    function togglePause() {
+      if (!devOverlay.classList.contains('hidden')) {
+        closeDevModal();
+        return;
+      }
+      if (!upgradeOverlay.classList.contains('hidden')) {
+        closeUpgradeModal();
+        return;
+      }
+      if (game.status === 'playing') {
+        game.status = 'paused';
+        keys.w = keys.a = keys.s = keys.d = keys.shift = keys.r = false;
+        releaseRightMouseControl();
+
+        if (game.mode === 'pursuit') {
+          pauseSubtitle.textContent = `目前章節：草原追擊篇（已斬敵軍 ${pursuit.kills} / ${pursuit.targetKills}），可隨時切換回大將篇。`;
+          btnSwitchMode.style.display = 'inline-block';
+          btnSwitchMode.textContent = '🏯 回到大將篇（城下單挑）';
+        } else {
+          pauseSubtitle.textContent = '目前章節：大將單挑篇。重整呼吸，觀察敵將戰馬起手動作與兵器閃光。';
+          if (progression.pursuitUnlocked) {
+            btnSwitchMode.style.display = 'inline-block';
+            btnSwitchMode.textContent = '🐎 前往草原篇（追殺小兵）';
+          } else {
+            btnSwitchMode.style.display = 'none';
+          }
+        }
+
+        pauseOverlay.classList.remove('hidden');
+      } else if (game.status === 'paused') {
+        game.status = 'playing';
+        pauseOverlay.classList.add('hidden');
+      }
+    }
+
+    /* =========================================================================
+       15. INPUT EVENT LISTENERS (Keyboard, Mouse Orbit & Buttons)
+       ========================================================================= */
+    document.addEventListener('contextmenu', (e) => e.preventDefault(), { capture: true });
+    window.addEventListener('dragstart', (e) => e.preventDefault());
+
+    function setMoveKey(e, isDown) {
+      switch (e.code) {
+        case 'KeyW': keys.w = isDown; break;
+        case 'KeyA': keys.a = isDown; break;
+        case 'KeyS': keys.s = isDown; break;
+        case 'KeyD': keys.d = isDown; break;
+        case 'ShiftLeft':
+        case 'ShiftRight': keys.shift = isDown; break;
+        case 'KeyR': keys.r = isDown; break;
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      const isTyping = document.activeElement &&
+        (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA');
+
+      if (isTyping) {
+        if (e.code === 'Escape') {
+          closeDevModal();
+        }
+        return;
+      }
+
+      setMoveKey(e, true);
+      if (e.repeat) return;
+
+      if (e.code === 'Escape') {
+        togglePause();
+        return;
+      }
+      if (game.status !== 'playing') return;
+      sfx.init();
+
+      if (e.code === 'Digit1' || e.code === 'Numpad1') {
+        switchWeapon('sword');
+      } else if (e.code === 'Digit2' || e.code === 'Numpad2') {
+        switchWeapon('bow');
+      } else if (e.code === 'KeyE') {
+        triggerDash();
+      } else if (e.code === 'KeyQ') {
+        triggerSwordQi();
+      } else if (e.code === 'KeyR' && player.weapon !== 'bow') {
+        showCallout('請先按 2 切換強弓！', 'dodge');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      setMoveKey(e, false);
+    });
+
+    window.addEventListener('blur', () => {
+      keys.w = keys.a = keys.s = keys.d = keys.shift = keys.r = false;
+      releaseRightMouseControl();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        keys.w = keys.a = keys.s = keys.d = keys.shift = keys.r = false;
+        releaseRightMouseControl();
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (game.status !== 'playing' || e.button !== 2) return;
+      activeRightPointerId = e.pointerId;
+      try {
+        renderer.domElement.setPointerCapture(e.pointerId);
+      } catch (_) {}
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (e.pointerId === activeRightPointerId || e.button === 2) {
+        releaseRightMouseControl();
+      }
+    });
+
+    renderer.domElement.addEventListener('pointercancel', () => {
+      releaseRightMouseControl();
+    });
+
+    window.addEventListener('mousedown', (e) => {
+      if (game.status !== 'playing') return;
+      if (e.target.closest('button')) return;
+      sfx.init();
+      if (e.button === 2) {
+        e.preventDefault();
+        isRightMouseDown = true;
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+        renderer.domElement.style.cursor = 'grabbing';
+      } else if (e.button === 0) {
+        triggerMeleeAttack();
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 2 || (e.buttons & 2) === 0) {
+        releaseRightMouseControl();
+      }
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (game.status !== 'playing') {
+        if (isRightMouseDown) releaseRightMouseControl();
+        return;
+      }
+
+      // Sync directly with real right-button hardware state so it never gets stuck on or off
+      const rightHeld = (e.buttons & 2) !== 0;
+      if (!rightHeld) {
+        if (isRightMouseDown) releaseRightMouseControl();
+        return;
+      }
+
+      if (!isRightMouseDown) {
+        isRightMouseDown = true;
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+        renderer.domElement.style.cursor = 'grabbing';
+        return;
+      }
+
+      const dx = e.clientX - lastMouseX;
+      const dy = e.clientY - lastMouseY;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+
+      // Ignore sudden cursor jump spikes when re-entering canvas
+      if (Math.abs(dx) > 240 || Math.abs(dy) > 240) return;
+
+      camState.yaw -= dx * 0.0058;
+      camState.pitch = THREE.MathUtils.clamp(camState.pitch + dy * 0.0048, 0.18, 1.12);
+    });
+
+    window.addEventListener('wheel', (e) => {
+      if (game.status !== 'playing') return;
+      camState.distance = THREE.MathUtils.clamp(camState.distance + e.deltaY * 0.006, 7.5, 18.5);
+    }, { passive: true });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Buttons
+    document.getElementById('btn-start').addEventListener('click', () => {
+      sfx.init();
+      sfx.playWarHorn();
+      resetGame('duel');
+    });
+    document.getElementById('btn-resume').addEventListener('click', togglePause);
+    document.getElementById('btn-restart-pause').addEventListener('click', () => {
+      sfx.init();
+      resetGame(game.mode);
+    });
+    btnSwitchMode.addEventListener('click', () => {
+      sfx.init();
+      resetGame(game.mode === 'pursuit' ? 'duel' : 'pursuit');
+    });
+    document.getElementById('btn-restart').addEventListener('click', () => {
+      sfx.init();
+      resetGame('duel');
+    });
+    document.getElementById('btn-pause').addEventListener('click', togglePause);
+    document.getElementById('btn-mute').addEventListener('click', (e) => {
+      sfx.init();
+      const muted = sfx.toggleMute();
+      e.target.textContent = muted ? '🔇 音效：關' : '🔊 音效：開';
+    });
+
+    // Upgrade Panel Buttons (Works in both Post-Battle & Mid-Game panels)
+    document.querySelectorAll('[data-upgrade]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        spendUpgradePoint(btn.getAttribute('data-upgrade'));
+      });
+    });
+
+    document.getElementById('btn-open-upgrade').addEventListener('click', openUpgradeModal);
+    document.getElementById('btn-close-upgrade').addEventListener('click', closeUpgradeModal);
+
+    // Post-Victory "Charge Enemy Soldiers" -> Enter Grassland Pursuit Chapter
+    btnChargeSoldiers.addEventListener('click', () => {
+      sfx.init();
+      resetGame('pursuit');
+    });
+
+    // Author Dev Panel Listeners (Password: 15208)
+    document.getElementById('btn-dev-toggle').addEventListener('click', openDevModal);
+    document.getElementById('btn-dev-cancel').addEventListener('click', closeDevModal);
+    document.getElementById('btn-dev-close').addEventListener('click', closeDevModal);
+    document.getElementById('btn-dev-unlock').addEventListener('click', verifyDevPassword);
+    devPasswordInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') verifyDevPassword();
+    });
+    document.querySelectorAll('[data-dev-add]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        addDevPoints(btn.getAttribute('data-dev-add'));
+      });
+    });
+    document.getElementById('btn-dev-add-custom').addEventListener('click', () => {
+      addDevPoints(devPointsInput.value);
+    });
+    devPointsInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') addDevPoints(devPointsInput.value);
+    });
+    /* =========================================================================
+       16. MAIN ANIMATION LOOP
+       ========================================================================= */
+    let lastTime = 0;
+
+    function animate(time = 0) {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(0.05, (time - lastTime) / 1000 || 0.016);
+      lastTime = time;
+
+      updateEnvironment(time);
+
+      if (game.status === 'playing') {
+        game.elapsed += rawDt;
+        if (game.hitStop > 0) {
+          game.hitStop -= rawDt;
+        } else {
+          updatePlayer(rawDt);
+          if (game.mode === 'duel') {
+            updateBoss(rawDt);
+          } else {
+            updatePursuit(rawDt);
+          }
+          updateProjectiles(rawDt);
+          updateParticles(rawDt);
+          sfx.updateAmbience(rawDt, game.mode === 'duel' ? boss.speed : 0, true);
+        }
+        updateCamera(rawDt);
+        updateHUD();
+        if (game.mode === 'pursuit') {
+          drawPursuitRadar();
+        }
+      } else if (game.status === 'start') {
+        // Cinematic slow orbit around the duel field before start
+        const a = time * 0.00022;
+        camera.position.set(Math.sin(a) * 26, 12, Math.cos(a) * 26 - 6);
+        camera.lookAt(0, 2.5, -6);
+        updateParticles(rawDt);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      playerModel.root.position.copy(player.pos);
+      bossModel.root.position.copy(boss.pos);
+      bossModel.root.rotation.y = boss.yaw;
+      animate();
+    };
+  </script>
+</body>
+</html>

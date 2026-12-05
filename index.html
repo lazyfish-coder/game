@@ -111,6 +111,11 @@
             box-shadow: 0 22px 46px rgba(244, 63, 94, 0.24);
         }
 
+        .card.battle:hover {
+            border-color: rgba(245, 158, 11, 0.85);
+            box-shadow: 0 22px 46px rgba(220, 38, 38, 0.28);
+        }
+
         .icon {
             width: 64px;
             height: 64px;
@@ -129,6 +134,11 @@
         .card.spin .icon {
             background: linear-gradient(135deg, rgba(251, 113, 133, 0.28), rgba(56, 189, 248, 0.22));
             border: 1.5px solid rgba(251, 113, 133, 0.45);
+        }
+
+        .card.battle .icon {
+            background: linear-gradient(135deg, rgba(220, 38, 38, 0.32), rgba(245, 158, 11, 0.28));
+            border: 1.5px solid rgba(245, 158, 11, 0.55);
         }
 
         .card h2 {
@@ -165,6 +175,10 @@
             color: #fecdd3;
         }
 
+        .card.battle .tag {
+            color: #fde68a;
+        }
+
         .play-btn {
             margin-top: 6px;
             padding: 12px 18px;
@@ -184,6 +198,11 @@
         .card.spin .play-btn {
             background: linear-gradient(135deg, #e11d48, #fb7185);
             box-shadow: 0 8px 20px rgba(225, 29, 72, 0.35);
+        }
+
+        .card.battle .play-btn {
+            background: linear-gradient(135deg, #b91c1c, #d97706);
+            box-shadow: 0 8px 20px rgba(185, 28, 28, 0.4);
         }
 
         .card:hover .play-btn {
@@ -229,6 +248,18 @@
                     <span class="tag">武器庫存檔</span>
                 </div>
                 <div class="play-btn">⚡ 開始遊玩 Spin</div>
+            </a>
+
+            <a class="card battle" href="./battle.html">
+                <div class="icon">🐎</div>
+                <h2>孤城血戰：城下單挑</h2>
+                <p>3D 馬上動作對決！化身銀甲白馬守城大將，自由切換戰劍與強弓、閃避無敵與破陣劍氣，城下單挑玄甲鐵騎大將，擊敗後更可率軍進入草原追殺潰軍！</p>
+                <div class="tags">
+                    <span class="tag">3D 馬上動作</span>
+                    <span class="tag">戰劍／強弓切換</span>
+                    <span class="tag">草原追擊篇</span>
+                </div>
+                <div class="play-btn">🔥 開始遊玩 Battle</div>
             </a>
         </section>
 

@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>地心歸途：太陽系八大行星＋太空商店（自由拖星版）</title>
+    <title>地心歸途：太陽系最終章（太陽＋八大行星＋太空商店）</title>
     <style>
         /* =========================================================================
        Clean, Minimal Native CSS — Cute 2D Vector Space Aesthetic
@@ -320,6 +320,13 @@
 
         .icon-btn:active {
             transform: scale(0.95);
+        }
+
+        .icon-btn.active {
+            background: linear-gradient(135deg, rgba(217, 119, 6, 0.88), rgba(234, 179, 8, 0.88));
+            border-color: #fef08a;
+            color: #0f172a;
+            box-shadow: 0 0 18px rgba(250, 204, 21, 0.65);
         }
 
         /* Active Hook Status Banner */
@@ -1040,7 +1047,19 @@
                     <span>23. ☄️ 收服水星雙衛星</span><span class="chapter-tag">雙衛星</span>
                 </button>
                 <button class="chapter-opt" data-preset="24" type="button">
-                    <span>24. 🌌 自由拖星模式 (八大行星全解鎖)</span><span class="chapter-tag">自由拖曳</span>
+                    <span>24. 🚀 太陽遠征 (從地球向上出發)</span><span class="chapter-tag">上12000px</span>
+                </button>
+                <button class="chapter-opt" data-preset="25" type="button">
+                    <span>25. ☀️ 太陽重塑 (直達太陽核心)</span><span class="chapter-tag">20塊</span>
+                </button>
+                <button class="chapter-opt" data-preset="26" type="button">
+                    <span>26. ✨ 合成光芒核心 (點亮太陽)</span><span class="chapter-tag">5塊</span>
+                </button>
+                <button class="chapter-opt" data-preset="27" type="button">
+                    <span>27. 🧲 匯聚太陽系 (拉回八大行星)</span><span class="chapter-tag">八星歸位</span>
+                </button>
+                <button class="chapter-opt" data-preset="28" type="button">
+                    <span>28. 🌌 太陽系完成＆自由拖星模式</span><span class="chapter-tag">全解鎖</span>
                 </button>
             </div>
         </div>
@@ -1052,6 +1071,7 @@
             <canvas id="radar-canvas"></canvas>
         </div>
         <div class="right-btns">
+            <button id="btn-overview" class="icon-btn" type="button" title="切換太陽系俯瞰超大視角 (V)">🔭 超大視角 (V)</button>
             <button id="btn-open-map" class="icon-btn" type="button">🗺️ 大地圖 (M)</button>
             <button id="btn-mute" class="icon-btn" type="button" title="音效開關">🔊</button>
             <button id="btn-rescue" class="icon-btn" type="button" title="返回最近星球補滿燃料">🔄</button>
@@ -1127,9 +1147,10 @@
     <!-- Fullscreen Interactive 32,000px Star Map -->
     <div id="starmap-overlay">
         <div id="starmap-header">
-            <div class="starmap-title">🗺️ 太陽系八大行星超大地圖（32,000 px 全星域）</div>
+            <div class="starmap-title">🗺️ 太陽系全星域超大地圖（含太陽與八大行星）</div>
             <div class="starmap-controls">
                 <button class="map-btn" data-focus="PANORAMA" type="button">🌌 全覽</button>
+                <button class="map-btn" data-focus="SUN" type="button">☀️ 太陽</button>
                 <button class="map-btn" data-focus="MERCURY" type="button">🪨 水星</button>
                 <button class="map-btn" data-focus="VENUS" type="button">💛 金星</button>
                 <button class="map-btn" data-focus="NEPTUNE" type="button">🔵 海王星</button>
@@ -1205,7 +1226,10 @@
                 VENUS_MOONS: 15,
                 MERCURY: 16,
                 MERCURY_MOONS: 17,
-                FREE_ROAM: 18
+                SUN: 18,
+                RADIANCE_CORE: 19,
+                SOLAR_ASSEMBLY: 20,
+                FREE_ROAM: 21
             };
 
             const PHYS = {
@@ -1239,7 +1263,7 @@
                 FUEL_BONUS: 0.5
             };
 
-            // Initial planet coordinates (Left: Uranus 7000px, Neptune 6500px; Lower-Left: Venus 6000px from Earth, Mercury 5500px left of Venus; Right: Mars/Jupiter/Saturn)
+            // Initial planet coordinates (Sun 12,000px directly ABOVE Earth!)
             const EARTH_INIT = { x: 0, y: 0 };
             const MOON_INIT = { x: 1050, y: -900 };
             const MARS_INIT = { x: 4800, y: -3600 };
@@ -1249,6 +1273,17 @@
             const NEPTUNE_INIT = { x: -11600, y: -6700 };
             const VENUS_INIT = { x: -4800, y: 3600 };
             const MERCURY_INIT = { x: -10300, y: 3600 };
+            const SUN_INIT = { x: 0, y: -12000 };
+            const RADIANCE_INIT = { x: 0, y: -12920 };
+
+            // Exact Sun area radii relative to Earth (R=95): Core = 3x Earth area (~165), Restored = 5x Earth area (~212)
+            const SUN_R_CORE = Math.round(95 * Math.sqrt(3));      // 165 px (3x Earth area)
+            const SUN_R_RESTORED = Math.round(95 * Math.sqrt(5));  // 212 px (5x Earth area)
+            const SUN_GRAVITY = {
+                RADIUS: 6200,
+                PULL_SLOW_FACTOR: 0.42,
+                PULL_BACK_ACCEL: 58
+            };
 
             const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
             const lerp = (a, b, t) => a + (b - a) * t;
@@ -1574,16 +1609,19 @@
                             URANUS: [185.00, 277.18, 369.99, 466.16, 554.37, 739.99, 932.33], // Ethereal crystalline F# Maj9
                             NEPTUNE: [123.47, 185.00, 246.94, 293.66, 369.99, 493.88, 587.33], // Deep oceanic B min9
                             VENUS: [246.94, 311.13, 369.99, 466.16, 554.37, 622.25], // Warm shimmering B Maj9
-                            MERCURY: [329.63, 415.30, 493.88, 622.25, 739.99, 987.77] // Crisp metallic E Maj9
+                            MERCURY: [329.63, 415.30, 493.88, 622.25, 739.99, 987.77], // Crisp metallic E Maj9
+                            SUN: [130.81, 196.00, 261.63, 329.63, 392.00, 493.88, 587.33, 783.99], // Grand cosmic C Maj9 fanfare
+                            RADIANCE: [261.63, 392.00, 523.25, 659.25, 783.99, 1046.50, 1318.51] // Blazing celestial light chord
                         };
-                        const notes = chords[kind] || chords.EARTH;
+                        const chordKey = kind === 'RADIANCE_CORE' ? 'RADIANCE' : kind;
+                        const notes = chords[chordKey] || chords.EARTH;
                         notes.forEach((f, i) => {
                             const osc = this.ctx.createOscillator();
                             const g = this.ctx.createGain();
-                            osc.type = (kind === 'URANUS' || kind === 'MERCURY') ? (i >= 3 ? 'sine' : 'triangle') : ((kind === 'JUPITER' || kind === 'SATURN' || kind === 'NEPTUNE') && i < 2 ? 'sawtooth' : 'triangle');
+                            osc.type = (chordKey === 'URANUS' || chordKey === 'MERCURY' || chordKey === 'RADIANCE') ? (i >= 3 ? 'sine' : 'triangle') : ((chordKey === 'JUPITER' || chordKey === 'SATURN' || chordKey === 'NEPTUNE' || chordKey === 'SUN') && i < 2 ? 'sawtooth' : 'triangle');
                             const filter = this.ctx.createBiquadFilter();
                             filter.type = 'lowpass';
-                            filter.frequency.value = kind === 'JUPITER' ? 950 : (kind === 'NEPTUNE' ? 1150 : (kind === 'SATURN' ? 1450 : ((kind === 'URANUS' || kind === 'MERCURY') ? 2400 : 1850)));
+                            filter.frequency.value = chordKey === 'JUPITER' ? 950 : (chordKey === 'NEPTUNE' ? 1150 : (chordKey === 'SATURN' ? 1450 : ((chordKey === 'URANUS' || chordKey === 'MERCURY' || chordKey === 'RADIANCE') ? 2600 : (chordKey === 'SUN' ? 2100 : 1850))));
 
                             osc.frequency.setValueAtTime(f, t + i * 0.08);
                             g.gain.setValueAtTime(0.001, t + i * 0.08);
@@ -2039,6 +2077,62 @@
                 }
             ];
 
+            // The Sun (12,000px above Earth; Core = 3x Earth area [R=165], Restored = 5x Earth area [R=212])
+            const sun = {
+                id: 'sun',
+                kind: 'SUN',
+                name: '太陽核心',
+                x: SUN_INIT.x,
+                y: SUN_INIT.y,
+                radius: SUN_R_CORE,
+                coreRadius: SUN_R_CORE,
+                restoredRadius: SUN_R_RESTORED,
+                unlocked: false,
+                sectors: Array(20).fill(false),
+                restored: false,
+                radiant: false,
+                restoreAnim: 0,
+                radiantAnim: 0,
+                hookClawAngle: null
+            };
+
+            // Radiance Core (5 fragments to ignite the Sun's full corona & Solar Gravity Well)
+            const radianceCore = {
+                id: 'radiance_core',
+                kind: 'RADIANCE_CORE',
+                name: '光芒核心',
+                x: RADIANCE_INIT.x,
+                y: RADIANCE_INIT.y,
+                radius: 56,
+                unlocked: false,
+                sectors: Array(5).fill(false),
+                restored: false,
+                fused: false,
+                restoreAnim: 0,
+                hookClawAngle: null
+            };
+
+            // All 8 major planets in heliocentric orbital order around the Sun
+            const solarPlanets = [mercury, venus, earth, mars, jupiter, saturn, uranus, neptune];
+            const solarOrbitSpecs = [
+                { p: mercury, r: 560, a: 0.25, spd: 0.36 },
+                { p: venus, r: 1080, a: 1.15, spd: 0.28 },
+                { p: earth, r: 1580, a: 2.05, spd: 0.22 },
+                { p: mars, r: 2080, a: 2.95, spd: 0.17 },
+                { p: jupiter, r: 2850, a: 3.85, spd: 0.11 },
+                { p: saturn, r: 3880, a: 4.75, spd: 0.08 },
+                { p: uranus, r: 4920, a: 5.55, spd: 0.058 },
+                { p: neptune, r: 5900, a: 0.65, spd: 0.044 }
+            ];
+            solarOrbitSpecs.forEach(({ p, r, a, spd }) => {
+                p.sunOrbitRadius = r;
+                p.sunOrbitAngle = a;
+                p.sunOrbitSpeed = spd;
+                p.sunOrbiting = false;
+                p.sunCurRadius = r;
+                p.sunPulledOut = false;
+            });
+
             // Space Shop Station & Upgrade Progression (persists across chapters)
             const spaceShop = {
                 id: 'space_shop',
@@ -2071,6 +2165,8 @@
                 if (body.kind === 'NEPTUNE') return neptune.restored ? '海王星' : '海王星核心';
                 if (body.kind === 'VENUS') return venus.restored ? '金星' : '金星核心';
                 if (body.kind === 'MERCURY') return mercury.restored ? '水星' : '水星核心';
+                if (body.kind === 'SUN') return sun.radiant ? '璀璨太陽' : (sun.restored ? '太陽' : '太陽核心');
+                if (body.kind === 'RADIANCE_CORE') return '光芒核心';
                 if (body.kind === 'SHOP') return '太空商店';
                 return body.name || '天體';
             }
@@ -2351,6 +2447,64 @@
                         hookClawAngle: null
                     });
                 });
+
+                // 20 Sun solar-plasma fragments: 1350px to 3450px around the Sun (0, -12000)
+                const sunNames = [
+                    '氫核融合塊', '日冕電漿塊', '太陽黑子核', '熾焰耀斑塊', '對流層火岩',
+                    '光球金漿塊', '色球赤焰核', '日珥磁環塊', '太陽風暴塊', '伽馬輻射核',
+                    '赤道熾熱帶', '北極日冕洞', '南極日珥弧', '超級米粒組織', '磁重聯火花',
+                    '核聚變氦核', '金紅電漿雲', '日震波震源', '高能光子塊', '恆星冠冕晶'
+                ];
+                sunNames.forEach((name, idx) => {
+                    const ang = (idx / 20) * Math.PI * 2 - Math.PI / 2;
+                    const ringIdx = idx % 4;
+                    const dist = 1360 + ringIdx * 640 + (idx % 2) * 140;
+                    fragments.push({
+                        id: `sun_f_${idx}`,
+                        kind: 'FRAGMENT',
+                        group: 'SUN',
+                        sectorIndex: idx,
+                        name,
+                        x: sun.x + Math.cos(ang) * dist,
+                        y: sun.y + Math.sin(ang) * dist,
+                        radius: 48,
+                        poly: makeIrregularPolygon(900 + idx, 10, 48, 0.28),
+                        fill: idx % 3 === 0 ? '#ef4444' : (idx % 3 === 1 ? '#f97316' : '#f59e0b'),
+                        accent: '#fef08a',
+                        stroke: '#fde047',
+                        collected: false,
+                        reeling: false,
+                        hookClawAngle: null
+                    });
+                });
+
+                // 5 Radiance Core light-crystal fragments: 900px to 1820px around Radiance Core
+                const radConfigs = [
+                    { ang: -2.4, dist: 920, name: '晨曦光束塊' },
+                    { ang: -1.15, dist: 1220, name: '極晝聖輝晶' },
+                    { ang: 0.15, dist: 1480, name: '日冕金羽核' },
+                    { ang: 1.45, dist: 1780, name: '純白光子流' },
+                    { ang: 2.65, dist: 1120, name: '恆星永晝核' }
+                ];
+                radConfigs.forEach((cfg, idx) => {
+                    fragments.push({
+                        id: `rad_f_${idx}`,
+                        kind: 'FRAGMENT',
+                        group: 'RADIANCE',
+                        sectorIndex: idx,
+                        name: cfg.name,
+                        x: radianceCore.x + Math.cos(cfg.ang) * cfg.dist,
+                        y: radianceCore.y + Math.sin(cfg.ang) * cfg.dist,
+                        radius: 40,
+                        poly: makeIrregularPolygon(940 + idx, 8, 40, 0.24),
+                        fill: idx % 2 === 0 ? '#fef9c3' : '#fde047',
+                        accent: '#ffffff',
+                        stroke: '#ffffff',
+                        collected: false,
+                        reeling: false,
+                        hookClawAngle: null
+                    });
+                });
             }
 
             /* =========================================================================
@@ -2362,7 +2516,22 @@
             let pendingNextStage = null;
             let isStarMapOpen = false;
             let isShopOpen = false;
+            let solarOverview = false;
+            let overviewZoomScale = 1.0;
             let toastTimer = null;
+
+            function toggleSolarOverview(forceState) {
+                const next = typeof forceState === 'boolean' ? forceState : !solarOverview;
+                solarOverview = next;
+                overviewZoomScale = 1.0;
+                const btn = document.getElementById('btn-overview');
+                if (btn) btn.classList.toggle('active', solarOverview);
+                if (solarOverview) {
+                    showToast('🔭 超大視角開啟！可俯瞰整個太陽系（滾輪可縮放，再按 V 返回跟隨視角）！', 3400);
+                } else {
+                    showToast('🎯 已切回近距離跟隨視角！', 1800);
+                }
+            }
 
             const player = {
                 x: 0,
@@ -2456,6 +2625,8 @@
                 for (const p of majorCheck) {
                     if (dist2D(x, y, p.x, p.y) < p.radius + 360) return false;
                 }
+                if (sun.unlocked && dist2D(x, y, sun.x, sun.y) < sun.radius + 420) return false;
+                if (radianceCore.unlocked && !radianceCore.fused && dist2D(x, y, radianceCore.x, radianceCore.y) < radianceCore.radius + 260) return false;
                 if (spaceShop.built && dist2D(x, y, spaceShop.x, spaceShop.y) < spaceShop.radius + 260) return false;
                 if (moon.unlocked && dist2D(x, y, moon.x, moon.y) < moon.radius + 240) return false;
                 if (phobos.unlocked && dist2D(x, y, phobos.x, phobos.y) < phobos.radius + 200) return false;
@@ -2577,6 +2748,8 @@
                 for (const p of majorCheck) {
                     if (dist2D(x, y, p.x, p.y) < p.radius + 260) return false;
                 }
+                if (sun.unlocked && dist2D(x, y, sun.x, sun.y) < sun.radius + 320) return false;
+                if (radianceCore.unlocked && !radianceCore.fused && dist2D(x, y, radianceCore.x, radianceCore.y) < radianceCore.radius + 200) return false;
                 for (const s of shopShards) {
                     if (dist2D(x, y, s.x, s.y) < SHOP_CFG.MIN_SPACING) return false;
                 }
@@ -2672,6 +2845,8 @@
 
             function findSafeShopPosition(originX, originY, baseDist = 250) {
                 const avoid = [earth, mars, jupiter, saturn, uranus, neptune, venus, mercury];
+                if (sun.unlocked) avoid.push(sun);
+                if (radianceCore.unlocked && !radianceCore.fused) avoid.push(radianceCore);
                 if (moon.unlocked) avoid.push(moon);
                 if (phobos.unlocked) avoid.push(phobos);
                 if (deimos.unlocked) avoid.push(deimos);
@@ -2941,6 +3116,14 @@
                 neptune.x = NEPTUNE_INIT.x; neptune.y = NEPTUNE_INIT.y; neptune.vx = 0; neptune.vy = 0; neptune.hookClawAngle = null;
                 venus.x = VENUS_INIT.x; venus.y = VENUS_INIT.y; venus.vx = 0; venus.vy = 0; venus.hookClawAngle = null;
                 mercury.x = MERCURY_INIT.x; mercury.y = MERCURY_INIT.y; mercury.vx = 0; mercury.vy = 0; mercury.hookClawAngle = null;
+                sun.x = SUN_INIT.x; sun.y = SUN_INIT.y; sun.hookClawAngle = null;
+                radianceCore.x = RADIANCE_INIT.x; radianceCore.y = RADIANCE_INIT.y; radianceCore.hookClawAngle = null;
+                solarOrbitSpecs.forEach(({ p, r, a }) => {
+                    p.sunOrbiting = false;
+                    p.sunPulledOut = false;
+                    p.sunCurRadius = r;
+                    p.sunOrbitAngle = a;
+                });
 
                 moon.x = MOON_INIT.x; moon.y = MOON_INIT.y; moon.hookClawAngle = null;
                 phobos.x = MARS_INIT.x + 760; phobos.y = MARS_INIT.y - 480; phobos.hookClawAngle = null;
@@ -2948,7 +3131,7 @@
 
                 buildAllFragments();
 
-                // Map 24 presets to stage & completion states
+                // Map 28 presets to stage & completion states
                 const earthDone = preset >= 2;
                 const moonDone = preset >= 3;
                 const moonOrbit = preset >= 4;
@@ -2966,6 +3149,11 @@
                 const venusMoonsUp = preset >= 21;
                 const mercuryDone = preset >= 23;
                 const mercuryMoonsUp = preset >= 24;
+                const sunUnlocked = preset >= 24;
+                const sunDone = preset >= 26;
+                const radianceUnlocked = preset >= 26;
+                const radianceDone = preset >= 27;
+                const allSunOrbit = preset >= 28;
 
                 earth.sectors.fill(earthDone);
                 earth.restored = earthDone;
@@ -3033,6 +3221,44 @@
                 mercury.restoreAnim = mercuryDone ? 1 : 0;
                 resetMercuryMoons(preset >= 23, mercuryMoonsUp);
 
+                sun.unlocked = sunUnlocked;
+                sun.sectors.fill(sunDone);
+                sun.restored = sunDone;
+                sun.restoreAnim = sunDone ? 1 : 0;
+                sun.radius = sunDone ? sun.restoredRadius : sun.coreRadius;
+                sun.radiant = radianceDone;
+                sun.radiantAnim = radianceDone ? 1 : 0;
+
+                radianceCore.unlocked = radianceUnlocked;
+                radianceCore.sectors.fill(radianceDone);
+                radianceCore.restored = radianceDone;
+                radianceCore.fused = radianceDone;
+                radianceCore.restoreAnim = radianceDone ? 1 : 0;
+
+                if (allSunOrbit) {
+                    solarOrbitSpecs.forEach(({ p, r, a }) => {
+                        p.sunOrbiting = true;
+                        p.sunPulledOut = false;
+                        p.sunOrbitAngle = a;
+                        p.sunCurRadius = r;
+                        p.x = sun.x + Math.cos(a) * r;
+                        p.y = sun.y + Math.sin(a) * r;
+                    });
+                    // Sync all orbiting moons to their parent planet's solar-orbit coordinates
+                    moon.x = earth.x + Math.cos(moon.orbitAngle) * moon.orbitRadius;
+                    moon.y = earth.y + Math.sin(moon.orbitAngle) * moon.orbitRadius;
+                    phobos.x = mars.x + Math.cos(phobos.orbitAngle) * phobos.orbitRadius;
+                    phobos.y = mars.y + Math.sin(phobos.orbitAngle) * phobos.orbitRadius;
+                    deimos.x = mars.x + Math.cos(deimos.orbitAngle) * deimos.orbitRadius;
+                    deimos.y = mars.y + Math.sin(deimos.orbitAngle) * deimos.orbitRadius;
+                    galileanMoons.forEach((m) => { m.x = jupiter.x + Math.cos(m.orbitAngle) * m.orbitRadius; m.y = jupiter.y + Math.sin(m.orbitAngle) * m.orbitRadius; });
+                    saturnMoons.forEach((m) => { m.x = saturn.x + Math.cos(m.orbitAngle) * m.orbitRadius; m.y = saturn.y + Math.sin(m.orbitAngle) * m.orbitRadius; });
+                    uranusMoons.forEach((m) => { m.x = uranus.x + Math.cos(m.orbitAngle) * m.orbitRadius; m.y = uranus.y + Math.sin(m.orbitAngle) * m.orbitRadius; });
+                    neptuneMoons.forEach((m) => { m.x = neptune.x + Math.cos(m.orbitAngle) * m.orbitRadius; m.y = neptune.y + Math.sin(m.orbitAngle) * m.orbitRadius; });
+                    venusMoons.forEach((m) => { m.x = venus.x + Math.cos(m.orbitAngle) * m.orbitRadius; m.y = venus.y + Math.sin(m.orbitAngle) * m.orbitRadius; });
+                    mercuryMoons.forEach((m) => { m.x = mercury.x + Math.cos(m.orbitAngle) * m.orbitRadius; m.y = mercury.y + Math.sin(m.orbitAngle) * m.orbitRadius; });
+                }
+
                 // Mark already-completed fragments as collected
                 fragments.forEach((f) => {
                     if (f.group === 'EARTH' && earthDone) f.collected = true;
@@ -3044,6 +3270,8 @@
                     if (f.group === 'NEPTUNE' && neptuneDone) f.collected = true;
                     if (f.group === 'VENUS' && venusDone) f.collected = true;
                     if (f.group === 'MERCURY' && mercuryDone) f.collected = true;
+                    if (f.group === 'SUN' && sunDone) f.collected = true;
+                    if (f.group === 'RADIANCE' && radianceDone) f.collected = true;
                 });
 
                 // Stage & Spawn point
@@ -3140,9 +3368,25 @@
                     placePlayerOnBody(mercury, -Math.PI / 2);
                     showToast('☄️ 階段 17：前往沃爾坎與赫爾墨衛放下鉤爪，將水星雙衛星拉回軌道！');
                 } else if (preset === 24) {
+                    currentStage = STAGE.SUN;
+                    placePlayerOnBody(earth, -Math.PI / 2);
+                    showToast('☀️ 階段 18：太陽遠征！往地球正上方 12,000 px 飛行前往太陽核心（面積為地球 3 倍）！', 3800);
+                } else if (preset === 25) {
+                    currentStage = STAGE.SUN;
+                    placePlayerOnBody(sun, -Math.PI / 2);
+                    showToast('☀️ 階段 18：已直達太陽核心！收集周圍 20 塊熾熱碎片，讓太陽膨脹至地球面積的 5 倍！', 3800);
+                } else if (preset === 26) {
+                    currentStage = STAGE.RADIANCE_CORE;
+                    placePlayerOnBody(radianceCore, -Math.PI / 2);
+                    showToast('✨ 階段 19：已直達光芒核心！收集周圍 5 塊聖輝碎片，喚醒太陽璀璨光芒與引力場！', 3800);
+                } else if (preset === 27) {
+                    currentStage = STAGE.SOLAR_ASSEMBLY;
+                    placePlayerOnBody(earth, -Math.PI / 2);
+                    showToast('🌌 階段 20：匯聚太陽系！降落八大行星按 Space 勾住，將它們全部拉向北方太陽軌道（0 / 8）！', 4000);
+                } else if (preset === 28) {
                     currentStage = STAGE.FREE_ROAM;
                     placePlayerOnBody(earth, -Math.PI / 2);
-                    showToast('🌌 自由拖星模式！太陽系八大行星全解鎖，按 Space 勾住任一星球或商店到處飛！');
+                    showToast('☀️ 太陽系完成＆自由拖星模式！按 V 開啟超大視角俯瞰太陽系，或把星球從太陽引力拉出來玩！', 4000);
                 }
 
                 // If Space Shop is already synthesized, bring it conveniently nearby on chapter jump
@@ -3179,6 +3423,8 @@
                 if (neptune.unlocked) candidates.push(neptune);
                 if (venus.unlocked) candidates.push(venus);
                 if (mercury.unlocked) candidates.push(mercury);
+                if (sun.unlocked) candidates.push(sun);
+                if (radianceCore.unlocked && !radianceCore.fused) candidates.push(radianceCore);
                 if (spaceShop.built) candidates.push(spaceShop);
 
                 let best = earth;
@@ -3262,7 +3508,9 @@
                                         b.group === 'SATURN' ? '土星核心' :
                                             b.group === 'URANUS' ? '天王星核心' :
                                                 b.group === 'NEPTUNE' ? '海王星核心' :
-                                                    b.group === 'VENUS' ? '金星核心' : '水星核心';
+                                                    b.group === 'VENUS' ? '金星核心' :
+                                                        b.group === 'MERCURY' ? '水星核心' :
+                                                            b.group === 'SUN' ? '太陽核心' : '光芒核心';
                     showToast(`⚓ 鉤爪已釘入「${b.name}」！飛回${destName}即可拉回縫合！`);
                 } else if (b.kind === 'ASTEROID') {
                     activeHook = { type: 'TOW_ASTEROID', target: b, clawAngle };
@@ -3299,7 +3547,15 @@
                     showToast('⚓ 鉤爪已鎖定「🏪 太空商店」！起飛拉著它一起逛宇宙吧（按 R 鬆開）！');
                 } else if (b.kind === 'EARTH' || b.kind === 'MARS' || b.kind === 'JUPITER' || b.kind === 'SATURN' || b.kind === 'URANUS' || b.kind === 'NEPTUNE' || b.kind === 'VENUS' || b.kind === 'MERCURY') {
                     activeHook = { type: 'FREE_PLANET', target: b, clawAngle };
-                    showToast(`⚓ 重型鉤爪鎖定「${getBodyDisplayName(b)}」！按住起飛拉著它逛宇宙吧！`);
+                    if (b.sunOrbiting) {
+                        b.sunOrbiting = false;
+                        b.sunPulledOut = true;
+                        showToast(`🧲 正對抗太陽引力拉出「${getBodyDisplayName(b)}」！引力圈內速度會變慢，拉出圈外即恢復全速！`, 3400);
+                    } else if (sun.radiant && currentStage === STAGE.SOLAR_ASSEMBLY) {
+                        showToast(`⚓ 已勾住「${getBodyDisplayName(b)}」！起飛把它拉到北方的「☀️ 璀璨太陽」入軌！`, 3000);
+                    } else {
+                        showToast(`⚓ 重型鉤爪鎖定「${getBodyDisplayName(b)}」！按住起飛拉著它逛宇宙吧！`);
+                    }
                 }
 
                 player.happyTimer = 1.6;
@@ -3343,7 +3599,69 @@
                 spawnSparks(sx, sy, 22, '#fb923c');
                 spawnSparks(sx, sy, 14, '#7dd3fc');
                 pulseRings.push({ x: sx, y: sy, r: 12, maxR: 66, color: '#fbbf24', alpha: 0.9 });
+
+                // If releasing an incoming planet inside the radiant Sun's gravity well, snap it into solar orbit
+                if (!isAst && sun.radiant && solarPlanets.includes(target) && !target.sunOrbiting && !target.sunPulledOut && dist2D(target.x, target.y, sun.x, sun.y) <= SUN_GRAVITY.RADIUS) {
+                    capturePlanetIntoSunOrbit(target);
+                    return;
+                }
+
                 showToast(isAst ? '🔓 已放開漂流隕石！' : `🔓 已鬆開「${pName}」！它會靠慣性緩緩滑行停穩！`);
+                updateHUD();
+            }
+
+            function capturePlanetIntoSunOrbit(p) {
+                p.sunOrbiting = true;
+                p.sunPulledOut = false;
+                p.vx = 0;
+                p.vy = 0;
+                p.hookClawAngle = null;
+                p.sunOrbitAngle = Math.atan2(p.y - sun.y, p.x - sun.x);
+                p.sunCurRadius = Math.max(sun.radius + p.radius + 90, dist2D(p.x, p.y, sun.x, sun.y));
+                if (activeHook && activeHook.target === p) {
+                    activeHook = null;
+                }
+                player.happyTimer = 2.4;
+                sfx.playWeld();
+                spawnSparks(p.x, p.y, 38, '#fde047');
+                spawnSparks(sun.x, sun.y, 26, '#fb923c');
+                pulseRings.push({ x: sun.x, y: sun.y, r: sun.radius, maxR: p.sunOrbitRadius + 40, color: '#fde047', alpha: 0.92 });
+
+                const doneCount = solarPlanets.filter(sp => sp.sunOrbiting).length;
+                if (doneCount === solarPlanets.length && currentStage === STAGE.SOLAR_ASSEMBLY) {
+                    sfx.playChord('SUN');
+                    const colors = ['#fde047', '#fb923c', '#38bdf8', '#34d399', '#f472b6', '#c084fc'];
+                    for (let i = 0; i < 80; i++) {
+                        const a = Math.random() * Math.PI * 2;
+                        const spd = 120 + Math.random() * 260;
+                        confetti.push({
+                            x: sun.x,
+                            y: sun.y - sun.radius,
+                            vx: Math.cos(a) * spd,
+                            vy: Math.sin(a) * spd - 60,
+                            color: colors[i % colors.length],
+                            size: 5 + Math.random() * 6,
+                            rot: Math.random() * Math.PI * 2,
+                            vrot: (Math.random() - 0.5) * 9,
+                            life: 4.0 + Math.random() * 2.2
+                        });
+                    }
+                    currentStage = STAGE.FREE_ROAM;
+                    activePreset = 28;
+                    updateChapterMenuActive();
+                    showCelebrationModal(
+                        '☀️🌌🏆',
+                        '太陽系完全重塑完成！',
+                        '水星、金星、地球、火星、木星、土星、天王星與海王星已全部匯聚在璀璨太陽周圍優雅公轉！現在可以按「🔭 超大視角 (V)」俯瞰整個太陽系，或隨時把八大行星從太陽引力圈裡硬拉出去玩（引力圈內會變慢，拉出去就恢復全速）！',
+                        '🔭 開啟超大視角俯瞰太陽系！',
+                        () => {
+                            if (!solarOverview) toggleSolarOverview(true);
+                            showToast('☀️ 太陽系完成！隨時可按 V 切換視角，或降落八大行星把它拉出太陽引力圈！', 4200);
+                        }
+                    );
+                } else {
+                    showToast(`☀️「${getBodyDisplayName(p)}」已進入太陽公轉軌道（${doneCount} / 8）！`, 3000);
+                }
                 updateHUD();
             }
 
@@ -3368,7 +3686,9 @@
                         (frag.group === 'URANUS' && body === uranus) ||
                         (frag.group === 'NEPTUNE' && body === neptune) ||
                         (frag.group === 'VENUS' && body === venus) ||
-                        (frag.group === 'MERCURY' && body === mercury);
+                        (frag.group === 'MERCURY' && body === mercury) ||
+                        (frag.group === 'SUN' && body === sun) ||
+                        (frag.group === 'RADIANCE' && body === radianceCore);
 
                     if (valid) {
                         frag.reeling = true;
@@ -3651,23 +3971,34 @@
 
                     const doneCount = mercuryMoons.filter(m => m.orbiting).length;
                     if (doneCount === mercuryMoons.length) {
+                        sun.unlocked = true;
                         sfx.playChord('MERCURY');
-                        currentStage = STAGE.FREE_ROAM;
-                        activePreset = 24;
-                        updateChapterMenuActive();
                         showCelebrationModal(
-                            '🌌🏆',
-                            '太陽系八大行星全部重塑完成！',
-                            '水星、金星、地球、火星、木星、土星、天王星與海王星連同所有衛星已全數歸位！自由拖星模式全面解鎖，快拉著八大行星與太空商店一起暢遊宇宙吧！',
-                            '🌌 開始自由拖星玩耍！',
+                            '☀️🌌',
+                            '八大行星全數歸位！最終太陽篇章開啟！',
+                            '八大行星連同所有衛星都已重塑完成！現在地球正上方 12,000 px 深空偵測到面積達地球 3 倍的「☀️ 太陽核心」（需收集 20 塊碎片膨脹至地球 5 倍面積，再合成 5 塊光芒核心），點擊前往將先傳送回地球北極出發！',
+                            '☀️ 前往階段 18：太陽遠征',
                             () => {
-                                showToast('🌌 自由模式：降落任一大行星或太空商店按 Space 就能勾住它到處飛！');
+                                currentStage = STAGE.SUN;
+                                activePreset = 24;
+                                placePlayerOnBody(earth, -Math.PI / 2);
+                                resetAsteroidsAroundPlayer();
+                                updateChapterMenuActive();
+                                updateHUD();
+                                showToast('☀️ 已回到地球北極起飛點！直直往上飛 12,000 px 前往太陽核心！', 3800);
                             }
                         );
                     } else {
                         showToast(`☄️ ${sat.name} 已進入水星軌道（${doneCount}/2）！再去拉回另一顆水星衛星吧！`);
                     }
                     updateHUD();
+                    return;
+                }
+
+                // 10. Solar System Assembly: Delivering any of the 8 major planets to the radiant Sun
+                if (activeHook.type === 'FREE_PLANET' && body === sun && sun.radiant && solarPlanets.includes(activeHook.target) && !activeHook.target.sunOrbiting) {
+                    capturePlanetIntoSunOrbit(activeHook.target);
+                    return;
                 }
             }
 
@@ -3871,6 +4202,43 @@
                             showToast('☄️ 前往沃爾坎與赫爾墨衛放下鉤爪，將水星雙衛星拉回軌道！');
                         }
                     );
+                } else if (cinematic.kind === 'SUN') {
+                    sun.radius = sun.restoredRadius;
+                    radianceCore.unlocked = true;
+                    radianceCore.fused = false;
+                    radianceCore.x = RADIANCE_INIT.x;
+                    radianceCore.y = RADIANCE_INIT.y;
+                    showCelebrationModal(
+                        '☀️🔥',
+                        '太陽重塑完成！面積達地球 5 倍！',
+                        '20 塊熾熱電漿碎片完美融合，太陽從 3 倍核心膨脹成地球面積的 5 倍！現在太陽正上方出現了「✨ 光芒核心」，再去收集 5 塊聖輝碎片，就能點燃整個太陽系的光芒與引力場！',
+                        '✨ 階段 19：合成光芒核心',
+                        () => {
+                            currentStage = STAGE.RADIANCE_CORE;
+                            activePreset = 26;
+                            updateChapterMenuActive();
+                            updateHUD();
+                            showToast('✨ 飛向太陽上方的「光芒核心」，收集 5 塊聖輝碎片吧！', 3600);
+                        }
+                    );
+                } else if (cinematic.kind === 'RADIANCE_CORE') {
+                    radianceCore.fused = true;
+                    sun.radiant = true;
+                    sun.radiantAnim = 1;
+                    placePlayerOnBody(sun, -Math.PI / 2);
+                    showCelebrationModal(
+                        '☀️✨🌌',
+                        '光芒核心融合！太陽完全覺醒！',
+                        '耀眼日冕與太陽引力場全面啟動！現在最後一步：把八大行星（水、金、地、火、木、土、天、海）全部拉到太陽周圍進入公轉軌道，就能完成整個太陽系！也可以隨時按「🔭 超大視角 (V)」俯瞰宇宙！',
+                        '🌌 階段 20：匯聚太陽系',
+                        () => {
+                            currentStage = STAGE.SOLAR_ASSEMBLY;
+                            activePreset = 27;
+                            updateChapterMenuActive();
+                            updateHUD();
+                            showToast('🌌 把八大行星全部拉到太陽軌道即可完成太陽系（0 / 8）！可按 V 開超大視角！', 4200);
+                        }
+                    );
                 }
             }
 
@@ -3923,6 +4291,8 @@
                 for (const mm of mercuryMoons) {
                     if (mm.unlocked) list.push(mm);
                 }
+                if (sun.unlocked) list.push(sun);
+                if (radianceCore.unlocked && !radianceCore.fused) list.push(radianceCore);
                 if (spaceShop.built) list.push(spaceShop);
                 for (const f of fragments) {
                     if (f.collected || f.reeling) continue;
@@ -3935,6 +4305,8 @@
                     else if (f.group === 'NEPTUNE' && neptune.unlocked && !neptune.restored) list.push(f);
                     else if (f.group === 'VENUS' && venus.unlocked && !venus.restored) list.push(f);
                     else if (f.group === 'MERCURY' && mercury.unlocked && !mercury.restored) list.push(f);
+                    else if (f.group === 'SUN' && sun.unlocked && !sun.restored) list.push(f);
+                    else if (f.group === 'RADIANCE' && radianceCore.unlocked && !radianceCore.fused) list.push(f);
                 }
                 for (const a of asteroids) list.push(a);
                 return list;
@@ -4009,10 +4381,25 @@
                                 cinematic.timer < 3.0 ? '🪨 階段 2/4：卡洛里斯盆地與斷層峭壁成形！' :
                                     cinematic.timer < 4.4 ? '✨ 階段 3/4：銀灰岩殼與太陽風鈉光暈綻放！' :
                                         '🎉 階段 4/4：疾速內星「水星」重生！';
+                    } else if (cinematic.kind === 'SUN') {
+                        sun.radius = lerp(sun.coreRadius, sun.restoredRadius, clamp(p * 1.15, 0, 1));
+                        cap.textContent =
+                            cinematic.timer < 1.5 ? '🔥 階段 1/4：20 塊熾熱電漿與 3 倍核心核融合！' :
+                                cinematic.timer < 3.0 ? '☀️ 階段 2/4：恆星本體急劇膨脹至地球面積 5 倍！' :
+                                    cinematic.timer < 4.4 ? '🌋 階段 3/4：對流米粒與巨型日珥弧在表面奔騰！' :
+                                        '🎉 階段 4/4：太陽主體重塑完成！等待光芒核心點燃！';
+                    } else if (cinematic.kind === 'RADIANCE_CORE') {
+                        sun.radiant = true;
+                        sun.radiantAnim = clamp((p - 0.3) / 0.7, 0, 1);
+                        cap.textContent =
+                            cinematic.timer < 1.5 ? '✨ 階段 1/4：五塊聖輝光晶匯聚共鳴...' :
+                                cinematic.timer < 3.0 ? '🌟 階段 2/4：光芒核心化作光流融入太陽中心！' :
+                                    cinematic.timer < 4.4 ? '☀️ 階段 3/4：萬丈日冕光束與太陽引力場全面啟動！' :
+                                        '🎉 階段 4/4：璀璨太陽完全覺醒！快去匯聚八大行星！';
                     }
 
                     // Smooth camera lock & zoom in
-                    const idealZoom = cinematic.kind === 'SATURN' ? 0.78 : ((cinematic.kind === 'URANUS' || cinematic.kind === 'NEPTUNE') ? 0.82 : (cinematic.kind === 'JUPITER' ? 0.85 : (cinematic.kind === 'MOON' ? 1.35 : (cinematic.kind === 'MERCURY' ? 1.2 : 1.12))));
+                    const idealZoom = cinematic.kind === 'SUN' ? 0.68 : (cinematic.kind === 'RADIANCE_CORE' ? 0.72 : (cinematic.kind === 'SATURN' ? 0.78 : ((cinematic.kind === 'URANUS' || cinematic.kind === 'NEPTUNE') ? 0.82 : (cinematic.kind === 'JUPITER' ? 0.85 : (cinematic.kind === 'MOON' ? 1.35 : (cinematic.kind === 'MERCURY' ? 1.2 : 1.12))))));
                     camera.x = lerp(camera.x, cinematic.targetBody.x, 1 - Math.exp(-4.5 * dt));
                     camera.y = lerp(camera.y, cinematic.targetBody.y - 18, 1 - Math.exp(-4.5 * dt));
                     camera.zoom = lerp(camera.zoom, idealZoom, 1 - Math.exp(-3.5 * dt));
@@ -4036,6 +4423,7 @@
 
                     const damp = Math.pow(0.985, dt * 60);
                     for (const p of majorPlanets) {
+                        if (p.sunOrbiting) continue;
                         if (Math.abs(p.vx) > 0.01 || Math.abs(p.vy) > 0.01) {
                             p.x += p.vx * dt;
                             p.y += p.vy * dt;
@@ -4046,6 +4434,24 @@
                                 p.vy = 0;
                             }
                         }
+                        // Keep non-orbiting drifting bodies outside the Sun's surface
+                        if (sun.unlocked) {
+                            const sdx = p.x - sun.x;
+                            const sdy = p.y - sun.y;
+                            const sdist = Math.hypot(sdx, sdy);
+                            const sMin = sun.radius + p.radius + 22;
+                            if (sdist < sMin && sdist > 0.001) {
+                                const snx = sdx / sdist;
+                                const sny = sdy / sdist;
+                                p.x = sun.x + snx * sMin;
+                                p.y = sun.y + sny * sMin;
+                                const vn = p.vx * snx + p.vy * sny;
+                                if (vn < 0) {
+                                    p.vx -= snx * vn * 1.4;
+                                    p.vy -= sny * vn * 1.4;
+                                }
+                            }
+                        }
                     }
 
                     // Elastic collisions between major planets
@@ -4053,6 +4459,7 @@
                         for (let j = i + 1; j < majorPlanets.length; j++) {
                             const a = majorPlanets[i];
                             const b = majorPlanets[j];
+                            if (a.sunOrbiting && b.sunOrbiting) continue;
                             const dx = b.x - a.x;
                             const dy = b.y - a.y;
                             const dist = Math.hypot(dx, dy);
@@ -4093,6 +4500,18 @@
                                 spawnSparks(mx, my, 26, '#fde047');
                             }
                         }
+                    }
+                }
+
+                // 2.5 Heliocentric Solar Orbits for all captured major planets (runs before moon orbits!)
+                for (const sp of solarPlanets) {
+                    if (sp.sunOrbiting) {
+                        sp.sunOrbitAngle += sp.sunOrbitSpeed * dt;
+                        sp.sunCurRadius = lerp(sp.sunCurRadius, sp.sunOrbitRadius, 1 - Math.exp(-2.8 * dt));
+                        sp.x = sun.x + Math.cos(sp.sunOrbitAngle) * sp.sunCurRadius;
+                        sp.y = sun.y + Math.sin(sp.sunOrbitAngle) * sp.sunCurRadius;
+                        sp.vx = 0;
+                        sp.vy = 0;
                     }
                 }
 
@@ -4223,10 +4642,14 @@
                         player.vy += Math.sin(aimAngle) * PHYS.THRUST_ACCEL * dt;
 
                         const curMaxSpd = getMaxSpeed();
-                        const maxSpd =
+                        const inSunGrav = isTowingInSunGravity();
+                        let maxSpd =
                             (activeHook && activeHook.type === 'FREE_PLANET')
                                 ? curMaxSpd * 0.88
                                 : curMaxSpd;
+                        if (inSunGrav) {
+                            maxSpd *= SUN_GRAVITY.PULL_SLOW_FACTOR;
+                        }
                         const spd = Math.hypot(player.vx, player.vy);
                         if (spd > maxSpd) {
                             player.vx = (player.vx / spd) * maxSpd;
@@ -4336,6 +4759,34 @@
                                 player.vy -= ny * tug * dt;
                             }
                         }
+
+                        // Solar Gravity Well: heavy slowdown & subtle inward pull inside 6,200px, auto-capture near Sun
+                        if (sun.radiant && solarPlanets.includes(towed)) {
+                            const sDist = dist2D(towed.x, towed.y, sun.x, sun.y);
+                            if (sDist < SUN_GRAVITY.RADIUS && sDist > 1) {
+                                const gx = (sun.x - towed.x) / sDist;
+                                const gy = (sun.y - towed.y) / sDist;
+                                towed.vx += gx * SUN_GRAVITY.PULL_BACK_ACCEL * dt;
+                                towed.vy += gy * SUN_GRAVITY.PULL_BACK_ACCEL * dt;
+
+                                // Clamp towing speed even while coasting inside solar gravity
+                                const slowCap = getMaxSpeed() * 0.88 * SUN_GRAVITY.PULL_SLOW_FACTOR;
+                                const pSpd = Math.hypot(player.vx, player.vy);
+                                if (pSpd > slowCap) {
+                                    const sRatio = lerp(1, slowCap / pSpd, Math.min(1, dt * 8));
+                                    player.vx *= sRatio;
+                                    player.vy *= sRatio;
+                                }
+                            }
+                            if (!towed.sunPulledOut && sDist <= Math.max(sun.radius + towed.radius + 420, 920)) {
+                                capturePlanetIntoSunOrbit(towed);
+                            } else if (towed.sunPulledOut && sDist > SUN_GRAVITY.RADIUS + 180) {
+                                towed.sunPulledOut = false;
+                                spawnSparks(towed.x, towed.y, 26, '#38bdf8');
+                                pulseRings.push({ x: towed.x, y: towed.y, r: towed.radius, maxR: towed.radius + 95, color: '#38bdf8', alpha: 0.9 });
+                                showToast(`🚀 已將「${getBodyDisplayName(towed)}」拉出太陽引力圈，恢復全速！`, 2800);
+                            }
+                        }
                     } else if (activeHook && activeHook.type !== 'FRAGMENT') {
                         const towed = activeHook.target;
                         const desiredDist = towed.radius + 94;
@@ -4414,22 +4865,50 @@
                         }
                     }
 
-                    // 9. Smooth Camera Follow + subtle zoom-out when towing a major planet or near Jupiter/Saturn/Uranus/Neptune
-                    let desiredZoom = 1.0;
-                    if (activeHook && activeHook.type === 'FREE_PLANET') {
-                        desiredZoom = (activeHook.target === jupiter || activeHook.target === saturn) ? 0.64 : ((activeHook.target === uranus || activeHook.target === neptune) ? 0.68 : (activeHook.target === spaceShop ? 0.88 : 0.78));
-                    } else if (dist2D(player.x, player.y, saturn.x, saturn.y) < 580 && saturn.unlocked) {
-                        desiredZoom = 0.78;
-                    } else if (dist2D(player.x, player.y, jupiter.x, jupiter.y) < 520 && jupiter.unlocked) {
-                        desiredZoom = 0.82;
-                    } else if (dist2D(player.x, player.y, uranus.x, uranus.y) < 540 && uranus.unlocked) {
-                        desiredZoom = 0.82;
-                    } else if (dist2D(player.x, player.y, neptune.x, neptune.y) < 540 && neptune.unlocked) {
-                        desiredZoom = 0.82;
+                    // 9. Smooth Camera Follow OR Ultra-Wide Solar System Overview
+                    if (solarOverview) {
+                        const pts = [earth, player];
+                        if (sun.unlocked) {
+                            const padR = sun.radiant ? SUN_GRAVITY.RADIUS + 500 : 2800;
+                            pts.push({ x: sun.x - padR, y: sun.y - padR });
+                            pts.push({ x: sun.x + padR, y: sun.y + padR });
+                        }
+                        if (radianceCore.unlocked && !radianceCore.fused) pts.push(radianceCore);
+                        for (const sp of solarPlanets) {
+                            if (sp.unlocked || sp === earth) pts.push(sp);
+                        }
+                        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+                        for (const pt of pts) {
+                            if (pt.x < minX) minX = pt.x;
+                            if (pt.x > maxX) maxX = pt.x;
+                            if (pt.y < minY) minY = pt.y;
+                            if (pt.y > maxY) maxY = pt.y;
+                        }
+                        const spanW = Math.max(4200, (maxX - minX) + 2200);
+                        const spanH = Math.max(3200, (maxY - minY) + 2200);
+                        const idealOverviewZoom = clamp(Math.min(viewW / spanW, viewH / spanH) * overviewZoomScale, 0.018, 0.45);
+                        camera.zoom = lerp(camera.zoom, idealOverviewZoom, 1 - Math.exp(-4.2 * dt));
+                        camera.x = lerp(camera.x, (minX + maxX) * 0.5, 1 - Math.exp(-4.5 * dt));
+                        camera.y = lerp(camera.y, (minY + maxY) * 0.5, 1 - Math.exp(-4.5 * dt));
+                    } else {
+                        let desiredZoom = 1.0;
+                        if (activeHook && activeHook.type === 'FREE_PLANET') {
+                            desiredZoom = (activeHook.target === jupiter || activeHook.target === saturn) ? 0.64 : ((activeHook.target === uranus || activeHook.target === neptune) ? 0.68 : (activeHook.target === spaceShop ? 0.88 : 0.78));
+                        } else if (dist2D(player.x, player.y, sun.x, sun.y) < 760 && sun.unlocked) {
+                            desiredZoom = 0.68;
+                        } else if (dist2D(player.x, player.y, saturn.x, saturn.y) < 580 && saturn.unlocked) {
+                            desiredZoom = 0.78;
+                        } else if (dist2D(player.x, player.y, jupiter.x, jupiter.y) < 520 && jupiter.unlocked) {
+                            desiredZoom = 0.82;
+                        } else if (dist2D(player.x, player.y, uranus.x, uranus.y) < 540 && uranus.unlocked) {
+                            desiredZoom = 0.82;
+                        } else if (dist2D(player.x, player.y, neptune.x, neptune.y) < 540 && neptune.unlocked) {
+                            desiredZoom = 0.82;
+                        }
+                        camera.zoom = lerp(camera.zoom, desiredZoom, 1 - Math.exp(-3.2 * dt));
+                        camera.x = lerp(camera.x, player.x + player.vx * 0.16, 1 - Math.exp(-6.5 * dt));
+                        camera.y = lerp(camera.y, player.y + player.vy * 0.16, 1 - Math.exp(-6.5 * dt));
                     }
-                    camera.zoom = lerp(camera.zoom, desiredZoom, 1 - Math.exp(-3.2 * dt));
-                    camera.x = lerp(camera.x, player.x + player.vx * 0.16, 1 - Math.exp(-6.5 * dt));
-                    camera.y = lerp(camera.y, player.y + player.vy * 0.16, 1 - Math.exp(-6.5 * dt));
                 }
 
                 // 10. Player cute animation timers (squash recovery, blink, happy)
@@ -4497,6 +4976,7 @@
                 const dNep = neptune.unlocked ? dist2D(camera.x, camera.y, neptune.x, neptune.y) : 99999;
                 const dVen = venus.unlocked ? dist2D(camera.x, camera.y, venus.x, venus.y) : 99999;
                 const dMer = mercury.unlocked ? dist2D(camera.x, camera.y, mercury.x, mercury.y) : 99999;
+                const dSun = sun.unlocked ? dist2D(camera.x, camera.y, sun.x, sun.y) : 99999;
 
                 const wEarth = clamp(1 - dEarth / 5200, 0, 1);
                 const wMars = clamp(1 - dMars / 4600, 0, 1);
@@ -4506,10 +4986,11 @@
                 const wNep = clamp(1 - dNep / 5400, 0, 1);
                 const wVen = clamp(1 - dVen / 4800, 0, 1);
                 const wMer = clamp(1 - dMer / 4400, 0, 1);
+                const wSun = clamp(1 - dSun / (sun.radiant ? 8600 : 6400), 0, 1);
 
-                const rCol = Math.min(185, Math.round(16 * wEarth + 95 * wMars + 115 * wJup + 120 * wSat + 14 * wUra + 18 * wNep + 125 * wVen + 76 * wMer + 8));
-                const gCol = Math.min(175, Math.round(48 * wEarth + 26 * wMars + 62 * wJup + 98 * wSat + 96 * wUra + 42 * wNep + 84 * wVen + 82 * wMer + 16));
-                const bCol = Math.min(205, Math.round(112 * wEarth + 30 * wMars + 22 * wJup + 42 * wSat + 128 * wUra + 148 * wNep + 26 * wVen + 94 * wMer + 38));
+                const rCol = Math.min(210, Math.round(16 * wEarth + 95 * wMars + 115 * wJup + 120 * wSat + 14 * wUra + 18 * wNep + 125 * wVen + 76 * wMer + (sun.radiant ? 165 : 130) * wSun + 8));
+                const gCol = Math.min(185, Math.round(48 * wEarth + 26 * wMars + 62 * wJup + 98 * wSat + 96 * wUra + 42 * wNep + 84 * wVen + 82 * wMer + (sun.radiant ? 115 : 68) * wSun + 16));
+                const bCol = Math.min(205, Math.round(112 * wEarth + 30 * wMars + 22 * wJup + 42 * wSat + 128 * wUra + 148 * wNep + 26 * wVen + 94 * wMer + (sun.radiant ? 28 : 16) * wSun + 38));
 
                 const bgGrad = ctx.createRadialGradient(
                     viewW * 0.5, viewH * 0.45, 20,
@@ -4554,8 +5035,43 @@
 
             function drawOrbitRings() {
                 ctx.save();
+                const invZ = 1 / Math.max(camera.zoom, 0.02);
+
+                // Radiant Sun's Solar Gravity Well & 8 Heliocentric Orbit Tracks
+                if (sun.unlocked && sun.radiant) {
+                    const gravGrad = ctx.createRadialGradient(sun.x, sun.y, sun.radius * 1.1, sun.x, sun.y, SUN_GRAVITY.RADIUS);
+                    gravGrad.addColorStop(0, 'rgba(253, 224, 71, 0.14)');
+                    gravGrad.addColorStop(0.55, 'rgba(251, 146, 60, 0.05)');
+                    gravGrad.addColorStop(1, 'rgba(251, 191, 36, 0.015)');
+                    ctx.fillStyle = gravGrad;
+                    ctx.beginPath();
+                    ctx.arc(sun.x, sun.y, SUN_GRAVITY.RADIUS, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Gravity well outer boundary (6,200px)
+                    ctx.setLineDash([Math.max(16, 12 * invZ), Math.max(12, 9 * invZ)]);
+                    ctx.lineWidth = Math.max(2.2, 2.0 * invZ);
+                    ctx.strokeStyle = 'rgba(251, 191, 36, 0.48)';
+                    ctx.beginPath();
+                    ctx.arc(sun.x, sun.y, SUN_GRAVITY.RADIUS, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    // 8 Concentric Heliocentric Planetary Orbit Rings
+                    const orbitColors = ['#cbd5e1', '#fbbf24', '#38bdf8', '#fb923c', '#f59e0b', '#fef08a', '#67e8f9', '#60a5fa'];
+                    ctx.setLineDash([Math.max(10, 7 * invZ), Math.max(10, 8 * invZ)]);
+                    solarOrbitSpecs.forEach(({ p, r }, idx) => {
+                        ctx.lineWidth = p.sunOrbiting ? Math.max(1.8, 1.5 * invZ) : Math.max(1.2, 1.0 * invZ);
+                        ctx.strokeStyle = p.sunOrbiting ? orbitColors[idx] : 'rgba(253, 224, 71, 0.18)';
+                        ctx.globalAlpha = p.sunOrbiting ? 0.42 : 0.25;
+                        ctx.beginPath();
+                        ctx.arc(sun.x, sun.y, r, 0, Math.PI * 2);
+                        ctx.stroke();
+                    });
+                    ctx.globalAlpha = 1;
+                }
+
                 ctx.setLineDash([7, 9]);
-                ctx.lineWidth = 1.4;
+                ctx.lineWidth = Math.max(1.4, 1.1 * Math.min(invZ, 6));
 
                 if (moon.orbiting) {
                     ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
@@ -6449,6 +6965,261 @@
                 ctx.restore();
             }
 
+            function drawSun(nowSec) {
+                if (!sun.unlocked) return;
+                const { x, y, radius: R } = sun;
+                ctx.save();
+                ctx.translate(x, y);
+
+                if (!sun.restored) {
+                    // Molten 3x-Earth-area Solar Core with 20 puzzle slots
+                    const pulse = 1 + Math.sin(nowSec * 3.1) * 0.04;
+                    const aura = ctx.createRadialGradient(0, 0, R * 0.55, 0, 0, R * 1.75 * pulse);
+                    aura.addColorStop(0, 'rgba(251, 146, 60, 0.55)');
+                    aura.addColorStop(0.55, 'rgba(239, 68, 68, 0.22)');
+                    aura.addColorStop(1, 'rgba(239, 68, 68, 0)');
+                    ctx.fillStyle = aura;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, R * 1.75 * pulse, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    const coreGrad = ctx.createRadialGradient(-R * 0.2, -R * 0.2, R * 0.08, 0, 0, R);
+                    coreGrad.addColorStop(0, '#fef08a');
+                    coreGrad.addColorStop(0.45, '#f97316');
+                    coreGrad.addColorStop(0.82, '#dc2626');
+                    coreGrad.addColorStop(1, '#7f1d1d');
+                    ctx.fillStyle = coreGrad;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, R, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 20 wedge puzzle slots
+                    const total = sun.sectors.length;
+                    const step = (Math.PI * 2) / total;
+                    for (let i = 0; i < total; i++) {
+                        const a0 = i * step - Math.PI / 2;
+                        const a1 = a0 + step;
+                        ctx.beginPath();
+                        ctx.moveTo(0, 0);
+                        ctx.arc(0, 0, R - 2, a0, a1);
+                        ctx.closePath();
+                        if (sun.sectors[i]) {
+                            ctx.fillStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.58)' : 'rgba(251, 146, 60, 0.58)';
+                            ctx.fill();
+                            ctx.strokeStyle = 'rgba(254, 249, 195, 0.85)';
+                            ctx.lineWidth = 2.2;
+                            ctx.stroke();
+                        } else {
+                            ctx.strokeStyle = 'rgba(253, 224, 71, 0.36)';
+                            ctx.lineWidth = 1.6;
+                            ctx.setLineDash([5, 5]);
+                            ctx.stroke();
+                            ctx.setLineDash([]);
+                        }
+                    }
+
+                    // Inner blazing proto-core badge
+                    const innerG = ctx.createRadialGradient(0, 0, 4, 0, 0, R * 0.34);
+                    innerG.addColorStop(0, '#ffffff');
+                    innerG.addColorStop(0.55, '#fde047');
+                    innerG.addColorStop(1, 'rgba(249, 115, 22, 0)');
+                    ctx.fillStyle = innerG;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, R * 0.34, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.strokeStyle = '#fde047';
+                    ctx.lineWidth = 3.5;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, R, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    const welded = sun.sectors.filter(Boolean).length;
+                    drawBodyLabel(`☀️ 太陽核心 (${welded}/20 • 3倍面積)`, 0, R + 28, '#fde047');
+                } else {
+                    // Restored 5x-Earth-area Sun (R=212) + Blazing Corona when Radiance Core is fused
+                    const radAmt = sun.radiant ? clamp(sun.radiantAnim || 1, 0, 1) : 0;
+                    const pulse = 1 + Math.sin(nowSec * 2.4) * 0.035;
+
+                    // Multi-layer radiant corona & rotating sunbeams
+                    const outerR = R * (1.85 + radAmt * 1.45) * pulse;
+                    const corona = ctx.createRadialGradient(0, 0, R * 0.8, 0, 0, outerR);
+                    corona.addColorStop(0, radAmt > 0 ? 'rgba(254, 249, 195, 0.92)' : 'rgba(253, 224, 71, 0.62)');
+                    corona.addColorStop(0.32, radAmt > 0 ? 'rgba(251, 191, 36, 0.55)' : 'rgba(249, 115, 22, 0.32)');
+                    corona.addColorStop(0.68, radAmt > 0 ? 'rgba(249, 115, 22, 0.2)' : 'rgba(234, 88, 12, 0.08)');
+                    corona.addColorStop(1, 'rgba(251, 146, 60, 0)');
+                    ctx.fillStyle = corona;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    if (radAmt > 0.02) {
+                        ctx.save();
+                        ctx.globalAlpha = radAmt * 0.85;
+                        for (let layer = 0; layer < 2; layer++) {
+                            const rays = 16;
+                            const rot = nowSec * (layer === 0 ? 0.14 : -0.1) + layer * 0.19;
+                            const rayLen = R * (layer === 0 ? 2.55 : 1.95);
+                            const rayBase = R * (layer === 0 ? 0.24 : 0.17);
+                            for (let i = 0; i < rays; i++) {
+                                const a = rot + (i / rays) * Math.PI * 2;
+                                const lenMod = 0.88 + 0.16 * Math.sin(nowSec * 3.2 + i * 1.7 + layer);
+                                ctx.save();
+                                ctx.rotate(a);
+                                const rg = ctx.createLinearGradient(R * 0.85, 0, rayLen * lenMod, 0);
+                                rg.addColorStop(0, layer === 0 ? 'rgba(254, 249, 195, 0.85)' : 'rgba(255, 255, 255, 0.78)');
+                                rg.addColorStop(0.55, 'rgba(251, 191, 36, 0.35)');
+                                rg.addColorStop(1, 'rgba(251, 146, 60, 0)');
+                                ctx.fillStyle = rg;
+                                ctx.beginPath();
+                                ctx.moveTo(R * 0.82, -rayBase);
+                                ctx.lineTo(rayLen * lenMod, 0);
+                                ctx.lineTo(R * 0.82, rayBase);
+                                ctx.closePath();
+                                ctx.fill();
+                                ctx.restore();
+                            }
+                        }
+                        ctx.restore();
+                    }
+
+                    // Solar prominences (flaming plasma arches on limb)
+                    ctx.save();
+                    ctx.strokeStyle = radAmt > 0 ? 'rgba(254, 240, 138, 0.82)' : 'rgba(251, 146, 60, 0.72)';
+                    ctx.lineWidth = 6;
+                    for (let p = 0; p < 5; p++) {
+                        const pa = p * ((Math.PI * 2) / 5) + nowSec * 0.08;
+                        ctx.save();
+                        ctx.rotate(pa);
+                        ctx.beginPath();
+                        ctx.arc(R * 0.96, 0, R * (0.14 + 0.03 * Math.sin(nowSec * 2.5 + p)), -Math.PI * 0.55, Math.PI * 0.55);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                    ctx.restore();
+
+                    // Main boiling photosphere sphere
+                    const bodyGrad = ctx.createRadialGradient(-R * 0.22, -R * 0.22, R * 0.08, 0, 0, R);
+                    bodyGrad.addColorStop(0, radAmt > 0 ? '#ffffff' : '#fef9c3');
+                    bodyGrad.addColorStop(0.32, '#fef08a');
+                    bodyGrad.addColorStop(0.68, '#f59e0b');
+                    bodyGrad.addColorStop(0.92, '#ea580c');
+                    bodyGrad.addColorStop(1, '#c2410c');
+                    ctx.fillStyle = bodyGrad;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, R, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Clipped animated solar plasma granulation & bright convection cells
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(0, 0, R - 2, 0, Math.PI * 2);
+                    ctx.clip();
+                    for (let i = 0; i < 14; i++) {
+                        const ga = i * 1.17 + nowSec * (i % 2 === 0 ? 0.12 : -0.09);
+                        const gd = R * (0.24 + (i % 4) * 0.17);
+                        const gx = Math.cos(ga) * gd;
+                        const gy = Math.sin(ga) * gd;
+                        const gr = R * (0.12 + (i % 3) * 0.05);
+                        ctx.fillStyle = i % 2 === 0 ? 'rgba(254, 249, 195, 0.28)' : 'rgba(234, 88, 12, 0.22)';
+                        ctx.beginPath();
+                        ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+
+                    // Crisp glowing rim
+                    ctx.strokeStyle = radAmt > 0 ? '#ffffff' : '#fde047';
+                    ctx.lineWidth = radAmt > 0 ? 4.5 : 3.2;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, R, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    drawBodyLabel(
+                        sun.radiant ? '☀️ 璀璨太陽（5倍面積）' : '☀️ 太陽（5倍面積 • 待合成光芒核心）',
+                        0,
+                        R + 30,
+                        '#fef08a'
+                    );
+                }
+                ctx.restore();
+            }
+
+            function drawRadianceCore(nowSec) {
+                if (!radianceCore.unlocked || radianceCore.fused) return;
+                const { x, y, radius: R } = radianceCore;
+                ctx.save();
+                ctx.translate(x, y);
+
+                const pulse = 1 + Math.sin(nowSec * 4.2) * 0.07;
+                const halo = ctx.createRadialGradient(0, 0, R * 0.3, 0, 0, R * 2.2 * pulse);
+                halo.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+                halo.addColorStop(0.4, 'rgba(254, 240, 138, 0.52)');
+                halo.addColorStop(1, 'rgba(251, 191, 36, 0)');
+                ctx.fillStyle = halo;
+                ctx.beginPath();
+                ctx.arc(0, 0, R * 2.2 * pulse, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Rotating 8-point celestial star rays
+                ctx.save();
+                ctx.rotate(nowSec * 0.55);
+                ctx.fillStyle = 'rgba(254, 249, 195, 0.65)';
+                for (let i = 0; i < 8; i++) {
+                    ctx.rotate(Math.PI / 4);
+                    ctx.beginPath();
+                    ctx.moveTo(R * 0.7, -6);
+                    ctx.lineTo(R * 1.75, 0);
+                    ctx.lineTo(R * 0.7, 6);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                // Core sphere + 5 radiant crystal slots
+                const grad = ctx.createRadialGradient(-R * 0.2, -R * 0.2, 4, 0, 0, R);
+                grad.addColorStop(0, '#ffffff');
+                grad.addColorStop(0.55, '#fef08a');
+                grad.addColorStop(1, '#f59e0b');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(0, 0, R, 0, Math.PI * 2);
+                ctx.fill();
+
+                const step = (Math.PI * 2) / 5;
+                for (let i = 0; i < 5; i++) {
+                    const a0 = i * step - Math.PI / 2;
+                    const a1 = a0 + step;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.arc(0, 0, R - 2, a0, a1);
+                    ctx.closePath();
+                    if (radianceCore.sectors[i]) {
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
+                        ctx.fill();
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth = 2.4;
+                        ctx.stroke();
+                    } else {
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+                        ctx.lineWidth = 1.6;
+                        ctx.setLineDash([4, 4]);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+                }
+
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(0, 0, R, 0, Math.PI * 2);
+                ctx.stroke();
+
+                const done = radianceCore.sectors.filter(Boolean).length;
+                drawBodyLabel(`✨ 光芒核心 (${done}/5)`, 0, R + 24, '#ffffff');
+                ctx.restore();
+            }
+
             function drawFragments() {
                 for (const f of fragments) {
                     if (f.collected) continue;
@@ -6461,6 +7232,8 @@
                     if (f.group === 'NEPTUNE' && (!neptune.unlocked || neptune.restored)) continue;
                     if (f.group === 'VENUS' && (!venus.unlocked || venus.restored)) continue;
                     if (f.group === 'MERCURY' && (!mercury.unlocked || mercury.restored)) continue;
+                    if (f.group === 'SUN' && (!sun.unlocked || sun.restored)) continue;
+                    if (f.group === 'RADIANCE' && (!radianceCore.unlocked || radianceCore.fused)) continue;
 
                     ctx.save();
                     ctx.translate(f.x, f.y);
@@ -6495,7 +7268,9 @@
                     ctx.ellipse(-f.radius * 0.16, -f.radius * 0.1, f.radius * 0.34, f.radius * 0.22, -0.35, 0, Math.PI * 2);
                     ctx.fill();
 
-                    drawBodyLabel(f.name, 0, f.radius + 17, '#e0f2fe');
+                    if (camera.zoom >= 0.14) {
+                        drawBodyLabel(f.name, 0, f.radius + 17, '#e0f2fe');
+                    }
                     ctx.restore();
                 }
             }
@@ -6820,19 +7595,41 @@
                 }
 
                 ctx.restore();
+
+                // Crisp pulsing beacon ring around player in Ultra-Wide View so you can fly easily
+                if (camera.zoom < 0.28) {
+                    const invZ = 1 / Math.max(camera.zoom, 0.018);
+                    const pulseR = (13 + Math.sin(nowSec * 6) * 2.5) * invZ;
+                    ctx.save();
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 2.4 * invZ;
+                    ctx.beginPath();
+                    ctx.arc(player.x, player.y, pulseR, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(player.x, player.y, 4.2 * invZ, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
             }
 
             function drawBodyLabel(text, x, y, color) {
+                const sc = camera.zoom < 0.45 ? clamp(0.45 / Math.max(camera.zoom, 0.022), 1, 10) : 1;
+                ctx.save();
+                ctx.translate(x, y);
+                if (sc !== 1) ctx.scale(sc, sc);
                 ctx.font = '700 12px -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 ctx.fillStyle = 'rgba(5, 10, 24, 0.72)';
                 const w = ctx.measureText(text).width + 14;
                 ctx.beginPath();
-                ctx.roundRect(x - w * 0.5, y - 10, w, 20, 10);
+                ctx.roundRect(-w * 0.5, -10, w, 20, 10);
                 ctx.fill();
                 ctx.fillStyle = color;
-                ctx.fillText(text, x, y + 0.5);
+                ctx.fillText(text, 0, 0.5);
+                ctx.restore();
             }
 
             function drawParticlesAndRings() {
@@ -6900,6 +7697,8 @@
                 drawVenusMoons();
                 drawMercury(nowSec);
                 drawMercuryMoons();
+                drawSun(nowSec);
+                drawRadianceCore(nowSec);
                 drawSpaceShop(nowSec);
                 drawShopShards(nowSec);
                 drawFragments();
@@ -6921,7 +7720,12 @@
                ========================================================================= */
             function getPrimaryNavTarget() {
                 if (activeHook) {
-                    if (activeHook.type === 'FREE_PLANET') return null;
+                    if (activeHook.type === 'FREE_PLANET') {
+                        if (sun.radiant && solarPlanets.includes(activeHook.target) && !activeHook.target.sunPulledOut) {
+                            return { body: sun, color: '#fde047' };
+                        }
+                        return null;
+                    }
                     if (activeHook.type === 'TOW_ASTEROID' && spaceShop.built) return { body: spaceShop, color: '#fde047' };
                     if (activeHook.type === 'TOW_MOON') return { body: earth, color: '#38bdf8' };
                     if (activeHook.type === 'TOW_PHOBOS' || activeHook.type === 'TOW_DEIMOS') return { body: mars, color: '#fb923c' };
@@ -6940,7 +7744,9 @@
                     if (g === 'URANUS') return { body: uranus, color: '#67e8f9' };
                     if (g === 'NEPTUNE') return { body: neptune, color: '#60a5fa' };
                     if (g === 'VENUS') return { body: venus, color: '#fbbf24' };
-                    return { body: mercury, color: '#cbd5e1' };
+                    if (g === 'MERCURY') return { body: mercury, color: '#cbd5e1' };
+                    if (g === 'SUN') return { body: sun, color: '#fb923c' };
+                    return { body: radianceCore, color: '#fef08a' };
                 }
                 if (currentStage === STAGE.EARTH) return { body: earth, color: '#38bdf8' };
                 if (currentStage === STAGE.MOON) return { body: moon, color: '#e2e8f0' };
@@ -6980,6 +7786,12 @@
                 if (currentStage === STAGE.MERCURY_MOONS) {
                     const next = mercuryMoons.find(m => !m.orbiting);
                     return next ? { body: next, color: '#f8fafc' } : { body: mercury, color: '#cbd5e1' };
+                }
+                if (currentStage === STAGE.SUN) return { body: sun, color: '#fb923c' };
+                if (currentStage === STAGE.RADIANCE_CORE) return { body: radianceCore, color: '#fef08a' };
+                if (currentStage === STAGE.SOLAR_ASSEMBLY) {
+                    const next = solarPlanets.find(p => !p.sunOrbiting);
+                    return next ? { body: next, color: '#fde047' } : { body: sun, color: '#fde047' };
                 }
                 return null;
             }
@@ -7046,6 +7858,8 @@
                     if (f.group === 'NEPTUNE' && (!neptune.unlocked || neptune.restored)) continue;
                     if (f.group === 'VENUS' && (!venus.unlocked || venus.restored)) continue;
                     if (f.group === 'MERCURY' && (!mercury.unlocked || mercury.restored)) continue;
+                    if (f.group === 'SUN' && (!sun.unlocked || sun.restored)) continue;
+                    if (f.group === 'RADIANCE' && (!radianceCore.unlocked || radianceCore.fused)) continue;
                     const isHooked = activeHook && activeHook.target === f;
                     plotDot(f.x, f.y, isHooked ? 3.5 : 2.8, isHooked ? '#fde047' : '#22d3ee', true);
                 }
@@ -7080,6 +7894,8 @@
                 for (const mm of mercuryMoons) {
                     if (mm.unlocked) plotDot(mm.x, mm.y, 2.4, mm.orbiting ? '#f8fafc' : '#94a3b8', true);
                 }
+                if (sun.unlocked) plotDot(sun.x, sun.y, 6.4, sun.radiant ? '#fef08a' : '#f97316', true);
+                if (radianceCore.unlocked && !radianceCore.fused) plotDot(radianceCore.x, radianceCore.y, 4.2, '#ffffff', true);
                 if (spaceShop.built) plotDot(spaceShop.x, spaceShop.y, 4.4, '#f0abfc', true);
 
                 // Edge directional arrow for far objective
@@ -7138,8 +7954,9 @@
                 const h = box.clientHeight || (window.innerHeight - 60);
 
                 if (mode === 'PANORAMA') {
-                    const pts = [mercury, venus, neptune, uranus, earth, mars, jupiter, saturn, player];
+                    const pts = [sun, mercury, venus, neptune, uranus, earth, mars, jupiter, saturn, player];
                     if (spaceShop.built) pts.push(spaceShop);
+                    if (radianceCore.unlocked && !radianceCore.fused) pts.push(radianceCore);
                     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
                     for (const p of pts) {
                         if (p.x < minX) minX = p.x;
@@ -7149,9 +7966,11 @@
                     }
                     mapCam.x = (minX + maxX) * 0.5;
                     mapCam.y = (minY + maxY) * 0.5;
-                    const spanW = Math.max(3200, (maxX - minX) + 4600);
-                    const spanH = Math.max(2400, (maxY - minY) + 3800);
-                    mapCam.zoom = clamp(Math.min(w / spanW, h / spanH), 0.01, 0.25);
+                    const spanW = Math.max(3200, (maxX - minX) + 5200);
+                    const spanH = Math.max(2400, (maxY - minY) + 4600);
+                    mapCam.zoom = clamp(Math.min(w / spanW, h / spanH), 0.008, 0.25);
+                } else if (mode === 'SUN') {
+                    mapCam.x = sun.x; mapCam.y = sun.y; mapCam.zoom = 0.065;
                 } else if (mode === 'MERCURY') {
                     mapCam.x = mercury.x; mapCam.y = mercury.y; mapCam.zoom = 0.13;
                 } else if (mode === 'VENUS') {
@@ -7217,6 +8036,7 @@
                 const pNep = toScreen(neptune.x, neptune.y);
                 const pUra = toScreen(uranus.x, uranus.y);
                 const pEarth = toScreen(earth.x, earth.y);
+                const pSun = toScreen(sun.x, sun.y);
                 const pMars = toScreen(mars.x, mars.y);
                 const pJup = toScreen(jupiter.x, jupiter.y);
                 const pSat = toScreen(saturn.x, saturn.y);
@@ -7251,9 +8071,11 @@
                 const dVE = Math.round(dist2D(venus.x, venus.y, earth.x, earth.y));
                 const dNU = Math.round(dist2D(neptune.x, neptune.y, uranus.x, uranus.y));
                 const dUE = Math.round(dist2D(uranus.x, uranus.y, earth.x, earth.y));
+                const dSE = Math.round(dist2D(sun.x, sun.y, earth.x, earth.y));
                 const dEM = Math.round(dist2D(earth.x, earth.y, mars.x, mars.y));
                 const dMJ = Math.round(dist2D(mars.x, mars.y, jupiter.x, jupiter.y));
                 const dJS = Math.round(dist2D(jupiter.x, jupiter.y, saturn.x, saturn.y));
+                drawRuler(pSun, pEarth, `☀️ 太陽 ↔ 地球 ${dSE.toLocaleString()} px`, 'rgba(253, 224, 71, 0.72)');
                 drawRuler(pMer, pVen, `水星 ↔ 金星 ${dMV.toLocaleString()} px`, 'rgba(203, 213, 225, 0.65)');
                 drawRuler(pVen, pEarth, `金星 ↔ 地球 ${dVE.toLocaleString()} px`, 'rgba(251, 191, 36, 0.65)');
                 drawRuler(pNep, pUra, `海王星 ↔ 天王星 ${dNU.toLocaleString()} px`, 'rgba(59, 130, 246, 0.7)');
@@ -7290,6 +8112,8 @@
                     if (f.group === 'NEPTUNE' && (!neptune.unlocked || neptune.restored)) continue;
                     if (f.group === 'VENUS' && (!venus.unlocked || venus.restored)) continue;
                     if (f.group === 'MERCURY' && (!mercury.unlocked || mercury.restored)) continue;
+                    if (f.group === 'SUN' && (!sun.unlocked || sun.restored)) continue;
+                    if (f.group === 'RADIANCE' && (!radianceCore.unlocked || radianceCore.fused)) continue;
                     const pf = toScreen(f.x, f.y);
                     mCtx.fillStyle = (activeHook && activeHook.target === f) ? '#fde047' : '#22d3ee';
                     mCtx.beginPath();
@@ -7468,6 +8292,47 @@
                     }
                 }
 
+                if (sun.radiant) {
+                    mCtx.save();
+                    mCtx.setLineDash([8, 6]);
+                    mCtx.strokeStyle = 'rgba(251, 191, 36, 0.52)';
+                    mCtx.lineWidth = 2;
+                    mCtx.beginPath();
+                    mCtx.arc(pSun.x, pSun.y, SUN_GRAVITY.RADIUS * mapCam.zoom, 0, Math.PI * 2);
+                    mCtx.stroke();
+                    mCtx.setLineDash([4, 6]);
+                    mCtx.lineWidth = 1;
+                    solarOrbitSpecs.forEach(({ p, r }) => {
+                        mCtx.strokeStyle = p.sunOrbiting ? 'rgba(253, 224, 71, 0.45)' : 'rgba(253, 224, 71, 0.16)';
+                        mCtx.beginPath();
+                        mCtx.arc(pSun.x, pSun.y, r * mapCam.zoom, 0, Math.PI * 2);
+                        mCtx.stroke();
+                    });
+                    mCtx.restore();
+                }
+
+                // Sun glow + disc on Star Map
+                {
+                    const sr = Math.max(18, sun.radius * mapCam.zoom);
+                    const sg = mCtx.createRadialGradient(pSun.x, pSun.y, sr * 0.4, pSun.x, pSun.y, sr * (sun.radiant ? 2.6 : 1.7));
+                    sg.addColorStop(0, sun.radiant ? 'rgba(254, 249, 195, 0.78)' : 'rgba(251, 146, 60, 0.55)');
+                    sg.addColorStop(1, 'rgba(251, 146, 60, 0)');
+                    mCtx.fillStyle = sg;
+                    mCtx.beginPath();
+                    mCtx.arc(pSun.x, pSun.y, sr * (sun.radiant ? 2.6 : 1.7), 0, Math.PI * 2);
+                    mCtx.fill();
+                }
+                drawMapPlanet(
+                    sun.x, sun.y, sun.radius, 18,
+                    sun.radiant ? '#fef08a' : (sun.restored ? '#f59e0b' : '#ea580c'),
+                    sun.radiant ? '#ffffff' : '#fde047',
+                    sun.radiant ? '☀️ 璀璨太陽' : (sun.restored ? '☀️ 太陽 (5倍面積)' : '☀️ 太陽核心 (3倍面積)'),
+                    `(${Math.round(sun.x)}, ${Math.round(sun.y)})`
+                );
+                if (radianceCore.unlocked && !radianceCore.fused) {
+                    drawMapPlanet(radianceCore.x, radianceCore.y, radianceCore.radius, 8, '#fef9c3', '#ffffff', '✨ 光芒核心', '');
+                }
+
                 if (spaceShop.built) {
                     drawMapPlanet(
                         spaceShop.x, spaceShop.y, spaceShop.radius, 9,
@@ -7486,8 +8351,9 @@
                 mCtx.fillRect(pp.x - 6, pp.y - 6, 12, 12);
                 mCtx.strokeRect(pp.x - 6, pp.y - 6, 12, 12);
 
+                const orbCount = solarPlanets.filter(p => p.sunOrbiting).length;
                 document.getElementById('starmap-telemetry').textContent =
-                    `🟦 玩家 (${Math.round(player.x)}, ${Math.round(player.y)}) • 水↔金 ${dMV} • 金↔地 ${dVE} • 海↔天 ${dNU} • 天↔地 ${dUE} • 地↔火 ${dEM} px • 縮放 ${(mapCam.zoom * 100).toFixed(1)}%`;
+                    `🟦 玩家 (${Math.round(player.x)}, ${Math.round(player.y)}) • ☀️日↔地 ${dSE} px • 太陽系入軌 ${orbCount}/8 • 縮放 ${(mapCam.zoom * 100).toFixed(1)}%`;
             }
 
             /* =========================================================================
@@ -7507,6 +8373,16 @@
             const shopHudCoinsEl = document.getElementById('shop-hud-coins');
             const hookBannerEl = document.getElementById('hook-banner');
 
+            function isTowingInSunGravity() {
+                return !!(
+                    activeHook &&
+                    activeHook.type === 'FREE_PLANET' &&
+                    sun.radiant &&
+                    solarPlanets.includes(activeHook.target) &&
+                    dist2D(activeHook.target.x, activeHook.target.y, sun.x, sun.y) < SUN_GRAVITY.RADIUS
+                );
+            }
+
             function updateHUDRealTime() {
                 const maxF = getMaxFuel();
                 const pct = clamp((player.fuel / maxF) * 100, 0, 100);
@@ -7523,6 +8399,9 @@
                 if (player.state === 'LANDED') {
                     statePillEl.textContent = `● 著陸：${getBodyDisplayName(player.landedBody)}（滿油）`;
                     statePillEl.style.color = '#34d399';
+                } else if (isTowingInSunGravity()) {
+                    statePillEl.textContent = '☀️ 太陽引力拉扯中（慢速）';
+                    statePillEl.style.color = '#fbbf24';
                 } else if (player.state === 'THRUSTING') {
                     statePillEl.textContent = '🔥 推進飛行中';
                     statePillEl.style.color = '#38bdf8';
@@ -7588,9 +8467,19 @@
                 } else if (currentStage === STAGE.MERCURY_MOONS) {
                     stageTitleEl.textContent = '階段 17：水星雙衛星';
                     progressBadgeEl.textContent = `${mercuryMoons.filter(m => m.orbiting).length} / 2`;
+                } else if (currentStage === STAGE.SUN) {
+                    stageTitleEl.textContent = '階段 18：重塑太陽';
+                    progressBadgeEl.textContent = `${sun.sectors.filter(Boolean).length} / 20`;
+                } else if (currentStage === STAGE.RADIANCE_CORE) {
+                    stageTitleEl.textContent = '階段 19：光芒核心';
+                    progressBadgeEl.textContent = `${radianceCore.sectors.filter(Boolean).length} / 5`;
+                } else if (currentStage === STAGE.SOLAR_ASSEMBLY) {
+                    stageTitleEl.textContent = '階段 20：匯聚太陽系';
+                    progressBadgeEl.textContent = `${solarPlanets.filter(p => p.sunOrbiting).length} / 8`;
                 } else {
-                    stageTitleEl.textContent = '🌌 自由拖星模式';
-                    progressBadgeEl.textContent = '全解鎖';
+                    const orbCount = solarPlanets.filter(p => p.sunOrbiting).length;
+                    stageTitleEl.textContent = '☀️ 太陽系＆自由拖星';
+                    progressBadgeEl.textContent = `入軌 ${orbCount} / 8`;
                 }
 
                 // Space Shop HUD row & craft/open buttons
@@ -7623,7 +8512,11 @@
                     const isTow = b.kind !== 'FRAGMENT';
                     btnHookEl.classList.toggle('tow-mode', isTow);
                     if (isFreePlanet) {
-                        btnHookEl.textContent = `⚓ 勾住${getBodyDisplayName(b)}到處飛 (Space)`;
+                        btnHookEl.textContent = b.sunOrbiting
+                            ? `🧲 拉出「${getBodyDisplayName(b)}」（對抗太陽引力） (Space)`
+                            : (sun.radiant && solarPlanets.includes(b) && currentStage === STAGE.SOLAR_ASSEMBLY
+                                ? `☀️ 勾住${getBodyDisplayName(b)}拉向太陽 (Space)`
+                                : `⚓ 勾住${getBodyDisplayName(b)}到處飛 (Space)`);
                     } else if (b.kind === 'ASTEROID') {
                         btnHookEl.textContent = '⚓ 勾住隕石拉去商店賣 (+1元) (Space)';
                     } else {
@@ -7650,7 +8543,13 @@
                     hookBannerEl.style.display = 'block';
                     const t = activeHook.target;
                     if (activeHook.type === 'FREE_PLANET') {
-                        hookBannerEl.textContent = `⚓ 正拉著「${getBodyDisplayName(t)}」逛宇宙！（可踩隕石補油 • 按 R 鬆開）`;
+                        if (sun.radiant && solarPlanets.includes(t)) {
+                            hookBannerEl.textContent = t.sunPulledOut
+                                ? `🧲 正將「${getBodyDisplayName(t)}」拉出太陽引力圈！（圈內慢速 • 按 R 鬆開）`
+                                : `☀️ 正拉著「${getBodyDisplayName(t)}」→ 拉向「璀璨太陽」即可入軌！（按 R 鬆開）`;
+                        } else {
+                            hookBannerEl.textContent = `⚓ 正拉著「${getBodyDisplayName(t)}」逛宇宙！（可踩隕石補油 • 按 R 鬆開）`;
+                        }
                     } else if (activeHook.type === 'TOW_ASTEROID') {
                         hookBannerEl.textContent = '⚓ 正拉著漂流隕石 → 飛回「🏪 太空商店」即可獲得 1 元！（按 R 放開）';
                     } else {
@@ -7670,7 +8569,9 @@
                                                                             t.group === 'SATURN' ? '土星核心' :
                                                                                 t.group === 'URANUS' ? '天王星核心' :
                                                                                     t.group === 'NEPTUNE' ? '海王星核心' :
-                                                                                        t.group === 'VENUS' ? '金星核心' : '水星核心';
+                                                                                        t.group === 'VENUS' ? '金星核心' :
+                                                                                            t.group === 'MERCURY' ? '水星核心' :
+                                                                                                t.group === 'SUN' ? '太陽核心' : '光芒核心';
                         hookBannerEl.textContent = `⚓ 已下鉤：${t.name} → 飛回${destTxt}`;
                     }
                 } else {
@@ -7745,6 +8646,9 @@
                         e.preventDefault();
                         deployHook();
                     }
+                } else if (k === 'v') {
+                    e.preventDefault();
+                    toggleSolarOverview();
                 } else if (k === 'r') {
                     e.preventDefault();
                     if (activeHook && (activeHook.type === 'FREE_PLANET' || activeHook.type === 'TOW_ASTEROID')) {
@@ -7753,6 +8657,18 @@
                         emergencyRescue();
                     }
                 }
+            });
+
+            canvas.addEventListener('wheel', (e) => {
+                if (!solarOverview || isStarMapOpen || isShopOpen) return;
+                e.preventDefault();
+                const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+                overviewZoomScale = clamp(overviewZoomScale * factor, 0.45, 4.5);
+            }, { passive: false });
+
+            document.getElementById('btn-overview').addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleSolarOverview();
             });
 
             // UI Button Bindings
@@ -7871,10 +8787,10 @@
                 btn.addEventListener('click', () => focusStarMap(btn.dataset.focus));
             });
             document.getElementById('btn-map-zin').addEventListener('click', () => {
-                mapCam.zoom = clamp(mapCam.zoom * 1.35, 0.01, 0.55);
+                mapCam.zoom = clamp(mapCam.zoom * 1.35, 0.008, 0.55);
             });
             document.getElementById('btn-map-zout').addEventListener('click', () => {
-                mapCam.zoom = clamp(mapCam.zoom / 1.35, 0.01, 0.55);
+                mapCam.zoom = clamp(mapCam.zoom / 1.35, 0.008, 0.55);
             });
 
             mapCanvas.addEventListener('pointerdown', (e) => {
@@ -7897,7 +8813,7 @@
             mapCanvas.addEventListener('wheel', (e) => {
                 e.preventDefault();
                 const factor = e.deltaY < 0 ? 1.16 : 1 / 1.16;
-                mapCam.zoom = clamp(mapCam.zoom * factor, 0.01, 0.55);
+                mapCam.zoom = clamp(mapCam.zoom * factor, 0.008, 0.55);
             }, { passive: false });
 
             /* =========================================================================

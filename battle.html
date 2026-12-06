@@ -73,22 +73,30 @@
       display: none;
     }
 
-    /* Boss HP Bar - Top Center */
+    /* Boss HP / Mission Bar - Top Center (below top utility bar so it is NEVER covered) */
     #boss-hud {
       position: absolute;
-      top: 20px;
+      top: 56px;
       left: 50%;
       transform: translateX(-50%);
-      width: min(680px, 86vw);
+      width: min(640px, 88vw);
       text-align: center;
+    }
+
+    @media (max-width: 960px) {
+      #boss-hud {
+        top: 88px;
+        width: min(620px, 92vw);
+      }
     }
 
     .boss-header {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 10px;
-      margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 6px;
       text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
     }
 
@@ -553,11 +561,17 @@
     }
 
     body.ipad-mode #player-hud {
-      top: 18px;
-      left: 18px;
+      top: 136px;
+      left: 16px;
       bottom: auto;
-      width: min(290px, 38vw);
+      width: min(260px, 44vw);
       gap: 6px;
+    }
+
+    @media (max-width: 960px) {
+      body.ipad-mode #player-hud {
+        top: 168px;
+      }
     }
 
     body.ipad-mode #player-hud .weapon-row,
@@ -567,15 +581,17 @@
 
     body.ipad-mode #btn-dev-toggle {
       bottom: auto;
-      top: 18px;
-      left: min(322px, 41vw);
+      top: 10px;
+      left: 14px;
       right: auto;
+      padding: 5px 10px;
+      font-size: 12px;
     }
 
     body.ipad-mode #pursuit-radar {
-      top: 118px;
-      left: 18px;
-      right: auto;
+      top: 136px;
+      right: 16px;
+      left: auto;
       bottom: auto;
     }
 
@@ -759,11 +775,24 @@
 
     #top-right-controls {
       position: absolute;
-      top: 20px;
-      right: 20px;
+      top: 10px;
+      right: 14px;
+      left: 14px;
       display: flex;
-      gap: 10px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    #top-right-controls > * {
       pointer-events: auto;
+    }
+
+    #top-right-controls .icon-btn {
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 8px;
     }
 
     .icon-btn {
@@ -793,7 +822,7 @@
       position: absolute;
       bottom: 24px;
       left: 24px;
-      width: min(560px, 90vw);
+      width: min(680px, 94vw);
       display: flex;
       flex-direction: column;
       gap: 12px;
@@ -1618,6 +1647,7 @@
         <option value="clash">🔥 第五篇・血戰會師</option>
         <option value="war">🌑 第六篇・天軍大戰</option>
         <option value="terror">👹 第七篇・決戰大恐怖</option>
+        <option value="exile">🌾 第八篇・草原獨行（無盡）</option>
       </select>
       <button id="btn-boss-lock" class="icon-btn" title="滑鼠中鍵鎖定／解除鎖定 Boss">🎯 未鎖定目標</button>
       <button id="btn-cam-lock" class="icon-btn" title="輕點右鍵切換背後視角鎖定">🔓 自由視角</button>
@@ -1845,6 +1875,7 @@
         <button id="btn-switch-clash" class="secondary-btn" style="display:none;">🔥 前往血戰會師（150斬）</button>
         <button id="btn-switch-war" class="secondary-btn" style="display:none;">🌑 前往天軍大戰</button>
         <button id="btn-switch-terror" class="secondary-btn" style="display:none;">👹 前往決戰大恐怖</button>
+        <button id="btn-switch-exile" class="secondary-btn" style="display:none;">🌾 前往草原獨行（無盡）</button>
         <button id="btn-restart-pause" class="icon-btn" style="padding:14px 24px; font-size:16px;">重新開始</button>
       </div>
     </div>
@@ -1947,6 +1978,7 @@
       <div id="end-notice" class="end-notice"></div>
 
       <div class="end-actions">
+        <button id="btn-fight-exile" class="secondary-btn" style="display:none;">🌾 草原獨行（無盡追殺）</button>
         <button id="btn-fight-terror" class="secondary-btn" style="display:none;">👹 決戰大恐怖（1v1 終極決戰）</button>
         <button id="btn-fight-war" class="secondary-btn" style="display:none;">🌑 天軍大戰（恐怖甦醒篇）</button>
         <button id="btn-fight-clash" class="secondary-btn" style="display:none;">🔥 血戰會師（親手斬敵 150）</button>
@@ -2076,6 +2108,7 @@
           <button class="chapter-jump-btn" data-jump-chapter="clash">🔥 5. 會師</button>
           <button class="chapter-jump-btn" data-jump-chapter="war">🌑 6. 大戰</button>
           <button class="chapter-jump-btn" data-jump-chapter="terror">👹 7. 大恐怖</button>
+          <button class="chapter-jump-btn" data-jump-chapter="exile">🌾 8. 草原獨行</button>
         </div>
         <div id="dev-status-msg" class="dev-success"></div>
         <div class="end-actions">
@@ -3063,7 +3096,8 @@
       const isClash = mode === 'clash';
       const isWar = mode === 'war';
       const isTerror = mode === 'terror';
-      const isGrassland = mode === 'pursuit' || isElder || isClash || isWar || isTerror;
+      const isExile = mode === 'exile';
+      const isGrassland = mode === 'pursuit' || isElder || isClash || isWar || isTerror || isExile;
       duelEnvGroup.visible = isDuel || isSiege;
       grasslandEnvGroup.visible = isGrassland;
       campBeaconGroup.visible = isWar || isTerror;
@@ -3096,7 +3130,17 @@
         messengerModel.root.visible = false;
       }
 
-      if (isTerror) {
+      if (isExile) {
+        // Lone twilight prairie: golden-violet windy grassland for endless assassin hunts
+        scene.background.setHex(0x1b1724);
+        scene.fog.color.setHex(0x241d2c);
+        scene.fog.density = 0.0056;
+        hemiLight.color.setHex(0xdcb89e);
+        hemiLight.groundColor.setHex(0x221b18);
+        hemiLight.intensity = 0.78;
+        sunLight.color.setHex(0xffb878);
+        sunLight.intensity = 1.38;
+      } else if (isTerror) {
         // Abyssal Blood-Eclipse sky for the 1v1 showdown with the Crimson Terror
         scene.background.setHex(0x110206);
         scene.fog.color.setHex(0x1e040a);
@@ -4386,6 +4430,157 @@
     const terrorModel = createTerrorModel();
     scene.add(terrorModel.root);
 
+    function createTitanPalmEffect() {
+      // Colossal 5-fingered Crimson Palm (法相天地・遮天血紅巨掌!)
+      const palmGroup = new THREE.Group();
+      palmGroup.visible = false;
+
+      const palmMat = new THREE.MeshStandardMaterial({
+        color: 0xa80c22,
+        emissive: 0x5c0412,
+        emissiveIntensity: 1.0,
+        transparent: true,
+        opacity: 0.92,
+        roughness: 0.35,
+        metalness: 0.45
+      });
+      const knuckleMat = new THREE.MeshStandardMaterial({
+        color: 0xd91634,
+        emissive: 0x8a081e,
+        emissiveIntensity: 1.1,
+        transparent: true,
+        opacity: 0.92,
+        roughness: 0.3
+      });
+      const glowTipMat = new THREE.MeshBasicMaterial({
+        color: 0xff3b5c,
+        transparent: true,
+        opacity: 0.95
+      });
+
+      // Main sculpted palm body & wrist cuff
+      const palmSlab = new THREE.Mesh(new THREE.BoxGeometry(8.6, 1.9, 9.0), palmMat);
+      palmGroup.add(palmSlab);
+
+      const wrist = new THREE.Mesh(new THREE.BoxGeometry(6.4, 2.0, 3.6), palmMat);
+      wrist.position.set(0, 0.15, -5.8);
+      palmGroup.add(wrist);
+
+      // Glowing Crimson Seal in the center of the palm
+      const sealRing = new THREE.Mesh(
+        new THREE.TorusGeometry(2.8, 0.28, 8, 28),
+        glowTipMat
+      );
+      sealRing.rotation.x = Math.PI / 2;
+      sealRing.position.set(0, -1.02, 0.3);
+      palmGroup.add(sealRing);
+
+      const sealCore = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.4, 1.4, 0.25, 16),
+        new THREE.MeshBasicMaterial({ color: 0xff8a9d, transparent: true, opacity: 0.9 })
+      );
+      sealCore.position.set(0, -1.02, 0.3);
+      palmGroup.add(sealCore);
+
+      // 4 Long Front Fingers (Index, Middle, Ring, Pinky) with joint segments & crimson claws
+      const fingerSpecs = [
+        { x: -3.05, len: 7.4, w: 1.45 },
+        { x: -1.02, len: 8.6, w: 1.55 },
+        { x: 1.02, len: 7.8, w: 1.50 },
+        { x: 3.05, len: 6.2, w: 1.32 }
+      ];
+      for (const f of fingerSpecs) {
+        const fGroup = new THREE.Group();
+        fGroup.position.set(f.x, -0.05, 4.4);
+        const seg1 = new THREE.Mesh(new THREE.BoxGeometry(f.w, 1.55, f.len * 0.56), palmMat);
+        seg1.position.set(0, 0, f.len * 0.28);
+        fGroup.add(seg1);
+        const knuckle = new THREE.Mesh(new THREE.SphereGeometry(f.w * 0.56, 8, 8), knuckleMat);
+        knuckle.position.set(0, 0.05, f.len * 0.56);
+        fGroup.add(knuckle);
+        const seg2 = new THREE.Mesh(new THREE.BoxGeometry(f.w * 0.88, 1.35, f.len * 0.44), knuckleMat);
+        seg2.position.set(0, -0.15, f.len * 0.78);
+        seg2.rotation.x = 0.14;
+        fGroup.add(seg2);
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(f.w * 0.45, 1.65, 6), glowTipMat);
+        claw.rotation.x = Math.PI / 2 + 0.18;
+        claw.position.set(0, -0.35, f.len + 0.65);
+        fGroup.add(claw);
+        palmGroup.add(fGroup);
+      }
+
+      // Giant Angled Thumb
+      const thumbGroup = new THREE.Group();
+      thumbGroup.position.set(-4.35, -0.1, 0.8);
+      thumbGroup.rotation.y = -0.68;
+      const thumbSeg1 = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.65, 3.6), palmMat);
+      thumbSeg1.position.set(0, 0, 1.8);
+      thumbGroup.add(thumbSeg1);
+      const thumbSeg2 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.4, 2.8), knuckleMat);
+      thumbSeg2.position.set(0, -0.15, 4.7);
+      thumbSeg2.rotation.x = 0.15;
+      thumbGroup.add(thumbSeg2);
+      const thumbClaw = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.5, 6), glowTipMat);
+      thumbClaw.rotation.x = Math.PI / 2 + 0.18;
+      thumbClaw.position.set(0, -0.32, 6.6);
+      thumbGroup.add(thumbClaw);
+      palmGroup.add(thumbGroup);
+
+      const palmLight = new THREE.PointLight(0xff1438, 7.5, 58);
+      palmLight.position.set(0, -2.5, 0);
+      palmGroup.add(palmLight);
+      scene.add(palmGroup);
+
+      // Ground Crimson Warning Seal beneath the descending Giant Palm
+      const groundSealMat = new THREE.MeshBasicMaterial({
+        color: 0xff1e44,
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide
+      });
+      const groundSeal = new THREE.Mesh(new THREE.RingGeometry(11.5, 14.2, 40), groundSealMat);
+      groundSeal.rotation.x = -Math.PI / 2;
+      groundSeal.position.y = 0.12;
+      groundSeal.visible = false;
+      scene.add(groundSeal);
+
+      // Explosive Impact Shockwave Ring when the Giant Palm slams down!
+      const shockRingMat = new THREE.MeshBasicMaterial({
+        color: 0xff5a6e,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide
+      });
+      const shockRing = new THREE.Mesh(new THREE.RingGeometry(2.2, 4.4, 36), shockRingMat);
+      shockRing.rotation.x = -Math.PI / 2;
+      shockRing.position.y = 0.25;
+      shockRing.visible = false;
+      scene.add(shockRing);
+
+      return {
+        palmGroup,
+        sealRing,
+        palmMat,
+        knuckleMat,
+        glowTipMat,
+        groundSeal,
+        groundSealMat,
+        shockRing,
+        shockRingMat,
+        targetPos: new THREE.Vector3(),
+        shockProgress: 0
+      };
+    }
+
+    const titanPalm = createTitanPalmEffect();
+
+    function hideTitanPalm() {
+      titanPalm.palmGroup.visible = false;
+      titanPalm.groundSeal.visible = false;
+      titanPalm.shockRing.visible = false;
+      titanPalm.shockProgress = 0;
+    }
+
     /* =========================================================================
        6.5 SOLDIER MODELS & GRASSLAND PURSUIT SYSTEM (率領小兵・追殺五十敵軍)
        ========================================================================= */
@@ -4656,7 +4851,16 @@
 
         spawnParticles(new THREE.Vector3(enemy.pos.x, 1.3, enemy.pos.z), 12, 0xd44634, 8, 0.45);
 
-        if (game.mode === 'war') {
+        if (game.mode === 'exile') {
+          exile.squadKills++;
+          if (enemy.model.hpBarGroup) {
+            enemy.model.hpBarGroup.children.forEach((c) => c.material.dispose());
+          }
+          scene.remove(enemy.model.root);
+          if (enemySoldiers.length === 0 && exile.encounter === 'squad') {
+            onExileWaveCleared();
+          }
+        } else if (game.mode === 'war') {
           if (fromPlayer) war.kills++;
           else war.allyKills++;
           if (enemy.model.hpBarGroup) {
@@ -5404,7 +5608,8 @@
         return new THREE.Vector3(boss.pos.x, 2.5, boss.pos.z);
       }
       if (lt.kind === 'elder') {
-        if (game.mode !== 'elder' || elder.hp <= 0) return null;
+        const ok = (game.mode === 'elder' || (game.mode === 'exile' && exile.encounter === 'immortal')) && elder.hp > 0;
+        if (!ok) return null;
         return new THREE.Vector3(elder.pos.x, elder.pos.y + 2.2, elder.pos.z);
       }
       if (lt.kind === 'terror') {
@@ -5412,7 +5617,8 @@
         return new THREE.Vector3(terror.pos.x, terror.pos.y + 2.3 * Math.min(3.5, terror.scale), terror.pos.z);
       }
       if (lt.kind === 'maoshan') {
-        if (game.mode !== 'siege' || maoshan.hp <= 0) return null;
+        const ok = (game.mode === 'siege' || (game.mode === 'exile' && exile.encounter === 'daoist')) && maoshan.hp > 0;
+        if (!ok) return null;
         return new THREE.Vector3(maoshan.pos.x, maoshan.pos.y + 2.3, maoshan.pos.z);
       }
       if (lt.kind === 'general') {
@@ -5420,7 +5626,8 @@
         return new THREE.Vector3(lt.ref.pos.x, 2.5, lt.ref.pos.z);
       }
       if (lt.kind === 'soldier') {
-        if ((game.mode !== 'pursuit' && game.mode !== 'clash' && game.mode !== 'war') || lt.ref.hp <= 0 || enemySoldiers.indexOf(lt.ref) === -1) return null;
+        const okMode = game.mode === 'pursuit' || game.mode === 'clash' || game.mode === 'war' || (game.mode === 'exile' && exile.encounter === 'squad');
+        if (!okMode || lt.ref.hp <= 0 || enemySoldiers.indexOf(lt.ref) === -1) return null;
         return new THREE.Vector3(lt.ref.pos.x, 1.45, lt.ref.pos.z);
       }
       return null;
@@ -5435,6 +5642,21 @@
       }
       if (game.mode === 'terror' && terror.hp > 0) {
         return { kind: 'terror', ref: terror, name: '血輪大恐怖' };
+      }
+      if (game.mode === 'exile') {
+        if (exile.encounter === 'immortal' && elder.hp > 0) return { kind: 'elder', ref: elder, name: '追殺劍仙' };
+        if (exile.encounter === 'daoist' && maoshan.hp > 0) return { kind: 'maoshan', ref: maoshan, name: '茅山追殺大仙' };
+        if (exile.encounter === 'squad' && enemySoldiers.length > 0) {
+          let best = null;
+          let bestD = Infinity;
+          for (const e of enemySoldiers) {
+            if (e.hp <= 0) continue;
+            const d = player.pos.distanceTo(e.pos);
+            if (d < bestD) { bestD = d; best = e; }
+          }
+          if (best) return { kind: 'soldier', ref: best, name: '天軍追兵' };
+        }
+        return null;
       }
       if (game.mode === 'siege') {
         const list = [];
@@ -5584,12 +5806,14 @@
       clashVictories: 0,
       warVictories: 0,
       terrorVictories: 0,
+      exileWavesCleared: 0,
       pursuitUnlocked: false,
       elderUnlocked: false,
       siegeUnlocked: false,
       clashUnlocked: false,
       warUnlocked: false,
       terrorUnlocked: false,
+      exileUnlocked: false,
       swordFlightUnlocked: false,
       orbArtUnlocked: false,
       thunderArtUnlocked: false,
@@ -5877,6 +6101,28 @@
     const terrorClones = [];
     const playerThunderBolts = [];
 
+    // Chapter 8: Lone Grassland Exile (草原獨行・動態配值無盡追殺)
+    const exileCutscene = {
+      active: false,
+      timer: 0
+    };
+
+    const exile = {
+      wave: 0,
+      wavesCleared: 0,
+      totalPointsEarned: 0,
+      encounter: 'intermission', // 'intermission' | 'squad' | 'immortal' | 'daoist'
+      encounterName: '',
+      intermissionTimer: 0,
+      squadTotal: 0,
+      squadKills: 0,
+      lastType: '',
+      soldierDmg: 16,
+      elderDmgScale: 1.0,
+      maoshanDmgScale: 1.0,
+      waveReward: 15
+    };
+
     const storyDialog = {
       active: false,
       lines: [],
@@ -5936,12 +6182,14 @@
     const btnSwitchClash = document.getElementById('btn-switch-clash');
     const btnSwitchWar = document.getElementById('btn-switch-war');
     const btnSwitchTerror = document.getElementById('btn-switch-terror');
+    const btnSwitchExile = document.getElementById('btn-switch-exile');
     const chapterSelect = document.getElementById('chapter-select');
     const btnFightElder = document.getElementById('btn-fight-elder');
     const btnFightSiege = document.getElementById('btn-fight-siege');
     const btnFightClash = document.getElementById('btn-fight-clash');
     const btnFightWar = document.getElementById('btn-fight-war');
     const btnFightTerror = document.getElementById('btn-fight-terror');
+    const btnFightExile = document.getElementById('btn-fight-exile');
     const storyBanner = document.getElementById('story-banner');
     const storySpeaker = document.getElementById('story-speaker');
     const storyText = document.getElementById('story-text');
@@ -6290,7 +6538,7 @@
     }
 
     function drawPursuitRadar() {
-      if ((game.mode !== 'pursuit' && game.mode !== 'clash' && game.mode !== 'war') || !radarCtx) return;
+      if ((game.mode !== 'pursuit' && game.mode !== 'clash' && game.mode !== 'war' && !(game.mode === 'exile' && exile.encounter === 'squad')) || !radarCtx) return;
       const w = radarCanvas.width;
       const h = radarCanvas.height;
       const cx = w / 2;
@@ -6405,6 +6653,48 @@
         bossMpFill.style.width = `${Math.max(0, (terror.mp / terror.maxMp) * 100)}%`;
         bossMpText.textContent = `法力：${Math.floor(terror.mp)} / ${terror.maxMp}`;
         pursuitRadarEl.style.display = 'none';
+      } else if (game.mode === 'exile') {
+        bossPhaseBadge.classList.add('phase2');
+        if (exile.encounter === 'immortal') {
+          const pct = Math.max(0, (elder.hp / elder.maxHp) * 100);
+          bossNameEl.textContent = `🌾 草原獨行・第 ${exile.wave} 波：追殺劍仙`;
+          bossPhaseBadge.textContent = `已擊退 ${exile.wavesCleared} 波・本波獎勵 +${exile.waveReward} 點`;
+          bossHpFill.style.width = `${pct}%`;
+          bossHpDrain.style.width = `${pct}%`;
+          bossHpText.textContent = `${Math.max(0, Math.ceil(elder.hp))} / ${elder.maxHp}`;
+          bossMpWrap.style.display = 'block';
+          bossMpFill.style.width = `${Math.max(0, (elder.mp / elder.maxMp) * 100)}%`;
+          bossMpText.textContent = `法力：${Math.floor(elder.mp)} / ${elder.maxMp}`;
+          pursuitRadarEl.style.display = 'none';
+        } else if (exile.encounter === 'daoist') {
+          const pct = Math.max(0, (maoshan.hp / maoshan.maxHp) * 100);
+          bossNameEl.textContent = `🌾 草原獨行・第 ${exile.wave} 波：茅山追殺大仙`;
+          bossPhaseBadge.textContent = `已擊退 ${exile.wavesCleared} 波・本波獎勵 +${exile.waveReward} 點`;
+          bossHpFill.style.width = `${pct}%`;
+          bossHpDrain.style.width = `${pct}%`;
+          bossHpText.textContent = `${Math.max(0, Math.ceil(maoshan.hp))} / ${maoshan.maxHp}`;
+          bossMpWrap.style.display = 'block';
+          bossMpFill.style.width = `${Math.max(0, (maoshan.mp / maoshan.maxMp) * 100)}%`;
+          bossMpText.textContent = `法力：${Math.floor(maoshan.mp)} / ${maoshan.maxMp}`;
+          pursuitRadarEl.style.display = 'none';
+        } else if (exile.encounter === 'squad') {
+          const pct = Math.min(100, (exile.squadKills / Math.max(1, exile.squadTotal)) * 100);
+          bossNameEl.textContent = `🌾 草原獨行・第 ${exile.wave} 波：天軍追殺隊`;
+          bossPhaseBadge.textContent = `已擊退 ${exile.wavesCleared} 波・本波獎勵 +${exile.waveReward} 點`;
+          bossHpFill.style.width = `${pct}%`;
+          bossHpDrain.style.width = `${pct}%`;
+          bossHpText.textContent = `清剿追兵：${exile.squadKills} / ${exile.squadTotal}（剩餘 ${enemySoldiers.length} 名）`;
+          bossMpWrap.style.display = 'none';
+          pursuitRadarEl.style.display = 'flex';
+        } else {
+          bossNameEl.textContent = `🌾 草原獨行・無盡追殺（已擊退 ${exile.wavesCleared} 波）`;
+          bossPhaseBadge.textContent = `累計體強獎勵 +${exile.totalPointsEarned} 點`;
+          bossHpFill.style.width = '100%';
+          bossHpDrain.style.width = '100%';
+          bossHpText.textContent = `下一波追兵將於 ${Math.max(0, exile.intermissionTimer).toFixed(1)} 秒後現身…`;
+          bossMpWrap.style.display = 'none';
+          pursuitRadarEl.style.display = 'none';
+        }
       } else if (game.mode === 'war') {
         const tPct = Math.min(100, (war.elapsed / war.duration) * 100);
         const remainSec = Math.max(0, Math.ceil(war.duration - war.elapsed));
@@ -6955,13 +7245,19 @@
         if (game.mode === 'terror' && terror.hp > 0) {
           spawnPlayerThunderVisual(new THREE.Vector3(terror.pos.x + spreadX, terror.pos.y, terror.pos.z + spreadZ));
           damageTerror(dmgPerBolt, true, true);
+        } else if (game.mode === 'exile' && exile.encounter === 'immortal' && elder.hp > 0) {
+          spawnPlayerThunderVisual(new THREE.Vector3(elder.pos.x + spreadX, elder.pos.y, elder.pos.z + spreadZ));
+          damageElder(dmgPerBolt, true, true);
+        } else if (game.mode === 'exile' && exile.encounter === 'daoist' && maoshan.hp > 0) {
+          spawnPlayerThunderVisual(new THREE.Vector3(maoshan.pos.x + spreadX, maoshan.pos.y, maoshan.pos.z + spreadZ));
+          damageMaoshan(dmgPerBolt, true, true);
         } else if (game.mode === 'elder' && elder.hp > 0) {
           spawnPlayerThunderVisual(new THREE.Vector3(elder.pos.x + spreadX, elder.pos.y, elder.pos.z + spreadZ));
           damageElder(dmgPerBolt, true, true);
         } else if (game.mode === 'duel' && boss.hp > 0) {
           spawnPlayerThunderVisual(new THREE.Vector3(boss.pos.x + spreadX, 0, boss.pos.z + spreadZ));
           damageBoss(dmgPerBolt, true, true);
-        } else if (game.mode === 'siege') {
+        } else if (game.mode === 'siege' || (game.mode === 'exile' && exile.encounter === 'daoist' && maoshan.hp > 0)) {
           let hitLocked = false;
           if (camState.lockedTarget) {
             if (camState.lockedTarget.kind === 'maoshan' && maoshan.hp > 0) {
@@ -7037,7 +7333,7 @@
             return toT.normalize();
           }
         }
-      } else if (game.mode === 'elder' && !elderIntro.active) {
+      } else if ((game.mode === 'elder' && !elderIntro.active) || (game.mode === 'exile' && exile.encounter === 'immortal' && elder.hp > 0)) {
         const target = new THREE.Vector3(elder.pos.x, elder.pos.y + 2.0, elder.pos.z);
         const toElder = new THREE.Vector3().subVectors(target, origin);
         const toElderHoriz = new THREE.Vector3(toElder.x, 0, toElder.z);
@@ -7047,7 +7343,7 @@
             return toElder.normalize();
           }
         }
-      } else if (game.mode === 'siege') {
+      } else if (game.mode === 'siege' || (game.mode === 'exile' && exile.encounter === 'daoist' && maoshan.hp > 0)) {
         // Lock cleanly onto Maoshan or whichever Siege General player is facing!
         const candidates = [];
         if (maoshan.hp > 0) candidates.push(new THREE.Vector3(maoshan.pos.x, maoshan.pos.y + 2.1, maoshan.pos.z));
@@ -7077,7 +7373,7 @@
             return toBoss.normalize();
           }
         }
-      } else if (player.flying && (game.mode === 'pursuit' || game.mode === 'clash' || game.mode === 'war') && enemySoldiers.length > 0) {
+      } else if (player.flying && (game.mode === 'pursuit' || game.mode === 'clash' || game.mode === 'war' || (game.mode === 'exile' && exile.encounter === 'squad')) && enemySoldiers.length > 0) {
         let bestVec = null;
         let bestScore = Infinity;
         for (let i = 0; i < enemySoldiers.length; i++) {
@@ -7217,7 +7513,7 @@
     }
 
     function clampToArena(pos, margin = 1.8) {
-      const radius = (game.mode === 'pursuit' || game.mode === 'elder' || game.mode === 'clash' || game.mode === 'war' || game.mode === 'terror') ? GRASSLAND_RADIUS : ARENA_RADIUS;
+      const radius = (game.mode === 'pursuit' || game.mode === 'elder' || game.mode === 'clash' || game.mode === 'war' || game.mode === 'terror' || game.mode === 'exile') ? GRASSLAND_RADIUS : ARENA_RADIUS;
       const maxR = radius - margin;
       const distSq = pos.x * pos.x + pos.z * pos.z;
       if (distSq > maxR * maxR) {
@@ -7760,7 +8056,7 @@
                 }
               }
             }
-          } else if (game.mode === 'elder') {
+          } else if (game.mode === 'elder' || (game.mode === 'exile' && exile.encounter === 'immortal' && elder.hp > 0)) {
             const toElder = new THREE.Vector3().subVectors(elder.pos, player.pos);
             const yDiff = Math.abs((elder.pos.y + 1.5) - (player.pos.y + 2.0));
             toElder.y = 0;
@@ -7775,7 +8071,7 @@
                 damageElder(dmg, false, false);
               }
             }
-          } else if (game.mode === 'siege') {
+          } else if (game.mode === 'siege' || (game.mode === 'exile' && exile.encounter === 'daoist' && maoshan.hp > 0)) {
             let hitSomething = false;
             // Check Maoshan Grand Immortal (3D altitude aware)
             if (maoshan.hp > 0) {
@@ -8385,7 +8681,7 @@
         ring,
         vel: dir.multiplyScalar(28),
         life: 4.0,
-        damage: ELDER_CFG.baseDamage * ELDER_CFG.orbMult, // 20 * 2 = 40
+        damage: Math.round((ELDER_CFG.baseDamage * ELDER_CFG.orbMult) * (game.mode === 'exile' ? exile.elderDmgScale : 1)), // 20 * 2 = 40 (scaled in exile)
         trailTick: 0
       });
 
@@ -8468,7 +8764,9 @@
         windup: isCrimson ? (0.82 + Math.random() * 0.28) : 0.88,
         struck: false,
         fadeTimer: 0.48,
-        damage: customDamage !== null ? customDamage : (ELDER_CFG.baseDamage * ELDER_CFG.thunderMult)
+        damage: customDamage !== null
+          ? customDamage
+          : Math.round((ELDER_CFG.baseDamage * ELDER_CFG.thunderMult) * (game.mode === 'exile' ? exile.elderDmgScale : 1))
       });
 
       sfx.playLightningCharge();
@@ -8524,6 +8822,13 @@
 
       if (elder.hp <= 0) {
         clearElderEffects();
+        if (game.mode === 'exile') {
+          elderModel.root.visible = false;
+          spawnParticles(new THREE.Vector3(elder.pos.x, elder.pos.y + 2.2, elder.pos.z), 36, 0x7ef2ff, 14, 0.75);
+          sfx.playThunderStrike();
+          onExileWaveCleared();
+          return;
+        }
         startFinisherSlowMo({
           title: '破法斬仙',
           subtitle: '擊敗御劍老者・習得御劍飛行',
@@ -8968,7 +9273,7 @@
     }
 
     function isAnyStoryCutsceneActive() {
-      return elderIntro.active || messengerCutscene.active || clashCutscene.active || warIntroCutscene.active || awakeningCutscene.active || finisherSlowMo.active;
+      return elderIntro.active || messengerCutscene.active || clashCutscene.active || warIntroCutscene.active || awakeningCutscene.active || exileCutscene.active || finisherSlowMo.active;
     }
 
     function startMessengerCutscene() {
@@ -9537,6 +9842,7 @@
       terrorModel.root.scale.setScalar(1.0);
       terrorModel.root.position.copy(terror.pos);
       terrorModel.root.rotation.set(0, terror.yaw, 0);
+      hideTitanPalm();
     }
 
     function spawnTerrorTripleOrbs() {
@@ -9679,6 +9985,7 @@
       if (terror.hp <= 0) {
         clearElderEffects();
         clearTerrorClones();
+        hideTitanPalm();
         terror.targetScale = 1.0;
         terror.scale = 1.0;
         terrorModel.root.scale.setScalar(1.0);
@@ -9691,7 +9998,7 @@
           duration: 2.6,
           onComplete: () => {
             terrorModel.root.visible = false;
-            endGame(true);
+            startExileCutscene();
           }
         });
       }
@@ -9827,40 +10134,102 @@
           terror.actionCd = 1.65;
         }
       } else if (terror.state === 'TITAN_CAST') {
-        // 法相天地：體型變大10倍 → 一掌揮下連帶20道雷劫（-350血，耗600法力）！
+        // 法相天地：體型變大10倍 → 遮天血紅巨掌從天拍下，連帶20道雷劫（-350血，耗600法力）！
         terror.stateTimer -= dt;
-        terror.targetScale = terror.stateTimer > 0.75 ? TERROR_CFG.titanScale : 1.0;
+        terror.targetScale = terror.stateTimer > 0.65 ? TERROR_CFG.titanScale : 1.0;
+
+        // Ensure Giant 5-Fingered Crimson Palm is visible & initialized at impact zone
+        if (!titanPalm.palmGroup.visible) {
+          titanPalm.targetPos.set(player.pos.x, 0, player.pos.z);
+          clampToArena(titanPalm.targetPos, 8.0);
+          titanPalm.palmGroup.visible = true;
+          titanPalm.groundSeal.visible = true;
+          titanPalm.shockRing.visible = false;
+          titanPalm.shockProgress = 0;
+          titanPalm.palmMat.opacity = 0.92;
+          titanPalm.knuckleMat.opacity = 0.92;
+          titanPalm.glowTipMat.opacity = 0.95;
+        }
+
+        titanPalm.sealRing.rotation.z += dt * 3.5;
+        titanPalm.groundSeal.rotation.z -= dt * 2.2;
 
         if (!terror.castFired) {
           terrorModel.armR.rotation.x = -2.85;
           terrorModel.armL.rotation.x = -0.8;
+
+          if (terror.stateTimer > 1.52) {
+            // Wind-up: track near player & hover colossally high in the sky
+            titanPalm.targetPos.x += (player.pos.x - titanPalm.targetPos.x) * Math.min(1, dt * 3.4);
+            titanPalm.targetPos.z += (player.pos.z - titanPalm.targetPos.z) * Math.min(1, dt * 3.4);
+            clampToArena(titanPalm.targetPos, 8.0);
+            const hoverY = 31 + Math.sin(terror.stateTimer * 6) * 0.9;
+            titanPalm.palmGroup.position.set(titanPalm.targetPos.x, hoverY, titanPalm.targetPos.z);
+            titanPalm.palmGroup.rotation.set(0.18, terror.yaw, 0);
+            titanPalm.groundSeal.position.set(titanPalm.targetPos.x, 0.14, titanPalm.targetPos.z);
+            titanPalm.groundSealMat.opacity = 0.45 + Math.sin(terror.stateTimer * 14) * 0.25;
+          } else {
+            // High-speed slam descent straight onto the locked target!
+            const slamT = Math.min(1, (1.52 - terror.stateTimer) / 0.27);
+            const slamEase = slamT * slamT;
+            const palmY = 31 - slamEase * 29.4;
+            titanPalm.palmGroup.position.set(titanPalm.targetPos.x, Math.max(1.4, palmY), titanPalm.targetPos.z);
+            titanPalm.palmGroup.rotation.set(0.18 * (1 - slamEase), terror.yaw, 0);
+            terrorModel.armR.rotation.x = -2.85 + slamEase * 2.6;
+            spawnParticles(titanPalm.palmGroup.position, 4, 0xff1e40, 12, 0.35);
+          }
+
           if (terror.stateTimer <= 1.25) {
             terror.castFired = true;
             terrorModel.armR.rotation.x = -0.25;
+            titanPalm.palmGroup.position.set(titanPalm.targetPos.x, 1.35, titanPalm.targetPos.z);
+            titanPalm.palmGroup.rotation.set(0, terror.yaw, 0);
+            titanPalm.groundSeal.visible = false;
+            titanPalm.shockRing.visible = true;
+            titanPalm.shockRing.position.set(titanPalm.targetPos.x, 0.28, titanPalm.targetPos.z);
+            titanPalm.shockRing.scale.set(1, 1, 1);
+            titanPalm.shockRingMat.opacity = 0.95;
+            titanPalm.shockProgress = 0.01;
+
             spawnTerrorLightning(TERROR_CFG.titanThunderCount, TERROR_CFG.titanDmg);
             triggerSkyFlash(0.95, 360);
             sfx.playStompBoom();
             sfx.playThunderStrike();
             camState.shake = 0.95;
 
-            const palmImpact = new THREE.Vector3(
-              terror.pos.x + Math.sin(terror.yaw) * 14,
-              1.0,
-              terror.pos.z + Math.cos(terror.yaw) * 14
-            );
-            spawnParticles(palmImpact, 60, 0xff1a3e, 24, 1.15);
+            const palmImpact = new THREE.Vector3(titanPalm.targetPos.x, 1.2, titanPalm.targetPos.z);
+            spawnParticles(palmImpact, 64, 0xff1a3e, 24, 1.15);
+            spawnParticles(palmImpact, 28, 0xffd27a, 18, 0.9);
 
             const distPalm = Math.hypot(player.pos.x - palmImpact.x, player.pos.z - palmImpact.z);
             if (distPalm < 15.0 && player.pos.y < 14.0) {
-              const knock = new THREE.Vector3(player.pos.x - terror.pos.x, 0, player.pos.z - terror.pos.z).normalize();
+              const knock = new THREE.Vector3(player.pos.x - palmImpact.x, 0, player.pos.z - palmImpact.z);
+              if (knock.lengthSq() > 0.001) knock.normalize();
+              else knock.set(0, 0, 1);
               damagePlayer(TERROR_CFG.titanDmg, knock);
             }
           }
         } else {
           terrorModel.armR.rotation.x = -0.2;
+          // Expand impact shockwave ring & fade giant palm smoothly as it dissolves
+          if (titanPalm.shockRing.visible) {
+            titanPalm.shockProgress += dt * 1.4;
+            const s = 1 + titanPalm.shockProgress * 5.2;
+            titanPalm.shockRing.scale.set(s, s, 1);
+            titanPalm.shockRingMat.opacity = Math.max(0, 0.95 * (1 - titanPalm.shockProgress));
+            if (titanPalm.shockProgress >= 1) titanPalm.shockRing.visible = false;
+          }
+          if (terror.stateTimer < 0.65) {
+            const fade = Math.max(0, terror.stateTimer / 0.65);
+            titanPalm.palmMat.opacity = fade * 0.92;
+            titanPalm.knuckleMat.opacity = fade * 0.92;
+            titanPalm.glowTipMat.opacity = fade * 0.95;
+            titanPalm.palmGroup.position.y = 1.35 + (1 - fade) * 2.2;
+          }
         }
 
         if (terror.stateTimer <= 0) {
+          hideTitanPalm();
           terror.targetScale = 1.0;
           terror.state = 'HOVER';
           terror.actionCd = 2.0;
@@ -9944,6 +10313,332 @@
       terrorModel.root.position.copy(terror.pos);
       terrorModel.root.rotation.y = terror.yaw;
       updateTerrorClones(dt);
+    }
+
+    /* =========================================================================
+       11.10 CHAPTER 8: LONE GRASSLAND EXILE (草原獨行・動態配值無盡追殺)
+       ========================================================================= */
+    function startExileCutscene() {
+      if (exileCutscene.active) return;
+
+      // Immediately award Chapter 7 Crimson Terror victory rewards (+100 points & 雷霆萬鈞)!
+      const firstThunder = !progression.thunderArtUnlocked;
+      progression.points += 100;
+      progression.terrorVictories += 1;
+      progression.terrorUnlocked = true;
+      progression.thunderArtUnlocked = true;
+      progression.exileUnlocked = true;
+      renderUpgradeUI();
+
+      clearElderEffects();
+      clearTerrorClones();
+      for (const p of projectiles) scene.remove(p.mesh);
+      projectiles.length = 0;
+      for (const a of arrows) scene.remove(a.mesh);
+      arrows.length = 0;
+      for (const o of playerOrbs) scene.remove(o.mesh);
+      playerOrbs.length = 0;
+
+      toggleSwordFlight(true);
+      player.pos.y = 0;
+      player.bowDrawing = false;
+      player.orbCharging = false;
+      if (playerModel && playerModel.chargeOrbGroup) playerModel.chargeOrbGroup.visible = false;
+      keys.w = keys.a = keys.s = keys.d = keys.shift = keys.r = keys.space = keys.c = keys.v = false;
+      resetTouchInputs();
+      releaseRightMouseControl(false);
+      toggleBossLockOn(true);
+
+      exileCutscene.active = true;
+      exileCutscene.timer = 0;
+
+      openStoryDialog([
+        {
+          speaker: '👹 大恐怖伏誅・餘患未絕',
+          text: firstThunder
+            ? '「血輪大恐怖終於被你親手斬滅！（獲得 +100 體強點 ＋ 習得【雷霆萬鈞】按 T 鍵施放！）然而遠方天軍大本營的煞氣卻未曾散盡……」'
+            : '「你再度斬滅血輪大恐怖！（獲得 +100 體強點！）然而遠方天軍大本營的煞氣依然未曾散盡……」',
+          onEnter: () => { sfx.playWarHorn(); }
+        },
+        {
+          speaker: '⚔️ 大將軍沉思',
+          text: '「『天』軍、茅山邪道、隱世散仙……斬了他們的大恐怖，這些人往後一定會源源不絕派強者來追殺我。」',
+          onEnter: () => {}
+        },
+        {
+          speaker: '🐎 獨赴草原・不連累袍澤',
+          text: '「我不能把無休止的殺劫留在主城，連累兩千守軍弟兄。我這就孤身遠赴茫茫草原——之後軍中若有困難，再來草原找我吧！」',
+          onEnter: () => { sfx.playHorseNeigh(); }
+        },
+        {
+          speaker: '🌾 草原孤影・無盡追殺開始',
+          text: '「孤身策馬深入無垠草原不久，殺氣四起——天軍追兵、雲遊劍仙與茅山邪道已陸續循跡追來！敵人強度將隨你的數值動態成長，每擊退一波皆可獲得豐厚體強點！」',
+          onEnter: () => { sfx.playWarHorn(); }
+        }
+      ], '🌾 獨赴草原迎戰追兵', () => finishExileCutscene());
+
+      showCallout(
+        firstThunder
+          ? '🎉 斬滅大恐怖！獲得 +100 體強點 ＋ 【雷霆萬鈞】（T 鍵）！'
+          : '🎉 斬滅大恐怖！獲得 +100 體強點！',
+        'phase'
+      );
+      updateHUD();
+    }
+
+    function finishExileCutscene() {
+      exileCutscene.active = false;
+      closeStoryDialog();
+      resetGame('exile');
+      showCallout('🌾 草原獨行！無盡追殺開始——可隨時點右上角「💪 體強」強化！', 'phase');
+    }
+
+    function updateExileCutscene(dt) {
+      exileCutscene.timer += dt;
+      const t = exileCutscene.timer;
+      const a = t * 0.28;
+      const camGoal = new THREE.Vector3(
+        player.pos.x + Math.sin(a) * 14,
+        5.5,
+        player.pos.z + Math.cos(a) * 14
+      );
+      camera.position.lerp(camGoal, Math.min(1, dt * 3.8));
+      camera.lookAt(player.pos.x, 2.2, player.pos.z);
+    }
+
+    function initExileMode() {
+      clearSoldiers();
+      clearElderEffects();
+      clearTerrorClones();
+      elderModel.root.visible = false;
+      maoshanModel.root.visible = false;
+
+      exile.wave = 0;
+      exile.wavesCleared = 0;
+      exile.totalPointsEarned = 0;
+      exile.encounter = 'intermission';
+      exile.encounterName = '準備迎戰追兵';
+      exile.intermissionTimer = 1.6;
+      exile.squadTotal = 0;
+      exile.squadKills = 0;
+      exile.lastType = '';
+      exile.soldierDmg = 16;
+      exile.elderDmgScale = 1.0;
+      exile.maoshanDmgScale = 1.0;
+      exile.waveReward = 15;
+    }
+
+    function spawnExileWave(forcedType = null) {
+      clearSoldiers();
+      clearElderEffects();
+      elderModel.root.visible = false;
+      maoshanModel.root.visible = false;
+      toggleBossLockOn(true);
+
+      exile.wave += 1;
+
+      // Dynamic scaling matched to the player's current ATK, MaxHP & unlocked arts!
+      const atkBase = Math.max(10, DAMAGE_CONFIG.base);
+      const hpFactor = Math.max(1, player.maxHp / 100);
+      const artBonus = 1 + (progression.orbArtUnlocked ? 0.32 : 0) + (progression.thunderArtUnlocked ? 0.32 : 0);
+      const waveMult = 1 + (exile.wave - 1) * 0.14;
+
+      // Choose encounter type: Tian Army Squad | Solo Immortal (Elder template) | Solo Daoist (Maoshan template)
+      let type = forcedType;
+      if (!type) {
+        const pool = ['squad', 'immortal', 'daoist'].filter((x) => x !== exile.lastType);
+        type = pool[Math.floor(Math.random() * pool.length)];
+      }
+      exile.lastType = type;
+      exile.encounter = type;
+
+      if (type === 'squad') {
+        const count = Math.min(24, 12 + Math.floor(exile.wave * 1.5));
+        const unitHp = Math.round((75 + atkBase * 4.8) * waveMult);
+        exile.soldierDmg = Math.round(Math.max(10, Math.min(player.maxHp * 0.085, 10 + hpFactor * 4.2)));
+        exile.squadTotal = count;
+        exile.squadKills = 0;
+        exile.waveReward = 12 + Math.min(28, exile.wave * 2);
+        exile.encounterName = `天軍追殺隊（${count} 名精銳）`;
+
+        for (let i = 0; i < count; i++) {
+          spawnClashEnemy(false);
+          const e = enemySoldiers[enemySoldiers.length - 1];
+          e.hp = unitHp;
+          e.maxHp = unitHp;
+          e.speed = 9.5 + Math.random() * 2.2;
+          e.preferPlayer = true;
+        }
+        sfx.playWarHorn();
+        showCallout(`🌾 第 ${exile.wave} 波追殺：【${exile.encounterName}】殺到！（獎勵 +${exile.waveReward} 體強點）`, 'phase');
+      } else if (type === 'immortal') {
+        // Solo Assassin using Sword Elder (仙人) template scaled to player!
+        const scaledHp = Math.round((1500 + atkBase * 95 * artBonus) * waveMult);
+        const scaledBaseDmg = Math.max(20, Math.min(player.maxHp * 0.06, 18 + hpFactor * 7.2));
+        exile.elderDmgScale = Number((scaledBaseDmg / ELDER_CFG.baseDamage).toFixed(2));
+        exile.waveReward = 25 + Math.min(35, exile.wave * 3);
+        exile.encounterName = `天軍追殺劍仙（血量 ${scaledHp}）`;
+
+        const ang = Math.random() * Math.PI * 2;
+        elder.pos.set(player.pos.x + Math.cos(ang) * 26, 8.5, player.pos.z + Math.sin(ang) * 26);
+        clampToArena(elder.pos, 8.0);
+        elder.yaw = Math.atan2(player.pos.x - elder.pos.x, player.pos.z - elder.pos.z);
+        elder.hp = scaledHp;
+        elder.maxHp = scaledHp;
+        elder.mp = ELDER_CFG.maxMp;
+        elder.maxMp = ELDER_CFG.maxMp;
+        elder.isFlying = true;
+        elder.savingForFlight = false;
+        elder.state = 'HOVER';
+        elder.stateTimer = 1.2;
+        elder.actionCd = 1.1;
+        elder.castFired = false;
+        elder.flightCooldown = 0;
+        elder.orbGlow = 0;
+
+        elderModel.root.visible = true;
+        elderModel.root.rotation.z = 0;
+        elderModel.root.position.copy(elder.pos);
+        elderModel.root.rotation.y = elder.yaw;
+
+        triggerSkyFlash(0.55, 220);
+        sfx.playThunderStrike();
+        showCallout(`⚡ 第 ${exile.wave} 波追殺：【追殺劍仙】踏劍攔路！（獎勵 +${exile.waveReward} 體強點）`, 'phase');
+      } else {
+        // Solo Assassin using Maoshan Grand Immortal (大仙) template scaled to player!
+        const scaledHp = Math.round((2200 + atkBase * 130 * artBonus) * waveMult);
+        exile.maoshanDmgScale = Number(Math.max(0.85, Math.min(player.maxHp / 500, 0.8 + hpFactor * 0.14)).toFixed(2));
+        exile.waveReward = 35 + Math.min(45, exile.wave * 4);
+        exile.encounterName = `茅山追殺大仙（血量 ${scaledHp}）`;
+
+        const ang = Math.random() * Math.PI * 2;
+        maoshan.pos.set(player.pos.x + Math.cos(ang) * 28, 10.0, player.pos.z + Math.sin(ang) * 28);
+        clampToArena(maoshan.pos, 8.0);
+        maoshan.yaw = Math.atan2(player.pos.x - maoshan.pos.x, player.pos.z - maoshan.pos.z);
+        maoshan.hp = scaledHp;
+        maoshan.maxHp = scaledHp;
+        maoshan.mp = MAOSHAN_CFG.maxMp;
+        maoshan.maxMp = MAOSHAN_CFG.maxMp;
+        maoshan.isFlying = true;
+        maoshan.recovering = false;
+        maoshan.state = 'HOVER';
+        maoshan.stateTimer = 1.2;
+        maoshan.actionCd = 1.0;
+        maoshan.castFired = false;
+        maoshan.orbGlow = 0;
+
+        maoshanModel.root.visible = true;
+        maoshanModel.root.rotation.z = 0;
+        maoshanModel.root.position.copy(maoshan.pos);
+        maoshanModel.root.rotation.y = maoshan.yaw;
+
+        triggerSkyFlash(0.65, 240);
+        sfx.playThunderStrike();
+        showCallout(`🩸 第 ${exile.wave} 波追殺：【茅山追殺大仙】現身索命！（獎勵 +${exile.waveReward} 體強點）`, 'phase');
+      }
+      updateHUD();
+    }
+
+    function onExileWaveCleared() {
+      if (game.mode !== 'exile' || exile.encounter === 'intermission') return;
+      const clearedName = exile.encounterName;
+      const reward = exile.waveReward;
+
+      exile.wavesCleared += 1;
+      exile.totalPointsEarned += reward;
+      progression.exileWavesCleared += 1;
+      progression.points += reward;
+      exile.encounter = 'intermission';
+      exile.intermissionTimer = 3.2;
+
+      // Gentle breather recovery between waves so endless hunt feels heroic & sustainable
+      player.hp = Math.min(player.maxHp, player.hp + Math.round(player.maxHp * 0.25));
+      player.stamina = Math.min(player.maxStamina, player.stamina + Math.round(player.maxStamina * 0.4));
+      toggleBossLockOn(true);
+
+      renderUpgradeUI();
+      updateHUD();
+      sfx.playBowFullChime();
+      showCallout(`🎉 擊退第 ${exile.wave} 波【${clearedName}】！獲得 +${reward} 體強點！下一波追兵即將趕到！`, 'interrupt');
+    }
+
+    function updateExileMode(dt) {
+      if (exile.encounter === 'intermission') {
+        exile.intermissionTimer -= dt;
+        if (exile.intermissionTimer <= 0) {
+          spawnExileWave();
+        }
+        return;
+      }
+
+      if (exile.encounter === 'immortal') {
+        updateElder(dt);
+        updateElderEffects(dt);
+      } else if (exile.encounter === 'daoist') {
+        updateMaoshan(dt);
+        updateElderEffects(dt);
+      } else if (exile.encounter === 'squad') {
+        // Lone general vs ferocious Tian Army assassin squad (no allies, all enemies hunt player directly!)
+        for (let i = enemySoldiers.length - 1; i >= 0; i--) {
+          const e = enemySoldiers[i];
+          if (e.attackCd > 0) e.attackCd -= dt;
+          if (e.swingTimer > 0) e.swingTimer = Math.max(0, e.swingTimer - dt);
+
+          const toPX = player.pos.x - e.pos.x;
+          const toPZ = player.pos.z - e.pos.z;
+          const distP = Math.hypot(toPX, toPZ);
+
+          if (player.dashTimer > 0 && distP < 2.6 && player.pos.y < 3.5) {
+            const push = new THREE.Vector3(-toPX, 0, -toPZ).normalize();
+            e.pos.addScaledVector(push, 14 * dt);
+          }
+
+          let moving = true;
+          if (distP > 2.55) {
+            e.pos.x += (toPX / Math.max(0.01, distP)) * e.speed * dt;
+            e.pos.z += (toPZ / Math.max(0.01, distP)) * e.speed * dt;
+            e.walkCycle += dt * 14;
+          } else {
+            moving = false;
+            if (e.attackCd <= 0 && player.pos.y < 3.5) {
+              e.attackCd = 0.85 + Math.random() * 0.25;
+              e.swingTimer = 0.28;
+              damagePlayer(exile.soldierDmg, new THREE.Vector3(toPX, 0, toPZ).normalize());
+            }
+          }
+          e.yaw = angleLerp(e.yaw, Math.atan2(toPX, toPZ), dt * 11);
+
+          for (let j = i - 1; j >= 0; j--) {
+            const other = enemySoldiers[j];
+            const sx = e.pos.x - other.pos.x;
+            const sz = e.pos.z - other.pos.z;
+            const sSq = sx * sx + sz * sz;
+            if (sSq > 0.001 && sSq < 1.8 * 1.8) {
+              const sd = Math.sqrt(sSq);
+              const push = (1.8 - sd) * 0.5;
+              e.pos.x += (sx / sd) * push;
+              e.pos.z += (sz / sd) * push;
+              other.pos.x -= (sx / sd) * push;
+              other.pos.z -= (sz / sd) * push;
+            }
+          }
+
+          clampToArena(e.pos, 2.8);
+          e.model.root.position.copy(e.pos);
+          e.model.root.rotation.y = e.yaw;
+          e.model.legL.rotation.x = moving ? Math.sin(e.walkCycle) * 0.78 : 0;
+          e.model.legR.rotation.x = moving ? -Math.sin(e.walkCycle) * 0.78 : 0;
+          if (e.swingTimer > 0) {
+            const p = 1 - e.swingTimer / 0.28;
+            e.model.armR.rotation.x = -1.05 + Math.sin(p * Math.PI) * 1.6;
+          } else {
+            e.model.armR.rotation.x = moving ? -0.5 + Math.cos(e.walkCycle) * 0.35 : -0.25;
+          }
+          if (e.model.hpBarGroup && e.model.hpBarGroup.visible) {
+            e.model.hpBarGroup.lookAt(camera.position);
+          }
+        }
+      }
     }
 
     function checkSiegeVictory(lastTargetPos = null, lastVictimModel = null) {
@@ -10292,7 +10987,7 @@
         ring,
         vel: dir.multiplyScalar(MAOSHAN_CFG.orbSpeed), // 56 (2x Elder's 28!)
         life: 3.2,
-        damage: MAOSHAN_CFG.orbDamage, // 100
+        damage: Math.round(MAOSHAN_CFG.orbDamage * (game.mode === 'exile' ? exile.maoshanDmgScale : 1)), // 100 (scaled in exile)
         trailTick: 0
       });
 
@@ -10315,7 +11010,7 @@
         }
         const p = new THREE.Vector3(tx, 0, tz);
         clampToArena(p, 2.5);
-        spawnHeavenlyThunder(p.x, p.z, MAOSHAN_CFG.thunderDamage, true);
+        spawnHeavenlyThunder(p.x, p.z, Math.round(MAOSHAN_CFG.thunderDamage * (game.mode === 'exile' ? exile.maoshanDmgScale : 1)), true);
       }
       triggerSkyFlash(0.65, 220);
       showCallout('⚡ 雷霆萬鈞！十道天劫降世！', 'phase');
@@ -10379,6 +11074,14 @@
       }
 
       if (maoshan.hp <= 0) {
+        if (game.mode === 'exile') {
+          maoshanModel.root.visible = false;
+          clearElderEffects();
+          spawnParticles(new THREE.Vector3(maoshan.pos.x, maoshan.pos.y + 2.2, maoshan.pos.z), 38, 0xff2b3d, 14, 0.75);
+          sfx.playThunderStrike();
+          onExileWaveCleared();
+          return;
+        }
         const firstOrb = !progression.orbArtUnlocked;
         progression.orbArtUnlocked = true;
         const aliveGens = siegeGenerals.filter((x) => x.hp > 0).length;
@@ -10487,7 +11190,7 @@
             const knock = horizDist > 0.01
               ? new THREE.Vector3(toPlayer.x / horizDist, 0, toPlayer.z / horizDist)
               : new THREE.Vector3(0, 0, 1);
-            damagePlayer(MAOSHAN_CFG.swordDamage, knock);
+            damagePlayer(Math.round(MAOSHAN_CFG.swordDamage * (game.mode === 'exile' ? exile.maoshanDmgScale : 1)), knock);
           }
           if (maoshan.stateTimer <= 0) {
             maoshan.state = 'HOVER';
@@ -10590,7 +11293,7 @@
        ========================================================================= */
     function updateProjectiles(dt) {
       updatePlayerThunderBolts(dt);
-      const boundLimit = ((game.mode === 'pursuit' || game.mode === 'elder' || game.mode === 'clash' || game.mode === 'war' || game.mode === 'terror') ? GRASSLAND_RADIUS : ARENA_RADIUS) + 22;
+      const boundLimit = ((game.mode === 'pursuit' || game.mode === 'elder' || game.mode === 'clash' || game.mode === 'war' || game.mode === 'terror' || game.mode === 'exile') ? GRASSLAND_RADIUS : ARENA_RADIUS) + 22;
 
       // Sword Qi Waves
       for (let i = projectiles.length - 1; i >= 0; i--) {
@@ -10626,7 +11329,7 @@
             projectiles.splice(i, 1);
             continue;
           }
-        } else if (game.mode === 'elder') {
+        } else if (game.mode === 'elder' || (game.mode === 'exile' && exile.encounter === 'immortal' && elder.hp > 0)) {
           const dx = p.mesh.position.x - elder.pos.x;
           const dy = p.mesh.position.y - (elder.pos.y + 2.0);
           const dz = p.mesh.position.z - elder.pos.z;
@@ -10636,7 +11339,7 @@
             projectiles.splice(i, 1);
             continue;
           }
-        } else if (game.mode === 'siege') {
+        } else if (game.mode === 'siege' || (game.mode === 'exile' && exile.encounter === 'daoist' && maoshan.hp > 0)) {
           let hitTarget = false;
           if (maoshan.hp > 0) {
             const dx = p.mesh.position.x - maoshan.pos.x;
@@ -10741,7 +11444,7 @@
             arrows.splice(i, 1);
             continue;
           }
-        } else if (game.mode === 'elder') {
+        } else if (game.mode === 'elder' || (game.mode === 'exile' && exile.encounter === 'immortal' && elder.hp > 0)) {
           const ex = elder.pos.x;
           const ey = elder.pos.y + 2.0;
           const ez = elder.pos.z;
@@ -10758,7 +11461,7 @@
             arrows.splice(i, 1);
             continue;
           }
-        } else if (game.mode === 'siege') {
+        } else if (game.mode === 'siege' || (game.mode === 'exile' && exile.encounter === 'daoist' && maoshan.hp > 0)) {
           let hitTarget = false;
           if (maoshan.hp > 0) {
             const mx = maoshan.pos.x;
@@ -10870,7 +11573,7 @@
             damageTerror(o.damage, true, true);
             exploded = true;
           }
-        } else if (game.mode === 'elder' && elder.hp > 0) {
+        } else if ((game.mode === 'elder' || (game.mode === 'exile' && exile.encounter === 'immortal')) && elder.hp > 0) {
           const dx = o.mesh.position.x - elder.pos.x;
           const dy = o.mesh.position.y - (elder.pos.y + 2.1);
           const dz = o.mesh.position.z - elder.pos.z;
@@ -10878,7 +11581,7 @@
             damageElder(o.damage, true, true);
             exploded = true;
           }
-        } else if (game.mode === 'siege') {
+        } else if (game.mode === 'siege' || (game.mode === 'exile' && exile.encounter === 'daoist' && maoshan.hp > 0)) {
           if (maoshan.hp > 0) {
             const dx = o.mesh.position.x - maoshan.pos.x;
             const dy = o.mesh.position.y - (maoshan.pos.y + 2.1);
@@ -10901,7 +11604,7 @@
               }
             }
           }
-        } else if (game.mode === 'pursuit' || game.mode === 'clash' || game.mode === 'war') {
+        } else if (game.mode === 'pursuit' || game.mode === 'clash' || game.mode === 'war' || (game.mode === 'exile' && exile.encounter === 'squad')) {
           const orbDir = o.vel.clone().normalize();
           for (let j = enemySoldiers.length - 1; j >= 0; j--) {
             const e = enemySoldiers[j];
@@ -11001,7 +11704,7 @@
       }
 
       // Keep directional twilight shadow frustum centered around player across the vast grassland
-      if (game.mode === 'pursuit' || game.mode === 'elder' || game.mode === 'clash' || game.mode === 'war' || game.mode === 'terror') {
+      if (game.mode === 'pursuit' || game.mode === 'elder' || game.mode === 'clash' || game.mode === 'war' || game.mode === 'terror' || game.mode === 'exile') {
         sunLight.position.set(player.pos.x + 36, 48, player.pos.z + 28);
         sunLight.target.position.set(player.pos.x, 0, player.pos.z);
         sunLight.target.updateMatrixWorld();
@@ -11014,10 +11717,10 @@
 
       // Ambient Battlefield Embers
       if (Math.random() < ((game.mode === 'clash' || game.mode === 'war' || game.mode === 'terror') ? 0.42 : 0.24)) {
-        const range = (game.mode === 'pursuit' || game.mode === 'elder' || game.mode === 'clash' || game.mode === 'war' || game.mode === 'terror') ? 36 : 28;
+        const range = (game.mode === 'pursuit' || game.mode === 'elder' || game.mode === 'clash' || game.mode === 'war' || game.mode === 'terror' || game.mode === 'exile') ? 36 : 28;
         const pos = new THREE.Vector3(
           player.pos.x + (Math.random() - 0.5) * range * 2,
-          0.6 + Math.random() * ((game.mode === 'elder' || game.mode === 'siege' || game.mode === 'clash' || game.mode === 'war' || game.mode === 'terror') ? 8.0 : 2.4),
+          0.6 + Math.random() * ((game.mode === 'elder' || game.mode === 'siege' || game.mode === 'clash' || game.mode === 'war' || game.mode === 'terror' || game.mode === 'exile') ? 8.0 : 2.4),
           player.pos.z + (Math.random() - 0.5) * range * 2
         );
         const col = game.mode === 'elder' ? 0x6fd8ff : ((game.mode === 'siege' || game.mode === 'clash' || game.mode === 'war' || game.mode === 'terror') ? 0xff2b3d : 0xff7b29);
@@ -11045,6 +11748,7 @@
       clearElderEffects();
       clearSiegeGenerals();
       clearTerrorClones();
+      hideTitanPalm();
       for (const b of playerThunderBolts) {
         scene.remove(b.bolt);
         scene.remove(b.core);
@@ -11057,6 +11761,7 @@
       clashCutscene.active = false;
       warIntroCutscene.active = false;
       awakeningCutscene.active = false;
+      exileCutscene.active = false;
       if (awakeningCutscene.orbMesh) {
         scene.remove(awakeningCutscene.orbMesh);
         awakeningCutscene.orbMesh = null;
@@ -11078,13 +11783,15 @@
       // Apply persistent upgraded stats before refilling HP & stamina
       applyProgressionStats(false);
 
-      game.mode = targetMode === 'terror'
-        ? 'terror'
-        : (targetMode === 'war'
-          ? 'war'
-          : (targetMode === 'clash'
-            ? 'clash'
-            : (targetMode === 'siege' ? 'siege' : (targetMode === 'elder' ? 'elder' : (targetMode === 'pursuit' ? 'pursuit' : 'duel')))));
+      game.mode = targetMode === 'exile'
+        ? 'exile'
+        : (targetMode === 'terror'
+          ? 'terror'
+          : (targetMode === 'war'
+            ? 'war'
+            : (targetMode === 'clash'
+              ? 'clash'
+              : (targetMode === 'siege' ? 'siege' : (targetMode === 'elder' ? 'elder' : (targetMode === 'pursuit' ? 'pursuit' : 'duel'))))));
       if (chapterSelect) {
         chapterSelect.value = game.mode;
         chapterSelect.style.display = progression.devUnlocked ? 'inline-block' : 'none';
@@ -11157,6 +11864,11 @@
         initTerrorBattle();
         showCallout('👹 第七篇・1v1 決戰血輪大恐怖！', 'phase');
         sfx.playThunderStrike();
+      } else if (game.mode === 'exile') {
+        progression.exileUnlocked = true;
+        initExileMode();
+        showCallout('🌾 第八篇・草原獨行（無盡追殺模式）！追兵即將現身！', 'phase');
+        sfx.playWarHorn();
       } else if (game.mode === 'war') {
         progression.warUnlocked = true;
         initWarBattle();
@@ -11306,6 +12018,27 @@
         btnChargeSoldiers.style.display = 'inline-block';
         btnChargeSoldiers.textContent = '🐎 前往草原篇';
         restartBtn.textContent = '🏯 回到大將篇';
+      } else if (game.mode === 'exile') {
+        titleEl.textContent = exile.wavesCleared > 0 ? '草原血戰・暫歇歸整' : '草原獨行力竭';
+        titleEl.className = 'game-title end-title defeat';
+        descEl.textContent = `你在草原獨行中擊退了 ${exile.wavesCleared} 波追殺（累計獲得 +${exile.totalPointsEarned} 體強點），可於下方強化數值後再度迎戰無盡追兵！`;
+        endRewardBanner.textContent = `🌾 本次草原獨行已獲得體強點：+${exile.totalPointsEarned}（總計擊退 ${progression.exileWavesCleared} 波）`;
+        endRewardBanner.style.display = exile.totalPointsEarned > 0 ? 'inline-block' : 'none';
+        btnFightExile.style.display = 'inline-block';
+        btnFightExile.textContent = '🌾 繼續草原獨行（無盡追殺）';
+        btnFightTerror.style.display = progression.terrorUnlocked ? 'inline-block' : 'none';
+        btnFightTerror.textContent = '👹 前往決戰大恐怖';
+        btnFightWar.style.display = progression.warUnlocked ? 'inline-block' : 'none';
+        btnFightWar.textContent = '🌑 前往天軍大戰';
+        btnFightClash.style.display = progression.clashUnlocked ? 'inline-block' : 'none';
+        btnFightClash.textContent = '🔥 前往血戰會師';
+        btnFightSiege.style.display = progression.siegeUnlocked ? 'inline-block' : 'none';
+        btnFightSiege.textContent = '🩸 前往城門決戰';
+        btnFightElder.style.display = progression.elderUnlocked ? 'inline-block' : 'none';
+        btnFightElder.textContent = '⚡ 前往仙人篇';
+        btnChargeSoldiers.style.display = 'inline-block';
+        btnChargeSoldiers.textContent = '🐎 前往草原篇';
+        restartBtn.textContent = '🏯 回到大將篇';
       } else if (game.mode === 'war') {
         if (isVictory) {
           progression.points += 60;
@@ -11421,16 +12154,22 @@
         btnFightTerror.style.display = progression.terrorUnlocked ? 'inline-block' : 'none';
         btnFightTerror.textContent = '👹 前往決戰大恐怖';
       }
+      if (btnFightExile && game.mode !== 'exile') {
+        btnFightExile.style.display = progression.exileUnlocked ? 'inline-block' : 'none';
+        btnFightExile.textContent = '🌾 前往草原獨行（無盡）';
+      }
 
       const mins = String(Math.floor(game.elapsed / 60)).padStart(2, '0');
       const secs = String(Math.floor(game.elapsed % 60)).padStart(2, '0');
       document.getElementById('stat-time').textContent = `${mins}:${secs}`;
       document.getElementById('stat-dmg').textContent = Math.round(game.totalDamage);
-      document.getElementById('stat-dodge').textContent = game.mode === 'war'
-        ? `${war.kills} 斬`
-        : (game.mode === 'clash'
-          ? `${clash.playerKills} 斬`
-          : (game.mode === 'pursuit' ? `${pursuit.kills} 斬` : game.perfectDodges));
+      document.getElementById('stat-dodge').textContent = game.mode === 'exile'
+        ? `第 ${exile.wavesCleared} 波`
+        : (game.mode === 'war'
+          ? `${war.kills} 斬`
+          : (game.mode === 'clash'
+            ? `${clash.playerKills} 斬`
+            : (game.mode === 'pursuit' ? `${pursuit.kills} 斬` : game.perfectDodges)));
 
       player.orbCharging = false;
       player.orbCharge = 0;
@@ -11581,6 +12320,22 @@
           btnSwitchWar.textContent = '🌑 前往天軍大戰';
           btnSwitchTerror.style.display = 'inline-block';
           btnSwitchTerror.textContent = '🐎 前往草原篇';
+        } else if (game.mode === 'exile') {
+          pauseSubtitle.textContent = `目前章節：第八篇・草原獨行無盡追殺（目前第 ${exile.wave} 波・已擊退 ${exile.wavesCleared} 波・本場獲得 +${exile.totalPointsEarned} 點）。`;
+          btnSwitchMode.style.display = 'inline-block';
+          btnSwitchMode.textContent = '🏯 回到大將篇';
+          btnSwitchElder.style.display = progression.elderUnlocked ? 'inline-block' : 'none';
+          btnSwitchElder.textContent = '⚡ 前往仙人篇';
+          btnSwitchSiege.style.display = progression.siegeUnlocked ? 'inline-block' : 'none';
+          btnSwitchSiege.textContent = '🩸 前往城門決戰';
+          btnSwitchClash.style.display = progression.clashUnlocked ? 'inline-block' : 'none';
+          btnSwitchClash.textContent = '🔥 前往血戰會師';
+          btnSwitchWar.style.display = progression.warUnlocked ? 'inline-block' : 'none';
+          btnSwitchWar.textContent = '🌑 前往天軍大戰';
+          btnSwitchTerror.style.display = progression.terrorUnlocked ? 'inline-block' : 'none';
+          btnSwitchTerror.textContent = '👹 前往決戰大恐怖';
+          btnSwitchExile.style.display = 'inline-block';
+          btnSwitchExile.textContent = '🐎 前往草原篇';
         } else if (game.mode === 'war') {
           pauseSubtitle.textContent = `目前章節：第六篇・與天軍主力大戰（已激戰 ${Math.floor(war.elapsed)} / 30 秒・親手斬殺 ${war.kills}）。`;
           btnSwitchMode.style.display = 'inline-block';
@@ -11636,6 +12391,10 @@
         if (btnSwitchTerror && game.mode !== 'terror') {
           btnSwitchTerror.style.display = progression.terrorUnlocked ? 'inline-block' : 'none';
           btnSwitchTerror.textContent = '👹 前往決戰大恐怖';
+        }
+        if (btnSwitchExile && game.mode !== 'exile') {
+          btnSwitchExile.style.display = progression.exileUnlocked ? 'inline-block' : 'none';
+          btnSwitchExile.textContent = '🌾 前往草原獨行（無盡）';
         }
         pauseOverlay.classList.remove('hidden');
       } else if (game.status === 'paused') {
@@ -11950,6 +12709,12 @@
         resetGame(game.mode === 'terror' ? 'pursuit' : 'terror');
       });
     }
+    if (btnSwitchExile) {
+      btnSwitchExile.addEventListener('click', () => {
+        sfx.init();
+        resetGame(game.mode === 'exile' ? 'pursuit' : 'exile');
+      });
+    }
     btnFightElder.addEventListener('click', () => {
       sfx.init();
       resetGame('elder');
@@ -11974,6 +12739,12 @@
       btnFightTerror.addEventListener('click', () => {
         sfx.init();
         resetGame('terror');
+      });
+    }
+    if (btnFightExile) {
+      btnFightExile.addEventListener('click', () => {
+        sfx.init();
+        resetGame('exile');
       });
     }
     if (btnStorySkip) {
@@ -12009,6 +12780,7 @@
         progression.clashUnlocked = true;
         progression.warUnlocked = true;
         progression.terrorUnlocked = true;
+        progression.exileUnlocked = true;
         progression.swordFlightUnlocked = true;
         progression.orbArtUnlocked = true;
         progression.thunderArtUnlocked = true;
@@ -12484,6 +13256,10 @@
       if (game.status === 'playing') {
         if (finisherSlowMo.active) {
           updateFinisherSlowMo(rawDt);
+        } else if (exileCutscene.active) {
+          updateExileCutscene(rawDt);
+          updateParticles(rawDt);
+          updateHUD();
         } else if (awakeningCutscene.active) {
           updateAwakeningCutscene(rawDt);
           updateParticles(rawDt);
@@ -12522,6 +13298,8 @@
             } else if (game.mode === 'terror') {
               updateTerror(rawDt);
               updateElderEffects(rawDt);
+            } else if (game.mode === 'exile') {
+              updateExileMode(rawDt);
             } else if (game.mode === 'war') {
               updateWarBattle(rawDt);
             } else if (game.mode === 'clash') {
@@ -12536,7 +13314,7 @@
           updateCamera(rawDt);
           updateBossLockReticle();
           updateHUD();
-          if (game.mode === 'pursuit' || game.mode === 'clash' || game.mode === 'war') {
+          if (game.mode === 'pursuit' || game.mode === 'clash' || game.mode === 'war' || (game.mode === 'exile' && exile.encounter === 'squad')) {
             drawPursuitRadar();
           }
         }

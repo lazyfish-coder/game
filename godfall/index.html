@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>神權墜落：原初草原 (3D)</title>
+  <link rel="stylesheet" href="css/style.css?v=27" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <div id="game-root">
+    <!-- 3D WebGL 渲染容器 -->
+    <div id="webgl-container"></div>
+    <!-- 2D 螢幕投影圖層（傷害浮字、魔物血條、絨毛干擾、靠近灰霧光效） -->
+    <canvas id="overlay-canvas"></canvas>
+
+    <!-- 說書人開場序章（配圖講述世界管理者為何墜落至此） -->
+    <div id="storyteller-overlay" class="overlay storyteller-overlay active">
+      <div class="story-book-stage">
+        <div class="story-top-bar">
+          <div class="story-brand">
+            <span class="story-seal">說書</span>
+            <span class="story-game-name">神權墜落：原初草原</span>
+            <span class="story-brand-sub">· 開場序章</span>
+          </div>
+          <div class="story-top-actions">
+            <button id="btn-story-voice" class="story-mini-btn" title="開啟瀏覽器中文語音朗讀">🔈 說書朗讀：關</button>
+            <button id="btn-story-skip" class="story-mini-btn skip">跳過序章 ⏭</button>
+          </div>
+        </div>
+
+        <!-- 史詩插畫畫框（含慢速運鏡動畫與暗金書卷外框） -->
+        <div class="story-frame">
+          <div id="story-art-wrap" class="story-art-wrap pan-zoom-in">
+            <img id="story-art-img" class="story-art-img" src="assets/story/story_1_throne.jpg" alt="星穹神座・萬象之主" />
+          </div>
+          <div class="story-frame-vignette"></div>
+          <div class="story-chapter-ribbon">
+            <span id="story-chapter-num" class="story-chapter-num">第壹回</span>
+            <div class="story-chapter-titles">
+              <div id="story-chapter-en" class="story-chapter-en">PROLOGUE I · THE ASTRAL THRONE</div>
+              <h2 id="story-chapter-title" class="story-chapter-title">星穹神座・萬象之主</h2>
+            </div>
+          </div>
+        </div>
+
+        <!-- 說書人書卷旁白面板 -->
+        <div class="story-narration-box">
+          <div class="story-narrator-badge">📜 說書人</div>
+          <div id="story-opener" class="story-opener"></div>
+          <p id="story-body" class="story-body"></p>
+          <div id="story-highlight" class="story-highlight"></div>
+
+          <div id="story-controls-hint" class="story-controls-hint">
+            <span><kbd>WASD</kbd> 移動</span>
+            <span><kbd>左鍵</kbd> / <kbd>空白鍵</kbd> 召喚劍三連斬</span>
+            <span><kbd>右鍵拖曳</kbd> 轉視角</span>
+            <span><kbd>Shift</kbd> 瞬步</span>
+            <span><kbd>U</kbd> 增強</span>
+            <span><kbd>B</kbd> 行囊</span>
+            <span><kbd>G</kbd> 挑戰領主</span>
+          </div>
+        </div>
+
+        <!-- 翻頁控制列 -->
+        <div class="story-footer">
+          <button id="btn-story-prev" class="story-nav-btn" disabled>◂ 上一回</button>
+          <div id="story-dots" class="story-dots"></div>
+          <button id="btn-story-next" class="story-nav-btn primary"><span>聽下一回 ▸</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 標題與劇情開場遮罩（備用操作頁） -->
+    <div id="title-overlay" class="overlay">
+      <div class="title-card">
+        <div class="sigil-crest">
+          <div class="sigil-ring outer"></div>
+          <div class="sigil-ring inner"></div>
+          <div class="sigil-core">✦</div>
+        </div>
+        <div class="title-subtitle">FALL OF THE SOVEREIGN · 3D PROTOTYPE</div>
+        <h1 class="game-title">神權墜落：原初草原</h1>
+        <p class="story-text">
+          你曾是執掌萬象的<strong>「世界管理者」</strong>，俯瞰星辰與法則的運行。<br />
+          卻在紀元交會之夜，遭<strong>九大古神</strong>聯手算計，神座崩解、權能剝離。<br />
+          你墜落至被灰霧封鎖的凡世邊境——原初草原。<br />
+          如今殘存的，僅剩最基礎的權能<strong>【召喚・劍】</strong>。<br />
+          斬殺遊蕩的魔物、奪回裝備與力量，一步步重返世界之巔。
+        </p>
+
+        <div class="controls-preview">
+          <div class="ctrl-item"><kbd>WASD</kbd> 移動方向</div>
+          <div class="ctrl-item"><kbd>左鍵</kbd> / <kbd>空白鍵</kbd> 召喚劍三連斬</div>
+          <div class="ctrl-item"><kbd>右鍵拖曳</kbd> / <kbd>Q E</kbd> 旋轉 3D 視角</div>
+          <div class="ctrl-item"><kbd>滾輪</kbd> 縮放視角 · <kbd>Shift</kbd> 瞬步閃避</div>
+          <div class="ctrl-item"><kbd>B</kbd> / <kbd>Tab</kbd> 裝備行囊 · <kbd>U</kbd> 增強面板</div>
+          <div class="ctrl-item"><kbd>H</kbd> 草原一級魔物圖鑑 · <kbd>G</kbd> 挑戰 Boss</div>
+        </div>
+
+        <button id="btn-start" class="btn-primary">
+          <span>踏入原初草原</span>
+          <span class="btn-glow"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 戰鬥中 HUD -->
+    <div id="hud" class="hidden">
+      <!-- 左上：角色狀態 -->
+      <div class="hud-panel player-panel">
+        <div class="player-header">
+          <div class="lv-badge">
+            <span class="lv-label">LV</span>
+            <span id="hud-level">1</span>
+          </div>
+          <div class="player-identity">
+            <div class="player-name">墜落的管理者</div>
+            <div class="player-title" id="hud-realm">神格殘片 · 原初草原</div>
+          </div>
+          <button id="btn-replay-story" class="icon-btn" title="重溫說書人開場序章">📜</button>
+          <button id="btn-audio" class="icon-btn" title="音效開關">🔊</button>
+        </div>
+
+        <!-- 血量條 -->
+        <div class="bar-group">
+          <div class="bar-meta">
+            <span class="bar-label hp-text">生命 HP</span>
+            <span class="bar-value"><span id="hud-hp">100</span> / <span id="hud-hp-max">100</span> <em id="hud-hp-regen">(+5/s)</em></span>
+          </div>
+          <div class="bar-track">
+            <div id="hud-hp-fill" class="bar-fill hp-fill" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- 能量條 -->
+        <div class="bar-group">
+          <div class="bar-meta">
+            <span class="bar-label en-text">神能 EN</span>
+            <span class="bar-value"><span id="hud-en">100</span> / <span id="hud-en-max">100</span> <em id="hud-en-regen">(+15/s)</em></span>
+          </div>
+          <div class="bar-track">
+            <div id="hud-en-fill" class="bar-fill en-fill" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- 經驗條 -->
+        <div class="bar-group exp-group">
+          <div class="bar-meta">
+            <span class="bar-label exp-text">神格經驗 EXP</span>
+            <span class="bar-value"><span id="hud-exp">0</span> / <span id="hud-exp-max">5</span></span>
+          </div>
+          <div class="bar-track thin">
+            <div id="hud-exp-fill" class="bar-fill exp-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- 基礎數值快覽 -->
+        <div class="mini-stats">
+          <div class="mini-stat" title="基礎傷害（角色 + 裝備）">
+            <span class="stat-icon">⚔</span>
+            <span id="hud-atk">10</span>
+          </div>
+          <div class="mini-stat essence-stat" id="hud-essence-pill" title="可用歷練精華（點擊或按 U 開啟增強面板）">
+            <span class="stat-icon">✨</span>
+            <span id="hud-essence">0</span>
+          </div>
+          <div class="mini-stat" title="擊殺數">
+            <span class="stat-icon">☠</span>
+            <span id="hud-kills">0</span>
+          </div>
+          <div class="mini-stat" title="神力碎屑（分解多餘裝備獲得）">
+            <span class="stat-icon">✦</span>
+            <span id="hud-shards">0</span>
+          </div>
+        </div>
+
+        <!-- 負面狀態列 -->
+        <div id="debuff-bar" class="debuff-bar"></div>
+      </div>
+
+      <!-- 右上：小地圖與圖鑑按鈕 -->
+      <div class="hud-top-right">
+        <div class="minimap-wrap">
+          <canvas id="minimap-canvas" width="150" height="150"></canvas>
+          <div class="minimap-label">原初草原 · 灰霧邊境</div>
+        </div>
+        <div class="quick-actions">
+          <button id="btn-boss-tp" class="action-pill boss-pill">
+            <span id="boss-btn-text">🌿 挑戰大自然精靈</span>
+            <kbd>G</kbd>
+          </button>
+          <button id="btn-village-tp" class="action-pill village-pill hidden">
+            <span>🏘 前往晨霧村莊</span>
+            <kbd>V</kbd>
+          </button>
+          <button id="btn-guardian-tp" class="action-pill guardian-pill hidden">
+            <span id="guardian-btn-text">🌍 挑戰世界守衛者</span>
+            <kbd>Y</kbd>
+          </button>
+          <button id="btn-ghost-tp" class="action-pill ghost-pill hidden">
+            <span id="ghost-btn-text">⛩ 強闖鬼族領地</span>
+            <kbd>K</kbd>
+          </button>
+          <button id="btn-bashi-tp" class="action-pill bashi-pill hidden">
+            <span id="bashi-btn-text">🔥 挑戰霸世（大殿）</span>
+            <kbd>M</kbd>
+          </button>
+          <button id="btn-chief-tp" class="action-pill chief-pill hidden">
+            <span id="chief-btn-text">👑 挑戰鬼族族長</span>
+            <kbd>P</kbd>
+          </button>
+          <button id="btn-timegod-tp" class="action-pill timegod-pill hidden">
+            <span id="timegod-btn-text">⏳ 挑戰時間之神</span>
+            <kbd>O</kbd>
+          </button>
+          <button id="btn-boundary-tp" class="action-pill boundary-pill hidden">
+            <span id="boundary-btn-text">⚔ 挑戰守界者</span>
+            <kbd>J</kbd>
+          </button>
+          <button id="btn-dragon-tp" class="action-pill dragon-pill hidden">
+            <span id="dragon-btn-text">🐉 挑戰萬骸骨龍</span>
+            <kbd>L</kbd>
+          </button>
+          <button id="btn-ghost-intel" class="action-pill intel-pill hidden">
+            <span>📖 鬼族情報</span>
+            <kbd>N</kbd>
+          </button>
+          <button id="btn-enhance" class="action-pill enhance-pill">
+            <span>✨ 增強面板</span>
+            <span id="enhance-badge" class="badge essence-badge hidden">0</span>
+            <kbd>U</kbd>
+          </button>
+          <button id="btn-bag" class="action-pill">
+            <span>🎒 裝備行囊</span>
+            <span id="bag-badge" class="badge hidden">0</span>
+            <kbd>B</kbd>
+          </button>
+          <button id="btn-bestiary" class="action-pill">
+            <span>📜 草原怪物</span>
+            <kbd>H</kbd>
+          </button>
+          <button id="btn-dev" class="action-pill dev-pill">
+            <span>🛠 作者面板</span>
+            <kbd>F9</kbd>
+          </button>
+        </div>
+      </div>
+
+      <!-- 中央上方：區域 Boss 血條（大自然精靈 / 世界守衛者 共用） -->
+      <div id="boss-hud" class="boss-hud hidden">
+        <div class="boss-header">
+          <div class="boss-name-wrap">
+            <span class="boss-tag" id="boss-tag">區域 BOSS</span>
+            <span class="boss-name" id="boss-name">大自然精靈</span>
+            <span id="boss-armor-badge" class="boss-badge armor hidden">🛡 岩土硬化（傷-50%）</span>
+            <span id="boss-cast-badge" class="boss-badge cast hidden">蓄力中</span>
+          </div>
+          <div class="boss-hp-text"><span id="boss-hp">2500</span> / <span id="boss-hp-max">2500</span></div>
+        </div>
+        <div class="boss-bar-track">
+          <div id="boss-hp-fill" class="boss-hp-fill" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <!-- 中央上方：陰魂鬼族 150 人攻城戰計數條 -->
+      <div id="invasion-hud" class="invasion-hud hidden">
+        <div class="invasion-head">
+          <span class="invasion-tag">村莊保衛戰</span>
+          <span class="invasion-title">陰魂鬼族大軍來襲</span>
+          <span class="invasion-count">剩餘 <b id="invasion-remain">150</b> / 150</span>
+        </div>
+        <div class="boss-bar-track">
+          <div id="invasion-fill" class="invasion-fill" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <!-- 中央上方：環境/系統提示 -->
+      <div id="zone-toast" class="zone-toast"></div>
+
+      <!-- 右下：戰利品通知列表 -->
+      <div id="loot-feed" class="loot-feed"></div>
+
+      <!-- 底部中央：權能與三段連擊欄 -->
+      <div class="hud-bottom">
+        <div class="combo-bar">
+          <div class="ability-tag">
+            <span class="ability-icon">⚔</span>
+            <div class="ability-info">
+              <div class="ability-name">管理權能：召喚・劍</div>
+              <div class="ability-cost">每擊消耗 10 能量 · 一套 30 能量</div>
+            </div>
+          </div>
+          <div class="combo-steps">
+            <div class="combo-step" id="combo-step-0">
+              <div class="step-num">一式</div>
+              <div class="step-name">平砍</div>
+              <div class="step-dmg" id="combo-dmg-0">×3 (30)</div>
+            </div>
+            <div class="combo-arrow">›</div>
+            <div class="combo-step" id="combo-step-1">
+              <div class="step-num">二式</div>
+              <div class="step-name">上挑</div>
+              <div class="step-dmg" id="combo-dmg-1">×2.5 (25)</div>
+            </div>
+            <div class="combo-arrow">›</div>
+            <div class="combo-step" id="combo-step-2">
+              <div class="step-num">三式</div>
+              <div class="step-name">斜砍</div>
+              <div class="step-dmg" id="combo-dmg-2">×3.5 (35)</div>
+            </div>
+          </div>
+          <div class="dash-slot" id="dash-slot" title="瞬步閃避 (Shift)">
+            <div class="dash-cd-mask" id="dash-cd-mask"></div>
+            <span class="dash-icon">💨</span>
+            <span class="dash-key">Shift</span>
+          </div>
+          <div class="time-slot locked" id="time-slot" title="時間之力（擊敗大自然精靈解鎖 · 消耗 200 能量，世界 0.70x 10s，冷卻 15s）">
+            <div class="time-active-bar" id="time-active-bar"></div>
+            <div class="time-cd-mask" id="time-cd-mask"></div>
+            <span class="time-icon">⏳</span>
+            <span class="time-label" id="time-label">未解鎖</span>
+            <span class="time-key">T · 200</span>
+          </div>
+          <div class="tp-slot locked" id="tp-slot" title="瞬間移動（完成晨霧村莊事件解鎖 · 消耗 50 能量，最遠 30m，冷卻 15s）">
+            <div class="time-cd-mask" id="tp-cd-mask"></div>
+            <span class="time-icon">🌌</span>
+            <span class="time-label" id="tp-label">未解鎖</span>
+            <span class="time-key" id="tp-key">R · 50</span>
+          </div>
+          <div class="wind-slot locked" id="wind-slot" title="自然之神（小神）能力：吹風（擊敗世界守衛者獲得 · 無法升級 · 擊退敵人 20 公尺）">
+            <div class="time-cd-mask" id="wind-cd-mask"></div>
+            <span class="time-icon">🌪</span>
+            <span class="time-label" id="wind-label">未解鎖</span>
+            <span class="time-key">F · 30</span>
+          </div>
+          <div class="swords-slot locked" id="swords-slot" title="管理權能進化：萬劍召喚（擊敗萬骸骨龍解鎖 · 按 X 召喚十數把光劍背後懸浮自動齊射前方敵人）">
+            <div class="time-cd-mask" id="swords-cd-mask"></div>
+            <span class="time-icon">⚔</span>
+            <span class="time-label" id="swords-label">未解鎖</span>
+            <span class="time-key">X · 80</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 左下角 3D 鏡頭微提示 -->
+      <div class="camera-hint">右鍵拖曳 / Q E 轉視角 · 滾輪縮放 · <span id="zone-name-pill">原初草原 (Lv.1)</span></div>
+    </div>
+
+    <!-- 神格增強面板（消耗歷練精華自由升級） -->
+    <div id="enhance-overlay" class="overlay">
+      <div class="modal-card enhance-card">
+        <div class="drawer-header">
+          <div>
+            <div class="levelup-crown" style="text-align:left;margin-bottom:4px;">✦ 神格增強面板 ✦</div>
+            <h2>消耗「歷練精華」喚醒權能</h2>
+            <p class="drawer-sub">每提升 1 級獲得 1 點歷練精華，可隨時自由分配（開啟時支援快捷鍵 1 ~ 5）</p>
+          </div>
+          <button id="btn-close-enhance" class="close-btn">✕</button>
+        </div>
+
+        <div class="essence-banner">
+          <div class="essence-counter">
+            <span class="essence-orb-icon">✨</span>
+            <div>
+              <div class="essence-counter-label">目前可用歷練精華</div>
+              <div class="essence-counter-val"><span id="enhance-essence-count">0</span> 點</div>
+            </div>
+          </div>
+          <div class="enhance-live-stats" id="enhance-live-stats"></div>
+        </div>
+
+        <div id="upgrade-choices" class="upgrade-grid"></div>
+      </div>
+    </div>
+
+    <!-- 裝備行囊抽屜 -->
+    <div id="bag-overlay" class="overlay side-overlay">
+      <div class="drawer-card">
+        <div class="drawer-header">
+          <div>
+            <h2>裝備與神格屬性</h2>
+            <p class="drawer-sub">擊殺魔物掉落裝備，穿戴強化自身戰力</p>
+          </div>
+          <button id="btn-close-bag" class="close-btn">✕</button>
+        </div>
+
+        <div class="stats-summary" id="bag-stats-summary"></div>
+
+        <div class="section-title">目前穿戴（4 欄位）</div>
+        <div class="equipped-grid" id="equipped-grid"></div>
+
+        <div class="section-title-row">
+          <span class="section-title">行囊戰利品（<span id="bag-count">0</span> / 24）</span>
+          <button id="btn-dismantle-junk" class="btn-small">分解低階裝備 (+EXP)</button>
+        </div>
+        <div class="inventory-list" id="inventory-list"></div>
+      </div>
+    </div>
+
+    <!-- 草原魔物圖鑑彈窗 -->
+    <div id="bestiary-overlay" class="overlay">
+      <div class="modal-card bestiary-card">
+        <div class="drawer-header">
+          <div>
+            <h2>原初草原 · 一級魔物圖鑑</h2>
+            <p class="drawer-sub">三至四劍即可斬殺，每隻提供 1 點經驗值，但各自擁有令人頭疼的小花招</p>
+          </div>
+          <button id="btn-close-bestiary" class="close-btn">✕</button>
+        </div>
+        <div id="bestiary-list" class="bestiary-grid"></div>
+      </div>
+    </div>
+
+    <!-- 作者除錯面板（密碼 15208 解鎖） -->
+    <div id="dev-overlay" class="overlay">
+      <div class="modal-card dev-card">
+        <div class="drawer-header">
+          <div>
+            <h2>🛠 作者控制面板</h2>
+            <p class="drawer-sub">調整玩家數值、生成指定裝備、自由跳轉遊戲進度</p>
+          </div>
+          <button id="btn-close-dev" class="close-btn">✕</button>
+        </div>
+
+        <!-- 密碼驗證區 -->
+        <div id="dev-lock-view" class="dev-lock-view">
+          <div class="dev-lock-icon">🔒</div>
+          <p class="dev-lock-hint">請輸入作者驗證碼以啟用控制面板</p>
+          <div class="dev-pass-row">
+            <input id="dev-pass-input" type="password" inputmode="numeric" maxlength="12" placeholder="輸入驗證碼..." autocomplete="off" />
+            <button id="btn-dev-unlock" class="btn-equip">驗證解鎖</button>
+          </div>
+          <div id="dev-pass-error" class="dev-pass-error hidden">驗證碼錯誤，請重新輸入</div>
+        </div>
+
+        <!-- 已解鎖功能區 -->
+        <div id="dev-body-view" class="dev-body hidden">
+          <!-- 1. 玩家數值 -->
+          <div class="dev-section">
+            <div class="section-title">1. 直接修改玩家數值</div>
+            <div class="dev-inputs-grid">
+              <label>等級 LV<input id="dev-in-lv" type="number" min="1" max="999" /></label>
+              <label>歷練精華<input id="dev-in-essence" type="number" min="0" max="9999" /></label>
+              <label>基礎傷害<input id="dev-in-dmg" type="number" min="1" max="99999" /></label>
+              <label>血量上限<input id="dev-in-hp" type="number" min="10" max="999999" /></label>
+              <label>血量回復/s<input id="dev-in-hpr" type="number" step="0.5" min="0" max="9999" /></label>
+              <label>能量上限<input id="dev-in-en" type="number" min="10" max="999999" /></label>
+              <label>能量回復/s<input id="dev-in-enr" type="number" step="1" min="0" max="9999" /></label>
+              <label>移動速度<input id="dev-in-spd" type="number" step="0.5" min="2" max="50" /></label>
+            </div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-apply-stats" class="btn-equip">✓ 套用數值</button>
+              <button id="btn-dev-full-restore" class="btn-small">💖 瞬間滿血滿能</button>
+              <button id="btn-dev-godmode" class="btn-small">🛡 無敵模式：關</button>
+              <button id="btn-dev-levelup" class="btn-small">⬆ 立即升級 +1</button>
+            </div>
+          </div>
+
+          <!-- 2. 裝備生成器 -->
+          <div class="dev-section">
+            <div class="section-title">2. 直接拿裝備</div>
+            <div class="dev-select-row">
+              <select id="dev-eq-slot">
+                <option value="">隨機欄位</option>
+                <option value="weapon">⚔ 召喚劍印</option>
+                <option value="armor">🛡 神權披風</option>
+                <option value="accessory">✦ 靈能飾品</option>
+                <option value="boots">🥾 原初輕靴</option>
+              </select>
+              <select id="dev-eq-rarity">
+                <option value="4">古神遺物（金）</option>
+                <option value="3">史詩（紫）</option>
+                <option value="2">稀有（藍）</option>
+                <option value="1">精良（綠）</option>
+                <option value="0">普通（白）</option>
+              </select>
+            </div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-give-eq" class="btn-equip">🎁 放入行囊</button>
+              <button id="btn-dev-equip-now" class="btn-equip">✨ 生成並直接穿戴</button>
+              <button id="btn-dev-full-legend" class="btn-small">👑 一鍵全套古神遺物</button>
+            </div>
+          </div>
+
+          <!-- 3. 遊戲進度與傳送 -->
+          <div class="dev-section">
+            <div class="section-title">3. 進度跳轉與場景傳送</div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-prog-boss-ready" class="btn-small">🌿 進度：直面大自然精靈</button>
+              <button id="btn-dev-prog-expanded" class="btn-equip">🗺 進度：已破霧展開大地圖＋時間之力</button>
+              <button id="btn-dev-unlock-time" class="btn-small">⏳ 單獨解鎖時間之力</button>
+            </div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-kill-boss" class="btn-salvage">💀 秒殺大自然精靈</button>
+              <button id="btn-dev-respawn-boss" class="btn-small">🔄 立即刷新精靈</button>
+              <button id="btn-dev-replay-time-cs" class="btn-small">🎬 重播時間覺醒過場</button>
+            </div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-village-event" class="btn-equip">🚩 觸發村莊斬旗動畫 (150鬼族)</button>
+              <button id="btn-dev-clear-army" class="btn-salvage">👁 清空大軍→大長老秒殺動畫</button>
+              <button id="btn-dev-unlock-tp" class="btn-small">🌌 單獨解鎖瞬間移動</button>
+            </div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-tp-spawn" class="btn-small">📍 傳送：原初草原 (Lv.1)</button>
+              <button id="btn-dev-tp-boss" class="btn-small">📍 傳送：Boss 領地</button>
+              <button id="btn-dev-tp-lv2" class="btn-small">📍 傳送：深層草原 (Lv.2)</button>
+              <button id="btn-dev-tp-village" class="btn-small">📍 傳送：晨霧村莊</button>
+              <button id="btn-dev-tp-lv3" class="btn-small">📍 傳送：暮色原野 (Lv.3)</button>
+              <button id="btn-dev-tp-lv4" class="btn-small">📍 傳送：古神遺境 (Lv.4)</button>
+              <button id="btn-dev-tp-guardian" class="btn-equip">🌍 傳送：世界守衛者</button>
+            </div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-kill-guardian" class="btn-salvage">💀 秒殺世界守衛者 (+200 EXP)</button>
+              <button id="btn-dev-respawn-guardian" class="btn-small">🔄 立即刷新世界守衛者</button>
+              <button id="btn-dev-unlock-wind" class="btn-small">🌪 單獨解鎖吹風</button>
+              <button id="btn-dev-guardian-cs" class="btn-small">🎬 重播守衛者跪拜動畫</button>
+            </div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-unlock-ghost" class="btn-equip">📖 領取鬼族情報＋開啟鬼門</button>
+              <button id="btn-dev-tp-titan" class="btn-equip">⛩ 傳送：鬼族泰坦</button>
+              <button id="btn-dev-kill-titan" class="btn-salvage">💀 秒殺鬼族泰坦</button>
+              <button id="btn-dev-respawn-titan" class="btn-small">🔄 立即刷新鬼族泰坦</button>
+            </div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-sect-cs" class="btn-equip">🎬 播放強闖鬼域→霸世登場動畫</button>
+              <button id="btn-dev-tp-bashi" class="btn-equip">🔥 傳送：鬼族第一天驕【霸世】</button>
+              <button id="btn-dev-kill-bashi" class="btn-salvage">💀 秒殺霸世</button>
+              <button id="btn-dev-respawn-bashi" class="btn-small">🔄 立即刷新霸世</button>
+            </div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-chief-intro-cs" class="btn-equip">🎬 霸世飛殿→族長登場動畫</button>
+              <button id="btn-dev-tp-chief" class="btn-equip">👑 傳送：鬼族族長</button>
+              <button id="btn-dev-kill-chief" class="btn-salvage">💀 秒殺鬼族族長</button>
+              <button id="btn-dev-respawn-chief" class="btn-small">🔄 立即刷新族長</button>
+            </div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-chief-win-cs" class="btn-equip">📜 重播大殿卷軸覺醒動畫</button>
+              <button id="btn-dev-unlock-spacehand" class="btn-equip">✋ 解鎖【空間之手】(長按R)+滿級瞬移</button>
+              <button id="btn-dev-tp-lv5" class="btn-small">📍 傳送：幽冥荒境 (Lv.5)</button>
+              <button id="btn-dev-tp-lv6" class="btn-small">📍 傳送：太古星淵 (Lv.6)</button>
+            </div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-tp-timegod" class="btn-equip">⏳ 傳送：時間之神殘魂</button>
+              <button id="btn-dev-timegod-intro" class="btn-small">⛓ 重播 9981 枷鎖動畫</button>
+              <button id="btn-dev-timegod-fate" class="btn-salvage">⚡ 觸發切大號雙法相抹除</button>
+              <button id="btn-dev-unlock-timeaccel" class="btn-equip">⏩ 解鎖【時間加速】(長按T)</button>
+            </div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-tp-lv7" class="btn-small">📍 傳送：時隙回廊 (Lv.7)</button>
+              <button id="btn-dev-tp-lv8" class="btn-small">📍 傳送：命運星海 (Lv.8)</button>
+            </div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-tp-boundary" class="btn-equip">⚔ 傳送：守界者（死寂邊界）</button>
+              <button id="btn-dev-kill-boundary" class="btn-salvage">💀 秒殺守界者</button>
+              <button id="btn-dev-respawn-boundary" class="btn-small">🔄 立即刷新守界者</button>
+              <button id="btn-dev-boundary-exec" class="btn-small">🎬 重播66刀處決動畫</button>
+            </div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-tp-lv20" class="btn-small">💀 死寂外域 (Lv.20)</button>
+              <button id="btn-dev-tp-lv21" class="btn-small">🦴 枯骨荒原 (Lv.21)</button>
+              <button id="btn-dev-tp-lv22" class="btn-small">🌑 寂滅深陸 (Lv.22)</button>
+            </div>
+            <div class="dev-btn-row">
+              <button id="btn-dev-tp-dragon" class="btn-equip">🐉 傳送：萬骸骨龍・燼滅</button>
+              <button id="btn-dev-kill-dragon" class="btn-salvage">💀 秒殺萬骸骨龍</button>
+              <button id="btn-dev-respawn-dragon" class="btn-small">🔄 立即刷新骨龍</button>
+              <button id="btn-dev-unlock-swords" class="btn-equip">⚔ 解鎖【萬劍召喚】(按X)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- 《鬼族情報》書卷彈窗（世界守衛者以最後一絲理智託付之書） -->
+    <div id="ghost-intel-overlay" class="overlay">
+      <div class="modal-card intel-card">
+        <div class="modal-topbar">
+          <div>
+            <div class="intel-kicker">GHOST CLAN DOSSIER · 世界守衛者遺留手札</div>
+            <h2>📖 陰魂鬼族・機密情報</h2>
+          </div>
+          <button id="btn-close-intel" class="icon-btn">✕</button>
+        </div>
+        <p class="intel-preface">
+          世界守衛者在最後一絲理智消散前交給你的暗紫卷冊。紙頁上留著沉重而歪斜的古神筆跡，記載著強闖陰魂鬼域時首先遭遇的守門人情報——
+        </p>
+
+        <div class="intel-entry">
+          <div class="intel-entry-head">
+            <div>
+              <span class="intel-role-tag">鬼門關・守門人</span>
+              <h3 class="intel-boss-name">👹 鬼族泰坦</h3>
+            </div>
+            <span class="intel-loc-tag">陰魂鬼域・鬼門關</span>
+          </div>
+
+          <div class="intel-stats-grid">
+            <div class="intel-stat-box">
+              <span class="intel-stat-label">血量 HP</span>
+              <span class="intel-stat-val hp">6,666</span>
+            </div>
+            <div class="intel-stat-box">
+              <span class="intel-stat-label">攻擊力 ATK</span>
+              <span class="intel-stat-val atk">70</span>
+            </div>
+            <div class="intel-stat-box">
+              <span class="intel-stat-label">攻擊節奏</span>
+              <span class="intel-stat-val">每 5 秒打一次</span>
+            </div>
+            <div class="intel-stat-box">
+              <span class="intel-stat-label">前搖破綻</span>
+              <span class="intel-stat-val warn">每次先蓄力 3 秒</span>
+            </div>
+          </div>
+
+          <div class="intel-skill-box">
+            <strong>【攻擊方式・揮拳】</strong>
+            每隔 <b>5 秒</b> 才笨重地揮出一記巨拳（傷害 <b>70</b>），而且每次出拳之前都要先原地 <b>蓄力整整 3 秒</b> 並露出超大範圍的地面紅圈預警。
+          </div>
+
+          <div class="intel-guardian-quote">
+            <div class="quote-author">🌍 世界守衛者評價：</div>
+            <div class="quote-text">「這傢伙弱的要命。」</div>
+          </div>
+        </div>
+
+        <!-- 情報條目二：鬼族第一天驕・最強體修【霸世】 -->
+        <div class="intel-entry bashi-intel-entry">
+          <div class="intel-entry-head">
+            <div>
+              <span class="intel-role-tag bashi-tag">鬼族第一天驕 · 最強體修</span>
+              <h3 class="intel-boss-name">🔥 霸世</h3>
+            </div>
+            <span class="intel-loc-tag">陰魂鬼族・宗門大殿前</span>
+          </div>
+
+          <div class="intel-stats-grid">
+            <div class="intel-stat-box">
+              <span class="intel-stat-label">血量 HP</span>
+              <span class="intel-stat-val hp">8,000</span>
+            </div>
+            <div class="intel-stat-box">
+              <span class="intel-stat-label">攻擊力 ATK</span>
+              <span class="intel-stat-val atk">120</span>
+            </div>
+            <div class="intel-stat-box">
+              <span class="intel-stat-label">平 A・打拳</span>
+              <span class="intel-stat-val warn">附帶狂暴氣浪震飛</span>
+            </div>
+            <div class="intel-stat-box">
+              <span class="intel-stat-label">絕學連擊 / 大跳</span>
+              <span class="intel-stat-val hp">250 傷 / 150 傷</span>
+            </div>
+          </div>
+
+          <div class="intel-skill-box bashi-skill-box">
+            <strong>【平 A・打拳】</strong>每一拳不只造成 <b>120</b> 重傷，還會轟出狂暴氣浪將玩家震飛！<br/>
+            <strong>【瞬身】</strong>瞬間移動至玩家背後，出其不意轟出一記背拳（<b>120</b> 傷＋震飛）。<br/>
+            <strong>【連擊（250 傷）】</strong>高速衝刺突襲！一旦命中便會進入專屬連擊處決——一拳打飛 → 瞬身背後 → 一腳踢上高空 → 凌空重重砸落，一套爆發 <b>250</b> 傷害！<br/>
+            <strong>【大跳（150 傷）】</strong>一躍衝天後重重砸回地面，造成 <b>150</b> 傷害與裂地衝擊。
+          </div>
+
+          <div class="intel-guardian-quote bashi-quote">
+            <div class="quote-author">🌍 世界守衛者評價：</div>
+            <div class="quote-text">「我全盛時期也只能跟這畜生五五開。」</div>
+          </div>
+        </div>
+
+        <!-- 情報條目三：陰魂鬼族終極主宰【鬼族族長】 -->
+        <div class="intel-entry chief-intel-entry">
+          <div class="intel-entry-head">
+            <div>
+              <span class="intel-role-tag chief-tag">陰魂鬼族 · 終極主宰</span>
+              <h3 class="intel-boss-name">👑 鬼族族長</h3>
+            </div>
+            <span class="intel-loc-tag">陰魂宗門大殿</span>
+          </div>
+
+          <div class="intel-stats-grid">
+            <div class="intel-stat-box">
+              <span class="intel-stat-label">血量 HP</span>
+              <span class="intel-stat-val hp">10,000</span>
+            </div>
+            <div class="intel-stat-box">
+              <span class="intel-stat-label">攻擊力 ATK</span>
+              <span class="intel-stat-val atk">150</span>
+            </div>
+            <div class="intel-stat-box">
+              <span class="intel-stat-label">陰魂鬼劍 / 陰魂鬼光</span>
+              <span class="intel-stat-val warn">108 劍×2 傷 / 200 傷每秒</span>
+            </div>
+            <div class="intel-stat-box">
+              <span class="intel-stat-label">背後異象</span>
+              <span class="intel-stat-val">旋轉陰魂輪盤</span>
+            </div>
+          </div>
+
+          <div class="intel-skill-box chief-skill-box">
+            <strong>【勾魂球】</strong>手高高舉起蓄力 2 秒，從四面八方齊射勾魂球，<b>按下衝刺 (Shift) 可完美閃躲</b>！<br/>
+            <strong>【陰魂鬼劍】</strong>高速突襲衝刺，撞到玩家將進入專屬 3D 動畫——<b>連續砍出 108 劍，每劍傷害 2</b>（共 216 傷）！<br/>
+            <strong>【陰魂鬼光】</strong>蓄力 3 秒後從背後輪盤射出巨大追蹤光束，持續 <b>5 秒</b>，碰到玩家<b>每秒傷害 200</b>！<br/>
+            <strong>【鬼地】</strong>手碰地蓄力 3 秒，讓<b>整片地板徹底變黑</b>並持續侵蝕腳下。
+          </div>
+        </div>
+
+        <div class="intel-actions">
+          <button id="btn-intel-go-ghost" class="btn-primary intel-go-btn">
+            <span>⛩ 強闖鬼族領地・挑戰鬼族泰坦</span>
+          </button>
+          <button id="btn-intel-go-bashi" class="btn-primary intel-go-btn bashi-go-btn hidden">
+            <span>🔥 直闖宗門大殿・挑戰霸世</span>
+          </button>
+          <button id="btn-intel-go-chief" class="btn-primary intel-go-btn chief-go-btn hidden">
+            <span>👑 直面終極主宰・鬼族族長</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 獲得【時間之力】覺醒過場動畫遮罩 -->
+    <div id="time-cutscene-overlay" class="overlay cutscene-overlay">
+      <div class="cutscene-stage">
+        <div class="chrono-emblem">
+          <div class="chrono-ring r1"></div>
+          <div class="chrono-ring r2"></div>
+          <div class="chrono-ring r3"></div>
+          <div class="chrono-hand hour"></div>
+          <div class="chrono-hand minute"></div>
+          <div class="chrono-core">⏳</div>
+        </div>
+
+        <div class="cutscene-kicker">RECLAIMING ANCIENT AUTHORITY · IX</div>
+        <h2 class="cutscene-title">權能覺醒：時間之力</h2>
+
+        <div class="cutscene-lines" id="cutscene-lines">
+          <p class="cs-line">大自然精靈的殘核在掌心崩解，北方封鎖天地的灰霧隨之裂開……</p>
+          <p class="cs-line">一縷熟悉卻遙遠的法則微光，自九大古神竊據的命運長河中回流至你體內。</p>
+          <p class="cs-line">那是你原本身為世界管理者的權能——亦是九大古神之一所執掌的<strong>「時間之力」</strong>。</p>
+          <p class="cs-line highlight">「此刻對時間的掌握仍不及萬分之一，卻足以讓世間萬物為你停滯片刻。」</p>
+        </div>
+
+        <div class="cutscene-summary" id="cutscene-summary">
+          <div class="cs-pill">⏳ 初始效果：世界流速 <b>0.70×</b> · 持續 <b>10.0 秒</b> · 冷卻 <b>15.0 秒</b> · 耗能 <b>200</b></div>
+          <div class="cs-pill">🗺 大地圖已展開：向北穿越 <b>深層草原 (Lv.2)</b> 可抵達 <b>晨霧村莊</b></div>
+          <div class="cs-pill">✨ 增強面板已解鎖：<b>【感受以往的能力・時間】</b>（按 <code>U</code> 回想強化）</div>
+        </div>
+
+        <button id="btn-cutscene-continue" class="btn-primary cutscene-btn">
+          <span>接納殘存神權</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3D 實機運鏡過場電影黑邊與字幕（非純文字頁，直接以 3D 畫面演出！） -->
+    <div id="cinema-bars" class="cinema-bars hidden">
+      <div class="cinema-bar top">
+        <div class="cinema-badge" id="cinema-scene-badge">✦ 劇情演出中 ✦</div>
+        <button id="btn-skip-cinema" class="cinema-skip-btn">跳過演出 ⏭</button>
+      </div>
+      <div class="cinema-bar bottom">
+        <div id="cinema-subtitle" class="cinema-subtitle"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D 遊戲腳本依序載入 -->
+  <script src="js/audio.js?v=10"></script>
+  <script src="js/data.js?v=27"></script>
+  <script src="js/storyteller.js?v=20"></script>
+  <script src="js/world3d.js?v=27"></script>
+  <script src="js/entities3d.js?v=28"></script>
+  <script src="js/boss3d.js?v=20"></script>
+  <script src="js/world_guardian.js?v=20"></script>
+  <script src="js/ghost_titan.js?v=20"></script>
+  <script src="js/bashi_boss.js?v=20"></script>
+  <script src="js/ghost_chief.js?v=20"></script>
+  <script src="js/time_god.js?v=22"></script>
+  <script src="js/boundary_keeper.js?v=26"></script>
+  <script src="js/bone_dragon.js?v=29"></script>
+  <script src="js/village_event.js?v=20"></script>
+  <script src="js/main3d.js?v=27"></script>
+</body>
+</html>

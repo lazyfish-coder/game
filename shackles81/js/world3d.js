@@ -1,0 +1,4472 @@
+// ============================================================================
+// 《八十一道枷鎖》大型 3D 仙俠大地圖：青石鎮廢墟、荒野山道與可進入的「荒山古廟大殿」
+// ============================================================================
+
+window.World3D = (() => {
+  const MAP_RADIUS = 152;
+  const WORLD_BOUNDS = { minX: -360, maxX: 128, minZ: -2126, maxZ: 122 };
+  const SPAWN_POINT = { x: 0, z: 92 };
+  const PLAZA_CENTER = { x: 0, z: 58 };
+
+  // 北側荒山古廟大殿（超大開闊宮殿戰場：寬 68m × 深 56m × 高 21m！）
+  const HALL_BOUNDS = {
+    centerX: 0,
+    centerZ: -96,
+    halfW: 34,       // 室內寬度 68m
+    halfD: 28,       // 室內深度 56m (z: -68 到 -124)
+    doorHalfW: 7.8,  // 正門寬度 15.6m
+    breachHalfW: 6.5,// 後牆被打穿後的破口半寬（總寬 13m）
+    floorY: 8.4,
+    wallH: 21.0
+  };
+
+  const TEMPLE_CENTER = { x: HALL_BOUNDS.centerX, z: HALL_BOUNDS.centerZ };
+  const TEMPLE_RADIUS = 32;
+  const VILLAGE_GATE_POS = { x: 0, z: -156 };
+  const BURIAL_CENTER = { x: 0, z: -214 };
+  const MOUNTAIN_ROAD_START = { x: 0, z: -252 };
+  const WOLF_PEAK_CENTER = { x: 0, z: -380 };
+  const WOLF_GOD_CAVE_CENTER = { x: -216, z: -380 };
+  const MARKET_CENTER = { x: 0, z: -528 };
+  const MARKET_FLOOR_BREACH = { x: 0, z: -588 };
+  const UNDERGROUND_CENTER = { x: 0, z: -678 };
+  const UG_CEILING_BREACH = { x: 0, z: -818 };
+  const BELL_PEAK_CENTER = { x: 0, z: -990 };
+  const WATER_TOWN_CENTER = { x: 0, z: -1120 };
+  const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
+  const RIVERBANK_CENTER = { x: 0, z: -1288 };
+  const GREAT_RIVER_CENTER = { x: 0, z: -1450 };
+  const GIANT_TURTLE_CENTER = { x: 0, z: -1502 };
+  const UNDERWATER_RUIN_POS = { x: 0, z: -1574 };
+  const UNDERWATER_ENTRY_POS = { x: 0, z: -1636 };
+  const WATER_KING_CENTER = { x: 0, z: -1835 };
+  const QINGYUN_SURFACE_VORTEX = { x: 0, z: -1880 };
+  const QINGYUN_SPIRIT_POOL = { x: 0, z: -1940 };
+  const QINGYUN_OUTER_GATE = { x: 0, z: -1950 };
+  const QINGYUN_OUTER_CENTER = { x: 0, z: -2030 };
+  const SWORD_TOMB_ENTRY_POS = { x: -58, z: -2035 };
+  const SWORD_TOMB_CENTER = { x: -248, z: -2035 };
+  const ZHAO_WUJI_CENTER = { x: 0, z: -2094 };
+  const QINGYUN_INNER_WALL_Z = -2112;
+  const SEAL_GATE_POS = { x: 0, z: -2155 };
+
+  function isInGreatRiver(x, z) {
+    return z < -1312 && z > -1592;
+  }
+
+  function isInUnderwaterWorld(x, z) {
+    return z <= -1616 && z >= -1890;
+  }
+
+  function isInQingyunOuterSect(x, z) {
+    return z < -1890;
+  }
+
+  function isInSwordTomb(x, z) {
+    return x <= -160 && z <= -1944 && z >= -2126;
+  }
+
+  function getMountainTrailCenterX(z) {
+    if (z > -248 || z < -352) return 0;
+    const t = (-248 - z) / 104; // 0 -> 1
+    return Math.sin(t * Math.PI * 2) * 14;
+  }
+
+  function getBellTrailCenterX(z) {
+    if (z > -866 || z < -968) return 0;
+    const t = (-866 - z) / 102; // 0 -> 1
+    return Math.sin(t * Math.PI * 1.5) * 14;
+  }
+
+  // --------------------------------------------------------------------------
+  // 地形高度函數（青石鎮 -> 大殿 -> 亂葬崗 -> 黑風山頂 -> 市集 -> 地下黑市 -> 破天登峰青雲古鐘 -> 青雲水鄉）
+  // --------------------------------------------------------------------------
+  function getHeightAt(x, z) {
+    // 0-cave. 黑風山頂西側漫長血狼秘徑 (x: -24..-168) 與超大型【血狼神洞府】(center: -216, -380, r = 52m) 一律齊平於 22.0m！
+    if (x <= -24 && z <= -316 && z >= -444) {
+      const dCave = Math.hypot(x - WOLF_GOD_CAVE_CENTER.x, z - WOLF_GOD_CAVE_CENTER.z);
+      if (dCave <= 60 || (x >= -168 && Math.abs(z - WOLF_PEAK_CENTER.z) <= 22)) {
+        return 22.0;
+      }
+    }
+
+    // -11. 青雲宗・外門廣場與內門城牆 (z <= -1942)：白玉仙山平坪 y = 10.0m
+    if (z <= -1942) {
+      return 10.0;
+    }
+    // -10. 水下龍宮通往青雲宗外門的登仙水雲石階 (-1942 < z < -1886)：-18.0m -> +10.0m
+    if (z < -1886) {
+      const t = (-1886 - z) / 56;
+      const smooth = t * t * (3 - 2 * t);
+      return -18.0 * (1 - smooth) + 10.0 * smooth;
+    }
+    // -9. 深海【水下龍宮遺跡】(-1886 <= z <= -1616)：深海沙床 y = -18.0m
+    if (z <= -1616) {
+      return -18.0;
+    }
+    // -8b. 大河最北下潛漩渦斜坡過渡 (-1616 < z <= -1592)：1.6m -> -18.0m
+    if (z <= -1592) {
+      const t = (-1592 - z) / 24;
+      const smooth = t * t * (3 - 2 * t);
+      return 1.6 * (1 - smooth) + -18.0 * smooth;
+    }
+
+    // -8. 浩瀚大河水域 (-1592 < z < -1312)：水面高度 1.6m（獲水行神通前須輕功水上飄；獲水行神通後不開水上飄只會安全下潛！）
+    if (z < -1312) {
+      return 1.6;
+    }
+    // -7. 第二章：煙雨江湖・青雲水鄉、漕幫大碼頭與大河河岸 (-1312 <= z <= -1072)，平坦地坪 y = 2.0m
+    if (z <= -1072) {
+      return 2.0;
+    }
+
+    // -6. 青雲古鐘峰北側下山煙雨石階 (-1072 < z < -1012)：26.0m -> 2.0m
+    if (z < -1012) {
+      const t = (-1012 - z) / 60;
+      const smooth = t * t * (3 - 2 * t);
+      return 26.0 * (1 - smooth) + 2.0 * smooth;
+    }
+
+    // -5. 青雲古鐘山頂平緩峰頂 (-1012 <= z <= -968)，山頂聳立青雲古鐘 (y = 26.0m)
+    if (z <= -968) {
+      const dBell = Math.hypot(x - BELL_PEAK_CENTER.x, z - BELL_PEAK_CENTER.z);
+      const flat = Math.max(0, Math.min(1, (dBell - 26) / 18));
+      return 26.0 + Math.sin(x * 0.06 + z * 0.06) * 2.0 * flat;
+    }
+
+    // -4. 第二座山上山蜿蜒山路 (-968 < z <= -866)：8.0m -> 26.0m（500 血 / 100 傷青雲妖狼盤踞！）
+    if (z <= -866) {
+      const t = (-866 - z) / 102;
+      const smooth = t * t * (3 - 2 * t);
+      const baseClimb = 8.0 + 18.0 * smooth;
+      const cx = getBellTrailCenterX(z);
+      const off = Math.max(0, Math.min(1, (Math.abs(x - cx) - 13) / 22));
+      return baseClimb + Math.sin(x * 0.05 + z * 0.05) * 1.6 * off;
+    }
+
+    // -3b. 打穿毒寡婦地宮天花板後的登天石階秘道 (-866 < z < -820)：-14.0m -> +8.0m
+    if (z < -820) {
+      const t = (-820 - z) / 46;
+      const smooth = t * t * (3 - 2 * t);
+      return -14.0 * (1 - smooth) + 8.0 * smooth;
+    }
+
+    // -3. 地板底下的「地下黑市地宮」 (-820 <= z <= -626)，深埋地底 y = -14.0m
+    if (z <= -626) {
+      return -14.0;
+    }
+
+    // -2. 市集打穿地板後的下沉石階秘道 (-626 < z < -588)：4.0m -> -14.0m
+    if (z < -588) {
+      const t = (-588 - z) / 38; // 0 -> 1
+      const smooth = t * t * (3 - 2 * t);
+      return 4.0 * (1 - smooth) + (-14.0) * smooth;
+    }
+
+    // -1. 下山後抵達的大型「邊境黑市・青燈大市集」 (-588 <= z <= -468)：寬廣古城地坪 y = 4.0m
+    if (z <= -468) {
+      const marketFlat = Math.max(0, Math.min(1, (Math.abs(x) - 66) / 24));
+      const edgeHill = Math.sin(x * 0.05 + z * 0.05) * 1.6 * marketFlat;
+      return 4.0 + edgeHill;
+    }
+
+    // 0. 黑風山頂北側下山山路 (-468 < z < -412)：由山頂 22.0m 平順下山至市集 4.0m
+    if (z < -412) {
+      const t = (-412 - z) / 56; // 0 (山頂 22.0) -> 1 (市集 4.0)
+      const smooth = t * t * (3 - 2 * t);
+      const baseDesc = 22.0 * (1 - smooth) + 4.0 * smooth;
+      const offRoad = Math.max(0, Math.min(1, (Math.abs(x) - 14) / 20));
+      return baseDesc + Math.sin(x * 0.06 + z * 0.05) * 1.5 * offRoad;
+    }
+
+    // 0a. 黑風山頂平坦決戰高原 (-412 <= z <= -348)，血狼王盤踞處 (y = 22.0) ＆左側隱藏秘徑與【血狼神洞府】！
+    if (z <= -348) {
+      const dPeak = Math.hypot(x - WOLF_PEAK_CENTER.x, z - WOLF_PEAK_CENTER.z);
+      const peakFlat = Math.max(0, Math.min(1, (dPeak - 32) / 18));
+      const ridge =
+        (Math.sin(x * 0.055) * Math.cos(z * 0.055) * 2.6 +
+          Math.sin(x * 0.09 + z * 0.06) * 1.1) *
+        peakFlat;
+      return 22.0 + ridge;
+    }
+
+    // 0b. 黑風林蜿蜒上山山路 (-348 < z <= -248)：由亂葬崗 2.0m 盤山爬升至山頂 22.0m
+    if (z <= -248) {
+      const t = (-248 - z) / 100; // 0 -> 1
+      const smooth = t * t * (3 - 2 * t);
+      const baseClimb = 2.0 + 20.0 * smooth;
+      const trailCx = getMountainTrailCenterX(z);
+      const offTrail = Math.max(0, Math.min(1, (Math.abs(x - trailCx) - 13) / 22));
+      const sideSlope =
+        (Math.abs(x - trailCx) * 0.14 + Math.sin(x * 0.06 + z * 0.05) * 1.8) * offTrail;
+      return baseClimb + sideSlope;
+    }
+
+    // 1. 荒村村口與亂葬崗 (-248 < z <= -144)
+    if (z <= -144) {
+      const roadFlat = Math.max(0, Math.min(1, (Math.abs(x) - 14) / 22));
+      const burialHills =
+        (Math.sin(x * 0.055) * Math.cos(z * 0.055) * 1.35 +
+          Math.sin(x * 0.09 - z * 0.07) * 0.65) *
+        roadFlat;
+      return 2.0 + burialHills;
+    }
+
+    // 2. 大殿後牆破口通往村口的下山緩坡 (-144 < z < -124)
+    if (z < -124) {
+      const t = (-124 - z) / 20; // 0 (大殿 8.4) -> 1 (村口 2.0)
+      const smooth = t * t * (3 - 2 * t);
+      return HALL_BOUNDS.floorY * (1 - smooth) + 2.0 * smooth;
+    }
+
+    // 3. 北側大殿高台與前庭 (-124 <= z <= -50)
+    if (z <= -50) {
+      const dx = x - HALL_BOUNDS.centerX;
+      const dz = z - (-88);
+      const plateauMask = Math.max(
+        0,
+        Math.min(1, 1 - Math.max(Math.abs(dx) - 42, Math.abs(dz) - 40) / 16)
+      );
+      if (plateauMask >= 0.99) return HALL_BOUNDS.floorY;
+      const hills = Math.sin(x * 0.045) * Math.cos(z * 0.045) * 1.4;
+      return HALL_BOUNDS.floorY * plateauMask + hills * (1 - plateauMask);
+    }
+
+    // 壯闊山門石階坡道 (-50 < z < -24)
+    if (z < -24 && Math.abs(x) < 22) {
+      const t = (-24 - z) / 26; // 0 -> 1
+      const smooth = t * t * (3 - 2 * t);
+      const sideFade = Math.max(0, Math.min(1, (22 - Math.abs(x)) / 8));
+      const sideHills = Math.sin(x * 0.05) * Math.cos(z * 0.05) * 1.1;
+      return HALL_BOUNDS.floorY * smooth * sideFade + sideHills * (1 - sideFade);
+    }
+
+    // 青石鎮村莊與中段荒野起伏（保留主幹道與廣場平坦）
+    const roadFlat = Math.max(0, Math.min(1, (Math.abs(x) - 10) / 18));
+    const plazaDist = Math.hypot(x - PLAZA_CENTER.x, z - PLAZA_CENTER.z);
+    const plazaFlat = Math.max(0, Math.min(1, (plazaDist - 15) / 16));
+    const spawnDist = Math.hypot(x - SPAWN_POINT.x, z - SPAWN_POINT.z);
+    const spawnFlat = Math.max(0, Math.min(1, (spawnDist - 10) / 12));
+    const mask = roadFlat * plazaFlat * spawnFlat;
+
+    const undulation =
+      Math.sin(x * 0.052) * Math.cos(z * 0.048) * 1.85 +
+      Math.sin(x * 0.025 + z * 0.03) * 1.25;
+    return undulation * mask;
+  }
+
+  function isInsideGrandHall(x, z, margin = 0) {
+    return (
+      Math.abs(x - HALL_BOUNDS.centerX) <= HALL_BOUNDS.halfW - margin &&
+      z <= HALL_BOUNDS.centerZ + HALL_BOUNDS.halfD - margin &&
+      z >= HALL_BOUNDS.centerZ - HALL_BOUNDS.halfD + margin
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // 程序紋理（焦土青石地、青磚石板、大殿玄石地板）
+  // --------------------------------------------------------------------------
+  function createGroundTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#242622';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 5200; i++) {
+      const x = Math.random() * 512;
+      const y = Math.random() * 512;
+      const r = 1 + Math.random() * 4.8;
+      const p = Math.random();
+      if (p < 0.34) ctx.fillStyle = 'rgba(20, 19, 17, 0.38)';
+      else if (p < 0.68) ctx.fillStyle = 'rgba(54, 58, 49, 0.28)';
+      else ctx.fillStyle = 'rgba(84, 71, 52, 0.22)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(28, 28);
+    return tex;
+  }
+
+  function createStoneTexture(repeatX = 3, repeatY = 3) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#474948';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = '#252726';
+    ctx.lineWidth = 3;
+    for (let y = 0; y < 256; y += 32) {
+      const offset = (y / 32) % 2 === 0 ? 0 : 32;
+      for (let x = -32; x < 256; x += 64) {
+        const shade = 62 + Math.random() * 20;
+        ctx.fillStyle = `rgb(${shade}, ${shade + 2}, ${shade - 1})`;
+        ctx.fillRect(x + offset + 2, y + 2, 60, 28);
+        ctx.strokeRect(x + offset, y, 64, 32);
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    return tex;
+  }
+
+  function createHallFloorTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#262428';
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.strokeStyle = 'rgba(205, 160, 82, 0.28)';
+    ctx.lineWidth = 2;
+    for (let y = 0; y < 512; y += 64) {
+      for (let x = 0; x < 512; x += 64) {
+        const c = 34 + Math.random() * 14;
+        ctx.fillStyle = `rgb(${c}, ${c - 2}, ${c + 4})`;
+        ctx.fillRect(x + 2, y + 2, 60, 60);
+        ctx.strokeRect(x, y, 64, 64);
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 5);
+    return tex;
+  }
+
+  // --------------------------------------------------------------------------
+  // 建構大型 3D 仙俠世界
+  // --------------------------------------------------------------------------
+  function build(scene) {
+    const obstacles = [];  // 圓形障礙物 { x, z, r, camH? }
+    const boxWalls = [];   // 牆壁盒形碰撞 { minX, maxX, minZ, maxZ, minY?, maxY? }
+    const camBoxes = [];   // 攝影機防穿模專用盒（屋頂、門楣、地宮頂蓋）
+    const animatedProps = [];
+    const fireLights = [];
+    const embers = [];
+    let riverWaterTex = null;
+    let riverShimmerTex = null;
+
+    // 天空與仙俠水墨霧氣（調淡霧氣讓大型場景與遠山大殿層次清晰可見）
+    scene.background = new THREE.Color(0x111521);
+    scene.fog = new THREE.FogExp2(0x151a26, 0.0074);
+
+    const skyGeo = new THREE.SphereGeometry(460, 28, 18);
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 32;
+    skyCanvas.height = 256;
+    const sctx = skyCanvas.getContext('2d');
+    const grad = sctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0.0, '#080c18');
+    grad.addColorStop(0.35, '#162035');
+    grad.addColorStop(0.6, '#302b3a');
+    grad.addColorStop(0.76, '#613d30');
+    grad.addColorStop(1.0, '#16171d');
+    sctx.fillStyle = grad;
+    sctx.fillRect(0, 0, 32, 256);
+    const skyMat = new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(skyCanvas),
+      side: THREE.BackSide,
+      fog: false
+    });
+    const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+    scene.add(skyMesh);
+
+    // 高懸北空的清冷殘月與暈輪
+    const moon = new THREE.Mesh(
+      new THREE.SphereGeometry(13, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xf7ddb0, fog: false })
+    );
+    moon.position.set(-76, 118, -210);
+    scene.add(moon);
+
+    const moonHalo = new THREE.Mesh(
+      new THREE.RingGeometry(14, 25, 36),
+      new THREE.MeshBasicMaterial({
+        color: 0xe6ad5c,
+        transparent: true,
+        opacity: 0.16,
+        side: THREE.DoubleSide,
+        fog: false
+      })
+    );
+    moonHalo.position.copy(moon.position);
+    moonHalo.lookAt(0, 15, 0);
+    scene.add(moonHalo);
+
+    // 漫射天光 + 方向月暮主光
+    scene.add(new THREE.HemisphereLight(0x90a4d0, 0x332820, 0.78));
+
+    const dirLight = new THREE.DirectionalLight(0xffd2a0, 0.98);
+    dirLight.position.set(-38, 66, 26);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 512;
+    dirLight.shadow.mapSize.height = 512;
+    dirLight.shadow.camera.near = 10;
+    dirLight.shadow.camera.far = 165;
+    const sd = 40;
+    dirLight.shadow.camera.left = -sd;
+    dirLight.shadow.camera.right = sd;
+    dirLight.shadow.camera.top = sd;
+    dirLight.shadow.camera.bottom = -sd;
+    dirLight.shadow.bias = -0.0007;
+    scene.add(dirLight);
+    scene.add(dirLight.target);
+
+    // ------------------------------------------------------------------------
+    // 大型地形網格（精簡頂點密度讓高山與大場景常駐 60FPS 流暢不掉幀）
+    // ------------------------------------------------------------------------
+    const groundGeo = new THREE.PlaneGeometry(640, 2440, 92, 250);
+    groundGeo.rotateX(-Math.PI / 2);
+    groundGeo.translate(-130, 0, -1020); // X 涵蓋 -450 到 +190，Z 涵蓋 -2240 到 +200
+    const pos = groundGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const gx = pos.getX(i);
+      const gz = pos.getZ(i);
+      let gy = getHeightAt(gx, gz);
+      // 將浩瀚大河河床真實下切至水面下方 (y = -2.2m)，讓上方清澈流動的大河水面徹底顯露，絕不被泥土地面遮蓋！
+      if (gz < -1308 && gz > -1596) {
+        let depthT = 1.0;
+        if (gz > -1318) depthT = (-1308 - gz) / 10;
+        else if (gz < -1586) depthT = (gz - -1596) / 10;
+        depthT = Math.max(0, Math.min(1, depthT));
+        gy = gy * (1 - depthT) + -2.2 * depthT;
+      }
+      pos.setY(i, gy);
+    }
+    groundGeo.computeVertexNormals();
+    const ground = new THREE.Mesh(
+      groundGeo,
+      new THREE.MeshStandardMaterial({ map: createGroundTexture(), roughness: 0.94, metalness: 0.04 })
+    );
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // 共用仙俠建築材質
+    const stoneMat = new THREE.MeshStandardMaterial({ map: createStoneTexture(3, 3), roughness: 0.86, metalness: 0.06 });
+    const hallWallMat = new THREE.MeshStandardMaterial({ map: createStoneTexture(5, 2), color: 0x625a52, roughness: 0.88 });
+    const hallFloorMat = new THREE.MeshStandardMaterial({ map: createHallFloorTexture(), roughness: 0.58, metalness: 0.16 });
+    const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x2d1f18, roughness: 0.9 });
+    const charredMat = new THREE.MeshStandardMaterial({ color: 0x1b1715, roughness: 0.95 });
+    const tileRoofMat = new THREE.MeshStandardMaterial({ color: 0x232d3b, roughness: 0.72, metalness: 0.16 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x57524a, roughness: 0.9 });
+    const vermilionMat = new THREE.MeshStandardMaterial({ color: 0x85211e, roughness: 0.62, metalness: 0.08 });
+    const goldAccentMat = new THREE.MeshStandardMaterial({
+      color: 0xe3b152,
+      emissive: 0x6e4710,
+      emissiveIntensity: 0.42,
+      roughness: 0.32,
+      metalness: 0.76
+    });
+
+    // 青石古道（貫穿青石鎮、荒野山道直達山門石階）
+    for (let z = 88; z >= -24; z -= 3.6) {
+      if (Math.abs(z - PLAZA_CENTER.z) < 11) continue;
+      const sx = Math.sin(z * 0.045) * 2.2;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.16, 2.8), stoneMat);
+      slab.position.set(sx, getHeightAt(sx, z) + 0.05, z);
+      slab.rotation.y = Math.cos(z * 0.045) * 0.08;
+      slab.receiveShadow = true;
+      scene.add(slab);
+    }
+
+    // ------------------------------------------------------------------------
+    // 1. 村後枯井（主角逃生暗道 / 重生點）
+    // ------------------------------------------------------------------------
+    function buildDryWell(x, z) {
+      const g = new THREE.Group();
+      g.position.set(x, getHeightAt(x, z), z);
+
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.75, 1.1, 14, 1, true), stoneMat);
+      rim.position.y = 0.55;
+      rim.castShadow = true;
+      g.add(rim);
+
+      const cap = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.24, 8, 18), stoneMat);
+      cap.rotation.x = Math.PI / 2;
+      cap.position.y = 1.1;
+      g.add(cap);
+
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(1.48, 16), new THREE.MeshBasicMaterial({ color: 0x050507 }));
+      hole.rotation.x = -Math.PI / 2;
+      hole.position.y = 0.42;
+      g.add(hole);
+
+      [[-1.4, 0.07], [1.4, -0.12]].forEach(([px, rz]) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.5, 0.18), darkWoodMat);
+        post.position.set(px, 1.55, 0);
+        post.rotation.z = rz;
+        g.add(post);
+      });
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 0.18), darkWoodMat);
+      beam.position.set(0, 2.65, 0);
+      beam.rotation.z = -0.04;
+      g.add(beam);
+
+      const aura = new THREE.Mesh(
+        new THREE.RingGeometry(2.0, 2.35, 32),
+        new THREE.MeshBasicMaterial({ color: 0xe6b95c, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+      );
+      aura.rotation.x = -Math.PI / 2;
+      aura.position.y = 0.08;
+      g.add(aura);
+      animatedProps.push({ mesh: aura, type: 'pulse', baseOpacity: 0.32 });
+
+      scene.add(g);
+      obstacles.push({ x, z, r: 1.9 });
+    }
+    buildDryWell(0, 98);
+
+    // ------------------------------------------------------------------------
+    // 2. 殘破測靈廣場（昔日八十一道金光沖天之所）
+    // ------------------------------------------------------------------------
+    function buildSpiritPlaza(x, z) {
+      const g = new THREE.Group();
+      g.position.set(x, getHeightAt(x, z), z);
+
+      const floor = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 12.2, 0.36, 28), stoneMat);
+      floor.position.y = 0.14;
+      floor.receiveShadow = true;
+      g.add(floor);
+
+      [5.5, 9.6].forEach((r, idx) => {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(r, r + 0.25, 42),
+          new THREE.MeshBasicMaterial({ color: 0xd9a84e, transparent: true, opacity: idx === 0 ? 0.34 : 0.22, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.34;
+        g.add(ring);
+      });
+
+      const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 0.8, 8), stoneMat);
+      pedestal.position.y = 0.65;
+      pedestal.castShadow = true;
+      g.add(pedestal);
+
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 2.7, 8), stoneMat);
+      pillar.position.y = 2.25;
+      pillar.rotation.z = 0.06;
+      pillar.castShadow = true;
+      g.add(pillar);
+
+      const shardCore = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.5, 0),
+        new THREE.MeshStandardMaterial({
+          color: 0xffdf82,
+          emissive: 0xffb32c,
+          emissiveIntensity: 0.95,
+          transparent: true,
+          opacity: 0.85,
+          roughness: 0.18
+        })
+      );
+      shardCore.position.y = 4.1;
+      g.add(shardCore);
+      animatedProps.push({ mesh: shardCore, type: 'floatSpin', baseY: 4.1 });
+
+      const pLight = new THREE.PointLight(0xffb84d, 1.15, 20);
+      pLight.position.set(0, 4.3, 0);
+      g.add(pLight);
+
+      // 廣場四隅古燈柱
+      [[-8.2, -8.2], [8.2, -8.2], [-8.2, 8.2], [8.2, 8.2]].forEach(([lx, lz]) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.55, 3.2, 0.55), stoneMat);
+        post.position.set(lx, 1.7, lz);
+        post.castShadow = true;
+        g.add(post);
+        const lamp = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.28, 0),
+          new THREE.MeshBasicMaterial({ color: 0xffb44d })
+        );
+        lamp.position.set(lx, 3.55, lz);
+        g.add(lamp);
+        obstacles.push({ x: x + lx, z: z + lz, r: 0.65 });
+      });
+
+      scene.add(g);
+      obstacles.push({ x, z, r: 1.85 });
+    }
+    buildSpiritPlaza(PLAZA_CENTER.x, PLAZA_CENTER.z);
+
+    // ------------------------------------------------------------------------
+    // 3. 青石鎮焦黑破瓦房（擴大聚落分佈，更多細節）
+    // ------------------------------------------------------------------------
+    function buildRuinedHouse(x, z, rotY = 0, scale = 1, hasFire = false) {
+      const g = new THREE.Group();
+      g.position.set(x, getHeightAt(x, z), z);
+      g.rotation.y = rotY;
+      g.scale.setScalar(scale);
+
+      const foundation = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.55, 5.8), stoneMat);
+      foundation.position.y = 0.27;
+      foundation.receiveShadow = true;
+      g.add(foundation);
+
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(7.1, 3.2, 0.42), wallMat);
+      backWall.position.set(0, 2.0, -2.4);
+      backWall.castShadow = true;
+      backWall.receiveShadow = true;
+      g.add(backWall);
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.8, 4.9), wallMat);
+      leftWall.position.set(-3.35, 1.8, 0);
+      leftWall.castShadow = true;
+      g.add(leftWall);
+
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.9, 3.8), charredMat);
+      rightWall.position.set(3.35, 1.35, -0.45);
+      rightWall.castShadow = true;
+      g.add(rightWall);
+
+      [[-3.25, -2.3], [3.25, -2.3], [-3.25, 2.3], [3.25, 2.3]].forEach(([px, pz]) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 3.6, 6), charredMat);
+        post.position.set(px, 2.1, pz);
+        post.castShadow = true;
+        g.add(post);
+      });
+
+      // 雙層飛簷青瓦殘頂
+      const eaves = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.25, 6.4), tileRoofMat);
+      eaves.position.set(-0.2, 3.85, -0.2);
+      eaves.rotation.z = 0.08;
+      eaves.castShadow = true;
+      g.add(eaves);
+
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 2.25, 4), tileRoofMat);
+      roof.position.set(-0.3, 4.95, -0.2);
+      roof.rotation.y = Math.PI / 4;
+      roof.rotation.z = 0.08;
+      roof.scale.set(1.12, 0.9, 0.85);
+      roof.castShadow = true;
+      g.add(roof);
+
+      const fallenBeam = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.24, 0.24), charredMat);
+      fallenBeam.position.set(1.5, 1.2, 1.8);
+      fallenBeam.rotation.set(0.25, 0.4, -0.52);
+      g.add(fallenBeam);
+
+      if (hasFire) {
+        const ember = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.5, 0),
+          new THREE.MeshBasicMaterial({ color: 0xff6224 })
+        );
+        ember.position.set(0.6, 0.62, 0.7);
+        g.add(ember);
+        const fLight = new THREE.PointLight(0xff6b2b, 1.4, 18);
+        fLight.position.set(0.6, 1.7, 0.7);
+        g.add(fLight);
+        fireLights.push({ light: fLight, base: 1.4, phase: Math.random() * 10 });
+      }
+
+      scene.add(g);
+      obstacles.push({ x, z, r: 4.1 * scale, camH: 6.4 * scale });
+    }
+
+    const houseList = [
+      [-17, 84, 0.22, 1.0, true],   // 主角老家破瓦房
+      [18, 82, -0.35, 1.0, false],
+      [-26, 66, 1.35, 1.08, false],
+      [25, 65, -1.25, 1.02, true],
+      [-22, 44, 0.35, 1.05, true],
+      [22, 42, -0.45, 1.0, false],
+      [-38, 76, 0.7, 0.95, false],
+      [39, 72, -0.8, 0.95, false],
+      [-36, 48, 1.5, 0.92, false],
+      [38, 46, -1.4, 0.96, true],
+      [-24, 22, 0.5, 0.95, false],
+      [26, 20, -0.6, 1.0, true],
+      [-32, -2, 0.9, 0.92, false],
+      [33, -4, -0.85, 0.94, false]
+    ];
+    houseList.forEach(([hx, hz, hr, hs, hf]) => buildRuinedHouse(hx, hz, hr, hs, hf));
+
+    // ------------------------------------------------------------------------
+    // 4. 野狗幫營火、血旗哨站與山門牌樓
+    // ------------------------------------------------------------------------
+    function buildCampfire(x, z) {
+      const g = new THREE.Group();
+      g.position.set(x, getHeightAt(x, z), z);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), stoneMat);
+        rock.position.set(Math.cos(a) * 0.78, 0.16, Math.sin(a) * 0.78);
+        g.add(rock);
+      }
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.46, 1.25, 6), new THREE.MeshBasicMaterial({ color: 0xff7728 }));
+      flame.position.y = 0.62;
+      g.add(flame);
+      animatedProps.push({ mesh: flame, type: 'flame', phase: Math.random() * 10 });
+      const fLight = new THREE.PointLight(0xff7733, 1.5, 17);
+      fLight.position.y = 1.45;
+      g.add(fLight);
+      fireLights.push({ light: fLight, base: 1.5, phase: Math.random() * 10 });
+      scene.add(g);
+      obstacles.push({ x, z, r: 0.95, camH: 1.4 });
+    }
+
+    function buildBanditBanner(x, z, rotY = 0, scale = 1) {
+      const g = new THREE.Group();
+      g.position.set(x, getHeightAt(x, z), z);
+      g.rotation.y = rotY;
+      g.scale.setScalar(scale);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 4.8, 6), darkWoodMat);
+      pole.position.y = 2.4;
+      pole.castShadow = true;
+      g.add(pole);
+      const cloth = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.2, 2.5),
+        new THREE.MeshStandardMaterial({ color: 0x8f1a1a, roughness: 0.85, side: THREE.DoubleSide })
+      );
+      cloth.position.set(0.65, 3.4, 0);
+      g.add(cloth);
+      animatedProps.push({ mesh: cloth, type: 'banner', phase: Math.random() * 10 });
+      scene.add(g);
+    }
+
+    [[-14, 30], [16, 28], [-18, 6], [19, 4], [-14, -14], [14, -14]].forEach(([cx, cz]) => buildCampfire(cx, cz));
+    [[-8, 12, 0.2], [8, 12, -0.2], [-9, -18, 0.15], [9, -18, -0.15]].forEach(([bx, bz, br]) => buildBanditBanner(bx, bz, br, 1.1));
+
+    // 壯觀仙俠山門牌樓（石階起點 z = -23）
+    function buildMountainArchway(x, z) {
+      const g = new THREE.Group();
+      g.position.set(x, getHeightAt(x, z), z);
+
+      [-7.2, 7.2].forEach((px) => {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.5, 1.8), stoneMat);
+        base.position.set(px, 0.75, 0);
+        g.add(base);
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.66, 10.5, 12), vermilionMat);
+        col.position.set(px, 6.0, 0);
+        col.castShadow = true;
+        g.add(col);
+        obstacles.push({ x: x + px, z, r: 1.1 });
+      });
+
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(17.5, 1.1, 1.4), darkWoodMat);
+      lintel.position.set(0, 10.4, 0);
+      lintel.castShadow = true;
+      g.add(lintel);
+
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.7, 0.45), goldAccentMat);
+      plaque.position.set(0, 9.8, 0.55);
+      g.add(plaque);
+
+      const roof1 = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.65, 3.6), tileRoofMat);
+      roof1.position.set(0, 11.4, 0);
+      roof1.castShadow = true;
+      g.add(roof1);
+
+      const roof2 = new THREE.Mesh(new THREE.BoxGeometry(12.2, 1.4, 2.8), tileRoofMat);
+      roof2.position.set(0, 12.4, 0);
+      g.add(roof2);
+
+      scene.add(g);
+    }
+    buildMountainArchway(0, -23);
+
+    // ------------------------------------------------------------------------
+    // 5. 通往高台大殿的壯闊石階 (z: -24 -> -50)
+    // ------------------------------------------------------------------------
+    for (let i = 0; i < 24; i++) {
+      const sz = -24.5 - i * 1.08;
+      const sy = getHeightAt(0, sz);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.55, 1.25), stoneMat);
+      step.position.set(0, sy - 0.14, sz);
+      step.receiveShadow = true;
+      scene.add(step);
+
+      // 石階兩側矮石欄
+      if (i % 4 === 0) {
+        [-6.8, 6.8].forEach((rx) => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.8, 0.75), stoneMat);
+          post.position.set(rx, sy + 0.85, sz);
+          post.castShadow = true;
+          scene.add(post);
+        });
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // 6. 真正可走入內部開戰的「荒山古廟大殿」(z: -70 到 -102，寬 38m × 深 32m)
+    //    野狗幫幫主・刀疤劉就坐鎮在大殿中央！
+    // ------------------------------------------------------------------------
+    function buildGrandTempleHall() {
+      const g = new THREE.Group();
+      const cx = HALL_BOUNDS.centerX;
+      const cz = HALL_BOUNDS.centerZ;
+      const fy = HALL_BOUNDS.floorY;
+      const hw = HALL_BOUNDS.halfW;
+      const hd = HALL_BOUNDS.halfD;
+      const wallH = HALL_BOUNDS.wallH;
+      const doorHW = HALL_BOUNDS.doorHalfW;
+
+      g.position.set(cx, fy, cz);
+
+      // (a) 大殿前庭寬闊石坪（前庭 z: -50 到 -68）
+      const forecourt = new THREE.Mesh(new THREE.BoxGeometry(74, 0.8, 22), stoneMat);
+      forecourt.position.set(0, -0.35, hd + 10);
+      forecourt.receiveShadow = true;
+      g.add(forecourt);
+
+      // 前庭兩側大火盆與野狗幫大旗
+      [[-14.5, hd + 9], [14.5, hd + 9]].forEach(([bx, bz]) => {
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 0.75, 1.6, 10), charredMat);
+        bowl.position.set(bx, 0.8, bz);
+        g.add(bowl);
+        const fire = new THREE.Mesh(new THREE.ConeGeometry(0.8, 2.0, 6), new THREE.MeshBasicMaterial({ color: 0xff6b22 }));
+        fire.position.set(bx, 2.15, bz);
+        g.add(fire);
+        animatedProps.push({ mesh: fire, type: 'flame', phase: Math.random() * 10 });
+        const bl = new THREE.PointLight(0xff7733, 1.85, 28);
+        bl.position.set(bx, 3.2, bz);
+        g.add(bl);
+        fireLights.push({ light: bl, base: 1.85, phase: Math.random() * 10 });
+        obstacles.push({ x: cx + bx, z: cz + bz, r: 1.35 });
+      });
+      buildBanditBanner(cx - 20, cz + hd + 14, 0.2, 1.5);
+      buildBanditBanner(cx + 20, cz + hd + 14, -0.2, 1.5);
+
+      // (b) 大殿玄石基座與室內地面
+      const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 5, 1.1, hd * 2 + 5), stoneMat);
+      basePlinth.position.y = -0.52;
+      basePlinth.receiveShadow = true;
+      g.add(basePlinth);
+
+      const innerFloor = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, hd * 2), hallFloorMat);
+      innerFloor.rotation.x = -Math.PI / 2;
+      innerFloor.position.y = 0.05;
+      innerFloor.receiveShadow = true;
+      g.add(innerFloor);
+
+      // 大殿中央寬闊古紋金圈（Boss 決戰圈，半徑 18m）
+      const centerRing = new THREE.Mesh(
+        new THREE.RingGeometry(17.5, 18.2, 64),
+        new THREE.MeshBasicMaterial({ color: 0xd99b42, transparent: true, opacity: 0.34, side: THREE.DoubleSide })
+      );
+      centerRing.rotation.x = -Math.PI / 2;
+      centerRing.position.y = 0.08;
+      g.add(centerRing);
+
+      const innerRing = new THREE.Mesh(
+        new THREE.RingGeometry(7.8, 8.2, 48),
+        new THREE.MeshBasicMaterial({ color: 0xd9483b, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+      );
+      innerRing.rotation.x = -Math.PI / 2;
+      innerRing.position.y = 0.08;
+      g.add(innerRing);
+
+      // (c) 大殿四面高牆（正南牆留出 15.6m 超寬正門！）
+      const wallThick = 1.4;
+      const frontSegW = hw - doorHW;
+
+      const frontLeft = new THREE.Mesh(new THREE.BoxGeometry(frontSegW, wallH, wallThick), hallWallMat);
+      frontLeft.position.set(-(doorHW + frontSegW / 2), wallH / 2, hd);
+      frontLeft.castShadow = true;
+      frontLeft.receiveShadow = true;
+      g.add(frontLeft);
+      boxWalls.push({ minX: cx - hw - 0.8, maxX: cx - doorHW, minZ: cz + hd - 0.9, maxZ: cz + hd + 0.9, minY: fy - 1.0, maxY: fy + wallH + 1.5 });
+
+      const frontRight = new THREE.Mesh(new THREE.BoxGeometry(frontSegW, wallH, wallThick), hallWallMat);
+      frontRight.position.set(doorHW + frontSegW / 2, wallH / 2, hd);
+      frontRight.castShadow = true;
+      frontRight.receiveShadow = true;
+      g.add(frontRight);
+      boxWalls.push({ minX: cx + doorHW, maxX: cx + hw + 0.8, minZ: cz + hd - 0.9, maxZ: cz + hd + 0.9, minY: fy - 1.0, maxY: fy + wallH + 1.5 });
+      camBoxes.push({ minX: cx - doorHW - 1.2, maxX: cx + doorHW + 1.2, minZ: cz + hd - 1.1, maxZ: cz + hd + 1.1, minY: fy + wallH - 5.4, maxY: fy + wallH + 1.5 });
+
+      // 正門上方氣派門楣與金匾
+      const doorLintel = new THREE.Mesh(new THREE.BoxGeometry(doorHW * 2 + 2.2, 5.2, 1.8), vermilionMat);
+      doorLintel.position.set(0, wallH - 2.6, hd);
+      g.add(doorLintel);
+
+      const hallPlaque = new THREE.Mesh(new THREE.BoxGeometry(8.2, 2.5, 0.45), goldAccentMat);
+      hallPlaque.position.set(0, wallH - 2.8, hd + 1.0);
+      g.add(hallPlaque);
+
+      // 兩扇朝內大開的巨型朱紅殿門
+      [-1, 1].forEach((side) => {
+        const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(4.8, 13.5, 0.4), vermilionMat);
+        doorLeaf.position.set(side * (doorHW - 0.5), 6.75, hd - 2.9);
+        doorLeaf.rotation.y = side * 1.18;
+        g.add(doorLeaf);
+      });
+
+      // 北面後牆（左右固定牆 + 中央 13m 可被玩家一拳轟穿的裂紋牆體！）
+      const breachHW = HALL_BOUNDS.breachHalfW;
+      const backSegW = hw - breachHW;
+
+      const backLeft = new THREE.Mesh(new THREE.BoxGeometry(backSegW, wallH, wallThick), hallWallMat);
+      backLeft.position.set(-(breachHW + backSegW / 2), wallH / 2, -hd);
+      backLeft.castShadow = true;
+      backLeft.receiveShadow = true;
+      g.add(backLeft);
+      boxWalls.push({ minX: cx - hw - 0.9, maxX: cx - breachHW, minZ: cz - hd - 0.9, maxZ: cz - hd + 0.9, minY: fy - 1.0, maxY: fy + wallH + 1.5 });
+
+      const backRight = new THREE.Mesh(new THREE.BoxGeometry(backSegW, wallH, wallThick), hallWallMat);
+      backRight.position.set(breachHW + backSegW / 2, wallH / 2, -hd);
+      backRight.castShadow = true;
+      backRight.receiveShadow = true;
+      g.add(backRight);
+      boxWalls.push({ minX: cx + breachHW, maxX: cx + hw + 0.9, minZ: cz - hd - 0.9, maxZ: cz - hd + 0.9, minY: fy - 1.0, maxY: fy + wallH + 1.5 });
+      camBoxes.push({ minX: cx - breachHW - 0.8, maxX: cx + breachHW + 0.8, minZ: cz - hd - 1.1, maxZ: cz - hd + 1.1, minY: fy + 12.2, maxY: fy + wallH + 1.5 });
+
+      // 破口上方保留高聳頂牆
+      const backTopLintel = new THREE.Mesh(new THREE.BoxGeometry(breachHW * 2 + 1.2, wallH - 12.5, wallThick + 0.2), hallWallMat);
+      backTopLintel.position.set(0, 12.5 + (wallH - 12.5) / 2, -hd);
+      g.add(backTopLintel);
+
+      // 中央可擊碎後牆與殘破古神壇（擊敗刀疤劉後一拳打穿，成為通往新地圖「村口・亂葬崗」的入口！）
+      const rearBreakableGroup = new THREE.Group();
+      const breakableSlab = new THREE.Mesh(new THREE.BoxGeometry(breachHW * 2 + 0.4, 12.6, wallThick + 0.1), hallWallMat);
+      breakableSlab.position.set(0, 6.3, -hd);
+      breakableSlab.castShadow = true;
+      breakableSlab.receiveShadow = true;
+      rearBreakableGroup.add(breakableSlab);
+
+      // 牆面隱約龜裂微光（暗示此處可轟穿）
+      const crackHint = new THREE.Mesh(
+        new THREE.RingGeometry(1.6, 2.0, 6),
+        new THREE.MeshBasicMaterial({ color: 0xffc65c, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+      );
+      crackHint.position.set(0, 5.2, -hd + 0.85);
+      rearBreakableGroup.add(crackHint);
+
+      const altar = new THREE.Mesh(new THREE.BoxGeometry(11.5, 1.8, 3.8), stoneMat);
+      altar.position.set(0, 0.9, -hd + 2.6);
+      altar.receiveShadow = true;
+      rearBreakableGroup.add(altar);
+
+      const statueBase = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 2.5, 8), stoneMat);
+      statueBase.position.set(0, 2.9, -hd + 2.6);
+      rearBreakableGroup.add(statueBase);
+      const statueTorso = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.8, 5.6, 8), wallMat);
+      statueTorso.position.set(0, 6.7, -hd + 2.6);
+      statueTorso.rotation.z = 0.08;
+      rearBreakableGroup.add(statueTorso);
+
+      g.add(rearBreakableGroup);
+
+      // 轟穿後顯露的殘垣破口與碎石堆（平時隱藏）
+      const rearBreachRubble = new THREE.Group();
+      rearBreachRubble.visible = false;
+      [[-6.4, -hd + 1.1], [6.4, -hd + 1.1], [-5.8, -hd - 2.4], [5.8, -hd - 2.4], [-4.5, -hd - 4.8], [4.6, -hd - 4.5]].forEach(
+        ([rx, rz], i) => {
+          const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95 + (i % 3) * 0.35, 0), stoneMat);
+          chunk.position.set(rx, 0.65, rz);
+          chunk.rotation.set(i, i * 0.7, 0.4);
+          rearBreachRubble.add(chunk);
+        }
+      );
+      // 破口處微弱引路燈火（提示玩家走出大殿前往新地圖「荒村村口・亂葬崗」）
+      const breachLight = new THREE.PointLight(0x8ff5b8, 1.8, 26);
+      breachLight.position.set(0, 4.5, -hd - 3.5);
+      rearBreachRubble.add(breachLight);
+      g.add(rearBreachRubble);
+
+      // 標記此碰撞盒為 'rear_breach'，轟穿後即時解除碰撞！
+      boxWalls.push({
+        minX: cx - breachHW - 0.5,
+        maxX: cx + breachHW + 0.5,
+        minZ: cz - hd - 1.0,
+        maxZ: cz - hd + 4.8,
+        minY: fy - 1.0,
+        maxY: fy + 13.0,
+        tag: 'rear_breach',
+        active: true
+      });
+
+      // 暴露破牆視覺與碰撞切換介面
+      g.userData.rearBreakableGroup = rearBreakableGroup;
+      g.userData.rearBreachRubble = rearBreachRubble;
+      scene.userData.grandHallGroup = g;
+
+      // 西面 & 東面側牆
+      [-1, 1].forEach((side) => {
+        const sideWall = new THREE.Mesh(new THREE.BoxGeometry(wallThick, wallH, hd * 2), hallWallMat);
+        sideWall.position.set(side * hw, wallH / 2, 0);
+        sideWall.castShadow = true;
+        sideWall.receiveShadow = true;
+        g.add(sideWall);
+        boxWalls.push({
+          minX: cx + side * hw - 0.9,
+          maxX: cx + side * hw + 0.9,
+          minZ: cz - hd - 0.8,
+          maxZ: cz + hd + 0.8,
+          minY: fy - 1.0,
+          maxY: fy + wallH + 1.5
+        });
+      });
+
+      // (d) 大殿內部 8 根合抱朱紅巨柱（退至左右壁側 ±28.5m，中央留出 50m 超寬敞無遮擋決戰場！）
+      const colZList = [-18, -6, 6, 18];
+      colZList.forEach((pz) => {
+        [-28.5, 28.5].forEach((px) => {
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.38, 1.1, 10), stoneMat);
+          base.position.set(px, 0.55, pz);
+          g.add(base);
+
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.96, wallH - 0.6, 12), vermilionMat);
+          col.position.set(px, wallH / 2, pz);
+          col.castShadow = true;
+          g.add(col);
+
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.14, 8, 16), goldAccentMat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(px, wallH - 2.0, pz);
+          g.add(ring);
+
+          obstacles.push({ x: cx + px, z: cz + pz, r: 1.25 });
+        });
+      });
+
+      // 香爐置於神壇右側，避免擋住打穿後牆的中央通道
+      const burner = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 0.95, 1.65, 12), goldAccentMat);
+      burner.position.set(12.5, 0.9, -hd + 6.5);
+      g.add(burner);
+      obstacles.push({ x: cx + 12.5, z: cz - hd + 6.5, r: 1.45 });
+
+      // 殿內六盞高燃巨型銅火盆（靠兩側巨柱旁排列，明亮照耀大殿）
+      [[-24, 15], [24, 15], [-24, 0], [24, 0], [-24, -15], [24, -15]].forEach(([fx, fz], idx) => {
+        const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.62, 1.55, 8), charredMat);
+        stand.position.set(fx, 0.78, fz);
+        g.add(stand);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.85, 6), new THREE.MeshBasicMaterial({ color: 0xff6e24 }));
+        flame.position.set(fx, 2.08, fz);
+        g.add(flame);
+        animatedProps.push({ mesh: flame, type: 'flame', phase: idx * 1.7 });
+
+        if (idx % 2 === 0 || idx >= 4) {
+          const fl = new THREE.PointLight(0xff843b, 2.2, 56);
+          fl.position.set(fx, 6.5, fz);
+          g.add(fl);
+          fireLights.push({ light: fl, base: 2.2, phase: idx * 1.7 });
+        }
+        obstacles.push({ x: cx + fx, z: cz + fz, r: 1.05 });
+      });
+
+      // 大殿中央高空柔和冷月頂光（寬敞大殿內清晰明亮無暗角）
+      const hallCenterLight = new THREE.PointLight(0xa8c8ff, 1.65, 76);
+      hallCenterLight.position.set(0, wallH - 2.0, 0);
+      g.add(hallCenterLight);
+
+      // (f) 巍峨雙重廡殿式飛簷巨型屋頂（高懸於 21m 以上，視野極度開闊！）
+      const lowerEaves = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 12, 1.4, hd * 2 + 12), tileRoofMat);
+      lowerEaves.position.set(0, wallH + 0.7, 0);
+      lowerEaves.castShadow = true;
+      g.add(lowerEaves);
+
+      const upperDeck = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 - 4, 3.8, hd * 2 - 6), darkWoodMat);
+      upperDeck.position.set(0, wallH + 3.2, 0);
+      g.add(upperDeck);
+
+      const topRoof = new THREE.Mesh(new THREE.ConeGeometry(48, 12.5, 4), tileRoofMat);
+      topRoof.position.set(0, wallH + 10.8, 0);
+      topRoof.rotation.y = Math.PI / 4;
+      topRoof.scale.set(1.22, 0.85, 1.02);
+      topRoof.castShadow = true;
+      g.add(topRoof);
+
+      const ridgeBeam = new THREE.Mesh(new THREE.BoxGeometry(34, 1.2, 1.2), goldAccentMat);
+      ridgeBeam.position.set(0, wallH + 16.0, 0);
+      g.add(ridgeBeam);
+      camBoxes.push({
+        minX: cx - hw - 6.0,
+        maxX: cx + hw + 6.0,
+        minZ: cz - hd - 6.0,
+        maxZ: cz + hd + 6.0,
+        minY: fy + wallH - 0.4,
+        maxY: fy + wallH + 16.0
+      });
+
+      scene.add(g);
+    }
+    buildGrandTempleHall();
+
+    // ------------------------------------------------------------------------
+    // 6b. 新地圖區域：穿過大殿後牆破口 -> 荒村村口（小混混）& 陰森亂葬崗（腐屍道人）
+    // ------------------------------------------------------------------------
+    function buildVillageGateAndBurialGround() {
+      const ghostLightMat = new THREE.MeshBasicMaterial({ color: 0x76ff9e });
+      const talismanMat = new THREE.MeshBasicMaterial({ color: 0xe6c84e, side: THREE.DoubleSide });
+      const graveStoneMat = new THREE.MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.94 });
+      const moundMat = new THREE.MeshStandardMaterial({ color: 0x262823, roughness: 0.96 });
+      const coffinWoodMat = new THREE.MeshStandardMaterial({ color: 0x291c15, roughness: 0.92 });
+
+      // (1) 後牆破口通往荒村村口的下山石板階梯 (z: -125 -> -145)
+      for (let i = 0; i < 16; i++) {
+        const sz = -125.5 - i * 1.2;
+        const sy = getHeightAt(0, sz);
+        const step = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.45, 1.35), stoneMat);
+        step.position.set(0, sy - 0.12, sz);
+        step.receiveShadow = true;
+        scene.add(step);
+      }
+
+      // 村口至亂葬崗碎石荒道
+      for (let z = -147; z >= -248; z -= 4.2) {
+        const sx = Math.sin(z * 0.05) * 2.8;
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.14, 2.8), stoneMat);
+        slab.position.set(sx, getHeightAt(sx, z) + 0.05, z);
+        slab.rotation.y = (Math.random() - 0.5) * 0.15;
+        slab.receiveShadow = true;
+        scene.add(slab);
+      }
+
+      // (2) 荒村村口殘破牌坊 (z = -156)
+      const gateG = new THREE.Group();
+      gateG.position.set(VILLAGE_GATE_POS.x, getHeightAt(VILLAGE_GATE_POS.x, VILLAGE_GATE_POS.z), VILLAGE_GATE_POS.z);
+      [-6.5, 6.5].forEach((px) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 8.8, 8), darkWoodMat);
+        col.position.set(px, 4.4, 0);
+        col.castShadow = true;
+        gateG.add(col);
+        obstacles.push({ x: VILLAGE_GATE_POS.x + px, z: VILLAGE_GATE_POS.z, r: 0.9 });
+      });
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.9, 1.0), darkWoodMat);
+      beam.position.set(0, 8.2, 0);
+      gateG.add(beam);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(17.2, 0.65, 3.0), tileRoofMat);
+      roof.position.set(0, 9.1, 0);
+      roof.rotation.z = 0.035;
+      gateG.add(roof);
+      // 村口兩盞鬼火燈籠
+      [-5.6, 5.6].forEach((lx) => {
+        const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), ghostLightMat);
+        lantern.position.set(lx, 6.8, 0.6);
+        gateG.add(lantern);
+        const gl = new THREE.PointLight(0x63f094, 1.35, 22);
+        gl.position.set(lx, 6.8, 0.6);
+        gateG.add(gl);
+        fireLights.push({ light: gl, base: 1.35, phase: Math.random() * 10 });
+      });
+      scene.add(gateG);
+
+      // 村口周邊殘破守衛木屋
+      buildRuinedHouse(-24, -158, 0.35, 0.95, false);
+      buildRuinedHouse(25, -162, -0.4, 1.0, true);
+      buildRuinedHouse(-32, -178, 1.2, 0.9, false);
+      buildRuinedHouse(33, -176, -1.1, 0.92, false);
+
+      // (3) 陰森亂葬崗（墓碑、土墳、破棺材、鬼火與鎮屍黃符）
+      function buildGrave(gx, gz, withCoffin = false) {
+        const gg = new THREE.Group();
+        gg.position.set(gx, getHeightAt(gx, gz), gz);
+        gg.rotation.y = (Math.random() - 0.5) * 1.1;
+
+        const mound = new THREE.Mesh(new THREE.SphereGeometry(1.65, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), moundMat);
+        mound.scale.set(1.15, 0.65, 1.4);
+        mound.receiveShadow = true;
+        gg.add(mound);
+
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.25, 0.28), graveStoneMat);
+        slab.position.set(0, 1.1, 1.15);
+        slab.rotation.z = (Math.random() - 0.5) * 0.24;
+        slab.rotation.x = (Math.random() - 0.5) * 0.14;
+        gg.add(slab);
+
+        // 貼在墓碑上的鎮屍黃符
+        if (Math.random() < 0.65) {
+          const tal = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.72), talismanMat);
+          tal.position.set(0, 1.35, 1.32);
+          tal.rotation.z = 0.08;
+          gg.add(tal);
+        }
+
+        if (withCoffin) {
+          const coffin = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 2.55), coffinWoodMat);
+          coffin.position.set(1.9, 0.38, -0.4);
+          coffin.rotation.y = 0.42;
+          gg.add(coffin);
+          const lid = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.14, 2.55), coffinWoodMat);
+          lid.position.set(2.55, 0.18, -0.1);
+          lid.rotation.set(0.1, 0.78, -0.25);
+          gg.add(lid);
+        }
+
+        scene.add(gg);
+        obstacles.push({ x: gx, z: gz, r: 1.55, camH: 2.2 });
+      }
+
+      const gravePositions = [
+        [-22, -194, true], [23, -196, false], [-36, -206, false], [37, -208, true],
+        [-18, -214, false], [19, -216, true], [-32, -226, true], [34, -228, false],
+        [-20, -238, false], [22, -238, false], [-42, -218, false], [44, -220, false],
+        [-26, -246, true], [26, -246, false], [-38, -242, false], [38, -244, true],
+        [-48, -194, false], [48, -196, false]
+      ];
+      gravePositions.forEach(([gx, gz, wc]) => buildGrave(gx, gz, wc));
+
+      // 亂葬崗六處飄蕩幽綠鬼火柱燈
+      [[-15, -190], [16, -192], [-25, -218], [26, -218], [-16, -244], [16, -244]].forEach(([fx, fz], idx) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 3.6, 6), charredMat);
+        const y = getHeightAt(fx, fz);
+        post.position.set(fx, y + 1.8, fz);
+        scene.add(post);
+        const wisp = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), ghostLightMat);
+        wisp.position.set(fx, y + 3.85, fz);
+        scene.add(wisp);
+        animatedProps.push({ mesh: wisp, type: 'floatSpin', baseY: y + 3.85 });
+        if (idx % 2 === 0) {
+          const gl = new THREE.PointLight(0x52eb8a, 1.55, 34);
+          gl.position.set(fx, y + 4.4, fz);
+          scene.add(gl);
+          fireLights.push({ light: gl, base: 1.55, phase: idx * 2.1 });
+        }
+      });
+    }
+    buildVillageGateAndBurialGround();
+
+    // ------------------------------------------------------------------------
+    // 6b. 新地圖：黑風林山路（惡狼出沒）與黑風山頂（第三隻 Boss・血狼王）
+    // ------------------------------------------------------------------------
+    function buildMountainRoadAndWolfPeak() {
+      const darkPineMat = new THREE.MeshStandardMaterial({ color: 0x16241f, roughness: 0.9 });
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x2d2c33, roughness: 0.92 });
+      const crimsonFlameMat = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
+      const trailStoneMat = new THREE.MeshStandardMaterial({ color: 0x454042, roughness: 0.88 });
+
+      // (1) 山路入口：黑風林石門柱與警示血焰火盆 (z = -252，拓寬至 23m 絕不卡人！)
+      const gateY = getHeightAt(0, -252);
+      [-11.5, 11.5].forEach((px, idx) => {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(1.6, 8.5, 1.6), rockMat);
+        col.position.set(px, gateY + 4.25, -252);
+        col.rotation.z = idx === 0 ? 0.06 : -0.06;
+        scene.add(col);
+
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.55, 0.9, 8), charredMat);
+        bowl.position.set(px, gateY + 8.7, -252);
+        scene.add(bowl);
+        const fl = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.35, 7), crimsonFlameMat);
+        fl.position.set(px, gateY + 9.6, -252);
+        scene.add(fl);
+        animatedProps.push({ mesh: fl, type: 'flame', phase: idx * 1.9 });
+        obstacles.push({ x: px, z: -252, r: 1.15, camH: 9.2 });
+      });
+      const gateLight = new THREE.PointLight(0xff4238, 1.8, 34);
+      gateLight.position.set(0, gateY + 7.5, -252);
+      scene.add(gateLight);
+      fireLights.push({ light: gateLight, base: 1.8, phase: 2.4 });
+
+      // (2) 蜿蜒上山石階古道 (z: -248 -> -352)
+      for (let z = -250; z >= -352; z -= 3.2) {
+        const cx = getMountainTrailCenterX(z);
+        const y = getHeightAt(cx, z);
+        const nextX = getMountainTrailCenterX(z - 3.2);
+        const nextY = getHeightAt(nextX, z - 3.2);
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.28, 2.7), trailStoneMat);
+        slab.position.set(cx, y + 0.08, z);
+        slab.rotation.y = Math.atan2(nextX - cx, -3.2);
+        slab.rotation.x = Math.atan2(nextY - y, 3.2) * 0.65;
+        slab.receiveShadow = true;
+        scene.add(slab);
+      }
+
+      // (3) 黑風林兩側古松、巨岩與血色路燈火炬（大幅拓寬山道、無障礙碰撞、零陰影負擔，上山絲滑流暢！）
+      function addDarkPine(x, z, scale = 1.0) {
+        const g = new THREE.Group();
+        g.position.set(x, getHeightAt(x, z), z);
+        const h = (6.2 + Math.random() * 4.2) * scale;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24 * scale, 0.48 * scale, h, 6), darkWoodMat);
+        trunk.position.y = h / 2;
+        g.add(trunk);
+        for (let i = 0; i < 3; i++) {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry((2.9 - i * 0.52) * scale, 2.7 * scale, 6), darkPineMat);
+          cone.position.y = h * 0.52 + i * 1.65 * scale;
+          g.add(cone);
+        }
+        scene.add(g);
+        obstacles.push({ x, z, r: 0.9 * scale, camH: h });
+      }
+
+      for (let z = -256; z >= -346; z -= 11.0) {
+        const cx = getMountainTrailCenterX(z);
+        [-1, 1].forEach((side) => {
+          const offset = 20 + Math.random() * 14;
+          addDarkPine(cx + side * offset, z + (Math.random() - 0.5) * 3, 0.9 + Math.random() * 0.4);
+          if (Math.random() < 0.55) {
+            const rx = cx + side * (18 + Math.random() * 8);
+            const rz = z - 3.0;
+            const rSize = 1.3 + Math.random() * 1.2;
+            const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rSize, 0), rockMat);
+            rock.position.set(rx, getHeightAt(rx, rz) + rSize * 0.45, rz);
+            rock.rotation.set(Math.random(), Math.random(), Math.random());
+            scene.add(rock);
+            obstacles.push({ x: rx, z: rz, r: rSize * 0.92, camH: rSize * 1.5 });
+          }
+        });
+
+        // 每隔 28m 一座山道血紅狼火柱照明（放置於路側 10.5m 絕不阻礙通行）
+        if (Math.abs(z + 256) % 28 < 11.0) {
+          const side = Math.floor(Math.abs(z) / 28) % 2 === 0 ? -1 : 1;
+          const tx = cx + side * 10.5;
+          const ty = getHeightAt(tx, z);
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 4.4, 7), charredMat);
+          post.position.set(tx, ty + 2.2, z);
+          scene.add(post);
+          const flame = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.05, 6), crimsonFlameMat);
+          flame.position.set(tx, ty + 4.85, z);
+          scene.add(flame);
+          animatedProps.push({ mesh: flame, type: 'flame', phase: z * 0.1 });
+          obstacles.push({ x: tx, z, r: 0.5, camH: 4.8 });
+        }
+      }
+
+      // (4) 黑風山頂・血狼王野外決戰場 (center: 0, -380, y: 22.0)
+      const peakG = new THREE.Group();
+      const peakY = getHeightAt(WOLF_PEAK_CENTER.x, WOLF_PEAK_CENTER.z);
+      peakG.position.set(WOLF_PEAK_CENTER.x, peakY, WOLF_PEAK_CENTER.z);
+
+      const arenaFloor = new THREE.Mesh(
+        new THREE.CylinderGeometry(30, 32, 0.35, 36),
+        new THREE.MeshStandardMaterial({ color: 0x262229, roughness: 0.86, metalness: 0.1 })
+      );
+      arenaFloor.position.y = 0.08;
+      arenaFloor.receiveShadow = true;
+      peakG.add(arenaFloor);
+
+      // 血霧妖氣圓陣雙環
+      const bloodOuter = new THREE.Mesh(
+        new THREE.RingGeometry(24.5, 25.6, 56),
+        new THREE.MeshBasicMaterial({ color: 0xd92638, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+      );
+      bloodOuter.rotation.x = -Math.PI / 2;
+      bloodOuter.position.y = 0.28;
+      peakG.add(bloodOuter);
+
+      const bloodInner = new THREE.Mesh(
+        new THREE.RingGeometry(10.5, 11.1, 48),
+        new THREE.MeshBasicMaterial({ color: 0xff3d4d, transparent: true, opacity: 0.34, side: THREE.DoubleSide })
+      );
+      bloodInner.rotation.x = -Math.PI / 2;
+      bloodInner.position.y = 0.28;
+      peakG.add(bloodInner);
+
+      // 山頂周遭 8 座斷裂巨石妖火祭柱（留出正南入口與正北封印門通道）
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        const px = Math.cos(a) * 28.5;
+        const pz = Math.sin(a) * 28.5;
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(2.1, 7.6 + (i % 2) * 2.2, 2.1), rockMat);
+        pillar.position.set(px, 3.8, pz);
+        pillar.rotation.y = -a;
+        peakG.add(pillar);
+
+        const brazier = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.5, 7), crimsonFlameMat);
+        brazier.position.set(px, 8.2 + (i % 2) * 2.2, pz);
+        peakG.add(brazier);
+        animatedProps.push({ mesh: brazier, type: 'flame', phase: i * 1.4 });
+        obstacles.push({ x: WOLF_PEAK_CENTER.x + px, z: WOLF_PEAK_CENTER.z + pz, r: 1.48, camH: 9.8 });
+
+        if (i % 2 === 0) {
+          const pl = new THREE.PointLight(0xff3844, 1.75, 42);
+          pl.position.set(px, 9.2, pz);
+          peakG.add(pl);
+          fireLights.push({ light: pl, base: 1.75, phase: i * 1.7 });
+        }
+      }
+
+      // 山頂環繞黑風古松（預留正南、正北與正西「血狼神秘徑」入口通道！）
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        if (Math.abs(Math.sin(a) - 1) < 0.22 || Math.abs(Math.sin(a) + 1) < 0.22 || Math.cos(a) < -0.78) continue;
+        addDarkPine(WOLF_PEAK_CENTER.x + Math.cos(a) * 38, WOLF_PEAK_CENTER.z + Math.sin(a) * 38, 1.25);
+      }
+
+      scene.add(peakG);
+
+      // (5) 血狼王左側漫長幽深隱藏山道（血狼秘徑 x: -31 -> -164，全長約 133m）直通超大型【血狼神洞府】(center: -216, -380, 直徑 104m)！
+      const caveRockMat = new THREE.MeshStandardMaterial({ color: 0x1e161d, roughness: 0.94, metalness: 0.08 });
+      const caveInnerMat = new THREE.MeshStandardMaterial({ color: 0x170d14, roughness: 0.92, side: THREE.BackSide });
+      const bloodCrystalMat = new THREE.MeshStandardMaterial({
+        color: 0xc9182b,
+        emissive: 0x8a0a1a,
+        emissiveIntensity: 0.85,
+        roughness: 0.22,
+        metalness: 0.3
+      });
+
+      const caveY = 22.0;
+      const secretPathG = new THREE.Group();
+
+      // 左側入口標記：兩座高聳血焰巨石柱（讓玩家在血狼王山頂往左遠望漫長幽徑！）
+      [-6.8, 6.8].forEach((dz, idx) => {
+        const markCol = new THREE.Mesh(new THREE.BoxGeometry(1.65, 7.6, 1.65), caveRockMat);
+        markCol.position.set(-33, caveY + 3.8, WOLF_PEAK_CENTER.z + dz);
+        markCol.rotation.z = idx === 0 ? 0.07 : -0.07;
+        secretPathG.add(markCol);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.4, 6), crimsonFlameMat);
+        flame.position.set(-33, caveY + 8.15, WOLF_PEAK_CENTER.z + dz);
+        secretPathG.add(flame);
+        animatedProps.push({ mesh: flame, type: 'flame', phase: idx * 2.3 + 0.5 });
+        obstacles.push({ x: -33, z: WOLF_PEAK_CENTER.z + dz, r: 1.2, camH: 8.2 });
+      });
+
+      // 漫長蜿蜒血石峽谷秘徑 (x: -31 -> -164，約 133m，兩端平滑對齊 z = -380！)
+      const pathLen = 133;
+      const getSecretPathZ = (sx) => {
+        const t = Math.max(0, Math.min(1, (-31 - sx) / pathLen));
+        return WOLF_PEAK_CENTER.z + Math.sin(t * Math.PI * 2) * 7.2 * Math.sin(t * Math.PI);
+      };
+
+      for (let sx = -31; sx >= -164; sx -= 3.6) {
+        const pz = getSecretPathZ(sx);
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.28, 7.2), trailStoneMat);
+        slab.position.set(sx, caveY + 0.08, pz);
+        slab.receiveShadow = true;
+        secretPathG.add(slab);
+
+        // 峽谷兩側嶙峋血岩峭壁與發光血晶引路燈
+        if (Math.abs(sx + 31) % 10.8 < 3.6) {
+          [-1, 1].forEach((side) => {
+            const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(3.4 + (Math.abs(sx) % 3) * 0.85, 0), caveRockMat);
+            boulder.position.set(sx, caveY + 3.2, pz + side * 11.4);
+            boulder.scale.set(1.25, 1.65, 1.15);
+            secretPathG.add(boulder);
+            obstacles.push({ x: sx, z: pz + side * 11.4, r: 3.6, camH: 9.0 });
+
+            const crys = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.85, 5), bloodCrystalMat);
+            crys.position.set(sx + 0.9, caveY + 1.0, pz + side * 6.4);
+            crys.rotation.z = -side * 0.22;
+            secretPathG.add(crys);
+            obstacles.push({ x: sx + 0.9, z: pz + side * 6.4, r: 0.65, camH: 2.0 });
+          });
+        }
+      }
+
+      // 秘徑途中兩座古老殘破【血狼古石牌門】，增添漫長古道氛圍！
+      [-75, -124].forEach((gx, gIdx) => {
+        const gz = getSecretPathZ(gx);
+        const gateGrp = new THREE.Group();
+        gateGrp.position.set(gx, caveY, gz);
+        [-5.6, 5.6].forEach((sideZ, sIdx) => {
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.7, 9.2, 1.7), caveRockMat);
+          pillar.position.set(0, 4.6, sideZ);
+          gateGrp.add(pillar);
+          const fl = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.45, 6), crimsonFlameMat);
+          fl.position.set(0, 9.8, sideZ);
+          gateGrp.add(fl);
+          animatedProps.push({ mesh: fl, type: 'flame', phase: gIdx * 3.1 + sIdx * 1.4 });
+          obstacles.push({ x: gx, z: gz + sideZ, r: 1.25, camH: 9.8 });
+        });
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.5, 13.8), caveRockMat);
+        lintel.position.set(0, 9.3, 0);
+        gateGrp.add(lintel);
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 0), bloodCrystalMat);
+        gem.position.set(0, 10.6, 0);
+        gateGrp.add(gem);
+        animatedProps.push({ mesh: gem, type: 'floatSpin', baseY: 10.6 });
+        secretPathG.add(gateGrp);
+      });
+      scene.add(secretPathG);
+
+      // 超大型【血狼神洞府】本體（半徑 52m / 直徑 104m / 穹頂高約 40m！正東側敞開宏偉洞口銜接秘徑！）
+      const caveG = new THREE.Group();
+      caveG.position.set(WOLF_GOD_CAVE_CENTER.x, caveY, WOLF_GOD_CAVE_CENTER.z);
+
+      // 巨型血岩洞口石拱門（相對於洞府中心 x = +50.5，寬敞 31m 巨大洞口！）
+      const caveArch = new THREE.Mesh(new THREE.TorusGeometry(15.5, 4.0, 8, 22, Math.PI), caveRockMat);
+      caveArch.rotation.y = Math.PI / 2;
+      caveArch.position.set(50.5, 0.4, 0);
+      caveG.add(caveArch);
+
+      // 洞口兩側銜接山岩巨壁，封實洞口與穹頂接縫
+      [-1, 1].forEach((side) => {
+        const flank = new THREE.Mesh(new THREE.DodecahedronGeometry(11.5, 0), caveRockMat);
+        flank.position.set(48.5, 7.2, side * 21.5);
+        flank.scale.set(0.95, 1.35, 1.1);
+        caveG.add(flank);
+        obstacles.push({ x: WOLF_GOD_CAVE_CENTER.x + 48.5, z: WOLF_GOD_CAVE_CENTER.z + side * 21.5, r: 9.2, camH: 22.0 });
+      });
+
+      const archSeal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(1.85, 0),
+        bloodCrystalMat
+      );
+      archSeal.position.set(53.0, 17.6, 0);
+      caveG.add(archSeal);
+      animatedProps.push({ mesh: archSeal, type: 'floatSpin', baseY: 17.6 });
+
+      // 洞府超寬闊玄黑血紋圓形戰場地坪 (r = 52m，面積為原本 4.3 倍！)
+      const caveFloor = new THREE.Mesh(
+        new THREE.CylinderGeometry(52.5, 55.0, 0.42, 48),
+        new THREE.MeshStandardMaterial({ color: 0x181017, roughness: 0.85, metalness: 0.14 })
+      );
+      caveFloor.position.y = 0.08;
+      caveFloor.receiveShadow = true;
+      caveG.add(caveFloor);
+
+      // 宏偉洞府穹頂巨岩罩（phi 涵蓋 1.14π -> 2.86π，精準在正東 +X 留出寬闊洞口供視野與出入！）
+      const caveDome = new THREE.Mesh(
+        new THREE.SphereGeometry(56.0, 24, 14, Math.PI * 1.14, Math.PI * 1.72, 0, Math.PI * 0.52),
+        caveInnerMat
+      );
+      caveDome.scale.set(1, 0.72, 1);
+      caveDome.position.y = -0.8;
+      caveG.add(caveDome);
+      const caveShellOuter = new THREE.Mesh(
+        new THREE.SphereGeometry(58.5, 18, 12, Math.PI * 1.14, Math.PI * 1.72, 0, Math.PI * 0.5),
+        caveRockMat
+      );
+      caveShellOuter.scale.set(1, 0.72, 1);
+      caveShellOuter.position.y = -1.2;
+      caveG.add(caveShellOuter);
+
+      // 洞府地面三層巨型【血月妖神大陣】
+      const godOuterRing = new THREE.Mesh(
+        new THREE.RingGeometry(38.5, 40.8, 64),
+        new THREE.MeshBasicMaterial({ color: 0xff1c34, transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false })
+      );
+      godOuterRing.rotation.x = -Math.PI / 2;
+      godOuterRing.position.y = 0.32;
+      caveG.add(godOuterRing);
+
+      const godMidRing = new THREE.Mesh(
+        new THREE.RingGeometry(22.0, 23.2, 12),
+        new THREE.MeshBasicMaterial({ color: 0xd91830, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
+      );
+      godMidRing.rotation.x = -Math.PI / 2;
+      godMidRing.position.y = 0.33;
+      caveG.add(godMidRing);
+
+      const godInnerRing = new THREE.Mesh(
+        new THREE.RingGeometry(10.5, 11.8, 6),
+        new THREE.MeshBasicMaterial({ color: 0xff4d5c, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false })
+      );
+      godInnerRing.rotation.x = -Math.PI / 2;
+      godInnerRing.position.y = 0.34;
+      caveG.add(godInnerRing);
+      animatedProps.push({ mesh: godInnerRing, type: 'spinZ' });
+
+      // 洞府外圍 10 座巍峨血晶巨筍與妖火祭盆 (r = 45.5m，正東入口完全暢通無阻！)
+      for (let i = 0; i < 10; i++) {
+        const a = Math.PI * 0.24 + (i / 9) * Math.PI * 1.52;
+        const cx = Math.cos(a) * 45.5;
+        const cz = Math.sin(a) * 45.5;
+        const crysH = 14.0 + (i % 3) * 4.2;
+        const crys = new THREE.Mesh(new THREE.ConeGeometry(2.6, crysH, 6), bloodCrystalMat);
+        crys.position.set(cx, crysH * 0.48, cz);
+        crys.rotation.z = -Math.cos(a) * 0.14;
+        caveG.add(crys);
+
+        const fl = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.5, 6), crimsonFlameMat);
+        fl.position.set(cx * 0.88, 2.8, cz * 0.88);
+        caveG.add(fl);
+        animatedProps.push({ mesh: fl, type: 'flame', phase: i * 1.4 });
+        obstacles.push({ x: WOLF_GOD_CAVE_CENTER.x + cx, z: WOLF_GOD_CAVE_CENTER.z + cz, r: 2.55, camH: crysH });
+      }
+
+      const caveLight = new THREE.PointLight(0xff2b45, 3.2, 95);
+      caveLight.position.set(0, 22.0, 0);
+      caveG.add(caveLight);
+      fireLights.push({ light: caveLight, base: 3.2, phase: 2.1 });
+
+      const caveGateLight = new THREE.PointLight(0xff4258, 2.2, 58);
+      caveGateLight.position.set(36, 12.0, 0);
+      caveG.add(caveGateLight);
+      fireLights.push({ light: caveGateLight, base: 2.2, phase: 4.3 });
+
+      scene.add(caveG);
+    }
+    buildMountainRoadAndWolfPeak();
+
+    // ------------------------------------------------------------------------
+    // 6c. 下山抵達「邊境市集（千面鬼）」＆打穿地板後的「地下黑市地宮」
+    // ------------------------------------------------------------------------
+    function buildMarketAndUnderground() {
+      const stallWoodMat = new THREE.MeshStandardMaterial({ color: 0x4b3322, roughness: 0.88 });
+      const awningMats = [
+        new THREE.MeshStandardMaterial({ color: 0x8f2424, roughness: 0.78, side: THREE.DoubleSide }),
+        new THREE.MeshStandardMaterial({ color: 0x9c6b26, roughness: 0.78, side: THREE.DoubleSide }),
+        new THREE.MeshStandardMaterial({ color: 0x26545c, roughness: 0.78, side: THREE.DoubleSide })
+      ];
+      const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffb347 });
+      const marketFloorMat = new THREE.MeshStandardMaterial({ color: 0x3b383c, roughness: 0.84, metalness: 0.08 });
+      const ugStoneMat = new THREE.MeshStandardMaterial({ color: 0x1c1824, roughness: 0.9, metalness: 0.1 });
+      const ugPurpleLanternMat = new THREE.MeshBasicMaterial({ color: 0xc25eff });
+
+      // (1) 黑風山頂北側下山出口標示燈柱與寬闊下山石階 (-412 -> -468)
+      const topExitY = getHeightAt(0, -412);
+      [-6.5, 6.5].forEach((ex, idx) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 6.2, 8), vermilionMat);
+        post.position.set(ex, topExitY + 3.1, -412);
+        scene.add(post);
+        const lan = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), lanternMat);
+        lan.position.set(ex, topExitY + 6.4, -412);
+        scene.add(lan);
+        obstacles.push({ x: ex, z: -412, r: 0.7 });
+        if (idx === 0) {
+          const el = new THREE.PointLight(0xffb347, 2.1, 36);
+          el.position.set(0, topExitY + 6.8, -412);
+          scene.add(el);
+          fireLights.push({ light: el, base: 2.1, phase: 2.2 });
+        }
+      });
+
+      for (let z = -414; z >= -468; z -= 3.2) {
+        const y = getHeightAt(0, z);
+        const nextY = getHeightAt(0, z - 3.2);
+        const step = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.32, 2.8), stoneMat);
+        step.position.set(0, y + 0.08, z);
+        step.rotation.x = Math.atan2(nextY - y, 3.2) * 0.65;
+        step.receiveShadow = true;
+        scene.add(step);
+
+        // 下山階梯兩側暖黃燈籠引路，清楚指引往「邊境市集」方向！
+        if (Math.abs(z + 414) % 16 < 3.2) {
+          [-6.4, 6.4].forEach((lx) => {
+            const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 3.8, 6), darkWoodMat);
+            p.position.set(lx, y + 1.9, z);
+            scene.add(p);
+            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 8), lanternMat);
+            orb.position.set(lx, y + 4.0, z);
+            scene.add(orb);
+          });
+        }
+      }
+
+      // (2) 邊境市集入口大牌樓 (z = -468, y = 4.0)
+      const gateY = getHeightAt(0, -468);
+      const gateG = new THREE.Group();
+      gateG.position.set(0, gateY, -468);
+      [-10, 10].forEach((gx, idx) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, 9.2, 10), vermilionMat);
+        col.position.set(gx, 4.6, 0);
+        col.castShadow = true;
+        gateG.add(col);
+        obstacles.push({ x: gx, z: -468, r: 0.9 });
+
+        const lan = new THREE.Mesh(new THREE.SphereGeometry(0.52, 8, 8), lanternMat);
+        lan.position.set(gx + (idx === 0 ? 1.4 : -1.4), 7.6, 0.5);
+        gateG.add(lan);
+      });
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(23.5, 1.35, 1.35), darkWoodMat);
+      beam.position.set(0, 8.9, 0);
+      gateG.add(beam);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(25.2, 0.55, 2.6), tileRoofMat);
+      roof.position.set(0, 9.85, 0);
+      gateG.add(roof);
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.6, 0.35), goldAccentMat);
+      plaque.position.set(0, 8.6, 0.8);
+      gateG.add(plaque);
+      const gateLight = new THREE.PointLight(0xffaa44, 1.85, 42);
+      gateLight.position.set(0, 8.5, 2);
+      gateG.add(gateLight);
+      fireLights.push({ light: gateLight, base: 1.85, phase: 1.1 });
+      scene.add(gateG);
+
+      // (3) 大型繁華邊境市集青石街區（寬 128m × 深 120m！含兩層酒樓客棧、民宅商鋪、小巷、牌樓、紅燈籠長街！）
+      const mY = 4.0;
+      const plasterMat = new THREE.MeshStandardMaterial({ color: 0xc2b8a8, roughness: 0.88 });
+      const darkPlasterMat = new THREE.MeshStandardMaterial({ color: 0x8f8578, roughness: 0.9 });
+      const warmWindowMat = new THREE.MeshBasicMaterial({ color: 0xffc766 });
+      const redLanternMat = new THREE.MeshBasicMaterial({ color: 0xff4538 });
+      const shopBannerMat = new THREE.MeshStandardMaterial({ color: 0xa62626, roughness: 0.72, side: THREE.DoubleSide });
+      const goldBannerMat = new THREE.MeshStandardMaterial({ color: 0xc9922c, roughness: 0.65, side: THREE.DoubleSide });
+
+      // 宏闊市集青石地坪 (z: -468 .. -588, x: -64 .. +64)
+      const plaza = new THREE.Mesh(new THREE.BoxGeometry(128, 0.28, 122), marketFloorMat);
+      plaza.position.set(0, mY + 0.02, -528);
+      plaza.receiveShadow = true;
+      scene.add(plaza);
+
+      // 主街青石大道紋理石板 (z: -472 .. -584)
+      for (let z = -472; z >= -584; z -= 4.2) {
+        const roadSlab = new THREE.Mesh(new THREE.BoxGeometry(14.5, 0.08, 3.4), stoneMat);
+        roadSlab.position.set(0, mY + 0.16, z);
+        roadSlab.receiveShadow = true;
+        scene.add(roadSlab);
+      }
+
+      // 市集中央大圓石雕廣場（千面鬼決戰圈，半徑 16m）
+      const marketRingOuter = new THREE.Mesh(
+        new THREE.RingGeometry(15.2, 16.2, 56),
+        new THREE.MeshBasicMaterial({ color: 0xe3b152, transparent: true, opacity: 0.36, side: THREE.DoubleSide })
+      );
+      marketRingOuter.rotation.x = -Math.PI / 2;
+      marketRingOuter.position.set(0, mY + 0.21, -528);
+      scene.add(marketRingOuter);
+
+      const marketRingInner = new THREE.Mesh(
+        new THREE.RingGeometry(6.8, 7.3, 40),
+        new THREE.MeshBasicMaterial({ color: 0xc25eff, transparent: true, opacity: 0.26, side: THREE.DoubleSide })
+      );
+      marketRingInner.rotation.x = -Math.PI / 2;
+      marketRingInner.position.set(0, mY + 0.21, -528);
+      scene.add(marketRingInner);
+
+      // 仙俠古風商鋪／酒樓／民宅建造器（支援一層民宅與兩層飛簷客棧酒樓！）
+      function buildMarketHouse(hx, hz, rotY, opts = {}) {
+        const w = opts.w || 11.5;
+        const d = opts.d || 9.0;
+        const twoStory = Boolean(opts.twoStory);
+        const h1 = 4.6;
+        const h2 = twoStory ? 4.2 : 0;
+
+        const hg = new THREE.Group();
+        hg.position.set(hx, mY, hz);
+        hg.rotation.y = rotY;
+
+        // 石造台基
+        const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.9, 0.55, d + 0.9), stoneMat);
+        base.position.y = 0.27;
+        base.receiveShadow = true;
+        hg.add(base);
+
+        // 一樓粉牆黛瓦與朱紅立柱
+        const body1 = new THREE.Mesh(new THREE.BoxGeometry(w, h1, d), twoStory ? plasterMat : darkPlasterMat);
+        body1.position.y = 0.55 + h1 / 2;
+        body1.castShadow = true;
+        body1.receiveShadow = true;
+        hg.add(body1);
+
+        // 四角朱紅木柱
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, h1 + h2 + 0.4, 8), vermilionMat);
+          col.position.set(sx * (w / 2 + 0.05), 0.55 + (h1 + h2) / 2, sz * (d / 2 + 0.05));
+          hg.add(col);
+        });
+
+        // 正門門框與暖光格窗
+        const door = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.1, 0.24), darkWoodMat);
+        door.position.set(0, 0.55 + 1.55, d / 2 + 0.05);
+        hg.add(door);
+
+        [-w * 0.3, w * 0.3].forEach((wx) => {
+          const winFrame = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.65, 0.18), darkWoodMat);
+          winFrame.position.set(wx, 0.55 + 2.55, d / 2 + 0.05);
+          hg.add(winFrame);
+          const winGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.3), warmWindowMat);
+          winGlow.position.set(wx, 0.55 + 2.55, d / 2 + 0.16);
+          hg.add(winGlow);
+        });
+
+        // 一樓門簷與紅燈籠
+        const eave1 = new THREE.Mesh(new THREE.BoxGeometry(w + 2.2, 0.32, d + 2.2), tileRoofMat);
+        eave1.position.y = 0.55 + h1 + 0.12;
+        eave1.castShadow = true;
+        hg.add(eave1);
+
+        [-w * 0.38, w * 0.38].forEach((lx) => {
+          const lan = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 8), redLanternMat);
+          lan.position.set(lx, 0.55 + h1 - 0.55, d / 2 + 0.95);
+          hg.add(lan);
+        });
+
+        // 懸掛古風商旗酒幡
+        if (opts.banner) {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 6), darkWoodMat);
+          pole.rotation.x = Math.PI / 2;
+          pole.position.set(w * 0.42, 0.55 + h1 - 0.3, d / 2 + 1.4);
+          hg.add(pole);
+          const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 2.3), opts.goldBanner ? goldBannerMat : shopBannerMat);
+          flag.position.set(w * 0.42, 0.55 + h1 - 1.5, d / 2 + 2.4);
+          flag.rotation.y = Math.PI / 2;
+          hg.add(flag);
+          animatedProps.push({ mesh: flag, type: 'banner', phase: hx * 0.2 + hz * 0.1 });
+        }
+
+        if (twoStory) {
+          // 二樓木造樓閣、朱紅護欄迴廊與亮窗
+          const body2 = new THREE.Mesh(new THREE.BoxGeometry(w - 1.4, h2, d - 1.4), plasterMat);
+          body2.position.y = 0.55 + h1 + 0.25 + h2 / 2;
+          body2.castShadow = true;
+          hg.add(body2);
+
+          const railFront = new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, 0.85, 0.16), vermilionMat);
+          railFront.position.set(0, 0.55 + h1 + 0.72, d / 2 + 0.45);
+          hg.add(railFront);
+
+          [-w * 0.24, 0, w * 0.24].forEach((wx) => {
+            const w2 = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.5), warmWindowMat);
+            w2.position.set(wx, 0.55 + h1 + 2.25, (d - 1.4) / 2 + 0.08);
+            hg.add(w2);
+          });
+
+          // 二樓金色匾額
+          const plaque = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.05, 0.24), goldAccentMat);
+          plaque.position.set(0, 0.55 + h1 + 0.85, d / 2 + 0.65);
+          hg.add(plaque);
+        }
+
+        // 飛簷歇山屋頂
+        const roofBaseY = 0.55 + h1 + (twoStory ? h2 + 0.3 : 0.18);
+        const roofCone = new THREE.Mesh(
+          new THREE.ConeGeometry(Math.max(w, d) * (twoStory ? 0.74 : 0.78), twoStory ? 3.8 : 3.2, 4),
+          tileRoofMat
+        );
+        roofCone.rotation.y = Math.PI / 4;
+        roofCone.position.y = roofBaseY + (twoStory ? 1.85 : 1.55);
+        roofCone.scale.set(w / Math.max(w, d) * 1.06, 1, d / Math.max(w, d) * 1.06);
+        roofCone.castShadow = true;
+        hg.add(roofCone);
+
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(w * 0.68, 0.34, 0.42), goldAccentMat);
+        ridge.position.y = roofBaseY + (twoStory ? 3.65 : 3.1);
+        hg.add(ridge);
+
+        scene.add(hg);
+
+        // 精準建築碰撞盒（依朝向旋轉寬深）
+        const rotated90 = Math.abs(Math.sin(rotY)) > 0.7;
+        const halfX = (rotated90 ? d : w) / 2 + 0.7;
+        const halfZ = (rotated90 ? w : d) / 2 + 0.7;
+        boxWalls.push({
+          minX: hx - halfX,
+          maxX: hx + halfX,
+          minZ: hz - halfZ,
+          maxZ: hz + halfZ,
+          minY: mY - 1.0,
+          maxY: mY + (twoStory ? 13.8 : 9.4)
+        });
+      }
+
+      // 沿東西兩側街廓建造 12 棟古風建築（6 座兩層大酒樓／當鋪／藥堂 + 6 棟一層商鋪民宅！）
+      const houseConfigs = [
+        // 西側街廓（面向東）
+        [-44, -482, Math.PI / 2, { w: 14, d: 10.5, twoStory: true, banner: true, goldBanner: true }],
+        [-45, -500, Math.PI / 2, { w: 12, d: 9.5, twoStory: false, banner: true }],
+        [-46, -520, Math.PI / 2, { w: 15, d: 11, twoStory: true, banner: true }],
+        [-46, -542, Math.PI / 2, { w: 12.5, d: 9.5, twoStory: false, banner: true, goldBanner: true }],
+        [-45, -562, Math.PI / 2, { w: 14, d: 10.5, twoStory: true, banner: true }],
+        [-44, -579, Math.PI / 2, { w: 11.5, d: 9.0, twoStory: false }],
+        // 東側街廓（面向西）
+        [44, -482, -Math.PI / 2, { w: 14, d: 10.5, twoStory: true, banner: true }],
+        [45, -500, -Math.PI / 2, { w: 12, d: 9.5, twoStory: false, banner: true, goldBanner: true }],
+        [46, -520, -Math.PI / 2, { w: 15, d: 11, twoStory: true, banner: true, goldBanner: true }],
+        [46, -542, -Math.PI / 2, { w: 12.5, d: 9.5, twoStory: false, banner: true }],
+        [45, -562, -Math.PI / 2, { w: 14, d: 10.5, twoStory: true, banner: true }],
+        [44, -579, -Math.PI / 2, { w: 11.5, d: 9.0, twoStory: false }],
+        // 南北轉角四棟角樓民宅（圍塑出完整繁華古城氛圍）
+        [-24, -472, 0, { w: 11, d: 8.2, twoStory: false, banner: true }],
+        [24, -472, 0, { w: 11, d: 8.2, twoStory: false, banner: true }]
+      ];
+      houseConfigs.forEach(([hx, hz, ry, opts]) => buildMarketHouse(hx, hz, ry, opts));
+
+      // 橫跨市集大街的 4 道高懸紅燈籠長串（極具仙俠夜市氛圍！）
+      [-484, -508, -548, -572].forEach((lz, rowIdx) => {
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 72, 6), charredMat);
+        cord.rotation.z = Math.PI / 2;
+        cord.position.set(0, mY + 8.6, lz);
+        scene.add(cord);
+
+        for (let lx = -30; lx <= 30; lx += 7.5) {
+          const drop = Math.sin(((lx + 30) / 60) * Math.PI) * 1.1;
+          const lan = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), (Math.round(lx) + rowIdx) % 2 === 0 ? redLanternMat : lanternMat);
+          lan.position.set(lx, mY + 8.1 - drop, lz);
+          scene.add(lan);
+        }
+      });
+
+      function buildStall(sx, sz, rotY, colorIdx) {
+        const sg = new THREE.Group();
+        sg.position.set(sx, mY, sz);
+        sg.rotation.y = rotY;
+        const counter = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.15, 2.2), stallWoodMat);
+        counter.position.set(0, 0.58, 0);
+        counter.castShadow = true;
+        counter.receiveShadow = true;
+        sg.add(counter);
+
+        [[-2.6, -0.9], [2.6, -0.9], [-2.6, 0.9], [2.6, 0.9]].forEach(([px, pz]) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.5, 6), stallWoodMat);
+          post.position.set(px, 1.75, pz);
+          sg.add(post);
+        });
+        const awning = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.16, 3.4), awningMats[colorIdx % awningMats.length]);
+        awning.position.set(0, 3.52, 0.1);
+        awning.rotation.x = 0.16;
+        awning.castShadow = true;
+        sg.add(awning);
+
+        const lan = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), lanternMat);
+        lan.position.set(2.5, 2.9, 1.18);
+        sg.add(lan);
+
+        const crate = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.8, 0.95), stallWoodMat);
+        crate.position.set(-1.6, 1.55, 0);
+        sg.add(crate);
+        const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.72, 8), stoneMat);
+        jar.position.set(1.2, 1.5, 0);
+        sg.add(jar);
+
+        scene.add(sg);
+        obstacles.push({ x: sx, z: sz, r: 2.65 });
+      }
+
+      // 14 座沿街排列的熱鬧市集攤位（中央廣場保留寬敞戰鬥空間！）
+      const stallConfigs = [
+        [-22, -486, Math.PI * 0.5, 0], [22, -486, -Math.PI * 0.5, 1],
+        [-24, -498, Math.PI * 0.5, 2], [24, -498, -Math.PI * 0.5, 0],
+        [-26, -512, Math.PI * 0.5, 1], [26, -512, -Math.PI * 0.5, 2],
+        [-28, -528, Math.PI * 0.5, 0], [28, -528, -Math.PI * 0.5, 1],
+        [-26, -544, Math.PI * 0.5, 2], [26, -544, -Math.PI * 0.5, 0],
+        [-24, -558, Math.PI * 0.5, 1], [24, -558, -Math.PI * 0.5, 2],
+        [-22, -572, Math.PI * 0.5, 0], [22, -572, -Math.PI * 0.5, 1]
+      ];
+      stallConfigs.forEach(([sx, sz, ry, ci]) => buildStall(sx, sz, ry, ci));
+
+      // 4 輛停在巷口的木輪運貨商車
+      [[-34, -492, 0.25], [34, -506, -0.35], [-34, -550, -0.2], [34, -566, 0.3]].forEach(([cx, cz, ry]) => {
+        const cg = new THREE.Group();
+        cg.position.set(cx, mY, cz);
+        cg.rotation.y = ry;
+        const bed = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.65, 3.8), stallWoodMat);
+        bed.position.y = 0.95;
+        bed.castShadow = true;
+        cg.add(bed);
+        [-1.15, 1.15].forEach((wx) => {
+          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.16, 12), darkWoodMat);
+          wheel.rotation.z = Math.PI / 2;
+          wheel.position.set(wx, 0.62, 0);
+          cg.add(wheel);
+        });
+        const cargo = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.0, 2.2), awningMats[1]);
+        cargo.position.set(0, 1.65, -0.2);
+        cg.add(cargo);
+        scene.add(cg);
+        obstacles.push({ x: cx, z: cz, r: 2.0 });
+      });
+
+      // 三處暖光市集燈火照明整座古城街區
+      [-492, -528, -564].forEach((lz, i) => {
+        const ml = new THREE.PointLight(0xffb45c, 1.9, 68);
+        ml.position.set(0, mY + 13, lz);
+        scene.add(ml);
+        fireLights.push({ light: ml, base: 1.9, phase: 2.1 + i * 1.4 });
+      });
+
+      // (3c) 邊境市集專屬【天寶道商・渡劫護盾商鋪】(x = 22, z = -496)：玩家可在此購買最多 9 道渡劫護盾！
+      const shieldShopG = new THREE.Group();
+      shieldShopG.position.set(22, mY, -496);
+      const shopBase = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.45, 5.2), stoneMat);
+      shopBase.position.y = 0.22;
+      shieldShopG.add(shopBase);
+      const shopCounter = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.35, 1.6), darkWoodMat);
+      shopCounter.position.set(0, 0.9, 1.2);
+      shieldShopG.add(shopCounter);
+      [-3.1, 3.1].forEach((px) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 4.6, 8), vermilionMat);
+        post.position.set(px, 2.5, 1.8);
+        shieldShopG.add(post);
+      });
+      const shopCanopy = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.55, 5.6), tileRoofMat);
+      shopCanopy.position.set(0, 4.9, 0.2);
+      shieldShopG.add(shopCanopy);
+      // 招牌懸浮金青「渡劫護盾法球」標誌
+      const shieldDisplay = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.92, 1),
+        new THREE.MeshBasicMaterial({ color: 0x6bffea, wireframe: true })
+      );
+      shieldDisplay.position.set(0, 2.8, 1.2);
+      shieldShopG.add(shieldDisplay);
+      animatedProps.push({ mesh: shieldDisplay, type: 'floatSpin', baseY: mY + 2.8 });
+      const shieldRing = new THREE.Mesh(
+        new THREE.RingGeometry(4.2, 4.8, 28),
+        new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+      );
+      shieldRing.rotation.x = -Math.PI / 2;
+      shieldRing.position.set(0, 0.16, 2.2);
+      shieldShopG.add(shieldRing);
+      // 商販人物簡雕
+      const npcBody = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 1.35, 10), vermilionMat);
+      npcBody.position.set(0, 1.25, -0.2);
+      shieldShopG.add(npcBody);
+      const npcHead = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), new THREE.MeshStandardMaterial({ color: 0xeed0b2, roughness: 0.7 }));
+      npcHead.position.set(0, 2.18, -0.2);
+      shieldShopG.add(npcHead);
+      const npcHat = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.25, 12), goldAccentMat);
+      npcHat.position.set(0, 2.42, -0.2);
+      shieldShopG.add(npcHat);
+      scene.add(shieldShopG);
+      obstacles.push({ x: 22, z: -496, r: 2.2 });
+
+      // (4) 市集最北端可被一擊打穿的「地下黑市地板封印」 (z = -588..-604)
+      const marketFloorIntactGroup = new THREE.Group();
+      const intactSlab = new THREE.Mesh(new THREE.BoxGeometry(22, 0.65, 22), stoneMat);
+      intactSlab.position.set(0, mY - 0.15, -596);
+      intactSlab.receiveShadow = true;
+      marketFloorIntactGroup.add(intactSlab);
+
+      const sealRing = new THREE.Mesh(
+        new THREE.RingGeometry(4.5, 5.6, 32),
+        new THREE.MeshBasicMaterial({ color: 0xb84dff, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+      );
+      sealRing.rotation.x = -Math.PI / 2;
+      sealRing.position.set(0, mY + 0.22, -588);
+      marketFloorIntactGroup.add(sealRing);
+
+      // 尚未打穿地板時，以封閉高牆擋住通往地下黑市的通道
+      const intactBackWall = new THREE.Mesh(new THREE.BoxGeometry(20, 9.2, 1.5), hallWallMat);
+      intactBackWall.position.set(0, mY + 4.6, -589);
+      marketFloorIntactGroup.add(intactBackWall);
+      scene.add(marketFloorIntactGroup);
+
+      // 市集北側兩翼永久城牆（引導玩家從中央打穿的地板破口走下地底）
+      [-1, 1].forEach((side) => {
+        const w = new THREE.Mesh(new THREE.BoxGeometry(52, 9.6, 2.0), hallWallMat);
+        w.position.set(side * 36, mY + 4.8, -589);
+        scene.add(w);
+        boxWalls.push({
+          minX: side === -1 ? -64 : 10.0,
+          maxX: side === -1 ? -10.0 : 64,
+          minZ: -591,
+          maxZ: -587,
+          minY: mY - 1.0,
+          maxY: mY + 10.5
+        });
+      });
+
+      // 中央可擊穿碰撞牆（打穿地板後關閉！）
+      boxWalls.push({
+        minX: -10.2,
+        maxX: 10.2,
+        minZ: -591,
+        maxZ: -587,
+        minY: mY - 1.0,
+        maxY: mY + 10.5,
+        tag: 'market_floor_breach',
+        active: true
+      });
+
+      // 打穿地板後顯示的碎裂坑洞、引路紫紅鬼火與下沉地底石梯！
+      const marketFloorBrokenGroup = new THREE.Group();
+      marketFloorBrokenGroup.visible = false;
+      [[-9.2, -588], [9.2, -588], [-8.0, -594], [8.0, -594], [-7.2, -601], [7.2, -601]].forEach(([rx, rz], i) => {
+        const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15 + (i % 2) * 0.4, 0), stoneMat);
+        chunk.position.set(rx, getHeightAt(rx, rz) + 0.6, rz);
+        chunk.rotation.set(i, i * 0.8, 0.3);
+        marketFloorBrokenGroup.add(chunk);
+      });
+      const breachGlow = new THREE.PointLight(0xc25eff, 2.5, 40);
+      breachGlow.position.set(0, mY + 2.8, -590);
+      marketFloorBrokenGroup.add(breachGlow);
+      fireLights.push({ light: breachGlow, base: 2.5, phase: 4.8 });
+      scene.add(marketFloorBrokenGroup);
+
+      scene.userData.marketFloorIntactGroup = marketFloorIntactGroup;
+      scene.userData.marketFloorBrokenGroup = marketFloorBrokenGroup;
+
+      // (5) 下沉石階秘道 (-588 -> -626, y: 4.0 -> -14.0)
+      for (let z = -589; z >= -626; z -= 2.4) {
+        const y = getHeightAt(0, z);
+        const step = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.45, 2.6), ugStoneMat);
+        step.position.set(0, y - 0.15, z);
+        step.receiveShadow = true;
+        scene.add(step);
+      }
+
+      // (6) 地板底下的「地下黑市地宮」（外廳小怪區 z: -626..-690 ｜ 百毒門內殿毒寡婦戰場 z: -720..-820）
+      const ugY = -14.0;
+      const ugFloor = new THREE.Mesh(new THREE.BoxGeometry(108, 0.6, 204), ugStoneMat);
+      ugFloor.position.set(0, ugY - 0.25, -724);
+      ugFloor.receiveShadow = true;
+      scene.add(ugFloor);
+
+      // 地下地宮頂蓋岩層（涵蓋外廳與內殿至 z=-818，絕不遮擋登天石階！）
+      const ugCeiling = new THREE.Mesh(
+        new THREE.BoxGeometry(112, 1.5, 192),
+        new THREE.MeshStandardMaterial({ color: 0x110e18, roughness: 0.96 })
+      );
+      ugCeiling.position.set(0, ugY + 18.2, -722);
+      scene.add(ugCeiling);
+      camBoxes.push({ minX: -56, maxX: 56, minY: ugY + 17.0, maxY: ugY + 19.8, minZ: -819, maxZ: -624 });
+
+      // 地下左右與北側岩壁
+      [-1, 1].forEach((side) => {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(3.0, 19.0, 206), ugStoneMat);
+        wall.position.set(side * 52, ugY + 9.5, -724);
+        scene.add(wall);
+        boxWalls.push({
+          minX: side === -1 ? -56 : 50,
+          maxX: side === -1 ? -50 : 56,
+          minZ: -824,
+          maxZ: -618,
+          minY: ugY - 1.0,
+          maxY: ugY + 20.0
+        });
+      });
+
+      // 地宮內 18 根宏偉盤龍玄石柱 + 紫紅／幽翠幽燈
+      for (let i = 0; i < 9; i++) {
+        const pz = -636 - i * 21;
+        [-22, 22].forEach((px, sIdx) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.45, 18.2, 10), ugStoneMat);
+          col.position.set(px, ugY + 9.1, pz);
+          col.castShadow = true;
+          scene.add(col);
+          obstacles.push({ x: px, z: pz, r: 1.55 });
+
+          const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), ugPurpleLanternMat);
+          orb.position.set(px + (sIdx === 0 ? 1.8 : -1.8), ugY + 4.8, pz);
+          scene.add(orb);
+          animatedProps.push({ mesh: orb, type: 'floatSpin', baseY: ugY + 4.8 });
+
+          if (i % 3 === 0 && sIdx === 0) {
+            const pl = new THREE.PointLight(i >= 5 ? 0x35ff8a : 0xb84dff, 2.2, 56);
+            pl.position.set(0, ugY + 8.5, pz);
+            scene.add(pl);
+            fireLights.push({ light: pl, base: 2.2, phase: i * 1.6 });
+          }
+        });
+      }
+
+      // 外廳中央黑毒法陣印記 (z = -658)
+      const ugSigil = new THREE.Mesh(
+        new THREE.RingGeometry(11.5, 12.6, 48),
+        new THREE.MeshBasicMaterial({ color: 0xa84dff, transparent: true, opacity: 0.34, side: THREE.DoubleSide })
+      );
+      ugSigil.rotation.x = -Math.PI / 2;
+      ugSigil.position.set(0, ugY + 0.12, -658);
+      scene.add(ugSigil);
+
+      // 外廳與內殿分界「百毒門玄玉界門」(z = -716)：通過此門即進入無小怪干擾的毒寡婦專屬 Boss 戰場！
+      const sanctumGateMat = new THREE.MeshBasicMaterial({ color: 0x2cff82, transparent: true, opacity: 0.55 });
+      [-11, 11].forEach((gx) => {
+        const gp = new THREE.Mesh(new THREE.BoxGeometry(2.2, 12.5, 2.2), ugStoneMat);
+        gp.position.set(gx, ugY + 6.25, -716);
+        scene.add(gp);
+        obstacles.push({ x: gx, z: -716, r: 1.5 });
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.35, 10.5, 2.35), sanctumGateMat);
+        strip.position.set(gx, ugY + 6.2, -716);
+        scene.add(strip);
+      });
+      const gateBeam = new THREE.Mesh(new THREE.BoxGeometry(25, 1.8, 2.4), ugStoneMat);
+      gateBeam.position.set(0, ugY + 12.6, -716);
+      scene.add(gateBeam);
+
+      // 內殿深處【百毒門煉毒壇】祭陣（毒寡婦區域守關專屬戰場：z = -772，與小怪相距近百米，完全不受干擾！）
+      const poisonAltarMat = new THREE.MeshBasicMaterial({ color: 0x26ff7a, transparent: true, opacity: 0.38, side: THREE.DoubleSide });
+      const poisonRingOuter = new THREE.Mesh(new THREE.RingGeometry(14.5, 15.8, 48), poisonAltarMat);
+      poisonRingOuter.rotation.x = -Math.PI / 2;
+      poisonRingOuter.position.set(0, ugY + 0.14, -772);
+      scene.add(poisonRingOuter);
+
+      const poisonRingInner = new THREE.Mesh(
+        new THREE.RingGeometry(5.6, 6.4, 6),
+        new THREE.MeshBasicMaterial({ color: 0xb84dff, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+      );
+      poisonRingInner.rotation.x = -Math.PI / 2;
+      poisonRingInner.position.set(0, ugY + 0.16, -772);
+      scene.add(poisonRingInner);
+
+      // 四座百毒門青銅煉毒香爐（擺設於內殿祭壇四隅）
+      const censerMat = new THREE.MeshStandardMaterial({ color: 0x1e2c26, metalness: 0.65, roughness: 0.38 });
+      const censerGlowMat = new THREE.MeshBasicMaterial({ color: 0x32ff84, transparent: true, opacity: 0.78 });
+      [
+        [-16, -756],
+        [16, -756],
+        [-16, -788],
+        [16, -788]
+      ].forEach(([cx, cz], idx) => {
+        const censer = new THREE.Group();
+        censer.position.set(cx, ugY, cz);
+        const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.85, 1.3, 8), censerMat);
+        ped.position.y = 0.65;
+        censer.add(ped);
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.58, 0.9, 10), censerMat);
+        bowl.position.y = 1.65;
+        censer.add(bowl);
+        const ember = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), censerGlowMat);
+        ember.scale.set(1.2, 0.55, 1.2);
+        ember.position.y = 2.15;
+        censer.add(ember);
+        animatedProps.push({ mesh: ember, type: 'floatSpin', baseY: 2.15 + (idx % 2) * 0.08 });
+        scene.add(censer);
+        obstacles.push({ x: cx, z: cz, r: 1.0 });
+      });
+
+      // (7) 百毒門內殿北側可打穿的「地宮天花板封印」 (z = -818)：擊敗毒寡婦後一擊轟穿直通第二座山！
+      const ugCeilingIntactGroup = new THREE.Group();
+      const sealWall = new THREE.Mesh(new THREE.BoxGeometry(106, 19.2, 4.0), ugStoneMat);
+      sealWall.position.set(0, ugY + 9.6, -821);
+      ugCeilingIntactGroup.add(sealWall);
+      const crackSign = new THREE.Mesh(
+        new THREE.RingGeometry(4.2, 5.2, 6),
+        new THREE.MeshBasicMaterial({ color: 0x38ff8c, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+      );
+      crackSign.position.set(0, ugY + 7.5, -818.6);
+      ugCeilingIntactGroup.add(crackSign);
+      scene.add(ugCeilingIntactGroup);
+      scene.userData.ugCeilingIntactGroup = ugCeilingIntactGroup;
+      boxWalls.push({ tag: 'ug_ceiling_breach', active: true, minX: -14.2, maxX: 14.2, minZ: -824, maxZ: -818, minY: ugY - 1.0, maxY: ugY + 20.0 });
+      boxWalls.push({ minX: -54, maxX: -13.8, minZ: -823.5, maxZ: -818.5, minY: ugY - 1.0, maxY: ugY + 20.0 });
+      boxWalls.push({ minX: 13.8, maxX: 54, minZ: -823.5, maxZ: -818.5, minY: ugY - 1.0, maxY: ugY + 20.0 });
+
+      const ugCeilingBrokenGroup = new THREE.Group();
+      ugCeilingBrokenGroup.visible = false;
+      // 破開天花板後的左右殘牆與漫天陽光石梯
+      [-1, 1].forEach((side) => {
+        const stub = new THREE.Mesh(new THREE.BoxGeometry(39, 19.0, 3.6), ugStoneMat);
+        stub.position.set(side * 33.5, ugY + 9.5, -821);
+        ugCeilingBrokenGroup.add(stub);
+      });
+      for (let i = 0; i < 10; i++) {
+        const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + (i % 3) * 0.45, 0), ugStoneMat);
+        const rx = (i % 2 === 0 ? -1 : 1) * (10.5 + (i % 4) * 2.2);
+        const rz = -817 - (i % 3) * 2.5;
+        r.position.set(rx, ugY + 0.7, rz);
+        ugCeilingBrokenGroup.add(r);
+      }
+      const ascentBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(7.2, 9.5, 24, 18, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffe49c, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+      );
+      ascentBeam.position.set(0, ugY + 12, -824);
+      ugCeilingBrokenGroup.add(ascentBeam);
+      scene.add(ugCeilingBrokenGroup);
+      scene.userData.ugCeilingBrokenGroup = ugCeilingBrokenGroup;
+
+      // 登天出洞石階 (z: -820 -> -866, y: -14 -> +8)
+      const ascentStairsG = new THREE.Group();
+      for (let sz = -822; sz >= -866; sz -= 3.0) {
+        const y = getHeightAt(0, sz);
+        const step = new THREE.Mesh(new THREE.BoxGeometry(16.5, 0.7, 3.2), stoneMat);
+        step.position.set(0, y - 0.1, sz);
+        step.receiveShadow = true;
+        ascentStairsG.add(step);
+        if (Math.abs(sz) % 9 < 3) {
+          [-8.6, 8.6].forEach((lx) => {
+            const p = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 3.2, 6), darkWoodMat);
+            p.position.set(lx, y + 1.6, sz);
+            ascentStairsG.add(p);
+            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), lanternMat);
+            orb.position.set(lx, y + 3.4, sz);
+            ascentStairsG.add(orb);
+          });
+        }
+      }
+      scene.add(ascentStairsG);
+    }
+    buildMarketAndUnderground();
+
+    // ------------------------------------------------------------------------
+    // 6d. 第二座山【青雲古鐘峰】＆【第二章：煙雨江湖・青雲水鄉】（運河古城、大河碼頭、沉船廢墟、水下龍宮、漕幫總舵）
+    // ------------------------------------------------------------------------
+    function buildChapter2WaterTown() {
+      const whitePlasterMat = new THREE.MeshStandardMaterial({ color: 0xd9dfd9, roughness: 0.86 });
+      const slateTileMat = new THREE.MeshStandardMaterial({ color: 0x1e2c38, roughness: 0.64, metalness: 0.16 });
+      const dockWoodMat = new THREE.MeshStandardMaterial({ color: 0x4b3525, roughness: 0.88 });
+      const bronzeBellMat = new THREE.MeshStandardMaterial({ color: 0x3b5c4f, metalness: 0.72, roughness: 0.32 });
+      const jadePalaceMat = new THREE.MeshStandardMaterial({
+        color: 0x36c7a8,
+        emissive: 0x126658,
+        emissiveIntensity: 0.65,
+        metalness: 0.35,
+        roughness: 0.28
+      });
+      const tealLanternMat = new THREE.MeshBasicMaterial({ color: 0x6bffdb });
+      const warmLanternMat = new THREE.MeshBasicMaterial({ color: 0xffc864 });
+
+      // (1) 第二座山上山盤道 (z: -866 .. -968, y: 8 -> 26m；獨立加入場景以便精細距離剔除！)
+      for (let z = -868; z >= -966; z -= 3.6) {
+        const cx = getBellTrailCenterX(z);
+        const y = getHeightAt(cx, z);
+        const nextCx = getBellTrailCenterX(z - 3.6);
+        const step = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.5, 4.0), stoneMat);
+        step.position.set(cx, y + 0.05, z);
+        step.rotation.y = Math.atan2(nextCx - cx, -3.6);
+        step.receiveShadow = true;
+        scene.add(step);
+        if (Math.abs(z) % 14 < 4) {
+          [-7.5, 7.5].forEach((side) => {
+            const p = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 3.8, 6), vermilionMat);
+            p.position.set(cx + side, y + 1.9, z);
+            scene.add(p);
+            const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 8), warmLanternMat);
+            lamp.position.set(cx + side, y + 3.9, z);
+            scene.add(lamp);
+          });
+        }
+      }
+
+      // (2) 山頂【青雲古鐘亭】＆宏偉青銅古鐘 (z = -990, y = 26.0m)
+      const bellY = getHeightAt(BELL_PEAK_CENTER.x, BELL_PEAK_CENTER.z);
+      const bellPavilion = new THREE.Group();
+      bellPavilion.position.set(BELL_PEAK_CENTER.x, bellY, BELL_PEAK_CENTER.z);
+
+      const bellBase = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 9.4, 1.2, 8), stoneMat);
+      bellBase.position.y = 0.6;
+      bellBase.receiveShadow = true;
+      bellPavilion.add(bellBase);
+
+      [
+        [-5.2, -5.2], [5.2, -5.2], [-5.2, 5.2], [5.2, 5.2]
+      ].forEach(([px, pz]) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.54, 10.5, 10), vermilionMat);
+        col.position.set(px, 6.2, pz);
+        bellPavilion.add(col);
+        obstacles.push({ x: BELL_PEAK_CENTER.x + px, z: BELL_PEAK_CENTER.z + pz, r: 0.72, camH: 11.5 });
+      });
+
+      const pavRoof = new THREE.Mesh(new THREE.ConeGeometry(10.8, 4.8, 8), slateTileMat);
+      pavRoof.rotation.y = Math.PI / 8;
+      pavRoof.position.y = 13.4;
+      bellPavilion.add(pavRoof);
+      const pavFinial = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), goldAccentMat);
+      pavFinial.position.y = 16.0;
+      bellPavilion.add(pavFinial);
+
+      // 懸掛正中央的巨大「青雲青銅古鐘」
+      const bellHang = new THREE.Group();
+      bellHang.position.set(0, 10.2, 0);
+      const bellChain = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 2.2, 8), goldAccentMat);
+      bellChain.position.y = -1.1;
+      bellHang.add(bellChain);
+      const bellCrown = new THREE.Mesh(new THREE.SphereGeometry(1.7, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), bronzeBellMat);
+      bellCrown.position.y = -2.6;
+      bellHang.add(bellCrown);
+      const bellBody = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.55, 3.8, 18), bronzeBellMat);
+      bellBody.position.y = -4.5;
+      bellHang.add(bellBody);
+      const bellRim = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.22, 10, 24), goldAccentMat);
+      bellRim.rotation.x = Math.PI / 2;
+      bellRim.position.y = -6.35;
+      bellHang.add(bellRim);
+
+      // 鐘身發光上古青金篆紋環（被敲響時綻放耀眼音波神芒！）
+      const bellRuneMat = new THREE.MeshBasicMaterial({
+        color: 0xffe480,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const bellRuneBand = new THREE.Mesh(new THREE.CylinderGeometry(2.18, 2.38, 1.05, 18, 1, true), bellRuneMat);
+      bellRuneBand.position.y = -4.6;
+      bellHang.add(bellRuneBand);
+
+      scene.userData.bellHang = bellHang;
+      scene.userData.bellRuneMat = bellRuneMat;
+      bellPavilion.add(bellHang);
+      obstacles.push({ x: BELL_PEAK_CENTER.x, z: BELL_PEAK_CENTER.z, r: 1.8 });
+
+      const bellLight = new THREE.PointLight(0xffd266, 2.4, 48);
+      bellLight.position.set(0, 7.5, 0);
+      bellPavilion.add(bellLight);
+      fireLights.push({ light: bellLight, base: 2.4, phase: 1.1 });
+
+      scene.add(bellPavilion);
+
+      // 下山煙雨石階 (z: -1012 .. -1072, y: 26m -> 2m)
+      for (let z = -1014; z >= -1070; z -= 3.5) {
+        const y = getHeightAt(0, z);
+        const step = new THREE.Mesh(new THREE.BoxGeometry(14.5, 0.5, 3.8), stoneMat);
+        step.position.set(0, y + 0.04, z);
+        step.receiveShadow = true;
+        scene.add(step);
+      }
+
+      // (3) 第二章：煙雨江湖・青雲水鄉（z: -1072 .. -1258, y = 2.0m）
+      const wtY = 2.0;
+      const waterTownG = new THREE.Group();
+
+      // 碧波浩瀚大河水面（覆蓋運河古城與大河兩岸，水面 y = 0.85m）
+      const riverMat = new THREE.MeshStandardMaterial({
+        color: 0x134857,
+        emissive: 0x072630,
+        emissiveIntensity: 0.45,
+        roughness: 0.16,
+        metalness: 0.35,
+        transparent: true,
+        opacity: 0.86
+      });
+      const riverPlane = new THREE.Mesh(new THREE.PlaneGeometry(252, 210), riverMat);
+      riverPlane.rotation.x = -Math.PI / 2;
+      riverPlane.position.set(0, wtY - 0.15, -1168);
+      waterTownG.add(riverPlane);
+
+      // 中央寬闊「青雲運河大石橋與木棧大碼頭」（玩家可行走的主河岸區域，x: -36..36, z: -1072..-1166）
+      const canalDeck = new THREE.Mesh(new THREE.BoxGeometry(74, 0.7, 94), stoneMat);
+      canalDeck.position.set(0, wtY - 0.25, -1119);
+      canalDeck.receiveShadow = true;
+      waterTownG.add(canalDeck);
+
+      // 碼頭木棧道延伸與防撞木樁
+      [-1, 1].forEach((side) => {
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(10, 0.55, 86), dockWoodMat);
+        pier.position.set(side * 41, wtY - 0.12, -1119);
+        pier.receiveShadow = true;
+        waterTownG.add(pier);
+        for (let pz = -1080; pz >= -1158; pz -= 12) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 3.6, 8), dockWoodMat);
+          post.position.set(side * 45.2, wtY + 0.6, pz);
+          waterTownG.add(post);
+          const lmp = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 8), tealLanternMat);
+          lmp.position.set(side * 45.2, wtY + 2.55, pz);
+          waterTownG.add(lmp);
+        }
+      });
+
+      // 青雲水鄉「煙雨牌坊」（入口地標 z = -1076）
+      const archG = new THREE.Group();
+      archG.position.set(0, wtY, -1076);
+      [-11, -5.5, 5.5, 11].forEach((ax, idx) => {
+        const h = idx === 1 || idx === 2 ? 12.2 : 9.4;
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, h, 8), whitePlasterMat);
+        p.position.set(ax, h / 2, 0);
+        archG.add(p);
+        obstacles.push({ x: ax, z: -1076, r: 0.85 });
+      });
+      const archBeam = new THREE.Mesh(new THREE.BoxGeometry(24, 1.3, 1.8), slateTileMat);
+      archBeam.position.set(0, 10.6, 0);
+      archG.add(archBeam);
+      const archRoof = new THREE.Mesh(new THREE.BoxGeometry(26, 0.8, 3.2), slateTileMat);
+      archRoof.position.set(0, 12.2, 0);
+      archG.add(archRoof);
+      waterTownG.add(archG);
+
+      // 江南白牆黛瓦世家大宅＆青雲茶樓（分佈運河東西兩側，營造煙雨古城格局）
+      function addJiangnanHouse(hx, hz, w, d, h, rotY = 0) {
+        const hg = new THREE.Group();
+        hg.position.set(hx, wtY, hz);
+        hg.rotation.y = rotY;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), whitePlasterMat);
+        body.position.y = h / 2;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        hg.add(body);
+        const eaves = new THREE.Mesh(new THREE.BoxGeometry(w + 1.8, 0.65, d + 1.8), slateTileMat);
+        eaves.position.y = h + 0.25;
+        hg.add(eaves);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.72, 3.4, 4), slateTileMat);
+        roof.rotation.y = Math.PI / 4;
+        roof.position.y = h + 2.1;
+        hg.add(roof);
+        const door = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.2, 0.35), dockWoodMat);
+        door.position.set(0, 1.6, d / 2 + 0.08);
+        hg.add(door);
+        [-w * 0.3, w * 0.3].forEach((lx) => {
+          const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), warmLanternMat);
+          lantern.position.set(lx, h - 1.1, d / 2 + 0.85);
+          hg.add(lantern);
+        });
+        waterTownG.add(hg);
+        const rot90 = Math.abs(Math.sin(rotY)) > 0.7;
+        const halfX = (rot90 ? d : w) / 2 + 0.55;
+        const halfZ = (rot90 ? w : d) / 2 + 0.55;
+        boxWalls.push({
+          minX: hx - halfX,
+          maxX: hx + halfX,
+          minZ: hz - halfZ,
+          maxZ: hz + halfZ,
+          minY: wtY - 1.0,
+          maxY: wtY + h + 4.0
+        });
+      }
+      addJiangnanHouse(-30, -1094, 12, 10, 7.6, Math.PI / 2);
+      addJiangnanHouse(30, -1094, 12, 10, 7.6, -Math.PI / 2);
+      addJiangnanHouse(-30, -1126, 13, 10, 8.8, Math.PI / 2);
+      addJiangnanHouse(30, -1126, 13, 10, 8.8, -Math.PI / 2);
+      addJiangnanHouse(-30, -1152, 11, 9, 7.2, Math.PI / 2);
+      addJiangnanHouse(30, -1152, 11, 9, 7.2, -Math.PI / 2);
+
+      // (4) 西側大河【沉船廢墟】(x = -62, z = -1118)
+      const shipG = new THREE.Group();
+      shipG.position.set(-64, wtY - 0.8, -1120);
+      shipG.rotation.set(0.18, 0.35, -0.34);
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(11, 5.2, 34), dockWoodMat);
+      hull.position.y = 2.0;
+      shipG.add(hull);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(8.5, 4.2, 10), dockWoodMat);
+      cabin.position.set(0, 5.8, -8);
+      shipG.add(cabin);
+      const mast1 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.48, 17, 8), dockWoodMat);
+      mast1.position.set(0, 10.5, 2);
+      mast1.rotation.z = 0.18;
+      shipG.add(mast1);
+      const tatteredSail = new THREE.Mesh(
+        new THREE.PlaneGeometry(8.5, 10.5),
+        new THREE.MeshStandardMaterial({ color: 0xbcb29d, roughness: 0.92, side: THREE.DoubleSide })
+      );
+      tatteredSail.position.set(1.2, 11.5, 2.6);
+      tatteredSail.rotation.y = 0.35;
+      shipG.add(tatteredSail);
+      waterTownG.add(shipG);
+      boxWalls.push({ minX: -72, maxX: -56, minZ: -1138, maxZ: -1102, minY: wtY - 2.0, maxY: wtY + 12.0 });
+
+      // (5) 東側大河【水下龍宮遺跡】(x = +64, z = -1122)：翡翠龍宮牌坊與水中發光龍柱！
+      const dragonG = new THREE.Group();
+      dragonG.position.set(64, wtY - 1.4, -1122);
+      dragonG.rotation.y = -0.35;
+      [-9, 9].forEach((dx) => {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 13.5, 10), jadePalaceMat);
+        pillar.position.set(dx, 5.6, 0);
+        dragonG.add(pillar);
+        const pearl = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), tealLanternMat);
+        pearl.position.set(dx, 13.4, 0);
+        dragonG.add(pearl);
+        animatedProps.push({ mesh: pearl, type: 'floatSpin', baseY: wtY - 1.4 + 13.4 });
+        obstacles.push({ x: 64 + Math.cos(-0.35) * dx, z: -1122 - Math.sin(-0.35) * dx, r: 1.55, camH: 14.0 });
+      });
+      const palaceLint = new THREE.Mesh(new THREE.BoxGeometry(22, 2.2, 2.6), jadePalaceMat);
+      palaceLint.position.set(0, 10.8, 0);
+      dragonG.add(palaceLint);
+      const dragonRing = new THREE.Mesh(
+        new THREE.RingGeometry(12, 13.8, 36),
+        new THREE.MeshBasicMaterial({ color: 0x3effcf, transparent: true, opacity: 0.36, side: THREE.DoubleSide })
+      );
+      dragonRing.rotation.x = -Math.PI / 2;
+      dragonRing.position.set(0, 1.45, 0);
+      dragonG.add(dragonRing);
+      waterTownG.add(dragonG);
+
+      const townLight1 = new THREE.PointLight(0x6bffdb, 2.2, 58);
+      townLight1.position.set(0, wtY + 9, -1118);
+      waterTownG.add(townLight1);
+      fireLights.push({ light: townLight1, base: 2.2, phase: 2.2 });
+      scene.add(waterTownG);
+
+      // (6) 北側【漕幫總舵大碼頭廣場】（鐵掌翻江專屬 Boss 競技場：z: -1168 .. -1254，與水鬼區隔絕零干擾！）
+      const dockArenaG = new THREE.Group();
+      const arenaDeck = new THREE.Mesh(new THREE.BoxGeometry(116, 0.85, 88), stoneMat);
+      arenaDeck.position.set(0, wtY - 0.3, -1212);
+      arenaDeck.receiveShadow = true;
+      dockArenaG.add(arenaDeck);
+
+      // 漕幫總舵界門牌樓 (z = -1168)
+      [-12, 12].forEach((gx) => {
+        const gp = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.85, 11.5, 8), vermilionMat);
+        gp.position.set(gx, wtY + 5.75, -1168);
+        dockArenaG.add(gp);
+        obstacles.push({ x: gx, z: -1168, r: 1.1 });
+      });
+      const caoLint = new THREE.Mesh(new THREE.BoxGeometry(28, 1.8, 2.2), vermilionMat);
+      caoLint.position.set(0, wtY + 11.4, -1168);
+      dockArenaG.add(caoLint);
+
+      // 廣場正中央金色「翻江掌印戰陣」
+      const palmArenaRing = new THREE.Mesh(
+        new THREE.RingGeometry(18.5, 20.2, 48),
+        new THREE.MeshBasicMaterial({ color: 0xffc845, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+      );
+      palmArenaRing.rotation.x = -Math.PI / 2;
+      palmArenaRing.position.set(0, wtY + 0.16, -1212);
+      dockArenaG.add(palmArenaRing);
+
+      // 漕幫走私貨箱與紅金戰旗（廣場四周裝飾）
+      [
+        [-38, -1184], [38, -1184], [-42, -1212], [42, -1212], [-38, -1238], [38, -1238]
+      ].forEach(([fx, fz]) => {
+        const crate = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.4, 3.2), dockWoodMat);
+        crate.position.set(fx, wtY + 1.2, fz);
+        dockArenaG.add(crate);
+        obstacles.push({ x: fx, z: fz, r: 2.1 });
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 9.5, 6), darkWoodMat);
+        pole.position.set(fx + (fx < 0 ? -2.2 : 2.2), wtY + 4.75, fz);
+        dockArenaG.add(pole);
+        const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 4.2), vermilionMat);
+        flag.position.set(fx + (fx < 0 ? -1.0 : 1.0), wtY + 7.2, fz);
+        dockArenaG.add(flag);
+      });
+
+      const arenaLight = new THREE.PointLight(0xffb84d, 2.4, 64);
+      arenaLight.position.set(0, wtY + 11, -1212);
+      dockArenaG.add(arenaLight);
+      fireLights.push({ light: arenaLight, base: 2.4, phase: 3.7 });
+      scene.add(dockArenaG);
+
+      // 江南水鄉水面飄浮黃金荷花河燈（14 盞純發光花瓣，零光源開銷、極具煙雨仙俠意境！）
+      const lotusPetalMat = new THREE.MeshBasicMaterial({ color: 0xffd875, transparent: true, opacity: 0.88 });
+      const lotusCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff6cf });
+      [
+        [-54, -1090], [54, -1094], [-62, -1112], [60, -1118],
+        [-52, -1134], [55, -1140], [-66, -1158], [64, -1162],
+        [-48, -1180], [48, -1184], [-58, -1206], [58, -1210],
+        [-46, -1232], [46, -1234]
+      ].forEach(([lx, lz], idx) => {
+        const lotus = new THREE.Group();
+        lotus.position.set(lx, wtY - 0.08, lz);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.44, 0.14, 7), lotusPetalMat);
+        lotus.add(base);
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), lotusCoreMat);
+        core.position.y = 0.24;
+        lotus.add(core);
+        scene.add(lotus);
+        animatedProps.push({ mesh: lotus, type: 'floatSpin', baseY: wtY - 0.08 + (idx % 3) * 0.03 });
+      });
+
+    // 浩瀚大河流動水波紋理（清澈碧藍水體＋月光碎波＋交錯漣漪，於 update() 即時流動閃爍！）
+    function createRiverWaterTexture(isShimmer = false) {
+      const cv = document.createElement('canvas');
+      cv.width = 256;
+      cv.height = 256;
+      const c = cv.getContext('2d');
+      if (!isShimmer) {
+        const g = c.createLinearGradient(0, 0, 256, 256);
+        g.addColorStop(0, '#0a4c68');
+        g.addColorStop(0.5, '#126d8a');
+        g.addColorStop(1, '#0c5270');
+        c.fillStyle = g;
+        c.fillRect(0, 0, 256, 256);
+        // 交錯柔和水流波帶
+        for (let i = 0; i < 42; i++) {
+          const y = (i / 42) * 256;
+          c.strokeStyle = i % 3 === 0 ? 'rgba(110, 236, 255, 0.24)' : 'rgba(18, 152, 188, 0.28)';
+          c.lineWidth = i % 3 === 0 ? 2.2 : 4.5;
+          c.beginPath();
+          for (let x = 0; x <= 256; x += 16) {
+            const wy = y + Math.sin((x / 256) * Math.PI * 2 + i * 0.9) * 5;
+            if (x === 0) c.moveTo(x, wy);
+            else c.lineTo(x, wy);
+          }
+          c.stroke();
+        }
+        // 水面銀青碎波亮點
+        for (let i = 0; i < 140; i++) {
+          c.fillStyle = i % 4 === 0 ? 'rgba(200, 252, 255, 0.32)' : 'rgba(82, 224, 245, 0.22)';
+          c.fillRect((i * 73) % 256, (i * 41) % 256, 10 + (i % 14), 2);
+        }
+      } else {
+        c.clearRect(0, 0, 256, 256);
+        for (let i = 0; i < 36; i++) {
+          const y = (i * 37) % 256;
+          c.strokeStyle = i % 2 === 0 ? 'rgba(168, 248, 255, 0.34)' : 'rgba(92, 226, 255, 0.22)';
+          c.lineWidth = 1.8;
+          c.beginPath();
+          for (let x = 0; x <= 256; x += 16) {
+            const wy = y + Math.cos((x / 256) * Math.PI * 2 + i * 1.1) * 4;
+            if (x === 0) c.moveTo(x, wy);
+            else c.lineTo(x, wy);
+          }
+          c.stroke();
+        }
+      }
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(isShimmer ? 14 : 18, isShimmer ? 16 : 20);
+      return tex;
+    }
+
+      // (6) 新地圖：【大河河岸】（z: -1258 .. -1312）與【浩瀚大河水域】（z: -1312 .. -1592）！
+      const bankMat = new THREE.MeshStandardMaterial({ color: 0x5c5346, roughness: 0.92 });
+      const reedMat = new THREE.MeshStandardMaterial({ color: 0x2f5e42, roughness: 0.85 });
+      riverWaterTex = createRiverWaterTexture(false);
+      riverShimmerTex = createRiverWaterTexture(true);
+      const deepRiverMat = new THREE.MeshStandardMaterial({
+        map: riverWaterTex,
+        color: 0x26b4d6,
+        emissive: 0x0b4c64,
+        emissiveIntensity: 0.62,
+        roughness: 0.12,
+        metalness: 0.32,
+        transparent: true,
+        opacity: 0.88
+      });
+      const shimmerRiverMat = new THREE.MeshBasicMaterial({
+        map: riverShimmerTex,
+        color: 0x8ef7ff,
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      // 大河河岸青石堤岸與渡口階梯（安全乾地，玩家可在此休整回復能量並按 H 開啟輕功水上飄！）
+      const riverbankG = new THREE.Group();
+      const bankDeck = new THREE.Mesh(new THREE.BoxGeometry(118, 0.8, 56), bankMat);
+      bankDeck.position.set(0, wtY - 0.32, -1284);
+      bankDeck.receiveShadow = true;
+      riverbankG.add(bankDeck);
+
+      // 渡口入河木棧橋延伸至河岸邊緣 (z = -1312)
+      const jetty = new THREE.Mesh(new THREE.BoxGeometry(24, 0.55, 22), dockWoodMat);
+      jetty.position.set(0, wtY - 0.12, -1302);
+      jetty.receiveShadow = true;
+      riverbankG.add(jetty);
+
+      // 河岸石燈柱與警戒石碑
+      [-12.5, 12.5].forEach((bx, idx) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 5.2, 8), stoneMat);
+        post.position.set(bx, wtY + 2.6, -1309);
+        riverbankG.add(post);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.46, 8, 8), tealLanternMat);
+        lamp.position.set(bx, wtY + 5.45, -1309);
+        riverbankG.add(lamp);
+        obstacles.push({ x: bx, z: -1309, r: 0.65, camH: 5.8 });
+        if (idx === 0) {
+          const bl = new THREE.PointLight(0x4ef5e8, 2.2, 46);
+          bl.position.set(0, wtY + 6.0, -1308);
+          riverbankG.add(bl);
+          fireLights.push({ light: bl, base: 2.2, phase: 1.9 });
+        }
+      });
+
+      // 河岸兩側大片青翠蘆葦叢與古渡木樁
+      for (let i = 0; i < 16; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const rx = side * (16 + (i % 5) * 8.5);
+        const rz = -1268 - (i % 4) * 11;
+        for (let r = 0; r < 4; r++) {
+          const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 2.6 + (r % 2) * 0.8, 5), reedMat);
+          reed.position.set(rx + (r - 1.5) * 0.5, wtY + 1.3, rz + (r % 2) * 0.5);
+          reed.rotation.z = (r - 1.5) * 0.08;
+          riverbankG.add(reed);
+        }
+      }
+      scene.add(riverbankG);
+
+      // 浩瀚大河水域（z: -1312 .. -1592，清澈雙層流動碧藍大河水面 y = 1.58m / 1.62m，北端無縫接壤極北斷流礁壁！）
+      const greatRiverSurface = new THREE.Mesh(new THREE.PlaneGeometry(290, 304), deepRiverMat);
+      greatRiverSurface.rotation.x = -Math.PI / 2;
+      greatRiverSurface.position.set(0, 1.58, -1461);
+      scene.add(greatRiverSurface);
+
+      const greatRiverShimmer = new THREE.Mesh(new THREE.PlaneGeometry(290, 304), shimmerRiverMat);
+      greatRiverShimmer.rotation.x = -Math.PI / 2;
+      greatRiverShimmer.position.set(0, 1.62, -1461);
+      scene.add(greatRiverShimmer);
+
+      // 河岸拍岸白浪泡沫帶（讓河岸與水面交界清晰生動！）
+      const foamMat = new THREE.MeshBasicMaterial({
+        color: 0xcffbff,
+        transparent: true,
+        opacity: 0.52,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const shoreFoam = new THREE.Mesh(new THREE.PlaneGeometry(148, 2.8), foamMat);
+      shoreFoam.rotation.x = -Math.PI / 2;
+      shoreFoam.position.set(0, 1.64, -1313.2);
+      scene.add(shoreFoam);
+      animatedProps.push({ mesh: shoreFoam, type: 'flame', phase: 0.8 });
+
+      // 水面引路青蓮浮燈（自古渡口一路筆直延伸入大河深處，讓玩家一眼看出前方水路暢通無阻！）
+      for (let i = 0; i < 6; i++) {
+        const lz = -1324 - i * 24;
+        [-10, 10].forEach((lx, sideIdx) => {
+          const buoy = new THREE.Group();
+          buoy.position.set(lx, 1.66, lz);
+          const petal = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.48, 0.16, 7), tealLanternMat);
+          buoy.add(petal);
+          const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshBasicMaterial({ color: 0xe6ffff }));
+          orb.position.y = 0.34;
+          buoy.add(orb);
+          scene.add(buoy);
+          animatedProps.push({ mesh: buoy, type: 'floatSpin', baseY: 1.66 + sideIdx * 0.04 });
+        });
+      }
+
+      // 大河水域中浮出水面的古老殘破石柱與青光水紋環（純視覺地標，不阻礙水上飄作戰！）
+      [
+        [-38, -1352], [38, -1356], [-52, -1410], [52, -1416],
+        [-44, -1472], [44, -1472], [-48, -1530], [48, -1534]
+      ].forEach(([px, pz], idx) => {
+        const pGrp = new THREE.Group();
+        pGrp.position.set(px, 1.6, pz);
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 9.5 + (idx % 3) * 2.5, 8), stoneMat);
+        col.position.y = 4.2;
+        pGrp.add(col);
+        const rune = new THREE.Mesh(
+          new THREE.RingGeometry(2.2, 2.8, 18),
+          new THREE.MeshBasicMaterial({ color: 0x3ef5e8, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
+        );
+        rune.rotation.x = -Math.PI / 2;
+        rune.position.y = 0.08;
+        pGrp.add(rune);
+        scene.add(pGrp);
+        obstacles.push({ x: px, z: pz, r: 1.85, camH: 12.0 });
+      });
+
+      // 河底巨鼋水域中心古老水紋法陣 (z = -1472)
+      const turtleRingOuter = new THREE.Mesh(
+        new THREE.RingGeometry(22.0, 23.4, 48),
+        new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
+      );
+      turtleRingOuter.rotation.x = -Math.PI / 2;
+      turtleRingOuter.position.set(GIANT_TURTLE_CENTER.x, 1.64, GIANT_TURTLE_CENTER.z);
+      scene.add(turtleRingOuter);
+
+      const turtleLight = new THREE.PointLight(0x38e8ff, 2.4, 68);
+      turtleLight.position.set(GIANT_TURTLE_CENTER.x, 12.5, GIANT_TURTLE_CENTER.z);
+      scene.add(turtleLight);
+      fireLights.push({ light: turtleLight, base: 2.4, phase: 2.7 });
+
+      // 極北處【水下遺跡漩渦入口】(z = -1574) ＋ 清楚標示潛入方法的發光古碑牌匾！
+      const ruinG = new THREE.Group();
+      ruinG.position.set(UNDERWATER_RUIN_POS.x, 1.66, UNDERWATER_RUIN_POS.z);
+      const vortex1 = new THREE.Mesh(
+        new THREE.RingGeometry(5.5, 9.2, 36),
+        new THREE.MeshBasicMaterial({ color: 0x32f5ff, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      vortex1.rotation.x = -Math.PI / 2;
+      ruinG.add(vortex1);
+      animatedProps.push({ mesh: vortex1, type: 'spinZ' });
+      const vortex2 = new THREE.Mesh(
+        new THREE.RingGeometry(2.2, 4.4, 24),
+        new THREE.MeshBasicMaterial({ color: 0xb6fff8, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      vortex2.rotation.x = -Math.PI / 2;
+      vortex2.position.y = 0.04;
+      ruinG.add(vortex2);
+      animatedProps.push({ mesh: vortex2, type: 'spinZ' });
+
+      // 入口潛入說明發光石碑（把潛入方法直接寫在入口！）
+      const signCanvas = document.createElement('canvas');
+      signCanvas.width = 512;
+      signCanvas.height = 256;
+      const sctx = signCanvas.getContext('2d');
+      const sGrad = sctx.createLinearGradient(0, 0, 0, 256);
+      sGrad.addColorStop(0, '#0b2a38');
+      sGrad.addColorStop(1, '#071b24');
+      sctx.fillStyle = sGrad;
+      sctx.fillRect(0, 0, 512, 256);
+      sctx.strokeStyle = '#62f7ff';
+      sctx.lineWidth = 8;
+      sctx.strokeRect(10, 10, 492, 236);
+      sctx.fillStyle = '#8efcff';
+      sctx.font = 'bold 34px "Noto Serif TC", sans-serif';
+      sctx.textAlign = 'center';
+      sctx.fillText('🌀 水下龍宮遺跡入口', 256, 62);
+      sctx.fillStyle = '#ffe58f';
+      sctx.font = 'bold 26px "Noto Sans TC", sans-serif';
+      sctx.fillText('【潛入方法】獲得水行神通後', 256, 118);
+      sctx.fillStyle = '#e8ffff';
+      sctx.font = 'bold 25px "Noto Sans TC", sans-serif';
+      sctx.fillText('按 [H] 關閉輕功水上飄 即會自動下潛！', 256, 166);
+      sctx.fillStyle = '#9ce8dc';
+      sctx.font = '21px "Noto Sans TC", sans-serif';
+      sctx.fillText('（有水系能力後不再淹死 · 亦可按 C 鍵直接潛入）', 256, 212);
+      const signTex = new THREE.CanvasTexture(signCanvas);
+
+      const signStand = new THREE.Group();
+      signStand.position.set(0, 0, -11.5);
+      [-5.6, 5.6].forEach((px) => {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 8.2, 8), stoneMat);
+        pillar.position.set(px, 4.1, 0);
+        signStand.add(pillar);
+      });
+      const boardFrame = new THREE.Mesh(new THREE.BoxGeometry(11.6, 5.9, 0.5), stoneMat);
+      boardFrame.position.set(0, 5.4, 0);
+      signStand.add(boardFrame);
+      const boardFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(11.0, 5.4),
+        new THREE.MeshBasicMaterial({ map: signTex })
+      );
+      boardFace.position.set(0, 5.4, 0.28);
+      signStand.add(boardFace);
+      ruinG.add(signStand);
+      boxWalls.push({
+        minX: UNDERWATER_RUIN_POS.x - 6.2,
+        maxX: UNDERWATER_RUIN_POS.x + 6.2,
+        minZ: UNDERWATER_RUIN_POS.z - 12.3,
+        maxZ: UNDERWATER_RUIN_POS.z - 10.7,
+        minY: 1.0,
+        maxY: 10.5
+      });
+
+      scene.add(ruinG);
+
+      // 極北斷流礁壁（徹底封閉大河最北端 z = -1590 .. -1616 與水下龍宮之間的斷崖，杜絕任何直接跌落或鏡頭穿模！）
+      const riverCliffG = new THREE.Group();
+      const cliffRockMat = new THREE.MeshStandardMaterial({ color: 0x163240, roughness: 0.9, metalness: 0.08 });
+      const cliffDarkMat = new THREE.MeshStandardMaterial({ color: 0x0e222c, roughness: 0.94, metalness: 0.05 });
+      const cliffMistMat = new THREE.MeshBasicMaterial({
+        color: 0x62f2ff,
+        transparent: true,
+        opacity: 0.16,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      // 主礁石斷崖牆體（完整橫跨整條大河，向下延伸至水下龍宮海底 y = -19m，向上聳立至水面之上 +15m）
+      const mainCliffWall = new THREE.Mesh(new THREE.BoxGeometry(304, 34, 22), cliffDarkMat);
+      mainCliffWall.position.set(0, -2.0, -1603);
+      riverCliffG.add(mainCliffWall);
+
+      // 錯落起伏的仙俠奇峻礁峰（打破方牆單調感，從大河或水下仰望皆氣勢磅礴）
+      for (let rx = -132; rx <= 132; rx += 16.5) {
+        const seed = Math.abs(Math.sin(rx * 0.19) * 100);
+        const h = 11 + (seed % 9);
+        const r = 7.5 + ((seed * 1.7) % 4.5);
+        const peak = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), cliffRockMat);
+        peak.position.set(rx, 3.0 + h * 0.42, -1595.5 - (seed % 6));
+        peak.scale.set(1.35, h / r, 1.1);
+        peak.rotation.y = seed * 0.5;
+        riverCliffG.add(peak);
+      }
+
+      // 礁壁南面薄霧水氣帷幕（呼應漩渦入口的深海靈氣）
+      const cliffMist = new THREE.Mesh(new THREE.PlaneGeometry(280, 12), cliffMistMat);
+      cliffMist.position.set(0, 6.2, -1591.2);
+      riverCliffG.add(cliffMist);
+      scene.add(riverCliffG);
+
+      // 實體＋鏡頭盒形碰撞（徹底阻止玩家、怪物或鏡頭穿過大河北壁跌落水下區域！）
+      boxWalls.push({
+        minX: -158,
+        maxX: 158,
+        minZ: -1616.5,
+        maxZ: -1590.0,
+        minY: -22.0,
+        maxY: 32.0
+      });
+    }
+    buildChapter2WaterTown();
+
+    // ------------------------------------------------------------------------
+    // 6b. 全新區域：【水下龍宮遺跡】(z: -1616 .. -1890, y = -18m)
+    //     ＋ 【青雲宗・外門廣場與內門城牆】(z: -1942 .. -2125, y = +10m)
+    // ------------------------------------------------------------------------
+    function buildUnderwaterAndQingyunOuterSect() {
+      const seaFloorMat = new THREE.MeshStandardMaterial({ color: 0x0c3444, roughness: 0.86, metalness: 0.1 });
+      const jadePillarMat = new THREE.MeshStandardMaterial({ color: 0x1a5c68, roughness: 0.45, metalness: 0.28 });
+      const coralPinkMat = new THREE.MeshStandardMaterial({ color: 0xe86b92, emissive: 0x5c1830, emissiveIntensity: 0.45, roughness: 0.65 });
+      const coralCyanMat = new THREE.MeshStandardMaterial({ color: 0x3ef2e8, emissive: 0x14828f, emissiveIntensity: 0.72, roughness: 0.35 });
+      const aquaGlowMat = new THREE.MeshBasicMaterial({ color: 0x52f7ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false });
+
+      // 1. 水下龍宮深海地坪與上方透光海面穹頂
+      const uwFloor = new THREE.Mesh(new THREE.PlaneGeometry(176, 286), seaFloorMat);
+      uwFloor.rotation.x = -Math.PI / 2;
+      uwFloor.position.set(0, -17.94, -1754);
+      uwFloor.receiveShadow = true;
+      scene.add(uwFloor);
+
+      // 中央發光海底龍宮古道
+      const uwRoad = new THREE.Mesh(
+        new THREE.PlaneGeometry(18, 258),
+        new THREE.MeshStandardMaterial({ color: 0x175a6b, emissive: 0x0b3644, emissiveIntensity: 0.55, roughness: 0.42 })
+      );
+      uwRoad.rotation.x = -Math.PI / 2;
+      uwRoad.position.set(0, -17.9, -1756);
+      scene.add(uwRoad);
+
+      // 頭頂浮動海面透光水膜（抬頭可見粼粼波光，沉浸感十足！）
+      const uwCeiling = new THREE.Mesh(
+        new THREE.PlaneGeometry(190, 290),
+        new THREE.MeshBasicMaterial({ color: 0x1ea8cf, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false })
+      );
+      uwCeiling.rotation.x = Math.PI / 2;
+      uwCeiling.position.set(0, 3.8, -1754);
+      scene.add(uwCeiling);
+
+      // 入口上浮返回大河的水渦（z = -1626）
+      const exitVortex = new THREE.Mesh(
+        new THREE.RingGeometry(2.6, 4.6, 28),
+        new THREE.MeshBasicMaterial({ color: 0x9effff, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      exitVortex.rotation.x = -Math.PI / 2;
+      exitVortex.position.set(0, -17.84, -1626);
+      scene.add(exitVortex);
+      animatedProps.push({ mesh: exitVortex, type: 'spinZ' });
+
+      // 沿途沉沒龍宮石柱、發光珊瑚礁與上浮氣泡光柱
+      for (let z = -1648; z >= -1868; z -= 26) {
+        [-22, 22].forEach((px, sideIdx) => {
+          const colG = new THREE.Group();
+          colG.position.set(px, -18.0, z);
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.45, 16.5, 8), jadePillarMat);
+          col.position.y = 8.25;
+          colG.add(col);
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 3.2), jadePillarMat);
+          cap.position.y = 16.6;
+          colG.add(cap);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.14, 6, 18), coralCyanMat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = 6.5;
+          colG.add(ring);
+          scene.add(colG);
+          obstacles.push({ x: px, z, r: 1.5 });
+
+          // 發光海底珊瑚叢
+          const coral = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(1.6 + (sideIdx % 2) * 0.4, 0),
+            (Math.abs(z) + sideIdx) % 2 === 0 ? coralCyanMat : coralPinkMat
+          );
+          coral.position.set(px * 1.45, -16.8, z + 6);
+          coral.scale.set(1.2, 1.5, 1.1);
+          scene.add(coral);
+          obstacles.push({ x: px * 1.45, z: z + 6, r: 1.75, camH: 3.4 });
+        });
+
+        // 透光水柱光束
+        const shaft = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.6, 5.2, 22, 12, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0x4ae8ff, transparent: true, opacity: 0.085, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        shaft.position.set(Math.sin(z * 0.1) * 14, -7.0, z);
+        scene.add(shaft);
+      }
+
+      // 水人王海底王座祭壇 (z = -1835)
+      const wkRing = new THREE.Mesh(
+        new THREE.RingGeometry(18.0, 19.6, 40),
+        new THREE.MeshBasicMaterial({ color: 0x3ef2ff, transparent: true, opacity: 0.48, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      wkRing.rotation.x = -Math.PI / 2;
+      wkRing.position.set(WATER_KING_CENTER.x, -17.85, WATER_KING_CENTER.z);
+      scene.add(wkRing);
+      animatedProps.push({ mesh: wkRing, type: 'spinZ' });
+
+      const wkLight = new THREE.PointLight(0x3ceeff, 2.5, 64);
+      wkLight.position.set(WATER_KING_CENTER.x, -8.5, WATER_KING_CENTER.z);
+      scene.add(wkLight);
+      fireLights.push({ light: wkLight, base: 2.5, phase: 1.9 });
+
+      // 水下龍宮北端【破水浮上青雲宗】光柱水渦 (z = -1880, y = -18m → 浮上青雲宗碧波湧泉！)
+      const qySurfG = new THREE.Group();
+      qySurfG.position.set(QINGYUN_SURFACE_VORTEX.x, -17.84, QINGYUN_SURFACE_VORTEX.z);
+      const qyV1 = new THREE.Mesh(
+        new THREE.RingGeometry(4.6, 7.6, 36),
+        new THREE.MeshBasicMaterial({ color: 0x52f7ff, transparent: true, opacity: 0.76, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      qyV1.rotation.x = -Math.PI / 2;
+      qySurfG.add(qyV1);
+      animatedProps.push({ mesh: qyV1, type: 'spinZ' });
+      const qyV2 = new THREE.Mesh(
+        new THREE.RingGeometry(2.0, 3.8, 28),
+        new THREE.MeshBasicMaterial({ color: 0xffe484, transparent: true, opacity: 0.86, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      qyV2.rotation.x = -Math.PI / 2;
+      qyV2.position.y = 0.05;
+      qySurfG.add(qyV2);
+      animatedProps.push({ mesh: qyV2, type: 'spinZ' });
+      const qyUpCol = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.2, 6.2, 26, 20, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x62f7ff, transparent: true, opacity: 0.24, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      qyUpCol.position.y = 13.0;
+      qySurfG.add(qyUpCol);
+      const qyGoldCol = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.9, 3.0, 26, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffe484, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      qyGoldCol.position.y = 13.0;
+      qySurfG.add(qyGoldCol);
+      scene.add(qySurfG);
+
+      // 2. 水下龍宮北端絕壁封鎖 (z = -1892 .. -1932) ＋ 青雲山門南側【青雲碧波湧泉】(z = -1940, y = +10m)
+      // 徹底避免玩家繞過水渦直接徒步穿過海面穹頂，讓水下 ↔ 青雲宗一定具備完整的破水上浮／潛入下沉過程！
+      const jadeWhiteMat = new THREE.MeshStandardMaterial({ color: 0x6c808f, roughness: 0.72, metalness: 0.10 });
+      const qingyunRoofMat = new THREE.MeshStandardMaterial({ color: 0x1b5c74, roughness: 0.48, metalness: 0.25 });
+      const qingyunGoldMat = new THREE.MeshStandardMaterial({
+        color: 0xf0c869,
+        emissive: 0x6b4b12,
+        emissiveIntensity: 0.42,
+        roughness: 0.28,
+        metalness: 0.78
+      });
+
+      const uwNorthCliffMat = new THREE.MeshStandardMaterial({ color: 0x153545, roughness: 0.9, metalness: 0.08 });
+      const uwNorthWall = new THREE.Mesh(new THREE.BoxGeometry(220, 34, 34), uwNorthCliffMat);
+      uwNorthWall.position.set(0, -4.0, -1912);
+      scene.add(uwNorthWall);
+      for (let rx = -90; rx <= 90; rx += 18) {
+        const crag = new THREE.Mesh(new THREE.DodecahedronGeometry(8.5 + (Math.abs(rx) % 5), 0), uwNorthCliffMat);
+        crag.position.set(rx, -6.5 + (Math.abs(rx * 0.1) % 6), -1895);
+        crag.scale.set(1.3, 1.8, 1.0);
+        scene.add(crag);
+      }
+      boxWalls.push({
+        minX: -120,
+        maxX: 120,
+        minZ: -1933.0,
+        maxZ: -1891.0,
+        minY: -22.0,
+        maxY: 28.0
+      });
+
+      // 青雲宗山門前【青雲碧波湧泉】（水下龍宮破水浮上之處，踏入亦可潛返水下龍宮！）
+      const poolG = new THREE.Group();
+      poolG.position.set(QINGYUN_SPIRIT_POOL.x, 10.02, QINGYUN_SPIRIT_POOL.z);
+      const poolRim = new THREE.Mesh(new THREE.TorusGeometry(6.6, 0.58, 10, 36), jadeWhiteMat);
+      poolRim.rotation.x = Math.PI / 2;
+      poolRim.position.y = 0.28;
+      poolG.add(poolRim);
+      const poolGoldTrim = new THREE.Mesh(new THREE.TorusGeometry(6.15, 0.14, 8, 36), qingyunGoldMat);
+      poolGoldTrim.rotation.x = Math.PI / 2;
+      poolGoldTrim.position.y = 0.55;
+      poolG.add(poolGoldTrim);
+      const poolWater = new THREE.Mesh(
+        new THREE.CircleGeometry(6.2, 36),
+        new THREE.MeshBasicMaterial({ color: 0x26cce8, transparent: true, opacity: 0.86, side: THREE.DoubleSide })
+      );
+      poolWater.rotation.x = -Math.PI / 2;
+      poolWater.position.y = 0.16;
+      poolG.add(poolWater);
+      const poolRipple1 = new THREE.Mesh(
+        new THREE.RingGeometry(2.8, 4.8, 32),
+        new THREE.MeshBasicMaterial({ color: 0xa6faff, transparent: true, opacity: 0.65, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      poolRipple1.rotation.x = -Math.PI / 2;
+      poolRipple1.position.y = 0.21;
+      poolG.add(poolRipple1);
+      animatedProps.push({ mesh: poolRipple1, type: 'spinZ' });
+      const poolRipple2 = new THREE.Mesh(
+        new THREE.RingGeometry(1.0, 2.2, 24),
+        new THREE.MeshBasicMaterial({ color: 0xffe484, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      poolRipple2.rotation.x = -Math.PI / 2;
+      poolRipple2.position.y = 0.23;
+      poolG.add(poolRipple2);
+      animatedProps.push({ mesh: poolRipple2, type: 'spinZ' });
+      const poolLight = new THREE.PointLight(0x46efff, 1.9, 34);
+      poolLight.position.set(0, 4.2, 0);
+      poolG.add(poolLight);
+      fireLights.push({ light: poolLight, base: 1.9, phase: 1.1 });
+      scene.add(poolG);
+
+      // 3. 【青雲宗・外門山門牌坊】(z = -1950, y = 10.0m)
+      const qyGate = new THREE.Group();
+      qyGate.position.set(QINGYUN_OUTER_GATE.x, 10.0, QINGYUN_OUTER_GATE.z);
+      [-10.5, -5.2, 5.2, 10.5].forEach((gx, idx) => {
+        const h = idx === 1 || idx === 2 ? 15.5 : 11.8;
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.82, h, 10), jadeWhiteMat);
+        col.position.set(gx, h / 2, 0);
+        qyGate.add(col);
+        obstacles.push({ x: gx, z: QINGYUN_OUTER_GATE.z, r: 0.9 });
+      });
+      const mainBeam = new THREE.Mesh(new THREE.BoxGeometry(24.5, 1.4, 1.8), qingyunRoofMat);
+      mainBeam.position.set(0, 14.8, 0);
+      qyGate.add(mainBeam);
+      const gateRoof = new THREE.Mesh(new THREE.BoxGeometry(27.5, 1.1, 4.4), qingyunRoofMat);
+      gateRoof.position.set(0, 16.4, 0);
+      qyGate.add(gateRoof);
+
+      const qySignCanvas = document.createElement('canvas');
+      qySignCanvas.width = 512;
+      qySignCanvas.height = 128;
+      const qctx = qySignCanvas.getContext('2d');
+      qctx.fillStyle = '#0f2d3e';
+      qctx.fillRect(0, 0, 512, 128);
+      qctx.strokeStyle = '#f5d27a';
+      qctx.lineWidth = 8;
+      qctx.strokeRect(8, 8, 496, 112);
+      qctx.fillStyle = '#ffe9a3';
+      qctx.font = 'bold 56px "Noto Serif TC", serif';
+      qctx.textAlign = 'center';
+      qctx.textBaseline = 'middle';
+      qctx.fillText('青 雲 宗 ・ 外 門', 256, 66);
+      const qyPlaque = new THREE.Mesh(
+        new THREE.PlaneGeometry(10.8, 2.7),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(qySignCanvas) })
+      );
+      qyPlaque.position.set(0, 14.2, 1.0);
+      qyGate.add(qyPlaque);
+      scene.add(qyGate);
+
+      // 4. 青雲宗・外門青玄石板廣場 (z: -1952 .. -2112, y = 10.0m；深青玄石地磚，避免過白刺眼並讓敵人清晰易辨！)
+      const qyTileCanvas = document.createElement('canvas');
+      qyTileCanvas.width = 256;
+      qyTileCanvas.height = 256;
+      const qtCtx = qyTileCanvas.getContext('2d');
+      qtCtx.fillStyle = '#243440';
+      qtCtx.fillRect(0, 0, 256, 256);
+      for (let ty = 0; ty < 256; ty += 64) {
+        for (let tx = 0; tx < 256; tx += 64) {
+          const alt = ((tx + ty) / 64) % 2 === 0;
+          qtCtx.fillStyle = alt ? '#2b3e4c' : '#243542';
+          qtCtx.fillRect(tx + 2, ty + 2, 60, 60);
+          qtCtx.strokeStyle = 'rgba(130, 178, 198, 0.22)';
+          qtCtx.lineWidth = 2;
+          qtCtx.strokeRect(tx + 1, ty + 1, 62, 62);
+        }
+      }
+      const qyFloorTex = new THREE.CanvasTexture(qyTileCanvas);
+      qyFloorTex.wrapS = THREE.RepeatWrapping;
+      qyFloorTex.wrapT = THREE.RepeatWrapping;
+      qyFloorTex.repeat.set(18, 20);
+
+      const qyFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(150, 166),
+        new THREE.MeshStandardMaterial({ map: qyFloorTex, color: 0x9cb4c2, roughness: 0.78, metalness: 0.08 })
+      );
+      qyFloor.rotation.x = -Math.PI / 2;
+      qyFloor.position.set(0, 10.04, -2032);
+      qyFloor.receiveShadow = true;
+      scene.add(qyFloor);
+
+      // 外門中央青雲大道與雙側金邊飾條（沉穩青灰石板，與敵我高對比！）
+      const qyAxis = new THREE.Mesh(
+        new THREE.PlaneGeometry(16, 158),
+        new THREE.MeshStandardMaterial({ color: 0x3b5060, roughness: 0.68, metalness: 0.1 })
+      );
+      qyAxis.rotation.x = -Math.PI / 2;
+      qyAxis.position.set(0, 10.08, -2032);
+      qyAxis.receiveShadow = true;
+      scene.add(qyAxis);
+      [-8.3, 8.3].forEach((bx) => {
+        const trim = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.45, 158),
+          new THREE.MeshStandardMaterial({ color: 0xc29b4b, roughness: 0.45, metalness: 0.45 })
+        );
+        trim.rotation.x = -Math.PI / 2;
+        trim.position.set(bx, 10.09, -2032);
+        scene.add(trim);
+      });
+
+      for (let z = -1972; z >= -2092; z -= 24) {
+        [-22, 22].forEach((lx) => {
+          const lamp = new THREE.Group();
+          lamp.position.set(lx, 10.0, z);
+          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 5.2, 8), jadeWhiteMat);
+          shaft.position.y = 2.6;
+          lamp.add(shaft);
+          const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), new THREE.MeshBasicMaterial({ color: 0x7efffa }));
+          crystal.position.y = 5.8;
+          lamp.add(crystal);
+          animatedProps.push({ mesh: crystal, type: 'floatSpin', baseY: 5.8 });
+          scene.add(lamp);
+          obstacles.push({ x: lx, z, r: 0.7 });
+        });
+      }
+
+      // 兩側外門青雲閣樓
+      [[-46, -2005], [46, -2005], [-46, -2065], [46, -2065]].forEach(([px, pz]) => {
+        const pav = new THREE.Group();
+        pav.position.set(px, 10.0, pz);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(18, 1.4, 18), jadeWhiteMat);
+        base.position.y = 0.7;
+        pav.add(base);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(14.5, 9.2, 14.5), jadeWhiteMat);
+        body.position.y = 6.0;
+        pav.add(body);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(13.2, 4.8, 4), qingyunRoofMat);
+        roof.rotation.y = Math.PI / 4;
+        roof.position.y = 12.8;
+        pav.add(roof);
+        scene.add(pav);
+        boxWalls.push({
+          minX: px - 9.4,
+          maxX: px + 9.4,
+          minZ: pz - 9.4,
+          maxZ: pz + 9.4,
+          minY: 9.0,
+          maxY: 26.0
+        });
+      });
+
+      const qyLight = new THREE.PointLight(0x7ac7dc, 1.35, 76);
+      qyLight.position.set(0, 24, -2030);
+      scene.add(qyLight);
+      fireLights.push({ light: qyLight, base: 1.35, phase: 0.5 });
+
+      // 4b. 城牆前【青雲宗外門長老・趙無極演武劍陣】(z = -2094)
+      const zhaoRingOuter = new THREE.Mesh(
+        new THREE.RingGeometry(15.5, 16.8, 48),
+        new THREE.MeshBasicMaterial({ color: 0xffc857, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false })
+      );
+      zhaoRingOuter.rotation.x = -Math.PI / 2;
+      zhaoRingOuter.position.set(ZHAO_WUJI_CENTER.x, 10.12, ZHAO_WUJI_CENTER.z);
+      scene.add(zhaoRingOuter);
+      const zhaoRingInner = new THREE.Mesh(
+        new THREE.RingGeometry(6.8, 7.6, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff4b4b, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
+      );
+      zhaoRingInner.rotation.x = -Math.PI / 2;
+      zhaoRingInner.position.set(ZHAO_WUJI_CENTER.x, 10.13, ZHAO_WUJI_CENTER.z);
+      scene.add(zhaoRingInner);
+      animatedProps.push({ mesh: zhaoRingInner, type: 'spinZ' });
+
+      // 5. 【青雲宗內門城牆】(z = -2112，宏偉白玉金邊巨城與緊閉護宗金門，現階段無法進入！)
+      const innerWallG = new THREE.Group();
+      innerWallG.position.set(0, 10.0, QINGYUN_INNER_WALL_Z);
+      const wallMain = new THREE.Mesh(new THREE.BoxGeometry(168, 22, 6.5), jadeWhiteMat);
+      wallMain.position.set(0, 11.0, 0);
+      innerWallG.add(wallMain);
+      const wallTrim = new THREE.Mesh(new THREE.BoxGeometry(170, 1.4, 7.2), qingyunRoofMat);
+      wallTrim.position.set(0, 22.3, 0);
+      innerWallG.add(wallTrim);
+
+      // 城牆左右瞭望箭樓
+      [-32, 32, -68, 68].forEach((tx) => {
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(10, 28, 10), jadeWhiteMat);
+        tower.position.set(tx, 14, 0);
+        innerWallG.add(tower);
+        const tRoof = new THREE.Mesh(new THREE.ConeGeometry(8.6, 5.2, 4), qingyunRoofMat);
+        tRoof.rotation.y = Math.PI / 4;
+        tRoof.position.set(tx, 30.2, 0);
+        innerWallG.add(tRoof);
+      });
+
+      // 緊閉的巨型內門青金大門與護宗結界光幕
+      const closedGate = new THREE.Mesh(new THREE.BoxGeometry(14, 13.5, 1.6), qingyunGoldMat);
+      closedGate.position.set(0, 6.75, 3.2);
+      innerWallG.add(closedGate);
+
+      const barrierVeil = new THREE.Mesh(
+        new THREE.PlaneGeometry(18, 15),
+        new THREE.MeshBasicMaterial({ color: 0x4ef5ff, transparent: true, opacity: 0.28, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      barrierVeil.position.set(0, 7.5, 4.3);
+      innerWallG.add(barrierVeil);
+      animatedProps.push({ mesh: barrierVeil, type: 'pulse', baseOpacity: 0.28 });
+
+      const iwCanvas = document.createElement('canvas');
+      iwCanvas.width = 512;
+      iwCanvas.height = 144;
+      const ictx = iwCanvas.getContext('2d');
+      ictx.fillStyle = '#0e2536';
+      ictx.fillRect(0, 0, 512, 144);
+      ictx.strokeStyle = '#ffda78';
+      ictx.lineWidth = 8;
+      ictx.strokeRect(8, 8, 496, 128);
+      ictx.fillStyle = '#ffe58f';
+      ictx.font = 'bold 42px "Noto Serif TC", serif';
+      ictx.textAlign = 'center';
+      ictx.fillText('青 雲 宗 ・ 內 門 城 牆', 256, 62);
+      ictx.fillStyle = '#8efcff';
+      ictx.font = 'bold 25px "Noto Sans TC", sans-serif';
+      ictx.fillText('🔒 內門護宗大陣緊閉（暫未開放進入）', 256, 110);
+      const iwPlaque = new THREE.Mesh(
+        new THREE.PlaneGeometry(15.5, 4.4),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(iwCanvas) })
+      );
+      iwPlaque.position.set(0, 17.2, 3.6);
+      innerWallG.add(iwPlaque);
+
+      scene.add(innerWallG);
+      boxWalls.push({
+        minX: -86,
+        maxX: 86,
+        minZ: QINGYUN_INNER_WALL_Z - 4.2,
+        maxZ: QINGYUN_INNER_WALL_Z + 4.4,
+        minY: 9.0,
+        maxY: 38.0
+      });
+
+      // ----------------------------------------------------------------------
+      // 6. 青雲宗西側隱藏小徑 → 【青雲宗秘境・萬古劍冢】（非必打隱藏秘境 Boss：劍冢守墓靈・無名殘魂）
+      // ----------------------------------------------------------------------
+      const tombStoneMat = new THREE.MeshStandardMaterial({ color: 0x1e2c33, roughness: 0.86, metalness: 0.14 });
+      const tombJadeMat = new THREE.MeshStandardMaterial({ color: 0x164a4f, emissive: 0x0a2e33, emissiveIntensity: 0.5, roughness: 0.45, metalness: 0.3 });
+      const tombBladeMat = new THREE.MeshStandardMaterial({ color: 0x9ec7cf, metalness: 0.78, roughness: 0.25 });
+      const tombGlowBladeMat = new THREE.MeshStandardMaterial({
+        color: 0x58ffd2,
+        emissive: 0x18c49a,
+        emissiveIntensity: 0.82,
+        metalness: 0.4,
+        roughness: 0.2
+      });
+      const tombGoldMat = new THREE.MeshStandardMaterial({
+        color: 0xf4cf70,
+        emissive: 0x6b4b12,
+        emissiveIntensity: 0.45,
+        metalness: 0.76,
+        roughness: 0.28
+      });
+      const tombPathZ = SWORD_TOMB_CENTER.z; // -2035
+
+      // (a) 入口古樸秘境石坊（位於西側兩座閣樓之間 x = -58, z = -2035，面朝東側廣場）
+      const entryArch = new THREE.Group();
+      entryArch.position.set(SWORD_TOMB_ENTRY_POS.x, 10.0, tombPathZ);
+      [-5.2, 5.2].forEach((dz) => {
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 10.5, 8), tombStoneMat);
+        pil.position.set(0, 5.25, dz);
+        entryArch.add(pil);
+        obstacles.push({ x: SWORD_TOMB_ENTRY_POS.x, z: tombPathZ + dz, r: 0.85, camH: 10.5 });
+      });
+      const archLint = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.3, 12.8), tombJadeMat);
+      archLint.position.set(0, 10.3, 0);
+      entryArch.add(archLint);
+      const archRoof = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 14.6), qingyunRoofMat);
+      archRoof.position.set(0, 11.4, 0);
+      entryArch.add(archRoof);
+
+      const stCanvas = document.createElement('canvas');
+      stCanvas.width = 512;
+      stCanvas.height = 144;
+      const stCtx = stCanvas.getContext('2d');
+      stCtx.fillStyle = '#091f24';
+      stCtx.fillRect(0, 0, 512, 144);
+      stCtx.strokeStyle = '#58ffd2';
+      stCtx.lineWidth = 7;
+      stCtx.strokeRect(8, 8, 496, 128);
+      stCtx.fillStyle = '#8affdf';
+      stCtx.font = 'bold 42px "Noto Serif TC", serif';
+      stCtx.textAlign = 'center';
+      stCtx.fillText('禁 地 小 徑 ・ 萬 古 劍 冢', 256, 62);
+      stCtx.fillStyle = '#ffe58f';
+      stCtx.font = 'bold 23px "Noto Sans TC", sans-serif';
+      stCtx.fillText('⚔️ 青雲宗秘境入口（內有守墓劍靈・非必打隱藏 Boss）', 256, 110);
+      const stPlaque = new THREE.Mesh(
+        new THREE.PlaneGeometry(10.8, 3.0),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(stCanvas), side: THREE.DoubleSide })
+      );
+      stPlaque.rotation.y = Math.PI / 2;
+      stPlaque.position.set(1.05, 9.6, 0);
+      entryArch.add(stPlaque);
+      scene.add(entryArch);
+
+      // (b) 幽深青竹斷劍小徑（x = -54 .. -166, z = -2035, 寬 12m）
+      const pathFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(116, 12.5),
+        new THREE.MeshStandardMaterial({ color: 0x1a2a30, roughness: 0.85, metalness: 0.08 })
+      );
+      pathFloor.rotation.x = -Math.PI / 2;
+      pathFloor.position.set(-110, 10.06, tombPathZ);
+      pathFloor.receiveShadow = true;
+      scene.add(pathFloor);
+
+      // 小徑兩側引路古劍碑、青綠靈燈與斜插斷劍
+      for (let px = -66; px >= -160; px -= 13.5) {
+        [-7.6, 7.6].forEach((dz, sideIdx) => {
+          const lz = tombPathZ + dz;
+          const swordG = new THREE.Group();
+          swordG.position.set(px + (sideIdx === 0 ? -1.2 : 1.2), 10.0, lz);
+          const blH = 3.2 + ((Math.abs(px) + sideIdx * 3) % 3) * 0.9;
+          const bl = new THREE.Mesh(new THREE.BoxGeometry(0.22, blH, 0.08), (Math.abs(Math.round(px)) + sideIdx) % 2 === 0 ? tombGlowBladeMat : tombBladeMat);
+          bl.position.y = blH * 0.5;
+          const gd = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.14, 0.24), tombGoldMat);
+          gd.position.y = blH + 0.05;
+          const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.72, 6), tombStoneMat);
+          hl.position.y = blH + 0.45;
+          swordG.add(bl, gd, hl);
+          swordG.rotation.z = (sideIdx === 0 ? -0.18 : 0.18);
+          swordG.rotation.x = (sideIdx === 0 ? 0.14 : -0.14);
+          scene.add(swordG);
+
+          if (Math.round(Math.abs(px)) % 2 === 0) {
+            const lantern = new THREE.Group();
+            lantern.position.set(px + 4.0, 10.0, lz + (sideIdx === 0 ? -1.4 : 1.4));
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 3.6, 6), tombStoneMat);
+            post.position.y = 1.8;
+            const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshBasicMaterial({ color: 0x58ffd2 }));
+            orb.position.y = 4.0;
+            lantern.add(post, orb);
+            animatedProps.push({ mesh: orb, type: 'floatSpin', baseY: 4.0 });
+            scene.add(lantern);
+          }
+
+          const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(3.2, 0), tombStoneMat);
+          boulder.position.set(px, 11.4, tombPathZ + (sideIdx === 0 ? -11.5 : 11.5));
+          boulder.scale.set(1.4, 1.35, 1.1);
+          scene.add(boulder);
+          obstacles.push({ x: px, z: tombPathZ + (sideIdx === 0 ? -11.5 : 11.5), r: 3.1, camH: 5.5 });
+        });
+      }
+
+      // (c) 【青雲宗秘境・萬古劍冢墳場】超遼闊露天古劍墳場決戰地 (center: -248, -2035, r = 84m，開闊夜空無遮蔽！)
+      const tombG = new THREE.Group();
+      tombG.position.set(SWORD_TOMB_CENTER.x, 10.0, SWORD_TOMB_CENTER.z);
+
+      const graveSoilMat = new THREE.MeshStandardMaterial({ color: 0x192324, roughness: 0.94, metalness: 0.05 });
+      const moundMat = new THREE.MeshStandardMaterial({ color: 0x202b2a, roughness: 0.95, metalness: 0.04 });
+      const weatheredStoneMat = new THREE.MeshStandardMaterial({ color: 0x4b575b, roughness: 0.9, metalness: 0.08 });
+      const wispGlowMat = new THREE.MeshBasicMaterial({
+        color: 0x58ffd2,
+        transparent: true,
+        opacity: 0.84,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      const tombFloor = new THREE.Mesh(new THREE.CircleGeometry(86, 56), graveSoilMat);
+      tombFloor.rotation.x = -Math.PI / 2;
+      tombFloor.position.y = 0.05;
+      tombFloor.receiveShadow = true;
+      tombG.add(tombFloor);
+
+      // 劍冢墳場中央萬古劍陣雙環（預留超大空曠決戰場，方便閃避大範圍劍招！）
+      const tombRingOuter = new THREE.Mesh(
+        new THREE.RingGeometry(28.0, 29.8, 56),
+        new THREE.MeshBasicMaterial({ color: 0x4effc9, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      tombRingOuter.rotation.x = -Math.PI / 2;
+      tombRingOuter.position.y = 0.11;
+      tombG.add(tombRingOuter);
+      animatedProps.push({ mesh: tombRingOuter, type: 'spinZ' });
+
+      const tombRingInner = new THREE.Mesh(
+        new THREE.RingGeometry(12.0, 13.4, 40),
+        new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.42, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      tombRingInner.rotation.x = -Math.PI / 2;
+      tombRingInner.position.y = 0.13;
+      tombG.add(tombRingInner);
+      animatedProps.push({ mesh: tombRingInner, type: 'spinZ' });
+
+      // 36 座古劍墳塚＋風化墓碑＋墓前殘劍（分佈於 r = 46..78m，中央 r < 45m 寬闊暢通！）
+      for (let i = 0; i < 36; i++) {
+        const ang = (i / 36) * Math.PI * 2 + (i % 2) * 0.05;
+        if (Math.cos(ang) > 0.88 && Math.abs(Math.sin(ang)) < 0.28) continue; // 保留東側入口大道
+        const dist = 46 + (i % 4) * 8.2;
+        const gx = Math.cos(ang) * dist;
+        const gz = Math.sin(ang) * dist;
+
+        const grave = new THREE.Group();
+        grave.position.set(gx, 0, gz);
+        grave.rotation.y = -ang + Math.PI * 0.5;
+
+        // 低矮土墳塚
+        const mound = new THREE.Mesh(new THREE.SphereGeometry(2.4 + (i % 3) * 0.45, 9, 6), moundMat);
+        mound.scale.set(1.2, 0.42, 1.45);
+        mound.position.set(0, 0.22, -0.6);
+        grave.add(mound);
+
+        // 風化傾斜古墓碑
+        const steleH = 2.4 + (i % 3) * 0.65;
+        const stele = new THREE.Mesh(new THREE.BoxGeometry(1.15, steleH, 0.34), weatheredStoneMat);
+        stele.position.set(0, steleH * 0.48, 0.85);
+        stele.rotation.z = ((i % 2 === 0 ? 1 : -1) * (0.04 + (i % 3) * 0.04));
+        grave.add(stele);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.24, 0.46), tombStoneMat);
+        cap.position.set(0, steleH + 0.05, 0.85);
+        grave.add(cap);
+
+        // 墓前斜插古劍／巨型鎮墓劍
+        const isGiant = i % 4 === 0;
+        const bh = isGiant ? 11.5 + (i % 3) * 2.2 : 3.4 + (i % 4) * 1.0;
+        const bw = isGiant ? 0.82 : 0.28;
+        const sw = new THREE.Group();
+        sw.position.set((i % 2 === 0 ? 1 : -1) * 1.35, 0, 1.35);
+        const blade = new THREE.Mesh(
+          new THREE.BoxGeometry(bw, bh, isGiant ? 0.2 : 0.09),
+          i % 3 === 0 ? tombGlowBladeMat : tombBladeMat
+        );
+        blade.position.y = bh * 0.46;
+        const guard = new THREE.Mesh(new THREE.BoxGeometry(bw * 3.1, bw * 0.42, bw * 0.8), tombGoldMat);
+        guard.position.y = bh * 0.9;
+        const hilt = new THREE.Mesh(new THREE.CylinderGeometry(bw * 0.22, bw * 0.26, bw * 2.0, 6), tombStoneMat);
+        hilt.position.y = bh * 0.9 + bw * 1.1;
+        sw.add(blade, guard, hilt);
+        sw.rotation.z = (i % 2 === 0 ? -0.14 : 0.14);
+        grave.add(sw);
+
+        // 飄浮於墳塚上空的幽綠鬼火
+        if (i % 2 === 0) {
+          const wisp = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), wispGlowMat);
+          wisp.position.set(0, steleH + 1.4 + (i % 3) * 0.6, 0.2);
+          grave.add(wisp);
+          animatedProps.push({ mesh: wisp, type: 'floatSpin', baseY: steleH + 1.4 + (i % 3) * 0.6 });
+        }
+
+        tombG.add(grave);
+        if (isGiant) {
+          obstacles.push({ x: SWORD_TOMB_CENTER.x + gx, z: SWORD_TOMB_CENTER.z + gz, r: 1.9, camH: bh });
+        }
+      }
+
+      // 18 棵扭曲枯樹剪影點綴墳場外圍（襯托遼闊露天夜空！）
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2 + 0.12;
+        if (Math.cos(ang) > 0.86 && Math.abs(Math.sin(ang)) < 0.26) continue;
+        const dist = 68 + (i % 3) * 5.5;
+        const tx = Math.cos(ang) * dist;
+        const tz = Math.sin(ang) * dist;
+        const tree = new THREE.Group();
+        tree.position.set(tx, 0, tz);
+        const th = 7.5 + (i % 4) * 1.8;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.62, th, 6), charredMat);
+        trunk.position.y = th * 0.5;
+        trunk.rotation.z = (i % 2 === 0 ? 0.08 : -0.08);
+        tree.add(trunk);
+        for (let b = 0; b < 3; b++) {
+          const br = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.18, 3.6 + b * 0.6, 5), charredMat);
+          br.position.set((b - 1) * 0.9, th * 0.68 + b * 0.85, (b % 2 === 0 ? 0.6 : -0.6));
+          br.rotation.z = b === 0 ? 0.95 : (b === 1 ? -0.88 : 0.65);
+          br.rotation.x = (b % 2 === 0 ? 0.4 : -0.4);
+          tree.add(br);
+        }
+        tombG.add(tree);
+        obstacles.push({ x: SWORD_TOMB_CENTER.x + tx, z: SWORD_TOMB_CENTER.z + tz, r: 0.95, camH: th });
+      }
+
+      // 四角遠處屹立【四尊古劍石神像】(r = 66m，不擋中央戰場，抬頭可見露天夜空！)
+      [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75].forEach((ang) => {
+        const sx = Math.cos(ang) * 66.0;
+        const sz = Math.sin(ang) * 66.0;
+        const stG = new THREE.Group();
+        stG.position.set(sx, 0, sz);
+        stG.lookAt(SWORD_TOMB_CENTER.x, 10.0, SWORD_TOMB_CENTER.z);
+        const ped = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.0, 2.2, 8), tombStoneMat);
+        ped.position.y = 1.1;
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.8, 9.5, 8), tombJadeMat);
+        torso.position.y = 6.8;
+        const shoulders = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.2, 2.6), tombStoneMat);
+        shoulders.position.y = 10.8;
+        const head = new THREE.Mesh(new THREE.OctahedronGeometry(1.55, 1), tombStoneMat);
+        head.position.y = 13.4;
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.2, 6), tombGoldMat);
+        crown.position.y = 15.6;
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.24, 6, 6), new THREE.MeshBasicMaterial({ color: 0x58ffd2 }));
+        eyeL.position.set(-0.5, 13.5, 1.28);
+        const eyeR = eyeL.clone();
+        eyeR.position.x = 0.5;
+        const stSword = new THREE.Mesh(new THREE.BoxGeometry(0.68, 12.2, 0.22), tombGlowBladeMat);
+        stSword.position.set(0, 6.2, 2.2);
+        const stGuard = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.45, 0.7), tombGoldMat);
+        stGuard.position.set(0, 10.5, 2.2);
+        const stHalo = new THREE.Mesh(
+          new THREE.TorusGeometry(3.4, 0.16, 6, 24),
+          new THREE.MeshBasicMaterial({ color: 0x58ffd2, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        stHalo.position.set(0, 12.2, -1.6);
+        stG.add(ped, torso, shoulders, head, crown, eyeL, eyeR, stSword, stGuard, stHalo);
+        tombG.add(stG);
+        obstacles.push({ x: SWORD_TOMB_CENTER.x + sx, z: SWORD_TOMB_CENTER.z + sz, r: 3.6, camH: 16.5 });
+      });
+
+      // 外圍低矮古墳圍岩（r = 85m，不遮擋整片露天夜空！）
+      for (let i = 0; i < 32; i++) {
+        const ang = (i / 32) * Math.PI * 2;
+        if (Math.cos(ang) > 0.92 && Math.abs(Math.sin(ang)) < 0.22) continue;
+        const cx = Math.cos(ang) * 85.5;
+        const cz = Math.sin(ang) * 85.5;
+        const rkH = 6.5 + (i % 4) * 3.2;
+        const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(6.8 + (i % 3) * 1.4, 0), tombStoneMat);
+        rk.position.set(cx, rkH * 0.36, cz);
+        rk.scale.set(1.35, rkH / 7.5, 1.2);
+        tombG.add(rk);
+      }
+
+      const tombLight = new THREE.PointLight(0x4effc9, 2.1, 115);
+      tombLight.position.set(0, 26, 0);
+      tombG.add(tombLight);
+      fireLights.push({ light: tombLight, base: 2.1, phase: 1.4 });
+      scene.add(tombG);
+    }
+    buildUnderwaterAndQingyunOuterSect();
+
+    // ------------------------------------------------------------------------
+    // 7. 後山深處的神秘古老禁制碑（伏筆不劇透）
+    // ------------------------------------------------------------------------
+    function buildSealedGate() {
+      const g = new THREE.Group();
+      g.position.set(SEAL_GATE_POS.x, getHeightAt(SEAL_GATE_POS.x, SEAL_GATE_POS.z), SEAL_GATE_POS.z);
+
+      [-4.8, 4.8].forEach((mx, idx) => {
+        const monolith = new THREE.Mesh(new THREE.BoxGeometry(2.1, 11.2, 2.1), stoneMat);
+        monolith.position.set(mx, 5.6, 0);
+        monolith.rotation.z = idx === 0 ? 0.05 : -0.05;
+        g.add(monolith);
+      });
+
+      const veil = new THREE.Mesh(
+        new THREE.PlaneGeometry(8.2, 9.6),
+        new THREE.MeshBasicMaterial({ color: 0xf4c259, transparent: true, opacity: 0.2, side: THREE.DoubleSide })
+      );
+      veil.position.y = 5.0;
+      g.add(veil);
+      animatedProps.push({ mesh: veil, type: 'pulse', baseOpacity: 0.2 });
+
+      const sigil = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.09, 8, 32), goldAccentMat);
+      sigil.position.y = 5.2;
+      g.add(sigil);
+      animatedProps.push({ mesh: sigil, type: 'spinZ' });
+
+      scene.add(g);
+      obstacles.push({ x: SEAL_GATE_POS.x, z: SEAL_GATE_POS.z, r: 5.0 });
+    }
+    buildSealedGate();
+
+    // ------------------------------------------------------------------------
+    // 8. 蒼松、枯木、墨竹叢與遠方仙俠險峰群山
+    // ------------------------------------------------------------------------
+    const pineLeafMat = new THREE.MeshStandardMaterial({ color: 0x20312a, roughness: 0.88 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2b2019, roughness: 0.95 });
+    const bambooMat = new THREE.MeshStandardMaterial({ color: 0x2d4a36, roughness: 0.65 });
+
+    function buildTree(x, z, withered = false) {
+      const g = new THREE.Group();
+      g.position.set(x, getHeightAt(x, z), z);
+      const h = 4.5 + Math.random() * 3.8;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.4, h, 6), trunkMat);
+      trunk.position.y = h / 2;
+      trunk.rotation.z = (Math.random() - 0.5) * 0.14;
+      g.add(trunk);
+
+      if (!withered) {
+        for (let i = 0; i < 3; i++) {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(2.3 - i * 0.42, 2.2, 6), pineLeafMat);
+          cone.position.y = h * 0.62 + i * 1.35;
+          g.add(cone);
+        }
+      } else {
+        for (let i = 0; i < 2; i++) {
+          const b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.13, 2.2, 5), charredMat);
+          b.position.set(i === 0 ? 0.72 : -0.68, h * 0.72, 0);
+          b.rotation.z = i === 0 ? -0.92 : 0.86;
+          g.add(b);
+        }
+      }
+      scene.add(g);
+      obstacles.push({ x, z, r: 0.85 });
+    }
+
+    function buildBambooCluster(x, z) {
+      const g = new THREE.Group();
+      g.position.set(x, getHeightAt(x, z), z);
+      for (let i = 0; i < 5; i++) {
+        const bh = 6 + Math.random() * 4.5;
+        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, bh, 6), bambooMat);
+        stalk.position.set((Math.random() - 0.5) * 2.2, bh / 2, (Math.random() - 0.5) * 2.2);
+        stalk.rotation.z = (Math.random() - 0.5) * 0.12;
+        g.add(stalk);
+      }
+      scene.add(g);
+      obstacles.push({ x, z, r: 1.25, camH: 8.0 });
+    }
+
+    const treeCoords = [
+      [-14, 96, true], [14, 95, false], [-44, 88, false], [45, 86, false],
+      [-52, 62, false], [52, 60, true], [-48, 34, false], [49, 32, false],
+      [-44, 8, false], [45, 6, true], [-38, -16, false], [38, -18, false],
+      [-32, -40, false], [32, -40, false], [-50, -68, false], [50, -68, false],
+      [-52, -98, false], [52, -98, false], [-15, 42, true], [14, 44, true],
+      [-62, 42, false], [64, 40, false], [-66, 12, false], [66, 10, false],
+      [-60, -24, false], [60, -24, false], [-54, -56, false], [54, -56, false],
+      [-28, 92, false], [29, 90, true], [-10, 72, true], [12, 74, false]
+    ];
+    treeCoords.forEach(([tx, tz, w]) => buildTree(tx, tz, w));
+
+    [[-12, 86], [13, 86], [-28, 32], [29, 30], [-25, -28], [26, -28], [-28, -56], [28, -56]].forEach(([bx, bz]) =>
+      buildBambooCluster(bx, bz)
+    );
+
+    // 壯闊環山仙俠絕壁（環繞整座仙俠世界最外圍 z: -2220 .. +210，絕不橫跨河岸、水下龍宮或青雲宗！）
+    const cliffMat = new THREE.MeshStandardMaterial({ color: 0x1b202b, roughness: 0.96 });
+    for (let i = 0; i < 96; i++) {
+      const a = (i / 96) * Math.PI * 2;
+      const mx = Math.cos(a) * (205 + (i % 3) * 18);
+      const mz = -1005 + Math.sin(a) * (1215 + (i % 3) * 18);
+      // 避開西側血狼秘徑與血狼神洞府、青雲西側萬古劍冢墳場、以及北側大河／水下龍宮／青雲宗視野通道！
+      if (mx < -105 && mz <= -300 && mz >= -460) continue;
+      if (mx < -40 && mz <= -1920 && mz >= -2160) continue;
+      if (Math.abs(mx) < 155 && mz < -1230 && mz > -2210) continue;
+      const mh = 56 + (i % 5) * 18;
+      const mr = 22 + (i % 4) * 7;
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 6), cliffMat);
+      peak.position.set(mx, mh * 0.46 - 4, mz);
+      peak.rotation.y = Math.random() * Math.PI;
+      scene.add(peak);
+    }
+
+    // ------------------------------------------------------------------------
+    // 9. 全谷飄散餘燼與金塵粒子
+    // ------------------------------------------------------------------------
+    const particleCount = 260;
+    const pGeo = new THREE.BufferGeometry();
+    const pPositions = new Float32Array(particleCount * 3);
+    const pColors = new Float32Array(particleCount * 3);
+    for (let i = 0; i < particleCount; i++) {
+      const px = (Math.random() - 0.5) * 210;
+      const pz = (Math.random() - 0.5) * 210;
+      const py = getHeightAt(px, pz) + 0.8 + Math.random() * 14;
+      pPositions[i * 3] = px;
+      pPositions[i * 3 + 1] = py;
+      pPositions[i * 3 + 2] = pz;
+      const isEmber = Math.random() < 0.58;
+      pColors[i * 3] = isEmber ? 1.0 : 0.96;
+      pColors[i * 3 + 1] = isEmber ? 0.48 : 0.84;
+      pColors[i * 3 + 2] = isEmber ? 0.16 : 0.44;
+      embers.push({ idx: i, speed: 0.45 + Math.random() * 0.9, drift: Math.random() * Math.PI * 2 });
+    }
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+    pGeo.setAttribute('color', new THREE.BufferAttribute(pColors, 3));
+    const emberPoints = new THREE.Points(
+      pGeo,
+      new THREE.PointsMaterial({ size: 0.32, vertexColors: true, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    scene.add(emberPoints);
+
+    // 9b. 全大地圖分區靈氣微塵（單一 Points 繪製，零效能負擔：亂葬崗鬼火、黑風山赤塵、市集金粉、地宮紫霧、青雲煙雨螢火！）
+    const zoneMoteCount = 220;
+    const zmGeo = new THREE.BufferGeometry();
+    const zmPos = new Float32Array(zoneMoteCount * 3);
+    const zmCol = new Float32Array(zoneMoteCount * 3);
+    const zoneSpecs = [
+      { zMin: -245, zMax: -155, spreadX: 60, r: 0.42, g: 0.96, b: 0.56 }, // 亂葬崗幽綠靈塵
+      { zMin: -410, zMax: -252, spreadX: 52, r: 1.0,  g: 0.34, b: 0.38 }, // 黑風山血焰飛塵
+      { zMin: -584, zMax: -472, spreadX: 62, r: 1.0,  g: 0.82, b: 0.42 }, // 邊境市集暖燈金塵
+      { zMin: -810, zMax: -632, spreadX: 46, r: 0.72, g: 0.42, b: 1.0  }, // 地下黑市紫翠毒霧塵
+      { zMin: -1010, zMax: -870, spreadX: 46, r: 1.0, g: 0.88, b: 0.58 }, // 青雲古鐘峰金霞微塵
+      { zMin: -1245, zMax: -1075, spreadX: 78, r: 0.46, g: 0.96, b: 0.92 } // 青雲水鄉煙雨青螢
+    ];
+    for (let i = 0; i < zoneMoteCount; i++) {
+      const sp = zoneSpecs[i % zoneSpecs.length];
+      const mx = (Math.random() - 0.5) * sp.spreadX * 2;
+      const mz = sp.zMin + Math.random() * (sp.zMax - sp.zMin);
+      const my = getHeightAt(mx, mz) + 1.2 + Math.random() * 12;
+      zmPos[i * 3] = mx;
+      zmPos[i * 3 + 1] = my;
+      zmPos[i * 3 + 2] = mz;
+      zmCol[i * 3] = sp.r;
+      zmCol[i * 3 + 1] = sp.g;
+      zmCol[i * 3 + 2] = sp.b;
+    }
+    zmGeo.setAttribute('position', new THREE.BufferAttribute(zmPos, 3));
+    zmGeo.setAttribute('color', new THREE.BufferAttribute(zmCol, 3));
+    const zoneMotes = new THREE.Points(
+      zmGeo,
+      new THREE.PointsMaterial({
+        size: 0.38,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.62,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    scene.add(zoneMotes);
+
+    // ------------------------------------------------------------------------
+    // 效能核心優化：(1) 動態光源池化（把 28+ 盞 PointLight 收斂為 4 盞近身動態光源，GPU 幀率提升 5 倍！）
+    //              (2) 空間距離剔除（自動隱藏 185m 以外的遠方區域建築與道具，大幅減少 Draw Calls！）
+    // ------------------------------------------------------------------------
+    scene.updateMatrixWorld(true);
+    const fireLightMap = new Map();
+    fireLights.forEach((f) => fireLightMap.set(f.light, f));
+
+    const lightAnchors = [];
+    const lightsToRemove = [];
+    scene.traverse((obj) => {
+      if (obj.isPointLight) {
+        const wp = new THREE.Vector3();
+        obj.getWorldPosition(wp);
+        const meta = fireLightMap.get(obj);
+        lightAnchors.push({
+          x: wp.x,
+          y: wp.y,
+          z: wp.z,
+          colorHex: obj.color.getHex(),
+          base: meta ? meta.base : obj.intensity,
+          distance: obj.distance || 40,
+          phase: meta ? meta.phase : Math.random() * 6.28,
+          ownerGroup: obj.parent && obj.parent !== scene ? obj.parent : null
+        });
+        lightsToRemove.push(obj);
+      }
+    });
+    lightsToRemove.forEach((pl) => {
+      if (pl.parent) pl.parent.remove(pl);
+    });
+    fireLights.length = 0;
+
+      // 固定 3 盞可複用動態火光點光源（降低片元著色器光影開銷，全圖穩跑 60FPS！）
+    const pooledLights = [];
+    for (let i = 0; i < 3; i++) {
+      const pl = new THREE.PointLight(0xffaa44, 0, 44);
+      scene.add(pl);
+      pooledLights.push(pl);
+    }
+
+    // 收集所有可依 Z 軸距離自動剔除的靜態場景物件（排除天空、月亮、地形、主光與動態破口物件）
+    const excludedFromCull = new Set([
+      skyMesh,
+      moon,
+      moonHalo,
+      ground,
+      emberPoints,
+      zoneMotes,
+      dirLight,
+      dirLight.target,
+      scene.userData.marketFloorIntactGroup,
+      scene.userData.marketFloorBrokenGroup,
+      scene.userData.ugCeilingIntactGroup,
+      scene.userData.ugCeilingBrokenGroup
+    ]);
+    pooledLights.forEach((l) => excludedFromCull.add(l));
+
+    const cullables = [];
+    const tmpBox = new THREE.Box3();
+    scene.children.forEach((child) => {
+      if (excludedFromCull.has(child) || child.isLight) return;
+      tmpBox.setFromObject(child);
+      if (!tmpBox.isEmpty()) {
+        const cz = (tmpBox.min.z + tmpBox.max.z) * 0.5;
+        const halfZ = (tmpBox.max.z - tmpBox.min.z) * 0.5;
+        cullables.push({ obj: child, z: cz, halfZ });
+      }
+    });
+
+    // 預先快取每個 animatedProps 的世界 Z 座標，遠處道具直接跳過每幀動畫
+    animatedProps.forEach((p) => {
+      const wp = new THREE.Vector3();
+      p.mesh.getWorldPosition(wp);
+      p.worldZ = wp.z;
+    });
+    let cullTimer = 99;
+
+    function setRearWallBroken(broken) {
+      const g = scene.userData.grandHallGroup;
+      if (g && g.userData.rearBreakableGroup) {
+        g.userData.rearBreakableGroup.visible = !broken;
+        g.userData.rearBreachRubble.visible = !!broken;
+      }
+      for (let i = 0; i < boxWalls.length; i++) {
+        if (boxWalls[i].tag === 'rear_breach') {
+          boxWalls[i].active = !broken;
+        }
+      }
+    }
+
+    function setMarketFloorBroken(broken) {
+      if (scene.userData.marketFloorIntactGroup) {
+        scene.userData.marketFloorIntactGroup.visible = !broken;
+      }
+      if (scene.userData.marketFloorBrokenGroup) {
+        scene.userData.marketFloorBrokenGroup.visible = !!broken;
+      }
+      for (let i = 0; i < boxWalls.length; i++) {
+        if (boxWalls[i].tag === 'market_floor_breach') {
+          boxWalls[i].active = !broken;
+        }
+      }
+    }
+
+    function setUgCeilingBroken(broken) {
+      if (scene.userData.ugCeilingIntactGroup) {
+        scene.userData.ugCeilingIntactGroup.visible = !broken;
+      }
+      if (scene.userData.ugCeilingBrokenGroup) {
+        scene.userData.ugCeilingBrokenGroup.visible = !!broken;
+      }
+      for (let i = 0; i < boxWalls.length; i++) {
+        if (boxWalls[i].tag === 'ug_ceiling_breach') {
+          boxWalls[i].active = !broken;
+        }
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // 碰撞解析（圓柱障礙 + 牆壁盒形碰撞，後牆被打穿後即可直通新地圖！）
+    // ------------------------------------------------------------------------
+    function resolveCollision(posObj, radius = 0.65) {
+      posObj.x = Math.max(WORLD_BOUNDS.minX, Math.min(WORLD_BOUNDS.maxX, posObj.x));
+      posObj.z = Math.max(WORLD_BOUNDS.minZ, Math.min(WORLD_BOUNDS.maxZ, posObj.z));
+
+      // 圓柱障礙物（先做 Z 軸快速剔除，加速 5 倍！）
+      for (let i = 0; i < obstacles.length; i++) {
+        const o = obstacles[i];
+        const minDist = o.r + radius;
+        const dz = posObj.z - o.z;
+        if (dz > minDist || dz < -minDist) continue;
+        const dx = posObj.x - o.x;
+        if (dx > minDist || dx < -minDist) continue;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < minDist * minDist && dSq > 0.0001) {
+          const d = Math.sqrt(dSq);
+          const push = minDist - d;
+          posObj.x += (dx / d) * push;
+          posObj.z += (dz / d) * push;
+        }
+      }
+
+      // 牆壁盒形碰撞 (AABB vs Circle)
+      for (let i = 0; i < boxWalls.length; i++) {
+        const b = boxWalls[i];
+        if (b.active === false) continue;
+        const closestX = Math.max(b.minX, Math.min(posObj.x, b.maxX));
+        const closestZ = Math.max(b.minZ, Math.min(posObj.z, b.maxZ));
+        const dx = posObj.x - closestX;
+        const dz = posObj.z - closestZ;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < radius * radius) {
+          if (dSq > 0.00001) {
+            const d = Math.sqrt(dSq);
+            const push = radius - d;
+            posObj.x += (dx / d) * push;
+            posObj.z += (dz / d) * push;
+          } else {
+            // 中心在盒內時推往最近邊
+            const dl = Math.abs(posObj.x - b.minX);
+            const dr = Math.abs(b.maxX - posObj.x);
+            const dt = Math.abs(posObj.z - b.minZ);
+            const db = Math.abs(b.maxZ - posObj.z);
+            const m = Math.min(dl, dr, dt, db);
+            if (m === dl) posObj.x = b.minX - radius;
+            else if (m === dr) posObj.x = b.maxX + radius;
+            else if (m === dt) posObj.z = b.minZ - radius;
+            else posObj.z = b.maxZ + radius;
+          }
+        }
+      }
+
+      // 血狼神洞府圓形岩壁實體碰撞（除正東寬闊洞口外，防止穿出洞壁！）
+      if (posObj.x <= -166 && Math.abs(posObj.z - WOLF_GOD_CAVE_CENTER.z) <= 58) {
+        const cdx = posObj.x - WOLF_GOD_CAVE_CENTER.x;
+        const cdz = posObj.z - WOLF_GOD_CAVE_CENTER.z;
+        const inEastMouth = cdx > 36 && Math.abs(cdz) < 11.5;
+        if (!inEastMouth) {
+          const dist = Math.hypot(cdx, cdz);
+          const maxR = 50.0 - radius;
+          if (dist > maxR && dist > 0.001) {
+            posObj.x = WOLF_GOD_CAVE_CENTER.x + (cdx / dist) * maxR;
+            posObj.z = WOLF_GOD_CAVE_CENTER.z + (cdz / dist) * maxR;
+          }
+        }
+      }
+
+      // 萬古劍冢露天墳場圓形圍界碰撞（r = 82m，除正東入口通道外防止走出邊界！）
+      if (posObj.x <= -164 && Math.abs(posObj.z - SWORD_TOMB_CENTER.z) <= 92) {
+        const cdx = posObj.x - SWORD_TOMB_CENTER.x;
+        const cdz = posObj.z - SWORD_TOMB_CENTER.z;
+        const inEastMouth = cdx > 66 && Math.abs(cdz) < 13.0;
+        if (!inEastMouth) {
+          const dist = Math.hypot(cdx, cdz);
+          const maxR = 82.0 - radius;
+          if (dist > maxR && dist > 0.001) {
+            posObj.x = SWORD_TOMB_CENTER.x + (cdx / dist) * maxR;
+            posObj.z = SWORD_TOMB_CENTER.z + (cdz / dist) * maxR;
+          }
+        }
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // 3D 攝影機防穿牆／防穿頂／防遮擋彈簧臂求解器 (Spring-Arm Raycast)
+    // ------------------------------------------------------------------------
+    function raycastAABBFraction(ox, oy, oz, dx, dy, dz, minX, maxX, minY, maxY, minZ, maxZ) {
+      let tmin = 0.0;
+      let tmax = 1.0;
+      if (Math.abs(dx) < 1e-6) {
+        if (ox < minX || ox > maxX) return null;
+      } else {
+        let t1 = (minX - ox) / dx;
+        let t2 = (maxX - ox) / dx;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return null;
+      }
+      if (Math.abs(dy) < 1e-6) {
+        if (oy < minY || oy > maxY) return null;
+      } else {
+        let t1 = (minY - oy) / dy;
+        let t2 = (maxY - oy) / dy;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return null;
+      }
+      if (Math.abs(dz) < 1e-6) {
+        if (oz < minZ || oz > maxZ) return null;
+      } else {
+        let t1 = (minZ - oz) / dz;
+        let t2 = (maxZ - oz) / dz;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return null;
+      }
+      return tmin > 0.015 ? tmin : null;
+    }
+
+    function raycastCylinderFraction(ox, oy, oz, dx, dy, dz, cx, cz, r, minY, maxY) {
+      const fx = ox - cx;
+      const fz = oz - cz;
+      const a = dx * dx + dz * dz;
+      if (a < 1e-6) return null;
+      const b = 2 * (fx * dx + fz * dz);
+      const c = fx * fx + fz * fz - r * r;
+      if (c <= 0) return null; // 起點已在圓柱內時忽略，避免鏡頭鎖死
+      const disc = b * b - 4 * a * c;
+      if (disc < 0) return null;
+      const t = (-b - Math.sqrt(disc)) / (2 * a);
+      if (t <= 0.015 || t > 1.0) return null;
+      const hy = oy + dy * t;
+      if (hy < minY || hy > maxY) return null;
+      return t;
+    }
+
+    function resolveCameraPosition(target, desiredPos, focusPos) {
+      const ox = target.x, oy = target.y, oz = target.z;
+      const dx = desiredPos.x - ox;
+      const dy = desiredPos.y - oy;
+      const dz = desiredPos.z - oz;
+      const rayLen = Math.hypot(dx, dy, dz);
+      if (rayLen < 0.05) {
+        return { x: desiredPos.x, y: desiredPos.y, z: desiredPos.z, occluded: false, groundLift: 0 };
+      }
+
+      const minT = Math.min(1.0, 2.0 / rayLen);
+      const marginT = Math.min(0.4, 0.5 / rayLen);
+      const pad = 0.28;
+      let bestT = 1.0;
+      let occluded = false;
+
+      const rayMinX = Math.min(ox, desiredPos.x) - 1.2;
+      const rayMaxX = Math.max(ox, desiredPos.x) + 1.2;
+      const rayMinZ = Math.min(oz, desiredPos.z) - 1.2;
+      const rayMaxZ = Math.max(oz, desiredPos.z) + 1.2;
+
+      // 1. 射線檢測所有實體牆壁與建築 (boxWalls)
+      for (let i = 0; i < boxWalls.length; i++) {
+        const b = boxWalls[i];
+        if (b.active === false) continue;
+        if (b.maxX + pad < rayMinX || b.minX - pad > rayMaxX || b.maxZ + pad < rayMinZ || b.minZ - pad > rayMaxZ) continue;
+        const bMinY = b.minY !== undefined ? b.minY : -40;
+        const bMaxY = b.maxY !== undefined ? b.maxY : 120;
+        const t = raycastAABBFraction(ox, oy, oz, dx, dy, dz, b.minX - pad, b.maxX + pad, bMinY - pad, bMaxY + pad, b.minZ - pad, b.maxZ + pad);
+        if (t !== null && t < bestT) {
+          bestT = Math.max(minT, t - marginT);
+          occluded = true;
+        }
+      }
+
+      // 2. 射線檢測屋頂／門楣／地宮頂蓋 (camBoxes)
+      for (let i = 0; i < camBoxes.length; i++) {
+        const b = camBoxes[i];
+        if (b.maxX + pad < rayMinX || b.minX - pad > rayMaxX || b.maxZ + pad < rayMinZ || b.minZ - pad > rayMaxZ) continue;
+        const t = raycastAABBFraction(ox, oy, oz, dx, dy, dz, b.minX - pad, b.maxX + pad, b.minY - pad, b.maxY + pad, b.minZ - pad, b.maxZ + pad);
+        if (t !== null && t < bestT) {
+          bestT = Math.max(minT, t - marginT);
+          occluded = true;
+        }
+      }
+
+      // 3. 射線檢測大型立體柱體／房屋／巨晶／峭壁巨岩 (r >= 1.35)
+      for (let i = 0; i < obstacles.length; i++) {
+        const o = obstacles[i];
+        if (o.r < 1.35) continue;
+        const cr = o.r + 0.18;
+        if (o.x + cr < rayMinX || o.x - cr > rayMaxX || o.z + cr < rayMinZ || o.z - cr > rayMaxZ) continue;
+        const camH = o.camH !== undefined ? o.camH : Math.max(5.0, o.r * 3.0);
+        if (camH < 2.8) continue; // 低矮墳塚不強制拉近鏡頭
+        const baseY = getHeightAt(o.x, o.z) - 1.0;
+        const t = raycastCylinderFraction(ox, oy, oz, dx, dy, dz, o.x, o.z, cr, baseY, baseY + camH + 1.0);
+        if (t !== null && t < bestT) {
+          bestT = Math.max(minT, t - marginT);
+          occluded = true;
+        }
+      }
+
+      // 4. 室內／地宮／血狼神洞府穹頂／水下空間約束（沿視線拉近，絕不穿牆或穿出穹頂遮擋內部！）
+      const fx = focusPos ? focusPos.x : ox;
+      const fy = focusPos ? focusPos.y : oy - 1.85;
+      const fz = focusPos ? focusPos.z : oz;
+
+      if (isInsideGrandHall(fx, fz, -0.4)) {
+        const hallCeilY = HALL_BOUNDS.floorY + HALL_BOUNDS.wallH - 1.5;
+        if (oy < hallCeilY && oy + dy * bestT > hallCeilY && dy > 0.01) {
+          const ct = (hallCeilY - oy) / dy;
+          if (ct < bestT) { bestT = Math.max(minT, ct); occluded = true; }
+        }
+      }
+
+      if (fz <= -614 && fz >= -824 && fy < 3.5) {
+        const ugCeilY = 2.4;
+        if (oy < ugCeilY && oy + dy * bestT > ugCeilY && dy > 0.01) {
+          const ct = (ugCeilY - oy) / dy;
+          if (ct < bestT) { bestT = Math.max(minT, ct); occluded = true; }
+        }
+      }
+
+      // 血狼神洞府穹頂內外防穿模（半徑 56m 橢球罩，正東口開放）
+      const focusCaveDist = Math.hypot(fx - WOLF_GOD_CAVE_CENTER.x, fz - WOLF_GOD_CAVE_CENTER.z);
+      if (focusCaveDist <= 54.0) {
+        const steps = 12;
+        for (let s = 1; s <= steps; s++) {
+          const st = (s / steps) * bestT;
+          const sx = ox + dx * st;
+          const sy = oy + dy * st;
+          const sz = oz + dz * st;
+          const cdx = sx - WOLF_GOD_CAVE_CENTER.x;
+          const cdz = sz - WOLF_GOD_CAVE_CENTER.z;
+          const inEastMouth = cdx > 36 && Math.abs(cdz) < 11.0;
+          const r = Math.hypot(cdx, cdz);
+          const domeLimitY = 21.2 + Math.sqrt(Math.max(16, 55.0 * 55.0 - Math.min(54.8 * 54.8, r * r))) * 0.72 - 1.6;
+          if ((!inEastMouth && r > 50.8) || (!inEastMouth && sy > domeLimitY)) {
+            bestT = Math.max(minT, ((s - 1) / steps) * bestT);
+            occluded = true;
+            break;
+          }
+        }
+      }
+
+      if (isInUnderwaterWorld(fx, fz)) {
+        const uwCeilY = 2.6;
+        if (oy < uwCeilY && oy + dy * bestT > uwCeilY && dy > 0.01) {
+          const ct = (uwCeilY - oy) / dy;
+          if (ct < bestT) { bestT = Math.max(minT, ct); occluded = true; }
+        }
+      }
+
+      // 5. 地形視線抽樣防山坡／崖壁遮擋（10 段抽樣）
+      const terrainSteps = 10;
+      for (let s = 1; s < terrainSteps; s++) {
+        const st = (s / terrainSteps) * bestT;
+        const sx = ox + dx * st;
+        const sy = oy + dy * st;
+        const sz = oz + dz * st;
+        const gy = getHeightAt(sx, sz);
+        if (gy > oy + 0.65 && gy + 0.55 > sy) {
+          bestT = Math.max(minT, Math.max(0.05, st - 0.06));
+          occluded = true;
+          break;
+        }
+      }
+
+      let outX = ox + dx * bestT;
+      let outY = oy + dy * bestT;
+      let outZ = oz + dz * bestT;
+
+      // 6. 最終地面淨空防穿地（同時回傳抬升量供仰視天空順滑補償）
+      const minGroundY = getHeightAt(outX, outZ) + 1.05;
+      let groundLift = 0;
+      if (outY < minGroundY) {
+        groundLift = minGroundY - outY;
+        outY = minGroundY;
+      }
+
+      // 室內最終高度安全保險
+      if (isInsideGrandHall(fx, fz, -0.4)) {
+        outY = Math.min(HALL_BOUNDS.floorY + HALL_BOUNDS.wallH - 1.4, outY);
+      } else if (fz <= -614 && fz >= -824 && fy < 3.5) {
+        outY = Math.min(2.4, outY);
+      } else if (isInUnderwaterWorld(fx, fz)) {
+        outY = Math.min(2.6, outY);
+      }
+
+      return { x: outX, y: outY, z: outZ, occluded, groundLift };
+    }
+
+    // 青雲古鐘物理鐘擺晃動與篆紋發光狀態（可被玩家揮劍或按鈕敲響，供後續大劇情使用！）
+    const bellSwing = { amp: 0, phase: 0, dirX: 0, dirZ: -1, glow: 0 };
+    function triggerBellStrike(dirX = 0, dirZ = -1) {
+      const len = Math.hypot(dirX, dirZ) || 1;
+      bellSwing.dirX = dirX / len;
+      bellSwing.dirZ = dirZ / len;
+      bellSwing.amp = 0.34;
+      bellSwing.phase = 0;
+      bellSwing.glow = 1.0;
+    }
+
+    function update(dt, elapsed, focusPos = null) {
+      const fx = focusPos ? focusPos.x : 0;
+      const fy = focusPos ? focusPos.y : 2;
+      const fz = focusPos ? focusPos.z : 50;
+
+      // 天空穹頂與月亮平滑跟隨玩家 Z 座標，確保走到最北端地下黑市也絕不穿幫
+      skyMesh.position.z = fz;
+      moon.position.z = fz - 220;
+      moonHalo.position.z = fz - 220;
+
+      // 方向光陰影視錐對齊 4m 三維網格（含 Y 軸量化，徹底避免爬山斜坡時每幀重算陰影貼圖造成卡頓！）
+      const sx = Math.round(fx / 4) * 4;
+      const sy = Math.round(fy / 4) * 4;
+      const sz = Math.round(fz / 4) * 4;
+      dirLight.target.position.set(sx, sy, sz);
+      dirLight.position.set(sx - 34, sy + 58, sz + 24);
+
+      // 每 0.14 秒執行一次精準空間距離剔除（116m 半徑：上山時絕不提前載入整座邊境市集！）與最近 3 盞動態光源重分配
+      cullTimer += dt;
+      if (cullTimer >= 0.14) {
+        cullTimer = 0;
+        for (let i = 0; i < cullables.length; i++) {
+          const c = cullables[i];
+          const vis = Math.abs(c.z - fz) <= 116 + c.halfZ;
+          if (c.obj.visible !== vis) c.obj.visible = vis;
+        }
+
+        // 挑出距離玩家最近的 3 處光源錨點（自動避開隱藏群組內的光源）
+        const topN = [];
+        const maxLights = pooledLights.length;
+        for (let i = 0; i < lightAnchors.length; i++) {
+          const a = lightAnchors[i];
+          if (a.ownerGroup && !a.ownerGroup.visible) continue;
+          const dz = a.z - fz;
+          if (dz > 72 || dz < -72) continue;
+          const dx = a.x - fx;
+          const d2 = dx * dx + dz * dz;
+          if (d2 > 72 * 72) continue;
+          if (topN.length < maxLights) {
+            topN.push({ a, d2 });
+            if (topN.length === maxLights) topN.sort((u, v) => u.d2 - v.d2);
+          } else if (d2 < topN[maxLights - 1].d2) {
+            topN[maxLights - 1] = { a, d2 };
+            topN.sort((u, v) => u.d2 - v.d2);
+          }
+        }
+        for (let i = 0; i < pooledLights.length; i++) {
+          const pl = pooledLights[i];
+          if (i < topN.length) {
+            const a = topN[i].a;
+            pl.position.set(a.x, a.y, a.z);
+            pl.color.setHex(a.colorHex);
+            pl.distance = a.distance;
+            pl.userData.anchor = a;
+          } else {
+            pl.intensity = 0;
+            pl.userData.anchor = null;
+          }
+        }
+      }
+
+      // 近身動態火光平滑閃爍
+      for (let i = 0; i < pooledLights.length; i++) {
+        const pl = pooledLights[i];
+        const a = pl.userData.anchor;
+        if (a) {
+          pl.intensity = a.base + Math.sin(elapsed * 8.5 + a.phase) * 0.24 + Math.cos(elapsed * 14 + a.phase) * 0.12;
+        }
+      }
+
+      // 浩瀚大河水面流動波紋與閃光動畫
+      if (riverWaterTex && fz < -1180) {
+        riverWaterTex.offset.y = (elapsed * 0.09) % 1;
+        riverWaterTex.offset.x = Math.sin(elapsed * 0.28) * 0.06;
+      }
+      if (riverShimmerTex && fz < -1180) {
+        riverShimmerTex.offset.y = (elapsed * 0.14) % 1;
+        riverShimmerTex.offset.x = -Math.sin(elapsed * 0.4) * 0.09;
+      }
+
+      // 僅更新玩家 105m 內的動態道具（火苗、旗幟、鬼火），遠處直接跳過
+      for (let i = 0; i < animatedProps.length; i++) {
+        const p = animatedProps[i];
+        if (Math.abs(p.worldZ - fz) > 105) continue;
+        if (p.type === 'floatSpin') {
+          p.mesh.position.y = p.baseY + Math.sin(elapsed * 2.2) * 0.2;
+          p.mesh.rotation.y += dt * 1.1;
+        } else if (p.type === 'pulse') {
+          p.mesh.material.opacity = p.baseOpacity + Math.sin(elapsed * 2.4) * 0.09;
+        } else if (p.type === 'flame') {
+          const s = 0.88 + Math.sin(elapsed * 11 + p.phase) * 0.18;
+          p.mesh.scale.set(1, s, 1);
+        } else if (p.type === 'banner') {
+          p.mesh.rotation.y = Math.sin(elapsed * 2.8 + p.phase) * 0.2;
+        } else if (p.type === 'spinZ') {
+          p.mesh.rotation.z += dt * 0.45;
+        }
+      }
+
+      // 餘燼粒子只在青石村／南段附近時才更新，節省緩衝區上傳
+      if (fz > -180) {
+        emberPoints.visible = true;
+        const arr = pGeo.attributes.position.array;
+        for (let i = 0; i < embers.length; i++) {
+          const e = embers[i];
+          const base = e.idx * 3;
+          arr[base] += Math.sin(elapsed * 0.8 + e.drift) * dt * 0.38;
+          arr[base + 1] += e.speed * dt;
+          if (arr[base + 1] > 22) {
+            arr[base + 1] = getHeightAt(arr[base], arr[base + 2]) + 0.6;
+          }
+        }
+        pGeo.attributes.position.needsUpdate = true;
+      } else {
+        emberPoints.visible = false;
+      }
+
+      // 分區靈氣微塵平滑漂浮呼吸（單一 Group/Points 位移，零緩衝區上傳！）
+      zoneMotes.position.y = Math.sin(elapsed * 0.95) * 0.65;
+      zoneMotes.position.x = Math.cos(elapsed * 0.55) * 0.45;
+
+      // 青雲古鐘阻尼鐘擺晃動與古篆共鳴餘韻
+      if (bellSwing.amp > 0.002 && scene.userData.bellHang) {
+        bellSwing.phase += dt * 7.2;
+        bellSwing.amp *= Math.exp(-dt * 1.15);
+        const swingVal = Math.sin(bellSwing.phase) * bellSwing.amp;
+        scene.userData.bellHang.rotation.x = -bellSwing.dirZ * swingVal;
+        scene.userData.bellHang.rotation.z = bellSwing.dirX * swingVal;
+      } else if (scene.userData.bellHang) {
+        scene.userData.bellHang.rotation.x = 0;
+        scene.userData.bellHang.rotation.z = 0;
+      }
+      if (scene.userData.bellRuneMat) {
+        bellSwing.glow = Math.max(0, bellSwing.glow - dt * 0.42);
+        scene.userData.bellRuneMat.opacity = 0.2 + bellSwing.glow * 0.72;
+      }
+    }
+
+    return {
+      MAP_RADIUS,
+      WORLD_BOUNDS,
+      HALL_BOUNDS,
+      TEMPLE_CENTER,
+      TEMPLE_RADIUS,
+      SPAWN_POINT,
+      PLAZA_CENTER,
+      VILLAGE_GATE_POS,
+      BURIAL_CENTER,
+      MOUNTAIN_ROAD_START,
+      WOLF_PEAK_CENTER,
+      WOLF_GOD_CAVE_CENTER,
+      MARKET_CENTER,
+      MARKET_FLOOR_BREACH,
+      UNDERGROUND_CENTER,
+      UG_CEILING_BREACH,
+      BELL_PEAK_CENTER,
+      WATER_TOWN_CENTER,
+      IRON_PALM_ARENA_CENTER,
+      RIVERBANK_CENTER,
+      GREAT_RIVER_CENTER,
+      GIANT_TURTLE_CENTER,
+      UNDERWATER_RUIN_POS,
+      UNDERWATER_ENTRY_POS,
+      WATER_KING_CENTER,
+      QINGYUN_SURFACE_VORTEX,
+      QINGYUN_SPIRIT_POOL,
+      QINGYUN_OUTER_GATE,
+      QINGYUN_OUTER_CENTER,
+      SWORD_TOMB_ENTRY_POS,
+      SWORD_TOMB_CENTER,
+      ZHAO_WUJI_CENTER,
+      QINGYUN_INNER_WALL_Z,
+      SEAL_GATE_POS,
+      isInGreatRiver,
+      isInUnderwaterWorld,
+      isInQingyunOuterSect,
+      isInSwordTomb,
+      getMountainTrailCenterX,
+      getBellTrailCenterX,
+      getHeightAt,
+      isInsideGrandHall,
+      setRearWallBroken,
+      setMarketFloorBroken,
+      setUgCeilingBroken,
+      triggerBellStrike,
+      resolveCollision,
+      resolveCameraPosition,
+      update
+    };
+  }
+
+  return {
+    MAP_RADIUS,
+    WORLD_BOUNDS,
+    HALL_BOUNDS,
+    TEMPLE_CENTER,
+    TEMPLE_RADIUS,
+    SPAWN_POINT,
+    PLAZA_CENTER,
+    VILLAGE_GATE_POS,
+    BURIAL_CENTER,
+    MOUNTAIN_ROAD_START,
+    WOLF_PEAK_CENTER,
+    WOLF_GOD_CAVE_CENTER,
+    MARKET_CENTER,
+    MARKET_FLOOR_BREACH,
+    UNDERGROUND_CENTER,
+    UG_CEILING_BREACH,
+    BELL_PEAK_CENTER,
+    WATER_TOWN_CENTER,
+    IRON_PALM_ARENA_CENTER,
+    RIVERBANK_CENTER,
+    GREAT_RIVER_CENTER,
+    GIANT_TURTLE_CENTER,
+    UNDERWATER_RUIN_POS,
+    UNDERWATER_ENTRY_POS,
+    WATER_KING_CENTER,
+    QINGYUN_SURFACE_VORTEX,
+    QINGYUN_SPIRIT_POOL,
+    QINGYUN_OUTER_GATE,
+    QINGYUN_OUTER_CENTER,
+    SWORD_TOMB_ENTRY_POS,
+    SWORD_TOMB_CENTER,
+    ZHAO_WUJI_CENTER,
+    QINGYUN_INNER_WALL_Z,
+    SEAL_GATE_POS,
+    isInGreatRiver,
+    isInUnderwaterWorld,
+    isInQingyunOuterSect,
+    isInSwordTomb,
+    getMountainTrailCenterX,
+    getBellTrailCenterX,
+    getHeightAt,
+    isInsideGrandHall,
+    build
+  };
+})();

@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>八十一道枷鎖 · 3D 仙俠修真</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=20261216at" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <div id="game-root">
+    <!-- 3D 渲染容器與 2D 螢幕投影層 -->
+    <div id="webgl-container"></div>
+    <canvas id="overlay-canvas"></canvas>
+
+    <!-- 說書人開場序章 -->
+    <div id="storyteller-overlay" class="overlay storyteller-overlay active">
+      <div class="story-book-stage">
+        <div class="story-top-bar">
+          <div class="story-brand">
+            <span class="story-seal">說書</span>
+            <span class="story-game-name">八十一道枷鎖</span>
+            <span class="story-brand-sub">· 青石血夜序章</span>
+          </div>
+          <div class="story-top-actions">
+            <button id="btn-story-load" class="story-mini-btn load" title="從存檔槽或 .json 檔案讀取以前的進度">📂 讀取存檔</button>
+            <button id="btn-story-voice" class="story-mini-btn" title="開啟瀏覽器中文語音朗讀">🔈 說書朗讀：關</button>
+            <button id="btn-story-skip" class="story-mini-btn skip">跳過序章 ⏭</button>
+          </div>
+        </div>
+
+        <div class="story-frame">
+          <div id="story-art-wrap" class="story-art-wrap pan-zoom-in">
+            <img id="story-art-img" class="story-art-img" src="assets/story/chapter1_village.jpg" alt="青石破瓦" />
+          </div>
+          <div class="story-frame-vignette"></div>
+          <div class="story-chapter-ribbon">
+            <span id="story-chapter-num" class="story-chapter-num">第壹回</span>
+            <div class="story-chapter-titles">
+              <div id="story-chapter-en" class="story-chapter-en">PROLOGUE I · QINGSHI VILLAGE</div>
+              <h2 id="story-chapter-title" class="story-chapter-title">青石破瓦・寒門歲月</h2>
+            </div>
+          </div>
+        </div>
+
+        <div class="story-narration-box">
+          <div class="story-narrator-badge">📜 說書人</div>
+          <div id="story-opener" class="story-opener"></div>
+          <p id="story-body" class="story-body"></p>
+          <div id="story-highlight" class="story-highlight"></div>
+
+          <div class="story-controls-hint">
+            <span><kbd>WASD</kbd> 移動</span>
+            <span><kbd>左鍵</kbd> / <kbd>空白鍵</kbd> 靈劍三連斬</span>
+            <span><kbd>右鍵按住</kbd> 自由轉視角 · <kbd>T</kbd> 鎖定背後</span>
+            <span><kbd>1</kbd> 靈氣劍芒</span>
+            <span><kbd>2</kbd> 破妄震氣</span>
+            <span><kbd>3</kbd> / <kbd>H</kbd> 吐納療傷</span>
+            <span><kbd>Shift</kbd> 瞬步閃避</span>
+            <span><kbd>U</kbd> 仙氣修煉</span>
+            <span><kbd>B</kbd> 行囊合成/分解</span>
+            <span><kbd>P</kbd> 手動存檔</span>
+            <span><kbd>G</kbd> 前往大殿挑戰刀疤劉</span>
+          </div>
+        </div>
+
+        <div class="story-footer">
+          <button id="btn-story-prev" class="story-nav-btn" disabled>◂ 上一回</button>
+          <div id="story-dots" class="story-dots"></div>
+          <button id="btn-story-next" class="story-nav-btn primary"><span>聽下一回 ▸</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 戰鬥主 HUD -->
+    <div id="hud" class="hidden">
+      <!-- 左上：修為與狀態面板 -->
+      <div class="hud-panel player-panel">
+        <div class="player-head">
+          <div class="realm-seal" id="hud-level-badge">Lv.1</div>
+          <div>
+            <div class="player-name">青石遺孤</div>
+            <div class="player-realm" id="hud-realm">練氣境 1重・初成</div>
+          </div>
+          <div class="atk-pill" title="總攻擊力">⚔️ <span id="hud-atk-val">18</span></div>
+          <div class="soul-pill" title="靈魂（每擊殺 1 隻小怪 +1 靈魂，用於召喚殭屍）">👻 <span id="hud-souls-val">0</span></div>
+        </div>
+        <div class="player-resource-row">
+          <div class="res-chip stone-chip" title="靈石（擊殺敵人／分解裝備獲得，可在千面鬼邊境市集購買渡劫護盾）">💎 靈石 <strong id="hud-stones-val">0</strong></div>
+          <div class="res-chip shield-chip" title="渡劫護盾（最多設下 9 道，每道減免 50% 雷劫傷害）">🛡️ 渡劫護盾 <strong id="hud-shields-val">0/9</strong></div>
+        </div>
+
+        <div class="bar-group">
+          <div class="bar-label"><span>氣血</span><span id="hud-hp-text">120 / 120</span></div>
+          <div class="bar-track"><div id="hud-hp-fill" class="bar-fill hp" style="width:100%"></div></div>
+        </div>
+        <div class="bar-group">
+          <div class="bar-label"><span>能量</span><span id="hud-energy-text">100 / 100</span></div>
+          <div class="bar-track"><div id="hud-energy-fill" class="bar-fill energy" style="width:100%"></div></div>
+        </div>
+        <div class="bar-group">
+          <div class="bar-label"><span>修為經驗</span><span id="hud-exp-text">0 / 10</span></div>
+          <div class="bar-track"><div id="hud-exp-fill" class="bar-fill exp" style="width:0%"></div></div>
+        </div>
+
+        <div class="hud-quest-box">
+          <div class="quest-title">✦ 當前執念</div>
+          <div id="hud-quest-text" class="quest-text">擊敗北側破廟的野狗幫幫主・刀疤劉，奪回父母遺物「焦黑玉佩」</div>
+        </div>
+      </div>
+
+      <!-- 正上方：Boss 刀疤劉血條與 3 秒蓄力預警條 -->
+      <div id="boss-hud" class="boss-hud hidden">
+        <div class="boss-header">
+          <span class="boss-tag">區域頭目</span>
+          <span class="boss-name">野狗幫幫主・刀疤劉</span>
+          <span id="boss-hp-text" class="boss-hp-text">1200 / 1200</span>
+        </div>
+        <div class="boss-hp-track">
+          <div id="boss-hp-fill" class="boss-hp-fill" style="width:100%"></div>
+        </div>
+        <div id="boss-cast-wrap" class="boss-cast-wrap hidden">
+          <div id="boss-cast-name" class="boss-cast-name">⚠️ 裂地重斬（蓄力中 3.0s）</div>
+          <div class="boss-cast-track">
+            <div id="boss-cast-fill" class="boss-cast-fill" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右上：仙俠小地圖與功能鈕 -->
+      <div class="hud-top-right">
+        <div class="minimap-shell" id="btn-minimap-open" title="點擊開啟【區域大地圖】(快捷鍵 M)">
+          <canvas id="minimap-canvas" width="150" height="150"></canvas>
+          <div class="minimap-compass">北·大殿</div>
+          <div id="minimap-loc-label" class="minimap-loc">青石鎮廢墟</div>
+        </div>
+        <div class="quick-actions">
+          <button id="btn-open-region-map" class="hud-btn region-map-btn" title="檢視所屬區域完整地圖與地標進度（快捷鍵 M）">
+            <span>🗺️ 區域地圖 <kbd>M</kbd></span>
+            <span id="hud-region-sub" class="btn-sub">第一域</span>
+          </button>
+          <button id="btn-hud-tribulation" class="hud-btn tribulation-btn hidden" title="修為已至大境界巔峰，點擊引動天雷渡劫突破！">
+            <span>⚡ 引動天雷渡劫</span>
+            <span id="hud-trib-sub" class="btn-sub">護盾 0/9</span>
+          </button>
+          <button id="btn-hud-market-shop" class="hud-btn market-shop-btn hidden" title="邊境市集・天寶道商（快捷鍵 O）：購買渡劫護盾（最多 9 道，每道減傷 50%）">
+            <span>🏮 護盾商鋪 <kbd>O</kbd></span>
+            <span id="hud-shop-sub" class="btn-sub">100靈石/道</span>
+          </button>
+          <button id="btn-hud-strike-bell" class="hud-btn market-shop-btn hidden" title="敲響山頂青雲古鐘（也可直接揮劍敲擊！）">
+            <span>🔔 敲響青雲古鐘</span>
+            <span id="hud-bell-sub" class="btn-sub">揮劍亦可敲</span>
+          </button>
+          <button id="btn-hud-dive-ruin" class="hud-btn market-shop-btn hidden" title="潛入水下龍宮遺跡或上浮返回大河">
+            <span id="hud-dive-title">🌀 潛入水下遺跡</span>
+            <span id="hud-dive-sub" class="btn-sub">關水上飄(H)即下潛</span>
+          </button>
+          <button id="btn-open-cultivation" class="hud-btn">
+            <span>🔥 仙氣修煉 <kbd>U</kbd></span>
+            <span class="btn-sub">仙氣 <strong id="hud-xianqi-val">0</strong></span>
+            <span id="xianqi-dot" class="notify-dot hidden">0</span>
+          </button>
+          <button id="btn-open-bag" class="hud-btn">
+            <span>🎒 裝備行囊 <kbd>B</kbd></span>
+            <span class="btn-sub"><strong id="hud-bag-count">0</strong> 件</span>
+          </button>
+          <button id="btn-open-abilities" class="hud-btn">
+            <span>✨ 能力背包 <kbd>K</kbd></span>
+            <span class="btn-sub"><strong id="hud-ab-count">3/5</strong></span>
+          </button>
+          <button id="btn-goto-boss" class="hud-btn boss-btn">
+            <span>🏯 前往大殿 <kbd>G</kbd></span>
+            <span class="btn-sub">刀疤劉</span>
+          </button>
+          <button id="btn-save-game" class="hud-btn save-btn" title="開啟存檔／讀檔視窗（每次重開會重置，只能用存檔載入舊進度）">
+            <span>💾 存檔 / 讀檔 <kbd>P</kbd></span>
+            <span id="hud-save-status" class="btn-sub">尚未存檔</span>
+            <span id="save-unsaved-dot" class="notify-dot unsaved-dot hidden">!</span>
+          </button>
+          <div class="mini-row">
+            <button id="btn-cam-lock" class="hud-mini-btn" title="切換鏡頭自動鎖定在玩家背後（快捷鍵 T）">📷 視角：自由 [T]</button>
+            <button id="btn-bgm-toggle" class="hud-mini-btn" title="開關仙俠古箏背景樂">🎶 古箏：開</button>
+          </div>
+          <div class="mini-row">
+            <button id="btn-replay-story" class="hud-mini-btn">📜 序章</button>
+            <button id="btn-mute" class="hud-mini-btn">🔊 音效</button>
+            <button id="btn-open-author" class="hud-mini-btn author-mini-btn" title="開啟作者面板（快捷鍵 ` 或 F9）">🛠️ 作者</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 正下方：普攻 + 5 格自訂戰場能力槽 (1~5) + 瞬步 -->
+      <div class="skill-bar">
+        <button id="skill-btn-atk" class="skill-slot">
+          <span class="skill-key">左鍵 / Space</span>
+          <span class="skill-icon">⚔️</span>
+          <span class="skill-name">靈劍三連</span>
+          <span class="skill-cost">耗氣 10</span>
+        </button>
+        <div id="ability-slots-bar" class="ability-slots-bar"></div>
+        <button id="skill-btn-dash" class="skill-slot">
+          <span class="skill-key">Shift</span>
+          <span class="skill-icon">💨</span>
+          <span class="skill-name">瞬步閃避</span>
+          <span class="skill-cost">耗氣 15</span>
+          <span id="skill-cd-dash" class="skill-cd"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 仙氣修煉視窗 (U) -->
+    <div id="modal-cultivation" class="modal-backdrop hidden">
+      <div class="modal-card cultivation-modal">
+        <div class="modal-header">
+          <div>
+            <div class="modal-kicker">CULTIVATION · 納氣淬體 <span class="pause-pill">⏸ 外界時間已暫停</span></div>
+            <h3>修為與仙氣加點</h3>
+          </div>
+          <button class="modal-close" data-close-modal>✕</button>
+        </div>
+
+        <div class="cult-summary">
+          <div class="cult-pill">
+            <span class="label">當前修為</span>
+            <strong id="cult-realm">練氣境 1重・初成</strong>
+          </div>
+          <div class="cult-pill">
+            <span class="label">修為經驗</span>
+            <strong id="cult-exp">0 / 10</strong>
+          </div>
+          <div class="cult-pill highlight">
+            <span class="label">可用仙氣</span>
+            <strong id="cult-xianqi">0</strong>
+          </div>
+        </div>
+
+        <div id="cult-tribulation-box" class="cult-tribulation-box"></div>
+
+        <div class="upgrade-list">
+          <div class="upgrade-row">
+            <div>
+              <div class="up-title">⚔️ 基礎傷害 <span class="up-step">+5 / 點仙氣</span></div>
+              <div id="cult-atk-detail" class="up-detail"></div>
+            </div>
+            <button id="btn-up-atk" class="up-btn">注入 1 仙氣</button>
+          </div>
+          <div class="upgrade-row">
+            <div>
+              <div class="up-title">❤️ 血量上限 <span class="up-step">+20 / 點仙氣</span></div>
+              <div id="cult-hp-detail" class="up-detail"></div>
+            </div>
+            <button id="btn-up-hp" class="up-btn">注入 1 仙氣</button>
+          </div>
+          <div class="upgrade-row">
+            <div>
+              <div class="up-title">✨ 能量上限 <span class="up-step">+20 / 點仙氣</span></div>
+              <div id="cult-en-detail" class="up-detail"></div>
+            </div>
+            <button id="btn-up-en" class="up-btn">注入 1 仙氣</button>
+          </div>
+          <div class="upgrade-row">
+            <div>
+              <div class="up-title">⚡ 能量回復速度 <span class="up-step">+2/秒 / 點仙氣</span></div>
+              <div id="cult-enregen-detail" class="up-detail"></div>
+            </div>
+            <button id="btn-up-enregen" class="up-btn">注入 1 仙氣</button>
+          </div>
+          <div class="upgrade-row readonly">
+            <div>
+              <div class="up-title">🥾 身法移動速度</div>
+              <div id="cult-spd-detail" class="up-detail"></div>
+            </div>
+            <span class="up-note">由戰靴加成</span>
+          </div>
+          <div class="upgrade-row readonly">
+            <div>
+              <div class="up-title">💚 氣血回復</div>
+              <div id="cult-heal-detail" class="up-detail"></div>
+            </div>
+            <span class="up-note">不可升級 · 裝甲增強</span>
+          </div>
+          <div class="upgrade-row readonly">
+            <div>
+              <div class="up-title">🗡️ 武功・御劍術 <kbd>F</kbd></div>
+              <div id="cult-flight-detail" class="up-detail"></div>
+            </div>
+            <span class="up-note">隨飛行熟練精進</span>
+          </div>
+          <div class="upgrade-row readonly">
+            <div>
+              <div class="up-title">⛓️ 體內枷鎖</div>
+              <div id="cult-shackle-detail" class="up-detail"></div>
+            </div>
+            <span class="up-note">破枷鎖大幅強化</span>
+          </div>
+        </div>
+
+        <div class="modal-footer-row">
+          <span class="footer-tip">每重分 6 階（初成→小成→穩定→大成→圓滿→巔峰），突破大境界須渡九道天雷劫（築基劫仙氣×0.5、金丹劫×1.0、元嬰劫×1.5以此類推，全升血量×20；傷害集中最後一道且過程中不可回血，可至市集買最多 9 道護盾各減 50% 傷）</span>
+          <button id="btn-reset-save" class="mini-btn danger">重置存檔</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 能力背包視窗 (K)：戰場最多裝備 5 個能力 -->
+    <div id="modal-abilities" class="modal-backdrop hidden">
+      <div class="modal-card bag-modal">
+        <div class="modal-header">
+          <div>
+            <div class="modal-kicker">ABILITIES · 神通武學 <span class="pause-pill">⏸ 外界時間已暫停</span></div>
+            <h3>✨ 能力背包（戰場最多裝備 5 個能力 · 對應按鍵 1~5）</h3>
+          </div>
+          <button class="modal-close" data-close-modal>✕</button>
+        </div>
+
+        <div class="bag-section-title">戰場裝備槽（點選目標槽位後，於下方點擊裝備或調換）</div>
+        <div id="ab-equipped-slots" class="ab-slots-grid"></div>
+
+        <div class="bag-section-title" style="margin-top:14px;">已獲取能力（僅顯示目前已習得之武學與神通）</div>
+        <div id="ab-backpack-list" class="ab-bag-grid"></div>
+      </div>
+    </div>
+
+    <!-- 裝備行囊、合成與分解視窗 (B / Tab) -->
+    <div id="modal-bag" class="modal-backdrop hidden">
+      <div class="modal-card bag-modal">
+        <div class="modal-header">
+          <div>
+            <div class="modal-kicker">EQUIPMENT · 兵甲行囊 <span class="pause-pill">⏸ 外界時間已暫停</span></div>
+            <h3>裝備穿戴・同階合成 (+2%)・分解換經驗</h3>
+          </div>
+          <button class="modal-close" data-close-modal>✕</button>
+        </div>
+
+        <div class="bag-section-title">穿戴中裝備（武器・裝甲・飾品・戰靴）</div>
+        <div id="equipped-slots" class="gear-grid equipped-grid"></div>
+
+        <div id="synth-banner" class="synth-banner hidden"></div>
+
+        <div class="bag-toolbar">
+          <div class="bag-tabs">
+            <button class="bag-tab active" data-slot="all">全部</button>
+            <button class="bag-tab" data-slot="weapon">⚔️ 武器</button>
+            <button class="bag-tab" data-slot="armor">🛡️ 裝甲</button>
+            <button class="bag-tab" data-slot="accessory">📿 飾品</button>
+            <button class="bag-tab" data-slot="boots">🥾 戰靴</button>
+          </div>
+          <button id="btn-decompose-common" class="mini-btn danger">🔥 一鍵分解普通裝備</button>
+        </div>
+
+        <div id="bag-list" class="gear-grid bag-grid"></div>
+
+        <div class="modal-footer-row">
+          <span class="footer-tip">規則：兩個同品階裝備可合成使主裝加成 +2%｜不想要的裝備可分解成經驗｜Boss 掉落：95% 史詩 / 4% 傳說 / 1% 神話</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 作者面板密碼驗證視窗 -->
+    <div id="modal-author-auth" class="modal-backdrop hidden">
+      <div class="modal-card auth-pass-modal">
+        <div class="modal-header">
+          <div>
+            <div class="modal-kicker">AUTHOR AUTH · 權限驗證 <span class="pause-pill">⏸ 外界時間已暫停</span></div>
+            <h3>🔒 請輸入作者密碼</h3>
+          </div>
+          <button class="modal-close" data-close-modal>✕</button>
+        </div>
+        <p class="auth-pass-tip">此面板為作者專屬調試控制台，請輸入驗證密碼以解鎖。</p>
+        <div class="auth-pass-row">
+          <input id="auth-pass-input" class="auth-input" type="password" inputmode="numeric" placeholder="請輸入密碼..." autocomplete="off" />
+          <button id="btn-auth-pass-submit" class="story-nav-btn primary">解鎖進入</button>
+        </div>
+        <div id="auth-pass-error" class="auth-pass-error"></div>
+      </div>
+    </div>
+
+    <!-- 作者控制台面板 (` / F9) -->
+    <div id="modal-author" class="modal-backdrop hidden">
+      <div class="modal-card author-modal">
+        <div class="modal-header">
+          <div>
+            <div class="modal-kicker">AUTHOR CONSOLE · 創世調試 <span class="pause-pill">⏸ 外界時間已暫停</span></div>
+            <h3>🛠️ 作者面板（境界・能力・傳送・裝備控制台）</h3>
+          </div>
+          <button class="modal-close" data-close-modal>✕</button>
+        </div>
+
+        <!-- 頂部分頁導覽列 -->
+        <div class="author-tabs" id="author-tabs">
+          <button class="author-tab-btn active" data-auth-tab="stats">📊 境界＆數值</button>
+          <button class="author-tab-btn" data-auth-tab="abilities">✨ 單獨獲得能力</button>
+          <button class="author-tab-btn" data-auth-tab="teleport">🗺️ 全圖傳送</button>
+          <button class="author-tab-btn" data-auth-tab="gear">⚔️ 裝備神鑄</button>
+          <button class="author-tab-btn" data-auth-tab="events">🎬 破鎖＆刷新</button>
+        </div>
+
+        <!-- 分頁 1：境界設定 ＆ 數值調整 -->
+        <div class="author-tab-panel active" data-auth-panel="stats">
+          <div class="author-section">
+            <div class="bag-section-title">⚡ 常用狀態與資源</div>
+            <div class="author-quick-grid">
+              <button id="btn-auth-god" class="mini-btn author-toggle">🛡️ 無敵模式：關</button>
+              <button id="btn-auth-inf-en" class="mini-btn author-toggle">⚡ 無限能量：關</button>
+              <button id="btn-auth-full-heal" class="mini-btn equip">✨ 氣血能量補滿</button>
+              <button id="btn-auth-add-xianqi" class="mini-btn synth">🔥 +100 仙氣</button>
+              <button id="btn-auth-give-shields" class="mini-btn equip">🛡️ +5000靈石＆9道護盾</button>
+              <button id="btn-auth-add-souls" class="mini-btn equip">👻 +30 靈魂</button>
+            </div>
+          </div>
+
+          <div class="author-section">
+            <div class="bag-section-title">🏔️ 精準境界設定（大境界 × 重數 × 小階段）</div>
+            <div class="auth-realm-bar">
+              <label class="auth-field">
+                <span>大境界</span>
+                <select id="auth-realm-major" class="auth-input"></select>
+              </label>
+              <label class="auth-field">
+                <span>重數 (1~9重)</span>
+                <select id="auth-realm-layer" class="auth-input"></select>
+              </label>
+              <label class="auth-field">
+                <span>小階段</span>
+                <select id="auth-realm-sub" class="auth-input"></select>
+              </label>
+            </div>
+            <div id="auth-realm-preview" class="auth-realm-preview">預覽：練氣境 1重・初成（Lv.1 / 486）</div>
+            <div class="save-btn-row" style="margin-top:8px;">
+              <button id="btn-auth-apply-realm" class="story-nav-btn primary">✅ 套用境界設定</button>
+              <button id="btn-auth-realm-up" class="mini-btn synth">⬆️ 連升 1 重 (+6階)</button>
+              <button id="btn-auth-test-tribulation" class="mini-btn danger">⚡ 直達當前大境界巔峰（測試渡劫）</button>
+              <button id="btn-auth-realm-max" class="mini-btn synth">👑 直達最高境界</button>
+            </div>
+          </div>
+
+          <div class="author-section">
+            <div class="bag-section-title">📊 直接修改玩家基礎數值（與裝備百分比加成相乘生效）</div>
+            <div class="author-stats-grid">
+              <label class="auth-field"><span>境界等級 (1~486)</span><input id="auth-level" class="auth-input" type="number" min="1" max="486" /></label>
+              <label class="auth-field"><span>當前經驗值</span><input id="auth-exp" class="auth-input" type="number" min="0" /></label>
+              <label class="auth-field"><span>可用仙氣</span><input id="auth-xianqi" class="auth-input" type="number" min="0" /></label>
+              <label class="auth-field"><span>基礎傷害</span><input id="auth-base-atk" class="auth-input" type="number" min="1" /></label>
+              <label class="auth-field"><span>基礎血量上限</span><input id="auth-base-hp" class="auth-input" type="number" min="10" /></label>
+              <label class="auth-field"><span>基礎能量上限</span><input id="auth-base-en" class="auth-input" type="number" min="10" /></label>
+              <label class="auth-field"><span>能量回復 / 秒</span><input id="auth-en-regen" class="auth-input" type="number" step="1" min="0" /></label>
+              <label class="auth-field"><span>基礎移速</span><input id="auth-move-spd" class="auth-input" type="number" step="0.5" min="2" /></label>
+              <label class="auth-field"><span>基礎自然回血 / 秒</span><input id="auth-hp-regen" class="auth-input" type="number" step="0.5" min="0" /></label>
+            </div>
+            <div class="save-btn-row" style="margin-top:10px;">
+              <button id="btn-auth-apply-stats" class="story-nav-btn primary">✅ 套用數值修改</button>
+              <button id="btn-auth-reset-overrides" class="mini-btn">恢復公式計算</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分頁 2：單獨獲得能力與熟練度設定 -->
+        <div class="author-tab-panel" data-auth-panel="abilities">
+          <div class="author-section">
+            <div class="bag-section-title">🌟 能力快捷管理（點擊下方卡片即可單獨獲得或升至大成）</div>
+            <div class="author-quick-grid">
+              <button id="btn-auth-unlock-all-abilities" class="mini-btn synth">🌟 一鍵獲得全部能力</button>
+              <button id="btn-auth-master-all-abilities" class="mini-btn equip">👑 一鍵全部能力升大成</button>
+              <button id="btn-auth-unlock-wolfgod" class="mini-btn synth">🐺 妖神套組（狼變身＋血氣斬）</button>
+              <button id="btn-auth-unlock-water" class="mini-btn synth">💧 水行套組（大水刃＋水線＋水行神通）</button>
+            </div>
+          </div>
+
+          <div class="author-section">
+            <div class="bag-section-title">🗡️ 御劍術熟練度快捷設定</div>
+            <div class="author-quick-grid">
+              <button class="mini-btn equip" data-auth-flight-uses="0">初開 (0次·5/s)</button>
+              <button class="mini-btn equip" data-auth-flight-uses="20">熟練 (20次·3/s)</button>
+              <button class="mini-btn equip" data-auth-flight-uses="50">精熟 (50次·2/s)</button>
+              <button class="mini-btn synth" data-auth-flight-uses="80">大成 (80次·1/s)</button>
+              <button id="btn-auth-zombie-master" class="mini-btn synth">🧟 召喚殭屍大成 (30次·召3隻)</button>
+            </div>
+          </div>
+
+          <div class="author-section">
+            <div class="bag-section-title">✨ 單獨獲得能力列表（獲得後自動加入能力背包）</div>
+            <div id="auth-abilities-grid" class="auth-ab-grid"></div>
+          </div>
+        </div>
+
+        <!-- 分頁 3：全地圖傳送 -->
+        <div class="author-tab-panel" data-auth-panel="teleport">
+          <div class="author-section">
+            <div class="bag-section-title">🏚️ 第一章・青石鎮與黑風山</div>
+            <div class="auth-tp-grid">
+              <button class="auth-tp-card" data-auth-tp="village">
+                <span class="tp-title">🏚️ 青石鎮廢墟</span>
+                <span class="tp-sub">出生點・測靈廣場・幫派小弟</span>
+              </button>
+              <button class="auth-tp-card" data-auth-tp="hall">
+                <span class="tp-title">⛩️ 荒山古廟大殿</span>
+                <span class="tp-sub">新手 Boss・刀疤劉</span>
+              </button>
+              <button id="btn-auth-goto-burial" class="auth-tp-card">
+                <span class="tp-title">🪦 村口・亂葬崗</span>
+                <span class="tp-sub">破大殿後牆・精英 Boss 腐屍道人</span>
+              </button>
+              <button id="btn-auth-goto-wolf" class="auth-tp-card danger">
+                <span class="tp-title">🐺 黑風林山頂</span>
+                <span class="tp-sub">野外 Boss・血狼王</span>
+              </button>
+              <button id="btn-auth-goto-wolfgod" class="auth-tp-card danger">
+                <span class="tp-title">🩸 血狼秘徑・血狼神洞府</span>
+                <span class="tp-sub">隱藏妖神 Boss・血狼神</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="author-section">
+            <div class="bag-section-title">🏮 第一章・邊境市集與地下百毒派</div>
+            <div class="auth-tp-grid">
+              <button id="btn-auth-goto-market" class="auth-tp-card">
+                <span class="tp-title">🏮 邊境大市集</span>
+                <span class="tp-sub">Boss・千面鬼</span>
+              </button>
+              <button class="auth-tp-card" data-auth-tp="shop">
+                <span class="tp-title">💎 天寶道商（渡劫商鋪）</span>
+                <span class="tp-sub">購買渡劫護盾＆回春丹</span>
+              </button>
+              <button id="btn-auth-goto-underground" class="auth-tp-card danger">
+                <span class="tp-title">🕳️ 地下黑市・百毒門</span>
+                <span class="tp-sub">破市集地板・黑市小弟</span>
+              </button>
+              <button class="auth-tp-card danger" data-auth-tp="widow">
+                <span class="tp-title">☠️ 百毒門內殿・煉毒壇</span>
+                <span class="tp-sub">區域守關・毒寡婦</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="author-section">
+            <div class="bag-section-title">🌊 第二章・煙雨江湖・青雲水鄉與大河</div>
+            <div class="auth-tp-grid">
+              <button class="auth-tp-card" data-auth-tp="bell">
+                <span class="tp-title">🔔 青雲古鐘山頂</span>
+                <span class="tp-sub">可敲響青雲古鐘</span>
+              </button>
+              <button id="btn-auth-goto-ch2" class="auth-tp-card">
+                <span class="tp-title">🌊 青雲水鄉・漕幫大碼頭</span>
+                <span class="tp-sub">水鬼＆Boss・鐵掌翻江</span>
+              </button>
+              <button id="btn-auth-goto-river" class="auth-tp-card">
+                <span class="tp-title">🏞️ 大河河岸・古渡口</span>
+                <span class="tp-sub">按 H 輕功水上飄渡河起點</span>
+              </button>
+              <button class="auth-tp-card danger" data-auth-tp="turtle">
+                <span class="tp-title">🐢 浩瀚大河・河底巨鼋領地</span>
+                <span class="tp-sub">自動開啟水上飄・30000 血巨鼋</span>
+              </button>
+              <button class="auth-tp-card" data-auth-tp="underwater">
+                <span class="tp-title">🌀 水下龍宮遺跡（水人＆水人王）</span>
+                <span class="tp-sub">2000 血水人＆5000 血水人王</span>
+              </button>
+              <button class="auth-tp-card" data-auth-tp="qingyun_outer">
+                <span class="tp-title">☁️ 青雲宗・外門廣場</span>
+                <span class="tp-sub">3000 血御劍青雲弟子＆廣場演武</span>
+              </button>
+              <button class="auth-tp-card" data-auth-tp="zhao_wuji">
+                <span class="tp-title">⚔️ 青雲長老・趙無極</span>
+                <span class="tp-sub">城牆前 Boss（40000 血 · 劍御／天降大劍／飲酒）</span>
+              </button>
+              <button class="auth-tp-card danger" data-auth-tp="sword_tomb">
+                <span class="tp-title">🗡️ 青雲秘境・萬古劍冢（無名殘魂）</span>
+                <span class="tp-sub">隱藏秘境 Boss（60000 血 · 10800連斬／一劍開天）</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分頁 4：裝備神鑄與身上改裝 -->
+        <div class="author-tab-panel" data-auth-panel="gear">
+          <div class="author-section">
+            <div class="bag-section-title">⚔️ 自訂神鑄裝備（任意部位・品階・自訂名稱與加成 %）</div>
+            <div class="author-forge-row">
+              <select id="auth-gear-slot" class="auth-input">
+                <option value="weapon">⚔️ 武器（攻擊%）</option>
+                <option value="armor">🛡️ 裝甲（血量與回血%）</option>
+                <option value="accessory">📿 飾品（能量%）</option>
+                <option value="boots">🥾 戰靴（移速%）</option>
+              </select>
+              <select id="auth-gear-rarity" class="auth-input">
+                <option value="common">普通 (5~10%)</option>
+                <option value="rare">稀有 (10~15%)</option>
+                <option value="epic">史詩 (20~35%)</option>
+                <option value="legendary">傳說 (40~50%)</option>
+                <option value="mythic" selected>神話 (60~80%)</option>
+              </select>
+              <input id="auth-gear-name" class="auth-input" type="text" placeholder="自訂名稱（可留空自動命名）" />
+              <input id="auth-gear-bonus" class="auth-input num" type="number" value="80" min="0" max="9999" title="自訂百分比加成" />
+              <span class="pct-unit">%</span>
+            </div>
+            <div class="save-btn-row" style="margin-top:10px;">
+              <button id="btn-auth-forge-equip" class="story-nav-btn primary">⚡ 生成並立即穿戴</button>
+              <button id="btn-auth-forge-bag" class="story-nav-btn">🎒 生成放入行囊</button>
+              <button id="btn-auth-full-mythic" class="mini-btn synth">👑 一鍵全套神話 (+80%)</button>
+              <button id="btn-auth-give-jade" class="mini-btn equip">📿 獲得焦黑玉佩</button>
+              <button id="btn-auth-give-fanjiang" class="mini-btn synth">⚔️ 獲得翻江鎮雲劍</button>
+              <button id="btn-auth-give-trident" class="mini-btn synth">🔱 獲得傳奇三叉戟</button>
+            </div>
+          </div>
+
+          <div class="author-section">
+            <div class="bag-section-title">🔧 即時修改身上穿戴中裝備</div>
+            <div id="auth-equipped-editor" class="auth-eq-list"></div>
+          </div>
+        </div>
+
+        <!-- 分頁 5：破鎖劇情演出＆Boss 刷新 -->
+        <div class="author-tab-panel" data-auth-panel="events">
+          <div class="author-section">
+            <div class="bag-section-title">⛓️ 逐道破鎖（每次破 1 道 · 最高 81 道）</div>
+            <div id="auth-shackle-status" class="auth-realm-preview" style="margin-bottom:10px;">目前已破枷鎖：0 / 81 道（全屬性 +0%）</div>
+            <div class="save-btn-row">
+              <button id="btn-auth-break-one-shackle" class="story-nav-btn primary">⛓️ 破一道鎖（+1 道 · 全屬性 +20%）</button>
+            </div>
+          </div>
+
+          <div class="author-section">
+            <div class="bag-section-title">🎬 破鎖劇情動畫測試（對應各章節 Boss 擊敗破鎖）</div>
+            <div class="author-quick-grid">
+              <button id="btn-auth-break-shackle" class="mini-btn synth">⛓️ 破第 1 道枷鎖（+20%＆萬金飛刺）</button>
+              <button id="btn-auth-corpse-shackle" class="mini-btn synth">⛓️ 腐屍破雙鎖（飛刺25塊＋召喚殭屍）</button>
+              <button id="btn-auth-wolf-shackle" class="mini-btn synth">⛓️ 血狼王破雙鎖（金・鐵陣）</button>
+              <button id="btn-auth-ghost-shackle" class="mini-btn synth">⛓️ 千面鬼破雙鎖（鐵陣大成＋黑毒粉）</button>
+              <button id="btn-auth-widow-shackle" class="mini-btn synth">🟨 毒寡婦破九鎖（金・大金塊）</button>
+              <button id="btn-auth-ironpalm-shackle" class="mini-btn synth">🖐️ 鐵掌翻江破十一鎖（9倍大金塊＋如來佛掌）</button>
+            </div>
+          </div>
+
+          <div class="author-section">
+            <div class="bag-section-title">👹 Boss 狀態刷新</div>
+            <div class="author-quick-grid">
+              <button id="btn-auth-respawn-boss" class="mini-btn danger">👹 刷新刀疤劉</button>
+              <button class="mini-btn danger" data-auth-respawn="all">🔄 刷新全圖所有 Boss（滿血重生）</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 存檔與讀檔管理視窗 (P) -->
+    <div id="modal-save" class="modal-backdrop hidden">
+      <div class="modal-card save-modal">
+        <div class="modal-header">
+          <div>
+            <div class="modal-kicker">SAVE / LOAD · 三重玉簡封存 <span class="pause-pill">⏸ 外界時間已暫停</span></div>
+            <h3>儲存進度與讀取存檔（最多 3 個存檔槽）</h3>
+          </div>
+          <button class="modal-close" data-close-modal>✕</button>
+        </div>
+
+        <p class="save-notice">
+          每次重新開啟遊戲都會重置為全新開局（練氣境 1重），最多可保存 <strong>3 個獨立存檔槽</strong>，並可為個別存檔設置密碼保護（讀取、覆寫、刪除或匯入加密檔案時須驗證密碼）。
+        </p>
+
+        <div class="save-section">
+          <div class="bag-section-title">📜 本機存檔槽（最多 3 槽）</div>
+          <div class="save-pwd-bar">
+            <label for="save-new-password" class="save-pwd-label">🔑 存檔密碼（選填）：</label>
+            <input
+              id="save-new-password"
+              type="password"
+              class="save-pwd-input"
+              placeholder="輸入密碼即幫新存檔上鎖；留空則不設密碼"
+              autocomplete="new-password"
+              maxlength="32"
+            />
+          </div>
+          <div id="save-slots-list" class="save-slots-list"></div>
+        </div>
+
+        <div class="save-section">
+          <div class="bag-section-title">📁 實體存檔檔案（.json 隨身備份 · 同樣支援上方密碼鎖）</div>
+          <div class="save-btn-row">
+            <button id="btn-file-export" class="story-nav-btn">⬇️ 下載存檔檔 (.json)</button>
+            <button id="btn-file-import" class="story-nav-btn load-btn">⬆️ 匯入存檔檔 (.json)</button>
+            <input id="input-file-import" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 存檔密碼驗證／修改彈窗 -->
+    <div id="modal-save-pwd" class="modal-backdrop save-pwd-modal-backdrop hidden">
+      <div class="modal-card save-pwd-dialog">
+        <div class="modal-header">
+          <div>
+            <div class="modal-kicker">玉簡禁制 · 密碼驗證</div>
+            <h3 id="save-pwd-dialog-title">請輸入存檔密碼</h3>
+          </div>
+          <button id="btn-save-pwd-close" class="modal-close">✕</button>
+        </div>
+        <p id="save-pwd-dialog-desc" class="save-notice"></p>
+        <div class="save-pwd-bar" style="margin-bottom: 6px;">
+          <input
+            id="input-save-pwd-dialog"
+            type="password"
+            class="save-pwd-input"
+            placeholder="請輸入密碼…"
+            autocomplete="off"
+            maxlength="32"
+          />
+        </div>
+        <div id="save-pwd-dialog-extra" class="save-pwd-bar hidden" style="margin-bottom: 6px;">
+          <input
+            id="input-save-pwd-new"
+            type="password"
+            class="save-pwd-input"
+            placeholder="輸入新密碼（留空代表移除密碼鎖）"
+            autocomplete="new-password"
+            maxlength="32"
+          />
+        </div>
+        <div id="save-pwd-dialog-err" class="save-pwd-err"></div>
+        <div class="save-btn-row" style="justify-content: flex-end; margin-top: 10px;">
+          <button id="btn-save-pwd-cancel" class="mini-btn">取消</button>
+          <button id="btn-save-pwd-confirm" class="story-nav-btn primary">確認</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 首殺刀疤劉・奪回焦黑玉佩劇情彈窗 -->
+    <div id="modal-relic" class="modal-backdrop hidden">
+      <div class="modal-card relic-modal">
+        <div class="relic-kicker">✦ 血債初償・遺物歸手 ✦</div>
+        <h2 class="relic-title">奪回「焦黑玉佩」</h2>
+        <p class="relic-story">
+          隨著野狗幫幫主・刀疤劉轟然倒地，你從他懷中奪回了那塊被大火燻黑的玉佩。<br />
+          掌心剛一握緊，玉佩竟傳來一陣奇異的溫熱，彷彿有某種沉睡已久的金色微光在你體內輕輕震顫了一下……
+        </p>
+        <div id="relic-drop-summary"></div>
+        <div class="relic-actions">
+          <button id="btn-relic-equip" class="story-nav-btn primary">立即佩戴焦黑玉佩</button>
+          <button id="btn-relic-open-abilities" class="story-nav-btn">🎒 開啟能力背包 (K)</button>
+          <button class="story-nav-btn" data-close-modal>收入行囊</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 擊敗 Boss 新獲得能力展示彈窗 -->
+    <div id="modal-boss-rewards" class="modal-backdrop hidden">
+      <div class="modal-card boss-rewards-modal">
+        <div class="relic-kicker" id="boss-reward-kicker">✦ 斬敵悟道・新能力覺醒 ✦</div>
+        <h2 class="relic-title" id="boss-reward-title">擊敗 Boss 獲得新能力！</h2>
+        <p class="boss-reward-sub" id="boss-reward-sub"></p>
+        <div id="boss-reward-list" class="boss-reward-list"></div>
+        <div id="boss-reward-footer-drop" class="relic-bonus-drop"></div>
+        <div class="relic-actions">
+          <button id="btn-boss-reward-abilities" class="story-nav-btn primary">🎒 立即開啟能力背包 (K)</button>
+          <button class="story-nav-btn" data-close-modal>⚔️ 收下並繼續</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 死亡重生遮罩 -->
+    <div id="death-overlay" class="death-overlay hidden">
+      <div class="death-box">
+        <div class="death-title">氣 息 渙 散</div>
+        <div class="death-sub">「青石血仇未報，豈能就此倒下……」</div>
+        <div class="death-tip">即將在村後枯井處重聚氣息</div>
+      </div>
+    </div>
+
+    <!-- 沈下入海 ／ 破水浮上 全螢幕沉浸式水幕過場層 -->
+    <div id="water-transition-fx" class="water-transition-fx hidden">
+      <div id="water-fx-tint" class="water-fx-tint"></div>
+      <div id="water-fx-streaks" class="water-fx-streaks"></div>
+      <div id="water-fx-flash" class="water-fx-flash"></div>
+    </div>
+
+    <!-- Boss 處決電影黑邊與字幕 -->
+    <div id="cinema-overlay" class="cinema-overlay hidden">
+      <div class="cinema-bar top">✦ 決 殺 處 決 ✦</div>
+      <div id="cinema-subtitle" class="cinema-bar bottom"></div>
+    </div>
+
+    <!-- 紅白一閃・斬成兩半衝擊特效層 -->
+    <div id="execution-slash-overlay" class="execution-slash-overlay hidden">
+      <div class="exec-crimson-wash"></div>
+      <div class="exec-slash-beam"></div>
+      <div class="exec-slash-kanji">兩 斷</div>
+    </div>
+
+    <!-- 打破第一道枷鎖：恐怖金色能量沖天閃光層 -->
+    <div id="shackle-break-overlay" class="shackle-break-overlay hidden">
+      <div class="shackle-gold-wash"></div>
+      <div class="shackle-gold-pillar"></div>
+      <div id="shackle-break-title" class="shackle-gold-title">第 壹 道 枷 鎖 ・ 破</div>
+    </div>
+
+    <!-- 腐屍道人「迂腐死屍・迷昏臭氣」心神不寧暈眩濾鏡層 -->
+    <div id="miasma-overlay" class="miasma-overlay hidden">
+      <div class="miasma-badge">☠️ 迷昏臭氣・心神不寧（畫面搖晃 · -5 氣血/秒）</div>
+    </div>
+
+    <!-- 千面鬼「黑毒粉」屠村黑霧濾鏡層（每秒 -15 血量 + 緩速） -->
+    <div id="black-mist-overlay" class="black-mist-overlay hidden">
+      <div class="black-mist-badge">☠️ 黑霧毒粉侵蝕（緩速 · -15 氣血/秒）</div>
+    </div>
+
+    <!-- 毒寡婦「蝕骨毒風」濾鏡層（未按衝刺閃躲：每秒 -30 血量） -->
+    <div id="poison-wind-overlay" class="poison-wind-overlay hidden">
+      <div class="poison-wind-badge">🌪️ 蝕骨毒風入體（未衝刺閃躲 · -30 氣血/秒）</div>
+    </div>
+
+    <!-- 毒寡婦「十連毒飛刀」持續毒傷提示層（每層每秒 -5 血量） -->
+    <div id="dagger-poison-overlay" class="dagger-poison-overlay hidden">
+      <div class="dagger-poison-badge">🗡️ 飛刀劇毒（-5 氣血/秒）</div>
+    </div>
+
+    <!-- 第二章水鬼「水攤緩速」警示條 -->
+    <div id="water-slow-overlay" class="water-slow-overlay hidden">
+      <div class="water-slow-badge">💧 踏入水鬼水攤（移速大幅減緩！）</div>
+    </div>
+
+    <!-- 血狼神「魔血斬／疾影撕咬」持續流血警示條（-20 血/秒 · 10 秒） -->
+    <div id="blood-bleed-overlay" class="blood-bleed-overlay hidden">
+      <div id="blood-bleed-badge" class="blood-bleed-badge">🩸 魔血蝕骨（持續扣血 -20 氣血/秒）</div>
+    </div>
+
+    <!-- 玩家【狼變身】獨立狼身氣血與狀態提示條 -->
+    <div id="wolf-form-overlay" class="wolf-form-overlay hidden">
+      <div id="wolf-form-badge" class="wolf-form-badge">🐺 狼變身中｜狼身氣血 120 / 120（戰死自動變回人形 · 冷卻 30s）</div>
+    </div>
+
+    <!-- 輕功水上飄 (H) 與 水線高壓水柱 狀態提示條 -->
+    <div id="waterwalk-overlay" class="waterwalk-overlay hidden">
+      <div id="waterwalk-badge" class="waterwalk-badge">🌊 輕功水上飄開啟中（大河踏波耗氣 4/秒 · 無能量將直接溺死 · 按 H 關閉）</div>
+    </div>
+
+    <!-- 河底巨鼋噴泉必殺：千古水靈・水神「歐拉歐拉歐拉！」漫畫衝擊文字層 -->
+    <div id="ora-cutscene-overlay" class="ora-cutscene-overlay hidden">
+      <div id="ora-big-text" class="ora-big-text">歐 拉 歐 拉 歐 拉 歐 拉 ！！</div>
+      <div id="ora-sub-text" class="ora-sub-text">千古水靈・水神降臨</div>
+    </div>
+
+    <!-- 血狼王擊敗處決：瞬身背後連續 99 刀斬成碎片計數器層 -->
+    <div id="wolf-exec-overlay" class="wolf-exec-overlay hidden">
+      <div class="wolf-slash-lines"></div>
+      <div class="wolf-slash-box">
+        <div class="wolf-slash-num"><span id="wolf-slash-count">00</span><span class="wolf-slash-unit">斬</span></div>
+        <div id="wolf-slash-tag" class="wolf-slash-tag">瞬 身 連 斬 中 …</div>
+      </div>
+    </div>
+
+    <!-- 無名殘魂 10800 連斬專屬計數與神像齊斬特效層 -->
+    <div id="nameless-10800-overlay" class="nameless-10800-overlay hidden">
+      <div class="nameless-10800-box">
+        <div class="nameless-10800-num"><span id="nameless-10800-count">0</span><span class="nameless-10800-unit">斬</span></div>
+        <div id="nameless-10800-stage" class="nameless-10800-stage">⚔️ 單手狂揮・萬刃初現</div>
+      </div>
+    </div>
+
+    <!-- 一劍開天・極致開天裂地閃光衝擊層 -->
+    <div id="heaven-split-flash" class="heaven-split-flash hidden"></div>
+
+    <!-- 【金・大金塊】長按蓄力進度條（蓄力越久越大顆，滿蓄力 8 倍基礎傷害） -->
+    <div id="gold-charge-hud" class="gold-charge-hud hidden">
+      <div id="gold-charge-label" class="gold-charge-label">🟨 【金・大金塊】蓄力 0%</div>
+      <div class="gold-charge-track">
+        <div id="gold-charge-fill" class="gold-charge-fill"></div>
+      </div>
+    </div>
+
+    <!-- 邊境市集・天寶道商渡劫護盾商鋪 (O) -->
+    <div id="modal-market-shop" class="modal-backdrop hidden">
+      <div class="modal-card market-shop-modal">
+        <div class="modal-header">
+          <div>
+            <div class="modal-kicker">BORDER MARKET · 天寶道商 <span class="pause-pill">⏸ 外界時間已暫停</span></div>
+            <h3>🏮 邊境市集・渡劫護盾商鋪</h3>
+          </div>
+          <button class="modal-close" data-close-modal>✕</button>
+        </div>
+
+        <div class="cult-summary">
+          <div class="cult-pill highlight">
+            <span class="label">持有靈石</span>
+            <strong id="shop-stones-val">💎 0</strong>
+          </div>
+          <div class="cult-pill">
+            <span class="label">已設渡劫護盾</span>
+            <strong id="shop-shields-val">🛡️ 0 / 9 道</strong>
+          </div>
+          <div class="cult-pill">
+            <span class="label">當前雷劫減傷</span>
+            <strong id="shop-reduction-val">0%</strong>
+          </div>
+        </div>
+
+        <div class="shield-slots-wrap">
+          <div class="bag-section-title">九重渡劫護盾陣（最多設下 9 道，每道疊乘減免 50% 天雷傷害）</div>
+          <div id="shop-shield-orbs" class="shield-orbs-row"></div>
+          <div id="shop-dmg-preview" class="shop-dmg-preview"></div>
+        </div>
+
+        <div class="shop-items-list">
+          <div class="upgrade-row">
+            <div>
+              <div class="up-title">🛡️ 渡劫護盾（+1 道） <span class="up-step">每道減傷 50%</span></div>
+              <div class="up-detail">渡大境界天雷劫時自動展開，每道將剩餘天雷傷害折半（最多疊加 9 道，渡劫後消耗）。</div>
+            </div>
+            <button id="btn-shop-buy-shield" class="up-btn">💎 100 靈石購買</button>
+          </div>
+          <div class="upgrade-row">
+            <div>
+              <div class="up-title">✨ 一鍵設滿九道護盾 <span class="up-step">最高減傷 99.8%</span></div>
+              <div id="shop-fill-detail" class="up-detail">一次補足至 9 道渡劫護盾，輕鬆硬抗九霄天雷！</div>
+            </div>
+            <button id="btn-shop-buy-full" class="up-btn">補滿 9 道</button>
+          </div>
+          <div class="upgrade-row">
+            <div>
+              <div class="up-title">🍵 回春補氣丹 <span class="up-step">氣血能量全滿</span></div>
+              <div class="up-detail">市集煉丹師秘製丹藥，服下立即將氣血與能量補滿，助你以最佳狀態迎戰天雷或強敵。</div>
+            </div>
+            <button id="btn-shop-buy-heal" class="up-btn">💎 30 靈石服用</button>
+          </div>
+        </div>
+
+        <div id="shop-trib-action-row" class="modal-footer-row">
+          <span class="footer-tip">💡 擊殺小怪、Boss 或分解多餘裝備皆可獲得靈石！</span>
+          <button id="btn-shop-start-trib" class="story-nav-btn primary hidden">⚡ 立刻引動天雷渡劫</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 區域大地圖視窗 (M) -->
+    <div id="modal-region-map" class="modal-backdrop hidden">
+      <div class="modal-card region-map-modal">
+        <div class="modal-header">
+          <div>
+            <div class="modal-kicker">REGIONAL ATLAS · 仙途輿圖 <span class="pause-pill">⏸ 外界時間已暫停</span></div>
+            <h3 id="region-map-title">🗺️ 區域大地圖</h3>
+          </div>
+          <button class="modal-close" data-close-modal>✕</button>
+        </div>
+
+        <div class="author-tabs" id="region-map-tabs">
+          <button class="author-tab-btn active" data-region-tab="qingshi">🗺️ 第一域：青石荒野～百毒地宮</button>
+          <button class="author-tab-btn" data-region-tab="qingyun">🌊 第二域：青雲篇・煙雨大河</button>
+          <span id="region-current-pill" class="region-current-pill">📍 目前位於：第一域</span>
+        </div>
+
+        <div class="region-map-body">
+          <div class="region-canvas-wrap">
+            <canvas id="region-map-canvas" width="560" height="560"></canvas>
+            <div class="region-map-legend">
+              <span><i class="lg-dot player"></i> 玩家位置</span>
+              <span><i class="lg-dot boss"></i> 區域 Boss</span>
+              <span><i class="lg-dot secret"></i> 隱藏／特殊點</span>
+              <span><i class="lg-dot gate"></i> 通道／破口</span>
+            </div>
+          </div>
+          <div class="region-sidebar">
+            <div id="region-desc" class="region-desc"></div>
+            <div class="bag-section-title" style="margin-top:10px;">📍 區域地標與探索進度</div>
+            <div id="region-landmarks-list" class="region-landmarks-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 系統提示 Toast -->
+    <div id="toast-container"></div>
+  </div>
+
+  <!-- 遊戲腳本依序載入 -->
+  <script src="js/data.js?v=20261216at"></script>
+  <script src="js/audio.js?v=20261216at"></script>
+  <script src="js/storyteller.js?v=20261216at"></script>
+  <script src="js/world3d.js?v=20261216at"></script>
+  <script src="js/entities3d.js?v=20261216at"></script>
+  <script src="js/main.js?v=20261216at"></script>
+</body>
+</html>

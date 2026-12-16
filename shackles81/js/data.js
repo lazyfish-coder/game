@@ -1,0 +1,1408 @@
+// ============================================================================
+// 《八十一道枷鎖》核心資料、修為公式、裝備品階與隱藏世界觀架構
+// ============================================================================
+
+window.GAME_DATA = (() => {
+  // --------------------------------------------------------------------------
+  // 1. 說書人開場序章（嚴格貼合前置故事，不提前劇透隱藏真相）
+  // --------------------------------------------------------------------------
+  const PROLOGUE_CHAPTERS = [
+    {
+      num: '第壹回',
+      en: 'PROLOGUE I · QINGSHI VILLAGE',
+      title: '青石破瓦・寒門歲月',
+      image: 'assets/story/chapter1_village.jpg',
+      panClass: 'pan-zoom-in',
+      opener: '「生於青石最偏處，寒瓦遮風不遮霜。」',
+      body: '你出生在青石鎮最偏僻的破瓦房裡。父親長年臥病在床，母親靠替人漿洗縫補勉強換幾口糙米，日子過得連野狗都嫌清苦。村裡人見了你家，總免不了嘆一口氣。',
+      highlight: '那時的你以為，這輩子最大的願望，不過是讓爹娘吃上一頓飽飯。'
+    },
+    {
+      num: '第貳回',
+      en: 'PROLOGUE II · EIGHTY-ONE GOLDEN BEAMS',
+      title: '測靈神異・八十一道金光',
+      image: 'assets/story/chapter2_81beams.jpg',
+      panClass: 'pan-up',
+      opener: '「一道萬中無一，三道大帝之姿——而你，撐爆了天地的極限。」',
+      body: '十歲那年，仙門執事下山擺開測靈柱與測靈球。大多數孩子手貼上去，靈根球連半點微光都沒有。輪到你時，掌心剛一觸及球面，整顆寶珠猛然劇震嗡鳴！一道、二道、三道金光接連炸開，緊接著金光如狂潮般直貫雲霄，將半邊天空染成白晝——整整八十一道！翻遍古籍，人族最高紀錄不過五道，而你硬生生撐爆了測靈球的極限。',
+      highlight: '消息如野火般傳遍修真界，各大聖地、古教與頂級宗門連夜爭搶。'
+    },
+    {
+      num: '第參回',
+      en: 'PROLOGUE III · THE CRIMSON NIGHT',
+      title: '黑霧蔽月・血色長夜',
+      image: 'assets/story/chapter3_massacre.jpg',
+      panClass: 'pan-right',
+      opener: '「沒等來接引飛舟，等來的卻是漫天火光。」',
+      body: '就在測出八十一道金光的當晚，夜半時分，青石鎮被一團不知名的黑霧籠罩。沒有任何徵兆，也沒有任何活口，火光與慘叫只持續了短短半刻鐘。你在父母拼死掩護下，順著村後的枯井暗道一路狂奔，回頭望去，整個村莊已化作焦黑煉獄，村長與鄉親們全數倒在血泊之中。',
+      highlight: '那一夜，天之驕子跌入泥淖，青石鎮化作死寂焦土。'
+    },
+    {
+      num: '第肆回',
+      en: 'PROLOGUE IV · OATH IN THE ASHES',
+      title: '禁忌微燙・踏血問道',
+      image: 'assets/story/chapter4_oath.jpg',
+      panClass: 'pan-zoom-out',
+      opener: '「你活下來只有一個目的——變強，讓他們血債血償。」',
+      body: '此後你不敢暴露姓名，也不敢再碰任何測靈法器，只能在荒野與市井間流浪乞討、摸爬滾打。每當閉上眼，耳邊仍是那晚的火燒聲與慘叫。如今你重返破敗的青石鎮廢墟，緊握雙拳，體內那八十一道沉睡的禁忌靈根在暗夜裡隱隱發燙。而霸佔北側破廟的「野狗幫」，竟連父母留給你的唯一遺物「焦黑玉佩」也搶了去……',
+      highlight: '先從奪回「焦黑玉佩」開始——練氣入道，斬盡眼前宵小！'
+    }
+  ];
+
+  // --------------------------------------------------------------------------
+  // 2. 修為境界與經驗曲線
+  //    練氣境 1重 -> 2重：10
+  //    2重 -> 3重：11 (+1)
+  //    3重 -> 4重：13 (+2)
+  //    4重 -> 5重：16 (+3)
+  //    每次增量多 1：expRequired(lv) = 10 + (lv - 1) * lv / 2
+  // --------------------------------------------------------------------------
+  const REALM_STAGES = [
+    '練氣境',
+    '築基境',
+    '金丹境',
+    '元嬰境',
+    '化神境',
+    '煉虛境',
+    '合體境',
+    '大乘境',
+    '渡劫境'
+  ];
+
+  const SUB_STAGES = ['初成', '小成', '穩定', '大成', '圓滿', '巔峰'];
+  const LEVELS_PER_REALM = 9 * SUB_STAGES.length; // 每大境界 9 重 × 6 小階 = 54 級
+  const MAX_LEVEL = REALM_STAGES.length * LEVELS_PER_REALM; // 486 級
+
+  const TRIBULATION_CONFIG = {
+    maxShields: 9,
+    strikeCount: 9,        // 每次渡劫共降下九道天雷（前八道逐步削血，第九道集中最大傷害，過程中不可回血）
+    shieldCost: 100,       // 千面鬼市集：每道渡劫護盾 100 靈石
+    shieldDamageMult: 0.5, // 每道減免 50% 傷害（疊乘 0.5^n）
+    healPillCost: 30,      // 回春丹 30 靈石
+    breakthroughXianqi: 3  // 渡劫成功額外賜予 3 點仙氣
+  };
+
+  // 九道雷劫傷害權重：前 8 道共 35%（漸強），最後第 9 道滅世神雷獨佔 65%！
+  const TRIBULATION_STRIKE_WEIGHTS = [0.02, 0.025, 0.03, 0.035, 0.045, 0.055, 0.065, 0.075, 0.65];
+
+  function getObtainableXianqiAtLevel(level) {
+    const lv = Math.max(1, Math.floor(level));
+    const completedBreakthroughs = Math.floor((lv - 1) / LEVELS_PER_REALM);
+    const normalLevelUps = (lv - 1) - completedBreakthroughs;
+    return normalLevelUps + completedBreakthroughs * TRIBULATION_CONFIG.breakthroughXianqi;
+  }
+
+  // 各大境界雷劫仙氣倍率：築基劫 0.5（砍半）→ 金丹劫 1.0（全部）→ 元嬰劫 1.5 → 化神劫 2.0 → 以此類推每大境界 +0.5
+  function getTribulationXianqiMult(level) {
+    const lv = Math.max(1, Math.floor(level));
+    const stageIdx = Math.min(REALM_STAGES.length - 2, Math.floor((lv - 1) / LEVELS_PER_REALM));
+    return 0.5 * (stageIdx + 1);
+  }
+
+  // 雷劫原始總傷害：到該境界可獲得的總仙氣數 × 境界倍率（0.5 / 1.0 / 1.5...）× 20（每點仙氣升血數值）
+  function getTribulationRawDamage(level) {
+    const totalXianqi = getObtainableXianqiAtLevel(level);
+    const mult = getTribulationXianqiMult(level);
+    return Math.max(20, Math.round(totalXianqi * mult * PLAYER_BASE.upgradeHpStep));
+  }
+
+  // 將渡劫總傷害精準拆分至九道天雷（每道扣血漸強，大部分集中在第九道，總和精準等於 totalDamage）
+  function getTribulationStrikeDamages(totalDamage) {
+    const total = Math.max(0, Math.round(totalDamage));
+    const n = TRIBULATION_STRIKE_WEIGHTS.length;
+    const arr = new Array(n).fill(0);
+    if (total === 0) return arr;
+    if (total < n) {
+      const lastAmt = Math.max(1, Math.ceil(total * 0.6));
+      arr[n - 1] = lastAmt;
+      let rem = total - lastAmt;
+      for (let i = n - 2; i >= 0 && rem > 0; i--) {
+        arr[i] = 1;
+        rem--;
+      }
+      return arr;
+    }
+    let used = 0;
+    const minLast = Math.max(1, Math.min(total - (n - 1), Math.ceil(total * 0.55)));
+    const maxFirst = total - minLast;
+    for (let i = 0; i < n - 1; i++) {
+      let d = Math.max(1, Math.round(total * TRIBULATION_STRIKE_WEIGHTS[i]));
+      const slotsLeft = (n - 2) - i;
+      if (used + d > maxFirst - slotsLeft) {
+        d = Math.max(1, maxFirst - slotsLeft - used);
+      }
+      arr[i] = d;
+      used += d;
+    }
+    arr[n - 1] = Math.max(1, total - used);
+    return arr;
+  }
+
+  function getExpRequired(level) {
+    const lv = Math.max(1, Math.floor(level));
+    return 10 + ((lv - 1) * lv) / 2;
+  }
+
+  function getRealmName(level) {
+    const lv = Math.max(1, Math.floor(level));
+    const idx = lv - 1;
+    const stageIdx = Math.min(REALM_STAGES.length - 1, Math.floor(idx / LEVELS_PER_REALM));
+    const inStage = idx - stageIdx * LEVELS_PER_REALM;
+    const subLayer = Math.min(9, Math.floor(inStage / SUB_STAGES.length) + 1);
+    const subStage = SUB_STAGES[Math.min(SUB_STAGES.length - 1, inStage % SUB_STAGES.length)];
+    return `${REALM_STAGES[stageIdx]} ${subLayer}重・${subStage}`;
+  }
+
+  function isMajorRealmBottleneck(level) {
+    const lv = Math.max(1, Math.floor(level));
+    const stageIdx = Math.floor((lv - 1) / LEVELS_PER_REALM);
+    return lv % LEVELS_PER_REALM === 0 && stageIdx < REALM_STAGES.length - 1;
+  }
+
+  function getNextMajorRealmName(level) {
+    const lv = Math.max(1, Math.floor(level));
+    const nextStageIdx = Math.min(REALM_STAGES.length - 1, Math.floor((lv - 1) / LEVELS_PER_REALM) + 1);
+    return REALM_STAGES[nextStageIdx];
+  }
+
+  // --------------------------------------------------------------------------
+  // 3. 玩家基礎數值與仙氣加點
+  // --------------------------------------------------------------------------
+  const PLAYER_BASE = {
+    maxHp: 120,
+    maxEnergy: 100,
+    attack: 18,
+    moveSpeed: 9.5,
+    maxMoveSpeedMult: 7.5,             // 移動速度上限：最高為初始移速的 7.5 倍（71.25）
+    hpRegen: 3.0,              // 每秒自然回血（不可用仙氣升級，可透過裝甲裝備增強）
+    maxRegenRatio: 0.02,       // 回血與回能速度上限：最高為各自上限的 1/50（每秒 2%）
+    healSkillAmount: 25,       // 吐納療傷基礎回血（不可升級，可透過裝甲裝備增強）
+    healSkillCost: 20,         // 吐納療傷耗氣
+    healSkillCooldown: 8.0,    // 吐納療傷冷卻（秒）
+    energyRegen: 5,            // 初始每秒回復能量速度 5
+    basicAttackCost: 10,       // 每次揮劍消耗 10 能量
+    skillSlashCost: 25,        // 靈氣劍芒耗氣
+    skillBurstCost: 40,        // 破妄震氣耗氣
+    skillMetalCost: 60,           // 【金】萬金飛刺耗氣 60
+    skillMetalTotalDamage: 120,   // 初開保底總傷害 120
+    skillMetalTotalMult: 4.0,     // 初開：12 顆全中 = 基礎傷害 4 倍！
+    skillMetalSpikeCount: 12,     // 初開：周身召喚 12 顆小金塊刺
+    skillMetalMasterTotalDamage: 250, // 大成保底總傷害 250
+    skillMetalMasterTotalMult: 5.0,   // 大成：25 顆全中 = 基礎傷害 5 倍！
+    skillMetalMasterSpikeCount: 25,   // 大成：周身召喚 25 顆小金塊刺
+    skillMetalCooldown: 5.0,      // 冷卻 5 秒
+    skillZombieCost: 130,         // 召喚殭屍消耗 130 能量
+    skillZombieCooldown: 15.0,    // 召喚殭屍冷卻 15 秒
+    skillZombieMasterUses: 30,    // 使用 30 次後達到大成
+    skillZombieNoviceMax: 1,      // 初開：一次只能召喚 1 隻
+    skillZombieMasterMax: 3,      // 大成：最多一次召喚 3 隻
+    skillIronPrisonCost: 100,          // 【金・鐵陣】消耗 100 能量
+    skillIronPrisonDuration: 3.0,      // 初開：困住敵人 3 秒（1 個目標）
+    skillIronPrisonMasterDuration: 5.0,// 大成：最多困住 5 秒
+    skillIronPrisonMasterMaxTargets: 3,// 大成：最多一次關 3 個敵人
+    skillIronPrisonCooldown: 10.0,     // 冷卻 10 秒
+    skillIronPrisonRadius: 4.5,        // 鐵刺圓陣半徑
+    skillBlackPoisonCost: 70,          // 【黑毒粉】消耗 70 能量
+    skillBlackPoisonCooldown: 12.0,    // 冷卻 12 秒
+    skillBlackPoisonDuration: 6.5,     // 黑霧持續 6.5 秒
+    skillBlackPoisonRadius: 9.0,       // 黑霧範圍半徑
+    skillBlackPoisonDps: 25,           // 對敵人每秒造成 25 點黑毒傷害並緩速
+    skillGoldBlockCost: 90,            // 【金・大金塊】消耗 90 能量
+    skillGoldBlockCooldown: 9.0,       // 冷卻 9 秒
+    skillGoldBlockMaxCharge: 3.0,      // 最長蓄力 3.0 秒達極限體積與 8 倍傷害
+    skillGoldBlockMinMult: 1.5,        // 最短蓄力 1.5 倍基礎傷害
+    skillGoldBlockMaxMult: 6.0,        // 初開滿蓄力最大傷害 = 基礎傷害的 6 倍！
+    skillGoldBlockMasterMaxMult: 9.0,  // 大成滿蓄力最大傷害 = 基礎傷害的 9 倍！
+    skillGoldBlockMinRadius: 3.8,      // 最小落點衝擊半徑
+    skillGoldBlockMaxRadius: 10.5,     // 初開滿蓄力衝擊半徑
+    skillGoldBlockMasterMaxRadius: 14.5, // 大成 9 倍體積毀滅衝擊半徑
+    skillBuddhaPalmCost: 110,          // 【如來佛掌】消耗 110 能量
+    skillWolfTransformCost: 60,        // 【狼變身】消耗 60 能量（死了變回原樣、冷卻 30 秒！）
+    skillWolfTransformCooldown: 30.0,  // 狼變身冷卻 30 秒
+    wolfFormSpeedMult: 1.48,           // 狼變身疾奔移速倍率
+    wolfFormHpRatio: 0.1,              // 狼變身血量固定為玩家最大血量的十分之一（10%）
+    skillBloodQiSlashCost: 95,         // 【血氣斬】消耗 95 能量
+    skillBloodQiSlashCooldown: 11.0,   // 血氣斬初開冷卻 11 秒
+    skillBloodQiSlashMasterCooldown: 22.0, // 血氣斬大成冷卻 22 秒（隨持續時間拉長變為兩倍）
+    skillBloodQiSlashRadius: 16.5,     // 血氣斬空間連斬半徑
+    skillBloodQiSlashWaves: 14,        // 基礎空間斬擊參考段數
+    skillBloodQiSlashInterval: 0.13,   // 每 0.13 秒觸發一波空間血氣亂斬
+    skillBloodQiSlashNoviceDur: 2.0,   // 初開持續 2.0 秒
+    skillBloodQiSlashMasterDur: 10.0,  // 大成最多持續 10.0 秒
+    skillBloodQiSlashMasterUses: 30,   // 使用 30 次後達大成（最多持續 10 秒）
+    skillBloodQiSlashWaveMult: 0.65,   // 每段空間血斬傷害倍率
+    waterWalkCostPerSec: 4.0,          // 【輕功水上飄】(H) 在大河水面奔行每秒消耗 4 能量（耗盡即溺死！）
+    skillGiantWaterBladeCost: 85,      // 【大水刃】消耗 85 能量
+    skillGiantWaterBladeCooldown: 8.5, // 大水刃冷卻 8.5 秒
+    skillGiantWaterBladeMult: 5.5,     // 大水刃傷害倍率（基礎傷害 5.5 倍）
+    skillWaterBeamCostPerSec: 100,     // 【水線】按住持續噴射，每秒消耗 100 能量
+    skillWaterBeamDpsMult: 0.5,        // 【水線・初開】每秒造成基礎傷害的 0.5 倍＋擊退
+    skillWaterBeamMasterDpsMult: 1.5,  // 【水線・大成】傷害變為原本 3 倍（每秒 1.5 倍基礎傷害）！
+    skillWaterBeamMasterWidthScale: 2.35, // 【水線・大成】高壓水柱大幅變粗 2.35 倍！
+    skillWaterBeamMasterKnockMult: 2.4,// 【水線・大成】擊退力道大幅強化 2.4 倍！
+    skillWaterBeamRange: 30.0,         // 水線跟隨滑鼠最大射程 30m
+    skillWaterBeamBoomRadius: 4.2,     // 水線轟擊地板連續小爆炸波及半徑 4.2m
+    skillWaterBeamMasterBoomRadius: 6.2,// 【水線・大成】連爆波及半徑 6.2m
+    tridentThrowOutMult: 2.4,          // 傳奇三叉戟連點兩下投擲飛出倍率
+    tridentThrowReturnMult: 2.0,       // 傳奇三叉戟迴旋飛回倍率
+    tridentThrowRange: 28.0,           // 傳奇三叉戟最遠投擲距離 28m
+    tridentThrowCooldown: 1.6,         // 傳奇三叉戟迴旋投擲冷卻 1.6s
+    skillBuddhaPalmCooldown: 12.0,     // 冷卻 12 秒
+    skillBuddhaPalmMult: 6.5,          // 玩家如來佛掌傷害倍率
+    skillBuddhaPalmRadius: 16.0,       // 玩家如來佛掌巨掌衝擊半徑
+    skillHeavenSplitCost: 500,         // 【一劍開天】消耗 500 能量（究極劍冢大招！）
+    skillHeavenSplitCooldown: 30.0,    // 【一劍開天】冷卻 30 秒
+    skillHeavenSplitMult: 10.0,        // 【一劍開天】傷害為基礎攻擊的 10 倍！
+    skillHeavenSplitRadius: 22.0,      // 【一劍開天】終極開天爆炸半徑 22m
+    dashCost: 15,                      // 瞬步耗氣
+    upgradeAttackStep: 5,      // 1點仙氣：基礎傷害 +5
+    upgradeHpStep: 20,         // 1點仙氣：血量 +20
+    upgradeEnergyStep: 20,     // 1點仙氣：能量 +20
+    upgradeEnergyRegenStep: 2  // 1點仙氣：能量回復速度 +2/秒
+  };
+
+  // --------------------------------------------------------------------------
+  // 4. 裝備系統（四種部位 + 五大品階 + 合成 + 分解）
+  // --------------------------------------------------------------------------
+  const EQUIP_SLOTS = {
+    weapon:    { key: 'weapon',    name: '武器', icon: '⚔️', statKey: 'attack',    statLabel: '攻擊力' },
+    armor:     { key: 'armor',     name: '裝甲', icon: '🛡️', statKey: 'maxHp',     statLabel: '血量與回血' },
+    accessory: { key: 'accessory', name: '飾品', icon: '📿', statKey: 'maxEnergy', statLabel: '能量上限' },
+    boots:     { key: 'boots',     name: '戰靴', icon: '🥾', statKey: 'moveSpeed', statLabel: '移動速度' }
+  };
+
+  const SLOT_KEYS = ['weapon', 'armor', 'accessory', 'boots'];
+
+  const RARITIES = {
+    common: {
+      key: 'common',
+      name: '普通',
+      tier: 1,
+      minBonus: 5,
+      maxBonus: 10,
+      color: '#d8d4c8',
+      glow: 'rgba(216, 212, 200, 0.35)',
+      decomposeExp: 2
+    },
+    rare: {
+      key: 'rare',
+      name: '稀有',
+      tier: 2,
+      minBonus: 10,
+      maxBonus: 15,
+      color: '#5ec8ff',
+      glow: 'rgba(94, 200, 255, 0.45)',
+      decomposeExp: 4
+    },
+    epic: {
+      key: 'epic',
+      name: '史詩',
+      tier: 3,
+      minBonus: 20,
+      maxBonus: 35,
+      color: '#c77dff',
+      glow: 'rgba(199, 125, 255, 0.55)',
+      decomposeExp: 10
+    },
+    legendary: {
+      key: 'legendary',
+      name: '傳說',
+      tier: 4,
+      minBonus: 40,
+      maxBonus: 50,
+      color: '#ffbe3d',
+      glow: 'rgba(255, 190, 61, 0.65)',
+      decomposeExp: 22
+    },
+    mythic: {
+      key: 'mythic',
+      name: '神話',
+      tier: 5,
+      minBonus: 60,
+      maxBonus: 80,
+      color: '#ff5263',
+      glow: 'rgba(255, 82, 99, 0.75)',
+      decomposeExp: 45
+    }
+  };
+
+  const GEAR_NAMES = {
+    weapon: {
+      common: ['生鏽柴刀', '青石鐵劍', '破舊短刃', '流寇彎刀'],
+      rare: ['淬火青鋒', '寒鐵長劍', '青竹靈刃', '斬風鋼劍'],
+      epic: ['玄煞斷鋼劍', '紫霄靈劍', '血紋重鋒', '幽冥碎石刃'],
+      legendary: ['金闕破雲劍', '太乙赤霄劍', '龍淵古鋒'],
+      mythic: ['道源斬劫劍', '九霄太初神鋒']
+    },
+    armor: {
+      common: ['補丁布衣', '粗麻護胸', '流寇皮甲', '舊棉道袍'],
+      rare: ['青雲藤甲', '玄鐵軟甲', '靈絲道衣', '鎮石護鎧'],
+      epic: ['紫紋玄鱗甲', '煞骨戰袍', '幽影護心鎧', '雲霄法衣'],
+      legendary: ['鎏金護道甲', '天罡伏魔鎧', '太清寶衣'],
+      mythic: ['混沌不滅道袍', '九劫玄黃神甲']
+    },
+    accessory: {
+      common: ['粗石吊墜', '舊銅平安扣', '枯木護符', '青繩鈴鐺'],
+      rare: ['聚氣青玉', '寒泉珠串', '微光靈石墜', '玄鐵戒指'],
+      epic: ['紫府養神珮', '幽冥聚靈珠', '玄霄道紋環'],
+      legendary: ['金烏暖玉', '太極乾坤佩', '天機靈韻墜'],
+      mythic: ['太初道源印', '九天星辰神珮']
+    },
+    boots: {
+      common: ['草編行履', '破舊布靴', '青石草鞋', '粗皮短靴'],
+      rare: ['疾風布履', '靈鹿軟靴', '踏青雲履', '輕身鐵靴'],
+      epic: ['追影紫雲靴', '踏煞疾風履', '浮光靈步靴'],
+      legendary: ['縮地金紋靴', '御風凌霄履', '流光踏星靴'],
+      mythic: ['瞬空步虛神履', '九霄追日道靴']
+    }
+  };
+
+  // 特殊唯一遺物：焦黑玉佩（無法刪除、日後可隨進度覺醒變強）
+  function createScorchedJadePendant() {
+    return {
+      id: 'relic_scorched_jade',
+      name: '焦黑玉佩',
+      slot: 'accessory',
+      rarity: 'epic',
+      bonus: 35,
+      synthLevel: 0,
+      locked: true,
+      isRelic: true,
+      upgradeable: true,
+      desc: '父母拚死留下的唯一遺物。玉面雖被那夜大火燻黑，貼近胸口時卻隱隱傳來溫熱脈動，彷彿與體內沉睡的某種力量互相呼應。無法分解或刪除，日後可繼續變強。'
+    };
+  }
+
+  // 專屬傳說級仙劍：擊敗「漕幫大當家・鐵掌翻江」後獲得
+  function createFanjiangLegendarySword() {
+    return {
+      id: `legend_fanjiang_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      slot: 'weapon',
+      name: '翻江鎮雲劍',
+      rarity: 'legendary',
+      bonus: 50,
+      synthLevel: 0,
+      locked: false,
+      isRelic: false,
+      upgradeable: false,
+      desc: '擊敗漕幫大當家・鐵掌翻江奪得的傳說級仙劍，劍身銘刻青雲宗秘紋，攻擊力 +50%。'
+    };
+  }
+
+  // 專屬傳奇武器：擊敗水下小 Boss「水人王」後獲得【海皇・傳奇三叉戟】（連點兩下左鍵可投擲並自動迴旋飛回！）
+  function createLegendaryWaterTrident() {
+    return {
+      id: 'relic_water_trident',
+      slot: 'weapon',
+      name: '海皇・傳奇三叉戟',
+      rarity: 'legendary',
+      bonus: 50,
+      synthLevel: 0,
+      locked: true,
+      isRelic: true,
+      isTrident: true,
+      upgradeable: false,
+      desc: '擊敗水下龍宮小 Boss【水人王】奪得的傳奇三叉戟（攻擊 +50%）。裝備後快速連點滑鼠左鍵兩下（或連按空白鍵兩下），即可將三叉戟猛力擲出貫穿沿途敵人並自動迴旋飛回手中！'
+    };
+  }
+
+  let _uidSeq = 1;
+  function makeGearId() {
+    return `gear_${Date.now().toString(36)}_${(_uidSeq++).toString(36)}`;
+  }
+
+  function randInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function rollEquipment(rarityKey, forcedSlot) {
+    const r = RARITIES[rarityKey] || RARITIES.common;
+    const slot = forcedSlot || SLOT_KEYS[randInt(0, SLOT_KEYS.length - 1)];
+    const pool = GEAR_NAMES[slot][r.key];
+    const name = pool[randInt(0, pool.length - 1)];
+    const bonus = randInt(r.minBonus, r.maxBonus);
+    return {
+      id: makeGearId(),
+      name,
+      slot,
+      rarity: r.key,
+      bonus,
+      synthLevel: 0,
+      locked: false,
+      isRelic: false,
+      upgradeable: false,
+      desc: `${r.name}品階${EQUIP_SLOTS[slot].name}，可提升${EQUIP_SLOTS[slot].statLabel} +${bonus}%。`
+    };
+  }
+
+  // 小怪掉落：有機會獲得普通或稀有（5~15%）
+  function rollMobDrop() {
+    if (Math.random() > 0.58) return null;
+    const rarityKey = Math.random() < 0.72 ? 'common' : 'rare';
+    return rollEquipment(rarityKey);
+  }
+
+  // Boss 掉落：95% 史詩 / 4% 傳說 / 1% 神話
+  function rollBossDrop() {
+    const roll = Math.random() * 100;
+    let rarityKey = 'epic';
+    if (roll < 1) {
+      rarityKey = 'mythic';
+    } else if (roll < 5) {
+      rarityKey = 'legendary';
+    }
+    return rollEquipment(rarityKey);
+  }
+
+  // 分解裝備可獲得的經驗值
+  function getDecomposeExp(item) {
+    const r = RARITIES[item.rarity] || RARITIES.common;
+    return r.decomposeExp + (item.synthLevel || 0) * 2;
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. 敵人與第一隻 Boss 設定（精確數值）
+  // --------------------------------------------------------------------------
+  const ENEMIES = {
+    gang_thug: {
+      id: 'gang_thug',
+      name: '幫派小弟',
+      title: '野狗幫外圍流寇',
+      maxHp: 100,
+      damage: 20,
+      attackCooldown: 2.0,
+      exp: 3,
+      moveSpeed: 4.4,
+      aggroRange: 13,
+      attackRange: 2.5,
+      leashRange: 26,
+      respawnTime: 11
+    },
+    street_punk: {
+      id: 'street_punk',
+      name: '小混混',
+      title: '村口遊手好閒惡徒',
+      maxHp: 100,
+      damage: 20,
+      attackCooldown: 2.0,
+      exp: 3,
+      moveSpeed: 4.5,
+      aggroRange: 13,
+      attackRange: 2.5,
+      leashRange: 28,
+      respawnTime: 11
+    },
+    risen_corpse: {
+      id: 'risen_corpse',
+      name: '死屍',
+      title: '腐屍道人煉製活屍',
+      maxHp: 100,
+      damage: 20,
+      attackCooldown: 2.0,
+      exp: 2,
+      moveSpeed: 3.9,
+      aggroRange: 45,
+      attackRange: 2.4,
+      leashRange: 65,
+      respawnTime: 0
+    },
+    boss_corpse_daoist: {
+      id: 'boss_corpse_daoist',
+      name: '腐屍道人',
+      shortName: '腐屍道人',
+      title: '亂葬崗精英邪修',
+      maxHp: 3000,
+      exp: 60,
+      moveSpeed: 5.2,
+      aggroRange: 22,
+      leashRange: 62,
+      retreatHitThreshold: 5, // 被玩家攻擊超過 5 下觸發後撤跳
+      skills: {
+        summonCorpses: {
+          name: '死屍起棺',
+          chargeTime: 1.1,
+          count: 3,
+          corpseHp: 100,
+          corpseDamage: 20
+        },
+        toxicMiasma: {
+          name: '迂腐死屍・迷昏臭氣',
+          chargeTime: 0.9,
+          radius: 8.5,
+          duration: 7.0,
+          dps: 5,
+          debuffDuration: 3.5
+        },
+        boxingCombo: {
+          name: '奪寶身法・三連組合拳',
+          windup: 0.42,
+          punchDamage: 30, // 右勾 30 / 左勾 30 / 上勾 30
+          reach: 4.3
+        },
+        backflipRetreat: {
+          name: '後撤跳',
+          distance: 12.5,
+          duration: 0.48
+        }
+      }
+    },
+    mountain_wolf: {
+      id: 'mountain_wolf',
+      name: '黑風惡狼',
+      title: '黑風林山路野狼',
+      maxHp: 200,
+      damage: 50,
+      attackCooldown: 1.8,
+      exp: 8,
+      moveSpeed: 5.8,
+      aggroRange: 20,
+      attackRange: 3.2,
+      leashRange: 34,
+      respawnTime: 14,
+      leapHitThreshold: 2, // 被攻擊兩下後立即跳開
+      leapDistance: 7.5
+    },
+    black_market_thug: {
+      id: 'black_market_thug',
+      name: '黑市小弟',
+      title: '地下黑市瞬身打手',
+      maxHp: 200,           // 數值與黑風惡狼相同：200 血 / 50 傷
+      damage: 50,
+      attackCooldown: 1.8,
+      exp: 8,
+      moveSpeed: 5.8,
+      aggroRange: 17,
+      attackRange: 3.2,
+      leashRange: 26,
+      respawnTime: 14,
+      blinkCooldown: 4.6    // 專屬能力：瞬身至目標身後突襲
+    },
+    mountain_wolf_ch2: {
+      id: 'mountain_wolf_ch2',
+      name: '青雲山妖狼',
+      title: '青雲古鐘峰兇猛山狼',
+      maxHp: 500,           // 第二座山山路惡狼：500 血 / 100 傷
+      damage: 100,
+      attackCooldown: 1.75,
+      exp: 22,
+      moveSpeed: 6.1,
+      aggroRange: 20,
+      attackRange: 3.3,
+      leashRange: 34,
+      respawnTime: 14,
+      leapHitThreshold: 2,  // 被攻擊兩下後跳開
+      leapDistance: 7.5
+    },
+    water_ghost: {
+      id: 'water_ghost',
+      name: '水鬼',
+      title: '青雲水鄉怨靈水怪',
+      maxHp: 600,           // 第二章水鄉小怪：600 血 / 100 傷 / 製造緩速水攤
+      damage: 100,
+      attackCooldown: 1.85,
+      exp: 28,
+      moveSpeed: 5.4,
+      aggroRange: 20,
+      attackRange: 3.3,
+      leashRange: 34,
+      respawnTime: 15,
+      puddleCooldown: 6.0,
+      puddleRadius: 5.2,
+      puddleDuration: 7.5,
+      puddleSlowMult: 0.45
+    },
+    river_turtle: {
+      id: 'river_turtle',
+      name: '大河小烏龜',
+      title: '大河水域千年靈龜幼體',
+      maxHp: 1500,          // 血量 1500
+      damage: 200,          // 傷害 200（撞擊）
+      attackCooldown: 2.1,
+      exp: 44,
+      moveSpeed: 5.0,
+      aggroRange: 24,
+      attackRange: 3.4,
+      leashRange: 46,
+      respawnTime: 22,
+      ramSpeed: 15.5,
+      diveDuration: 1.7,
+      healMinPct: 0.10,     // 血量剩一半時潛下去游上來恢復 10%~20% 血量！
+      healMaxPct: 0.20,
+      diveCooldown: 20.0
+    },
+    ancient_water_soul: {
+      id: 'ancient_water_soul',
+      name: '萬古亡魂',
+      title: '河底巨鼋石碑喚出的上古水魂',
+      maxHp: 3000,          // 血量 3000
+      damage: 200,          // 傷害 200
+      attackCooldown: 2.0,
+      exp: 58,
+      moveSpeed: 5.8,
+      aggroRange: 46,
+      attackRange: 3.6,
+      leashRange: 72
+    },
+    boss_giant_turtle: {
+      id: 'boss_giant_turtle',
+      name: '河底巨鼋',
+      shortName: '河底巨鼋',
+      title: '背負上古石碑的千年老龜 · 大河水域野外 Boss',
+      maxHp: 30000,         // 血量 30000
+      exp: 600,
+      moveSpeed: 4.5,
+      aggroRange: 38,
+      leashRange: 96,
+      skills: {
+        ancientSoul: {
+          name: '萬古亡魂',
+          chargeTime: 0.85,
+          maxActive: 2
+        },
+        waterBlades: {
+          name: '三十連水刃',
+          chargeTime: 0.65,
+          totalCount: 30,     // 共 30 個水刃
+          damagePerBlade: 100,// 一刀 100 傷
+          interval: 0.095,
+          speed: 32
+        },
+        fountainOra: {
+          name: '大噴泉・千古水神歐拉連打',
+          stompWindup: 0.9,   // 舉起雙前足蓄力前搖 0.9 秒，拍下水面才引動紅圈與噴泉！
+          telegraphTime: 0.2, // 紅圈出現 0.2 秒後大噴泉爆發！
+          radius: 4.8,
+          totalDamage: 900    // 總傷害 900！
+        },
+        giantWaterBlade: {
+          name: '大水刃',
+          chargeTime: 0.9,
+          damage: 700,        // 一刀 700 傷（水刃體積十倍！）
+          speed: 28,
+          hitRadius: 5.4
+        },
+        tsunami: {
+          name: '滔天海嘯',
+          chargeTime: 1.05,
+          maxRadius: 38.0,
+          expandSpeed: 28.0,
+          damage: 320,        // 未衝刺閃躲即打飛玩家！
+          knockbackDist: 22.0
+        }
+      }
+    },
+    boss_iron_palm: {
+      id: 'boss_iron_palm',
+      name: '漕幫大當家・鐵掌翻江',
+      shortName: '鐵掌翻江',
+      title: '青雲水鄉・漕幫大當家',
+      maxHp: 20000,
+      exp: 520,
+      moveSpeed: 6.0,
+      aggroRange: 32,
+      leashRange: 84,
+      enrageHpRatio: 0.2,   // 剩餘 20% 血量（4000 血）觸發嗑藥變強動畫：攻/速/攻速全部 2 倍！
+      retreatHitThreshold: 6,
+      skills: {
+        ironPalmRiver: {
+          name: '鐵掌翻江',
+          windup: 0.56,
+          palmDamage: 500,  // 本身掌擊傷害 500
+          windDamage: 100,  // 推出的狂風波傷害 100
+          palmReach: 5.6,
+          windSpeed: 28,
+          windRange: 32
+        },
+        myriadSwords: {
+          name: '萬劍歸宗',
+          chargeTime: 1.0,
+          swordCount: 81,   // 召喚 81 把劍在他身後射向玩家
+          damagePerSword: 30,
+          speed: 38
+        },
+        backflipRetreat: {
+          name: '翻江後撤跳',
+          distance: 13.0,
+          duration: 0.44
+        },
+        blinkIronPalm: {
+          name: '瞬身・鐵掌翻江',
+          delayAfterBlink: 0.36,
+          palmDamage: 500,
+          windDamage: 100,
+          palmReach: 5.8
+        },
+        buddhaPalm: {
+          name: '如來佛掌',
+          leapDuration: 0.72,
+          hoverDuration: 0.75,
+          slamDuration: 1.45,
+          radius: 30.0,     // 毒寡婦黑霧 (20m) 的 1.5 倍！
+          damage: 700
+        },
+        hundredPalms: {
+          name: '百掌朝宗',
+          chargeTime: 0.85,
+          count: 20,        // 生成於玩家周圍一圈 20 個小掌印
+          damagePerPalm: 30,
+          ringRadius: 9.5,
+          speed: 24
+        }
+      }
+    },
+    boss_poison_widow: {
+      id: 'boss_poison_widow',
+      name: '百毒門外門執事・毒寡婦',
+      shortName: '毒寡婦',
+      title: '地下百毒派區域守關執事',
+      maxHp: 13500,
+      exp: 320,
+      moveSpeed: 6.4,
+      aggroRange: 28,
+      leashRange: 72,
+      retreatHitThreshold: 5,
+      skills: {
+        flyingVenom: {
+          name: '飛毒・落劍',
+          chargeTime: 0.44,
+          speed: 48,
+          damage: 75,         // 專打御劍空中目標，命中即強行射落！
+          cooldown: 4.0
+        },
+        poisonWind: {
+          name: '蝕骨毒風',
+          chargeTime: 1.05,   // 吹襲前蓄力預警，玩家須按衝刺 (Shift/空白鍵) 閃躲
+          sweepDuration: 0.72,
+          radius: 36.0,
+          dps: 30,            // 未按衝刺閃躲：每秒扣 30 血
+          debuffDuration: 5.0
+        },
+        throwingDaggers: {
+          name: '十連毒飛刀',
+          windup: 0.52,
+          count: 10,          // 射出 10 把毒飛刀
+          damage: 30,         // 每把直接傷害 30
+          dotDps: 5,          // 每把附加持續傷害 5/秒
+          dotDuration: 5.0,
+          speed: 32
+        },
+        giantBlackMist: {
+          name: '百毒黑霧',
+          chargeTime: 0.72,
+          radius: 20.0,       // 千面鬼 (10m) 的兩倍範圍！
+          duration: 8.5,
+          dps: 15
+        },
+        shadowBlinkBlast: {
+          name: '瞬身・黑氣貫背',
+          delayAfterBlink: 0.3, // 瞬身至玩家背後 0.3 秒後射出黑氣
+          damage: 150,          // 傷害 150
+          reach: 8.2
+        },
+        backflipRetreat: {
+          name: '毒影後撤跳',
+          distance: 12.0,
+          duration: 0.42
+        },
+        comboPunch: {
+          name: '百毒連環組合拳',
+          windup: 0.34,
+          punchDamage: 80,    // 一拳傷害 80（三連拳）
+          reach: 4.8
+        }
+      }
+    },
+    boss_thousand_faces: {
+      id: 'boss_thousand_faces',
+      name: '黑市情報販・千面鬼',
+      shortName: '千面鬼',
+      title: '地下黑市情報頭子',
+      maxHp: 11000,
+      exp: 220,
+      moveSpeed: 6.2,
+      aggroRange: 28,
+      leashRange: 74,
+      skills: {
+        disguise: {
+          name: '千面變身',
+          duration: 4.2,
+          ambushDamage: 95,
+          reach: 4.2
+        },
+        blackPoisonPowder: {
+          name: '黑毒粉・屠村黑霧',
+          chargeTime: 0.75,
+          radius: 10.0,
+          duration: 7.5,
+          dps: 15,          // 每秒扣 15 血量 + 緩速
+          debuffDuration: 3.0,
+          slowMult: 0.52
+        },
+        doubleRetreat: {
+          name: '雙重後撤跳',
+          hops: 2,          // 連續後撤跳兩次
+          hopDistance: 9.5,
+          hopDuration: 0.34
+        },
+        swordTripleSlash: {
+          name: '拔劍・三連斬',
+          windup: 0.34,
+          damage: 80,       // 每一劍傷害 80
+          reach: 4.8
+        },
+        vanishPierce: {
+          name: '鬼影消失・背後穿刺',
+          vanishDuration: 1.8,   // 消失幾秒後出現在背後
+          delayAfterAppear: 0.3, // 0.3 秒後刺穿玩家
+          damage: 110,
+          reach: 4.6
+        }
+      }
+    },
+    summoned_blood_wolf: {
+      id: 'summoned_blood_wolf',
+      name: '血狼神召喚狼',
+      maxHp: 200,
+      damage: 50,
+      attackCooldown: 2.0,
+      exp: 6,
+      moveSpeed: 6.4,
+      aggroRange: 34,
+      attackRange: 3.1,
+      leashRange: 44
+    },
+    boss_blood_wolf_god: {
+      id: 'boss_blood_wolf_god',
+      name: '血狼神',
+      shortName: '血狼神',
+      title: '黑風山隱藏洞府妖神',
+      maxHp: 15000,
+      exp: 360,
+      moveSpeed: 8.0,
+      aggroRange: 44,
+      leashRange: 88,
+      retreatHitThreshold: 5,
+      skills: {
+        bloodQiSlash: {
+          name: '血氣斬・萬刃裂空',
+          chargeTime: 0.72,
+          duration: 2.3,
+          interval: 0.21,   // 整個空間被瘋狂斬擊（約 11 連斬）
+          radius: 42.0,
+          damagePerSlash: 40 // 一劍傷害 40
+        },
+        blinkAvatarPounce: {
+          name: '瞬身・血狼法相下撲',
+          delayAfterBlink: 0.2, // 瞬身到玩家背後 0.2 秒後法相下撲！
+          damage: 400,          // 傷害 400
+          radius: 8.5
+        },
+        demonicBloodSlash: {
+          name: '普攻・魔血斬',
+          windup: 0.44,
+          reach: 9.2,
+          damage: 500,          // 一下傷害 500
+          bleedDps: 20,         // 持續扣血 20 滴/秒
+          bleedDuration: 10.0   // 持續 10 秒
+        },
+        backflipRetreat: {
+          name: '血影後撤跳',
+          distance: 18.0,
+          duration: 0.44
+        },
+        summonWolfPack: {
+          name: '召喚狼群',
+          chargeTime: 0.8,
+          count: 10,            // 召喚 10 隻狼！
+          maxActive: 10
+        },
+        frenzyBite: {
+          name: '疾影撕咬',
+          runDuration: 1.55,    // 快速跑來跑去製造血影殘象
+          biteWindup: 0.22,
+          reach: 5.5,
+          damage: 550,          // 最後到玩家面前一口咬下 550 傷害
+          bleedDps: 20,         // 20 滴持續扣血
+          bleedDuration: 10.0   // 持續 10 秒
+        },
+        skyRend: {
+          name: '血神墜劍爪',
+          chargeTime: 0.48,     // 發現玩家御劍立即蓄力飛撲！
+          flightTime: 0.36,     // 凌空飛躍拍落飛劍
+          damage: 420,          // 傷害 420 ＋ 強制擊落飛劍 ＋ 10 秒流血
+          radius: 8.8,
+          bleedDps: 20,
+          bleedDuration: 10.0,
+          cooldown: 3.0
+        }
+      }
+    },
+    boss_blood_wolf_king: {
+      id: 'boss_blood_wolf_king',
+      name: '血狼王',
+      shortName: '血狼王',
+      title: '黑風林深處野外妖獸霸主',
+      maxHp: 6000,
+      exp: 120,
+      moveSpeed: 6.4,
+      aggroRange: 28,
+      leashRange: 54,
+      skills: {
+        bloodClawCombo: {
+          name: '血爪三連擊',
+          chargeTime: 0.7,
+          waveCount: 3,
+          damage: 90,   // 三道血爪痕朝玩家飛來，每道傷害 90
+          speed: 29
+        },
+        bloodClawBasic: {
+          name: '普攻・血爪',
+          windup: 0.45,
+          reach: 6.4,   // 普通狼 3.2m 的兩倍範圍！
+          damage: 70
+        },
+        shadowBlink: {
+          name: '瞬身',
+          delayAfterBlink: 0.4, // 化為殘影到背後，0.4 秒後打出一擊
+          damage: 65,
+          reach: 4.8
+        },
+        skyClaw: {
+          name: '天爪',
+          chargeTime: 0.48,
+          flightTime: 0.42,
+          damage: 80,
+          radius: 5.2
+        }
+      }
+    },
+    boss_scar_liu: {
+      id: 'boss_scar_liu',
+      name: '野狗幫幫主・刀疤劉',
+      shortName: '刀疤劉',
+      title: '荒山破廟霸主',
+      maxHp: 1200,
+      exp: 28,
+      moveSpeed: 4.1,
+      aggroRange: 19,
+      leashRange: 26,
+      skills: {
+        heavySlam: {
+          name: '裂地重斬',
+          chargeTime: 0.7,
+          damage: 50,
+          radius: 7.2,
+          cooldown: 3.4
+        },
+        whirlwind: {
+          name: '拖劍狂風斬',
+          chargeTime: 1.0,
+          damage: 60,
+          radius: 6.4,
+          cooldown: 3.8
+        },
+        leapCrush: {
+          name: '霸王大跳重壓',
+          chargeTime: 1.5,
+          flightTime: 0.52,
+          damage: 70,
+          radius: 6.8,
+          cooldown: 4.5
+        }
+      }
+    },
+    waterman: {
+      id: 'waterman',
+      name: '水人',
+      maxHp: 2000,
+      damage: 130,
+      attackCooldown: 2.4,
+      exp: 95,
+      moveSpeed: 4.6,
+      aggroRange: 24,
+      leashRange: 38,
+      attackRange: 17.5,
+      beamWindup: 0.55,
+      beamDuration: 1.05,
+      beamRange: 20.0
+    },
+    boss_water_king: {
+      id: 'boss_water_king',
+      name: '水下霸主・水人王',
+      shortName: '水人王',
+      title: '水下龍宮遺跡小 Boss',
+      maxHp: 5000,
+      exp: 420,
+      moveSpeed: 5.8,
+      aggroRange: 30,
+      leashRange: 62,
+      skills: {
+        tridentThrust: {
+          name: '三叉戟猛刺',
+          windup: 0.58,
+          damage: 300,
+          reach: 7.4,
+          lungeDist: 5.0
+        },
+        tridentThrow: {
+          name: '三叉戟投擲迴旋',
+          windup: 0.65,
+          damage: 300,
+          speed: 32,
+          maxDist: 28
+        }
+      }
+    },
+    qingyun_disciple: {
+      id: 'qingyun_disciple',
+      name: '青雲弟子',
+      maxHp: 3000,
+      damage: 150,
+      attackCooldown: 1.85,
+      exp: 135,
+      moveSpeed: 5.5,
+      aggroRange: 22,
+      leashRange: 38,
+      attackRange: 3.1,
+      flyHpThreshold: 0.3,     // 血量降至 30%（900 血）時御劍飛起來！
+      flyAltitude: 7.8,
+      flyAttackRange: 26.0,
+      flyBoltSpeed: 28.0
+    },
+    boss_zhao_wuji: {
+      id: 'boss_zhao_wuji',
+      name: '青雲宗外門長老・趙無極',
+      shortName: '趙無極',
+      title: '當年主持測靈儀式的執事上司 · 試圖殺人滅口阻止你靠近青雲宗山門',
+      maxHp: 40000,            // 血量 40000
+      exp: 1200,
+      moveSpeed: 6.4,
+      aggroRange: 30,
+      leashRange: 72,
+      flyHpThreshold: 0.5,     // 血量 50% 以下開啟御劍！
+      flyAltitude: 7.6,
+      drinkLossStepPct: 0.1,   // 每被扣 10% 血量就飲酒回血
+      drinkHealMaxPct: 0.03,   // 最多回復 3% 血量（1200 血）
+      skills: {
+        basicWave: {
+          name: '普攻・裂空劍波',
+          windup: 0.45,
+          damage: 500,         // 揮劍掀起衝擊波，正中 500 傷
+          waveSpeed: 30,
+          range: 7.5
+        },
+        swordDefense: {
+          name: '劍御・赤炎絕斬',
+          spinDuration: 3.0,   // 3 秒劍刃殘影護身
+          auraRadius: 6.4,     // 身體周圍不可進入
+          tickInterval: 0.1,   // 每 0.1 秒扣 100 血
+          tickDamage: 100,
+          cleaveDamage: 1100,  // 紅眼揮紅劍重劈：1100 傷（需往前衝刺閃躲！）
+          cleaveRadius: 8.6
+        },
+        giantSword: {
+          name: '天降大劍',
+          delay: 2.0,          // 劍往上丟 2 秒後超大劍落下
+          damage: 800,         // 傷害 800
+          radius: 10.2
+        },
+        chaosBlink: {
+          name: '亂影瞬身斬',
+          blinkCount: 4,       // 數個胡亂瞬身後到玩家背後
+          blinkInterval: 0.24,
+          backWindup: 0.34,
+          damage: 700,         // 一劍砍出 700 傷
+          range: 5.8
+        },
+        thrust: {
+          name: '破風直刺',
+          windup: 0.55,
+          damage: 600,         // 直刺向玩家 600 傷
+          dashDist: 17.0,
+          hitRadius: 3.2
+        },
+        myriadSwords: {
+          name: '萬劍歸宗（八十一劍）',
+          chargeTime: 0.95,
+          totalCount: 81,      // 81 劍
+          damagePerSword: 60,  // 每把 60 傷
+          speed: 36,
+          fireInterval: 0.022
+        }
+      }
+    },
+    boss_nameless_soul: {
+      id: 'boss_nameless_soul',
+      name: '劍冢守墓靈・無名殘魂',
+      shortName: '無名殘魂',
+      title: '青雲宗禁地內的古劍劍靈 · 認可你的八十一道靈根，傳授核心劍訣',
+      maxHp: 60000,            // 血量 60000
+      exp: 6000,
+      spiritStones: 450,
+      moveSpeed: 7.4,
+      aggroRange: 54,
+      leashRange: 104,
+      optional: true,          // 非必打秘境隱藏 Boss
+      skills: {
+        skySlash: {
+          name: '斬天',
+          windup: 0.65,
+          damage: 1000,        // 揮出一劍超大劍氣，傷害 1000
+          speed: 34,
+          width: 14.5
+        },
+        godSlash: {
+          name: '斬神',
+          chargeTime: 1.05,
+          damage: 1000,        // 青綠色十倍巨型劍氣從天而降，傷害 1000
+          radius: 10.5
+        },
+        greenSpaceSlash: {
+          name: '翠影空間斬',
+          chargeTime: 0.72,
+          duration: 3.4,       // 血狼神同款全空間瘋狂亂斬（青綠色劍域版！）
+          interval: 0.14,
+          radius: 28.0,
+          damagePerSlash: 70
+        },
+        tenThousandSlashes: {
+          name: '10800連斬',
+          raiseTime: 1.0,      // 舉劍 1 秒
+          behindDelay: 0.1,    // 瞬移至背後 0.1 秒後砍下
+          hitRange: 6.2,
+          totalHits: 10800,
+          totalDamage: 2000    // 最後傷害共計 2000
+        },
+        rainSlash: {
+          name: '雨斬',
+          chargeTime: 0.85,
+          duration: 10.0,      // 劍氣雨持續 10 秒
+          spawnInterval: 0.14,
+          damage: 100,         // 每個劍氣傷害 100
+          hitRadius: 2.4
+        },
+        oneSwordOpensHeaven: {
+          name: '一劍開天',
+          chargeTime: 2.0,     // 以身化劍蓄勢 2 秒
+          damage: 3000,        // 終極一劍＋最壯觀爆炸特效，傷害 3000
+          radius: 17.5
+        }
+      }
+    }
+  };
+
+  // --------------------------------------------------------------------------
+  // 5b. 御劍術熟練度階級（依累計飛行次數進階：20次熟練 / 50次精熟 / 80次大成）
+  // --------------------------------------------------------------------------
+  const SWORD_FLIGHT_TIERS = [
+    { key: 'novice', name: '初開', costPerSec: 5, minUses: 0,  nextUses: 20 },
+    { key: 'adept',  name: '熟練', costPerSec: 3, minUses: 20, nextUses: 50 },
+    { key: 'expert', name: '精熟', costPerSec: 2, minUses: 50, nextUses: 80 },
+    { key: 'master', name: '大成', costPerSec: 1, minUses: 80, nextUses: null }
+  ];
+
+  function getSwordFlightTier(uses = 0) {
+    let cur = SWORD_FLIGHT_TIERS[0];
+    for (let i = 0; i < SWORD_FLIGHT_TIERS.length; i++) {
+      if (uses >= SWORD_FLIGHT_TIERS[i].minUses) cur = SWORD_FLIGHT_TIERS[i];
+    }
+    return cur;
+  }
+
+  function getZombieSummonTier(uses = 0) {
+    if (uses >= PLAYER_BASE.skillZombieMasterUses) {
+      return { key: 'master', name: '大成', maxSummon: PLAYER_BASE.skillZombieMasterMax, minUses: PLAYER_BASE.skillZombieMasterUses, nextUses: null };
+    }
+    return { key: 'novice', name: '初開', maxSummon: PLAYER_BASE.skillZombieNoviceMax, minUses: 0, nextUses: PLAYER_BASE.skillZombieMasterUses };
+  }
+
+  function getBloodQiSlashTier(uses = 0) {
+    const masterUses = PLAYER_BASE.skillBloodQiSlashMasterUses || 30;
+    const minDur = PLAYER_BASE.skillBloodQiSlashNoviceDur || 2.0;
+    const maxDur = PLAYER_BASE.skillBloodQiSlashMasterDur || 10.0;
+    const minCd = PLAYER_BASE.skillBloodQiSlashCooldown || 11.0;
+    const maxCd = PLAYER_BASE.skillBloodQiSlashMasterCooldown || minCd * 2;
+    const clamped = Math.max(0, Math.min(masterUses, uses || 0));
+    const ratio = clamped / masterUses;
+    const duration = +(minDur + ratio * (maxDur - minDur)).toFixed(1);
+    const cooldown = +(minCd + ratio * (maxCd - minCd)).toFixed(1);
+    if ((uses || 0) >= masterUses) {
+      return { key: 'master', name: '大成', duration: maxDur, cooldown: maxCd, minUses: masterUses, nextUses: null };
+    }
+    return { key: 'novice', name: '初開', duration, cooldown, minUses: 0, nextUses: masterUses };
+  }
+
+  // --------------------------------------------------------------------------
+  // 5c. 能力背包目錄（戰場最多裝備 5 個能力，對應快捷鍵 1~5）
+  // --------------------------------------------------------------------------
+  const ABILITIES = {
+    sword_wave: {
+      id: 'sword_wave',
+      name: '靈氣劍芒',
+      icon: '🌙',
+      category: '劍修武學',
+      costText: '耗氣 25',
+      desc: '向前斬出一道金色半月劍氣，貫穿沿途敵人造成 2.2 倍攻擊力傷害（冷卻 2.6 秒）。'
+    },
+    qi_burst: {
+      id: 'qi_burst',
+      name: '破妄震氣',
+      icon: '💥',
+      category: '劍修武學',
+      costText: '耗氣 40',
+      desc: '引爆周身靈氣震傷 6.5m 內所有敵人（2.8 倍攻擊力），同時回復 12% 氣血（冷卻 6 秒）。'
+    },
+    heal_breath: {
+      id: 'heal_breath',
+      name: '吐納療傷',
+      icon: '💚',
+      category: '養氣心法',
+      costText: '耗氣 20',
+      desc: '運轉靈息瞬間回復基礎 25 氣血（不可升級，可受裝甲加成強化；冷卻 8 秒）。'
+    },
+    sword_flight: {
+      id: 'sword_flight',
+      name: '御劍術',
+      icon: '🗡️',
+      category: '奪得武功',
+      costText: '依熟練 5~1/秒',
+      desc: '翻身召喚飛劍踩踏御空（Space 上升 · C 下降，高空可躲避地面敵人攻擊）。飛滿 20/50/80 次晉升熟練/精熟/大成！'
+    },
+    metal_spikes: {
+      id: 'metal_spikes',
+      name: '萬金飛刺',
+      icon: '✨',
+      category: '金之神通',
+      costText: '耗氣 60',
+      desc: '打破枷鎖覺醒的【金】之神通：初開召喚 12 顆金塊刺，全中造成 4 倍基礎傷害（保底 120）；擊敗腐屍道人破鎖晉升【大成】後召喚 25 顆齊射，全中造成 5 倍基礎傷害（保底 250 · 冷卻 5 秒）！'
+    },
+    summon_zombie: {
+      id: 'summon_zombie',
+      name: '召喚殭屍',
+      icon: '🧟',
+      category: '煉屍神通',
+      costText: '耗130·15s',
+      desc: '每擊敗 1 隻小怪獲得 1 靈魂，召喚出的殭屍完整繼承該敵人的原數值（如 100血/20傷/2秒攻速），且所有敵人會優先攻擊殭屍！初開限召 1 隻，用 30 次達【大成】後最多一次召 3 隻（耗氣 130 · 冷卻 15 秒）。'
+    },
+    metal_iron_prison: {
+      id: 'metal_iron_prison',
+      name: '金・鐵陣',
+      icon: '⛓️',
+      category: '金之神通',
+      costText: '耗100·困3~5s',
+      desc: '消耗 100 能量在敵人身旁升起玄鐵巨刺牢籠：初開困住 1 名敵人 3 秒；擊敗千面鬼破鎖達【大成】後，最多一次關 3 名敵人、最多關 5 秒！（冷卻 10 秒）'
+    },
+    black_poison_powder: {
+      id: 'black_poison_powder',
+      name: '黑毒粉',
+      icon: '☠️',
+      category: '百毒奇物',
+      costText: '耗70·黑霧緩速',
+      desc: '從千面鬼身上奪得的詭異黑霧毒粉：消耗 70 能量在身周灑出大片黑霧，使範圍內敵人持續扣血（25/秒）並陷入緩速！（冷卻 12 秒）'
+    },
+    giant_gold_block: {
+      id: 'giant_gold_block',
+      name: '金・大金塊',
+      icon: '🟨',
+      category: '金之最終神通',
+      costText: '長按蓄力·最高6~9倍',
+      desc: '【金之最終招式】長按技能鍵（1~5 / J 或按住技能鈕）蓄力凝聚純金巨方塊，蓄力越久越龐大並可遠距離投擲引爆！初開滿蓄力 6 倍基礎傷害；擊敗鐵掌翻江破鎖達【大成】後，最高可蓄至 9 倍傷害與 9 倍巨型體積！（耗氣 90 · 冷卻 9 秒）'
+    },
+    buddha_palm: {
+      id: 'buddha_palm',
+      name: '如來佛掌',
+      icon: '🖐️',
+      category: '奪得絕學',
+      costText: '耗110·從天而降',
+      desc: '擊敗漕幫大當家・鐵掌翻江奪得的鎮派絕學！躍空召喚遮天巨型純金如來佛掌從天轟落，對 16m 超大範圍內所有敵人造成 6.5 倍攻擊力毀滅重擊！（耗氣 110 · 冷卻 12 秒）'
+    },
+    wolf_transform: {
+      id: 'wolf_transform',
+      name: '狼變身',
+      icon: '🐺',
+      category: '妖神傳承',
+      costText: '耗60·冷卻30s',
+      desc: '擊敗隱藏洞府 Boss【血狼神】獲得的化形神通！化身疾速靈狼奔馳撕咬，狼身血量固定為玩家最大氣血的十分之一（10%）；狼身戰死即自動變回人形且不喪命，變回後進入 30 秒冷卻！（快捷鍵 L）'
+    },
+    blood_qi_slash: {
+      id: 'blood_qi_slash',
+      name: '血氣斬',
+      icon: '🩸',
+      category: '妖神傳承',
+      costText: '耗95·最多持續10秒',
+      desc: '擊敗隱藏洞府 Boss【血狼神】獲得的空間殺招！對周身 16.5m 空間發動鋪天蓋地的瘋狂血氣亂斬。初開持續 2 秒（冷卻 11 秒），隨熟練度遞增，累計使用 30 次達【大成】後最多可持續整整 10 秒、冷卻同步增至兩倍（22 秒）！（耗氣 95 · 快捷鍵 Y）'
+    },
+    giant_water_blade: {
+      id: 'giant_water_blade',
+      name: '大水刃',
+      icon: '🌊',
+      category: '水行神通',
+      costText: '耗85·十倍巨刃',
+      desc: '擊敗大河野外 Boss【河底巨鼋】獲得的巨型水行殺招！斬出體積十倍的滔天巨型水刃橫掃前方所有敵人，造成 5.5 倍基礎傷害！（耗氣 85 · 冷卻 8.5 秒 · 快捷鍵 I）'
+    },
+    water_beam: {
+      id: 'water_beam',
+      name: '水線',
+      icon: '💧',
+      category: '水行神通',
+      costText: '長按跟鼠·地板連爆',
+      desc: '擊敗【河底巨鼋】覺醒的水行神通！長按對應槽位鍵（或按住技能鈕）朝滑鼠指向持續噴射高壓水線，落點地板會不斷爆出連環水柱小爆炸，每秒造成基礎傷害 0.5 倍並附帶強力擊退（放開即停 · 每秒耗氣 100）。'
+    },
+    one_sword_opens_heaven: {
+      id: 'one_sword_opens_heaven',
+      name: '一劍開天',
+      icon: '⚔️',
+      category: '劍冢絕學',
+      costText: '耗500·10倍傷·30s',
+      desc: '擊敗青雲宗秘境隱藏 Boss【劍冢守墓靈・無名殘魂】獲得的核心劍訣！自己化入 22m 青金開天巨劍高舉劈天而下，引爆滿場雷電烈火、漫天碎石與狂暴立體衝擊波，對 22m 內所有敵人（含御空目標）造成基礎攻擊 10 倍的毀滅重擊！（耗氣 500 · 冷卻 30 秒 · 快捷鍵 6 或槽位 1~5）'
+    }
+  };
+
+  const MAX_ABILITY_SLOTS = 5;
+
+  // --------------------------------------------------------------------------
+  // 6. 隱藏世界觀底層狀態（供未來章節擴展，介面不對玩家提前劇透）
+  //    九大屬性：金、木、水、火、土、雷、風、時間、空間（共 81 道禁制鎖）
+  // --------------------------------------------------------------------------
+  const HIDDEN_SHACKLE_SCHEMA = {
+    totalShackles: 81,
+    elements: ['metal', 'wood', 'water', 'fire', 'earth', 'thunder', 'wind', 'time', 'space'],
+    shacklesPerElement: 9
+  };
+
+  return {
+    PROLOGUE_CHAPTERS,
+    REALM_STAGES,
+    SUB_STAGES,
+    LEVELS_PER_REALM,
+    MAX_LEVEL,
+    TRIBULATION_CONFIG,
+    getExpRequired,
+    getRealmName,
+    isMajorRealmBottleneck,
+    getNextMajorRealmName,
+    getObtainableXianqiAtLevel,
+    getTribulationXianqiMult,
+    getTribulationRawDamage,
+    getTribulationStrikeDamages,
+    PLAYER_BASE,
+    EQUIP_SLOTS,
+    SLOT_KEYS,
+    RARITIES,
+    createScorchedJadePendant,
+    createFanjiangLegendarySword,
+    createLegendaryWaterTrident,
+    rollEquipment,
+    rollMobDrop,
+    rollBossDrop,
+    getDecomposeExp,
+    ENEMIES,
+    SWORD_FLIGHT_TIERS,
+    getSwordFlightTier,
+    getZombieSummonTier,
+    getBloodQiSlashTier,
+    ABILITIES,
+    MAX_ABILITY_SLOTS,
+    HIDDEN_SHACKLE_SCHEMA
+  };
+})();

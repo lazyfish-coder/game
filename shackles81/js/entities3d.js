@@ -1811,7 +1811,69 @@ window.Entities3D = (() => {
   // --------------------------------------------------------------------------
   // 3. 大殿頭目：野狗幫幫主・刀疤劉（1.85 倍魁梧霸王骨架 + 4.2m 玄鐵斬馬巨劍）
   // --------------------------------------------------------------------------
+  function _waveCloth(mesh, baseArr, elapsed, amp = 0.08, speed = 3.2) {
+    if (!mesh || !baseArr) return;
+    const pos = mesh.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const bx = baseArr[i * 3];
+      const by = baseArr[i * 3 + 1];
+      const bz = baseArr[i * 3 + 2];
+      const t = Math.max(0, (0.76 - by) / 1.52);
+      const w = Math.sin(elapsed * speed + bx * 4.5 - t * 5.0) * amp * t;
+      pos.setZ(i, bz + w);
+    }
+    pos.needsUpdate = true;
+  }
+
   function createBossScarLiuMesh() {
+    if (window.Boss3DModels && window.Boss3DModels.createStarterBoss3D) {
+      const built = window.Boss3DModels.createStarterBoss3D('scar', window.Boss3DModels.getSharedPBR());
+      if (built) {
+        const root = new THREE.Group();
+        built.charGroup.scale.setScalar(1.42);
+        root.add(built.charGroup);
+
+        const telegraphGroup = new THREE.Group();
+        telegraphGroup.position.y = 0.09;
+        telegraphGroup.visible = false;
+        const outerRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.92, 1.0, 48),
+          new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+        );
+        outerRing.rotation.x = -Math.PI / 2;
+        const fillDisc = new THREE.Mesh(
+          new THREE.CircleGeometry(1.0, 48),
+          new THREE.MeshBasicMaterial({ color: 0xff4229, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+        );
+        fillDisc.rotation.x = -Math.PI / 2;
+        fillDisc.position.y = -0.01;
+        telegraphGroup.add(outerRing, fillDisc);
+        root.add(telegraphGroup);
+
+        const spinVortex = new THREE.Mesh(
+          new THREE.RingGeometry(1.8, 7.2, 40),
+          new THREE.MeshBasicMaterial({ color: 0xff6229, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+        );
+        spinVortex.rotation.x = -Math.PI / 2;
+        spinVortex.position.y = 1.65;
+        root.add(spinVortex);
+
+        const bladeMat = built.hitMats[3] || new THREE.MeshStandardMaterial({ color: 0xdbe4ef });
+        if (!bladeMat.emissive) bladeMat.emissive = new THREE.Color(0x000000);
+        return {
+          root,
+          customModel: built,
+          bladeMat,
+          telegraphGroup,
+          outerRing,
+          fillDisc,
+          spinVortex,
+          splitGlowMat: { opacity: 0 },
+          walkPhase: 0,
+          flashMaterials: built.hitMats
+        };
+      }
+    }
     const root = new THREE.Group();
 
     const ironArmorMat = new THREE.MeshStandardMaterial({ color: 0x241c1b, metalness: 0.56, roughness: 0.48 });
@@ -2049,6 +2111,57 @@ window.Entities3D = (() => {
 
   // Boss 刀疤劉流暢關節動畫狀態機
   function animateBoss(md, { state, moving, chargePct, execPct }, dt, elapsed) {
+    if (md.customModel) {
+      const m = md.customModel;
+      if (moving) md.walkPhase += dt * 7.2;
+      const s = Math.sin(md.walkPhase);
+      const breath = Math.sin(elapsed * 2.4) * 0.03;
+      _waveCloth(m.capeMesh, m.capeBase, elapsed, moving ? 0.14 : 0.07, moving ? 5.2 : 2.8);
+      if (m.ribbon1) m.ribbon1.rotation.z = -0.35 + Math.sin(elapsed * 4.5) * 0.18;
+      if (m.ribbon2) m.ribbon2.rotation.z = -0.58 + Math.cos(elapsed * 4.2) * 0.18;
+      if (m.jadeGroup) m.jadeGroup.rotation.z = Math.sin(elapsed * 3.1) * 0.12;
+      if (m.bladeRings) m.bladeRings.forEach((rp, idx) => { rp.rotation.z = Math.sin(elapsed * 5 + idx) * 0.25; });
+
+      let bodyY = 0, upperX = 0.06, upperY = 0, rArmX = -0.2, rArmZ = 0, lArmX = 0, spinOp = 0;
+      if (state === 'kneel') {
+        bodyY = -0.58; upperX = 0.42; rArmX = 0.5; lArmX = 0.4;
+      } else if (state === 'charge_slam') {
+        const p = chargePct || 0;
+        upperX = -0.28 * p; rArmX = -2.35 * p; lArmX = -0.7 * p;
+      } else if (state === 'exec_slam') {
+        const p = execPct || 0;
+        upperX = 0.45 * (1 - p * 0.4); rArmX = 1.15 - p * 0.45; lArmX = 0.35;
+      } else if (state === 'charge_spin') {
+        const p = chargePct || 0;
+        upperY = -0.95 * p; rArmX = -0.5; rArmZ = -1.1 * p;
+      } else if (state === 'exec_spin') {
+        m.charGroup.rotation.y += dt * 15.5;
+        rArmX = -0.3; rArmZ = -1.45; spinOp = 0.55;
+      } else if (state === 'charge_leap') {
+        const p = chargePct || 0;
+        bodyY = -0.22 * p; upperX = 0.35 * p; rArmX = -1.6 * p;
+      } else if (state === 'exec_leap') {
+        upperX = 0.38; rArmX = -2.2 + (execPct || 0) * 3.1;
+      } else {
+        m.charGroup.rotation.y *= Math.exp(-dt * 10);
+        bodyY = moving ? Math.abs(s) * 0.11 : breath;
+        upperX = moving ? 0.14 : 0.05;
+        rArmX = moving ? s * 0.45 : -0.12 + breath;
+        lArmX = moving ? -s * 0.5 : 0.08 - breath;
+      }
+      if (state !== 'exec_spin') m.charGroup.rotation.y *= Math.exp(-dt * 12);
+      m.charGroup.position.y = bodyY;
+      m.upperBody.rotation.x = upperX;
+      m.upperBody.rotation.y = upperY;
+      m.rightArm.rotation.x = rArmX;
+      m.rightArm.rotation.z = rArmZ;
+      m.leftArm.rotation.x = lArmX;
+      if (md.spinVortex) {
+        md.spinVortex.material.opacity = spinOp;
+        md.spinVortex.rotation.z += dt * 9.5;
+      }
+      return;
+    }
     if (moving) md.walkPhase += dt * 6.8;
     const s = Math.sin(md.walkPhase);
     const c = Math.cos(md.walkPhase);
@@ -2473,6 +2586,24 @@ window.Entities3D = (() => {
   // 3d. 亂葬崗精英 Boss：腐屍道人（高挑陰森邪修：殘破玄青道袍、邪冠、縛符拳套）
   // --------------------------------------------------------------------------
   function createCorpseDaoistMesh() {
+    if (window.Boss3DModels && window.Boss3DModels.createStarterBoss3D) {
+      const built = window.Boss3DModels.createStarterBoss3D('daoist', window.Boss3DModels.getSharedPBR());
+      if (built) {
+        const root = new THREE.Group();
+        built.charGroup.scale.setScalar(1.36);
+        root.add(built.charGroup);
+        built.ghostFlames.forEach((gf) => {
+          gf.group.scale.setScalar(1.25);
+          root.add(gf.group);
+        });
+        return {
+          root,
+          customModel: built,
+          walkPhase: 0,
+          flashMaterials: built.hitMats
+        };
+      }
+    }
     const root = new THREE.Group();
     const robeMat = new THREE.MeshStandardMaterial({ color: 0x162926, roughness: 0.72, side: THREE.DoubleSide });
     const innerMat = new THREE.MeshStandardMaterial({ color: 0x243b35, roughness: 0.78 });
@@ -2634,6 +2765,37 @@ window.Entities3D = (() => {
   }
 
   function animateCorpseDaoist(md, { state, moving, punchStage, phasePct }, dt, elapsed) {
+    if (md.customModel) {
+      const m = md.customModel;
+      if (moving) md.walkPhase += dt * 8.5;
+      const s = Math.sin(md.walkPhase);
+      _waveCloth(m.bcMesh, m.bcBase, elapsed, moving ? 0.14 : 0.08, 4.0);
+      m.talismans.forEach((tm, idx) => { tm.rotation.x = Math.sin(elapsed * 3.8 + idx) * 0.22; });
+      m.ghostFlames.forEach((gf, idx) => {
+        const a = gf.angle + elapsed * (1.45 + idx * 0.2);
+        gf.group.position.set(Math.cos(a) * gf.rad * 1.25, gf.baseY * 1.25 + Math.sin(elapsed * 3 + idx) * 0.2, Math.sin(a) * gf.rad * 1.25);
+      });
+
+      let upperX = 0.08, upperY = 0, lArmX = 0, rArmX = 0;
+      if (state === 'combo') {
+        const p = Math.sin((phasePct || 0) * Math.PI);
+        if (punchStage === 1) { upperY = -0.55 * p; rArmX = -1.65 * p; lArmX = 0.3; }
+        else if (punchStage === 2) { upperY = 0.55 * p; lArmX = -1.65 * p; rArmX = 0.3; }
+        else { upperX = -0.25 * p; lArmX = -1.9 * p; rArmX = -1.9 * p; }
+      } else if (state === 'summon' || state === 'miasma') {
+        upperX = -0.18; lArmX = -1.55 + Math.sin(elapsed * 12) * 0.18; rArmX = -1.55 + Math.cos(elapsed * 12) * 0.18;
+      } else {
+        upperX = moving ? 0.16 : 0.08;
+        lArmX = moving ? s * 0.55 : Math.sin(elapsed * 2.5) * 0.12;
+        rArmX = moving ? -s * 0.55 : -Math.sin(elapsed * 2.5) * 0.12;
+      }
+      m.charGroup.position.y = moving ? Math.abs(s) * 0.09 : Math.sin(elapsed * 2.6) * 0.04;
+      m.upperBody.rotation.x = upperX;
+      m.upperBody.rotation.y = upperY;
+      m.leftArm.rotation.x = lArmX;
+      m.rightArm.rotation.x = rArmX;
+      return;
+    }
     if (moving) md.walkPhase += dt * 8.5;
     if (md.aura) md.aura.rotation.z += dt * 1.1;
     if (md.talismansGroup) {
@@ -2949,10 +3111,76 @@ window.Entities3D = (() => {
   // 3f. 第三隻 Boss：血狼王（2.15 倍體型、血紅黑霧妖氣纏繞）
   // --------------------------------------------------------------------------
   function createBloodWolfKingMesh() {
+    if (window.Boss3DModels && window.Boss3DModels.createStarterBoss3D) {
+      const built = window.Boss3DModels.createStarterBoss3D('wolf', window.Boss3DModels.getSharedPBR());
+      if (built) {
+        const root = new THREE.Group();
+        built.charGroup.scale.setScalar(1.62);
+        root.add(built.charGroup);
+        built.mistOrbs.forEach((mo) => {
+          mo.mesh.scale.setScalar(1.4);
+          root.add(mo.mesh);
+        });
+        built.avatarGroup.scale.setScalar(1.38);
+        built.avatarGroup.position.set(0, 4.4, 0.3);
+        built.avatarGroup.visible = false;
+        root.add(built.avatarGroup);
+        return {
+          root,
+          customModel: built,
+          mistRings: [],
+          walkPhase: 0,
+          flashMaterials: built.hitMats
+        };
+      }
+    }
     return buildQuadrupedWolf(2.15, true);
   }
 
   function animateBloodWolfKing(md, { state, moving, phasePct }, dt, elapsed) {
+    if (md.customModel) {
+      const m = md.customModel;
+      if (moving) md.walkPhase += dt * 11.5;
+      const s = Math.sin(md.walkPhase);
+      m.mistOrbs.forEach((mo, idx) => {
+        const a = mo.angle + elapsed * (1.8 + (idx % 2) * 0.4);
+        mo.mesh.position.set(Math.cos(a) * mo.rad * 1.5, mo.baseY * 1.45 + Math.sin(elapsed * 3.6 + idx) * 0.25, Math.sin(a) * mo.rad * 1.5);
+      });
+      if (m.chainLinks) m.chainLinks.forEach((ch, idx) => { ch.rotation.z = Math.sin(elapsed * 5 + idx) * 0.28; });
+      m.tail.rotation.y = Math.sin(elapsed * 4.5) * 0.35;
+
+      const showAvatar = state === 'charge_sky' || state === 'sky_claw' || state === 'exec_sky';
+      m.avatarGroup.visible = showAvatar;
+      if (showAvatar) {
+        m.avatarGroup.position.y = 4.4 + Math.sin(elapsed * 8) * 0.28;
+      }
+
+      if (state === 'basic_claw' || state === 'exec_combo') {
+        const p = Math.sin((phasePct || 0.5) * Math.PI);
+        m.body.rotation.x = -0.25 * p;
+        m.flLeg.rotation.x = -1.45 * p;
+        m.frLeg.rotation.x = -1.25 * p;
+        m.jaw.rotation.x = 0.55 * p;
+      } else if (showAvatar) {
+        m.body.rotation.x = -0.32;
+        m.neckGroup.rotation.x = -0.35;
+        m.jaw.rotation.x = 0.65;
+        m.flLeg.rotation.x = -0.9;
+        m.frLeg.rotation.x = -0.9;
+      } else if (state === 'charge_combo') {
+        m.body.rotation.x = 0.14;
+        m.neckGroup.rotation.x = -0.45;
+        m.jaw.rotation.x = 0.52 + Math.sin(elapsed * 18) * 0.12;
+      } else {
+        m.body.rotation.x = moving ? Math.sin(md.walkPhase * 2) * 0.08 : 0;
+        m.neckGroup.rotation.x = Math.sin(elapsed * 2.5) * 0.06;
+        m.jaw.rotation.x = 0.12 + Math.sin(elapsed * 3.2) * 0.08;
+        m.flLeg.rotation.x = moving ? s * 0.65 : 0;
+        m.frLeg.rotation.x = moving ? -s * 0.65 : 0;
+      }
+      m.charGroup.position.y = moving ? Math.abs(s) * 0.18 : Math.sin(elapsed * 2.8) * 0.05;
+      return;
+    }
     if (moving) md.walkPhase += dt * 11.5;
     const s = Math.sin(md.walkPhase);
 
@@ -3450,6 +3678,24 @@ window.Entities3D = (() => {
   }
 
   function createThousandFacesMesh() {
+    if (window.Boss3DModels && window.Boss3DModels.createStarterBoss3D) {
+      const built = window.Boss3DModels.createStarterBoss3D('ghost', window.Boss3DModels.getSharedPBR());
+      if (built) {
+        const root = new THREE.Group();
+        built.charGroup.scale.setScalar(1.34);
+        root.add(built.charGroup);
+        return {
+          root,
+          customModel: built,
+          trueForm: built.ghostBody,
+          disguiseCitizen: { root: built.civilianBody },
+          bladeMat: built.hitMats[2],
+          splitGlowMat: { opacity: 0 },
+          walkPhase: 0,
+          flashMaterials: built.hitMats
+        };
+      }
+    }
     const root = new THREE.Group();
 
     // (A) 真身精雕骨架（身高約 2.35m，修長詭譎的地下黑市情報宗師氣勢）
@@ -3987,6 +4233,46 @@ window.Entities3D = (() => {
   }
 
   function animateThousandFaces(md, { state, moving, disguised, slashStage, phasePct, execPct }, dt, elapsed) {
+    if (md.customModel) {
+      const m = md.customModel;
+      m.ghostBody.visible = !disguised;
+      m.civilianBody.visible = !!disguised;
+      if (moving) md.walkPhase += dt * 10.5;
+      const s = Math.sin(md.walkPhase);
+      if (disguised) {
+        m.civilianBody.position.y = moving ? Math.abs(s) * 0.12 : 0;
+        if (m.cUpper) m.cUpper.rotation.z = moving ? s * 0.14 : 0;
+        return;
+      }
+      _waveCloth(m.capeMesh, m.capeBase, elapsed, moving ? 0.15 : 0.08, 4.6);
+      m.floatingMasks.forEach((fm, idx) => {
+        const a = fm.angle + elapsed * 1.55;
+        fm.group.position.set(Math.cos(a) * fm.rad, fm.baseY + Math.sin(elapsed * 3.2 + idx) * 0.12, Math.sin(a) * fm.rad);
+        fm.group.rotation.y = -a + Math.PI / 2;
+      });
+      let upperX = 0.06, upperY = 0, lArmX = 0, rArmX = 0;
+      if (state === 'triple_slash') {
+        const p = Math.sin((phasePct || 0) * Math.PI);
+        const dir = slashStage % 2 === 1 ? 1 : -1;
+        upperY = 0.72 * p * dir;
+        rArmX = -1.65 * p;
+        lArmX = -1.15 * p;
+      } else if (state === 'vanish_appear') {
+        upperX = 0.35; rArmX = -1.75; lArmX = -1.75;
+      } else if (state === 'poison') {
+        upperX = -0.15; lArmX = -1.4; rArmX = -1.4;
+      } else {
+        upperX = moving ? 0.16 : 0.06;
+        lArmX = moving ? s * 0.6 : Math.sin(elapsed * 2.8) * 0.1;
+        rArmX = moving ? -s * 0.6 : -Math.sin(elapsed * 2.8) * 0.1;
+      }
+      m.charGroup.position.y = moving ? Math.abs(s) * 0.1 : Math.sin(elapsed * 2.6) * 0.04;
+      m.upperBody.rotation.x = upperX;
+      m.upperBody.rotation.y = upperY;
+      m.leftArm.rotation.x = lArmX;
+      m.rightArm.rotation.x = rArmX;
+      return;
+    }
     md.trueForm.visible = !disguised;
     md.disguiseCitizen.root.visible = !!disguised;
     if (disguised) {
@@ -4273,6 +4559,22 @@ window.Entities3D = (() => {
   }
 
   function createPoisonWidowMesh() {
+    if (window.Boss3DModels && window.Boss3DModels.createStarterBoss3D) {
+      const built = window.Boss3DModels.createStarterBoss3D('widow', window.Boss3DModels.getSharedPBR());
+      if (built) {
+        const root = new THREE.Group();
+        built.charGroup.scale.setScalar(1.34);
+        root.add(built.charGroup);
+        built.spiritStoneGroup.scale.setScalar(1.22);
+        root.add(built.spiritStoneGroup);
+        return {
+          root,
+          customModel: built,
+          walkPhase: 0,
+          flashMaterials: built.hitMats
+        };
+      }
+    }
     const root = new THREE.Group();
 
     const robeMat = new THREE.MeshStandardMaterial({ color: 0x101c19, roughness: 0.58, metalness: 0.16, side: THREE.DoubleSide });
@@ -4624,6 +4926,47 @@ window.Entities3D = (() => {
   }
 
   function animatePoisonWidow(md, { state, moving, punchStage, phasePct }, dt, elapsed) {
+    if (md.customModel) {
+      const m = md.customModel;
+      if (moving) md.walkPhase += dt * 9.8;
+      const s = Math.sin(md.walkPhase);
+      _waveCloth(m.sashMesh, m.sashBase, elapsed, moving ? 0.14 : 0.07, 4.2);
+
+      // 仙門制式靈石環繞自轉浮動
+      const stAngle = elapsed * 1.15;
+      m.spiritStoneGroup.position.set(Math.cos(stAngle) * 1.55, 2.25 + Math.sin(elapsed * 2.8) * 0.22, Math.sin(stAngle) * 1.55);
+      m.crystal.rotation.y += dt * 1.8;
+      m.haloRing.rotation.x += dt * 1.6;
+      m.haloRing.rotation.y += dt * 1.2;
+      m.haloRing2.rotation.z -= dt * 2.1;
+
+      // 四根背部金屬毒蛛骨刃獨立張合呼吸
+      const aggroFlex = (state === 'poison_wind' || state === 'black_mist' || state === 'daggers') ? 0.42 : 0;
+      m.spiderLegs.forEach((leg, idx) => {
+        leg.pivot.rotation.z = leg.side * (Math.sin(elapsed * 3.6 + idx * 1.2) * 0.16 + aggroFlex);
+        leg.pivot.rotation.x = Math.cos(elapsed * 3.0 + idx) * 0.14;
+      });
+
+      let upperX = 0.05, upperY = 0, lArmX = 0, rArmX = 0;
+      if (state === 'combo') {
+        const p = Math.sin((phasePct || 0) * Math.PI);
+        if (punchStage === 1) { upperY = -0.5 * p; rArmX = -1.6 * p; }
+        else if (punchStage === 2) { upperY = 0.5 * p; lArmX = -1.6 * p; }
+        else { upperX = -0.2 * p; lArmX = -1.8 * p; rArmX = -1.8 * p; }
+      } else if (state === 'poison_wind' || state === 'black_mist' || state === 'flying_venom' || state === 'daggers') {
+        upperX = -0.15; lArmX = -1.45; rArmX = -1.45;
+      } else {
+        upperX = moving ? 0.12 : 0.05;
+        lArmX = moving ? s * 0.5 : Math.sin(elapsed * 2.4) * 0.1;
+        rArmX = moving ? -s * 0.5 : -Math.sin(elapsed * 2.4) * 0.1;
+      }
+      m.charGroup.position.y = moving ? Math.abs(s) * 0.08 : Math.sin(elapsed * 2.5) * 0.04;
+      m.upperBody.rotation.x = upperX;
+      m.upperBody.rotation.y = upperY;
+      m.leftArm.rotation.x = lArmX;
+      m.rightArm.rotation.x = rArmX;
+      return;
+    }
     if (moving) md.walkPhase += dt * 9.8;
     const s = Math.sin(md.walkPhase);
     const c = Math.cos(md.walkPhase);

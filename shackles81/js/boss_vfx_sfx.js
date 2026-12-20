@@ -168,7 +168,7 @@ class UnifiedBossVFX3D {
       });
       const mesh = new THREE.Mesh(ptGeo, mat);
       mesh.visible = false;
-      this.scene.add(mesh);
+      if (this.scene) this.scene.add(mesh);
       this.pool.push({ mesh, mat, active: false, vx: 0, vy: 0, vz: 0, grav: 10, age: 0, life: 0.4, baseScale: 1 });
     }
   }

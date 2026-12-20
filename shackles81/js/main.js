@@ -18178,9 +18178,7 @@
   // --------------------------------------------------------------------------
   // 2D 螢幕投影層與小地圖
   // --------------------------------------------------------------------------
-  const bossVfx = typeof window.UnifiedBossVFX3D === 'function'
-    ? new window.UnifiedBossVFX3D(scene, (x, z) => (world ? world.getHeightAt(x, z) : 0))
-    : null;
+  let bossVfx = null;
   const bossSfx = typeof window.UnifiedBossSFX === 'function' ? new window.UnifiedBossSFX() : null;
 
   function projectToScreen(vec3) {
@@ -21924,6 +21922,9 @@
 
   function init3D() {
     scene = new THREE.Scene();
+    bossVfx = typeof window.UnifiedBossVFX3D === 'function'
+      ? new window.UnifiedBossVFX3D(scene, (x, z) => (world ? world.getHeightAt(x, z) : 0))
+      : null;
     camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 220);
 
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });

@@ -8921,8 +8921,8 @@
     const gy = world.getHeightAt(tx, tz);
     const axeMesh = window.Entities3D.createPanguAxeMesh();
     axeMesh.scale.setScalar(0.92);
-    axeMesh.position.set(tx, gy + 54, tz);
-    axeMesh.rotation.y = player.rotY;
+    axeMesh.position.set(tx, gy + 36, tz);
+    axeMesh.rotation.set(-0.35, player.rotY, 0);
     scene.add(axeMesh);
 
     AUDIO.bossCharge(true);
@@ -8931,7 +8931,7 @@
       mesh: axeMesh,
       tx, tz, gy,
       age: 0,
-      windup: 0.72,
+      windup: 0.45,
       impacted: false,
       damage: Math.round(getPlayerStats().attack * 12)
     });
@@ -9018,10 +9018,12 @@
       }
       if (a.age < a.windup) {
         const p = a.age / a.windup;
-        a.mesh.position.y = a.gy + 38 - p * 6;
+        a.mesh.position.y = a.gy + 36 - p * 4;
+        a.mesh.rotation.x = -0.35 - p * 0.22;
       } else if (!a.impacted) {
-        const fp = Math.min(1, (a.age - a.windup) / 0.26);
-        a.mesh.position.y = a.gy + 32 * (1 - fp * fp) + 2;
+        const fp = Math.min(1, (a.age - a.windup) / 0.24);
+        a.mesh.position.y = a.gy + 32 * (1 - fp * fp) + 6;
+        a.mesh.rotation.x = -0.57 + fp * 0.85;
         if (fp >= 1) {
           a.impacted = true;
           a.impactTime = a.age;
@@ -18782,6 +18784,7 @@
   }
 
   function updateProjectilesAndVfx(dt, elapsed) {
+    updateVastOceanAndPanguAxe(dt, elapsed);
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
       p.life -= dt;
@@ -23260,7 +23263,6 @@
         updateZhaoWujiBoss(dt, simElapsed);
         updateNamelessSoulBoss(dt, simElapsed);
       updateArrayElderBoss(dt, simElapsed);
-      updateVastOceanAndPanguAxe(dt, simElapsed);
       if (player.meshData && player.meshData.pAxeBladeMat && isPlayerWieldingPanguAxe()) {
         player.meshData.pAxeBladeMat.color.setHSL((simElapsed * 0.45) % 1, 1.0, 0.65);
         player.meshData.pAxeBladeMat.emissive.setHSL(((simElapsed * 0.45) + 0.5) % 1, 1.0, 0.5);

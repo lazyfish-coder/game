@@ -3628,7 +3628,7 @@ window.World3D = (() => {
         );
       }
 
-      // 連接演武廣場與核心 Boss 廣場的【核心天橋玉道】(z: -2318 .. -2368)
+      // 連接演武廣場與核心 Boss 廣場的【無門開闊玉道】(z: -2318 .. -2368，暢通直達、零門洞遮擋！)
       const coreBridge = new THREE.Mesh(
         new THREE.BoxGeometry(34, 0.5, 52),
         new THREE.MeshStandardMaterial({ color: 0x3b5263, roughness: 0.82, metalness: 0.1 })
@@ -3637,20 +3637,10 @@ window.World3D = (() => {
       coreBridge.receiveShadow = true;
       scene.add(coreBridge);
       [-16.2, 16.2].forEach((bx) => {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.4, 52), qingyunGoldMat);
-        rail.position.set(bx, 10.7, -2344);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.2, 52), qingyunGoldMat);
+        rail.position.set(bx, 10.6, -2344);
         scene.add(rail);
-        const gateCol = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 18, 10), jadeWhiteMat);
-        gateCol.position.set(bx, 19.0, -2321);
-        scene.add(gateCol);
-        obstacles.push({ x: bx, z: -2321, r: 1.5, camH: 18 });
       });
-      const coreArchLint = new THREE.Mesh(new THREE.BoxGeometry(38, 2.6, 3.0), innerHallRoofMat);
-      coreArchLint.position.set(0, 27.6, -2321);
-      scene.add(coreArchLint);
-      const coreArchSign = makeHallSignBoard('青雲宗・核心四象廣場', '⚔️ 強者禁地 · 前方守門傀儡鎮守', 20, 4.4);
-      coreArchSign.position.set(0, 24.4, -2319.4);
-      scene.add(coreArchSign);
       boxWalls.push({ minX: -20, maxX: -16.4, minZ: -2368, maxZ: -2322, minY: 9.0, maxY: 22.0 });
       boxWalls.push({ minX: 16.4, maxX: 20, minZ: -2368, maxZ: -2322, minY: 9.0, maxY: 22.0 });
 
@@ -4162,17 +4152,17 @@ window.World3D = (() => {
       buildBambooCluster(bx, bz)
     );
 
-    // 壯闊環山仙俠絕壁（環繞整座仙俠世界最外圍 z: -2450 .. +210，徹底避開青雲內門演武廣場與東側陣道秘境！）
+    // 壯闊環山仙俠絕壁（環繞整座仙俠世界最外圍 z: -2780 .. +210，徹底避開青雲核心四象 Boss 廣場與三座大殿！）
     const cliffMat = new THREE.MeshStandardMaterial({ color: 0x1b202b, roughness: 0.96 });
     for (let i = 0; i < 96; i++) {
       const a = (i / 96) * Math.PI * 2;
-      const mx = Math.cos(a) * (225 + (i % 3) * 18);
-      const mz = -1120 + Math.sin(a) * (1340 + (i % 3) * 18);
-      // 避開西側血狼秘徑與血狼神洞府、青雲西側萬古劍冢墳場、東側綠門陣道台、以及北側大河／水下龍宮／青雲內外門通道！
+      const mx = Math.cos(a) * (235 + (i % 3) * 18);
+      const mz = -1260 + Math.sin(a) * (1500 + (i % 3) * 18);
+      // 避開西側血狼秘徑與血狼神洞府、青雲西側萬古劍冢墳場、東側綠門陣道台、以及整個青雲內門＆核心四象 Boss 廣場！
       if (mx < -105 && mz <= -300 && mz >= -460) continue;
       if (mx < -40 && mz <= -1920 && mz >= -2160) continue;
       if (mx > 40 && mz <= -1040 && mz >= -1210) continue;
-      if (Math.abs(mx) < 165 && mz < -1230 && mz > -2420) continue;
+      if (Math.abs(mx) < 195 && mz < -1230 && mz > -2680) continue;
       const mh = 56 + (i % 5) * 18;
       const mr = 22 + (i % 4) * 7;
       const peak = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 6), cliffMat);

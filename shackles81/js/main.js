@@ -3848,11 +3848,9 @@
         );
         spawnRisenCorpsesAround(midPos);
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(midPos, 0.5);
-          if (sp && bossVfx) {
-            bossVfx.spawnPoisonField(sp.x, sp.y, { radius: 112 * sp.scale, duration: 2.2, density: 0.9, coreColor: '#d9f99d', color: '#22c55e', darkColor: '#052e16' });
-          }
-          if (bossSfx) bossSfx.playPoisonGas(sp ? sp.pan : 0);
+          const pan = getBossSfxPan(midPos);
+          if (bossVfx) bossVfx.spawnPoisonField3D(midPos, { radius: 5.8, duration: 2.2, color: 0x22c55e, coreColor: 0xd9f99d, darkColor: 0x052e16 });
+          if (bossSfx) bossSfx.playPoisonGas(pan);
         }
         corpseDaoist.state = 'recover';
         corpseDaoist.stateTimer = 0;
@@ -3871,16 +3869,12 @@
         );
         spawnToxicMiasmaCloud(cloudCenter);
         if (bossVfx || bossSfx) {
-          const spC = getBossVfxScreen(cloudCenter, 0.5);
-          const spB = getBossVfxScreen(corpseDaoist.pos, 1.3);
-          const ang = getBossVfxAngle(corpseDaoist.pos, cloudCenter, corpseDaoist.rotY);
-          if (spC && bossVfx) {
-            bossVfx.spawnPoisonField(spC.x, spC.y, { radius: 142 * spC.scale, duration: 3.4, density: 1.1, coreColor: '#bef264', color: '#22c55e', darkColor: '#041f11', onTick: () => bossSfx && bossSfx.playPoisonTick(spC.pan) });
+          const pan = getBossSfxPan(cloudCenter);
+          if (bossVfx) {
+            bossVfx.spawnPoisonField3D(cloudCenter, { radius: 7.6, duration: 3.4, color: 0x22c55e, coreColor: 0xbef264, darkColor: 0x041f11 });
+            bossVfx.spawnPoisonBlast3D(corpseDaoist.pos, corpseDaoist.rotY, { range: 8.5, color: 0x4ade80, coreColor: 0xd9f99d });
           }
-          if (spB && bossVfx) {
-            bossVfx.spawnPoisonBlast(spB.x, spB.y, ang, { coreColor: '#d9f99d', color: '#4ade80' });
-          }
-          if (bossSfx) { bossSfx.playPoisonGas(spC ? spC.pan : 0); bossSfx.playPoisonBlast(1.0, spB ? spB.pan : 0); }
+          if (bossSfx) { bossSfx.playPoisonGas(pan); bossSfx.playPoisonBlast(1.0, pan); }
         }
         corpseDaoist.state = 'recover';
         corpseDaoist.stateTimer = 0;
@@ -3908,12 +3902,9 @@
         const fwd = new THREE.Vector3(Math.sin(corpseDaoist.rotY), 0, Math.cos(corpseDaoist.rotY));
         const fistPos = corpseDaoist.pos.clone().addScaledVector(fwd, 1.8);
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(fistPos, 1.2);
-          const ang = getBossVfxAngle(corpseDaoist.pos, targetPos, corpseDaoist.rotY);
-          if (sp && bossVfx) {
-            bossVfx.spawnCorpsePunch(sp.x, sp.y, ang, { size: 1.05 * sp.scale, coreColor: '#ecfccb', color: '#4ade80', isFinisher: isUpper, hitstop: true, impactFrame: isUpper });
-          }
-          if (bossSfx) bossSfx.playCorpsePunch(Math.max(0, corpseDaoist.punchStage - 1), 1.0, sp ? sp.pan : 0);
+          const pan = getBossSfxPan(fistPos);
+          if (bossVfx) bossVfx.spawnCorpsePunch3D(corpseDaoist.pos, corpseDaoist.rotY, { scale: 1.05, isFinisher: isUpper, color: 0x4ade80, coreColor: 0xecfccb });
+          if (bossSfx) bossSfx.playCorpsePunch(Math.max(0, corpseDaoist.punchStage - 1), 1.0, pan);
         }
         spawnSparkBurst(fistPos, isUpper ? 0xffe066 : 0x6dff8c, isUpper ? 14 : 8, 7.5);
         if (isUpper) {
@@ -4461,9 +4452,9 @@
         bloodWolfKing.skyClawCd = 4.2;
         AUDIO.wolfHowl();
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(bloodWolfKing.pos, 1.5);
-          if (sp && bossVfx) bossVfx.spawnWolfHowl(sp.x, sp.y, { maxRadius: 155 * sp.scale, density: 1.0, coreColor: '#fecdd3', color: '#e11d48', impactFrame: false });
-          if (bossSfx) { bossSfx.playWolfHowl(sp ? sp.pan : 0); bossSfx.playWolfAvatarCharge(sp ? sp.pan : 0); }
+          const pan = getBossSfxPan(bloodWolfKing.pos);
+          if (bossVfx) bossVfx.spawnWolfHowl3D(bloodWolfKing.pos, { radius: 9.2, color: 0xe11d48, coreColor: 0xfecdd3 });
+          if (bossSfx) { bossSfx.playWolfHowl(pan); bossSfx.playWolfAvatarCharge(pan); }
         }
         showToast('⚠️ 血狼王鎖定空中御劍——【天爪】蓄力飛撲而上！', 'warn');
       } else {
@@ -4523,10 +4514,9 @@
         AUDIO.clawSlash(true);
         spawnClawMarkVfx(bloodWolfKing.pos, bloodWolfKing.rotY, 2.05, 0xff2238);
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(bloodWolfKing.pos, 1.35);
-          const ang = getBossVfxAngle(bloodWolfKing.pos, targetPos, bloodWolfKing.rotY);
-          if (sp && bossVfx) bossVfx.spawnWolfClaw(sp.x, sp.y, ang, { radius: 122 * sp.scale, lines: 4, clockwise: Math.random() > 0.5, coreColor: '#ffe4e6', color: '#f43f5e', hitstop: true });
-          if (bossSfx) bossSfx.playWolfClaw(1.0, sp ? sp.pan : 0);
+          const pan = getBossSfxPan(bloodWolfKing.pos);
+          if (bossVfx) bossVfx.spawnWolfClaw3D(bloodWolfKing.pos, bloodWolfKing.rotY, { radius: 5.6, lines: 4, clockwise: Math.random() > 0.5, color: 0xf43f5e, coreColor: 0xffe4e6 });
+          if (bossSfx) bossSfx.playWolfClaw(1.0, pan);
         }
         spawnRingVfx(bloodWolfKing.pos, 1.0, skills.bloodClawBasic.reach, 0xff2b40, 0.38, 0.35);
 
@@ -4567,10 +4557,9 @@
         const dir = new THREE.Vector3(targetPos.x - origin.x, (targetPos.y + 1.2) - origin.y, targetPos.z - origin.z).normalize();
         spawnWolfBloodClawProjectile(origin, dir, skills.bloodClawCombo.damage, skills.bloodClawCombo.speed);
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(origin, 0);
-          const ang = getBossVfxAngle(origin, targetPos, bloodWolfKing.rotY);
-          if (sp && bossVfx) bossVfx.spawnWolfClaw(sp.x, sp.y, ang, { radius: 98 * sp.scale, lines: 3, clockwise: bloodWolfKing.comboFired % 2 === 0, coreColor: '#ffe4e6', color: '#e11d48', hitstop: false });
-          if (bossSfx) bossSfx.playWolfClaw(1.2, sp ? sp.pan : 0);
+          const pan = getBossSfxPan(origin);
+          if (bossVfx) bossVfx.spawnWolfClaw3D(bloodWolfKing.pos, bloodWolfKing.rotY, { radius: 4.5, lines: 3, clockwise: bloodWolfKing.comboFired % 2 === 0, color: 0xe11d48, coreColor: 0xffe4e6 });
+          if (bossSfx) bossSfx.playWolfClaw(1.2, pan);
         }
       }
       phasePct = (bloodWolfKing.stateTimer % 0.22) / 0.22;
@@ -4587,10 +4576,9 @@
         AUDIO.clawSlash(true);
         spawnClawMarkVfx(bloodWolfKing.pos, bloodWolfKing.rotY, 1.55, 0xff1e3a);
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(targetPos, 1.3);
-          const ang = getBossVfxAngle(bloodWolfKing.pos, targetPos, bloodWolfKing.rotY);
-          if (sp && bossVfx) bossVfx.spawnWolfBite(sp.x, sp.y, ang, { size: 1.18 * sp.scale, coreColor: '#ffe4e6', color: '#e11d48', impactFrame: true, hitstop: true });
-          if (bossSfx) bossSfx.playWolfBite(sp ? sp.pan : 0);
+          const pan = getBossSfxPan(targetPos);
+          if (bossVfx) bossVfx.spawnWolfBite3D(targetPos, bloodWolfKing.rotY, { scale: 1.25, color: 0xe11d48, coreColor: 0xffe4e6 });
+          if (bossSfx) bossSfx.playWolfBite(pan);
         }
         spawnSparkBurst(new THREE.Vector3(bloodWolfKing.pos.x, bloodWolfKing.pos.y + 1.4, bloodWolfKing.pos.z), 0xff2b40, 14, 8);
 
@@ -4636,9 +4624,9 @@
         AUDIO.bossSlam();
         spawnClawMarkVfx(bloodWolfKing.pos, bloodWolfKing.rotY, 2.2, 0xff1a30);
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(bloodWolfKing.pos, 0.5);
-          if (sp && bossVfx) bossVfx.spawnWolfAvatarSlam(sp.x, sp.y, { maxRadius: 170 * sp.scale, coreColor: '#fecdd3', color: '#be123c', impactFrame: true, hitstop: true });
-          if (bossSfx) bossSfx.playWolfAvatarSlam(sp ? sp.pan : 0);
+          const pan = getBossSfxPan(bloodWolfKing.pos);
+          if (bossVfx) bossVfx.spawnWolfAvatarSlam3D(bloodWolfKing.pos, { radius: 10.5, color: 0xbe123c, coreColor: 0xfecdd3 });
+          if (bossSfx) bossSfx.playWolfAvatarSlam(pan);
         }
         const dist3D = bloodWolfKing.pos.distanceTo(player.pos);
         if (dist3D <= skills.skyClaw.radius + 2.2) {
@@ -12696,10 +12684,7 @@
           thousandFaces.blinkFromPos = thousandFaces.pos.clone();
           md.root.visible = false;
           AUDIO.disguisePoof();
-          if (bossSfx) {
-            const sp = getBossVfxScreen(thousandFaces.pos, 1.3);
-            bossSfx.playBlink(sp ? sp.pan : 0);
-          }
+          if (bossSfx) bossSfx.playBlink(getBossSfxPan(thousandFaces.pos));
           spawnSparkBurst(thousandFaces.pos, 0x7b2cbf, 18, 7.5);
           showToast('👻 千面鬼憑空【消失】了！提防背後突襲！', 'warn');
         } else if (pick === 'disguise' && !rooted) {
@@ -12710,9 +12695,9 @@
           AUDIO.disguisePoof();
           spawnSparkBurst(thousandFaces.pos, 0xd46eff, 18, 7.5);
           if (bossVfx || bossSfx) {
-            const sp = getBossVfxScreen(thousandFaces.pos, 1.25);
-            if (sp && bossVfx) bossVfx.spawnDisguise(sp.x, sp.y, { coreColor: '#f5d0fe', color: '#a855f7', toCivilian: true, impactFrame: false });
-            if (bossSfx) bossSfx.playDisguise(sp ? sp.pan : 0);
+            const pan = getBossSfxPan(thousandFaces.pos);
+            if (bossVfx) bossVfx.spawnDisguise3D(thousandFaces.pos, { color: 0xa855f7, coreColor: 0xfef08a });
+            if (bossSfx) bossSfx.playDisguise(pan);
           }
           // 瞬移混入逃跑民眾的側翼
           const side = Math.random() < 0.5 ? -1 : 1;
@@ -12745,9 +12730,9 @@
           skills.blackPoisonPowder.dps
         );
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(thousandFaces.pos, 0.5);
-          if (sp && bossVfx) bossVfx.spawnPoisonField(sp.x, sp.y, { radius: 138 * sp.scale, duration: 3.4, density: 1.05, coreColor: '#e879f9', color: '#7e22ce', darkColor: '#130722' });
-          if (bossSfx) bossSfx.playBlackMist(sp ? sp.pan : 0);
+          const pan = getBossSfxPan(thousandFaces.pos);
+          if (bossVfx) bossVfx.spawnPoisonField3D(thousandFaces.pos, { radius: skills.blackPoisonPowder.radius * 0.88, duration: 3.4, color: 0x7e22ce, coreColor: 0xe879f9, darkColor: 0x130722 });
+          if (bossSfx) bossSfx.playBlackMist(pan);
         }
         thousandFaces.state = 'recover';
         thousandFaces.stateTimer = 0;
@@ -12771,10 +12756,9 @@
         AUDIO.swordSwing(thousandFaces.slashStage);
         spawnClawMarkVfx(thousandFaces.pos, thousandFaces.rotY, 1.35, 0xc25eff);
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(thousandFaces.pos, 1.3);
-          const ang = getBossVfxAngle(thousandFaces.pos, targetPos, thousandFaces.rotY);
-          if (sp && bossVfx) bossVfx.spawnSlash(sp.x, sp.y, ang, { radius: 108 * sp.scale, clockwise: thousandFaces.slashStage % 2 === 1, speed: 1.25, coreColor: '#f5d0fe', color: '#a855f7', hitstop: thousandFaces.slashStage === 3 });
-          if (bossSfx) bossSfx.playGhostSlash(Math.max(0, thousandFaces.slashStage - 1), 1.1, sp ? sp.pan : 0);
+          const pan = getBossSfxPan(thousandFaces.pos);
+          if (bossVfx) bossVfx.spawnSlash3D(thousandFaces.pos, thousandFaces.rotY, { radius: 4.8, clockwise: thousandFaces.slashStage % 2 === 1, color: 0xa855f7, coreColor: 0xf5d0fe });
+          if (bossSfx) bossSfx.playGhostSlash(Math.max(0, thousandFaces.slashStage - 1), 1.1, pan);
         }
 
         for (let zi = allyZombies.length - 1; zi >= 0; zi--) {
@@ -12848,14 +12832,9 @@
         AUDIO.wolfBlink();
         spawnRingVfx(thousandFaces.pos, 0.5, 4.2, 0xff2244, 0.3, 0.2);
         if (bossVfx || bossSfx) {
-          const sp1 = getBossVfxScreen(thousandFaces.blinkFromPos || thousandFaces.pos, 1.25);
-          const sp2 = getBossVfxScreen(thousandFaces.pos, 1.25);
-          if (sp2 && bossVfx) {
-            const sx1 = sp1 ? sp1.x : sp2.x - 140;
-            const sy1 = sp1 ? sp1.y : sp2.y;
-            bossVfx.spawnBlink(sx1, sy1, sp2.x, sp2.y, { coreColor: '#e879f9', color: '#a855f7', hitstop: true });
-          }
-          if (bossSfx) bossSfx.playBlink(sp2 ? sp2.pan : 0);
+          const pan = getBossSfxPan(thousandFaces.pos);
+          if (bossVfx) bossVfx.spawnBlink3D(thousandFaces.blinkFromPos || thousandFaces.pos, thousandFaces.pos, { color: 0xa855f7, coreColor: 0xe879f9 });
+          if (bossSfx) bossSfx.playBlink(pan);
         }
         showToast('⚠️ 千面鬼現身於你背後——0.3 秒後刺穿突襲！', 'warn');
       }
@@ -12869,10 +12848,9 @@
         AUDIO.pierceStrike();
         spawnClawMarkVfx(thousandFaces.pos, thousandFaces.rotY, 1.5, 0xff2255);
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(thousandFaces.pos, 1.3);
-          const ang = getBossVfxAngle(thousandFaces.pos, targetPos, thousandFaces.rotY);
-          if (sp && bossVfx) bossVfx.spawnWindThrust(sp.x, sp.y, ang, { coreColor: '#f5d0fe', color: '#c026d3', hitstop: true });
-          if (bossSfx) bossSfx.playGhostSlash(2, 1.3, sp ? sp.pan : 0);
+          const pan = getBossSfxPan(thousandFaces.pos);
+          if (bossVfx) bossVfx.spawnWindThrust3D(thousandFaces.pos, thousandFaces.rotY, { length: 7.5, color: 0xc026d3, coreColor: 0xf5d0fe });
+          if (bossSfx) bossSfx.playGhostSlash(2, 1.3, pan);
         }
         spawnSparkBurst(new THREE.Vector3(thousandFaces.pos.x, thousandFaces.pos.y + 1.4, thousandFaces.pos.z), 0xff2b55, 16, 9);
 
@@ -13406,10 +13384,7 @@
           poisonWidow.windHitDone = false;
           AUDIO.poisonWindHowl();
           spawnRingVfx(poisonWidow.pos, 1.0, 14.0, 0x2cff82, 0.95, 0.8);
-          if (bossSfx) {
-            const sp = getBossVfxScreen(poisonWidow.pos, 1.3);
-            bossSfx.playWidowUltimate(false, sp ? sp.pan : 0);
-          }
+          if (bossSfx) bossSfx.playWidowUltimate(false, getBossSfxPan(poisonWidow.pos));
           showToast('🌪️ 毒寡婦捲起【蝕骨毒風】！快按【Shift / 空白鍵】衝刺閃躲！（未閃躲每秒 -30 血）', 'warn');
         } else if (pick === 'throwing_daggers') {
           poisonWidow.state = 'charge_daggers';
@@ -13479,9 +13454,9 @@
         poisonWidow.stateTimer = 0;
         spawnPoisonWindVfx(poisonWidow.pos, skills.poisonWind.radius);
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(poisonWidow.pos, 0.5);
-          if (sp && bossVfx) bossVfx.spawnSpiritDetonation(sp.x, sp.y, { maxRadius: 175 * sp.scale, coreColor: '#fef08a', color: '#a855f7', impactFrame: true, hitstop: true });
-          if (bossSfx) bossSfx.playWidowUltimate(true, sp ? sp.pan : 0);
+          const pan = getBossSfxPan(poisonWidow.pos);
+          if (bossVfx) bossVfx.spawnSpiritDetonation3D(poisonWidow.pos, { radius: 12.5, color: 0xa855f7 });
+          if (bossSfx) bossSfx.playWidowUltimate(true, pan);
         }
       }
     } else if (poisonWidow.state === 'exec_poison_wind') {
@@ -13519,10 +13494,9 @@
       if (poisonWidow.stateTimer >= skills.throwingDaggers.windup) {
         spawnPoisonDaggerVolley(poisonWidow.pos, poisonWidow.rotY, skills.throwingDaggers);
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(poisonWidow.pos, 1.35);
-          const ang = getBossVfxAngle(poisonWidow.pos, targetPos, poisonWidow.rotY);
-          if (sp && bossVfx) bossVfx.spawnVenomNeedles(sp.x, sp.y, ang, { count: 13, coreColor: '#ecfccb', color: '#a855f7' });
-          if (bossSfx) bossSfx.playWidowNeedles(sp ? sp.pan : 0);
+          const pan = getBossSfxPan(poisonWidow.pos);
+          if (bossVfx) bossVfx.spawnVenomNeedles3D(poisonWidow.pos, poisonWidow.rotY, { count: 13, color: 0xa855f7, coreColor: 0xecfccb });
+          if (bossSfx) bossSfx.playWidowNeedles(pan);
         }
         poisonWidow.state = 'recover';
         poisonWidow.stateTimer = 0;
@@ -13540,9 +13514,9 @@
           skills.giantBlackMist.dps
         );
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(poisonWidow.pos, 0.5);
-          if (sp && bossVfx) bossVfx.spawnSpiderWeb(sp.x, sp.y, { radius: 158 * sp.scale, coreColor: '#e879f9', color: '#9333ea', hitstop: true });
-          if (bossSfx) { bossSfx.playWidowWeb(sp ? sp.pan : 0); bossSfx.playWidowCauldron(sp ? sp.pan : 0); }
+          const pan = getBossSfxPan(poisonWidow.pos);
+          if (bossVfx) bossVfx.spawnSpiderWeb3D(poisonWidow.pos, { radius: 11.5, color: 0x9333ea, coreColor: 0xe879f9 });
+          if (bossSfx) { bossSfx.playWidowWeb(pan); bossSfx.playWidowCauldron(pan); }
         }
         addFloatingText(
           new THREE.Vector3(poisonWidow.pos.x, poisonWidow.pos.y + 3.5, poisonWidow.pos.z),
@@ -13562,13 +13536,13 @@
         poisonWidow.stateTimer = 0;
         spawnDarkQiBlastVfx(poisonWidow.pos, poisonWidow.rotY, skills.shadowBlinkBlast.reach);
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(poisonWidow.pos, 1.25);
-          const spT = getBossVfxScreen(targetPos, 1.25);
-          if (sp && bossVfx) {
-            bossVfx.spawnBlink(sp.x - 95 * sp.scale, sp.y, sp.x, sp.y, { coreColor: '#e879f9', color: '#9333ea', hitstop: true });
-            if (spT) bossVfx.spawnSpiderWeb(spT.x, spT.y, { radius: 118 * spT.scale, coreColor: '#d8b4fe', color: '#7e22ce', hitstop: false });
+          const pan = getBossSfxPan(poisonWidow.pos);
+          if (bossVfx) {
+            const fromB = new THREE.Vector3(poisonWidow.pos.x - Math.sin(poisonWidow.rotY) * 5, poisonWidow.pos.y, poisonWidow.pos.z - Math.cos(poisonWidow.rotY) * 5);
+            bossVfx.spawnBlink3D(fromB, poisonWidow.pos, { color: 0x9333ea, coreColor: 0xe879f9 });
+            bossVfx.spawnSpiderWeb3D(targetPos, { radius: 6.8, color: 0x7e22ce, coreColor: 0xd8b4fe });
           }
-          if (bossSfx) { bossSfx.playBlink(sp ? sp.pan : 0); bossSfx.playWidowWeb(sp ? sp.pan : 0); }
+          if (bossSfx) { bossSfx.playBlink(pan); bossSfx.playWidowWeb(pan); }
         }
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.55);
 
@@ -13627,10 +13601,9 @@
         AUDIO.punchHit(poisonWidow.punchStage === 3);
         const fx = poisonWidow.pos.x + Math.sin(poisonWidow.rotY) * 1.8;
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(new THREE.Vector3(fx, poisonWidow.pos.y, poisonWidow.pos.z + Math.cos(poisonWidow.rotY) * 1.8), 1.2);
-          const ang = getBossVfxAngle(poisonWidow.pos, targetPos, poisonWidow.rotY);
-          if (sp && bossVfx) bossVfx.spawnCorpsePunch(sp.x, sp.y, ang, { size: 0.96 * sp.scale, coreColor: '#f5d0fe', color: '#a855f7', isFinisher: poisonWidow.punchStage === 3, hitstop: true, impactFrame: poisonWidow.punchStage === 3 });
-          if (bossSfx) bossSfx.playCorpsePunch(Math.max(0, poisonWidow.punchStage - 1), 1.15, sp ? sp.pan : 0);
+          const pan = getBossSfxPan(poisonWidow.pos);
+          if (bossVfx) bossVfx.spawnCorpsePunch3D(poisonWidow.pos, poisonWidow.rotY, { scale: 0.95, isFinisher: poisonWidow.punchStage === 3, color: 0xa855f7, coreColor: 0xf5d0fe });
+          if (bossSfx) bossSfx.playCorpsePunch(Math.max(0, poisonWidow.punchStage - 1), 1.15, pan);
         }
         const fz = poisonWidow.pos.z + Math.cos(poisonWidow.rotY) * 1.8;
         spawnRingVfx(new THREE.Vector3(fx, poisonWidow.pos.y, fz), 0.4, 3.2, 0x32ff84, 0.34, 1.1);
@@ -17633,13 +17606,12 @@
 
         const slamCenter = boss.pos.clone();
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(slamCenter, 0.6);
-          const ang = getBossVfxAngle(slamCenter, player.pos, boss.rotY);
-          if (sp && bossVfx) {
-            bossVfx.spawnSlash(sp.x, sp.y - 24 * sp.scale, ang, { radius: 118 * sp.scale, clockwise: true, speed: 1.05, coreColor: '#fef08a', color: '#ff5722', hitstop: true });
-            bossVfx._triggerSlam(sp.x, sp.y, { maxRadius: 138 * sp.scale, flatness: 0.44, coreColor: '#fef08a', color: '#ff4b26', impactFrame: true, hitstop: true });
+          const pan = getBossSfxPan(slamCenter);
+          if (bossVfx) {
+            bossVfx.spawnSlash3D(slamCenter, boss.rotY, { radius: r * 0.72, clockwise: true, color: 0xff5722, coreColor: 0xfef08a });
+            bossVfx.spawnSlam3D(slamCenter, { radius: r, color: 0xff4b26, coreColor: 0xfef08a });
           }
-          if (bossSfx) { bossSfx.playSlash(1.0, sp ? sp.pan : 0); bossSfx.playSlamImpact(1.0, sp ? sp.pan : 0); }
+          if (bossSfx) { bossSfx.playSlash(1.0, pan); bossSfx.playSlamImpact(1.0, pan); }
         }
         spawnRingVfx(slamCenter, 0.8, r, 0xff4b26, 0.65, 0.22);
         spawnRingVfx(slamCenter, 0.4, r * 0.72, 0xffb84d, 0.5, 0.3);
@@ -17694,13 +17666,12 @@
         md.telegraphGroup.visible = false;
         AUDIO.bossSpin();
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(boss.pos, 1.3);
-          const ang = getBossVfxAngle(boss.pos, player.pos, boss.rotY);
-          if (sp && bossVfx) {
-            bossVfx.spawnSlash(sp.x, sp.y, ang, { radius: 132 * sp.scale, clockwise: false, speed: 1.2, coreColor: '#fff7ed', color: '#f97316', hitstop: false });
-            bossVfx.spawnWindThrust(sp.x, sp.y, ang, { coreColor: '#fef08a', color: '#fb923c', hitstop: true });
+          const pan = getBossSfxPan(boss.pos);
+          if (bossVfx) {
+            bossVfx.spawnSlash3D(boss.pos, boss.rotY, { radius: r * 0.85, clockwise: false, color: 0xf97316, coreColor: 0xfff7ed });
+            bossVfx.spawnWindThrust3D(boss.pos, boss.rotY, { length: r * 1.15, color: 0xfb923c, coreColor: 0xfef08a });
           }
-          if (bossSfx) { bossSfx.playWindThrust(1.1, sp ? sp.pan : 0); bossSfx.playSlash(1.2, sp ? sp.pan : 0); }
+          if (bossSfx) { bossSfx.playWindThrust(1.1, pan); bossSfx.playSlash(1.2, pan); }
         }
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.42);
         spawnRingVfx(boss.pos, 1.2, r, 0xff7729, 0.55, 1.25);
@@ -17791,11 +17762,9 @@
 
         const r = skills.leapCrush.radius;
         if (bossVfx || bossSfx) {
-          const sp = getBossVfxScreen(boss.pos, 0.4);
-          if (sp && bossVfx) {
-            bossVfx._triggerSlam(sp.x, sp.y, { maxRadius: 162 * sp.scale, flatness: 0.44, coreColor: '#ffffff', color: '#ef4444', impactFrame: true, hitstop: true });
-          }
-          if (bossSfx) bossSfx.playSlamImpact(1.15, sp ? sp.pan : 0);
+          const pan = getBossSfxPan(boss.pos);
+          if (bossVfx) bossVfx.spawnSlam3D(boss.pos, { radius: r * 1.12, color: 0xef4444, coreColor: 0xffffff });
+          if (bossSfx) bossSfx.playSlamImpact(1.15, pan);
         }
         spawnRingVfx(boss.pos, 0.9, r * 1.15, 0xff2e1f, 0.72, 0.22);
         spawnRingVfx(boss.pos, 0.5, r * 0.78, 0xffb84d, 0.55, 0.34);
@@ -18209,7 +18178,9 @@
   // --------------------------------------------------------------------------
   // 2D 螢幕投影層與小地圖
   // --------------------------------------------------------------------------
-  const bossVfx = typeof window.UnifiedBossVFX === 'function' ? new window.UnifiedBossVFX(500) : null;
+  const bossVfx = typeof window.UnifiedBossVFX3D === 'function'
+    ? new window.UnifiedBossVFX3D(scene, (x, z) => (world ? world.getHeightAt(x, z) : 0))
+    : null;
   const bossSfx = typeof window.UnifiedBossSFX === 'function' ? new window.UnifiedBossSFX() : null;
 
   function projectToScreen(vec3) {
@@ -18221,40 +18192,20 @@
     };
   }
 
-  function getBossVfxScreen(pos, yOff = 1.25) {
-    if (!pos) return null;
-    const v = new THREE.Vector3(pos.x, pos.y + yOff, pos.z);
-    const pt = projectToScreen(v);
-    if (!pt) return null;
-    const dist = camera.position.distanceTo(v);
-    const scale = Math.max(0.45, Math.min(1.65, 22 / Math.max(8, dist)));
-    const pan = Math.max(-0.85, Math.min(0.85, (pt.x / Math.max(1, overlayCanvas.width)) * 2 - 1));
-    return { x: pt.x, y: pt.y, scale, pan };
-  }
-
-  function getBossVfxAngle(fromPos, toPos, rotY = 0) {
-    const p1 = projectToScreen(new THREE.Vector3(fromPos.x, fromPos.y + 1.25, fromPos.z));
-    const target = toPos || new THREE.Vector3(fromPos.x + Math.sin(rotY) * 4, fromPos.y + 1.25, fromPos.z + Math.cos(rotY) * 4);
-    const p2 = projectToScreen(new THREE.Vector3(target.x, target.y + 1.25, target.z));
-    if (p1 && p2 && Math.hypot(p2.x - p1.x, p2.y - p1.y) > 2) {
-      return Math.atan2(p2.y - p1.y, p2.x - p1.x);
-    }
-    return 0;
+  function getBossSfxPan(pos) {
+    if (!pos) return 0;
+    const pt = projectToScreen(new THREE.Vector3(pos.x, pos.y + 1.25, pos.z));
+    if (!pt) return 0;
+    return Math.max(-0.85, Math.min(0.85, (pt.x / Math.max(1, overlayCanvas.width)) * 2 - 1));
   }
 
   function render2DOverlay(dt) {
     overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 
-    // 前五大 Boss 2D 動漫級光效／頓幀／衝擊幀渲染層（自動貼合 3D 投影座標）
+    // 更新前五大 Boss 真 3D 立體特效（完全以 Three.js 世界座標渲染，絕無 2D 貼紙感）
     if (bossVfx) {
       const vfxDt = isWorldPaused() ? 0 : Math.min(0.05, dt || 0.016);
-      const vShake = bossVfx.update(vfxDt, 1.0);
-      overlayCtx.save();
-      if (vShake && (vShake.shakeX || vShake.shakeY)) {
-        overlayCtx.translate(vShake.shakeX, vShake.shakeY);
-      }
-      bossVfx.draw(overlayCtx, overlayCanvas.width, overlayCanvas.height);
-      overlayCtx.restore();
+      bossVfx.update(vfxDt);
     }
 
     mobs.forEach((m) => {

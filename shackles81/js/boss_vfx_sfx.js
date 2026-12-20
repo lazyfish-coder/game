@@ -2,845 +2,830 @@
   'use strict';
 
 /**
- * 新手村五大 Boss 完整整合模組 (UnifiedBossVFX + UnifiedBossSFX)
- * 01 刀疤劉 / 02 腐屍道人 / 03 血狼王 / 04 千面鬼(悟空瞬身) / 05 毒寡婦(仙門靈石)
+ * 新手村五大 Boss 真 3D 立體特效模組 (UnifiedBossVFX3D + UnifiedBossSFX)
+ * 01 刀疤劉 / 02 腐屍道人 / 03 血狼王 / 04 千面鬼(3D悟空瞬身) / 05 毒寡婦(3D蛛網・仙門靈石)
+ * 全部以 Three.js 世界座標與 3D 幾何渲染，貼合地形、具備真實透視與前後遮擋。
  */
-class UnifiedBossVFX {
-            constructor(maxParticles = 500) {
-                this.maxParticles = maxParticles;
-                this.slashes = []; this.jumps = []; this.slams = []; this.thrusts = [];
-                this.punches = []; this.poisonFields = []; this.blasts = [];
-                this.claws = []; this.howls = []; this.bites = []; this.avatarSlams = [];
-                this.blinks = []; this.disguises = []; this.cracks = [];
-                this.webs = []; this.needles = []; this.spiritDets = [];
-                this.particles = [];
+class UnifiedBossVFX3D {
+  constructor(scene, getHeightAt) {
+    this.scene = scene;
+    this.getHeightAt = typeof getHeightAt === 'function' ? getHeightAt : () => 0;
+    this.effects = [];
+    this.particles = [];
+    this.maxParticles = 320;
 
-                this.hitstopTimer = 0; this.impactFrameTimer = 0; this.impactColor = '#ffffff';
-                this.shakeTimer = 0; this.shakeDuration = 0.14; this.shakeXPower = 0; this.shakeYPower = 0;
+    // 共用基礎幾何體，降低 GC 與 draw call 開銷
+    this.sphereGeo = new THREE.SphereGeometry(0.18, 6, 6);
+    this.boxGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+    this.ringGeo = new THREE.RingGeometry(0.84, 1.0, 28);
+    this.ringGeo.rotateX(-Math.PI / 2);
+    this.discGeo = new THREE.CircleGeometry(1.0, 28);
+    this.discGeo.rotateX(-Math.PI / 2);
+    this.cylGeo = new THREE.CylinderGeometry(1.0, 1.0, 1.0, 16, 1, true);
+    this.coneGeo = new THREE.ConeGeometry(0.35, 1.0, 8);
+  }
 
-                this.glowCache = new Map(); this.cloudCache = new Map();
-                this.baseGlow = this._bakeSprite(64, false);
-                this.baseCloud = this._bakeSprite(64, true);
-            }
+  _groundY(x, z, fallbackY = 0) {
+    const gy = this.getHeightAt(x, z);
+    return Number.isFinite(gy) ? gy : fallbackY;
+  }
 
-            _bakeSprite(size, isCloud) {
-                const c = document.createElement('canvas'); c.width = c.height = size;
-                const g = c.getContext('2d'), h = size*0.5;
-                const gr = g.createRadialGradient(h, h, 0, h, h, h);
-                if (isCloud) {
-                    gr.addColorStop(0, 'rgba(255,255,255,0.88)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.52)');
-                    gr.addColorStop(0.78, 'rgba(255,255,255,0.16)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-                } else {
-                    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.28, 'rgba(255,255,255,0.65)');
-                    gr.addColorStop(0.62, 'rgba(255,255,255,0.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-                }
-                g.fillStyle = gr; g.fillRect(0, 0, size, size); return c;
-            }
+  _matAdd(color, opacity = 0.9, doubleSide = true) {
+    return new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: doubleSide ? THREE.DoubleSide : THREE.FrontSide
+    });
+  }
 
-            getSprite(color, isCloud = false) {
-                const cache = isCloud ? this.cloudCache : this.glowCache;
-                if (cache.has(color)) return cache.get(color);
-                const c = document.createElement('canvas'); c.width = c.height = 64;
-                const g = c.getContext('2d');
-                g.drawImage(isCloud ? this.baseCloud : this.baseGlow, 0, 0);
-                g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, 64, 64);
-                cache.set(color, c); return c;
-            }
+  _matAlpha(color, opacity = 0.72, doubleSide = true) {
+    return new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      side: doubleSide ? THREE.DoubleSide : THREE.FrontSide
+    });
+  }
 
-            _drawSpr(ctx, x, y, r, color, alpha, isCloud = false) {
-                if (r <= 1 || alpha <= 0.01) return;
-                ctx.globalAlpha = alpha;
-                ctx.drawImage(this.getSprite(color, isCloud), x - r, y - r, r * 2, r * 2);
-            }
+  _addEffect(group, duration, onUpdate, ownGeos = []) {
+    this.scene.add(group);
+    this.effects.push({ group, age: 0, duration, onUpdate, ownGeos });
+  }
 
-            _pushPt(pt) {
-                if (this.particles.length >= this.maxParticles) this.particles.shift();
-                this.particles.push(pt);
-            }
+  _spawnParticles(origin, count, opts = {}) {
+    const color = opts.color ?? 0xffffff;
+    const speedMin = opts.speedMin ?? 4;
+    const speedMax = opts.speedMax ?? 11;
+    const upMin = opts.upMin ?? 1.5;
+    const upMax = opts.upMax ?? 5.5;
+    const gravity = opts.gravity ?? 12;
+    const lifeMin = opts.lifeMin ?? 0.28;
+    const lifeMax = opts.lifeMax ?? 0.58;
+    const scale = opts.scale ?? 1.0;
+    const isBox = Boolean(opts.isBox);
 
-            clearAll() {
-                this.slashes = []; this.jumps = []; this.slams = []; this.thrusts = [];
-                this.punches = []; this.poisonFields = []; this.blasts = [];
-                this.claws = []; this.howls = []; this.bites = []; this.avatarSlams = [];
-                this.blinks = []; this.disguises = []; this.cracks = [];
-                this.webs = []; this.needles = []; this.spiritDets = []; this.particles = [];
-            }
-            // --- BOSS 4: 千面鬼（悟空式瞬間移動強化版） ---
-            spawnBlink(x1, y1, x2, y2, opts) {
-                if (this.blinks.length >= 8) this.blinks.shift();
-                const slices = [];
-                for (let i = 0; i < 15; i++) {
-                    const frac = i / 14 - 0.5;
-                    const bodyProfile = Math.cos(frac * Math.PI * 0.92);
-                    slices.push({
-                        yOff: frac * 116,
-                        w: bodyProfile * 48 + 14,
-                        h: 1.8 + Math.random() * 3.4,
-                        dir: i % 2 === 0 ? 1 : -1,
-                        speed: 0.8 + Math.random() * 0.75
-                    });
-                }
-                this.blinks.push({ x1, y1, x2, y2, slices, coreColor: opts.coreColor, color: opts.color, age: 0, duration: 0.32 });
+    for (let i = 0; i < count; i++) {
+      if (this.particles.length >= this.maxParticles) {
+        const old = this.particles.shift();
+        this.scene.remove(old.mesh);
+        old.mesh.material.dispose();
+      }
+      const mat = isBox ? this._matAlpha(color, 0.92, false) : this._matAdd(color, 0.92, false);
+      const mesh = new THREE.Mesh(isBox ? this.boxGeo : this.sphereGeo, mat);
+      const a = Math.random() * Math.PI * 2;
+      const spd = speedMin + Math.random() * (speedMax - speedMin);
+      mesh.position.set(
+        origin.x + (Math.random() - 0.5) * (opts.spread || 0.8),
+        origin.y + (Math.random() - 0.5) * 0.4,
+        origin.z + (Math.random() - 0.5) * (opts.spread || 0.8)
+      );
+      mesh.scale.setScalar(scale * (0.65 + Math.random() * 0.7));
+      this.scene.add(mesh);
+      this.particles.push({
+        mesh,
+        vx: Math.cos(a) * spd,
+        vy: upMin + Math.random() * (upMax - upMin),
+        vz: Math.sin(a) * spd,
+        gravity,
+        age: 0,
+        life: lifeMin + Math.random() * (lifeMax - lifeMin)
+      });
+    }
+  }
 
-                for (let i = 0; i < 24; i++) {
-                    const atEnd = i >= 12;
-                    const ox = atEnd ? x2 : x1, oy = (atEnd ? y2 : y1) - 18;
-                    const a = (Math.PI * 2 * (i % 12)) / 12 + (Math.random() - 0.5) * 0.2;
-                    const spd = 250 + Math.random() * 290;
-                    this._pushPt({
-                        type: 'spark', x: ox, y: oy,
-                        vx: Math.cos(a) * spd, vy: Math.sin(a) * spd * 0.42,
-                        drag: 0.025, width: 1.4 + Math.random() * 1.4,
-                        color: i % 3 === 0 ? '#ffffff' : (i % 3 === 1 ? '#fef08a' : opts.coreColor),
-                        age: 0, life: 0.16 + Math.random() * 0.07
-                    });
-                }
-                if (opts.hitstop) this.hitstopTimer = 0.016;
-                this.shakeDuration = 0.08; this.shakeTimer = 0.08; this.shakeXPower = 4.8; this.shakeYPower = 1.6;
-            }
+  _spawnGroundCracks3D(pos, radius, colorHex, duration = 1.45) {
+    const g = new THREE.Group();
+    const gy = this._groundY(pos.x, pos.z, pos.y) + 0.09;
+    g.position.set(pos.x, gy, pos.z);
+    const ownGeos = [];
+    const glowMats = [];
+    const darkMats = [];
 
-            spawnDisguise(x, y, opts) {
-                if (this.disguises.length >= 4) this.disguises.shift();
-                this.disguises.push({ x, y, coreColor: opts.coreColor, color: opts.color, toCivilian: opts.toCivilian, age: 0, duration: 0.68 });
-                for (let i = 0; i < 16; i++) {
-                    const a = (Math.PI*2*i)/16, spd = 95 + Math.random()*135;
-                    this._pushPt({ type: 'miasma', x, y: y - 10, vx: Math.cos(a)*spd, vy: Math.sin(a)*spd*0.6 - 30, drag: 0.16, size: 28+Math.random()*20, color: i%2 ? opts.color : opts.coreColor, darkColor: '#130722', age: 0, life: 0.72 });
-                }
-                if (opts.impactFrame) { this.impactFrameTimer = 0.024; this.impactColor = '#f5d0fe'; }
-                this.shakeDuration = 0.11; this.shakeTimer = 0.11; this.shakeXPower = 3.5; this.shakeYPower = 3.5;
-            }
+    for (let i = 0; i < 8; i++) {
+      const ang = (Math.PI * 2 * i) / 8 + (Math.random() - 0.5) * 0.28;
+      const len = radius * (0.55 + Math.random() * 0.42);
+      const segGeo = new THREE.PlaneGeometry(0.28, len);
+      segGeo.rotateX(-Math.PI / 2);
+      segGeo.translate(0, 0, len * 0.5);
+      ownGeos.push(segGeo);
 
-            // --- BOSS 5: 毒寡婦（百毒門外門執事） ---
-            spawnSpiderWeb(x, y, opts) {
-                if (this.webs.length >= 5) this.webs.shift();
-                this.webs.push({ x, y, maxR: opts.radius, spokes: 8, rings: 4, coreColor: opts.coreColor, color: opts.color, rot: Math.random() * 0.5, age: 0, duration: 0.92 });
-                for (let i = 0; i < 22; i++) {
-                    const a = (Math.PI * 2 * i) / 22 + Math.random() * 0.2, spd = 160 + Math.random() * 260;
-                    this._pushPt({ type: i % 2 ? 'venom' : 'spark', x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd * 0.72, drag: i % 2 ? 0.2 : 0.04, size: 3.2, width: 1.6, color: i % 3 === 0 ? '#a3e635' : (i % 2 ? opts.color : opts.coreColor), age: 0, life: 0.34 });
-                }
-                if (opts.hitstop) this.hitstopTimer = 0.032;
-                this.shakeDuration = 0.13; this.shakeTimer = 0.13; this.shakeXPower = 5.5; this.shakeYPower = 4.5;
-            }
+      const dMat = this._matAlpha(0x0b1220, 0.85);
+      darkMats.push(dMat);
+      const dark = new THREE.Mesh(segGeo, dMat);
+      dark.rotation.y = ang;
+      g.add(dark);
 
-            spawnVenomNeedles(x, y, baseAngle, opts) {
-                const count = opts.count ?? 13;
-                const spread = 0.92;
-                for (let i = 0; i < count; i++) {
-                    const frac = count === 1 ? 0 : (i / (count - 1) - 0.5);
-                    const ang = baseAngle + frac * spread + (Math.random() - 0.5) * 0.04;
-                    const spd = 680 + Math.random() * 240;
-                    this.needles.push({
-                        x: x + Math.cos(ang) * 14, y: y + Math.sin(ang) * 14,
-                        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-                        angle: ang, len: 38 + Math.random() * 24,
-                        coreColor: opts.coreColor, color: i % 3 === 0 ? '#a3e635' : opts.color,
-                        age: 0, duration: 0.42
-                    });
-                }
-                for (let i = 0; i < 16; i++) {
-                    const a = baseAngle + (Math.random() - 0.5) * spread, spd = 220 + Math.random() * 340;
-                    this._pushPt({ type: 'spark', x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, drag: 0.04, width: 1.5, color: i % 2 ? opts.coreColor : opts.color, age: 0, life: 0.22 });
-                }
-                this.shakeDuration = 0.1; this.shakeTimer = 0.1; this.shakeXPower = 4.5; this.shakeYPower = 3.0;
-            }
+      const gGeo = new THREE.PlaneGeometry(0.11, len * 0.94);
+      gGeo.rotateX(-Math.PI / 2);
+      gGeo.translate(0, 0.02, len * 0.47);
+      ownGeos.push(gGeo);
+      const glMat = this._matAdd(colorHex, 0.95);
+      glowMats.push(glMat);
+      const glow = new THREE.Mesh(gGeo, glMat);
+      glow.rotation.y = ang;
+      g.add(glow);
+    }
 
-            spawnSpiritDetonation(x, y, opts) {
-                if (this.spiritDets.length >= 4) this.spiritDets.shift();
-                this.spiritDets.push({ x, y, maxR: opts.maxRadius, coreColor: opts.coreColor, color: opts.color, age: 0, duration: 0.95 });
-                this._spawnCracks(x, y, opts.maxRadius, 0.44, '#38bdf8');
-                for (let i = 0; i < 32; i++) {
-                    const a = (Math.PI * 2 * i) / 32 + Math.random() * 0.15, spd = 150 + Math.random() * 280;
-                    const isMist = i % 2 === 0;
-                    this._pushPt({
-                        type: isMist ? 'miasma' : 'spark',
-                        x: x + Math.cos(a) * 16, y: y + Math.sin(a) * 8,
-                        vx: Math.cos(a) * spd, vy: Math.sin(a) * spd * 0.44 - (isMist ? 36 : 130),
-                        drag: isMist ? 0.15 : 0.04, size: 32, width: 2.2,
-                        color: i % 3 === 0 ? '#38bdf8' : (i % 3 === 1 ? opts.color : '#fef08a'),
-                        darkColor: '#100414', age: 0, life: isMist ? 0.95 : 0.38
-                    });
-                }
-                if (opts.impactFrame) { this.impactFrameTimer = 0.042; this.impactColor = '#bae6fd'; }
-                if (opts.hitstop) this.hitstopTimer = 0.056;
-                this.shakeDuration = 0.3; this.shakeTimer = 0.3; this.shakeXPower = 7; this.shakeYPower = 12;
-            }
+    this._addEffect(g, duration, (p) => {
+      const fade = p < 0.55 ? 1 : 1 - (p - 0.55) / 0.45;
+      for (const m of darkMats) m.opacity = fade * 0.82;
+      for (const m of glowMats) m.opacity = fade * (p < 0.35 ? 0.95 : 0.42);
+    }, ownGeos);
+  }
 
-            // --- BOSS 1: 刀疤劉 ---
-            spawnSlash(x, y, angle, opts) {
-                if (this.slashes.length >= 14) this.slashes.shift();
-                const dir = opts.clockwise ? 1 : -1;
-                const span = Math.PI * 0.92;
-                const spd = opts.speed ?? 1.0;
-                this.slashes.push({
-                    x, y, midAngle: angle, radius: opts.radius, sx: 1.18, sy: 0.78,
-                    startAngle: -span * 0.5 * dir, endAngle: span * 0.5 * dir, dir,
-                    coreColor: opts.coreColor, color: opts.color,
-                    age: 0, duration: 0.28 / spd
-                });
-                for (let i = 0; i < 16; i++) {
-                    const a = angle + (Math.random() - 0.5) * 1.4, pSpd = (240 + Math.random() * 340) * spd;
-                    this._pushPt({
-                        type: 'spark',
-                        x: x + Math.cos(a) * opts.radius * 0.85,
-                        y: y + Math.sin(a) * opts.radius * 0.65,
-                        vx: Math.cos(a + Math.PI * 0.5 * dir) * pSpd,
-                        vy: Math.sin(a + Math.PI * 0.5 * dir) * pSpd,
-                        drag: 0.04, width: 1.5,
-                        color: i % 2 ? opts.color : opts.coreColor,
-                        age: 0, life: 0.22
-                    });
-                }
-                if (opts.hitstop) this.hitstopTimer = 0.036;
-                this.shakeDuration = 0.12; this.shakeTimer = 0.12; this.shakeXPower = 6; this.shakeYPower = 4;
-            }
+  // === BOSS 01：刀疤劉（3D 月牙刀氣、裂地重斬、疾風突刺） ===
+  spawnSlash3D(pos, rotY, opts = {}) {
+    const r = opts.radius || 5.2;
+    const color = opts.color ?? 0xff5722;
+    const coreColor = opts.coreColor ?? 0xfef08a;
+    const dir = opts.clockwise ? 1 : -1;
+    const dur = opts.duration || 0.32;
 
-            spawnJumpSlam(x, y, opts) {
-                this.jumps.push({ x, y, age: 0, duration: 0.4, opts });
-            }
+    const g = new THREE.Group();
+    g.position.set(pos.x, pos.y + (opts.yOff ?? 1.45), pos.z);
+    g.rotation.y = rotY;
 
-            _triggerSlam(x, y, opts) {
-                if (this.slams.length >= 6) this.slams.shift();
-                const segs = [];
-                for (let i = 0; i < 14; i++) segs.push({ a: (Math.PI*2*i)/14, span: (Math.PI*2/14)*0.86, jit: 0.92+Math.random()*0.16, w: 2.4+Math.random()*2 });
-                this.slams.push({ x, y, maxR: opts.maxRadius, flat: opts.flatness, coreColor: opts.coreColor, color: opts.color, segs, age: 0, duration: 0.62 });
-                this._spawnCracks(x, y, opts.maxRadius, opts.flatness, opts.color);
-                for (let i = 0; i < 16; i++) {
-                    const a = (Math.PI*2*i)/16, spd = 120 + Math.random()*140;
-                    this._pushPt({ type: 'dust', x: x+Math.cos(a)*18, y: y+Math.sin(a)*18*opts.flatness, vx: Math.cos(a)*spd, vy: Math.sin(a)*spd*opts.flatness - 25, drag: 0.12, size: 12+Math.random()*10, color: opts.color, age: 0, life: 0.55 });
-                }
-                if (opts.impactFrame) { this.impactFrameTimer = 0.03; this.impactColor = '#ffffff'; }
-                if (opts.hitstop) this.hitstopTimer = 0.044;
-                this.shakeDuration = 0.18; this.shakeTimer = 0.18; this.shakeXPower = 2.5; this.shakeYPower = 8.5;
-                if (opts.onImpact) opts.onImpact();
-            }
+    const outerGeo = new THREE.TorusGeometry(r, r * 0.14, 8, 28, Math.PI * 0.88);
+    outerGeo.rotateX(Math.PI / 2);
+    const coreGeo = new THREE.TorusGeometry(r * 1.01, r * 0.055, 8, 28, Math.PI * 0.82);
+    coreGeo.rotateX(Math.PI / 2);
 
-            spawnWindThrust(x, y, angle, opts) {
-                if (this.thrusts.length >= 8) this.thrusts.shift();
-                this.thrusts.push({ x, y, angle, length: 290, coreColor: opts.coreColor, color: opts.color, age: 0, duration: 0.36 });
-                for (let i = 0; i < 18; i++) {
-                    const dist = Math.random()*240, spd = 280 + Math.random()*320;
-                    this._pushPt({ type: 'spark', x: x+Math.cos(angle)*dist, y: y+Math.sin(angle)*dist+(Math.random()-0.5)*28, vx: Math.cos(angle)*spd, vy: Math.sin(angle)*spd+(Math.random()-0.5)*45, drag: 0.04, width: 1.5, color: i%2 ? opts.color : opts.coreColor, age: 0, life: 0.24 });
-                }
-                if (opts.hitstop) this.hitstopTimer = 0.028;
-                this.shakeDuration = 0.12; this.shakeTimer = 0.12; this.shakeXPower = 6; this.shakeYPower = 2.5;
-            }
+    const oMat = this._matAdd(color, 0.88);
+    const cMat = this._matAdd(coreColor, 0.98);
+    const outer = new THREE.Mesh(outerGeo, oMat);
+    const core = new THREE.Mesh(coreGeo, cMat);
+    const tilt = opts.tilt ?? (dir > 0 ? 0.22 : -0.22);
+    outer.rotation.z = tilt;
+    core.rotation.z = tilt;
+    g.add(outer, core);
 
-            // --- BOSS 2: 腐屍道人 ---
-            spawnCorpsePunch(x, y, angle, opts) {
-                if (this.punches.length >= 14) this.punches.shift();
-                this.punches.push({ x, y, angle, size: opts.size * (opts.isFinisher ? 1.38 : 1), coreColor: opts.coreColor, color: opts.color, isFinisher: opts.isFinisher, age: 0, duration: opts.isFinisher ? 0.36 : 0.24 });
-                const cnt = opts.isFinisher ? 20 : 12;
-                for (let i = 0; i < cnt; i++) {
-                    const sp = (Math.random()-0.5)*1.2, spd = 190 + Math.random()*320;
-                    this._pushPt({ type: i%2 ? 'venom' : 'spark', x, y, vx: Math.cos(angle+sp)*spd, vy: Math.sin(angle+sp)*spd - (i%2?55:0), drag: i%2?0.22:0.04, size: i%2?(3+Math.random()*3):1.5, width: 1.5, color: i%3 ? opts.color : opts.coreColor, age: 0, life: 0.32 });
-                }
-                for (let m = 0; m < (opts.isFinisher ? 6 : 3); m++) {
-                    this._pushPt({ type: 'miasma', x: x+(Math.random()-0.5)*24, y: y+(Math.random()-0.5)*24, vx: Math.cos(angle)*(70+Math.random()*90), vy: -24, drag: 0.16, size: 22*opts.size, color: opts.color, darkColor: '#052e16', age: 0, life: 0.65 });
-                }
-                if (opts.hitstop) this.hitstopTimer = opts.isFinisher ? 0.044 : 0.022;
-                if (opts.isFinisher && opts.impactFrame) { this.impactFrameTimer = 0.028; this.impactColor = '#d9f99d'; }
-                this.shakeDuration = opts.isFinisher ? 0.16 : 0.09; this.shakeTimer = this.shakeDuration; this.shakeXPower = opts.isFinisher ? 8 : 4; this.shakeYPower = 4;
-            }
+    this._spawnParticles(new THREE.Vector3(pos.x, pos.y + 1.4, pos.z), 14, { color: coreColor, speedMin: 6, speedMax: 14, scale: 0.75 });
 
-            spawnPoisonField(x, y, opts) {
-                if (this.poisonFields.length >= 4) this.poisonFields.shift();
-                this.poisonFields.push({ x, y, radius: opts.radius, duration: opts.duration ?? 3.4, density: opts.density, flat: 0.44, coreColor: opts.coreColor, color: opts.color, darkColor: opts.darkColor ?? '#041f11', onTick: opts.onTick, age: 0, emitAcc: 0, tickAcc: 0.25 });
-                for (let i = 0; i < Math.round(12*opts.density); i++) {
-                    const a = (Math.PI*2*i)/12, spd = 90 + Math.random()*130;
-                    this._pushPt({ type: 'miasma', x: x+Math.cos(a)*16, y: y+Math.sin(a)*16*0.44, vx: Math.cos(a)*spd, vy: Math.sin(a)*spd*0.44 - 22, drag: 0.16, size: 26+Math.random()*22, color: opts.color, darkColor: opts.darkColor ?? '#052e16', age: 0, life: 0.95 });
-                }
-                this.shakeDuration = 0.14; this.shakeTimer = 0.14; this.shakeXPower = 2; this.shakeYPower = 5;
-            }
+    this._addEffect(g, dur, (p) => {
+      const ease = 1 - Math.pow(1 - p, 3);
+      const fade = Math.max(0, 1 - Math.pow(p, 1.7));
+      g.rotation.y = rotY + (-0.95 + ease * 1.9) * dir;
+      g.scale.setScalar(0.75 + ease * 0.45);
+      oMat.opacity = fade * 0.88;
+      cMat.opacity = fade;
+    }, [outerGeo, coreGeo]);
+  }
 
-            spawnPoisonBlast(x, y, angle, opts) {
-                if (this.blasts.length >= 6) this.blasts.shift();
-                this.blasts.push({ x, y, angle, range: 280, coreColor: opts.coreColor, color: opts.color, age: 0, duration: 0.48 });
-                for (let i = 0; i < 20; i++) {
-                    const a = angle + (Math.random()-0.5)*0.75, spd = 200 + Math.random()*300;
-                    this._pushPt({ type: i%3===0 ? 'venom' : 'miasma', x, y, vx: Math.cos(a)*spd, vy: Math.sin(a)*spd - 14, drag: 0.16, size: i%3===0 ? 3 : 22, color: i%2 ? opts.color : opts.coreColor, darkColor: '#052e16', age: 0, life: 0.58 });
-                }
-                this.shakeDuration = 0.12; this.shakeTimer = 0.12; this.shakeXPower = 4.5; this.shakeYPower = 3;
-            }
+  spawnSlam3D(pos, opts = {}) {
+    const maxR = opts.radius || 7.5;
+    const color = opts.color ?? 0xff4b26;
+    const coreColor = opts.coreColor ?? 0xfef08a;
+    const gy = this._groundY(pos.x, pos.z, pos.y);
+    this._spawnGroundCracks3D(pos, maxR, color, 1.5);
 
-            // --- BOSS 3: 血狼王 ---
-            spawnWolfClaw(x, y, angle, opts) {
-                if (this.claws.length >= 12) this.claws.shift();
-                this.claws.push({ x, y, angle, radius: opts.radius, lines: opts.lines, clockwise: opts.clockwise, coreColor: opts.coreColor, color: opts.color, age: 0, duration: 0.28 });
-                for (let i = 0; i < 20; i++) {
-                    const a = angle + (Math.random()-0.5)*1.4, spd = 240 + Math.random()*360;
-                    this._pushPt({ type: i%3===0 ? 'miasma' : 'spark', x, y, vx: Math.cos(a)*spd, vy: Math.sin(a)*spd, drag: i%3===0 ? 0.18 : 0.04, size: i%3===0 ? 20 : 1.8, width: 1.8, color: i%3===0 ? '#450a0a' : (i%2 ? opts.color : opts.coreColor), darkColor: '#090306', age: 0, life: i%3===0 ? 0.55 : 0.22 });
-                }
-                if (opts.hitstop) this.hitstopTimer = 0.036;
-                this.shakeDuration = 0.13; this.shakeTimer = 0.13; this.shakeXPower = 6.5; this.shakeYPower = 4.5;
-            }
+    const g = new THREE.Group();
+    g.position.set(pos.x, gy + 0.14, pos.z);
+    const rMat1 = this._matAdd(coreColor, 0.96);
+    const rMat2 = this._matAdd(color, 0.84);
+    const ring1 = new THREE.Mesh(this.ringGeo, rMat1);
+    const ring2 = new THREE.Mesh(this.ringGeo, rMat2);
+    ring2.position.y = 0.08;
+    const flashMat = this._matAdd(color, 0.65);
+    const flashDisc = new THREE.Mesh(this.discGeo, flashMat);
+    g.add(ring1, ring2, flashDisc);
 
-            spawnWolfHowl(x, y, opts) {
-                if (this.howls.length >= 5) this.howls.shift();
-                this.howls.push({ x, y, maxR: opts.maxRadius, coreColor: opts.coreColor, color: opts.color, age: 0, duration: 0.72 });
-                for (let i = 0; i < Math.round(18 * opts.density); i++) {
-                    const a = (Math.PI*2*i)/18 + Math.random()*0.2, spd = 120 + Math.random()*190;
-                    this._pushPt({ type: 'miasma', x: x+Math.cos(a)*20, y: y+Math.sin(a)*14, vx: Math.cos(a)*spd, vy: Math.sin(a)*spd*0.6 - 24, drag: 0.16, size: 28+Math.random()*26, color: i%3===0 ? opts.color : '#2e0812', darkColor: '#090306', age: 0, life: 0.85 });
-                }
-                if (opts.impactFrame) { this.impactFrameTimer = 0.028; this.impactColor = '#fecdd3'; }
-                this.shakeDuration = 0.24; this.shakeTimer = 0.24; this.shakeXPower = 5.5; this.shakeYPower = 5.5;
-            }
+    this._spawnParticles(new THREE.Vector3(pos.x, gy + 0.5, pos.z), 18, { color, speedMin: 5, speedMax: 13, upMin: 3, upMax: 9, gravity: 18, scale: 1.15, isBox: true });
 
-            spawnWolfBite(x, y, angle, opts) {
-                if (this.bites.length >= 6) this.bites.shift();
-                this.bites.push({ x, y, angle, size: opts.size, coreColor: opts.coreColor, color: opts.color, age: 0, duration: 0.36 });
-                for (let i = 0; i < 22; i++) {
-                    const a = Math.random()*Math.PI*2, spd = 180 + Math.random()*360;
-                    this._pushPt({ type: 'spark', x, y, vx: Math.cos(a)*spd, vy: Math.sin(a)*spd, drag: 0.04, width: 2.0, color: i%2 ? opts.color : opts.coreColor, age: 0, life: 0.25 });
-                }
-                if (opts.impactFrame) { this.impactFrameTimer = 0.03; this.impactColor = '#ffe4e6'; }
-                if (opts.hitstop) this.hitstopTimer = 0.046;
-                this.shakeDuration = 0.18; this.shakeTimer = 0.18; this.shakeXPower = 7; this.shakeYPower = 8;
-            }
+    this._addEffect(g, 0.62, (p) => {
+      const ease = 1 - Math.pow(1 - p, 3);
+      const fade = Math.max(0, 1 - Math.pow(p, 1.65));
+      ring1.scale.setScalar(0.8 + ease * maxR);
+      ring2.scale.setScalar(0.5 + ease * maxR * 1.18);
+      flashDisc.scale.setScalar(0.6 + ease * maxR * 0.55);
+      rMat1.opacity = fade * 0.95;
+      rMat2.opacity = fade * 0.82;
+      flashMat.opacity = Math.max(0, (1 - p * 2.6) * 0.65);
+    });
+  }
 
-            spawnWolfAvatarSlam(x, y, opts) {
-                if (this.avatarSlams.length >= 4) this.avatarSlams.shift();
-                this.avatarSlams.push({ x, y, maxR: opts.maxRadius, coreColor: opts.coreColor, color: opts.color, age: 0, duration: 0.85 });
-                this._spawnCracks(x, y, opts.maxRadius, 0.44, opts.color);
-                for (let i = 0; i < 28; i++) {
-                    const a = (Math.PI*2*i)/28 + Math.random()*0.15, spd = 160 + Math.random()*240;
-                    this._pushPt({ type: i%2 ? 'miasma' : 'spark', x: x+Math.cos(a)*20, y: y+Math.sin(a)*10, vx: Math.cos(a)*spd, vy: Math.sin(a)*spd*0.44 - (i%2?32:120), drag: i%2?0.15:0.05, size: 32, width: 2.2, color: i%3 ? opts.color : opts.coreColor, darkColor: '#090306', age: 0, life: i%2 ? 0.9 : 0.35 });
-                }
-                if (opts.impactFrame) { this.impactFrameTimer = 0.04; this.impactColor = '#fecdd3'; }
-                if (opts.hitstop) this.hitstopTimer = 0.055;
-                this.shakeDuration = 0.28; this.shakeTimer = 0.28; this.shakeXPower = 6; this.shakeYPower = 12;
-            }
+  spawnWindThrust3D(pos, rotY, opts = {}) {
+    const len = opts.length || 9.5;
+    const color = opts.color ?? 0xfb923c;
+    const coreColor = opts.coreColor ?? 0xfef08a;
 
-            _spawnCracks(x, y, maxR, flat, color) {
-                const branches = [];
-                for (let i = 0; i < 8; i++) {
-                    const a = (Math.PI*2*i)/8 + (Math.random()-0.5)*0.3;
-                    const len = maxR * (0.45 + Math.random()*0.32);
-                    const b = (Math.random()-0.5)*0.35;
-                    branches.push({ mx: Math.cos(a+b)*len*0.5, my: Math.sin(a+b)*len*0.5*flat, ex: Math.cos(a)*len, ey: Math.sin(a)*len*flat });
-                }
-                this.cracks.push({ x, y, branches, color, age: 0, duration: 1.6 });
-            }
+    const g = new THREE.Group();
+    g.position.set(pos.x, pos.y + 1.45, pos.z);
+    g.rotation.y = rotY;
 
-            update(rawDt, timeScale = 1.0) {
-                if (this.impactFrameTimer > 0) this.impactFrameTimer = Math.max(0, this.impactFrameTimer - rawDt);
-                let simDt = rawDt * timeScale;
-                if (this.hitstopTimer > 0) { this.hitstopTimer -= rawDt; simDt = 0; }
+    const lanceGeo = new THREE.ConeGeometry(0.9, len, 10, 1, true);
+    lanceGeo.rotateX(Math.PI / 2);
+    lanceGeo.translate(0, 0, len * 0.5);
+    const lMat = this._matAdd(color, 0.76);
+    const lance = new THREE.Mesh(lanceGeo, lMat);
+    g.add(lance);
 
-                const tickList = (arr, onEnd) => {
-                    for (let i = arr.length - 1; i >= 0; i--) {
-                        arr[i].age += simDt;
-                        if (arr[i].age >= arr[i].duration) { if (onEnd) onEnd(arr[i]); arr.splice(i, 1); }
-                    }
-                };
-                tickList(this.slashes);
-                tickList(this.jumps, jp => this._triggerSlam(jp.x, jp.y, jp.opts));
-                tickList(this.slams); tickList(this.thrusts); tickList(this.punches);
-                tickList(this.blasts); tickList(this.claws); tickList(this.howls);
-                tickList(this.bites); tickList(this.avatarSlams); tickList(this.blinks);
-                tickList(this.disguises); tickList(this.cracks);
-                tickList(this.webs); tickList(this.spiritDets);
-                for (let i = this.needles.length - 1; i >= 0; i--) {
-                    const nd = this.needles[i];
-                    nd.age += simDt; nd.x += nd.vx * simDt; nd.y += nd.vy * simDt;
-                    if (nd.age >= nd.duration) this.needles.splice(i, 1);
-                }
-                for (let i = this.poisonFields.length - 1; i >= 0; i--) {
-                    const pf = this.poisonFields[i];
-                    pf.age += simDt;
-                    if (pf.age >= pf.duration) { this.poisonFields.splice(i, 1); continue; }
-                    const active = pf.age < pf.duration - 0.5 ? 1 : Math.max(0, (pf.duration - pf.age) / 0.5);
-                    pf.emitAcc += simDt * 16 * pf.density * active;
-                    while (pf.emitAcc >= 1) {
-                        pf.emitAcc -= 1;
-                        const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * pf.radius * 0.88;
-                        this._pushPt({
-                            type: 'miasma',
-                            x: pf.x + Math.cos(a) * r,
-                            y: pf.y + Math.sin(a) * r * pf.flat,
-                            vx: (Math.random() - 0.5) * 24,
-                            vy: -(24 + Math.random() * 34),
-                            drag: 0.45, size: 22 + Math.random() * 20,
-                            color: Math.random() > 0.3 ? pf.color : pf.coreColor,
-                            darkColor: pf.darkColor,
-                            age: 0, life: 0.8 + Math.random() * 0.45
-                        });
-                    }
-                    if (pf.onTick && active > 0.2) {
-                        pf.tickAcc += simDt;
-                        if (pf.tickAcc >= 0.52) { pf.tickAcc = 0; pf.onTick(pf.x, pf.y, pf.radius); }
-                    }
-                }
+    const coreGeo = new THREE.ConeGeometry(0.32, len * 1.05, 8);
+    coreGeo.rotateX(Math.PI / 2);
+    coreGeo.translate(0, 0, len * 0.52);
+    const cMat = this._matAdd(coreColor, 0.96);
+    g.add(new THREE.Mesh(coreGeo, cMat));
 
-                for (let i = this.particles.length - 1; i >= 0; i--) {
-                    const pt = this.particles[i];
-                    pt.age += simDt;
-                    if (pt.age >= pt.life) { this.particles.splice(i, 1); continue; }
-                    if (pt.type === 'venom') {
-                        pt.x += pt.vx*simDt; pt.y += pt.vy*simDt; pt.vy += 420*simDt; pt.vx *= Math.pow(pt.drag, simDt);
-                    } else {
-                        const d = Math.pow(pt.drag ?? 0.1, simDt);
-                        pt.x += pt.vx*simDt; pt.y += pt.vy*simDt; pt.vx *= d; pt.vy *= d;
-                    }
-                }
+    const rings = [];
+    const rMats = [];
+    const torusGeo = new THREE.TorusGeometry(1.1, 0.08, 8, 20);
+    for (let k = 0; k < 4; k++) {
+      const rm = this._matAdd(k % 2 ? color : coreColor, 0.85);
+      const rg = new THREE.Mesh(torusGeo, rm);
+      rg.position.z = 1.6 + k * (len * 0.21);
+      g.add(rg);
+      rings.push(rg);
+      rMats.push(rm);
+    }
 
-                let shakeX = 0, shakeY = 0;
-                if (this.shakeTimer > 0) {
-                    this.shakeTimer = Math.max(0, this.shakeTimer - rawDt);
-                    const r = this.shakeTimer / this.shakeDuration;
-                    shakeX = (Math.random()*2 - 1) * this.shakeXPower * r;
-                    shakeY = (Math.random()*2 - 1) * this.shakeYPower * r;
-                }
-                return { shakeX, shakeY };
-            }
+    this._addEffect(g, 0.38, (p) => {
+      const ease = 1 - Math.pow(1 - Math.min(1, p * 1.9), 3);
+      const fade = Math.max(0, 1 - Math.pow(p, 1.75));
+      g.scale.set(1 - p * 0.35, 1 - p * 0.35, 0.3 + ease * 0.95);
+      lMat.opacity = fade * 0.76;
+      cMat.opacity = fade * 0.96;
+      rings.forEach((rg, k) => {
+        rg.scale.setScalar(0.55 + ease * (1.25 - k * 0.14));
+        rMats[k].opacity = fade * 0.82;
+      });
+    }, [lanceGeo, coreGeo, torusGeo]);
+  }
 
-            draw(ctx, w, h) {
-                // === 第一層 (source-over)：地裂紋、毒霧暗底、刀光暗襯 ===
-                ctx.save();
-                ctx.globalCompositeOperation = 'source-over';
-                for (const c of this.cracks) {
-                    const p = c.age / c.duration, fade = p < 0.55 ? 1 : 1 - (p-0.55)/0.45;
-                    ctx.save(); ctx.translate(c.x, c.y); ctx.globalAlpha = fade*0.8; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3.5;
-                    ctx.beginPath(); for (const b of c.branches) { ctx.moveTo(0,0); ctx.lineTo(b.mx,b.my); ctx.lineTo(b.ex,b.ey); } ctx.stroke();
-                    ctx.globalAlpha = fade*(p<0.35 ? 0.9 : 0.35); ctx.strokeStyle = p<0.35 ? c.color : '#64748b'; ctx.lineWidth = 1.6; ctx.stroke();
-                    ctx.restore();
-                }
-                for (const pf of this.poisonFields) {
-                    const p = pf.age/pf.duration, fade = p > 0.78 ? 1 - (p-0.78)/0.22 : 1;
-                    ctx.save(); ctx.translate(pf.x, pf.y); ctx.globalAlpha = fade*0.58; ctx.fillStyle = pf.darkColor;
-                    ctx.beginPath(); ctx.ellipse(0, 0, pf.radius, pf.radius*pf.flat, 0, 0, Math.PI*2); ctx.fill(); ctx.restore();
-                }
-                for (const pt of this.particles) {
-                    if (pt.type === 'miasma') {
-                        const p = pt.age/pt.life, fade = Math.sin(p*Math.PI);
-                        this._drawSpr(ctx, pt.x, pt.y+4, pt.size*(0.65+p*0.9), pt.darkColor, fade*0.6, true);
-                    }
-                }
-                for (const jp of this.jumps) {
-                    const p = jp.age/jp.duration, r = jp.opts.maxRadius*(0.85 - p*0.45);
-                    ctx.save(); ctx.globalAlpha = 0.3 + p*0.5; ctx.strokeStyle = jp.opts.color; ctx.lineWidth = 1.8; ctx.setLineDash([7,5]);
-                    ctx.beginPath(); ctx.ellipse(jp.x, jp.y, r, r*jp.opts.flatness, 0, 0, Math.PI*2); ctx.stroke(); ctx.restore();
-                }
-                ctx.restore();
+  // === BOSS 02：腐屍道人（3D 腐屍重拳、貼地毒沼領域、毒氣噴流） ===
+  spawnCorpsePunch3D(pos, rotY, opts = {}) {
+    const isFinisher = Boolean(opts.isFinisher);
+    const color = opts.color ?? 0x4ade80;
+    const coreColor = opts.coreColor ?? 0xecfccb;
+    const sc = (opts.scale || 1.0) * (isFinisher ? 1.42 : 1.0);
 
-                // === 第二層 (lighter 光效疊加) ===
-                ctx.save();
-                ctx.globalCompositeOperation = 'lighter';
+    const g = new THREE.Group();
+    g.position.set(pos.x, pos.y + 1.35, pos.z);
+    g.rotation.y = rotY;
 
-                for (const s of this.slashes) this._drawSlash(ctx, s);
-                for (const sl of this.slams) this._drawSlam(ctx, sl);
-                for (const tr of this.thrusts) this._drawThrust(ctx, tr);
-                for (const pu of this.punches) this._drawPunch(ctx, pu);
-                for (const pf of this.poisonFields) this._drawPoisonGlow(ctx, pf);
-                for (const bl of this.blasts) this._drawBlast(ctx, bl);
-                for (const cl of this.claws) this._drawClaw(ctx, cl);
-                for (const hw of this.howls) this._drawHowl(ctx, hw);
-                for (const bt of this.bites) this._drawBite(ctx, bt);
-                for (const av of this.avatarSlams) this._drawAvatarSlam(ctx, av);
-                for (const bk of this.blinks) this._drawBlink(ctx, bk);
-                for (const dg of this.disguises) this._drawDisguise(ctx, dg);
-                for (const wb of this.webs) this._drawSpiderWeb(ctx, wb);
-                for (const nd of this.needles) this._drawVenomNeedle(ctx, nd);
-                for (const sd of this.spiritDets) this._drawSpiritDetonation(ctx, sd);
+    const coneGeo = new THREE.ConeGeometry(1.15 * sc, 3.8 * sc, 10, 1, true);
+    coneGeo.rotateX(Math.PI / 2);
+    coneGeo.translate(0, 0, 1.9 * sc);
+    const cMat = this._matAdd(color, 0.85);
+    g.add(new THREE.Mesh(coneGeo, cMat));
 
-                for (const pt of this.particles) {
-                    const p = pt.age / pt.life;
-                    if (pt.type === 'spark') {
-                        const spd = Math.hypot(pt.vx, pt.vy); if (spd < 1) continue;
-                        const tail = Math.min(28, 6 + spd*0.045)*(1 - p*0.5);
-                        ctx.globalAlpha = (1-p)*0.92; ctx.strokeStyle = pt.color; ctx.lineWidth = pt.width || 1.5;
-                        ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(pt.x - (pt.vx/spd)*tail, pt.y - (pt.vy/spd)*tail); ctx.stroke();
-                    } else if (pt.type === 'venom') {
-                        ctx.globalAlpha = (1-p)*0.92; ctx.fillStyle = pt.color;
-                        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size*(1-p*0.45), 0, Math.PI*2); ctx.fill();
-                    } else if (pt.type === 'dust' || pt.type === 'miasma') {
-                        const fade = pt.type === 'miasma' ? Math.sin(p*Math.PI)*0.34 : (1-p)*0.38;
-                        this._drawSpr(ctx, pt.x, pt.y, pt.size*(0.65+p*0.9), pt.color, fade, true);
-                    }
-                }
-                ctx.restore();
+    const tGeo = new THREE.TorusGeometry(0.95 * sc, 0.09 * sc, 8, 20);
+    const rMats = [];
+    const rings = [];
+    for (let k = 0; k < 3; k++) {
+      const rm = this._matAdd(k === 0 ? coreColor : color, 0.9);
+      const rg = new THREE.Mesh(tGeo, rm);
+      rg.position.z = (0.6 + k * 0.95) * sc;
+      g.add(rg);
+      rings.push(rg);
+      rMats.push(rm);
+    }
 
-                // === 第三層：衝擊幀 ===
-                if (this.impactFrameTimer > 0) {
-                    ctx.save(); ctx.globalCompositeOperation = 'difference';
-                    ctx.fillStyle = this.impactColor; ctx.fillRect(0, 0, w, h); ctx.restore();
-                }
-            }
+    this._spawnParticles(new THREE.Vector3(pos.x, pos.y + 1.3, pos.z), isFinisher ? 16 : 9, { color, speedMin: 4, speedMax: 11, scale: isFinisher ? 1.1 : 0.8 });
 
-            _drawCrossStar(ctx, len, w) {
-                ctx.beginPath(); ctx.moveTo(0,-len); ctx.lineTo(w,0); ctx.lineTo(0,len); ctx.lineTo(-w,0); ctx.closePath(); ctx.fill();
-                ctx.beginPath(); ctx.moveTo(-len,0); ctx.lineTo(0,w); ctx.lineTo(len,0); ctx.lineTo(0,-w); ctx.closePath(); ctx.fill();
-            }
+    this._addEffect(g, isFinisher ? 0.38 : 0.26, (p) => {
+      const ease = 1 - Math.pow(1 - p, 3);
+      const fade = Math.max(0, 1 - Math.pow(p, 1.8));
+      g.position.x = pos.x + Math.sin(rotY) * (ease * 1.8 * sc);
+      g.position.z = pos.z + Math.cos(rotY) * (ease * 1.8 * sc);
+      cMat.opacity = fade * 0.85;
+      rings.forEach((rg, k) => {
+        rg.scale.setScalar(0.5 + ease * (1.2 + k * 0.35));
+        rMats[k].opacity = fade * (0.9 - k * 0.18);
+      });
+    }, [coneGeo, tGeo]);
+  }
 
-            _fillCrescent(ctx, r, a0, a1, maxT) {
-                const steps = 16; ctx.beginPath();
-                for (let i = 0; i <= steps; i++) {
-                    const t = i/steps, a = a0 + (a1-a0)*t, prof = Math.pow(Math.sin(t*Math.PI), 0.72)*(0.25+0.75*t);
-                    const px = Math.cos(a)*(r + prof*maxT*0.16), py = Math.sin(a)*(r + prof*maxT*0.16);
-                    i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-                }
-                for (let i = steps; i >= 0; i--) {
-                    const t = i/steps, a = a0 + (a1-a0)*t, prof = Math.pow(Math.sin(t*Math.PI), 0.72)*(0.25+0.75*t);
-                    const ri = Math.max(4, r - prof*maxT);
-                    ctx.lineTo(Math.cos(a)*ri, Math.sin(a)*ri);
-                }
-                ctx.closePath(); ctx.fill();
-            }
+  spawnPoisonField3D(pos, opts = {}) {
+    const r = opts.radius || 7.2;
+    const dur = opts.duration || 3.4;
+    const color = opts.color ?? 0x22c55e;
+    const coreColor = opts.coreColor ?? 0xbef264;
+    const darkColor = opts.darkColor ?? 0x052e16;
+    const gy = this._groundY(pos.x, pos.z, pos.y);
 
-            _drawSlash(ctx, s) {
-                const p = Math.min(1, s.age/s.duration), headP = 1 - Math.pow(1 - Math.min(1, p*4.4), 3), tailP = p < 0.14 ? 0 : Math.pow((p-0.14)/0.86, 1.55);
-                const hA = s.startAngle + (s.endAngle - s.startAngle)*headP, tA = s.startAngle + (s.endAngle - s.startAngle)*tailP;
-                if (Math.abs(hA - tA) < 0.02) return;
-                const fade = Math.max(0, 1 - Math.pow(p, 1.85)), maxT = s.radius*0.25*(1 - p*0.4);
-                ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.midAngle); ctx.scale(s.sx, s.sy);
-                ctx.globalAlpha = fade*0.84; ctx.fillStyle = s.color; this._fillCrescent(ctx, s.radius, tA, hA, maxT*1.16);
-                ctx.globalAlpha = Math.min(1, fade*1.15); ctx.fillStyle = s.coreColor; this._fillCrescent(ctx, s.radius*1.005, tA, hA, maxT*0.34);
-                if (p < 0.34) {
-                    const fp = 1 - p/0.34;
-                    this._drawSpr(ctx, s.radius*0.95, 0, 48*fp, s.color, fp*0.85);
-                    ctx.save(); ctx.translate(s.radius*0.95, 0); ctx.globalAlpha = fp; ctx.fillStyle = s.coreColor;
-                    this._drawCrossStar(ctx, 44*fp, 2.8*fp); ctx.restore();
-                }
-                ctx.restore();
-            }
+    const g = new THREE.Group();
+    g.position.set(pos.x, gy + 0.1, pos.z);
 
-            _drawSlam(ctx, sl) {
-                const p = Math.min(1, sl.age/sl.duration), ease = 1 - Math.pow(1-p, 3), fade = Math.max(0, 1 - Math.pow(p, 1.7));
-                ctx.save(); ctx.translate(sl.x, sl.y);
-                if (p < 0.32) { ctx.save(); ctx.scale(1, sl.flat); this._drawSpr(ctx, 0, 0, sl.maxR*0.48, sl.color, (1-p/0.32)*0.9); ctx.restore(); }
-                const r = 18 + ease*sl.maxR;
-                ctx.globalAlpha = fade*0.92; ctx.strokeStyle = sl.coreColor; ctx.lineWidth = Math.max(1.2, 6*(1-p));
-                ctx.beginPath(); ctx.ellipse(0, 0, r*0.85, r*0.85*sl.flat, 0, 0, Math.PI*2); ctx.stroke();
-                ctx.strokeStyle = sl.color;
-                for (const sg of sl.segs) {
-                    ctx.globalAlpha = fade*0.82; ctx.lineWidth = Math.max(1, sg.w*(1-p*0.65));
-                    ctx.beginPath(); ctx.ellipse(0, 0, r*sg.jit, r*sg.jit*sl.flat, 0, sg.a, sg.a + sg.span*(1-p*0.65)); ctx.stroke();
-                }
-                ctx.restore();
-            }
+    const dMat = this._matAlpha(darkColor, 0.56);
+    const baseDisc = new THREE.Mesh(this.discGeo, dMat);
+    baseDisc.scale.setScalar(r);
+    g.add(baseDisc);
 
-            _drawThrust(ctx, tr) {
-                const p = Math.min(1, tr.age/tr.duration), ease = 1 - Math.pow(1 - Math.min(1, p*1.8), 3), fade = Math.max(0, 1 - Math.pow(p, 1.8));
-                const len = tr.length*ease, bw = 24*(1 - p*0.65);
-                ctx.save(); ctx.translate(tr.x, tr.y); ctx.rotate(tr.angle);
-                this._drawSpr(ctx, 12, 0, 44*fade, tr.color, fade*0.8);
-                ctx.globalAlpha = fade*0.7; ctx.fillStyle = tr.color;
-                ctx.beginPath(); ctx.moveTo(len,0); ctx.lineTo(-14,-bw); ctx.lineTo(14,0); ctx.lineTo(-14,bw); ctx.closePath(); ctx.fill();
-                ctx.globalAlpha = fade*0.96; ctx.fillStyle = tr.coreColor;
-                ctx.beginPath(); ctx.moveTo(len*1.04,0); ctx.lineTo(0,-bw*0.35); ctx.lineTo(0,bw*0.35); ctx.closePath(); ctx.fill();
-                for (let k = 0; k < 4; k++) {
-                    const rx = len*(0.2 + k*0.22), ry = (22 + (3-k)*6)*(0.6 + ease*0.6);
-                    ctx.globalAlpha = fade*0.75; ctx.strokeStyle = k%2 ? tr.color : tr.coreColor; ctx.lineWidth = 2.4*(1-p*0.6);
-                    ctx.beginPath(); ctx.ellipse(rx, 0, ry*0.3, ry, 0, 0, Math.PI*2); ctx.stroke();
-                }
-                ctx.restore();
-            }
+    const rMat1 = this._matAdd(color, 0.82);
+    const outerRing = new THREE.Mesh(this.ringGeo, rMat1);
+    outerRing.scale.setScalar(r);
+    outerRing.position.y = 0.04;
+    g.add(outerRing);
 
-            _drawPunch(ctx, pu) {
-                const p = Math.min(1, pu.age/pu.duration), ease = 1 - Math.pow(1-p, 3), fade = Math.max(0, 1 - Math.pow(p, 1.8)), fwd = -16 + ease*58;
-                ctx.save(); ctx.translate(pu.x, pu.y); ctx.rotate(pu.angle); ctx.scale(pu.size, pu.size);
-                this._drawSpr(ctx, fwd+14, 0, (pu.isFinisher?66:46)*(0.7+ease*0.5), pu.color, fade*0.85);
-                ctx.globalAlpha = fade*0.85; ctx.fillStyle = pu.color;
-                ctx.beginPath(); ctx.moveTo(fwd+50,0); ctx.quadraticCurveTo(fwd,-34,fwd-46,-18); ctx.lineTo(fwd-16,0); ctx.lineTo(fwd-46,18); ctx.quadraticCurveTo(fwd,34,fwd+50,0); ctx.closePath(); ctx.fill();
-                ctx.globalAlpha = Math.min(1, fade*1.1); ctx.fillStyle = pu.coreColor;
-                ctx.beginPath(); ctx.moveTo(fwd+42,0); ctx.quadraticCurveTo(fwd+4,-14,fwd-24,-6); ctx.lineTo(fwd-8,0); ctx.lineTo(fwd-24,6); ctx.quadraticCurveTo(fwd+4,14,fwd+42,0); ctx.closePath(); ctx.fill();
-                for (let w = 0; w < 4; w++) {
-                    const rx = fwd - 10 - w*14 - ease*16, ry = (22 + w*10)*(0.5 + ease*0.85);
-                    ctx.globalAlpha = fade*(0.85 - w*0.16); ctx.strokeStyle = w===0 ? pu.coreColor : pu.color; ctx.lineWidth = Math.max(1.2, 3.6*(1-p*0.6));
-                    ctx.beginPath(); ctx.ellipse(rx, 0, ry*0.3, ry, 0, 0, Math.PI*2); ctx.stroke();
-                }
-                ctx.restore();
-            }
+    const rMat2 = this._matAdd(coreColor, 0.65);
+    const innerRing = new THREE.Mesh(this.ringGeo, rMat2);
+    innerRing.scale.setScalar(r * 0.72);
+    innerRing.position.y = 0.06;
+    g.add(innerRing);
 
-            _drawPoisonGlow(ctx, pf) {
-                const p = pf.age/pf.duration, fade = p > 0.78 ? 1 - (p-0.78)/0.22 : 1, rad = pf.radius*(1 + Math.sin(pf.age*7)*0.03);
-                ctx.save(); ctx.translate(pf.x, pf.y);
-                ctx.save(); ctx.scale(1, pf.flat); this._drawSpr(ctx, 0, 0, rad*0.85, pf.color, fade*0.44); ctx.restore();
-                ctx.globalAlpha = fade*0.75; ctx.strokeStyle = pf.color; ctx.lineWidth = 2.4;
-                ctx.beginPath(); ctx.ellipse(0, 0, rad, rad*pf.flat, 0, 0, Math.PI*2); ctx.stroke();
-                ctx.globalAlpha = fade*0.55; ctx.strokeStyle = pf.coreColor; ctx.lineWidth = 1.6; ctx.setLineDash([12,9]);
-                ctx.beginPath(); ctx.ellipse(0, 0, rad*0.76, rad*0.76*pf.flat, 0, pf.age*1.4, pf.age*1.4 + Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
-                ctx.restore();
-            }
+    let emitAcc = 0;
+    this._addEffect(g, dur, (p, dt) => {
+      const fade = p > 0.78 ? 1 - (p - 0.78) / 0.22 : Math.min(1, p * 5);
+      const pulse = 1 + Math.sin(p * dur * 6) * 0.03;
+      baseDisc.scale.setScalar(r * pulse);
+      outerRing.scale.setScalar(r * pulse);
+      innerRing.rotation.y += dt * 1.8;
+      dMat.opacity = fade * 0.56;
+      rMat1.opacity = fade * 0.82;
+      rMat2.opacity = fade * 0.65;
 
-            _drawBlast(ctx, bl) {
-                const p = Math.min(1, bl.age/bl.duration), ease = 1 - Math.pow(1 - Math.min(1, p*1.6), 3), fade = Math.max(0, 1 - Math.pow(p, 1.7)), len = bl.range*ease;
-                ctx.save(); ctx.translate(bl.x, bl.y); ctx.rotate(bl.angle);
-                this._drawSpr(ctx, 12, 0, 42*fade, bl.coreColor, fade*0.8);
-                ctx.globalAlpha = fade*0.34; ctx.fillStyle = bl.color;
-                ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0, 0, len, -0.36, 0.36); ctx.closePath(); ctx.fill();
-                ctx.strokeStyle = bl.coreColor; ctx.lineWidth = 2*(1-p*0.5);
-                for (let s = -1; s <= 1; s++) {
-                    ctx.globalAlpha = fade*0.65; ctx.beginPath(); ctx.moveTo(0,0);
-                    ctx.quadraticCurveTo(len*0.5, s*len*0.22 + Math.sin(p*16+s)*12, Math.cos(s*0.32)*len, Math.sin(s*0.32)*len); ctx.stroke();
-                }
-                ctx.restore();
-            }
+      emitAcc += dt * 14 * fade;
+      while (emitAcc >= 1) {
+        emitAcc -= 1;
+        const a = Math.random() * Math.PI * 2;
+        const rad = Math.sqrt(Math.random()) * r * 0.85;
+        this._spawnParticles(
+          new THREE.Vector3(pos.x + Math.cos(a) * rad, gy + 0.3, pos.z + Math.sin(a) * rad),
+          1,
+          { color: Math.random() > 0.35 ? color : coreColor, speedMin: 0.4, speedMax: 1.4, upMin: 1.8, upMax: 3.8, gravity: -0.8, lifeMin: 0.55, lifeMax: 0.95, scale: 1.6 }
+        );
+      }
+    });
+  }
 
-            _drawClaw(ctx, cl) {
-                const p = Math.min(1, cl.age/cl.duration), headP = 1 - Math.pow(1 - Math.min(1, p*4.0), 3), fade = Math.max(0, 1 - Math.pow(p, 1.8));
-                const dir = cl.clockwise ? 1 : -1;
-                ctx.save(); ctx.translate(cl.x, cl.y); ctx.rotate(cl.angle);
-                for (let i = 0; i < cl.lines; i++) {
-                    const off = (i - (cl.lines - 1)*0.5) * 26;
-                    const len = cl.radius * (1.28 - Math.abs(i - (cl.lines-1)*0.5)*0.12);
-                    const x0 = -len*0.55*dir, x1 = x0 + len*headP*dir;
-                    ctx.globalAlpha = fade*0.85; ctx.strokeStyle = cl.color; ctx.lineWidth = (9 - Math.abs(off)*0.06)*(1-p*0.55); ctx.lineCap = 'round';
-                    ctx.beginPath(); ctx.moveTo(x0, off); ctx.quadraticCurveTo(0, off - 24*dir, x1, off + 10*dir); ctx.stroke();
-                    ctx.globalAlpha = fade; ctx.strokeStyle = cl.coreColor; ctx.lineWidth = Math.max(1.2, 3.2*(1-p*0.55));
-                    ctx.stroke();
-                }
-                if (p < 0.35) this._drawSpr(ctx, 0, 0, 62*(1-p/0.35), cl.color, (1-p/0.35)*0.85);
-                ctx.restore();
-            }
+  spawnPoisonBlast3D(pos, rotY, opts = {}) {
+    const len = opts.range || 8.8;
+    const color = opts.color ?? 0x4ade80;
+    const coreColor = opts.coreColor ?? 0xd9f99d;
+    const g = new THREE.Group();
+    g.position.set(pos.x, pos.y + 1.35, pos.z);
+    g.rotation.y = rotY;
 
-            _drawHowl(ctx, hw) {
-                const p = Math.min(1, hw.age/hw.duration), ease = 1 - Math.pow(1-p, 2.6), fade = Math.max(0, 1 - Math.pow(p, 1.6));
-                ctx.save(); ctx.translate(hw.x, hw.y);
-                this._drawSpr(ctx, 0, 0, hw.maxR*0.45*(0.5+ease*0.6), hw.color, fade*0.75);
-                for (let k = 0; k < 3; k++) {
-                    const rp = Math.max(0, Math.min(1, p*1.3 - k*0.16)); if (rp <= 0 || rp >= 1) continue;
-                    const r = 24 + (1 - Math.pow(1-rp, 2.5))*hw.maxR;
-                    ctx.globalAlpha = (1-rp)*0.88; ctx.strokeStyle = k===0 ? hw.coreColor : hw.color; ctx.lineWidth = Math.max(1.5, (6.5 - k*1.8)*(1-rp*0.6));
-                    ctx.beginPath(); ctx.ellipse(0, 0, r, r*0.75, 0, 0, Math.PI*2); ctx.stroke();
-                }
-                ctx.restore();
-            }
+    const coneGeo = new THREE.ConeGeometry(2.6, len, 12, 1, true);
+    coneGeo.rotateX(-Math.PI / 2);
+    coneGeo.translate(0, 0, len * 0.5);
+    const mat = this._matAdd(color, 0.52);
+    g.add(new THREE.Mesh(coneGeo, mat));
 
-            _drawBite(ctx, bt) {
-                const p = Math.min(1, bt.age/bt.duration), clamp = Math.min(1, p*3.6), fade = Math.max(0, 1 - Math.pow(p, 1.9));
-                const gap = (1 - Math.pow(clamp, 2.2)) * 74;
-                ctx.save(); ctx.translate(bt.x, bt.y); ctx.rotate(bt.angle); ctx.scale(bt.size, bt.size);
-                this._drawSpr(ctx, 0, 0, 78*fade, bt.color, fade*0.82);
-                for (const s of [-1, 1]) {
-                    ctx.save(); ctx.translate(0, s * gap);
-                    ctx.globalAlpha = fade*0.92; ctx.fillStyle = bt.color;
-                    for (let f = -2; f <= 2; f++) {
-                        const fx = f * 24, fh = (36 - Math.abs(f)*6) * (0.85 + clamp*0.25);
-                        ctx.beginPath(); ctx.moveTo(fx - 10, 0); ctx.lineTo(fx, -s * fh); ctx.lineTo(fx + 10, 0); ctx.closePath(); ctx.fill();
-                        ctx.fillStyle = bt.coreColor;
-                        ctx.beginPath(); ctx.moveTo(fx - 4, 0); ctx.lineTo(fx, -s * fh * 0.92); ctx.lineTo(fx + 4, 0); ctx.closePath(); ctx.fill();
-                        ctx.fillStyle = bt.color;
-                    }
-                    ctx.restore();
-                }
-                if (p > 0.2 && p < 0.55) {
-                    const fp = 1 - (p-0.2)/0.35;
-                    ctx.globalAlpha = fp; ctx.fillStyle = bt.coreColor; this._drawCrossStar(ctx, 56*fp, 3.5*fp);
-                }
-                ctx.restore();
-            }
+    this._spawnParticles(new THREE.Vector3(pos.x + Math.sin(rotY) * 2.5, pos.y + 1.3, pos.z + Math.cos(rotY) * 2.5), 14, { color: coreColor, speedMin: 5, speedMax: 12, scale: 1.0 });
 
-            _drawAvatarSlam(ctx, av) {
-                const p = Math.min(1, av.age/av.duration), ease = 1 - Math.pow(1-p, 3), fade = Math.max(0, 1 - Math.pow(p, 1.6));
-                ctx.save(); ctx.translate(av.x, av.y);
-                // 沖天血煞光柱
-                if (p < 0.55) {
-                    const cp = 1 - p/0.55, pw = 64*cp;
-                    ctx.globalAlpha = cp*0.55; ctx.fillStyle = av.color;
-                    ctx.fillRect(-pw, -420, pw*2, 420);
-                    ctx.globalAlpha = cp*0.85; ctx.fillStyle = av.coreColor;
-                    ctx.fillRect(-pw*0.32, -420, pw*0.64, 420);
-                }
-                // 多層巨型法相裂地氣環
-                ctx.save(); ctx.scale(1, 0.44); this._drawSpr(ctx, 0, 0, av.maxR*0.65, av.color, fade*0.88); ctx.restore();
-                for (let k = 0; k < 3; k++) {
-                    const r = (24 + ease*av.maxR)*(1 - k*0.2);
-                    ctx.globalAlpha = fade*(0.92 - k*0.2); ctx.strokeStyle = k===0 ? av.coreColor : av.color; ctx.lineWidth = Math.max(1.5, (8 - k*2)*(1-p*0.65));
-                    ctx.beginPath(); ctx.ellipse(0, 0, r, r*0.44, 0, 0, Math.PI*2); ctx.stroke();
-                }
-                ctx.restore();
-            }
+    this._addEffect(g, 0.45, (p) => {
+      const ease = 1 - Math.pow(1 - Math.min(1, p * 1.8), 3);
+      const fade = Math.max(0, 1 - Math.pow(p, 1.6));
+      g.scale.set(0.5 + ease * 0.7, 0.5 + ease * 0.7, 0.25 + ease * 0.85);
+      mat.opacity = fade * 0.52;
+    }, [coneGeo]);
+  }
 
-            _drawBlink(ctx, bk) {
-                const p = Math.min(1, bk.age / bk.duration);
+  // === BOSS 03：血狼王（3D 四道血爪、血狼嚎波、上下顎巨牙撕咬、沖天血煞法相柱） ===
+  spawnWolfClaw3D(pos, rotY, opts = {}) {
+    const r = opts.radius || 5.4;
+    const lines = opts.lines || 4;
+    const color = opts.color ?? 0xf43f5e;
+    const coreColor = opts.coreColor ?? 0xffe4e6;
+    const dir = opts.clockwise ? 1 : -1;
 
-                // 1. 起點：悟空式極速橫向波紋切層震散（前 48% 時間，瞬間瓦解身形）
-                if (p < 0.5) {
-                    const dp = p / 0.5;
-                    const dFade = 1 - Math.pow(dp, 1.3);
-                    ctx.save();
-                    ctx.translate(bk.x1, bk.y1 - 18);
-                    // 瞬間白金爆閃光暈
-                    if (dp < 0.45) {
-                        const fp = 1 - dp / 0.45;
-                        this._drawSpr(ctx, 0, 0, 56 * fp, '#ffffff', fp * 0.9);
-                        this._drawSpr(ctx, 0, 0, 82 * fp, bk.color, fp * 0.7);
-                    }
-                    // 高速橫向殘影條紋拉扯（經典七龍珠瞬移視覺符號）
-                    for (const sl of bk.slices) {
-                        const stretch = 1 + Math.pow(dp, 0.7) * 5.2 * sl.speed;
-                        const shiftX = sl.dir * dp * 46 * sl.speed;
-                        const w = sl.w * stretch;
-                        ctx.globalAlpha = dFade * 0.85;
-                        ctx.fillStyle = bk.color;
-                        ctx.fillRect(shiftX - w * 0.5, sl.yOff, w, sl.h * (1 - dp * 0.5));
-                        ctx.globalAlpha = dFade;
-                        ctx.fillStyle = '#ffffff';
-                        ctx.fillRect(shiftX - w * 0.4, sl.yOff + sl.h * 0.2, w * 0.8, Math.max(1, sl.h * 0.45));
-                    }
-                    // 起點真空壓縮氣環＋極尖十字星芒
-                    const r1 = 12 + (1 - Math.pow(1 - dp, 3)) * 84;
-                    ctx.globalAlpha = dFade * 0.85;
-                    ctx.strokeStyle = '#ffffff';
-                    ctx.lineWidth = Math.max(1, 3.2 * dFade);
-                    ctx.beginPath(); ctx.ellipse(0, 0, r1, r1 * 0.28, 0, 0, Math.PI * 2); ctx.stroke();
-                    ctx.fillStyle = '#ffffff'; ctx.globalAlpha = dFade;
-                    this._drawCrossStar(ctx, 54 * dFade, 2.2 * dFade);
-                    ctx.restore();
-                }
+    const g = new THREE.Group();
+    g.position.set(pos.x, pos.y + 1.5, pos.z);
+    g.rotation.y = rotY;
 
-                // 2. 僅存在 2~3 幀的極細空間折躍閃線（不拖泥帶水）
-                if (p > 0.08 && p < 0.28) {
-                    const lp = 1 - Math.abs((p - 0.18) / 0.1);
-                    ctx.save();
-                    ctx.globalAlpha = Math.max(0, lp) * 0.72;
-                    ctx.strokeStyle = '#ffffff';
-                    ctx.lineWidth = 1.6 * lp;
-                    ctx.beginPath(); ctx.moveTo(bk.x1, bk.y1 - 18); ctx.lineTo(bk.x2, bk.y2 - 18); ctx.stroke();
-                    ctx.restore();
-                }
+    const ownGeos = [];
+    const mats = [];
+    for (let i = 0; i < lines; i++) {
+      const yOff = (i - (lines - 1) * 0.5) * 0.48;
+      const rad = r * (1.0 - Math.abs(i - (lines - 1) * 0.5) * 0.08);
+      const arcGeo = new THREE.TorusGeometry(rad, 0.14, 6, 22, Math.PI * 0.72);
+      arcGeo.rotateX(Math.PI / 2);
+      ownGeos.push(arcGeo);
+      const m = this._matAdd(i % 2 === 0 ? color : coreColor, 0.92);
+      mats.push(m);
+      const mesh = new THREE.Mesh(arcGeo, m);
+      mesh.position.y = yOff;
+      mesh.rotation.z = 0.28 * dir;
+      g.add(mesh);
+    }
 
-                // 3. 終點：由寬至窄「啪！」地收束成形 ＋ 雙層真空氣壓波 ＋ 耀眼十字瞬閃
-                if (p > 0.18) {
-                    const ap = Math.min(1, (p - 0.18) / 0.82);
-                    const aFade = 1 - Math.pow(ap, 1.55);
-                    ctx.save();
-                    ctx.translate(bk.x2, bk.y2 - 18);
-                    if (ap < 0.36) {
-                        const conv = 1 - ap / 0.36;
-                        for (const sl of bk.slices) {
-                            const w = sl.w * (1 + Math.pow(conv, 1.2) * 4.6 * sl.speed);
-                            const shiftX = -sl.dir * conv * 42 * sl.speed;
-                            ctx.globalAlpha = (1 - ap / 0.36) * 0.95;
-                            ctx.fillStyle = '#ffffff';
-                            ctx.fillRect(shiftX - w * 0.5, sl.yOff, w, sl.h * 0.9);
-                            ctx.globalAlpha = (1 - ap / 0.36) * 0.75;
-                            ctx.fillStyle = bk.coreColor;
-                            ctx.fillRect(shiftX - w * 0.65, sl.yOff, w * 1.3, sl.h * 0.5);
-                        }
-                    }
-                    this._drawSpr(ctx, 0, 0, 82 * aFade, bk.color, aFade * 0.82);
-                    this._drawSpr(ctx, 0, 0, 38 * aFade, '#ffffff', aFade * 0.98);
-                    const r2 = 12 + (1 - Math.pow(1 - ap, 3.2)) * 112;
-                    ctx.globalAlpha = aFade * 0.92; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, 3.8 * aFade);
-                    ctx.beginPath(); ctx.ellipse(0, 0, r2, r2 * 0.28, 0, 0, Math.PI * 2); ctx.stroke();
-                    ctx.globalAlpha = aFade * 0.68; ctx.strokeStyle = bk.coreColor; ctx.lineWidth = Math.max(1, 2.2 * aFade);
-                    ctx.beginPath(); ctx.ellipse(0, 0, r2 * 1.32, r2 * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
-                    ctx.fillStyle = '#ffffff'; ctx.globalAlpha = aFade;
-                    this._drawCrossStar(ctx, 68 * aFade, 3.0 * aFade);
-                    ctx.restore();
-                }
-            }
+    this._spawnParticles(new THREE.Vector3(pos.x, pos.y + 1.5, pos.z), 14, { color, speedMin: 6, speedMax: 14, scale: 0.85 });
 
-            _drawDisguise(ctx, dg) {
-                const p = Math.min(1, dg.age/dg.duration), fade = Math.max(0, 1 - Math.pow(p, 1.65));
-                ctx.save(); ctx.translate(dg.x, dg.y - 12);
-                this._drawSpr(ctx, 0, 0, 88*fade, dg.toCivilian ? '#fef08a' : dg.color, fade*0.85);
-                // 4 枚旋轉的虛影面具光環
-                for (let m = 0; m < 4; m++) {
-                    const a = p*Math.PI*3.2 + (m*Math.PI*0.5), rad = 26 + Math.sin(p*Math.PI)*68;
-                    const mx = Math.cos(a)*rad, my = Math.sin(a)*rad*0.48;
-                    ctx.save(); ctx.translate(mx, my); ctx.globalAlpha = fade*0.9;
-                    ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 12, 0, 0, Math.PI*2); ctx.fill();
-                    ctx.fillStyle = dg.color; ctx.fillRect(-4, -3, 3, 2); ctx.fillRect(1, -3, 3, 2);
-                    ctx.restore();
-                }
-                const ringR = 20 + (1 - Math.pow(1-p, 2.5))*115;
-                ctx.globalAlpha = fade*0.82; ctx.strokeStyle = dg.coreColor; ctx.lineWidth = Math.max(1.2, 4*(1-p));
-                ctx.beginPath(); ctx.ellipse(0, 0, ringR, ringR*0.44, 0, 0, Math.PI*2); ctx.stroke();
-                ctx.restore();
-            }
+    this._addEffect(g, 0.3, (p) => {
+      const ease = 1 - Math.pow(1 - p, 3);
+      const fade = Math.max(0, 1 - Math.pow(p, 1.7));
+      g.rotation.y = rotY + (-0.85 + ease * 1.7) * dir;
+      g.scale.setScalar(0.75 + ease * 0.38);
+      for (const m of mats) m.opacity = fade * 0.92;
+    }, ownGeos);
+  }
 
-            _drawSpiderWeb(ctx, wb) {
-                const p = Math.min(1, wb.age / wb.duration);
-                const snap = 1 - Math.pow(1 - Math.min(1, p * 4.2), 3);
-                const fade = p < 0.6 ? 1 : Math.max(0, 1 - (p - 0.6) / 0.4);
-                const rad = wb.maxR * snap;
+  spawnWolfHowl3D(pos, opts = {}) {
+    const maxR = opts.radius || 9.5;
+    const color = opts.color ?? 0xe11d48;
+    const coreColor = opts.coreColor ?? 0xfecdd3;
 
-                ctx.save();
-                ctx.translate(wb.x, wb.y);
-                ctx.rotate(wb.rot + p * 0.14);
-                this._drawSpr(ctx, 0, 0, rad * 0.55, wb.color, fade * 0.55);
+    const g = new THREE.Group();
+    g.position.set(pos.x, pos.y + 1.6, pos.z);
+    const rings = [];
+    const rMats = [];
+    for (let k = 0; k < 3; k++) {
+      const m = this._matAdd(k === 0 ? coreColor : color, 0.9);
+      const rg = new THREE.Mesh(this.ringGeo, m);
+      rg.position.y = k * 0.35;
+      g.add(rg);
+      rings.push(rg);
+      rMats.push(m);
+    }
 
-                // 放射狀八股毒蛛主絲
-                ctx.globalAlpha = fade * 0.9;
-                ctx.strokeStyle = wb.coreColor;
-                ctx.lineWidth = Math.max(1.2, 2.8 * (1 - p * 0.4));
-                ctx.beginPath();
-                for (let s = 0; s < wb.spokes; s++) {
-                    const a = (Math.PI * 2 * s) / wb.spokes;
-                    ctx.moveTo(0, 0);
-                    ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad * 0.72);
-                }
-                ctx.stroke();
+    this._addEffect(g, 0.72, (p) => {
+      rings.forEach((rg, k) => {
+        const rp = Math.max(0, Math.min(1, p * 1.35 - k * 0.18));
+        const sc = 0.6 + (1 - Math.pow(1 - rp, 2.5)) * maxR;
+        rg.scale.setScalar(sc);
+        rMats[k].opacity = rp > 0 && rp < 1 ? (1 - rp) * 0.88 : 0;
+      });
+    });
+  }
 
-                // 同心弧形收緊蛛網環
-                for (let r = 1; r <= wb.rings; r++) {
-                    const rr = (rad * r) / wb.rings;
-                    ctx.globalAlpha = fade * (0.85 - r * 0.12);
-                    ctx.strokeStyle = r % 2 === 0 ? wb.color : wb.coreColor;
-                    ctx.lineWidth = Math.max(1, 2.2 * fade);
-                    ctx.beginPath();
-                    for (let s = 0; s <= wb.spokes; s++) {
-                        const a0 = (Math.PI * 2 * s) / wb.spokes;
-                        const a1 = (Math.PI * 2 * (s + 1)) / wb.spokes;
-                        const am = (a0 + a1) * 0.5;
-                        const x0 = Math.cos(a0) * rr, y0 = Math.sin(a0) * rr * 0.72;
-                        const x1 = Math.cos(a1) * rr, y1 = Math.sin(a1) * rr * 0.72;
-                        const cx = Math.cos(am) * rr * 0.84, cy = Math.sin(am) * rr * 0.84 * 0.72;
-                        if (s === 0) ctx.moveTo(x0, y0);
-                        ctx.quadraticCurveTo(cx, cy, x1, y1);
-                    }
-                    ctx.stroke();
-                }
-                ctx.restore();
-            }
+  spawnWolfBite3D(pos, rotY, opts = {}) {
+    const color = opts.color ?? 0xe11d48;
+    const coreColor = opts.coreColor ?? 0xffe4e6;
+    const sc = opts.scale || 1.2;
 
-            _drawVenomNeedle(ctx, nd) {
-                const p = nd.age / nd.duration, fade = Math.max(0, 1 - Math.pow(p, 2));
-                ctx.save();
-                ctx.translate(nd.x, nd.y);
-                ctx.rotate(nd.angle);
-                ctx.globalAlpha = fade * 0.72;
-                ctx.strokeStyle = nd.color;
-                ctx.lineWidth = 4.2 * (1 - p * 0.4);
-                ctx.beginPath(); ctx.moveTo(-nd.len * 1.4, 0); ctx.lineTo(nd.len * 0.4, 0); ctx.stroke();
-                ctx.globalAlpha = fade;
-                ctx.fillStyle = nd.coreColor;
-                ctx.beginPath();
-                ctx.moveTo(nd.len * 0.55, 0); ctx.lineTo(-nd.len * 0.4, -2.4); ctx.lineTo(-nd.len * 0.2, 0); ctx.lineTo(-nd.len * 0.4, 2.4);
-                ctx.closePath(); ctx.fill();
-                ctx.restore();
-            }
+    const g = new THREE.Group();
+    g.position.set(pos.x, pos.y + 1.45, pos.z);
+    g.rotation.y = rotY;
 
-            _drawSpiritDetonation(ctx, sd) {
-                const p = Math.min(1, sd.age / sd.duration), ease = 1 - Math.pow(1 - p, 3), fade = Math.max(0, 1 - Math.pow(p, 1.65));
-                ctx.save();
-                ctx.translate(sd.x, sd.y);
-                // 仙門靈石青金光柱與黑霧毒紫交織
-                if (p < 0.58) {
-                    const cp = 1 - p / 0.58, pw = 68 * cp;
-                    ctx.globalAlpha = cp * 0.52; ctx.fillStyle = sd.color;
-                    ctx.fillRect(-pw, -440, pw * 2, 440);
-                    ctx.globalAlpha = cp * 0.75; ctx.fillStyle = '#38bdf8';
-                    ctx.fillRect(-pw * 0.52, -440, pw * 1.04, 440);
-                    ctx.globalAlpha = cp * 0.95; ctx.fillStyle = '#fef9c3';
-                    ctx.fillRect(-pw * 0.22, -440, pw * 0.44, 440);
-                }
-                ctx.save(); ctx.scale(1, 0.44);
-                this._drawSpr(ctx, 0, 0, sd.maxR * 0.68, sd.color, fade * 0.85);
-                this._drawSpr(ctx, 0, 0, sd.maxR * 0.36, '#38bdf8', fade * 0.9);
-                ctx.restore();
-                for (let k = 0; k < 3; k++) {
-                    const r = (24 + ease * sd.maxR) * (1 - k * 0.22);
-                    ctx.globalAlpha = fade * (0.92 - k * 0.2);
-                    ctx.strokeStyle = k === 0 ? '#fef08a' : (k === 1 ? '#38bdf8' : sd.color);
-                    ctx.lineWidth = Math.max(1.5, (8 - k * 2) * (1 - p * 0.6));
-                    ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
-                }
-                ctx.restore();
-            }
-        }
+    const upperJaw = new THREE.Group();
+    const lowerJaw = new THREE.Group();
+    const fangGeo = new THREE.ConeGeometry(0.24 * sc, 1.35 * sc, 6);
+    const fMat = this._matAdd(color, 0.94);
+    const cMat = this._matAdd(coreColor, 0.98);
+
+    for (let f = -2; f <= 2; f++) {
+      const fx = f * 0.56 * sc;
+      const fz = (1 - Math.abs(f) * 0.22) * 0.65 * sc;
+      const fh = 1.0 - Math.abs(f) * 0.14;
+      const uf = new THREE.Mesh(fangGeo, f === 0 ? cMat : fMat);
+      uf.position.set(fx, 0, fz);
+      uf.rotation.x = Math.PI;
+      uf.scale.setScalar(fh);
+      upperJaw.add(uf);
+
+      const lf = new THREE.Mesh(fangGeo, f === 0 ? cMat : fMat);
+      lf.position.set(fx, 0, fz);
+      lf.scale.setScalar(fh);
+      lowerJaw.add(lf);
+    }
+    g.add(upperJaw, lowerJaw);
+
+    this._spawnParticles(new THREE.Vector3(pos.x, pos.y + 1.45, pos.z), 16, { color, speedMin: 5, speedMax: 13, scale: 0.9 });
+
+    this._addEffect(g, 0.36, (p) => {
+      const clamp = Math.min(1, p * 3.6);
+      const gap = (1 - Math.pow(clamp, 2.2)) * 2.1 * sc;
+      const fade = Math.max(0, 1 - Math.pow(p, 1.85));
+      upperJaw.position.y = gap;
+      lowerJaw.position.y = -gap;
+      fMat.opacity = fade * 0.94;
+      cMat.opacity = fade;
+    }, [fangGeo]);
+  }
+
+  spawnWolfAvatarSlam3D(pos, opts = {}) {
+    const maxR = opts.radius || 10.5;
+    const color = opts.color ?? 0xbe123c;
+    const coreColor = opts.coreColor ?? 0xfecdd3;
+    const gy = this._groundY(pos.x, pos.z, pos.y);
+    this._spawnGroundCracks3D(pos, maxR, color, 1.65);
+
+    const g = new THREE.Group();
+    g.position.set(pos.x, gy + 0.12, pos.z);
+
+    // 沖天血煞光柱（外柱＋內熱核）
+    const pMatOuter = this._matAdd(color, 0.62);
+    const pillarOuter = new THREE.Mesh(this.cylGeo, pMatOuter);
+    pillarOuter.scale.set(2.4, 24, 2.4);
+    pillarOuter.position.y = 12;
+    g.add(pillarOuter);
+
+    const pMatInner = this._matAdd(coreColor, 0.92);
+    const pillarInner = new THREE.Mesh(this.cylGeo, pMatInner);
+    pillarInner.scale.set(0.85, 24, 0.85);
+    pillarInner.position.y = 12;
+    g.add(pillarInner);
+
+    // 三層貼地裂地衝擊環
+    const rings = [];
+    const rMats = [];
+    for (let k = 0; k < 3; k++) {
+      const rm = this._matAdd(k === 0 ? coreColor : color, 0.92);
+      const rg = new THREE.Mesh(this.ringGeo, rm);
+      rg.position.y = 0.06 + k * 0.06;
+      g.add(rg);
+      rings.push(rg);
+      rMats.push(rm);
+    }
+
+    this._spawnParticles(new THREE.Vector3(pos.x, gy + 0.6, pos.z), 24, { color, speedMin: 6, speedMax: 16, upMin: 4, upMax: 12, gravity: 16, scale: 1.2, isBox: true });
+
+    this._addEffect(g, 0.86, (p) => {
+      const ease = 1 - Math.pow(1 - p, 3);
+      const fade = Math.max(0, 1 - Math.pow(p, 1.55));
+      const pFade = p < 0.58 ? 1 - p / 0.58 : 0;
+      pillarOuter.scale.set(2.4 * pFade + 0.1, 24, 2.4 * pFade + 0.1);
+      pillarInner.scale.set(0.85 * pFade + 0.05, 24, 0.85 * pFade + 0.05);
+      pMatOuter.opacity = pFade * 0.62;
+      pMatInner.opacity = pFade * 0.92;
+      rings.forEach((rg, k) => {
+        rg.scale.setScalar((0.8 + ease * maxR) * (1 - k * 0.2));
+        rMats[k].opacity = fade * (0.92 - k * 0.18);
+      });
+    });
+  }
+
+  // === BOSS 04：千面鬼（3D 悟空式橫向切層瞬移、四面具旋轉偽裝） ===
+  spawnBlink3D(fromPos, toPos, opts = {}) {
+    const color = opts.color ?? 0xa855f7;
+    const coreColor = opts.coreColor ?? 0xf5d0fe;
+    const g = new THREE.Group();
+    const ownGeos = [];
+
+    const makeSliceCluster = (centerPos) => {
+      const cg = new THREE.Group();
+      cg.position.set(centerPos.x, centerPos.y + 1.2, centerPos.z);
+      const slices = [];
+      const sliceGeo = new THREE.BoxGeometry(1.5, 0.09, 0.45);
+      ownGeos.push(sliceGeo);
+      for (let i = 0; i < 11; i++) {
+        const frac = i / 10 - 0.5;
+        const m = this._matAdd(i % 2 === 0 ? 0xffffff : color, 0.92);
+        const s = new THREE.Mesh(sliceGeo, m);
+        s.position.y = frac * 2.1;
+        cg.add(s);
+        slices.push({ mesh: s, mat: m, dir: i % 2 === 0 ? 1 : -1, spd: 0.75 + Math.random() * 0.6 });
+      }
+      const rMat = this._matAdd(0xffffff, 0.92);
+      const ring = new THREE.Mesh(this.ringGeo, rMat);
+      ring.position.y = -0.7;
+      cg.add(ring);
+      g.add(cg);
+      return { cg, slices, ring, rMat };
+    };
+
+    const startC = makeSliceCluster(fromPos);
+    const endC = makeSliceCluster(toPos);
+
+    // 極細 3D 空間折躍光束線（起點直連終點）
+    const dx = toPos.x - fromPos.x;
+    const dy = (toPos.y + 1.2) - (fromPos.y + 1.2);
+    const dz = toPos.z - fromPos.z;
+    const dist = Math.max(0.2, Math.hypot(dx, dy, dz));
+    const beamGeo = new THREE.CylinderGeometry(0.06, 0.06, dist, 6);
+    beamGeo.rotateX(Math.PI / 2);
+    ownGeos.push(beamGeo);
+    const beamMat = this._matAdd(coreColor, 0.85);
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    beam.position.set((fromPos.x + toPos.x) * 0.5, (fromPos.y + toPos.y) * 0.5 + 1.2, (fromPos.z + toPos.z) * 0.5);
+    beam.lookAt(toPos.x, toPos.y + 1.2, toPos.z);
+    g.add(beam);
+
+    this._spawnParticles(new THREE.Vector3(toPos.x, toPos.y + 1.2, toPos.z), 12, { color: 0xffffff, speedMin: 5, speedMax: 12, scale: 0.65 });
+
+    this._addEffect(g, 0.36, (p) => {
+      // 起點橫向拉裂震散（前 55%）
+      const dp = Math.min(1, p / 0.55);
+      const dFade = p < 0.55 ? 1 - dp : 0;
+      startC.slices.forEach((sl) => {
+        sl.mesh.scale.x = 1 + dp * 3.8 * sl.spd;
+        sl.mesh.position.x = sl.dir * dp * 2.2 * sl.spd;
+        sl.mat.opacity = dFade * 0.9;
+      });
+      startC.ring.scale.setScalar(0.6 + dp * 3.8);
+      startC.rMat.opacity = dFade * 0.85;
+
+      // 空間折躍閃線（0.06 ~ 0.34）
+      beamMat.opacity = p > 0.06 && p < 0.34 ? (1 - Math.abs((p - 0.2) / 0.14)) * 0.82 : 0;
+
+      // 終點由寬至窄「啪！」地收束成形（0.18 ~ 1.0）
+      const ap = Math.max(0, Math.min(1, (p - 0.18) / 0.82));
+      const aFade = p > 0.18 ? 1 - Math.pow(ap, 1.5) : 0;
+      const conv = Math.max(0, 1 - ap / 0.42);
+      endC.slices.forEach((sl) => {
+        sl.mesh.scale.x = 1 + conv * 3.6 * sl.spd;
+        sl.mesh.position.x = -sl.dir * conv * 2.0 * sl.spd;
+        sl.mat.opacity = p > 0.18 && ap < 0.45 ? (1 - ap / 0.45) * 0.95 : 0;
+      });
+      endC.ring.scale.setScalar(0.6 + (1 - Math.pow(1 - ap, 3)) * 4.8);
+      endC.rMat.opacity = aFade * 0.92;
+    }, ownGeos);
+  }
+
+  spawnDisguise3D(pos, opts = {}) {
+    const color = opts.color ?? 0xa855f7;
+    const coreColor = opts.coreColor ?? 0xfef08a;
+    const g = new THREE.Group();
+    g.position.set(pos.x, pos.y + 1.35, pos.z);
+
+    const maskGeo = new THREE.BoxGeometry(0.42, 0.56, 0.12);
+    const masks = [];
+    const mMats = [];
+    for (let i = 0; i < 4; i++) {
+      const m = this._matAdd(i % 2 === 0 ? 0xf8fafc : coreColor, 0.92);
+      const mesh = new THREE.Mesh(maskGeo, m);
+      g.add(mesh);
+      masks.push(mesh);
+      mMats.push(m);
+    }
+    const rMat = this._matAdd(color, 0.85);
+    const ring = new THREE.Mesh(this.ringGeo, rMat);
+    ring.position.y = -1.1;
+    g.add(ring);
+
+    this._addEffect(g, 0.68, (p) => {
+      const fade = Math.max(0, 1 - Math.pow(p, 1.65));
+      const rad = 1.1 + Math.sin(p * Math.PI) * 2.8;
+      masks.forEach((mesh, i) => {
+        const a = p * Math.PI * 3.2 + (i * Math.PI * 0.5);
+        mesh.position.set(Math.cos(a) * rad, Math.sin(p * Math.PI * 2 + i) * 0.35, Math.sin(a) * rad);
+        mesh.rotation.y = -a + Math.PI / 2;
+        mMats[i].opacity = fade * 0.92;
+      });
+      ring.scale.setScalar(0.8 + (1 - Math.pow(1 - p, 2.5)) * 4.6);
+      rMat.opacity = fade * 0.85;
+    }, [maskGeo]);
+  }
+
+  // === BOSS 05：毒寡婦（3D 貼地八股毒蛛網、扇形立體毒針、仙門靈石三層光柱引爆） ===
+  spawnSpiderWeb3D(pos, opts = {}) {
+    const maxR = opts.radius || 9.2;
+    const color = opts.color ?? 0x9333ea;
+    const coreColor = opts.coreColor ?? 0xe879f9;
+    const gy = this._groundY(pos.x, pos.z, pos.y);
+
+    const g = new THREE.Group();
+    g.position.set(pos.x, gy + 0.14, pos.z);
+    const ownGeos = [];
+    const mats = [];
+
+    // 八股放射狀毒蛛主絲
+    const spokeGeo = new THREE.PlaneGeometry(0.16, maxR);
+    spokeGeo.rotateX(-Math.PI / 2);
+    spokeGeo.translate(0, 0, maxR * 0.5);
+    ownGeos.push(spokeGeo);
+    const sMat = this._matAdd(coreColor, 0.92);
+    mats.push(sMat);
+    for (let s = 0; s < 8; s++) {
+      const sp = new THREE.Mesh(spokeGeo, sMat);
+      sp.rotation.y = (Math.PI * 2 * s) / 8;
+      g.add(sp);
+    }
+
+    // 四層同心收緊毒蛛網環
+    for (let r = 1; r <= 4; r++) {
+      const rr = (maxR * r) / 4;
+      const rgGeo = new THREE.RingGeometry(rr - 0.12, rr + 0.12, 8);
+      rgGeo.rotateX(-Math.PI / 2);
+      ownGeos.push(rgGeo);
+      const rm = this._matAdd(r % 2 === 0 ? color : coreColor, 0.85);
+      mats.push(rm);
+      const rmMesh = new THREE.Mesh(rgGeo, rm);
+      rmMesh.position.y = 0.02;
+      g.add(rmMesh);
+    }
+
+    this._spawnParticles(new THREE.Vector3(pos.x, gy + 0.5, pos.z), 16, { color: 0xa3e635, speedMin: 4, speedMax: 11, scale: 0.85 });
+
+    this._addEffect(g, 1.05, (p) => {
+      const snap = 1 - Math.pow(1 - Math.min(1, p * 4.0), 3);
+      const fade = p < 0.6 ? 1 : Math.max(0, 1 - (p - 0.6) / 0.4);
+      g.scale.setScalar(Math.max(0.05, snap));
+      g.rotation.y = p * 0.28;
+      for (const m of mats) m.opacity = fade * 0.9;
+    }, ownGeos);
+  }
+
+  spawnVenomNeedles3D(pos, rotY, opts = {}) {
+    const count = opts.count || 13;
+    const color = opts.color ?? 0xa855f7;
+    const coreColor = opts.coreColor ?? 0xecfccb;
+    const g = new THREE.Group();
+    const needleGeo = new THREE.ConeGeometry(0.11, 2.2, 5);
+    needleGeo.rotateX(Math.PI / 2);
+
+    const needles = [];
+    const spread = 0.96;
+    for (let i = 0; i < count; i++) {
+      const frac = count === 1 ? 0 : (i / (count - 1) - 0.5);
+      const ang = rotY + frac * spread;
+      const mat = this._matAdd(i % 3 === 0 ? 0xa3e635 : (i % 2 === 0 ? color : coreColor), 0.95);
+      const m = new THREE.Mesh(needleGeo, mat);
+      m.position.set(pos.x + Math.sin(ang) * 1.0, pos.y + 1.45, pos.z + Math.cos(ang) * 1.0);
+      m.rotation.y = ang;
+      g.add(m);
+      needles.push({ mesh: m, mat, vx: Math.sin(ang) * 28, vz: Math.cos(ang) * 28 });
+    }
+
+    this._addEffect(g, 0.46, (p, dt) => {
+      const fade = Math.max(0, 1 - Math.pow(p, 2));
+      for (const nd of needles) {
+        nd.mesh.position.x += nd.vx * dt;
+        nd.mesh.position.z += nd.vz * dt;
+        nd.mat.opacity = fade * 0.95;
+      }
+    }, [needleGeo]);
+  }
+
+  spawnSpiritDetonation3D(pos, opts = {}) {
+    const maxR = opts.radius || 11.5;
+    const color = opts.color ?? 0xa855f7;
+    const gy = this._groundY(pos.x, pos.z, pos.y);
+    this._spawnGroundCracks3D(pos, maxR, 0x38bdf8, 1.75);
+
+    const g = new THREE.Group();
+    g.position.set(pos.x, gy + 0.14, pos.z);
+
+    // 三層沖天仙門靈石光柱（外毒紫＋中仙青＋內金白）
+    const pMat1 = this._matAdd(color, 0.55);
+    const p1 = new THREE.Mesh(this.cylGeo, pMat1);
+    p1.scale.set(2.8, 28, 2.8);
+    p1.position.y = 14;
+    g.add(p1);
+
+    const pMat2 = this._matAdd(0x38bdf8, 0.78);
+    const p2 = new THREE.Mesh(this.cylGeo, pMat2);
+    p2.scale.set(1.55, 28, 1.55);
+    p2.position.y = 14;
+    g.add(p2);
+
+    const pMat3 = this._matAdd(0xfef9c3, 0.96);
+    const p3 = new THREE.Mesh(this.cylGeo, pMat3);
+    p3.scale.set(0.68, 28, 0.68);
+    p3.position.y = 14;
+    g.add(p3);
+
+    // 三層貼地能量擴散波
+    const ringColors = [0xfef08a, 0x38bdf8, color];
+    const rings = [];
+    const rMats = [];
+    for (let k = 0; k < 3; k++) {
+      const rm = this._matAdd(ringColors[k], 0.92);
+      const rg = new THREE.Mesh(this.ringGeo, rm);
+      rg.position.y = 0.05 + k * 0.06;
+      g.add(rg);
+      rings.push(rg);
+      rMats.push(rm);
+    }
+
+    this._spawnParticles(new THREE.Vector3(pos.x, gy + 0.8, pos.z), 26, { color: 0x38bdf8, speedMin: 6, speedMax: 16, upMin: 4, upMax: 13, gravity: 12, scale: 1.1 });
+
+    this._addEffect(g, 0.96, (p) => {
+      const ease = 1 - Math.pow(1 - p, 3);
+      const fade = Math.max(0, 1 - Math.pow(p, 1.6));
+      const cFade = p < 0.6 ? 1 - p / 0.6 : 0;
+      p1.scale.set(2.8 * cFade + 0.1, 28, 2.8 * cFade + 0.1);
+      p2.scale.set(1.55 * cFade + 0.08, 28, 1.55 * cFade + 0.08);
+      p3.scale.set(0.68 * cFade + 0.04, 28, 0.68 * cFade + 0.04);
+      pMat1.opacity = cFade * 0.55;
+      pMat2.opacity = cFade * 0.78;
+      pMat3.opacity = cFade * 0.96;
+      rings.forEach((rg, k) => {
+        rg.scale.setScalar((0.8 + ease * maxR) * (1 - k * 0.2));
+        rMats[k].opacity = fade * (0.92 - k * 0.18);
+      });
+    });
+  }
+
+  update(dt) {
+    if (!dt || dt <= 0) return;
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const ef = this.effects[i];
+      ef.age += dt;
+      if (ef.age >= ef.duration) {
+        this.scene.remove(ef.group);
+        ef.group.traverse((obj) => {
+          if (obj.material) obj.material.dispose();
+        });
+        for (const geo of ef.ownGeos) geo.dispose();
+        this.effects.splice(i, 1);
+      } else {
+        ef.onUpdate(Math.min(1, ef.age / ef.duration), dt);
+      }
+    }
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.age += dt;
+      if (pt.age >= pt.life) {
+        this.scene.remove(pt.mesh);
+        pt.mesh.material.dispose();
+        this.particles.splice(i, 1);
+      } else {
+        pt.mesh.position.x += pt.vx * dt;
+        pt.mesh.position.y += pt.vy * dt;
+        pt.mesh.position.z += pt.vz * dt;
+        pt.vy -= pt.gravity * dt;
+        const p = pt.age / pt.life;
+        pt.mesh.material.opacity = (1 - p) * 0.92;
+      }
+    }
+  }
+}
+
 
 class UnifiedBossSFX {
             constructor() {
@@ -1397,6 +1382,6 @@ class UnifiedBossSFX {
             }
         }
 
-  global.UnifiedBossVFX = UnifiedBossVFX;
+  global.UnifiedBossVFX3D = UnifiedBossVFX3D;
   global.UnifiedBossSFX = UnifiedBossSFX;
 })(window);

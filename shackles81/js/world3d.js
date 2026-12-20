@@ -2400,6 +2400,7 @@ window.World3D = (() => {
         pier.receiveShadow = true;
         waterTownG.add(pier);
         for (let pz = -1080; pz >= -1158; pz -= 12) {
+          if (side === 1 && pz <= -1112 && pz >= -1132) continue;
           const post = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 3.6, 8), dockWoodMat);
           post.position.set(side * 45.2, wtY + 0.6, pz);
           waterTownG.add(post);
@@ -2507,7 +2508,7 @@ window.World3D = (() => {
         const pearl = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), tealLanternMat);
         pearl.position.set(dx, 13.4, 0);
         dragonG.add(pearl);
-        animatedProps.push({ mesh: pearl, type: 'floatSpin', baseY: wtY - 1.4 + 13.4 });
+        animatedProps.push({ mesh: pearl, type: 'floatSpin', baseY: 13.4 });
         obstacles.push({ x: 64, z: -1122 - dx, r: 1.55, camH: 14.0 });
       });
       const palaceLint = new THREE.Mesh(new THREE.BoxGeometry(22, 2.2, 2.6), jadePalaceMat);
@@ -2526,51 +2527,140 @@ window.World3D = (() => {
       // 打敗趙無極前：保持原本翡翠龍宮牌坊模樣（隱匿石橋與八卦陣台，並以水界阻擋）
       const arrayArenaGroup = new THREE.Group();
       arrayArenaGroup.visible = false;
+
+      // 碧玉長橋 ＋ 兩側 6 座翠金陣燈柱
       const arrayBridge = new THREE.Mesh(
-        new THREE.BoxGeometry(44, 0.8, 16),
-        new THREE.MeshStandardMaterial({ color: 0x264d4b, roughness: 0.8, metalness: 0.14 })
+        new THREE.BoxGeometry(44, 0.85, 16),
+        new THREE.MeshStandardMaterial({ color: 0x1d4746, roughness: 0.72, metalness: 0.2 })
       );
       arrayBridge.position.set(60, wtY - 0.35, -1122);
       arrayArenaGroup.add(arrayBridge);
+      [-7.6, 7.6].forEach((bz) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(44, 0.45, 0.45), goldAccentMat);
+        rail.position.set(60, wtY + 0.35, -1122 + bz);
+        arrayArenaGroup.add(rail);
+        [44, 58, 72].forEach((bx) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 3.6, 8), jadePalaceMat);
+          post.position.set(bx, wtY + 1.8, -1122 + bz);
+          const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), tealLanternMat);
+          orb.position.set(bx, wtY + 4.0, -1122 + bz);
+          arrayArenaGroup.add(post, orb);
+        });
+      });
+
+      // 程序化烘焙精緻【上古八卦太極陣盤】地坪紋理（陰陽雙魚＋八方位卦象＋金色陣紋）
+      const baguaCanvas = document.createElement('canvas');
+      baguaCanvas.width = baguaCanvas.height = 512;
+      const bctx = baguaCanvas.getContext('2d');
+      bctx.fillStyle = '#12262b';
+      bctx.fillRect(0, 0, 512, 512);
+      bctx.translate(256, 256);
+      // 多重同心陣環
+      [244, 232, 186, 174, 108].forEach((rad, i) => {
+        bctx.strokeStyle = i % 2 === 0 ? 'rgba(62, 255, 207, 0.72)' : 'rgba(255, 216, 107, 0.68)';
+        bctx.lineWidth = i === 0 ? 5 : 2.5;
+        bctx.beginPath();
+        bctx.arc(0, 0, rad, 0, Math.PI * 2);
+        bctx.stroke();
+      });
+      // 八方位卦象條紋（乾坤震巽坎離艮兌）
+      const trigrams = [[1,1,1],[0,0,0],[1,0,0],[0,1,1],[0,1,0],[1,0,1],[0,0,1],[1,1,0]];
+      for (let t = 0; t < 8; t++) {
+        bctx.save();
+        bctx.rotate((t * Math.PI) / 4);
+        bctx.strokeStyle = 'rgba(255, 224, 118, 0.85)';
+        bctx.lineWidth = 5;
+        for (let b = 0; b < 3; b++) {
+          const y = -194 - b * 12;
+          if (trigrams[t][b]) {
+            bctx.beginPath(); bctx.moveTo(-26, y); bctx.lineTo(26, y); bctx.stroke();
+          } else {
+            bctx.beginPath(); bctx.moveTo(-26, y); bctx.lineTo(-5, y); bctx.moveTo(5, y); bctx.lineTo(26, y); bctx.stroke();
+          }
+        }
+        // 八方連線
+        bctx.strokeStyle = 'rgba(62, 255, 207, 0.28)';
+        bctx.lineWidth = 2;
+        bctx.beginPath(); bctx.moveTo(0, -108); bctx.lineTo(0, -174); bctx.stroke();
+        bctx.restore();
+      }
+      // 中央太極雙魚陰陽圖
+      bctx.fillStyle = 'rgba(62, 255, 207, 0.24)';
+      bctx.beginPath(); bctx.arc(0, 0, 104, -Math.PI / 2, Math.PI / 2); bctx.fill();
+      bctx.fillStyle = 'rgba(10, 22, 28, 0.78)';
+      bctx.beginPath(); bctx.arc(0, 0, 104, Math.PI / 2, Math.PI * 1.5); bctx.fill();
+      bctx.fillStyle = 'rgba(62, 255, 207, 0.24)';
+      bctx.beginPath(); bctx.arc(0, -52, 52, 0, Math.PI * 2); bctx.fill();
+      bctx.fillStyle = 'rgba(10, 22, 28, 0.88)';
+      bctx.beginPath(); bctx.arc(0, 52, 52, 0, Math.PI * 2); bctx.fill();
+      bctx.fillStyle = '#ffe066';
+      bctx.beginPath(); bctx.arc(0, -52, 13, 0, Math.PI * 2); bctx.fill();
+      bctx.fillStyle = '#3effcf';
+      bctx.beginPath(); bctx.arc(0, 52, 13, 0, Math.PI * 2); bctx.fill();
+      const baguaTex = new THREE.CanvasTexture(baguaCanvas);
 
       const arrayPlatform = new THREE.Mesh(
-        new THREE.CylinderGeometry(45, 47, 0.9, 24),
-        new THREE.MeshStandardMaterial({ color: 0x1a3036, roughness: 0.84, metalness: 0.14 })
+        new THREE.CylinderGeometry(45, 47.5, 0.95, 32),
+        new THREE.MeshStandardMaterial({ color: 0x162b30, roughness: 0.82, metalness: 0.16 })
       );
-      arrayPlatform.position.set(ARRAY_ELDER_CENTER.x, wtY - 0.4, ARRAY_ELDER_CENTER.z);
+      arrayPlatform.position.set(ARRAY_ELDER_CENTER.x, wtY - 0.42, ARRAY_ELDER_CENTER.z);
       arrayPlatform.receiveShadow = true;
       arrayArenaGroup.add(arrayPlatform);
 
+      const baguaDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(43.5, 48),
+        new THREE.MeshBasicMaterial({ map: baguaTex, transparent: true, opacity: 0.92 })
+      );
+      baguaDisc.rotation.x = -Math.PI / 2;
+      baguaDisc.position.set(ARRAY_ELDER_CENTER.x, wtY + 0.08, ARRAY_ELDER_CENTER.z);
+      arrayArenaGroup.add(baguaDisc);
+
       const arrayOuterRing = new THREE.Mesh(
-        new THREE.RingGeometry(41.2, 43.2, 48),
-        new THREE.MeshBasicMaterial({ color: 0x3effcf, transparent: true, opacity: 0.52, side: THREE.DoubleSide })
+        new THREE.RingGeometry(42.0, 44.2, 48),
+        new THREE.MeshBasicMaterial({ color: 0x3effcf, transparent: true, opacity: 0.65, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
       );
       arrayOuterRing.rotation.x = -Math.PI / 2;
-      arrayOuterRing.position.set(ARRAY_ELDER_CENTER.x, wtY + 0.08, ARRAY_ELDER_CENTER.z);
+      arrayOuterRing.position.set(ARRAY_ELDER_CENTER.x, wtY + 0.11, ARRAY_ELDER_CENTER.z);
       arrayArenaGroup.add(arrayOuterRing);
       animatedProps.push({ mesh: arrayOuterRing, type: 'spinZ' });
 
-      const arrayInnerRing = new THREE.Mesh(
-        new THREE.RingGeometry(19.5, 20.8, 36),
-        new THREE.MeshBasicMaterial({ color: 0xffd86b, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+      // 陣台外圍半透明八卦結界氣壁（西側入口留缺口）
+      const arenaVeil = new THREE.Mesh(
+        new THREE.CylinderGeometry(44.5, 44.5, 9.5, 32, 1, true, -Math.PI * 0.82, Math.PI * 1.64),
+        new THREE.MeshBasicMaterial({ color: 0x2de8c8, transparent: true, opacity: 0.12, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
       );
-      arrayInnerRing.rotation.x = -Math.PI / 2;
-      arrayInnerRing.position.set(ARRAY_ELDER_CENTER.x, wtY + 0.09, ARRAY_ELDER_CENTER.z);
-      arrayArenaGroup.add(arrayInnerRing);
+      arenaVeil.position.set(ARRAY_ELDER_CENTER.x, wtY + 4.75, ARRAY_ELDER_CENTER.z);
+      arenaVeil.rotation.y = Math.PI / 2;
+      arrayArenaGroup.add(arenaVeil);
 
-      // 八卦陣台外圍 8 根陣道石柱（西側留入口不擋路）
+      // 八卦陣台外圍 7 根玄玉盤龍陣柱（附金箍、懸浮光環與匯聚向中央老者的微光陣絲）
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
         if (Math.cos(a) < -0.75) continue;
         const px = ARRAY_ELDER_CENTER.x + Math.cos(a) * 42.5;
         const pz = ARRAY_ELDER_CENTER.z + Math.sin(a) * 42.5;
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.15, 11.5, 8), jadePalaceMat);
-        col.position.set(px, wtY + 5.75, pz);
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.3, 13.5, 8), jadePalaceMat);
+        col.position.set(px, wtY + 6.75, pz);
         arrayArenaGroup.add(col);
-        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), tealLanternMat);
-        orb.position.set(px, wtY + 12.2, pz);
+        const capRing = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.14, 6, 16), goldAccentMat);
+        capRing.rotation.x = Math.PI / 2;
+        capRing.position.set(px, wtY + 12.6, pz);
+        arrayArenaGroup.add(capRing);
+        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), tealLanternMat);
+        orb.position.set(px, wtY + 14.5, pz);
         arrayArenaGroup.add(orb);
-        obstacles.push({ x: px, z: pz, r: 1.4, camH: 12.5 });
+        animatedProps.push({ mesh: orb, type: 'floatSpin', baseY: wtY + 14.5 });
+        obstacles.push({ x: px, z: pz, r: 1.5, camH: 14.5 });
+        // 由外圍玄玉陣柱匯聚向中央八卦陣心的淡青金靈力陣絲
+        const beamLen = Math.hypot(42.5, 11.7);
+        const leyBeam = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.07, 0.11, beamLen, 5),
+          new THREE.MeshBasicMaterial({ color: 0x3effcf, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        leyBeam.position.set((px + ARRAY_ELDER_CENTER.x) * 0.5, wtY + 8.65, (pz + ARRAY_ELDER_CENTER.z) * 0.5);
+        leyBeam.lookAt(ARRAY_ELDER_CENTER.x, wtY + 2.8, ARRAY_ELDER_CENTER.z);
+        leyBeam.rotateX(Math.PI / 2);
+        arrayArenaGroup.add(leyBeam);
       }
       waterTownG.add(arrayArenaGroup);
       scene.userData.greenGatePortalVeil = gatePortalVeil;

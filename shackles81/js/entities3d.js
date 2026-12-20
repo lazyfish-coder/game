@@ -8483,17 +8483,32 @@ window.Entities3D = (() => {
       upper.add(backHalo);
 
       const ringColors = [0x38bdf8, 0xfbbf24, 0x34d399];
-      const ringRadii = [3.2, 4.6, 6.2];
+      const ringRadii = [3.2, 4.8, 6.6];
       for (let i = 0; i < 3; i++) {
         const rg = new THREE.Mesh(
-          new THREE.RingGeometry(ringRadii[i] - 0.18, ringRadii[i], 32),
+          new THREE.RingGeometry(ringRadii[i] - 0.24, ringRadii[i], 32),
           new THREE.MeshBasicMaterial({ color: ringColors[i], transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
         );
         rg.rotation.x = -Math.PI / 2;
-        rg.position.y = 0.14 + i * 0.04;
+        rg.position.y = 0.15 + i * 0.05;
         root.add(rg);
         buffRings.push(rg);
       }
+      // 【限縮陣】半透明天青結界護罩 ＋ 【靈力枯竭】純金輸出光柱
+      const shieldDome = new THREE.Mesh(
+        new THREE.SphereGeometry(2.6, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0, wireframe: true, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      shieldDome.position.y = 2.0;
+      root.add(shieldDome);
+      const vulnBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.6, 2.2, 22, 14, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      vulnBeam.position.y = 11.0;
+      root.add(vulnBeam);
+      root.userData.shieldDome = shieldDome;
+      root.userData.vulnBeam = vulnBeam;
     }
 
     return {
@@ -8505,6 +8520,8 @@ window.Entities3D = (() => {
       armR,
       backHalo,
       buffRings,
+      shieldDome: root.userData.shieldDome || null,
+      vulnBeam: root.userData.vulnBeam || null,
       walkPhase: 0,
       flashMaterials: [robeMat, skinMat]
     };
@@ -8518,9 +8535,18 @@ window.Entities3D = (() => {
     if (md.buffRings) {
       md.buffRings.forEach((rg, idx) => {
         const active = !exhausted && idx < buffsCount;
-        rg.material.opacity = active ? 0.58 + Math.sin(elapsed * 4 + idx) * 0.16 : 0;
-        rg.rotation.z += dt * (idx % 2 === 0 ? 1.1 : -1.35);
+        rg.material.opacity = active ? 0.62 + Math.sin(elapsed * 4 + idx) * 0.16 : 0;
+        rg.rotation.z += dt * (idx % 2 === 0 ? 1.15 : -1.4);
       });
+    }
+    if (md.shieldDome) {
+      const hasShield = !exhausted && buffsCount >= 1;
+      md.shieldDome.material.opacity = hasShield ? 0.24 + Math.sin(elapsed * 5) * 0.06 : 0;
+      md.shieldDome.rotation.y += dt * 0.85;
+    }
+    if (md.vulnBeam) {
+      md.vulnBeam.material.opacity = exhausted ? 0.42 + Math.sin(elapsed * 7) * 0.14 : 0;
+      md.vulnBeam.rotation.y -= dt * 1.4;
     }
     if (exhausted) {
       md.body.position.y = -0.36;
@@ -8545,35 +8571,40 @@ window.Entities3D = (() => {
     }
   }
 
-  // 盤古開天巨斧模型（寬度近 56m，媲美青雲宗城牆的霸氣巨型開天斧氣！）
+  // 盤古開天巨斧模型（寬度近 56m，媲美青雲宗城牆的霸氣巨型開天斧氣！原點位於斧刃底緣方便精準斬地！）
   function createPanguAxeMesh() {
     const grp = new THREE.Group();
-    const handleMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
-    const bladeOuterMat = new THREE.MeshBasicMaterial({ color: 0xff7b29, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const bladeCoreMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.96, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const handleMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false });
+    const bladeOuterMat = new THREE.MeshBasicMaterial({ color: 0xff7b29, transparent: true, opacity: 0.84, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const bladeCoreMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.98, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const haloMat = new THREE.MeshBasicMaterial({ color: 0x70f8ff, transparent: true, opacity: 0.52, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
 
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 42, 10), handleMat);
-    handle.position.y = 14;
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.4, 42, 10), handleMat);
+    handle.position.y = 26;
     grp.add(handle);
+    const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(2.6, 0), handleMat);
+    pommel.position.y = 47;
+    grp.add(pommel);
 
-    // 雙翼巨型開天斧刃（總跨幅約 56m，跟青雲宗城牆一樣震撼！）
+    // 雙翼巨型開天斧刃（總跨幅約 56m，跟青雲宗城牆一樣震撼！底緣對齊 y = 0）
     const bladeShape = new THREE.Shape();
-    bladeShape.moveTo(0, -14);
-    bladeShape.quadraticCurveTo(18, -22, 28, -8);
-    bladeShape.quadraticCurveTo(30, 6, 24, 18);
-    bladeShape.quadraticCurveTo(12, 12, 0, 8);
-    bladeShape.quadraticCurveTo(-12, 12, -24, 18);
-    bladeShape.quadraticCurveTo(-30, 6, -28, -8);
-    bladeShape.quadraticCurveTo(-18, -22, 0, -14);
+    bladeShape.moveTo(0, 0);
+    bladeShape.quadraticCurveTo(18, -2, 28, 10);
+    bladeShape.quadraticCurveTo(30, 24, 24, 34);
+    bladeShape.quadraticCurveTo(12, 26, 0, 22);
+    bladeShape.quadraticCurveTo(-12, 26, -24, 34);
+    bladeShape.quadraticCurveTo(-30, 24, -28, 10);
+    bladeShape.quadraticCurveTo(-18, -2, 0, 0);
     const bladeGeo = new THREE.ShapeGeometry(bladeShape);
     const bladeOuter = new THREE.Mesh(bladeGeo, bladeOuterMat);
-    bladeOuter.position.y = -4;
     const bladeCore = new THREE.Mesh(bladeGeo, bladeCoreMat);
-    bladeCore.position.set(0, -4, 0.2);
+    bladeCore.position.set(0, 1.8, 0.25);
     bladeCore.scale.set(0.84, 0.84, 1);
-    grp.add(bladeOuter, bladeCore);
+    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.55, 8, 24), haloMat);
+    coreRing.position.set(0, 14, 0.4);
+    grp.add(bladeOuter, bladeCore, coreRing);
 
-    grp.userData = { handleMat, bladeOuterMat, bladeCoreMat };
+    grp.userData = { handleMat, bladeOuterMat, bladeCoreMat, haloMat };
     return grp;
   }
 

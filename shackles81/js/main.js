@@ -5617,6 +5617,8 @@
       if (waterKingBoss && waterKingBoss.alive && inR(waterKingBoss.pos, 2.4)) damageWaterKingBoss(d, true);
       if (zhaoWujiBoss && zhaoWujiBoss.alive && inR(zhaoWujiBoss.pos, 2.4)) damageZhaoWujiBoss(d, true);
       if (namelessSoulBoss && namelessSoulBoss.alive && inR(namelessSoulBoss.pos, 2.6)) damageNamelessSoulBoss(d, true);
+      if (arrayElderBoss && arrayElderBoss.alive && inR(arrayElderBoss.pos, 2.6)) damageArrayElderBoss(d, true);
+      elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 1.8)) damageElderClone(cl, d, true); });
       ancientWaterSouls.forEach((as) => { if (as.alive && inR(as.pos, 1.2)) damageAncientWaterSoul(as, d, true); });
     }
   }
@@ -8763,6 +8765,9 @@
 
     rollGroup.add(arcPlane);
     waveGroup.add(rollGroup);
+    waveGroup.userData.panguOuterMat = outerMat;
+    waveGroup.userData.panguInnerMat = innerMat;
+    waveGroup.userData.panguHueBase = hueBase;
     waveGroup.rotation.y = player.rotY;
 
     const startPos = player.pos.clone().add(new THREE.Vector3(0, 1.45, 0)).addScaledVector(dir, 1.8);
@@ -8845,11 +8850,11 @@
       return;
     }
     const cost = 180;
-    if (player.energy < cost) {
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy) && player.energy < cost) {
       showToast(`靈氣不足！施展【汪洋大海】需要 ${cost} 能量。`, 'warn');
       return;
     }
-    player.energy -= cost;
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy)) player.energy -= cost;
     player.skillVastOceanCooldown = 40.0;
 
     if (vastOceanState.group) scene.remove(vastOceanState.group);
@@ -8873,20 +8878,49 @@
     vastOceanState.biteTimes = times;
     vastOceanState.biteIdx = 0;
 
+    // 程序化動態波濤海面紋理（雙層旋轉翻湧，整片地板化為深邃大海！）
+    if (!vastOceanState.oceanTex) {
+      const oc = document.createElement('canvas');
+      oc.width = oc.height = 256;
+      const og = oc.getContext('2d');
+      const gr = og.createRadialGradient(128, 128, 10, 128, 128, 128);
+      gr.addColorStop(0, '#0c7fb0');
+      gr.addColorStop(0.55, '#074f7a');
+      gr.addColorStop(0.88, '#042f4f');
+      gr.addColorStop(1, 'rgba(4,47,79,0)');
+      og.fillStyle = gr;
+      og.fillRect(0, 0, 256, 256);
+      og.strokeStyle = 'rgba(130, 245, 255, 0.34)';
+      og.lineWidth = 3;
+      for (let r = 22; r < 118; r += 18) {
+        og.beginPath();
+        og.arc(128, 128, r, (r % 3) * 0.8, (r % 3) * 0.8 + Math.PI * 1.4);
+        og.stroke();
+      }
+      vastOceanState.oceanTex = new THREE.CanvasTexture(oc);
+    }
     const grp = new THREE.Group();
     grp.position.set(player.pos.x, gy + 0.16, player.pos.z);
     const seaDisc = new THREE.Mesh(
       new THREE.CircleGeometry(vastOceanState.radius, 48),
-      new THREE.MeshBasicMaterial({ color: 0x0a5b88, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.MeshBasicMaterial({ map: vastOceanState.oceanTex, transparent: true, opacity: 0.84, side: THREE.DoubleSide, depthWrite: false })
     );
     seaDisc.rotation.x = -Math.PI / 2;
     const waveRing = new THREE.Mesh(
-      new THREE.RingGeometry(vastOceanState.radius - 1.4, vastOceanState.radius, 48),
-      new THREE.MeshBasicMaterial({ color: 0x5ef7ff, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.RingGeometry(vastOceanState.radius - 1.6, vastOceanState.radius, 48),
+      new THREE.MeshBasicMaterial({ color: 0x5ef7ff, transparent: true, opacity: 0.86, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     waveRing.rotation.x = -Math.PI / 2;
     waveRing.position.y = 0.06;
-    grp.add(seaDisc, waveRing);
+    const innerFoam = new THREE.Mesh(
+      new THREE.RingGeometry(vastOceanState.radius * 0.52, vastOceanState.radius * 0.56, 40),
+      new THREE.MeshBasicMaterial({ color: 0x9ef9ff, transparent: true, opacity: 0.48, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    innerFoam.rotation.x = -Math.PI / 2;
+    innerFoam.position.y = 0.08;
+    grp.add(seaDisc, waveRing, innerFoam);
+    vastOceanState.seaDisc = seaDisc;
+    vastOceanState.innerFoam = innerFoam;
     scene.add(grp);
     vastOceanState.group = grp;
     vastOceanState.waveRing = waveRing;
@@ -8908,11 +8942,11 @@
       return;
     }
     const cost = 260;
-    if (player.energy < cost) {
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy) && player.energy < cost) {
       showToast(`靈氣不足！施展【超大斧氣】需要 ${cost} 能量。`, 'warn');
       return;
     }
-    player.energy -= cost;
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy)) player.energy -= cost;
     player.skillPanguAxeCooldown = 32.0;
 
     const dir = new THREE.Vector3(Math.sin(player.rotY), 0, Math.cos(player.rotY)).normalize();
@@ -8921,19 +8955,50 @@
     const gy = world.getHeightAt(tx, tz);
     const axeMesh = window.Entities3D.createPanguAxeMesh();
     axeMesh.scale.setScalar(0.92);
-    axeMesh.position.set(tx, gy + 36, tz);
-    axeMesh.rotation.set(-0.35, player.rotY, 0);
+    axeMesh.position.set(tx, gy + 34, tz);
+    axeMesh.rotation.set(-0.42, player.rotY, 0);
     scene.add(axeMesh);
+
+    const telRing = new THREE.Mesh(
+      new THREE.RingGeometry(26.2, 28.0, 48),
+      new THREE.MeshBasicMaterial({ color: 0xff79e8, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    telRing.rotation.x = -Math.PI / 2;
+    telRing.position.set(tx, gy + 0.18, tz);
+    scene.add(telRing);
+
+    const telFill = new THREE.Mesh(
+      new THREE.CircleGeometry(28.0, 40),
+      new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    telFill.rotation.x = -Math.PI / 2;
+    telFill.position.set(tx, gy + 0.15, tz);
+    telFill.scale.set(0.05, 0.05, 1);
+    scene.add(telFill);
+
+    const skyBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.6, 4.8, 56, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x7ef7ff, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    skyBeam.position.set(tx, gy + 28, tz);
+    scene.add(skyBeam);
+
+    heavenCamZoom.focusPos.set(tx, gy, tz);
+    heavenCamZoom.holdTimer = Math.max(heavenCamZoom.holdTimer, 1.55);
 
     AUDIO.bossCharge(true);
     showToast('🪓 神器絕學【超大斧氣】！召喚彩色盤古開天巨斧自九天劈落！', 'gold');
     playerPanguAxeAnims.push({
       mesh: axeMesh,
+      telRing,
+      telFill,
+      skyBeam,
+      cleavePillar: null,
       tx, tz, gy,
       age: 0,
-      windup: 0.45,
+      windup: 0.42,
       impacted: false,
-      damage: Math.round(getPlayerStats().attack * 12)
+      damage: Math.round(getComputedStats().attack * 12)
     });
     updateHUD();
   }
@@ -8944,6 +9009,8 @@
       vastOceanState.timer += dt;
       if (vastOceanState.waveRing) {
         vastOceanState.waveRing.rotation.z += dt * 0.65;
+        if (vastOceanState.seaDisc) vastOceanState.seaDisc.rotation.z -= dt * 0.28;
+        if (vastOceanState.innerFoam) vastOceanState.innerFoam.rotation.z += dt * 0.95;
         const pulse = 1 + Math.sin(elapsed * 4.5) * 0.025;
         vastOceanState.group.scale.set(pulse, 1, pulse);
       }
@@ -8975,7 +9042,7 @@
         scene.add(mMesh);
         vastOceanState.monsters.push({ mesh: mMesh, baseY: vastOceanState.groundY, age: 0, dur: 1.35 });
 
-        const biteDmg = Math.round(getPlayerStats().attack * 5);
+        const biteDmg = Math.round(getComputedStats().attack * 5);
         AUDIO.waterSplash();
         AUDIO.bossSlam();
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.52);
@@ -9012,36 +9079,77 @@
     for (let i = playerPanguAxeAnims.length - 1; i >= 0; i--) {
       const a = playerPanguAxeAnims[i];
       a.age += dt;
-      const hue = (elapsed * 0.85) % 1;
+      const hue = (elapsed * 0.95) % 1;
       if (a.mesh.userData && a.mesh.userData.bladeOuterMat) {
         a.mesh.userData.bladeOuterMat.color.setHSL(hue, 1.0, 0.62);
       }
+      if (a.mesh.userData && a.mesh.userData.haloMat) {
+        a.mesh.userData.haloMat.color.setHSL((hue + 0.5) % 1, 1.0, 0.68);
+      }
+      if (a.telRing) {
+        a.telRing.material.color.setHSL((hue + 0.35) % 1, 1.0, 0.65);
+        a.telRing.rotation.z += dt * 1.5;
+      }
+      if (a.telFill) {
+        const fillP = Math.min(1, a.age / Math.max(0.05, a.windup));
+        a.telFill.scale.set(0.05 + fillP * 0.95, 0.05 + fillP * 0.95, 1);
+        a.telFill.material.color.setHSL((hue + 0.15) % 1, 1.0, 0.62);
+      }
+      if (a.skyBeam) {
+        a.skyBeam.material.color.setHSL((hue + 0.62) % 1, 1.0, 0.72);
+        a.skyBeam.rotation.y += dt * 3.0;
+      }
       if (a.age < a.windup) {
         const p = a.age / a.windup;
-        a.mesh.position.y = a.gy + 36 - p * 4;
-        a.mesh.rotation.x = -0.35 - p * 0.22;
+        a.mesh.position.y = a.gy + 34 - p * 4;
+        a.mesh.rotation.x = -0.42 - p * 0.18;
       } else if (!a.impacted) {
-        const fp = Math.min(1, (a.age - a.windup) / 0.24);
-        a.mesh.position.y = a.gy + 32 * (1 - fp * fp) + 6;
-        a.mesh.rotation.x = -0.57 + fp * 0.85;
+        const fp = Math.min(1, (a.age - a.windup) / 0.22);
+        a.mesh.position.y = a.gy + 30 * (1 - fp * fp);
+        a.mesh.rotation.x = -0.60 + fp * 0.78;
         if (fp >= 1) {
           a.impacted = true;
           a.impactTime = a.age;
+          if (a.telRing) { scene.remove(a.telRing); a.telRing = null; }
+          if (a.telFill) { scene.remove(a.telFill); a.telFill = null; }
+          if (a.skyBeam) { scene.remove(a.skyBeam); a.skyBeam = null; }
+          const cPillar = new THREE.Mesh(
+            new THREE.CylinderGeometry(8.5, 16.5, 42, 16, 1, true),
+            new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.58, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+          );
+          cPillar.position.set(a.tx, a.gy + 21, a.tz);
+          scene.add(cPillar);
+          a.cleavePillar = cPillar;
+          heavenCamZoom.focusPos.set(a.tx, a.gy, a.tz);
+          heavenCamZoom.holdTimer = Math.max(heavenCamZoom.holdTimer, 1.25);
           AUDIO.heavenSplitExplosion(false);
-          camCtrl.shakeIntensity = 1.4;
-          spawnRingVfx(new THREE.Vector3(a.tx, a.gy, a.tz), 2.2, 28.0, 0xff79e8, 1.25, 0.42);
-          spawnRingVfx(new THREE.Vector3(a.tx, a.gy + 1.0, a.tz), 1.6, 22.0, 0x5ef7ff, 1.05, 0.35);
-          spawnSparkBurst(new THREE.Vector3(a.tx, a.gy + 3.0, a.tz), 0xffe066, 42, 20);
+          camCtrl.shakeIntensity = 1.55;
+          spawnRingVfx(new THREE.Vector3(a.tx, a.gy, a.tz), 2.5, 32.0, 0xff79e8, 1.35, 0.46);
+          spawnRingVfx(new THREE.Vector3(a.tx, a.gy + 1.0, a.tz), 1.8, 25.0, 0x5ef7ff, 1.15, 0.38);
+          spawnRingVfx(new THREE.Vector3(a.tx, a.gy + 2.0, a.tz), 1.2, 19.0, 0xffe066, 0.95, 0.32);
+          spawnSparkBurst(new THREE.Vector3(a.tx, a.gy + 3.0, a.tz), 0xffe066, 52, 24);
+          spawnSparkBurst(new THREE.Vector3(a.tx, a.gy + 2.0, a.tz), 0xff79e8, 32, 19);
+          addFloatingText(new THREE.Vector3(a.tx, a.gy + 7.5, a.tz), '🪓 開天闢地・超大斧氣！(12倍毀滅傷)', '#ffe066', 25);
           damageAllEnemiesInRadius(new THREE.Vector3(a.tx, a.gy, a.tz), 28.0, a.damage, true, false);
         }
       } else {
         const fadeP = Math.min(1, (a.age - (a.impactTime || a.windup)) / 0.65);
+        if (a.cleavePillar) {
+          a.cleavePillar.material.opacity = Math.max(0, (1 - fadeP) * 0.58);
+          a.cleavePillar.material.color.setHSL((hue + 0.22) % 1, 1.0, 0.68);
+          a.cleavePillar.scale.set(1 + fadeP * 0.65, 1, 1 + fadeP * 0.65);
+        }
         if (a.mesh.userData) {
-          if (a.mesh.userData.handleMat) a.mesh.userData.handleMat.opacity = (1 - fadeP) * 0.92;
-          if (a.mesh.userData.bladeOuterMat) a.mesh.userData.bladeOuterMat.opacity = (1 - fadeP) * 0.78;
-          if (a.mesh.userData.bladeCoreMat) a.mesh.userData.bladeCoreMat.opacity = (1 - fadeP) * 0.96;
+          if (a.mesh.userData.handleMat) a.mesh.userData.handleMat.opacity = (1 - fadeP) * 0.94;
+          if (a.mesh.userData.bladeOuterMat) a.mesh.userData.bladeOuterMat.opacity = (1 - fadeP) * 0.84;
+          if (a.mesh.userData.bladeCoreMat) a.mesh.userData.bladeCoreMat.opacity = (1 - fadeP) * 0.98;
+          if (a.mesh.userData.haloMat) a.mesh.userData.haloMat.opacity = (1 - fadeP) * 0.52;
         }
         if (fadeP >= 1) {
+          if (a.telRing) scene.remove(a.telRing);
+          if (a.telFill) scene.remove(a.telFill);
+          if (a.skyBeam) scene.remove(a.skyBeam);
+          if (a.cleavePillar) scene.remove(a.cleavePillar);
           scene.remove(a.mesh);
           playerPanguAxeAnims.splice(i, 1);
         }
@@ -9230,6 +9338,8 @@
     if (waterKingBoss && waterKingBoss.alive) hitTarget('waterking', waterKingBoss.pos, 2.8, () => damageWaterKingBoss(dmg, true));
     if (zhaoWujiBoss && zhaoWujiBoss.alive) hitTarget('zhaowuji', zhaoWujiBoss.pos, 2.6, () => damageZhaoWujiBoss(dmg, true));
     if (namelessSoulBoss && namelessSoulBoss.alive) hitTarget('nameless', namelessSoulBoss.pos, 2.6, () => damageNamelessSoulBoss(dmg, true));
+    if (arrayElderBoss && arrayElderBoss.alive) hitTarget('array_elder', arrayElderBoss.pos, 2.6, () => damageArrayElderBoss(dmg, true));
+    elderClones.forEach((cl, ci) => { if (cl.alive) hitTarget('elder_clone_' + ci, cl.pos, 2.2, () => damageElderClone(cl, dmg, true)); });
   }
 
   // --------------------------------------------------------------------------
@@ -10492,6 +10602,7 @@
       const h = elderHazards[i];
       if (h.mesh) scene.remove(h.mesh);
       if (h.telegraph) scene.remove(h.telegraph);
+      if (h.telFill) scene.remove(h.telFill);
     }
     elderHazards.length = 0;
     for (let i = elderClones.length - 1; i >= 0; i--) {
@@ -10576,8 +10687,16 @@
     const away = new THREE.Vector3(player.pos.x - arrayElderBoss.pos.x, 0, player.pos.z - arrayElderBoss.pos.z);
     if (away.lengthSq() < 0.01) away.set(-1, 0, 0);
     away.normalize();
-    player.pos.x = arrayElderBoss.pos.x + away.x * 19.5;
-    player.pos.z = arrayElderBoss.pos.z + away.z * 19.5;
+    let nx = arrayElderBoss.pos.x + away.x * 19.5;
+    let nz = arrayElderBoss.pos.z + away.z * 19.5;
+    // 確保排斥陣絕不把玩家彈出八卦陣台外導致 Boss 脫戰重置
+    const dHome = Math.hypot(nx - arrayElderBoss.home.x, nz - arrayElderBoss.home.z);
+    if (dHome > 38) {
+      nx = arrayElderBoss.home.x + ((nx - arrayElderBoss.home.x) / dHome) * 38;
+      nz = arrayElderBoss.home.z + ((nz - arrayElderBoss.home.z) / dHome) * 38;
+    }
+    player.pos.x = nx;
+    player.pos.z = nz;
     world.resolveCollision(player.pos, 0.5);
     camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.48);
     showToast(msg, 'warn');
@@ -10793,31 +10912,54 @@
       if (h.kind === 'fireball') {
         const p = Math.min(1, h.age / h.dur);
         if (h.mesh) {
-          h.mesh.position.set(h.tx, h.gy + 26 * (1 - p), h.tz);
+          h.mesh.position.set(h.tx, h.gy + 28 * (1 - p), h.tz);
+          h.mesh.rotation.y += dt * 7;
         }
+        if (h.telFill) h.telFill.scale.set(0.08 + p * 0.92, 0.08 + p * 0.92, 1);
         if (h.age >= h.dur) {
           if (h.mesh) scene.remove(h.mesh);
           if (h.telegraph) scene.remove(h.telegraph);
-          spawnRingVfx(new THREE.Vector3(h.tx, h.gy, h.tz), 0.5, h.hitRadius * 1.25, 0xff5a1f, 0.42, 0.16);
+          if (h.telFill) scene.remove(h.telFill);
+          spawnRingVfx(new THREE.Vector3(h.tx, h.gy, h.tz), 0.5, h.hitRadius * 1.28, 0xff5a1f, 0.45, 0.16);
+          spawnSparkBurst(new THREE.Vector3(h.tx, h.gy + 0.6, h.tz), 0xff9b3d, 8, 9);
           if (!player.dead && Math.hypot(player.pos.x - h.tx, player.pos.z - h.tz) <= h.hitRadius && Math.abs(player.pos.y - h.gy) <= 4.5) {
             damagePlayer(h.damage, '陣法老者・火星陣');
           }
           elderHazards.splice(i, 1);
         }
       } else if (h.kind === 'thunder') {
+        if (!h.struck && h.telFill) {
+          const tp = Math.min(1, h.age / h.teleDur);
+          h.telFill.scale.set(0.08 + tp * 0.92, 0.08 + tp * 0.92, 1);
+        }
         if (!h.struck && h.age >= h.teleDur) {
           h.struck = true;
-          if (h.telegraph) scene.remove(h.telegraph);
-          h.telegraph = null;
-          const bolt = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.45, 0.75, 42, 8),
-            new THREE.MeshBasicMaterial({ color: 0xb8f3ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
-          );
-          bolt.position.set(h.tx, h.gy + 21, h.tz);
-          scene.add(bolt);
-          h.mesh = bolt;
+          if (h.telegraph) { scene.remove(h.telegraph); h.telegraph = null; }
+          if (h.telFill) { scene.remove(h.telFill); h.telFill = null; }
+          // 多段鋸齒立體天雷閃電（5 段折線＋白熱核心＋紫青光暈）
+          const boltGrp = new THREE.Group();
+          boltGrp.position.set(h.tx, h.gy, h.tz);
+          const bCoreMat = new THREE.MeshBasicMaterial({ color: 0xeefbff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
+          const bGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false });
+          let prevX = 0, prevZ = 0;
+          for (let seg = 0; seg < 5; seg++) {
+            const nextX = seg === 4 ? 0 : (Math.random() - 0.5) * 3.2;
+            const nextZ = seg === 4 ? 0 : (Math.random() - 0.5) * 3.2;
+            const segH = 8.4;
+            const sCore = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, segH, 6), bCoreMat);
+            const sGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.86, segH, 6), bGlowMat);
+            const mx = (prevX + nextX) * 0.5, mz = (prevZ + nextZ) * 0.5, my = seg * segH + segH * 0.5;
+            sCore.position.set(mx, my, mz); sGlow.position.set(mx, my, mz);
+            sCore.rotation.set((nextZ - prevZ) * 0.11, 0, -(nextX - prevX) * 0.11);
+            sGlow.rotation.copy(sCore.rotation);
+            boltGrp.add(sCore, sGlow);
+            prevX = nextX; prevZ = nextZ;
+          }
+          scene.add(boltGrp);
+          h.mesh = boltGrp;
           AUDIO.lightningStrike();
           spawnRingVfx(new THREE.Vector3(h.tx, h.gy, h.tz), 0.6, h.hitRadius * 1.3, 0x70e4ff, 0.45, 0.18);
+          spawnSparkBurst(new THREE.Vector3(h.tx, h.gy + 1.2, h.tz), 0x8efcff, 12, 11);
           if (!player.dead && Math.hypot(player.pos.x - h.tx, player.pos.z - h.tz) <= h.hitRadius && Math.abs(player.pos.y - h.gy) <= 12) {
             damagePlayer(h.damage, '陣法老者・雷劫陣');
           }
@@ -10827,52 +10969,87 @@
           elderHazards.splice(i, 1);
         }
       } else if (h.kind === 'spike') {
+        if (!h.erupted && h.telFill) {
+          const sp = Math.min(1, h.age / h.teleDur);
+          h.telFill.scale.set(0.08 + sp * 0.92, 0.08 + sp * 0.92, 1);
+        }
         if (!h.erupted && h.age >= h.teleDur) {
           h.erupted = true;
-          if (h.telegraph) scene.remove(h.telegraph);
-          h.telegraph = null;
-          const spk = new THREE.Mesh(
-            new THREE.ConeGeometry(1.15, 6.4, 6),
-            new THREE.MeshStandardMaterial({ color: 0x3a5254, emissive: 0x186a5e, emissiveIntensity: 0.55, roughness: 0.5 })
-          );
-          spk.position.set(h.tx, h.gy + 3.1, h.tz);
-          scene.add(spk);
-          h.mesh = spk;
+          if (h.telegraph) { scene.remove(h.telegraph); h.telegraph = null; }
+          if (h.telFill) { scene.remove(h.telFill); h.telFill = null; }
+          // 三簇交錯的鋒利玄玉地刺陣（由地底高速竄出！）
+          const spkGrp = new THREE.Group();
+          spkGrp.position.set(h.tx, h.gy, h.tz);
+          spkGrp.scale.set(1, 0.05, 1);
+          const spkMat = new THREE.MeshStandardMaterial({ color: 0x264b4e, emissive: 0x1ee6b8, emissiveIntensity: 0.62, roughness: 0.36 });
+          [[0, 0, 1.1, 6.8, 0, 0], [-0.9, 0.5, 0.68, 4.6, 0.18, 0.22], [0.85, -0.55, 0.65, 4.4, -0.2, -0.18]].forEach(([ox, oz, r, ht, rx, rz]) => {
+            const c = new THREE.Mesh(new THREE.ConeGeometry(r, ht, 6), spkMat);
+            c.position.set(ox, ht * 0.48, oz);
+            c.rotation.set(rx, 0, rz);
+            spkGrp.add(c);
+          });
+          scene.add(spkGrp);
+          h.mesh = spkGrp;
           AUDIO.floorSmash();
+          spawnRingVfx(new THREE.Vector3(h.tx, h.gy, h.tz), 0.4, h.hitRadius * 1.1, 0x3effcf, 0.38, 0.14);
           if (!player.dead && Math.hypot(player.pos.x - h.tx, player.pos.z - h.tz) <= h.hitRadius && (player.pos.y - h.gy) <= 5.6) {
             damagePlayer(h.damage, '陣法老者・地刺陣');
           }
+        }
+        if (h.erupted && h.mesh) {
+          const eAge = h.age - h.teleDur;
+          const sy = eAge < 0.12 ? (0.05 + (eAge / 0.12) * 0.95) : (eAge > 0.65 ? Math.max(0.02, 1 - (eAge - 0.65) / 0.2) : 1.0);
+          h.mesh.scale.set(1, sy, 1);
         }
         if (h.age >= h.teleDur + 0.85) {
           if (h.mesh) scene.remove(h.mesh);
           elderHazards.splice(i, 1);
         }
       } else if (h.kind === 'pangu_axe') {
+        const bHue = (elapsed * 0.65) % 1;
+        if (h.mesh && h.mesh.userData && h.mesh.userData.bladeOuterMat) {
+          h.mesh.userData.bladeOuterMat.color.setHSL(bHue, 1.0, 0.58);
+        }
         if (h.age < h.windup) {
           const p = h.age / h.windup;
+          if (h.telFill) h.telFill.scale.set(0.05 + p * 0.95, 0.05 + p * 0.95, 1);
           if (h.mesh) {
-            h.mesh.position.set(h.tx, h.gy + 58 - p * 12, h.tz);
-            h.mesh.rotation.y = Math.atan2(player.pos.x - h.tx, player.pos.z - h.tz);
+            h.mesh.position.set(h.tx, h.gy + 46 - p * 12, h.tz);
+            h.mesh.rotation.set(-0.35 - p * 0.2, Math.atan2(player.pos.x - h.tx, player.pos.z - h.tz), 0);
           }
         } else if (!h.impacted) {
-          const fallP = Math.min(1, (h.age - h.windup) / 0.36);
-          if (h.mesh) h.mesh.position.set(h.tx, h.gy + 46 * (1 - fallP) + 8, h.tz);
+          const fallP = Math.min(1, (h.age - h.windup) / 0.32);
+          if (h.mesh) {
+            h.mesh.position.set(h.tx, h.gy + 34 * (1 - fallP * fallP), h.tz);
+            h.mesh.rotation.x = -0.55 + fallP * 0.72;
+          }
           if (fallP >= 1) {
             h.impacted = true;
-            if (h.telegraph) scene.remove(h.telegraph);
-            h.telegraph = null;
+            h.impactTime = h.age;
+            if (h.telegraph) { scene.remove(h.telegraph); h.telegraph = null; }
+            if (h.telFill) { scene.remove(h.telFill); h.telFill = null; }
             AUDIO.heavenSplitExplosion();
-            camCtrl.shakeIntensity = 1.45;
-            spawnRingVfx(new THREE.Vector3(h.tx, h.gy, h.tz), 2.5, h.explosionRadius, 0xff7b29, 1.35, 0.45);
-            spawnRingVfx(new THREE.Vector3(h.tx, h.gy + 1.2, h.tz), 1.8, h.explosionRadius * 0.72, 0xfef08a, 1.15, 0.38);
-            spawnSparkBurst(new THREE.Vector3(h.tx, h.gy + 3.5, h.tz), 0xffb84d, 48, 22);
+            camCtrl.shakeIntensity = 1.5;
+            spawnRingVfx(new THREE.Vector3(h.tx, h.gy, h.tz), 2.5, h.explosionRadius, 0xff7b29, 1.4, 0.48);
+            spawnRingVfx(new THREE.Vector3(h.tx, h.gy + 1.2, h.tz), 1.8, h.explosionRadius * 0.72, 0xfef08a, 1.2, 0.4);
+            spawnRingVfx(new THREE.Vector3(h.tx, h.gy + 2.2, h.tz), 1.4, h.explosionRadius * 0.48, 0xff4df0, 1.0, 0.32);
+            spawnSparkBurst(new THREE.Vector3(h.tx, h.gy + 3.5, h.tz), 0xffb84d, 52, 24);
             if (!player.dead && Math.hypot(player.pos.x - h.tx, player.pos.z - h.tz) <= h.explosionRadius && Math.abs(player.pos.y - h.gy) <= 18) {
               damagePlayer(h.damage, '陣法老者・召喚陣【盤古一斧】');
             }
           }
-        } else if (h.age >= h.windup + 1.25) {
-          if (h.mesh) scene.remove(h.mesh);
-          elderHazards.splice(i, 1);
+        } else {
+          const fadeP = Math.min(1, (h.age - (h.impactTime || h.windup)) / 0.85);
+          if (h.mesh && h.mesh.userData) {
+            if (h.mesh.userData.handleMat) h.mesh.userData.handleMat.opacity = (1 - fadeP) * 0.94;
+            if (h.mesh.userData.bladeOuterMat) h.mesh.userData.bladeOuterMat.opacity = (1 - fadeP) * 0.84;
+            if (h.mesh.userData.bladeCoreMat) h.mesh.userData.bladeCoreMat.opacity = (1 - fadeP) * 0.98;
+            if (h.mesh.userData.haloMat) h.mesh.userData.haloMat.opacity = (1 - fadeP) * 0.52;
+          }
+          if (fadeP >= 1) {
+            if (h.mesh) scene.remove(h.mesh);
+            elderHazards.splice(i, 1);
+          }
         }
       }
     }
@@ -10892,16 +11069,22 @@
         arrayElderBoss.buffsCount = 1;
         AUDIO.bossCharge(false);
         spawnRingVfx(arrayElderBoss.pos, 1.0, 14.0, 0x38bdf8, 0.75, 0.25);
+        spawnSparkBurst(new THREE.Vector3(arrayElderBoss.pos.x, arrayElderBoss.pos.y + 2.5, arrayElderBoss.pos.z), 0x38bdf8, 18, 12);
+        addFloatingText(new THREE.Vector3(arrayElderBoss.pos.x, arrayElderBoss.pos.y + 4.8, arrayElderBoss.pos.z), '🛡️ 【限縮陣】啟！(單次傷害上限20)', '#70e4ff', 22);
         showToast('🛡️ 陣法老者開啟【限縮陣】：你對他造成的傷害最多為 20！', 'gold');
       } else if (arrayElderBoss.buffsCount < 2 && arrayElderBoss.stateTimer >= 1.35) {
         arrayElderBoss.buffsCount = 2;
         AUDIO.bossCharge(true);
         spawnRingVfx(arrayElderBoss.pos, 1.0, 16.0, 0xfbbf24, 0.75, 0.25);
+        spawnSparkBurst(new THREE.Vector3(arrayElderBoss.pos.x, arrayElderBoss.pos.y + 2.5, arrayElderBoss.pos.z), 0xfbbf24, 22, 14);
+        addFloatingText(new THREE.Vector3(arrayElderBoss.pos.x, arrayElderBoss.pos.y + 4.8, arrayElderBoss.pos.z), '🔥 【強法陣】啟！(威力十倍)', '#fbbf24', 22);
         showToast('🔥 陣法老者開啟【強法陣】：所有陣法威力提升十倍！', 'warn');
       } else if (arrayElderBoss.buffsCount < 3 && arrayElderBoss.stateTimer >= 2.45) {
         arrayElderBoss.buffsCount = 3;
         AUDIO.bossCharge(true);
         spawnRingVfx(arrayElderBoss.pos, 1.0, 18.0, 0x34d399, 0.75, 0.25);
+        spawnSparkBurst(new THREE.Vector3(arrayElderBoss.pos.x, arrayElderBoss.pos.y + 2.5, arrayElderBoss.pos.z), 0x34d399, 24, 15);
+        addFloatingText(new THREE.Vector3(arrayElderBoss.pos.x, arrayElderBoss.pos.y + 4.8, arrayElderBoss.pos.z), '💠 【取靈陣】啟！(靈力護陣)', '#3effcf', 22);
         showToast('💠 陣法老者開啟【取靈陣】：持續汲取天地靈氣維繫法力！', 'info');
       }
       if (arrayElderBoss.stateTimer >= 3.55) {
@@ -10938,14 +11121,22 @@
             const tz = player.pos.z;
             const gy = world.getHeightAt(tx, tz);
             const tel = new THREE.Mesh(
-              new THREE.RingGeometry(sk.panguAxe.explosionRadius - 1.2, sk.panguAxe.explosionRadius, 48),
-              new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+              new THREE.RingGeometry(sk.panguAxe.explosionRadius - 1.4, sk.panguAxe.explosionRadius, 48),
+              new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
             );
             tel.rotation.x = -Math.PI / 2;
             tel.position.set(tx, gy + 0.18, tz);
             scene.add(tel);
+            const telFill = new THREE.Mesh(
+              new THREE.CircleGeometry(sk.panguAxe.explosionRadius, 40),
+              new THREE.MeshBasicMaterial({ color: 0xff4422, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+            );
+            telFill.rotation.x = -Math.PI / 2;
+            telFill.position.set(tx, gy + 0.14, tz);
+            telFill.scale.set(0.05, 0.05, 1);
+            scene.add(telFill);
             const axeMesh = window.Entities3D.createPanguAxeMesh();
-            axeMesh.position.set(tx, gy + 58, tz);
+            axeMesh.position.set(tx, gy + 46, tz);
             scene.add(axeMesh);
             elderHazards.push({
               kind: 'pangu_axe',
@@ -10956,7 +11147,8 @@
               damage: sk.panguAxe.damage,
               impacted: false,
               mesh: axeMesh,
-              telegraph: tel
+              telegraph: tel,
+              telFill
             });
           }
         }
@@ -10975,18 +11167,28 @@
         const gy = world.getHeightAt(tx, tz);
         const tel = new THREE.Mesh(
           new THREE.RingGeometry(sk.fireRain.hitRadius - 0.35, sk.fireRain.hitRadius, 20),
-          new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
         );
         tel.rotation.x = -Math.PI / 2;
         tel.position.set(tx, gy + 0.14, tz);
         scene.add(tel);
-        const fb = new THREE.Mesh(
-          new THREE.SphereGeometry(0.95, 8, 8),
-          new THREE.MeshBasicMaterial({ color: 0xff7b29 })
+        const telFill = new THREE.Mesh(
+          new THREE.CircleGeometry(sk.fireRain.hitRadius, 18),
+          new THREE.MeshBasicMaterial({ color: 0xff4518, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
         );
-        fb.position.set(tx, gy + 26, tz);
+        telFill.rotation.x = -Math.PI / 2;
+        telFill.position.set(tx, gy + 0.11, tz);
+        telFill.scale.set(0.08, 0.08, 1);
+        scene.add(telFill);
+        const fb = new THREE.Group();
+        const fCore = new THREE.Mesh(new THREE.SphereGeometry(0.88, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfff3a8 }));
+        const fHalo = new THREE.Mesh(new THREE.SphereGeometry(1.22, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }));
+        const fTail = new THREE.Mesh(new THREE.ConeGeometry(0.85, 3.8, 7), new THREE.MeshBasicMaterial({ color: 0xff3b18, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+        fTail.position.y = 2.0;
+        fb.add(fCore, fHalo, fTail);
+        fb.position.set(tx, gy + 28, tz);
         scene.add(fb);
-        elderHazards.push({ kind: 'fireball', tx, tz, gy, age: 0, dur: 0.65, hitRadius: sk.fireRain.hitRadius, damage: sk.fireRain.damage, mesh: fb, telegraph: tel });
+        elderHazards.push({ kind: 'fireball', tx, tz, gy, age: 0, dur: 0.65, hitRadius: sk.fireRain.hitRadius, damage: sk.fireRain.damage, mesh: fb, telegraph: tel, telFill });
       }
       if (arrayElderBoss.stateTimer >= sk.fireRain.duration) {
         arrayElderBoss.state = 'cycle_ready';
@@ -11006,12 +11208,20 @@
         const gy = world.getHeightAt(tx, tz);
         const tel = new THREE.Mesh(
           new THREE.RingGeometry(sk.thunderArray.hitRadius - 0.35, sk.thunderArray.hitRadius, 20),
-          new THREE.MeshBasicMaterial({ color: 0x70e4ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: 0x70e4ff, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
         );
         tel.rotation.x = -Math.PI / 2;
         tel.position.set(tx, gy + 0.15, tz);
         scene.add(tel);
-        elderHazards.push({ kind: 'thunder', tx, tz, gy, age: 0, teleDur: 0.58, struck: false, hitRadius: sk.thunderArray.hitRadius, damage: sk.thunderArray.damage, mesh: null, telegraph: tel });
+        const telFill = new THREE.Mesh(
+          new THREE.CircleGeometry(sk.thunderArray.hitRadius, 18),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+        );
+        telFill.rotation.x = -Math.PI / 2;
+        telFill.position.set(tx, gy + 0.12, tz);
+        telFill.scale.set(0.08, 0.08, 1);
+        scene.add(telFill);
+        elderHazards.push({ kind: 'thunder', tx, tz, gy, age: 0, teleDur: 0.58, struck: false, hitRadius: sk.thunderArray.hitRadius, damage: sk.thunderArray.damage, mesh: null, telegraph: tel, telFill });
       }
       if (arrayElderBoss.stateTimer >= sk.thunderArray.duration) {
         arrayElderBoss.state = 'cycle_ready';
@@ -11036,12 +11246,20 @@
           const gy = world.getHeightAt(tx, tz);
           const tel = new THREE.Mesh(
             new THREE.RingGeometry(sk.groundSpikes.hitRadius - 0.35, sk.groundSpikes.hitRadius, 20),
-            new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+            new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.82, side: THREE.DoubleSide })
           );
           tel.rotation.x = -Math.PI / 2;
           tel.position.set(tx, gy + 0.16, tz);
           scene.add(tel);
-          elderHazards.push({ kind: 'spike', tx, tz, gy, age: 0, teleDur: sk.groundSpikes.telegraphTime, erupted: false, hitRadius: sk.groundSpikes.hitRadius, damage: sk.groundSpikes.damage, mesh: null, telegraph: tel });
+          const telFill = new THREE.Mesh(
+            new THREE.CircleGeometry(sk.groundSpikes.hitRadius, 18),
+            new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false })
+          );
+          telFill.rotation.x = -Math.PI / 2;
+          telFill.position.set(tx, gy + 0.13, tz);
+          telFill.scale.set(0.08, 0.08, 1);
+          scene.add(telFill);
+          elderHazards.push({ kind: 'spike', tx, tz, gy, age: 0, teleDur: sk.groundSpikes.telegraphTime, erupted: false, hitRadius: sk.groundSpikes.hitRadius, damage: sk.groundSpikes.damage, mesh: null, telegraph: tel, telFill });
         }
       }
       if (arrayElderBoss.stateTimer >= 4.4) {
@@ -16699,7 +16917,7 @@
     if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs(namelessSoulBoss.pos.y - player.pos.y) <= 3.8 && Math.hypot(namelessSoulBoss.pos.x - player.pos.x, namelessSoulBoss.pos.z - player.pos.z) <= radius + 2.4) {
       damageNamelessSoulBoss(dmg, true);
     }
-    hitArrayElderAndClonesInRadius(player.pos, range + 1.8, dmg, true);
+    hitArrayElderAndClonesInRadius(player.pos, radius + 1.8, dmg, true);
     ancientWaterSouls.forEach((as) => {
       if (as.alive && Math.abs(as.pos.y - player.pos.y) <= 5.5 && Math.hypot(as.pos.x - player.pos.x, as.pos.z - player.pos.z) <= radius + 1.2) {
         damageAncientWaterSoul(as, dmg, true);
@@ -16810,6 +17028,12 @@
     if (namelessSoulBoss && namelessSoulBoss.alive && Math.hypot(namelessSoulBoss.pos.x - player.pos.x, namelessSoulBoss.pos.z - player.pos.z) <= 46) {
       candidateTargets.push({ kind: 'nameless_soul', ref: namelessSoulBoss });
     }
+    if (arrayElderBoss && arrayElderBoss.alive && arrayElderBoss.engaged && Math.hypot(arrayElderBoss.pos.x - player.pos.x, arrayElderBoss.pos.z - player.pos.z) <= 46) {
+      candidateTargets.push({ kind: 'array_elder', ref: arrayElderBoss });
+    }
+    elderClones.forEach((cl) => {
+      if (cl.alive && Math.hypot(cl.pos.x - player.pos.x, cl.pos.z - player.pos.z) <= 40) candidateTargets.push({ kind: 'elder_clone', ref: cl });
+    });
     if (waterKingBoss && waterKingBoss.alive && Math.hypot(waterKingBoss.pos.x - player.pos.x, waterKingBoss.pos.z - player.pos.z) <= 42) {
       candidateTargets.push({ kind: 'water_king', ref: waterKingBoss });
     }
@@ -17180,6 +17404,21 @@
             bestTarget = { kind: 'nameless_soul', ref: namelessSoulBoss };
           }
         }
+        if (arrayElderBoss && arrayElderBoss.alive && arrayElderBoss.engaged) {
+          const d = Math.hypot(arrayElderBoss.pos.x - z.pos.x, arrayElderBoss.pos.z - z.pos.z);
+          if (d < bestDist + 8) {
+            bestDist = d;
+            bestTarget = { kind: 'array_elder', ref: arrayElderBoss };
+          }
+        }
+        elderClones.forEach((cl) => {
+          if (!cl.alive) return;
+          const d = Math.hypot(cl.pos.x - z.pos.x, cl.pos.z - z.pos.z);
+          if (d < bestDist) {
+            bestDist = d;
+            bestTarget = { kind: 'elder_clone', ref: cl };
+          }
+        });
         if (ironPalmBoss && ironPalmBoss.alive && !ironPalmBoss.inSky && (ironPalmBoss.engaged || Math.hypot(ironPalmBoss.pos.x - player.pos.x, ironPalmBoss.pos.z - player.pos.z) < 32)) {
           const d = Math.hypot(ironPalmBoss.pos.x - z.pos.x, ironPalmBoss.pos.z - z.pos.z);
           if (d < bestDist + 8) {
@@ -17225,6 +17464,8 @@
             else if (bestTarget.kind === 'water_king') damageWaterKingBoss(z.damage, false);
             else if (bestTarget.kind === 'zhao_wuji' && (zhaoWujiBoss.flyAlt || 0) <= 2.4) damageZhaoWujiBoss(z.damage, false);
             else if (bestTarget.kind === 'nameless_soul') damageNamelessSoulBoss(z.damage, false);
+            else if (bestTarget.kind === 'array_elder') damageArrayElderBoss(z.damage, false);
+            else if (bestTarget.kind === 'elder_clone') damageElderClone(bestTarget.ref, z.damage, false);
             else if (bestTarget.kind === 'ancient_soul') damageAncientWaterSoul(bestTarget.ref, z.damage, false);
           }
         } else {
@@ -18791,8 +19032,13 @@
       p.pos.addScaledVector(p.dir, p.speed * dt);
       p.pos.y = world.getHeightAt(p.pos.x, p.pos.z) + 1.25 + (p.altOffset || 0);
       p.mesh.position.copy(p.pos);
+      if (p.kind === 'pangu_swing_axe' && p.mesh.userData && p.mesh.userData.panguOuterMat) {
+        const hP = ((p.mesh.userData.panguHueBase || 0) + elapsed * 1.35) % 1;
+        p.mesh.userData.panguOuterMat.color.setHSL(hP, 1.0, 0.62);
+        if (p.mesh.userData.panguInnerMat) p.mesh.userData.panguInnerMat.color.setHSL((hP + 0.35) % 1, 1.0, 0.66);
+      }
 
-      const projR = p.hitRadius ? Math.min(3.4, p.hitRadius * 0.65) : 2.2;
+      const projR = p.kind === 'pangu_swing_axe' ? (p.hitRadius || 4.4) : (p.hitRadius ? Math.min(3.4, p.hitRadius * 0.65) : 2.2);
       mobs.forEach((m, idx) => {
         if (!m.alive || p.hitIds.has(`m_${idx}`)) return;
         if (Math.abs((m.pos.y + 1.2) - p.pos.y) <= 3.2 && Math.hypot(m.pos.x - p.pos.x, m.pos.z - p.pos.z) < projR) {
@@ -19010,6 +19256,16 @@
               damageSummonedCorpse(c, sp.damage, true);
               hit = true;
               break;
+            }
+          }
+          if (!hit) {
+            for (let eIdx = 0; eIdx < elderClones.length; eIdx++) {
+              const ec = elderClones[eIdx];
+              if (ec.alive && Math.hypot(ec.pos.x - sp.pos.x, ec.pos.z - sp.pos.z) < 1.8) {
+                damageElderClone(ec, sp.damage, true);
+                hit = true;
+                break;
+              }
             }
           }
         }
@@ -20313,6 +20569,12 @@
           const bt = DATA.getBloodQiSlashTier(state.bloodQiSlashUses || 0);
           const nextTxt = bt.nextUses ? `（已用 ${state.bloodQiSlashUses || 0} / ${bt.nextUses} 次達大成 10 秒）` : `（已用 ${state.bloodQiSlashUses} 次 · 已大成！）`;
           extraInfo = `<div class="ab-extra">熟練度：<strong>${bt.name}</strong>（目前持續 <strong>${bt.duration} 秒</strong> · 冷卻 <strong>${bt.cooldown} 秒</strong> · 大成持續 10 秒／冷卻 22 秒）${nextTxt}</div>`;
+        } else if (ab.id === 'vast_ocean' && unlocked) {
+          const bDmg = Math.round(getComputedStats().attack * 5);
+          extraInfo = `<div class="ab-extra">水系禁忌神通：整片大地化為深海 <strong>20 秒</strong>，大幅減速敵人並召深海巨獸突襲咬擊 <strong>3～5 次</strong> · 每次 <strong>${bDmg} 傷害（5 倍基傷）</strong>｜ 冷卻 40 秒</div>`;
+        } else if (ab.id === 'pangu_giant_axe' && unlocked) {
+          const aDmg = Math.round(getComputedStats().attack * 12);
+          extraInfo = `<div class="ab-extra">盤古開天斧神器絕學：九天劈落城牆級彩色巨斧 · 28m 超大爆炸範圍 · 造成 <strong>${aDmg} 傷害（12 倍基傷）</strong>｜ 冷卻 32 秒</div>`;
         }
 
         let actions = '';
@@ -20406,8 +20668,14 @@
         cycle_ready: '🌀 【取靈陣】重聚陣法靈力中…'
       };
       if (castWrap) castWrap.classList.remove('hidden');
-      castName.textContent = stMap[arrayElderBoss.state] || '🌀 陣法運轉中';
-      castFill.style.width = arrayElderBoss.state === 'exhausted' ? '100%' : `${Math.min(100, (arrayElderBoss.stateTimer / 3.0) * 100)}%`;
+      const remHits = Math.ceil(arrayElderBoss.hp / (arrayElderBoss.cfg.maxHitDamage || 20));
+      const durMap = { opening_buff: 3.55, fire_rain: 10.0, thunder_array: 10.0, clone_summon: 1.8, ground_spikes: 4.4, pangu_axe: 2.35, cycle_ready: 1.1 };
+      const curDur = durMap[arrayElderBoss.state] || 3.0;
+      castName.textContent = arrayElderBoss.state === 'exhausted'
+        ? `⚡ 【靈力枯竭】排斥陣失效！快衝上前打他一下！（還需破陣 ${remHits} 次）`
+        : (stMap[arrayElderBoss.state] || '🌀 陣法運轉中');
+      castFill.style.width = arrayElderBoss.state === 'exhausted' ? '100%' : `${Math.min(100, (arrayElderBoss.stateTimer / curDur) * 100)}%`;
+      return;
     } else if (showNameless) {
       if (tagEl) tagEl.textContent = '🗡️ 青雲宗秘境・萬古劍冢隱藏 Boss（非必打）';
       if (nameEl) nameEl.textContent = namelessSoulBoss.cfg.name;
@@ -21476,6 +21744,11 @@
     } else if (abId === 'giant_water_blade') {
       state.giantWaterBladeUnlocked = true;
       state.waterElementUnlocked = true;
+    } else if (abId === 'vast_ocean') {
+      state.vastOceanUnlocked = true;
+      state.waterElementUnlocked = true;
+    } else if (abId === 'pangu_giant_axe') {
+      state.panguGiantAxeUnlocked = true;
     } else if (abId === 'one_sword_opens_heaven') {
       state.oneSwordOpensHeavenUnlocked = true;
     } else if (abId === 'water_beam') {
@@ -22254,7 +22527,7 @@
         markUnsaved();
         updateHUD();
         renderAuthorModal();
-        showToast('🌟 已一鍵獲得全部 14 種能力與水行神通！（按 K 開啟能力背包自由裝備至 1~5 槽）', 'gold');
+        showToast(`🌟 已一鍵獲得全部 ${Object.keys(DATA.ABILITIES).length} 種能力與水行神通！（按 K 開啟能力背包自由裝備至 1~5 槽）`, 'gold');
       };
     }
     const masterAllAbBtn = document.getElementById('btn-auth-master-all-abilities');
@@ -22282,6 +22555,22 @@
     }
     const giveTridentBtn = document.getElementById('btn-auth-give-trident');
     if (giveTridentBtn) {
+      const givePanguAxeBtn = document.getElementById('btn-auth-give-pangu-axe');
+      if (givePanguAxeBtn) {
+        givePanguAxeBtn.onclick = () => {
+          state.hasPanguAxe = true;
+          const axe = DATA.createPanguHeavenAxe();
+          const exists = state.inventory.some((i) => i.id === axe.id) || (state.equipped.weapon && state.equipped.weapon.id === axe.id);
+          if (!exists) state.inventory.push(axe);
+          state.equipped.weapon = axe;
+          syncPlayerEquipmentVisuals();
+          AUDIO.loot(5);
+          markUnsaved();
+          updateHUD();
+          renderAuthorModal();
+          showToast('🪓 已賜予並裝備彩色神器【盤古・開天斧】（攻擊 +115% · 每揮砍帶雙人寬彩色斧氣）！', 'gold');
+        };
+      }
       giveTridentBtn.onclick = () => {
         state.hasLegendaryTrident = true;
         const tri = DATA.createLegendaryWaterTrident();
@@ -22402,7 +22691,7 @@
           state.zhaoWujiDefeated = Math.max(1, state.zhaoWujiDefeated || 0);
           if (world && world.setGreenGateAwakened) world.setGreenGateAwakened(true);
           resetArrayElderBoss();
-          tx = 72; tz = -1122; rotY = Math.PI / 2; yaw = -Math.PI / 2; msg = '🟢 已傳送至水鄉綠門【護宗陣道古師・陣法老者】八卦陣台入口！'; col = 0x3effcf;
+          tx = 84; tz = -1122; rotY = Math.PI / 2; yaw = -Math.PI / 2; msg = '🟢 已傳送至水鄉綠門【護宗陣道古師・陣法老者】八卦陣台入口！'; col = 0x3effcf;
         } else if (dest === 'inner_plaza') {
           unlockAllGates();
           state.waterElementUnlocked = true;

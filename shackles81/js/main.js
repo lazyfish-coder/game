@@ -8735,27 +8735,23 @@
   function spawnPanguSwingAxeWave(stats, isThirdHit, comboStep) {
     const dir = new THREE.Vector3(Math.sin(player.rotY), 0, Math.cos(player.rotY)).normalize();
     const scale = isThirdHit ? 1.28 : 1.05;
-    const hueBase = (performance.now() * 0.0005 + comboStep * 0.3) % 1;
-    const c1 = new THREE.Color().setHSL(hueBase, 1.0, 0.62);
-    const c2 = new THREE.Color().setHSL((hueBase + 0.33) % 1, 1.0, 0.65);
-
     const waveGroup = new THREE.Group();
     const rollGroup = new THREE.Group();
     const arcPlane = new THREE.Group();
     arcPlane.rotation.x = Math.PI / 2;
 
     const arc = Math.PI * 0.96;
-    const outerMat = new THREE.MeshBasicMaterial({ color: c1, transparent: true, opacity: 0.95 });
+    const outerMat = new THREE.MeshBasicMaterial({ color: isThirdHit ? 0xff4518 : 0xff7b1f, transparent: true, opacity: 0.95 });
     const waveOuter = new THREE.Mesh(new THREE.TorusGeometry(2.2 * scale, 0.24 * scale, 10, 26, arc), outerMat);
     waveOuter.rotation.z = Math.PI / 2 - arc / 2;
     arcPlane.add(waveOuter);
 
-    const innerMat = new THREE.MeshBasicMaterial({ color: c2, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+    const innerMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false });
     const waveInner = new THREE.Mesh(new THREE.TorusGeometry(2.05 * scale, 0.13 * scale, 8, 22, arc * 0.9), innerMat);
     waveInner.rotation.z = Math.PI / 2 - (arc * 0.9) / 2;
     arcPlane.add(waveInner);
 
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.48, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xff9b26, transparent: true, opacity: 0.46, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
     const waveGlow = new THREE.Mesh(new THREE.RingGeometry(1.05 * scale, 2.38 * scale, 24, 1, Math.PI / 2 - arc / 2, arc), glowMat);
     arcPlane.add(waveGlow);
 
@@ -8765,9 +8761,6 @@
 
     rollGroup.add(arcPlane);
     waveGroup.add(rollGroup);
-    waveGroup.userData.panguOuterMat = outerMat;
-    waveGroup.userData.panguInnerMat = innerMat;
-    waveGroup.userData.panguHueBase = hueBase;
     waveGroup.rotation.y = player.rotY;
 
     const startPos = player.pos.clone().add(new THREE.Vector3(0, 1.45, 0)).addScaledVector(dir, 1.8);
@@ -8804,8 +8797,89 @@
     monsters: []
   };
 
-  // ── 神器絕學：【超大斧氣】（玩家召喚城牆級盤古彩虹巨斧從天劈落 · 12倍基傷 · 冷卻32s）──
+  // ── 神器絕學：【超大斧氣】（玩家召喚城牆級太古玄金盤古巨斧從天劈落引爆天地大爆炸 · 12倍基傷 · 冷卻32s）──
   const playerPanguAxeAnims = [];
+  const panguExplosions = [];
+
+  function spawnPanguGiantExplosion(tx, gy, tz, radius = 28.0) {
+    const grp = new THREE.Group();
+    grp.position.set(tx, gy, tz);
+
+    // 1. 白金熾熱爆心火球
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff8cc, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
+    const coreSphere = new THREE.Mesh(new THREE.SphereGeometry(1.0, 18, 14), coreMat);
+    coreSphere.position.y = 2.0;
+    grp.add(coreSphere);
+
+    // 2. 翻湧赤金烈焰外層爆炸巨球
+    const domeMat = new THREE.MeshBasicMaterial({ color: 0xff4e14, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false });
+    const domeSphere = new THREE.Mesh(new THREE.SphereGeometry(1.0, 20, 14), domeMat);
+    domeSphere.position.y = 1.2;
+    grp.add(domeSphere);
+
+    // 3. 衝天烈焰蘑菇火柱＋頂部爆雲金環
+    const pillarMat = new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.24, radius * 0.52, 54, 16, 1, true), pillarMat);
+    pillar.position.y = 27;
+    grp.add(pillar);
+
+    const crownMat = new THREE.MeshBasicMaterial({ color: 0xff6218, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false });
+    const crown = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.42, 3.6, 10, 24), crownMat);
+    crown.rotation.x = Math.PI / 2;
+    crown.position.y = 12;
+    grp.add(crown);
+
+    // 4. 地面焦黑爆坑＋熾熱裂縫金環
+    const craterMat = new THREE.MeshBasicMaterial({ color: 0x160904, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false });
+    const crater = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.82, 32), craterMat);
+    crater.rotation.x = -Math.PI / 2;
+    crater.position.y = 0.14;
+    grp.add(crater);
+
+    const fissureMat = new THREE.MeshBasicMaterial({ color: 0xff9b26, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const fissure = new THREE.Mesh(new THREE.RingGeometry(radius * 0.35, radius * 0.88, 32), fissureMat);
+    fissure.rotation.x = -Math.PI / 2;
+    fissure.position.y = 0.18;
+    grp.add(fissure);
+
+    // 5. 26 塊熾熱熔岩碎石高空噴射四散飛濺！
+    const debris = [];
+    const rockGeo = new THREE.DodecahedronGeometry(1.15, 0);
+    const rockMatDark = new THREE.MeshStandardMaterial({ color: 0x2b1810, emissive: 0xff5a18, emissiveIntensity: 0.85, roughness: 0.75 });
+    const rockMatGlow = new THREE.MeshBasicMaterial({ color: 0xffc840 });
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const spd = 10 + Math.random() * 24;
+      const rk = new THREE.Mesh(rockGeo, i % 3 === 0 ? rockMatGlow : rockMatDark);
+      const sc = 0.55 + Math.random() * 1.45;
+      rk.scale.setScalar(sc);
+      rk.position.set(Math.cos(a) * 2.5, 1.5 + Math.random() * 2.0, Math.sin(a) * 2.5);
+      grp.add(rk);
+      debris.push({
+        mesh: rk,
+        vx: Math.cos(a) * spd,
+        vy: 16 + Math.random() * 26,
+        vz: Math.sin(a) * spd,
+        rx: (Math.random() - 0.5) * 8,
+        rz: (Math.random() - 0.5) * 8
+      });
+    }
+
+    scene.add(grp);
+    panguExplosions.push({
+      grp, coreSphere, coreMat, domeSphere, domeMat,
+      pillar, pillarMat, crown, crownMat,
+      crater, craterMat, fissure, fissureMat,
+      debris, radius, age: 0, dur: 2.2
+    });
+
+    // 疊加多層金紅地面衝擊波與高密火花爆發
+    spawnRingVfx(new THREE.Vector3(tx, gy, tz), 2.5, radius * 1.25, 0xff4514, 1.45, 0.5);
+    spawnRingVfx(new THREE.Vector3(tx, gy + 1.0, tz), 1.8, radius * 0.95, 0xffa629, 1.25, 0.42);
+    spawnRingVfx(new THREE.Vector3(tx, gy + 2.0, tz), 1.2, radius * 0.68, 0xfff0a0, 1.0, 0.34);
+    spawnSparkBurst(new THREE.Vector3(tx, gy + 3.5, tz), 0xffcf40, 56, 26);
+    spawnSparkBurst(new THREE.Vector3(tx, gy + 2.2, tz), 0xff4a18, 42, 22);
+  }
 
   function damageAllEnemiesInRadius(centerPos, radius, dmg, isCrit = true, applySlow = false) {
     mobs.forEach((m) => {
@@ -8961,7 +9035,7 @@
 
     const telRing = new THREE.Mesh(
       new THREE.RingGeometry(26.2, 28.0, 48),
-      new THREE.MeshBasicMaterial({ color: 0xff79e8, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0xff6218, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     telRing.rotation.x = -Math.PI / 2;
     telRing.position.set(tx, gy + 0.18, tz);
@@ -8969,7 +9043,7 @@
 
     const telFill = new THREE.Mesh(
       new THREE.CircleGeometry(28.0, 40),
-      new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     telFill.rotation.x = -Math.PI / 2;
     telFill.position.set(tx, gy + 0.15, tz);
@@ -8977,17 +9051,17 @@
     scene.add(telFill);
 
     const skyBeam = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.6, 4.8, 56, 12, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0x7ef7ff, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.CylinderGeometry(1.6, 5.2, 56, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.34, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     skyBeam.position.set(tx, gy + 28, tz);
     scene.add(skyBeam);
 
     heavenCamZoom.focusPos.set(tx, gy, tz);
-    heavenCamZoom.holdTimer = Math.max(heavenCamZoom.holdTimer, 1.55);
+    heavenCamZoom.holdTimer = Math.max(heavenCamZoom.holdTimer, 2.0);
 
     AUDIO.bossCharge(true);
-    showToast('🪓 神器絕學【超大斧氣】！召喚彩色盤古開天巨斧自九天劈落！', 'gold');
+    showToast('🪓 神器絕學【超大斧氣】！召喚太古盤古開天巨斧自九天劈落！', 'gold');
     playerPanguAxeAnims.push({
       mesh: axeMesh,
       telRing,
@@ -9075,29 +9149,19 @@
       }
     }
 
-    // 2. 更新玩家【超大斧氣】彩色盤古巨斧劈落與爆炸（12 倍基傷！）
+    // 2. 更新玩家【超大斧氣】太古盤古巨斧劈落與驚天大爆炸（12 倍基傷！）
     for (let i = playerPanguAxeAnims.length - 1; i >= 0; i--) {
       const a = playerPanguAxeAnims[i];
       a.age += dt;
-      const hue = (elapsed * 0.95) % 1;
-      if (a.mesh.userData && a.mesh.userData.bladeOuterMat) {
-        a.mesh.userData.bladeOuterMat.color.setHSL(hue, 1.0, 0.62);
-      }
-      if (a.mesh.userData && a.mesh.userData.haloMat) {
-        a.mesh.userData.haloMat.color.setHSL((hue + 0.5) % 1, 1.0, 0.68);
-      }
       if (a.telRing) {
-        a.telRing.material.color.setHSL((hue + 0.35) % 1, 1.0, 0.65);
         a.telRing.rotation.z += dt * 1.5;
       }
       if (a.telFill) {
         const fillP = Math.min(1, a.age / Math.max(0.05, a.windup));
         a.telFill.scale.set(0.05 + fillP * 0.95, 0.05 + fillP * 0.95, 1);
-        a.telFill.material.color.setHSL((hue + 0.15) % 1, 1.0, 0.62);
       }
       if (a.skyBeam) {
-        a.skyBeam.material.color.setHSL((hue + 0.62) % 1, 1.0, 0.72);
-        a.skyBeam.rotation.y += dt * 3.0;
+        a.skyBeam.rotation.y += dt * 2.6;
       }
       if (a.age < a.windup) {
         const p = a.age / a.windup;
@@ -9113,46 +9177,83 @@
           if (a.telRing) { scene.remove(a.telRing); a.telRing = null; }
           if (a.telFill) { scene.remove(a.telFill); a.telFill = null; }
           if (a.skyBeam) { scene.remove(a.skyBeam); a.skyBeam = null; }
-          const cPillar = new THREE.Mesh(
-            new THREE.CylinderGeometry(8.5, 16.5, 42, 16, 1, true),
-            new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.58, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-          );
-          cPillar.position.set(a.tx, a.gy + 21, a.tz);
-          scene.add(cPillar);
-          a.cleavePillar = cPillar;
           heavenCamZoom.focusPos.set(a.tx, a.gy, a.tz);
-          heavenCamZoom.holdTimer = Math.max(heavenCamZoom.holdTimer, 1.25);
+          heavenCamZoom.holdTimer = Math.max(heavenCamZoom.holdTimer, 1.75);
           AUDIO.heavenSplitExplosion(false);
-          camCtrl.shakeIntensity = 1.55;
-          spawnRingVfx(new THREE.Vector3(a.tx, a.gy, a.tz), 2.5, 32.0, 0xff79e8, 1.35, 0.46);
-          spawnRingVfx(new THREE.Vector3(a.tx, a.gy + 1.0, a.tz), 1.8, 25.0, 0x5ef7ff, 1.15, 0.38);
-          spawnRingVfx(new THREE.Vector3(a.tx, a.gy + 2.0, a.tz), 1.2, 19.0, 0xffe066, 0.95, 0.32);
-          spawnSparkBurst(new THREE.Vector3(a.tx, a.gy + 3.0, a.tz), 0xffe066, 52, 24);
-          spawnSparkBurst(new THREE.Vector3(a.tx, a.gy + 2.0, a.tz), 0xff79e8, 32, 19);
-          addFloatingText(new THREE.Vector3(a.tx, a.gy + 7.5, a.tz), '🪓 開天闢地・超大斧氣！(12倍毀滅傷)', '#ffe066', 25);
+          camCtrl.shakeIntensity = 1.65;
+          spawnPanguGiantExplosion(a.tx, a.gy, a.tz, 28.0);
+          addFloatingText(new THREE.Vector3(a.tx, a.gy + 8.5, a.tz), '💥 開天闢地・盤古巨爆！(12倍毀滅傷)', '#ffe066', 26);
           damageAllEnemiesInRadius(new THREE.Vector3(a.tx, a.gy, a.tz), 28.0, a.damage, true, false);
         }
       } else {
-        const fadeP = Math.min(1, (a.age - (a.impactTime || a.windup)) / 0.65);
-        if (a.cleavePillar) {
-          a.cleavePillar.material.opacity = Math.max(0, (1 - fadeP) * 0.58);
-          a.cleavePillar.material.color.setHSL((hue + 0.22) % 1, 1.0, 0.68);
-          a.cleavePillar.scale.set(1 + fadeP * 0.65, 1, 1 + fadeP * 0.65);
-        }
+        const fadeP = Math.min(1, (a.age - (a.impactTime || a.windup)) / 0.7);
         if (a.mesh.userData) {
-          if (a.mesh.userData.handleMat) a.mesh.userData.handleMat.opacity = (1 - fadeP) * 0.94;
-          if (a.mesh.userData.bladeOuterMat) a.mesh.userData.bladeOuterMat.opacity = (1 - fadeP) * 0.84;
+          if (a.mesh.userData.handleMat) a.mesh.userData.handleMat.opacity = (1 - fadeP) * 0.95;
+          if (a.mesh.userData.bladeOuterMat) a.mesh.userData.bladeOuterMat.opacity = (1 - fadeP) * 0.88;
           if (a.mesh.userData.bladeCoreMat) a.mesh.userData.bladeCoreMat.opacity = (1 - fadeP) * 0.98;
-          if (a.mesh.userData.haloMat) a.mesh.userData.haloMat.opacity = (1 - fadeP) * 0.52;
+          if (a.mesh.userData.haloMat) a.mesh.userData.haloMat.opacity = (1 - fadeP) * 0.68;
         }
         if (fadeP >= 1) {
           if (a.telRing) scene.remove(a.telRing);
           if (a.telFill) scene.remove(a.telFill);
           if (a.skyBeam) scene.remove(a.skyBeam);
-          if (a.cleavePillar) scene.remove(a.cleavePillar);
           scene.remove(a.mesh);
           playerPanguAxeAnims.splice(i, 1);
         }
+      }
+    }
+
+    // 3. 更新盤古開天巨斧落地大爆炸（火球膨脹＋衝天火柱＋蘑菇雲環＋26塊飛濺熔岩碎石＋焦黑裂坑）
+    for (let i = panguExplosions.length - 1; i >= 0; i--) {
+      const ex = panguExplosions[i];
+      ex.age += dt;
+      const p = Math.min(1, ex.age / ex.dur);
+      const blastP = Math.min(1, ex.age / 0.42);
+      const easeOut = 1 - Math.pow(1 - blastP, 3);
+
+      // 爆心白金火球快速膨脹並閃爍消散
+      const coreR = 2.0 + easeOut * ex.radius * 0.68;
+      ex.coreSphere.scale.set(coreR, coreR * 0.88, coreR);
+      ex.coreMat.opacity = Math.max(0, (1 - Math.min(1, ex.age / 0.65)) * 0.96);
+
+      // 外層赤紅翻湧爆炸巨球擴張至全爆區
+      const domeR = 3.0 + easeOut * ex.radius * 1.04;
+      ex.domeSphere.scale.set(domeR, domeR * 0.76, domeR);
+      ex.domeMat.opacity = Math.max(0, (1 - Math.min(1, ex.age / 1.15)) * 0.78);
+
+      // 衝天烈焰柱與上升爆雲金環
+      const pilFade = Math.max(0, 1 - Math.min(1, ex.age / 1.25));
+      ex.pillar.scale.set(0.55 + easeOut * 1.15, 0.3 + easeOut * 0.95, 0.55 + easeOut * 1.15);
+      ex.pillarMat.opacity = pilFade * 0.72;
+      ex.crown.position.y = 8 + easeOut * 30;
+      const crownScale = 0.6 + easeOut * 1.5;
+      ex.crown.scale.set(crownScale, crownScale, 1 + easeOut * 0.6);
+      ex.crownMat.opacity = Math.max(0, (1 - Math.min(1, ex.age / 1.35)) * 0.75);
+
+      // 地面焦黑爆坑與熾熱裂縫餘溫（後半段漸冷淡出）
+      const craterFade = p < 0.6 ? 1 : Math.max(0, 1 - (p - 0.6) / 0.4);
+      ex.craterMat.opacity = craterFade * 0.82;
+      ex.fissureMat.opacity = Math.max(0, (1 - p) * 0.9);
+      ex.fissure.rotation.z += dt * 0.45;
+
+      // 26 塊熔岩碎石拋物線四散飛濺
+      for (let k = 0; k < ex.debris.length; k++) {
+        const d = ex.debris[k];
+        d.vy -= 44 * dt;
+        d.mesh.position.x += d.vx * dt;
+        d.mesh.position.y = Math.max(0.25, d.mesh.position.y + d.vy * dt);
+        d.mesh.position.z += d.vz * dt;
+        if (d.mesh.position.y <= 0.3) {
+          d.vx *= 0.85; d.vz *= 0.85; d.vy = Math.abs(d.vy) * 0.25;
+        }
+        d.mesh.rotation.x += d.rx * dt;
+        d.mesh.rotation.z += d.rz * dt;
+        d.mesh.visible = p < 0.92;
+      }
+
+      if (ex.age >= ex.dur) {
+        scene.remove(ex.grp);
+        panguExplosions.splice(i, 1);
       }
     }
   }
@@ -11006,10 +11107,6 @@
           elderHazards.splice(i, 1);
         }
       } else if (h.kind === 'pangu_axe') {
-        const bHue = (elapsed * 0.65) % 1;
-        if (h.mesh && h.mesh.userData && h.mesh.userData.bladeOuterMat) {
-          h.mesh.userData.bladeOuterMat.color.setHSL(bHue, 1.0, 0.58);
-        }
         if (h.age < h.windup) {
           const p = h.age / h.windup;
           if (h.telFill) h.telFill.scale.set(0.05 + p * 0.95, 0.05 + p * 0.95, 1);
@@ -11029,11 +11126,8 @@
             if (h.telegraph) { scene.remove(h.telegraph); h.telegraph = null; }
             if (h.telFill) { scene.remove(h.telFill); h.telFill = null; }
             AUDIO.heavenSplitExplosion();
-            camCtrl.shakeIntensity = 1.5;
-            spawnRingVfx(new THREE.Vector3(h.tx, h.gy, h.tz), 2.5, h.explosionRadius, 0xff7b29, 1.4, 0.48);
-            spawnRingVfx(new THREE.Vector3(h.tx, h.gy + 1.2, h.tz), 1.8, h.explosionRadius * 0.72, 0xfef08a, 1.2, 0.4);
-            spawnRingVfx(new THREE.Vector3(h.tx, h.gy + 2.2, h.tz), 1.4, h.explosionRadius * 0.48, 0xff4df0, 1.0, 0.32);
-            spawnSparkBurst(new THREE.Vector3(h.tx, h.gy + 3.5, h.tz), 0xffb84d, 52, 24);
+            camCtrl.shakeIntensity = 1.65;
+            spawnPanguGiantExplosion(h.tx, h.gy, h.tz, h.explosionRadius);
             if (!player.dead && Math.hypot(player.pos.x - h.tx, player.pos.z - h.tz) <= h.explosionRadius && Math.abs(player.pos.y - h.gy) <= 18) {
               damagePlayer(h.damage, '陣法老者・召喚陣【盤古一斧】');
             }
@@ -19032,11 +19126,6 @@
       p.pos.addScaledVector(p.dir, p.speed * dt);
       p.pos.y = world.getHeightAt(p.pos.x, p.pos.z) + 1.25 + (p.altOffset || 0);
       p.mesh.position.copy(p.pos);
-      if (p.kind === 'pangu_swing_axe' && p.mesh.userData && p.mesh.userData.panguOuterMat) {
-        const hP = ((p.mesh.userData.panguHueBase || 0) + elapsed * 1.35) % 1;
-        p.mesh.userData.panguOuterMat.color.setHSL(hP, 1.0, 0.62);
-        if (p.mesh.userData.panguInnerMat) p.mesh.userData.panguInnerMat.color.setHSL((hP + 0.35) % 1, 1.0, 0.66);
-      }
 
       const projR = p.kind === 'pangu_swing_axe' ? (p.hitRadius || 4.4) : (p.hitRadius ? Math.min(3.4, p.hitRadius * 0.65) : 2.2);
       mobs.forEach((m, idx) => {
@@ -23553,8 +23642,7 @@
         updateNamelessSoulBoss(dt, simElapsed);
       updateArrayElderBoss(dt, simElapsed);
       if (player.meshData && player.meshData.pAxeBladeMat && isPlayerWieldingPanguAxe()) {
-        player.meshData.pAxeBladeMat.color.setHSL((simElapsed * 0.45) % 1, 1.0, 0.65);
-        player.meshData.pAxeBladeMat.emissive.setHSL(((simElapsed * 0.45) + 0.5) % 1, 1.0, 0.5);
+        player.meshData.pAxeBladeMat.emissiveIntensity = 0.72 + Math.sin(simElapsed * 3.8) * 0.22;
       }
         updatePlayerTridentBoomerang(dt);
         updatePlayerWaterBeam(dt);

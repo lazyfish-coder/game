@@ -490,30 +490,41 @@ window.Entities3D = (() => {
     });
     armR.elbow.add(playerTridentGroup);
 
-    // 彩色神器【盤古・開天斧】（擊敗陣法老者獲得，裝備後手持雙翼彩虹巨斧！）
+    // 太古神器【盤古・開天斧】（擊敗陣法老者獲得，立持玄金熾焰開天巨斧，氣勢威嚴！）
     const playerPanguAxeGroup = new THREE.Group();
-    playerPanguAxeGroup.position.set(0, -0.32, 0.06);
-    playerPanguAxeGroup.rotation.x = Math.PI * 0.48;
+    playerPanguAxeGroup.position.set(0.02, -0.34, 0.05);
+    playerPanguAxeGroup.rotation.set(0.16, Math.PI * 0.5, 0); // 斧柄自然豎立、雙刃朝前立持！
     playerPanguAxeGroup.visible = false;
-    const pAxeShaftMat = new THREE.MeshStandardMaterial({ color: 0xffd86b, emissive: 0x925408, emissiveIntensity: 0.65, metalness: 0.85, roughness: 0.22 });
-    const pAxeBladeMat = new THREE.MeshStandardMaterial({ color: 0xff8df2, emissive: 0x4ef5ff, emissiveIntensity: 0.95, metalness: 0.78, roughness: 0.18, side: THREE.DoubleSide });
-    const pAxeShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 2.35, 8), pAxeShaftMat);
-    pAxeShaft.position.y = 0.72;
+    const pAxeShaftMat = new THREE.MeshStandardMaterial({ color: 0x332418, emissive: 0x7a4208, emissiveIntensity: 0.45, metalness: 0.82, roughness: 0.28 });
+    const pAxeGoldMat = new THREE.MeshStandardMaterial({ color: 0xf5c851, emissive: 0xb8680a, emissiveIntensity: 0.62, metalness: 0.9, roughness: 0.2 });
+    const pAxeBladeMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, emissive: 0xe66212, emissiveIntensity: 0.78, metalness: 0.88, roughness: 0.2, side: THREE.DoubleSide });
+    const pAxeShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.064, 2.55, 8), pAxeShaftMat);
+    pAxeShaft.position.y = 0.76;
     playerPanguAxeGroup.add(pAxeShaft);
+    // 斧柄尾端金箍與戰飾
+    const pAxePommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), pAxeGoldMat);
+    pAxePommel.position.y = -0.54;
+    const pAxeCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.14, 8), pAxeGoldMat);
+    pAxeCollar.position.y = 1.18;
+    const pAxeTip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.34, 6), pAxeGoldMat);
+    pAxeTip.position.y = 2.18;
+    playerPanguAxeGroup.add(pAxePommel, pAxeCollar, pAxeTip);
     const pAxeShape = new THREE.Shape();
     pAxeShape.moveTo(0, -0.45);
-    pAxeShape.quadraticCurveTo(0.68, -0.78, 0.92, -0.18);
-    pAxeShape.quadraticCurveTo(0.96, 0.34, 0.65, 0.68);
+    pAxeShape.quadraticCurveTo(0.68, -0.78, 0.94, -0.18);
+    pAxeShape.quadraticCurveTo(0.98, 0.34, 0.66, 0.7);
     pAxeShape.quadraticCurveTo(0.28, 0.42, 0, 0.32);
-    pAxeShape.quadraticCurveTo(-0.28, 0.42, -0.65, 0.68);
-    pAxeShape.quadraticCurveTo(-0.96, 0.34, -0.92, -0.18);
+    pAxeShape.quadraticCurveTo(-0.28, 0.42, -0.66, 0.7);
+    pAxeShape.quadraticCurveTo(-0.98, 0.34, -0.94, -0.18);
     pAxeShape.quadraticCurveTo(-0.68, -0.78, 0, -0.45);
-    const pAxeBlade = new THREE.Mesh(new THREE.ExtrudeGeometry(pAxeShape, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 }), pAxeBladeMat);
-    pAxeBlade.position.set(0, 1.55, -0.03);
+    const pAxeBlade = new THREE.Mesh(new THREE.ExtrudeGeometry(pAxeShape, { depth: 0.065, bevelEnabled: true, bevelThickness: 0.022, bevelSize: 0.022, bevelSegments: 1 }), pAxeBladeMat);
+    pAxeBlade.position.set(0, 1.56, -0.032);
     playerPanguAxeGroup.add(pAxeBlade);
-    const pAxeCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    pAxeCore.position.set(0, 1.55, 0);
-    playerPanguAxeGroup.add(pAxeCore);
+    const pAxeCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), new THREE.MeshBasicMaterial({ color: 0xffe48a }));
+    pAxeCore.position.set(0, 1.56, 0);
+    const pAxeHalo = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.024, 6, 16), new THREE.MeshBasicMaterial({ color: 0xff8c2b, transparent: true, opacity: 0.85 }));
+    pAxeHalo.position.set(0, 1.56, 0);
+    playerPanguAxeGroup.add(pAxeCore, pAxeHalo);
     armR.elbow.add(playerPanguAxeGroup);
 
     // ========================================================================
@@ -8574,10 +8585,10 @@ window.Entities3D = (() => {
   // 盤古開天巨斧模型（寬度近 56m，媲美青雲宗城牆的霸氣巨型開天斧氣！原點位於斧刃底緣方便精準斬地！）
   function createPanguAxeMesh() {
     const grp = new THREE.Group();
-    const handleMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false });
-    const bladeOuterMat = new THREE.MeshBasicMaterial({ color: 0xff7b29, transparent: true, opacity: 0.84, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const bladeCoreMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.98, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const haloMat = new THREE.MeshBasicMaterial({ color: 0x70f8ff, transparent: true, opacity: 0.52, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const handleMat = new THREE.MeshBasicMaterial({ color: 0xd99b26, transparent: true, opacity: 0.95 });
+    const bladeOuterMat = new THREE.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const bladeCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff4c2, transparent: true, opacity: 0.98, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const haloMat = new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.68, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
 
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.4, 42, 10), handleMat);
     handle.position.y = 26;

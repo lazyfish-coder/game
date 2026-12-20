@@ -3708,7 +3708,12 @@ window.Entities3D = (() => {
       if (built) {
         const root = new THREE.Group();
         built.charGroup.scale.setScalar(1.34);
+        built.civilianBody.visible = false;
         root.add(built.charGroup);
+        // 偽裝成與市集逃跑民眾一模一樣的原版路人模型，混入人群更難分辨！
+        const disguiseCitizen = createCitizenMesh(2);
+        disguiseCitizen.root.visible = false;
+        root.add(disguiseCitizen.root);
         const splitGlowMat = new THREE.MeshBasicMaterial({ color: 0xff2244, transparent: true, opacity: 0, side: THREE.DoubleSide });
         const splitGlowBot = new THREE.Mesh(new THREE.CircleGeometry(0.36, 16), splitGlowMat);
         splitGlowBot.rotation.x = -Math.PI / 2;
@@ -3722,7 +3727,7 @@ window.Entities3D = (() => {
           root,
           customModel: built,
           trueForm: built.ghostBody,
-          disguiseCitizen: { root: built.civilianBody },
+          disguiseCitizen,
           bladeMat: built.hitMats[2],
           splitGlowMat,
           walkPhase: 0,
@@ -4270,12 +4275,12 @@ window.Entities3D = (() => {
     if (md.customModel) {
       const m = md.customModel;
       m.ghostBody.visible = !disguised;
-      m.civilianBody.visible = !!disguised;
+      m.civilianBody.visible = false;
+      md.disguiseCitizen.root.visible = !!disguised;
       if (moving) md.walkPhase += dt * 10.5;
       const s = Math.sin(md.walkPhase);
       if (disguised) {
-        m.civilianBody.position.y = moving ? Math.abs(s) * 0.12 : 0;
-        if (m.cUpper) m.cUpper.rotation.z = moving ? s * 0.14 : 0;
+        animateCitizen(md.disguiseCitizen, { moving: true, panicking: true }, dt, elapsed);
         return;
       }
       _waveCloth(m.capeMesh, m.capeBase, elapsed, moving ? 0.15 : 0.08, 4.6);

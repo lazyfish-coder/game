@@ -1858,6 +1858,17 @@ window.Entities3D = (() => {
         spinVortex.position.y = 1.65;
         root.add(spinVortex);
 
+        // 處決攔腰斬成兩截時的猩紅切面光環（平時隱藏）
+        const splitGlowMat = new THREE.MeshBasicMaterial({ color: 0xff2222, transparent: true, opacity: 0, side: THREE.DoubleSide });
+        const splitGlowBot = new THREE.Mesh(new THREE.CircleGeometry(0.38, 16), splitGlowMat);
+        splitGlowBot.rotation.x = -Math.PI / 2;
+        splitGlowBot.position.y = 0.92;
+        built.charGroup.add(splitGlowBot);
+        const splitGlowTop = new THREE.Mesh(new THREE.CircleGeometry(0.38, 16), splitGlowMat);
+        splitGlowTop.rotation.x = Math.PI / 2;
+        splitGlowTop.position.y = 0.02;
+        built.upperBody.add(splitGlowTop);
+
         const bladeMat = built.hitMats[3] || new THREE.MeshStandardMaterial({ color: 0xdbe4ef });
         if (!bladeMat.emissive) bladeMat.emissive = new THREE.Color(0x000000);
         return {
@@ -1868,7 +1879,7 @@ window.Entities3D = (() => {
           outerRing,
           fillDisc,
           spinVortex,
-          splitGlowMat: { opacity: 0 },
+          splitGlowMat,
           walkPhase: 0,
           flashMaterials: built.hitMats
         };
@@ -2122,8 +2133,20 @@ window.Entities3D = (() => {
       if (m.jadeGroup) m.jadeGroup.rotation.z = Math.sin(elapsed * 3.1) * 0.12;
       if (m.bladeRings) m.bladeRings.forEach((rp, idx) => { rp.rotation.z = Math.sin(elapsed * 5 + idx) * 0.25; });
 
-      let bodyY = 0, upperX = 0.06, upperY = 0, rArmX = -0.2, rArmZ = 0, lArmX = 0, spinOp = 0;
-      if (state === 'kneel') {
+      let bodyY = 0, upperX = 0.06, upperY = 0, upperZ = 0, upperPosX = 0, upperPosY = 0.92, upperPosZ = 0;
+      let rArmX = -0.2, rArmZ = 0, lArmX = 0, spinOp = 0;
+      if (md.splitGlowMat) md.splitGlowMat.opacity = 0;
+      if (state === 'split') {
+        const sp = Math.min(1, execPct || 0);
+        bodyY = -0.45 * sp;
+        upperPosX = sp * 1.18;
+        upperPosY = 0.92 - sp * 0.62;
+        upperPosZ = sp * 0.24;
+        upperX = 0.25 * sp;
+        upperZ = -sp * 1.48;
+        rArmX = 0.55; lArmX = 0.45;
+        if (md.splitGlowMat) md.splitGlowMat.opacity = Math.max(0, 1 - sp * 0.42);
+      } else if (state === 'kneel') {
         bodyY = -0.58; upperX = 0.42; rArmX = 0.5; lArmX = 0.4;
       } else if (state === 'charge_slam') {
         const p = chargePct || 0;
@@ -2151,8 +2174,10 @@ window.Entities3D = (() => {
       }
       if (state !== 'exec_spin') m.charGroup.rotation.y *= Math.exp(-dt * 12);
       m.charGroup.position.y = bodyY;
+      m.upperBody.position.set(upperPosX, upperPosY, upperPosZ);
       m.upperBody.rotation.x = upperX;
       m.upperBody.rotation.y = upperY;
+      m.upperBody.rotation.z = upperZ;
       m.rightArm.rotation.x = rArmX;
       m.rightArm.rotation.z = rArmZ;
       m.leftArm.rotation.x = lArmX;
@@ -3684,13 +3709,22 @@ window.Entities3D = (() => {
         const root = new THREE.Group();
         built.charGroup.scale.setScalar(1.34);
         root.add(built.charGroup);
+        const splitGlowMat = new THREE.MeshBasicMaterial({ color: 0xff2244, transparent: true, opacity: 0, side: THREE.DoubleSide });
+        const splitGlowBot = new THREE.Mesh(new THREE.CircleGeometry(0.36, 16), splitGlowMat);
+        splitGlowBot.rotation.x = -Math.PI / 2;
+        splitGlowBot.position.y = 0.90;
+        built.ghostBody.add(splitGlowBot);
+        const splitGlowTop = new THREE.Mesh(new THREE.CircleGeometry(0.36, 16), splitGlowMat);
+        splitGlowTop.rotation.x = Math.PI / 2;
+        splitGlowTop.position.y = 0.02;
+        built.upperBody.add(splitGlowTop);
         return {
           root,
           customModel: built,
           trueForm: built.ghostBody,
           disguiseCitizen: { root: built.civilianBody },
           bladeMat: built.hitMats[2],
-          splitGlowMat: { opacity: 0 },
+          splitGlowMat,
           walkPhase: 0,
           flashMaterials: built.hitMats
         };
@@ -4250,8 +4284,19 @@ window.Entities3D = (() => {
         fm.group.position.set(Math.cos(a) * fm.rad, fm.baseY + Math.sin(elapsed * 3.2 + idx) * 0.12, Math.sin(a) * fm.rad);
         fm.group.rotation.y = -a + Math.PI / 2;
       });
-      let upperX = 0.06, upperY = 0, lArmX = 0, rArmX = 0;
-      if (state === 'triple_slash') {
+      let bodyY = moving ? Math.abs(s) * 0.1 : Math.sin(elapsed * 2.6) * 0.04;
+      let upperX = 0.06, upperY = 0, upperZ = 0, upperPosX = 0, upperPosY = 0.90, lArmX = 0, rArmX = 0;
+      if (md.splitGlowMat) md.splitGlowMat.opacity = 0;
+      if (state === 'split') {
+        const sp = Math.min(1, execPct || 0);
+        bodyY = -0.42 * sp;
+        upperPosX = sp * 1.12;
+        upperPosY = 0.90 - sp * 0.58;
+        upperZ = -sp * 1.42;
+        if (md.splitGlowMat) md.splitGlowMat.opacity = Math.max(0, 1 - sp * 0.45);
+      } else if (state === 'kneel') {
+        bodyY = -0.52; upperX = 0.42; lArmX = 0.35; rArmX = 0.35;
+      } else if (state === 'triple_slash') {
         const p = Math.sin((phasePct || 0) * Math.PI);
         const dir = slashStage % 2 === 1 ? 1 : -1;
         upperY = 0.72 * p * dir;
@@ -4266,9 +4311,11 @@ window.Entities3D = (() => {
         lArmX = moving ? s * 0.6 : Math.sin(elapsed * 2.8) * 0.1;
         rArmX = moving ? -s * 0.6 : -Math.sin(elapsed * 2.8) * 0.1;
       }
-      m.charGroup.position.y = moving ? Math.abs(s) * 0.1 : Math.sin(elapsed * 2.6) * 0.04;
+      m.charGroup.position.y = bodyY;
+      m.upperBody.position.set(upperPosX, upperPosY, 0);
       m.upperBody.rotation.x = upperX;
       m.upperBody.rotation.y = upperY;
+      m.upperBody.rotation.z = upperZ;
       m.leftArm.rotation.x = lArmX;
       m.rightArm.rotation.x = rArmX;
       return;
@@ -4947,8 +4994,11 @@ window.Entities3D = (() => {
         leg.pivot.rotation.x = Math.cos(elapsed * 3.0 + idx) * 0.14;
       });
 
+      let bodyY = moving ? Math.abs(s) * 0.08 : Math.sin(elapsed * 2.5) * 0.04;
       let upperX = 0.05, upperY = 0, lArmX = 0, rArmX = 0;
-      if (state === 'combo') {
+      if (state === 'kneel') {
+        bodyY = -0.52; upperX = 0.42; lArmX = -0.3; rArmX = -0.3;
+      } else if (state === 'combo') {
         const p = Math.sin((phasePct || 0) * Math.PI);
         if (punchStage === 1) { upperY = -0.5 * p; rArmX = -1.6 * p; }
         else if (punchStage === 2) { upperY = 0.5 * p; lArmX = -1.6 * p; }
@@ -4960,7 +5010,7 @@ window.Entities3D = (() => {
         lArmX = moving ? s * 0.5 : Math.sin(elapsed * 2.4) * 0.1;
         rArmX = moving ? -s * 0.5 : -Math.sin(elapsed * 2.4) * 0.1;
       }
-      m.charGroup.position.y = moving ? Math.abs(s) * 0.08 : Math.sin(elapsed * 2.5) * 0.04;
+      m.charGroup.position.y = bodyY;
       m.upperBody.rotation.x = upperX;
       m.upperBody.rotation.y = upperY;
       m.leftArm.rotation.x = lArmX;

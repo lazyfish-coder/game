@@ -424,6 +424,10 @@
     if (world && world.setInnerGateOpened) {
       world.setInnerGateOpened((state.arrayElderDefeated || 0) > 0);
     }
+    if (world && world.setGreenGateAwakened) {
+      const greenReady = (state.zhaoWujiDefeated || 0) > 0 || Boolean(state.zhaoShacklesBroken) || (state.arrayElderDefeated || 0) > 0;
+      world.setGreenGateAwakened(greenReady);
+    }
     syncPlayerEquipmentVisuals();
     resetCorpseDaoist();
     resetBloodWolfKing();
@@ -8109,8 +8113,9 @@
   function handleZhaoWujiDefeated() {
     const firstShackleClear = !state.zhaoShacklesBroken;
     state.zhaoWujiDefeated = (state.zhaoWujiDefeated || 0) + 1;
+    if (world && world.setGreenGateAwakened) world.setGreenGateAwakened(true);
     if ((state.arrayElderDefeated || 0) <= 0) {
-      showToast('🔒 內門護宗大陣依然封鎖！須前往【青雲水鄉・水鬼旁綠門】擊敗創造此陣法之【陣法老者】方可進入青雲宗內門！（地圖已標示綠門）', 'gold');
+      showToast('🔒 內門護宗大陣依然封鎖！水鄉東側【翡翠綠門】已亮起光幕，須前往擊敗創造此陣法之【陣法老者】方可進入青雲宗內門！（地圖已標示綠門）', 'gold');
     }
     AUDIO.bossVictory();
     camCtrl.shakeIntensity = 0.72;
@@ -10707,6 +10712,14 @@
 
   function updateArrayElderBoss(dt, elapsed) {
     if (!arrayElderBoss) return;
+    const greenReady = (state.zhaoWujiDefeated || 0) > 0 || Boolean(state.zhaoShacklesBroken) || (state.arrayElderDefeated || 0) > 0;
+    if (!greenReady) {
+      if (arrayElderBoss.meshData && arrayElderBoss.meshData.root.visible) arrayElderBoss.meshData.root.visible = false;
+      return;
+    }
+    if (arrayElderBoss.alive && arrayElderBoss.meshData && !arrayElderBoss.meshData.root.visible) {
+      arrayElderBoss.meshData.root.visible = true;
+    }
     if (!arrayElderBoss.alive) {
       arrayElderBoss.respawnTimer -= dt;
       if (arrayElderBoss.respawnTimer <= 0) resetArrayElderBoss();
@@ -19360,7 +19373,7 @@
       }
     }
     // 水鬼旁綠門 & 陣法老者 2D 標牌
-    if (world && world.GREEN_GATE_POS && Math.hypot(world.GREEN_GATE_POS.x - player.pos.x, world.GREEN_GATE_POS.z - player.pos.z) < 55) {
+    if (((state.zhaoWujiDefeated || 0) > 0 || Boolean(state.zhaoShacklesBroken) || (state.arrayElderDefeated || 0) > 0) && world && world.GREEN_GATE_POS && Math.hypot(world.GREEN_GATE_POS.x - player.pos.x, world.GREEN_GATE_POS.z - player.pos.z) < 55) {
       const gp = projectToScreen(new THREE.Vector3(world.GREEN_GATE_POS.x, 14.5, world.GREEN_GATE_POS.z));
       if (gp) {
         overlayCtx.font = '700 14px "Noto Serif TC", serif';
@@ -19374,7 +19387,7 @@
         overlayCtx.fillText(gTxt, gp.x, gp.y - 10);
       }
     }
-    if (arrayElderBoss && arrayElderBoss.alive && Math.hypot(arrayElderBoss.pos.x - player.pos.x, arrayElderBoss.pos.z - player.pos.z) < 65) {
+    if (((state.zhaoWujiDefeated || 0) > 0 || Boolean(state.zhaoShacklesBroken) || (state.arrayElderDefeated || 0) > 0) && arrayElderBoss && arrayElderBoss.alive && Math.hypot(arrayElderBoss.pos.x - player.pos.x, arrayElderBoss.pos.z - player.pos.z) < 65) {
       const ep = projectToScreen(new THREE.Vector3(arrayElderBoss.pos.x, arrayElderBoss.pos.y + 4.4, arrayElderBoss.pos.z));
       if (ep) {
         overlayCtx.font = '700 15px "Noto Serif TC", serif';
@@ -21293,7 +21306,9 @@
       drawScrollPin(0.50, 0.935, 'rgba(82, 247, 184, 1)', 5, '↓ 來自第一域：百毒地宮破頂', '', 'top');
       drawScrollPin(0.50, 0.695, 'rgba(255, 224, 110, 1)', 6.5, '🔔 青雲古鐘山頂', state.bellStrikeCount > 0 ? `已敲響 ${state.bellStrikeCount} 次` : '揮劍或點鈕敲鐘', 'right');
       drawScrollPin(0.46, 0.565, 'rgba(107, 255, 219, 1)', 5.5, '青雲水鄉古城', '水鬼盤踞', 'left');
-      drawScrollPin(0.84, 0.565, (state.arrayElderDefeated || 0) > 0 ? 'rgba(92, 224, 148, 1)' : ((state.zhaoWujiDefeated || 0) > 0 ? 'rgba(255, 224, 72, 1)' : 'rgba(62, 255, 207, 1)'), 7, '🟢 水鄉綠門・陣法老者', (state.arrayElderDefeated || 0) > 0 ? '✅ 護宗大陣已破' : ((state.zhaoWujiDefeated || 0) > 0 ? '⭐ 目標！打敗後開青雲內門' : '護宗大陣創造者'), 'bottom');
+      if ((state.zhaoWujiDefeated || 0) > 0 || Boolean(state.zhaoShacklesBroken) || (state.arrayElderDefeated || 0) > 0) {
+        drawScrollPin(0.84, 0.565, (state.arrayElderDefeated || 0) > 0 ? 'rgba(92, 224, 148, 1)' : 'rgba(255, 224, 72, 1)', 7, '🟢 水鄉綠門・陣法老者', (state.arrayElderDefeated || 0) > 0 ? '✅ 護宗大陣已破' : '⭐ 目標！打敗後開青雲內門', 'bottom');
+      }
       drawScrollPin(0.56, 0.455, ironPalmBoss && ironPalmBoss.alive ? 'rgba(255, 196, 56, 1)' : 'rgba(92, 224, 148, 1)', 6.5, '漕幫總舵大碼頭', 'Boss·鐵掌翻江', 'right');
       drawScrollPin(0.535, 0.365, 'rgba(128, 242, 180, 1)', 5.5, '大河河岸・古渡口', '按 H 輕功水上飄', 'left');
       drawScrollPin(0.50, 0.255, giantTurtleBoss && giantTurtleBoss.alive ? 'rgba(56, 232, 255, 1)' : 'rgba(92, 224, 148, 1)', 7, '浩瀚大河・河底巨鼋', '野外 Boss (HP 30000)', 'right');
@@ -22380,6 +22395,8 @@
           tx = -176; tz = -2035; rotY = -Math.PI / 2; yaw = Math.PI / 2; msg = '🗡️ 已傳送至【青雲宗秘境・萬古劍冢】入口！前方為 60000 血隱藏 Boss【劍冢守墓靈・無名殘魂】！'; col = 0x58ffd2;
         } else if (dest === 'array_elder') {
           unlockAllGates();
+          state.zhaoWujiDefeated = Math.max(1, state.zhaoWujiDefeated || 0);
+          if (world && world.setGreenGateAwakened) world.setGreenGateAwakened(true);
           resetArrayElderBoss();
           tx = 72; tz = -1122; rotY = Math.PI / 2; yaw = -Math.PI / 2; msg = '🟢 已傳送至水鄉綠門【護宗陣道古師・陣法老者】八卦陣台入口！'; col = 0x3effcf;
         } else if (dest === 'inner_plaza') {
@@ -23110,6 +23127,10 @@
     }
     if (world && world.setInnerGateOpened) {
       world.setInnerGateOpened((state.arrayElderDefeated || 0) > 0);
+    }
+    if (world && world.setGreenGateAwakened) {
+      const greenReady = (state.zhaoWujiDefeated || 0) > 0 || Boolean(state.zhaoShacklesBroken) || (state.arrayElderDefeated || 0) > 0;
+      world.setGreenGateAwakened(greenReady);
     }
   }
 

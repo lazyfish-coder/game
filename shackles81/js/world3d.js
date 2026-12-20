@@ -2518,17 +2518,20 @@ window.World3D = (() => {
         new THREE.MeshBasicMaterial({ color: 0x3effcf, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
       );
       gatePortalVeil.position.set(0, 5.4, 0);
+      gatePortalVeil.visible = false;
       dragonG.add(gatePortalVeil);
       animatedProps.push({ mesh: gatePortalVeil, type: 'pulse', baseOpacity: 0.22 });
       waterTownG.add(dragonG);
 
-      // 連接青雲水鄉與陣道戰場的【碧玉石橋】與【八卦陣道台】(center: 118, -1122, r = 44m, y = 2.0m)
+      // 打敗趙無極前：保持原本翡翠龍宮牌坊模樣（隱匿石橋與八卦陣台，並以水界阻擋）
+      const arrayArenaGroup = new THREE.Group();
+      arrayArenaGroup.visible = false;
       const arrayBridge = new THREE.Mesh(
         new THREE.BoxGeometry(44, 0.8, 16),
         new THREE.MeshStandardMaterial({ color: 0x264d4b, roughness: 0.8, metalness: 0.14 })
       );
       arrayBridge.position.set(60, wtY - 0.35, -1122);
-      waterTownG.add(arrayBridge);
+      arrayArenaGroup.add(arrayBridge);
 
       const arrayPlatform = new THREE.Mesh(
         new THREE.CylinderGeometry(45, 47, 0.9, 24),
@@ -2536,7 +2539,7 @@ window.World3D = (() => {
       );
       arrayPlatform.position.set(ARRAY_ELDER_CENTER.x, wtY - 0.4, ARRAY_ELDER_CENTER.z);
       arrayPlatform.receiveShadow = true;
-      waterTownG.add(arrayPlatform);
+      arrayArenaGroup.add(arrayPlatform);
 
       const arrayOuterRing = new THREE.Mesh(
         new THREE.RingGeometry(41.2, 43.2, 48),
@@ -2544,7 +2547,7 @@ window.World3D = (() => {
       );
       arrayOuterRing.rotation.x = -Math.PI / 2;
       arrayOuterRing.position.set(ARRAY_ELDER_CENTER.x, wtY + 0.08, ARRAY_ELDER_CENTER.z);
-      waterTownG.add(arrayOuterRing);
+      arrayArenaGroup.add(arrayOuterRing);
       animatedProps.push({ mesh: arrayOuterRing, type: 'spinZ' });
 
       const arrayInnerRing = new THREE.Mesh(
@@ -2553,7 +2556,7 @@ window.World3D = (() => {
       );
       arrayInnerRing.rotation.x = -Math.PI / 2;
       arrayInnerRing.position.set(ARRAY_ELDER_CENTER.x, wtY + 0.09, ARRAY_ELDER_CENTER.z);
-      waterTownG.add(arrayInnerRing);
+      arrayArenaGroup.add(arrayInnerRing);
 
       // 八卦陣台外圍 8 根陣道石柱（西側留入口不擋路）
       for (let i = 0; i < 8; i++) {
@@ -2563,12 +2566,16 @@ window.World3D = (() => {
         const pz = ARRAY_ELDER_CENTER.z + Math.sin(a) * 42.5;
         const col = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.15, 11.5, 8), jadePalaceMat);
         col.position.set(px, wtY + 5.75, pz);
-        waterTownG.add(col);
+        arrayArenaGroup.add(col);
         const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), tealLanternMat);
         orb.position.set(px, wtY + 12.2, pz);
-        waterTownG.add(orb);
+        arrayArenaGroup.add(orb);
         obstacles.push({ x: px, z: pz, r: 1.4, camH: 12.5 });
       }
+      waterTownG.add(arrayArenaGroup);
+      scene.userData.greenGatePortalVeil = gatePortalVeil;
+      scene.userData.arrayArenaGroup = arrayArenaGroup;
+      boxWalls.push({ tag: 'green_gate_seal', active: true, minX: 54, maxX: 66, minZ: -1140, maxZ: -1104, minY: wtY - 2.0, maxY: wtY + 24.0 });
 
       const townLight1 = new THREE.PointLight(0x6bffdb, 2.2, 58);
       townLight1.position.set(0, wtY + 9, -1118);
@@ -4108,6 +4115,20 @@ window.World3D = (() => {
       }
     }
 
+    function setGreenGateAwakened(awakened) {
+      if (scene.userData.greenGatePortalVeil) {
+        scene.userData.greenGatePortalVeil.visible = !!awakened;
+      }
+      if (scene.userData.arrayArenaGroup) {
+        scene.userData.arrayArenaGroup.visible = !!awakened;
+      }
+      for (let i = 0; i < boxWalls.length; i++) {
+        if (boxWalls[i].tag === 'green_gate_seal') {
+          boxWalls[i].active = !awakened;
+        }
+      }
+    }
+
     // ------------------------------------------------------------------------
     // 碰撞解析（圓柱障礙 + 牆壁盒形碰撞，後牆被打穿後即可直通新地圖！）
     // ------------------------------------------------------------------------
@@ -4600,6 +4621,7 @@ window.World3D = (() => {
       setMarketFloorBroken,
       setUgCeilingBroken,
       setInnerGateOpened,
+      setGreenGateAwakened,
       triggerBellStrike,
       resolveCollision,
       resolveCameraPosition,

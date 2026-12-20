@@ -20388,6 +20388,7 @@
     const castFill = document.getElementById('boss-cast-fill');
 
     if (showArrayElder) {
+      if (tagEl) tagEl.textContent = '🟢 水鄉綠門・護宗陣道古師（破陣開青雲內門）';
       if (nameEl) nameEl.textContent = arrayElderBoss.cfg.name;
       document.getElementById('boss-hp-text').textContent = `${Math.ceil(arrayElderBoss.hp)} / ${arrayElderBoss.maxHp}（限縮陣：單次上限 20 傷）`;
       document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (arrayElderBoss.hp / arrayElderBoss.maxHp) * 100)}%`;
@@ -20401,7 +20402,7 @@
         exhausted: '⚡ 【靈力枯竭】排斥陣失效！快上前攻擊他一下！',
         cycle_ready: '🌀 【取靈陣】重聚陣法靈力中…'
       };
-      castBar.classList.remove('hidden');
+      if (castWrap) castWrap.classList.remove('hidden');
       castName.textContent = stMap[arrayElderBoss.state] || '🌀 陣法運轉中';
       castFill.style.width = arrayElderBoss.state === 'exhausted' ? '100%' : `${Math.min(100, (arrayElderBoss.stateTimer / 3.0) * 100)}%`;
     } else if (showNameless) {

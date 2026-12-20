@@ -58,6 +58,11 @@
       zhaoWujiDefeated: 0,          // 擊敗青雲宗外門長老「趙無極」次數
     innerPlazaCleared: false,     // 是否已全殲青雲內門演武廣場 20 弟子 + 小隊長
     arrayElderDefeated: 0,        // 擊敗水鄉綠門【陣法老者】次數（解鎖青雲內門）
+    gateGolemDefeated: 0,         // 擊敗青雲核心廣場第一隻 Boss【守門傀儡】次數
+    bodyPills: 0,                 // 持有【體修丹】數量（可賣千面鬼 10 萬靈石或服用全屬性 +10%）
+    bodyPillsEaten: 0,            // 累計已服用【體修丹】數量（每顆全數據永久 +10%）
+    hpPills: 0,                   // 持有【氣血丹】數量（按 7 或行囊服用：回滿血量）
+    energyPills: 0,               // 持有【回仙丹】數量（按 8 或行囊服用：回滿能量）
     arrayElderShacklesBroken: false, // 擊敗陣法老者連破兩鎖（第 14、15 道）
     vastOceanUnlocked: false,     // 水系禁忌之術【汪洋大海】
     panguGiantAxeUnlocked: false, // 神器絕學【超大斧氣】
@@ -857,18 +862,22 @@
     // 每打破一道枷鎖：全屬性永久 +20%（1道 +20% / 3道 +60%！）
     const brokenShackles = Math.max(state.shacklesBrokenCount || 0, state.corpseShacklesBroken ? 3 : state.firstShackleBroken ? 1 : 0);
     const shackleMult = 1 + brokenShackles * 0.2;
+    // 每服下一顆【體修丹】：全數據永久 +10%（複利疊加）
+    const bodyPillCount = Math.max(0, state.bodyPillsEaten || 0);
+    const bodyPillMult = Math.pow(1.1, bodyPillCount);
+    const totalMult = shackleMult * bodyPillMult;
     const maxMoveSpeed = +(base.moveSpeed * (base.maxMoveSpeedMult || 7.5)).toFixed(2);
-    const uncappedMoveSpeed = rawSpeed * (1 + bootsPct / 100) * shackleMult;
+    const uncappedMoveSpeed = rawSpeed * (1 + bootsPct / 100) * totalMult;
     const cappedMoveSpeed = +Math.min(maxMoveSpeed, uncappedMoveSpeed).toFixed(2);
 
-    const maxHp = Math.round(rawHp * (1 + armorPct / 100) * shackleMult);
-    const maxEnergy = Math.round(rawEnergy * (1 + accPct / 100) * shackleMult);
+    const maxHp = Math.round(rawHp * (1 + armorPct / 100) * totalMult);
+    const maxEnergy = Math.round(rawEnergy * (1 + accPct / 100) * totalMult);
     // 回血與回能速度上限：最高不超過各自上限的 1/50（每秒 2%）
     const regenRatio = base.maxRegenRatio || 0.02;
     const maxHpRegen = +(maxHp * regenRatio).toFixed(1);
     const maxEnergyRegen = +(maxEnergy * regenRatio).toFixed(1);
-    const uncappedHpRegen = rawHpRegen * (1 + armorPct / 100) * shackleMult;
-    const uncappedEnergyRegen = energyRegen * shackleMult;
+    const uncappedHpRegen = rawHpRegen * (1 + armorPct / 100) * totalMult;
+    const uncappedEnergyRegen = energyRegen * totalMult;
     const cappedHpRegen = +Math.min(maxHpRegen, uncappedHpRegen).toFixed(1);
     const cappedEnergyRegen = +Math.min(maxEnergyRegen, uncappedEnergyRegen).toFixed(1);
 
@@ -882,7 +891,9 @@
       bootsPct,
       brokenShackles,
       shackleBonusPct: brokenShackles * 20,
-      attack: Math.round(rawAttack * (1 + weaponPct / 100) * shackleMult),
+      bodyPillCount,
+      bodyPillMult,
+      attack: Math.round(rawAttack * (1 + weaponPct / 100) * totalMult),
       maxHp,
       maxEnergy,
       energyRegen: cappedEnergyRegen,
@@ -894,7 +905,7 @@
       hpRegen: cappedHpRegen,
       maxHpRegen,
       hpRegenCapped: uncappedHpRegen > maxHpRegen,
-      healSkillValue: Math.round(base.healSkillAmount * (1 + armorPct / 100) * shackleMult)
+      healSkillValue: Math.round(base.healSkillAmount * (1 + armorPct / 100) * totalMult)
     };
   }
 
@@ -1778,6 +1789,145 @@
     showToast('🍵 服下回春補氣丹，氣血與能量已完全恢復！', 'gold');
   }
 
+  let shopSelectedEquipSlot = 'weapon';
+
+  function useBodyCultivationPill() {
+    if ((state.bodyPills || 0) <= 0) {
+      showToast('身上沒有【體修丹】！（擊敗青雲宗守門傀儡或於千面鬼市集以 150,000 靈石購得）', 'warn');
+      return;
+    }
+    const oldStats = getComputedStats();
+    state.bodyPills -= 1;
+    state.bodyPillsEaten = (state.bodyPillsEaten || 0) + 1;
+    const newStats = getComputedStats();
+    player.hp = Math.min(newStats.maxHp, Math.round(player.hp * (newStats.maxHp / Math.max(1, oldStats.maxHp))));
+    player.energy = Math.min(newStats.maxEnergy, Math.round(player.energy * (newStats.maxEnergy / Math.max(1, oldStats.maxEnergy))));
+    AUDIO.levelUp();
+    spawnRingVfx(player.pos, 0.8, 11.0, 0xffcf4d, 0.72, 0.25);
+    spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.5, player.pos.z), 0xffe066, 26, 12);
+    markUnsaved();
+    updateHUD();
+    if (activeModal === 'bag') renderBagModal();
+    if (activeModal === 'market-shop') renderMarketShopModal();
+    const totalPct = Math.round((newStats.bodyPillMult - 1) * 100);
+    showToast(`💊 服下【體修丹】！脫胎換骨，全數據永久 +10%（累計已服 ${state.bodyPillsEaten} 顆 · 總加成 +${totalPct}%）！`, 'gold');
+  }
+
+  function useHpPill() {
+    if (tribulationAnim.active) { showToast('🚫 渡劫過程中不可回血！', 'warn'); return; }
+    if ((state.hpPills || 0) <= 0) {
+      showToast('身上沒有【氣血丹】！（可在千面鬼市集以 3,500 靈石購買）', 'warn');
+      return;
+    }
+    state.hpPills -= 1;
+    const stats = getComputedStats();
+    player.hp = stats.maxHp;
+    AUDIO.heal();
+    spawnRingVfx(player.pos, 0.6, 6.5, 0xff5e7e, 0.48, 0.2);
+    addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 2.6, player.pos.z), '❤️ 氣血丹・血量全滿！', '#ff7b98', 20);
+    markUnsaved();
+    updateHUD();
+    if (activeModal === 'bag') renderBagModal();
+    if (activeModal === 'market-shop') renderMarketShopModal();
+  }
+
+  function useEnergyPill() {
+    if ((state.energyPills || 0) <= 0) {
+      showToast('身上沒有【回仙丹】！（可在千面鬼市集以 2,000 靈石購買）', 'warn');
+      return;
+    }
+    state.energyPills -= 1;
+    const stats = getComputedStats();
+    player.energy = stats.maxEnergy;
+    AUDIO.heal();
+    spawnRingVfx(player.pos, 0.6, 6.5, 0x4ee8ff, 0.48, 0.2);
+    addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 2.6, player.pos.z), '💙 回仙丹・能量全滿！', '#6ef5ff', 20);
+    markUnsaved();
+    updateHUD();
+    if (activeModal === 'bag') renderBagModal();
+    if (activeModal === 'market-shop') renderMarketShopModal();
+  }
+
+  function buyBodyPill() {
+    const cost = DATA.MARKET_SHOP_PRICES.bodyPillBuy;
+    if ((state.spiritStones || 0) < cost) {
+      showToast(`靈石不足！購買【體修丹】需 ${cost.toLocaleString()} 靈石。`, 'warn');
+      return;
+    }
+    state.spiritStones -= cost;
+    state.bodyPills = (state.bodyPills || 0) + 1;
+    AUDIO.uiClick();
+    markUnsaved();
+    updateHUD();
+    renderMarketShopModal();
+    showToast(`💊 已花費 ${cost.toLocaleString()} 靈石購入 1 顆【體修丹】（目前持有 ${state.bodyPills} 顆）！`, 'gold');
+  }
+
+  function sellBodyPill() {
+    if ((state.bodyPills || 0) <= 0) {
+      showToast('目前身上沒有可賣出的【體修丹】！', 'warn');
+      return;
+    }
+    const earn = DATA.MARKET_SHOP_PRICES.bodyPillSell;
+    state.bodyPills -= 1;
+    state.spiritStones = (state.spiritStones || 0) + earn;
+    AUDIO.levelUp();
+    markUnsaved();
+    updateHUD();
+    renderMarketShopModal();
+    showToast(`💰 已將 1 顆【體修丹】賣給千面鬼，獲得 +${earn.toLocaleString()} 靈石！`, 'gold');
+  }
+
+  function buyHpPill() {
+    const cost = DATA.MARKET_SHOP_PRICES.hpPillBuy;
+    if ((state.spiritStones || 0) < cost) {
+      showToast(`靈石不足！購買【氣血丹】需 ${cost.toLocaleString()} 靈石。`, 'warn');
+      return;
+    }
+    state.spiritStones -= cost;
+    state.hpPills = (state.hpPills || 0) + 1;
+    AUDIO.uiClick();
+    markUnsaved();
+    updateHUD();
+    renderMarketShopModal();
+    showToast(`❤️ 已購入 1 顆【氣血丹】（目前 ${state.hpPills} 顆 · 按 [7] 隨時補滿血量）！`, 'gold');
+  }
+
+  function buyEnergyPill() {
+    const cost = DATA.MARKET_SHOP_PRICES.energyPillBuy;
+    if ((state.spiritStones || 0) < cost) {
+      showToast(`靈石不足！購買【回仙丹】需 ${cost.toLocaleString()} 靈石。`, 'warn');
+      return;
+    }
+    state.spiritStones -= cost;
+    state.energyPills = (state.energyPills || 0) + 1;
+    AUDIO.uiClick();
+    markUnsaved();
+    updateHUD();
+    renderMarketShopModal();
+    showToast(`💙 已購入 1 顆【回仙丹】（目前 ${state.energyPills} 顆 · 按 [8] 隨時補滿能量）！`, 'gold');
+  }
+
+  function buyShopEquipment(rarityKey) {
+    const prices = DATA.MARKET_SHOP_PRICES.equip;
+    const cost = prices[rarityKey];
+    if (!cost) return;
+    if ((state.spiritStones || 0) < cost) {
+      showToast(`靈石不足！購買此品階裝備需 ${cost.toLocaleString()} 靈石。`, 'warn');
+      return;
+    }
+    state.spiritStones -= cost;
+    const item = DATA.rollEquipment(rarityKey, shopSelectedEquipSlot);
+    state.inventory.push(item);
+    AUDIO.levelUp();
+    markUnsaved();
+    updateHUD();
+    renderMarketShopModal();
+    const r = DATA.RARITIES[rarityKey];
+    const sl = DATA.EQUIP_SLOTS[shopSelectedEquipSlot];
+    showToast(`⚔️ 成功購入【${r.name}】${sl.name}「${item.name}」（${sl.statLabel} +${item.bonus}%），已放入行囊！`, 'gold');
+  }
+
   function renderMarketShopModal() {
     const cfg = DATA.TRIBULATION_CONFIG;
     const stats = getComputedStats();
@@ -1851,6 +2001,47 @@
     const tribBtn = document.getElementById('btn-shop-start-trib');
     if (tribBtn) {
       tribBtn.classList.toggle('hidden', !state.tribulationPending);
+    }
+
+    const mp = DATA.MARKET_SHOP_PRICES;
+    const bpDetail = document.getElementById('shop-body-pill-detail');
+    if (bpDetail) {
+      const totalPct = Math.round((Math.pow(1.1, state.bodyPillsEaten || 0) - 1) * 100);
+      bpDetail.textContent = `目前持有：${state.bodyPills || 0} 顆 ｜ 已服用：${state.bodyPillsEaten || 0} 顆（全數據 +${totalPct}%）｜ 買入 150,000 / 賣出 100,000 靈石`;
+    }
+    const hpDetail = document.getElementById('shop-hp-pill-detail');
+    if (hpDetail) hpDetail.textContent = `目前持有：${state.hpPills || 0} 顆 ｜ 戰鬥中按 [7] 或於行囊服用立即回滿全部血量！`;
+    const enDetail = document.getElementById('shop-energy-pill-detail');
+    if (enDetail) enDetail.textContent = `目前持有：${state.energyPills || 0} 顆 ｜ 戰鬥中按 [8] 或於行囊服用立即回滿全部能量！`;
+
+    const buyBpBtn = document.getElementById('btn-shop-buy-body-pill');
+    if (buyBpBtn) buyBpBtn.disabled = stones < mp.bodyPillBuy;
+    const sellBpBtn = document.getElementById('btn-shop-sell-body-pill');
+    if (sellBpBtn) sellBpBtn.disabled = (state.bodyPills || 0) <= 0;
+    const eatBpBtn = document.getElementById('btn-shop-eat-body-pill');
+    if (eatBpBtn) eatBpBtn.disabled = (state.bodyPills || 0) <= 0;
+    const buyHpBtn = document.getElementById('btn-shop-buy-hp-pill');
+    if (buyHpBtn) buyHpBtn.disabled = stones < mp.hpPillBuy;
+    const buyEnBtn = document.getElementById('btn-shop-buy-energy-pill');
+    if (buyEnBtn) buyEnBtn.disabled = stones < mp.energyPillBuy;
+
+    const slotTabs = document.getElementById('shop-equip-slot-tabs');
+    if (slotTabs) {
+      slotTabs.querySelectorAll('[data-shop-slot]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.shopSlot === shopSelectedEquipSlot);
+      });
+    }
+    const eqGrid = document.getElementById('shop-equip-grid');
+    if (eqGrid) {
+      const slotName = (DATA.EQUIP_SLOTS[shopSelectedEquipSlot] && DATA.EQUIP_SLOTS[shopSelectedEquipSlot].name) || '裝備';
+      eqGrid.querySelectorAll('[data-shop-rarity]').forEach((btn) => {
+        const rk = btn.dataset.shopRarity;
+        const cost = mp.equip[rk] || 0;
+        const rName = (DATA.RARITIES[rk] && DATA.RARITIES[rk].name) || rk;
+        btn.disabled = stones < cost;
+        const stEl = btn.querySelector('strong');
+        if (stEl) stEl.textContent = `${rName}${slotName}`;
+      });
     }
   }
 
@@ -5619,6 +5810,7 @@
       if (zhaoWujiBoss && zhaoWujiBoss.alive && inR(zhaoWujiBoss.pos, 2.4)) damageZhaoWujiBoss(d, true);
       if (namelessSoulBoss && namelessSoulBoss.alive && inR(namelessSoulBoss.pos, 2.6)) damageNamelessSoulBoss(d, true);
       if (arrayElderBoss && arrayElderBoss.alive && inR(arrayElderBoss.pos, 2.6)) damageArrayElderBoss(d, true);
+      if (gateGolemBoss && gateGolemBoss.alive && inR(gateGolemBoss.pos, 2.6)) damageGateGolemBoss(d, true);
       elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 1.8)) damageElderClone(cl, d, true); });
       ancientWaterSouls.forEach((as) => { if (as.alive && inR(as.pos, 1.2)) damageAncientWaterSoul(as, d, true); });
     }
@@ -8137,7 +8329,7 @@
       // 連破兩道枷鎖（第 12、13 道）＋ 獲得水系能力【水線大成】！
       startShackleBreakCutscene('zhao_double', () => {
         showToast('⛓️ 連破兩道枷鎖！水系能力【水線・大成】已覺醒（水柱變粗 · 傷害 3 倍 · 擊退強化）！', 'gold');
-        showBossVictoryRewardsModal({
+        showBossRewardsModal({
           bossName: '青雲宗外門長老・趙無極',
           subtitle: '趙無極墜劍伏誅！連破第 12、13 道枷鎖，水行神通進階大成！',
           items: [
@@ -8910,6 +9102,7 @@
     hitSingleBoss(zhaoWujiBoss, damageZhaoWujiBoss, 2.8);
     hitSingleBoss(namelessSoulBoss, damageNamelessSoulBoss, 2.8);
     hitSingleBoss(arrayElderBoss, damageArrayElderBoss, 2.8);
+    hitSingleBoss(gateGolemBoss, damageGateGolemBoss, 2.8);
     elderClones.forEach((cl) => {
       if (cl.alive && Math.hypot(cl.pos.x - centerPos.x, cl.pos.z - centerPos.z) <= radius + 1.4) {
         if (dmg > 0) damageElderClone(cl, dmg, isCrit);
@@ -9101,7 +9294,7 @@
         const candidates = [];
         mobs.forEach((m) => { if (m.alive && Math.hypot(m.pos.x - vastOceanState.center.x, m.pos.z - vastOceanState.center.z) <= vastOceanState.radius) candidates.push(m.pos); });
         elderClones.forEach((cl) => { if (cl.alive && Math.hypot(cl.pos.x - vastOceanState.center.x, cl.pos.z - vastOceanState.center.z) <= vastOceanState.radius) candidates.push(cl.pos); });
-        [boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces, poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss, zhaoWujiBoss, namelessSoulBoss, arrayElderBoss].forEach((b) => {
+        [boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces, poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss, zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss].forEach((b) => {
           if (b && b.alive && Math.hypot(b.pos.x - vastOceanState.center.x, b.pos.z - vastOceanState.center.z) <= vastOceanState.radius + 4) candidates.push(b.pos);
         });
         let bitePos;
@@ -9443,6 +9636,7 @@
     if (zhaoWujiBoss && zhaoWujiBoss.alive) hitTarget('zhaowuji', zhaoWujiBoss.pos, 2.6, () => damageZhaoWujiBoss(dmg, true));
     if (namelessSoulBoss && namelessSoulBoss.alive) hitTarget('nameless', namelessSoulBoss.pos, 2.6, () => damageNamelessSoulBoss(dmg, true));
     if (arrayElderBoss && arrayElderBoss.alive) hitTarget('array_elder', arrayElderBoss.pos, 2.6, () => damageArrayElderBoss(dmg, true));
+    if (gateGolemBoss && gateGolemBoss.alive) hitTarget('gate_golem', gateGolemBoss.pos, 2.8, () => damageGateGolemBoss(dmg, true));
     elderClones.forEach((cl, ci) => { if (cl.alive) hitTarget('elder_clone_' + ci, cl.pos, 2.2, () => damageElderClone(cl, dmg, true)); });
   }
 
@@ -10896,7 +11090,7 @@
       if (firstElderClear) {
         startShackleBreakCutscene('array_elder_double', () => {
           showToast('⛓️ 連破兩道枷鎖！解鎖水系禁忌【汪洋大海】、彩色神器【開天斧】＆【超大斧氣】，青雲宗內門大門已洞開！', 'gold');
-          showBossVictoryRewardsModal({
+          showBossRewardsModal({
             bossName: '護宗陣道古師・陣法老者',
             subtitle: '護宗大陣崩解，青雲宗內門大門現已洞開！連破第 14、15 道枷鎖！',
             items: [
@@ -11380,6 +11574,230 @@
       buffsCount: arrayElderBoss.buffsCount,
       exhausted: arrayElderBoss.state === 'exhausted'
     }, dt, elapsed);
+    updateBossHUD();
+  }
+
+  // --------------------------------------------------------------------------
+  // 6g. 【青雲宗・守門傀儡】（核心四象廣場第一隻 Boss · 血量 10 萬 · 跑速 50 · 700 傷 · 0.2s舉劍/0.2s砍 · 掉體修丹！）
+  // --------------------------------------------------------------------------
+  let gateGolemBoss = null;
+  let sealedHallToastCd = 0;
+
+  function initGateGolemBoss() {
+    const cfg = DATA.ENEMIES.boss_gate_golem;
+    const c = (world && world.QINGYUN_GOLEM_CENTER) || { x: 0, z: -2455 };
+    const gy = world.getHeightAt(c.x, c.z);
+    const meshData = window.Entities3D.createGateGolemMesh();
+    meshData.root.position.set(c.x, gy, c.z);
+    scene.add(meshData.root);
+
+    gateGolemBoss = {
+      cfg,
+      meshData,
+      home: new THREE.Vector3(c.x, gy, c.z),
+      pos: new THREE.Vector3(c.x, gy, c.z),
+      rotY: 0,
+      hp: cfg.maxHp,
+      maxHp: cfg.maxHp,
+      alive: true,
+      engaged: false,
+      state: 'idle', // idle | chase | raise | slash | recover
+      stateTimer: 0,
+      slashHitDealt: false,
+      speedTrailCd: 0,
+      slowTimer: 0,
+      hitFlash: 0,
+      respawnTimer: 0
+    };
+  }
+
+  function resetGateGolemBoss() {
+    if (!gateGolemBoss) return;
+    gateGolemBoss.hp = gateGolemBoss.maxHp;
+    gateGolemBoss.alive = true;
+    gateGolemBoss.engaged = false;
+    gateGolemBoss.state = 'idle';
+    gateGolemBoss.stateTimer = 0;
+    gateGolemBoss.slashHitDealt = false;
+    gateGolemBoss.slowTimer = 0;
+    gateGolemBoss.pos.copy(gateGolemBoss.home);
+    gateGolemBoss.meshData.root.position.copy(gateGolemBoss.pos);
+    gateGolemBoss.meshData.root.visible = true;
+    updateBossHUD();
+  }
+
+  function damageGateGolemBoss(dmg, isCrit = false) {
+    if (!gateGolemBoss || !gateGolemBoss.alive) return;
+    if (!gateGolemBoss.engaged) {
+      gateGolemBoss.engaged = true;
+      gateGolemBoss.state = 'chase';
+      gateGolemBoss.stateTimer = 0;
+      showToast('🤖 【青雲宗・守門傀儡】甦醒！50 跑速極速超人戰傀疾衝而來！', 'warn');
+    }
+    const finalDmg = Math.max(1, Math.round(dmg));
+    gateGolemBoss.hp = Math.max(0, gateGolemBoss.hp - finalDmg);
+    gateGolemBoss.hitFlash = 0.14;
+    AUDIO.hit(isCrit);
+    spawnSparkBurst(new THREE.Vector3(gateGolemBoss.pos.x, gateGolemBoss.pos.y + 2.2, gateGolemBoss.pos.z), isCrit ? 0xffdf66 : 0x58ffd2, isCrit ? 12 : 7, 9);
+    addFloatingText(new THREE.Vector3(gateGolemBoss.pos.x, gateGolemBoss.pos.y + 4.4, gateGolemBoss.pos.z), `${finalDmg}`, isCrit ? '#ffe066' : '#8efcff', isCrit ? 24 : 18);
+
+    if (gateGolemBoss.hp <= 0) {
+      gateGolemBoss.alive = false;
+      gateGolemBoss.engaged = false;
+      gateGolemBoss.respawnTimer = gateGolemBoss.cfg.respawnTime || 60;
+      gateGolemBoss.meshData.root.visible = false;
+      state.gateGolemDefeated = (state.gateGolemDefeated || 0) + 1;
+      state.bodyPills = (state.bodyPills || 0) + 1;
+      AUDIO.bossVictory();
+      camCtrl.shakeIntensity = 0.95;
+      spawnRingVfx(gateGolemBoss.pos, 1.5, 24.0, 0xffcf4d, 0.95, 0.32);
+      spawnSparkBurst(new THREE.Vector3(gateGolemBoss.pos.x, gateGolemBoss.pos.y + 2.5, gateGolemBoss.pos.z), 0xffe066, 40, 16);
+      gainExp(gateGolemBoss.cfg.exp, gateGolemBoss.cfg.name);
+      gainSpiritStones(gateGolemBoss.cfg.spiritStones || 5000, gateGolemBoss.pos);
+      spawnLootOrb(gateGolemBoss.pos, DATA.rollBossDrop());
+      markUnsaved();
+      updateBossHUD();
+      updateHUD();
+      showToast(`🏆 擊敗【青雲宗・守門傀儡】！獲得 1 顆【體修丹】（可吃掉全屬性 +10% 或賣千面鬼 100,000 靈石）！`, 'gold');
+      showBossRewardsModal({
+        bossName: '青雲宗・守門傀儡',
+        subtitle: '青雲核心四象廣場第一隻極速戰傀已被擊破！（左右長老大殿與正北宗主大殿目前暫不開放）',
+        items: [
+          {
+            icon: '💊',
+            title: `獲得【體修丹】× 1（目前持有 ${state.bodyPills} 顆）`,
+            tag: '全數據 +10% 或賣 10 萬靈石',
+            desc: '打開行囊 (B) 直接服用可讓全數據永久 +10%（可疊加）；亦可前往千面鬼市集 (O) 賣出換取 100,000 靈石！'
+          },
+          {
+            icon: '🏮',
+            title: '千面鬼黑市市集同步升級',
+            tag: '自選裝備坊＋靈丹交易',
+            desc: '千面鬼處現已開放購買體修丹 (15萬)、氣血丹 (3500)、回仙丹 (2000)，以及任選部位的普通～神話裝備！'
+          }
+        ]
+      });
+    } else {
+      updateBossHUD();
+    }
+  }
+
+  function updateGateGolemBoss(dt, elapsed) {
+    if (!gateGolemBoss) return;
+    if (sealedHallToastCd > 0) sealedHallToastCd -= dt;
+    if (player.pos.z <= -2380 && sealedHallToastCd <= 0) {
+      if (player.pos.x <= -71 && Math.abs(player.pos.z - (-2455)) <= 24) {
+        sealedHallToastCd = 3.2;
+        showToast('🔒 【青雲宗・左長老大殿】大陣封閉中，暫不開放！', 'info');
+      } else if (player.pos.x >= 71 && Math.abs(player.pos.z - (-2455)) <= 24) {
+        sealedHallToastCd = 3.2;
+        showToast('🔒 【青雲宗・右長老大殿】大陣封閉中，暫不開放！', 'info');
+      } else if (player.pos.z <= -2544 && Math.abs(player.pos.x) <= 38) {
+        sealedHallToastCd = 3.2;
+        showToast('🔒 【青雲宗・宗主大殿】至高封印籠罩中，暫不開放！', 'info');
+      }
+    }
+
+    if (!gateGolemBoss.alive) {
+      gateGolemBoss.respawnTimer -= dt;
+      if (gateGolemBoss.respawnTimer <= 0) resetGateGolemBoss();
+      return;
+    }
+
+    if (gateGolemBoss.slowTimer > 0) gateGolemBoss.slowTimer = Math.max(0, gateGolemBoss.slowTimer - dt);
+    if (gateGolemBoss.speedTrailCd > 0) gateGolemBoss.speedTrailCd -= dt;
+    if (gateGolemBoss.hitFlash > 0) {
+      gateGolemBoss.hitFlash -= dt;
+      gateGolemBoss.meshData.flashMaterials.forEach((m) => m.emissive && m.emissive.setHex(gateGolemBoss.hitFlash > 0 ? 0xffffff : 0x0b2230));
+    }
+
+    const dxP = player.pos.x - gateGolemBoss.pos.x;
+    const dzP = player.pos.z - gateGolemBoss.pos.z;
+    const distP = Math.hypot(dxP, dzP);
+    const distHome = Math.hypot(gateGolemBoss.pos.x - gateGolemBoss.home.x, gateGolemBoss.pos.z - gateGolemBoss.home.z);
+
+    if (!gateGolemBoss.engaged) {
+      if (!player.dead && distP <= gateGolemBoss.cfg.aggroRange && player.pos.z <= -2374) {
+        gateGolemBoss.engaged = true;
+        gateGolemBoss.state = 'chase';
+        gateGolemBoss.stateTimer = 0;
+        showToast('🤖 【青雲宗・守門傀儡】甦醒！「闖入核心廣場者——斬！」（跑速 50 極速超人！）', 'warn');
+        updateBossHUD();
+      }
+      window.Entities3D.animateGateGolem(gateGolemBoss.meshData, { state: 'idle', moving: false, phasePct: 0 }, dt, elapsed);
+      return;
+    }
+
+    if (player.dead || distHome > gateGolemBoss.cfg.leashRange + 16 || player.pos.z > -2340) {
+      resetGateGolemBoss();
+      return;
+    }
+
+    const cfg = gateGolemBoss.cfg;
+    let moving = false;
+    let phasePct = 0;
+
+    if (gateGolemBoss.state === 'chase') {
+      gateGolemBoss.rotY = Math.atan2(dxP, dzP);
+      if (distP > cfg.attackRange) {
+        const spd = cfg.moveSpeed * (gateGolemBoss.slowTimer > 0 ? 0.45 : 1.0);
+        const step = Math.min(distP - cfg.attackRange * 0.65, spd * dt);
+        gateGolemBoss.pos.x += (dxP / distP) * step;
+        gateGolemBoss.pos.z += (dzP / distP) * step;
+        gateGolemBoss.pos.x = Math.max(-104, Math.min(104, gateGolemBoss.pos.x));
+        gateGolemBoss.pos.z = Math.max(-2546, Math.min(-2372, gateGolemBoss.pos.z));
+        moving = true;
+        if (gateGolemBoss.speedTrailCd <= 0) {
+          gateGolemBoss.speedTrailCd = 0.08;
+          spawnRingVfx(new THREE.Vector3(gateGolemBoss.pos.x, gateGolemBoss.pos.y + 1.4, gateGolemBoss.pos.z), 0.5, 3.0, 0x58ffd2, 0.22, 0.12);
+        }
+      } else {
+        gateGolemBoss.state = 'raise';
+        gateGolemBoss.stateTimer = 0;
+        gateGolemBoss.slashHitDealt = false;
+        AUDIO.dash();
+      }
+    } else if (gateGolemBoss.state === 'raise') {
+      gateGolemBoss.rotY = Math.atan2(dxP, dzP);
+      gateGolemBoss.stateTimer += dt;
+      phasePct = Math.min(1, gateGolemBoss.stateTimer / cfg.raiseTime);
+      if (gateGolemBoss.stateTimer >= cfg.raiseTime) {
+        gateGolemBoss.state = 'slash';
+        gateGolemBoss.stateTimer = 0;
+        gateGolemBoss.slashHitDealt = false;
+        AUDIO.swordWave();
+      }
+    } else if (gateGolemBoss.state === 'slash') {
+      gateGolemBoss.stateTimer += dt;
+      phasePct = Math.min(1, gateGolemBoss.stateTimer / cfg.slashTime);
+      if (!gateGolemBoss.slashHitDealt && phasePct >= 0.45) {
+        gateGolemBoss.slashHitDealt = true;
+        const strikeX = gateGolemBoss.pos.x + Math.sin(gateGolemBoss.rotY) * 2.2;
+        const strikeZ = gateGolemBoss.pos.z + Math.cos(gateGolemBoss.rotY) * 2.2;
+        spawnRingVfx(new THREE.Vector3(strikeX, gateGolemBoss.pos.y + 1.1, strikeZ), 0.5, cfg.hitRadius * 0.92, 0xffcf4d, 0.25, 0.14);
+        spawnSparkBurst(new THREE.Vector3(strikeX, gateGolemBoss.pos.y + 1.4, strikeZ), 0xffe066, 10, 8);
+        const hitD = Math.hypot(player.pos.x - strikeX, player.pos.z - strikeZ);
+        if (!player.dead && hitD <= cfg.hitRadius && Math.abs(player.pos.y - gateGolemBoss.pos.y) <= 4.2) {
+          damagePlayer(cfg.damage, '青雲宗・守門傀儡重劍快斬');
+        }
+      }
+      if (gateGolemBoss.stateTimer >= cfg.slashTime) {
+        gateGolemBoss.state = 'recover';
+        gateGolemBoss.stateTimer = 0;
+      }
+    } else if (gateGolemBoss.state === 'recover') {
+      gateGolemBoss.stateTimer += dt;
+      if (gateGolemBoss.stateTimer >= cfg.recoverTime) {
+        gateGolemBoss.state = 'chase';
+        gateGolemBoss.stateTimer = 0;
+      }
+    }
+
+    world.resolveCollision(gateGolemBoss.pos, 1.2);
+    gateGolemBoss.pos.y = world.getHeightAt(gateGolemBoss.pos.x, gateGolemBoss.pos.z);
+    gateGolemBoss.meshData.root.position.copy(gateGolemBoss.pos);
+    gateGolemBoss.meshData.root.rotation.y = gateGolemBoss.rotY;
+    window.Entities3D.animateGateGolem(gateGolemBoss.meshData, { state: gateGolemBoss.state, moving, phasePct }, dt, elapsed);
     updateBossHUD();
   }
 
@@ -12258,6 +12676,7 @@
         if (zhaoWujiBoss && zhaoWujiBoss.alive && inR(zhaoWujiBoss.pos, 3.0)) damageZhaoWujiBoss(dmg, true);
         if (namelessSoulBoss && namelessSoulBoss.alive && inR(namelessSoulBoss.pos, 3.0)) damageNamelessSoulBoss(dmg, true);
         if (arrayElderBoss && arrayElderBoss.alive && inR(arrayElderBoss.pos, 3.0)) damageArrayElderBoss(dmg, true);
+        if (gateGolemBoss && gateGolemBoss.alive && inR(gateGolemBoss.pos, 3.0)) damageGateGolemBoss(dmg, true);
         elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 2.2)) damageElderClone(cl, dmg, true); });
       }
 
@@ -12709,6 +13128,7 @@
       if (zhaoWujiBoss && zhaoWujiBoss.alive) tryBeamHit(zhaoWujiBoss.pos, () => damageZhaoWujiBoss(tickDmg, false), 0.65);
       if (namelessSoulBoss && namelessSoulBoss.alive) tryBeamHit(namelessSoulBoss.pos, () => damageNamelessSoulBoss(tickDmg, false), 0.65);
       if (arrayElderBoss && arrayElderBoss.alive) tryBeamHit(arrayElderBoss.pos, () => damageArrayElderBoss(tickDmg, false), 0.7);
+      if (gateGolemBoss && gateGolemBoss.alive) tryBeamHit(gateGolemBoss.pos, () => damageGateGolemBoss(tickDmg, false), 0.8);
       elderClones.forEach((cl) => { if (cl.alive) tryBeamHit(cl.pos, () => damageElderClone(cl, tickDmg, false), 0.7); });
     }
   }
@@ -13364,6 +13784,7 @@
           if (zhaoWujiBoss && zhaoWujiBoss.alive && hitAt(zhaoWujiBoss.pos, 2.4)) damageZhaoWujiBoss(fb.damage, true);
           if (namelessSoulBoss && namelessSoulBoss.alive && hitAt(namelessSoulBoss.pos, 2.6)) damageNamelessSoulBoss(fb.damage, true);
           if (arrayElderBoss && arrayElderBoss.alive && hitAt(arrayElderBoss.pos, 2.6)) damageArrayElderBoss(fb.damage, true);
+          if (gateGolemBoss && gateGolemBoss.alive && hitAt(gateGolemBoss.pos, 2.8)) damageGateGolemBoss(fb.damage, true);
           elderClones.forEach((cl) => { if (cl.alive && hitAt(cl.pos, 2.0)) damageElderClone(cl, fb.damage, true); });
           ancientWaterSouls.forEach((as) => { if (as.alive && hitAt(as.pos, 1.3)) damageAncientWaterSoul(as, fb.damage, true); });
           summonedBloodWolves.forEach((sw) => { if (sw.alive && hitAt(sw.pos, 1.0)) damageSummonedBloodWolf(sw, fb.damage, true); });
@@ -16650,6 +17071,7 @@
             if (zhaoWujiBoss && zhaoWujiBoss.alive && hitR(zhaoWujiBoss.pos, 2.4)) damageZhaoWujiBoss(bp.damage, true);
             if (namelessSoulBoss && namelessSoulBoss.alive && hitR(namelessSoulBoss.pos, 2.6)) damageNamelessSoulBoss(bp.damage, true);
             if (arrayElderBoss && arrayElderBoss.alive && hitR(arrayElderBoss.pos, 2.6)) damageArrayElderBoss(bp.damage, true);
+            if (gateGolemBoss && gateGolemBoss.alive && hitR(gateGolemBoss.pos, 2.8)) damageGateGolemBoss(bp.damage, true);
             elderClones.forEach((cl) => { if (cl.alive && hitR(cl.pos, 2.0)) damageElderClone(cl, bp.damage, true); });
             ancientWaterSouls.forEach((as) => { if (as.alive && hitR(as.pos, 1.3)) damageAncientWaterSoul(as, bp.damage, true); });
             summonedBloodWolves.forEach((sw) => { if (sw.alive && hitR(sw.pos, 1.0)) damageSummonedBloodWolf(sw, bp.damage, true); });
@@ -16965,6 +17387,9 @@
     if (arrayElderBoss && arrayElderBoss.alive) {
       checkHit(arrayElderBoss.pos, 2.4, () => damageArrayElderBoss(dmg, isThirdHit));
     }
+    if (gateGolemBoss && gateGolemBoss.alive) {
+      checkHit(gateGolemBoss.pos, 2.8, () => damageGateGolemBoss(dmg, isThirdHit));
+    }
     elderClones.forEach((cl) => {
       if (cl.alive) checkHit(cl.pos, 2.0, () => damageElderClone(cl, dmg, isThirdHit));
     });
@@ -17121,6 +17546,7 @@
       damageNamelessSoulBoss(dmg, true);
     }
     hitArrayElderAndClonesInRadius(player.pos, radius + 1.8, dmg, true);
+    if (gateGolemBoss && gateGolemBoss.alive && Math.hypot(gateGolemBoss.pos.x - player.pos.x, gateGolemBoss.pos.z - player.pos.z) <= radius + 2.4) damageGateGolemBoss(dmg, true);
     ancientWaterSouls.forEach((as) => {
       if (as.alive && Math.abs(as.pos.y - player.pos.y) <= 5.5 && Math.hypot(as.pos.x - player.pos.x, as.pos.z - player.pos.z) <= radius + 1.2) {
         damageAncientWaterSoul(as, dmg, true);
@@ -17233,6 +17659,9 @@
     }
     if (arrayElderBoss && arrayElderBoss.alive && arrayElderBoss.engaged && Math.hypot(arrayElderBoss.pos.x - player.pos.x, arrayElderBoss.pos.z - player.pos.z) <= 46) {
       candidateTargets.push({ kind: 'array_elder', ref: arrayElderBoss });
+    }
+    if (gateGolemBoss && gateGolemBoss.alive && Math.hypot(gateGolemBoss.pos.x - player.pos.x, gateGolemBoss.pos.z - player.pos.z) <= 48) {
+      candidateTargets.push({ kind: 'gate_golem', ref: gateGolemBoss });
     }
     elderClones.forEach((cl) => {
       if (cl.alive && Math.hypot(cl.pos.x - player.pos.x, cl.pos.z - player.pos.z) <= 40) candidateTargets.push({ kind: 'elder_clone', ref: cl });
@@ -17614,6 +18043,13 @@
             bestTarget = { kind: 'array_elder', ref: arrayElderBoss };
           }
         }
+        if (gateGolemBoss && gateGolemBoss.alive && gateGolemBoss.engaged) {
+          const d = Math.hypot(gateGolemBoss.pos.x - z.pos.x, gateGolemBoss.pos.z - z.pos.z);
+          if (d < bestDist + 8) {
+            bestDist = d;
+            bestTarget = { kind: 'gate_golem', ref: gateGolemBoss };
+          }
+        }
         elderClones.forEach((cl) => {
           if (!cl.alive) return;
           const d = Math.hypot(cl.pos.x - z.pos.x, cl.pos.z - z.pos.z);
@@ -17668,6 +18104,7 @@
             else if (bestTarget.kind === 'zhao_wuji' && (zhaoWujiBoss.flyAlt || 0) <= 2.4) damageZhaoWujiBoss(z.damage, false);
             else if (bestTarget.kind === 'nameless_soul') damageNamelessSoulBoss(z.damage, false);
             else if (bestTarget.kind === 'array_elder') damageArrayElderBoss(z.damage, false);
+            else if (bestTarget.kind === 'gate_golem') damageGateGolemBoss(z.damage, false);
             else if (bestTarget.kind === 'elder_clone') damageElderClone(bestTarget.ref, z.damage, false);
             else if (bestTarget.kind === 'ancient_soul') damageAncientWaterSoul(bestTarget.ref, z.damage, false);
           }
@@ -19317,6 +19754,12 @@
           damageArrayElderBoss(p.damage, true);
         }
       }
+      if (gateGolemBoss && gateGolemBoss.alive && !p.hitIds.has('gate_golem')) {
+        if (Math.abs((gateGolemBoss.pos.y + 1.8) - p.pos.y) <= 4.0 && Math.hypot(gateGolemBoss.pos.x - p.pos.x, gateGolemBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 1.6) {
+          p.hitIds.add('gate_golem');
+          damageGateGolemBoss(p.damage, true);
+        }
+      }
       elderClones.forEach((cl, ci) => {
         const key = 'elder_clone_' + ci;
         if (cl.alive && !p.hitIds.has(key) && Math.hypot(cl.pos.x - p.pos.x, cl.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 1.1) {
@@ -19434,6 +19877,9 @@
         hit = true;
       } else if (arrayElderBoss && arrayElderBoss.alive && Math.abs((arrayElderBoss.pos.y + 1.6) - sp.pos.y) <= 3.0 && Math.hypot(arrayElderBoss.pos.x - sp.pos.x, arrayElderBoss.pos.z - sp.pos.z) <= 2.4) {
         damageArrayElderBoss(sp.damage, true);
+        hit = true;
+      } else if (gateGolemBoss && gateGolemBoss.alive && Math.abs((gateGolemBoss.pos.y + 1.8) - sp.pos.y) <= 3.4 && Math.hypot(gateGolemBoss.pos.x - sp.pos.x, gateGolemBoss.pos.z - sp.pos.z) <= 2.8) {
+        damageGateGolemBoss(sp.damage, true);
         hit = true;
       } else if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs((namelessSoulBoss.pos.y + 1.6) - sp.pos.y) <= 3.2 && Math.hypot(namelessSoulBoss.pos.x - sp.pos.x, namelessSoulBoss.pos.z - sp.pos.z) < 2.6) {
         damageNamelessSoulBoss(sp.damage, true);
@@ -19843,6 +20289,16 @@
         overlayCtx.fillText(gTxt, gp.x + 1, gp.y - 9);
         overlayCtx.fillStyle = '#5effcf';
         overlayCtx.fillText(gTxt, gp.x, gp.y - 10);
+      }
+    }
+    if (gateGolemBoss && gateGolemBoss.alive && Math.hypot(gateGolemBoss.pos.x - player.pos.x, gateGolemBoss.pos.z - player.pos.z) < 72) {
+      const gp = projectToScreen(new THREE.Vector3(gateGolemBoss.pos.x, gateGolemBoss.pos.y + 4.8, gateGolemBoss.pos.z));
+      if (gp.visible) {
+        overlayCtx.font = 'bold 14px "PingFang TC", sans-serif';
+        overlayCtx.textAlign = 'center';
+        const gTxt = `🤖 青雲宗・守門傀儡（HP ${Math.ceil(gateGolemBoss.hp).toLocaleString()} / 100,000）`;
+        overlayCtx.lineWidth = 4; overlayCtx.strokeStyle = 'rgba(0,0,0,0.85)'; overlayCtx.strokeText(gTxt, gp.x, gp.y);
+        overlayCtx.fillStyle = '#ffe066'; overlayCtx.fillText(gTxt, gp.x, gp.y);
       }
     }
     if (((state.zhaoWujiDefeated || 0) > 0 || Boolean(state.zhaoShacklesBroken) || (state.arrayElderDefeated || 0) > 0) && arrayElderBoss && arrayElderBoss.alive && Math.hypot(arrayElderBoss.pos.x - player.pos.x, arrayElderBoss.pos.z - player.pos.z) < 65) {
@@ -20821,6 +21277,7 @@
     if (!barWrap) return;
 
     const showNameless = namelessSoulBoss && namelessSoulBoss.alive && namelessSoulBoss.engaged;
+    const showGateGolem = gateGolemBoss && gateGolemBoss.alive && gateGolemBoss.engaged;
     const showArrayElder = arrayElderBoss && arrayElderBoss.alive && arrayElderBoss.engaged;
     const showZhaoWuji = zhaoWujiBoss && zhaoWujiBoss.alive && zhaoWujiBoss.engaged;
     const showWaterKing = waterKingBoss && waterKingBoss.alive && waterKingBoss.engaged;
@@ -20842,7 +21299,7 @@
       }
     };
 
-    if (!showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       if (AUDIO.setBgmMode) AUDIO.setBgmMode('calm');
       syncBgmBtn('calm');
@@ -20858,6 +21315,24 @@
     const castName = document.getElementById('boss-cast-name');
     const castFill = document.getElementById('boss-cast-fill');
 
+    if (showGateGolem) {
+      if (tagEl) tagEl.textContent = '🤖 青雲核心四象廣場 · 第一隻 Boss（跑速 50 極速超人）';
+      if (nameEl) nameEl.textContent = gateGolemBoss.cfg.name;
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(gateGolemBoss.hp).toLocaleString()} / ${gateGolemBoss.maxHp.toLocaleString()}`;
+      document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (gateGolemBoss.hp / gateGolemBoss.maxHp) * 100)}%`;
+      if (castWrap) {
+        if (gateGolemBoss.state === 'raise' || gateGolemBoss.state === 'slash') {
+          castWrap.classList.remove('hidden');
+          castName.textContent = gateGolemBoss.state === 'raise' ? '⚔️ 疾速舉劍（0.2s · 700 傷！）' : '💥 雷霆重斬（0.2s · 700 傷！）';
+          castFill.style.width = `${Math.min(100, (gateGolemBoss.stateTimer / 0.2) * 100)}%`;
+        } else {
+          castWrap.classList.remove('hidden');
+          castName.textContent = '⚡ 跑速 50 極速追擊中（擊敗掉落【體修丹】！）';
+          castFill.style.width = '100%';
+        }
+      }
+      return;
+    }
     if (showArrayElder) {
       if (tagEl) tagEl.textContent = '🟢 水鄉綠門・護宗陣道古師（破陣開青雲內門）';
       if (nameEl) nameEl.textContent = arrayElderBoss.cfg.name;
@@ -21408,6 +21883,31 @@
   }
 
   function renderBagModal() {
+    const pillsWrap = document.getElementById('bag-pills-bar');
+    if (pillsWrap) {
+      const bpCnt = state.bodyPills || 0;
+      const bpEaten = state.bodyPillsEaten || 0;
+      const bpPct = Math.round((Math.pow(1.1, bpEaten) - 1) * 100);
+      const hpCnt = state.hpPills || 0;
+      const enCnt = state.energyPills || 0;
+      pillsWrap.innerHTML = `
+        <div class="bag-pill-card">
+          <div class="bp-head"><span>💊 體修丹</span><span>× ${bpCnt}</span></div>
+          <div class="bp-sub">全數據永久 +10%（已服 ${bpEaten} 顆 · +${bpPct}%）｜千面鬼賣 10 萬</div>
+          <button class="mini-btn equip" data-use-pill="body" ${bpCnt <= 0 ? 'disabled' : ''}>✨ 服用 (+10%全屬性)</button>
+        </div>
+        <div class="bag-pill-card">
+          <div class="bp-head"><span>❤️ 氣血丹</span><span>× ${hpCnt}</span></div>
+          <div class="bp-sub">立即回滿全部血量（快捷鍵 [7]）</div>
+          <button class="mini-btn equip" data-use-pill="hp" ${hpCnt <= 0 ? 'disabled' : ''}>❤️ 服用 (回滿血)</button>
+        </div>
+        <div class="bag-pill-card">
+          <div class="bp-head"><span>💙 回仙丹</span><span>× ${enCnt}</span></div>
+          <div class="bp-sub">立即回滿全部能量（快捷鍵 [8]）</div>
+          <button class="mini-btn equip" data-use-pill="energy" ${enCnt <= 0 ? 'disabled' : ''}>💙 服用 (回滿能)</button>
+        </div>
+      `;
+    }
     const eqWrap = document.getElementById('equipped-slots');
     eqWrap.innerHTML = DATA.SLOT_KEYS.map((slotKey) => {
       const slot = DATA.EQUIP_SLOTS[slotKey];
@@ -21813,6 +22313,7 @@
           { name: '🔔 青雲古鐘山頂', tag: state.bellStrikeCount > 0 ? `已敲 ${state.bellStrikeCount} 次` : '可互動', cls: state.bellStrikeCount > 0 ? 'done' : 'info', sub: '山頂古老巨鐘，揮劍或點擊按鈕即可敲響（日後將有大用）。' },
           { name: '🏮 青雲水鄉・運河古城', tag: '水鬼區', cls: 'info', sub: '600 血水鬼盤踞，會於地面製造緩速水攤。' },
           { name: '🟢 水鄉綠門・護宗陣道古師（陣法老者）', tag: (state.arrayElderDefeated || 0) > 0 ? '✅ 已破陣' : ((state.zhaoWujiDefeated || 0) > 0 ? '⭐ 必打目標' : '👹 陣法 Boss'), cls: (state.arrayElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '位於青雲水鄉東側水鬼旁綠門｜HP 100（限縮陣單次最多20傷）｜火星陣、雷劫陣、7000血分身、地刺陣、盤古一斧｜擊敗後開啟青雲宗內門！' },
+          { name: '🤖 青雲宗核心四象廣場（守門傀儡）', tag: (state.gateGolemDefeated || 0) > 0 ? '✅ 已擊敗' : '👹 核心 Boss #1', cls: (state.gateGolemDefeated || 0) > 0 ? 'done' : 'alive', sub: '穿過青雲內門廣場直走｜HP 100,000 · 跑速 50 · 700 傷｜擊敗掉【體修丹】｜左右長老大殿與正北宗主大殿暫不開放！' },
           { name: '🖐️ 漕幫大碼頭・鐵掌翻江', tag: ironPalmBoss && ironPalmBoss.alive ? '👹 存活' : '✅ 已破', cls: ironPalmBoss && ironPalmBoss.alive ? 'alive' : 'done', sub: 'HP 20000｜破十一鎖、大金塊大成 9 倍、獲翻江鎮雲劍＆如來佛掌。' },
           { name: '🏞️ 大河河岸・古渡口', tag: '輕功渡河', cls: 'info', sub: '踏入大河前須按 [H] 開啟輕功水上飄，能量歸零將直接溺死！' },
           { name: '🐢 浩瀚大河・河底巨鼋', tag: giantTurtleBoss && giantTurtleBoss.alive ? '👹 野外 Boss' : '✅ 已破', cls: giantTurtleBoss && giantTurtleBoss.alive ? 'alive' : 'done', sub: 'HP 30000（周圍伴生 1500 血回血小烏龜）｜獲水行神通、大水刃＆水線。' },
@@ -22172,6 +22673,21 @@
     renderAuthorModal();
   }
 
+  function showBossRewardsModal({ bossName = '', subtitle = '', items = [], footerText = '' }) {
+    openBossRewardsModal({
+      title: bossName ? `擊敗【${bossName}】戰利品與覺醒！` : '擊敗 Boss 獲得新能力！',
+      subtitle,
+      rewards: (items || []).map((it) => ({
+        icon: it.icon || '✨',
+        name: it.title || it.name || '',
+        badge: it.tag || it.badge || '✨ 斬敵收穫',
+        desc: it.desc || '',
+        abilityId: it.abilityId
+      })),
+      footerHtml: footerText || ''
+    });
+  }
+
   function openBossRewardsModal({
     kicker = '✦ 斬敵悟道・新能力覺醒 ✦',
     title = '擊敗 Boss 獲得新能力！',
@@ -22382,6 +22898,10 @@
         }
       } else if (e.code === 'Digit6') {
         performOneSwordOpensHeaven();
+      } else if (e.code === 'Digit7') {
+        useHpPill();
+      } else if (e.code === 'Digit8') {
+        useEnergyPill();
       } else if (e.code === 'KeyI') {
         if (state.giantWaterBladeUnlocked) performGiantWaterBlade();
         else showToast('請先擊敗大河水域野外 Boss【河底巨鼋】解鎖《大水刃》！', 'warn');
@@ -22529,6 +23049,44 @@
     if (shopBuyHeal) shopBuyHeal.onclick = () => buyMarketHealPill();
     const shopStartTrib = document.getElementById('btn-shop-start-trib');
     if (shopStartTrib) shopStartTrib.onclick = () => startTribulation();
+    const btnBuyBp = document.getElementById('btn-shop-buy-body-pill');
+    if (btnBuyBp) btnBuyBp.onclick = () => buyBodyPill();
+    const btnSellBp = document.getElementById('btn-shop-sell-body-pill');
+    if (btnSellBp) btnSellBp.onclick = () => sellBodyPill();
+    const btnEatBp = document.getElementById('btn-shop-eat-body-pill');
+    if (btnEatBp) btnEatBp.onclick = () => useBodyCultivationPill();
+    const btnBuyHp = document.getElementById('btn-shop-buy-hp-pill');
+    if (btnBuyHp) btnBuyHp.onclick = () => buyHpPill();
+    const btnBuyEn = document.getElementById('btn-shop-buy-energy-pill');
+    if (btnBuyEn) btnBuyEn.onclick = () => buyEnergyPill();
+    const shopSlotTabs = document.getElementById('shop-equip-slot-tabs');
+    if (shopSlotTabs) {
+      shopSlotTabs.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-shop-slot]');
+        if (!b) return;
+        AUDIO.uiClick();
+        shopSelectedEquipSlot = b.dataset.shopSlot;
+        renderMarketShopModal();
+      });
+    }
+    const shopEqGrid = document.getElementById('shop-equip-grid');
+    if (shopEqGrid) {
+      shopEqGrid.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-shop-rarity]');
+        if (!b || b.disabled) return;
+        buyShopEquipment(b.dataset.shopRarity);
+      });
+    }
+    const bagPillsBar = document.getElementById('bag-pills-bar');
+    if (bagPillsBar) {
+      bagPillsBar.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-use-pill]');
+        if (!b || b.disabled) return;
+        if (b.dataset.usePill === 'body') useBodyCultivationPill();
+        else if (b.dataset.usePill === 'hp') useHpPill();
+        else if (b.dataset.usePill === 'energy') useEnergyPill();
+      });
+    }
     document.getElementById('btn-auth-pass-submit').onclick = () => submitAuthorPasscode();
     document.getElementById('auth-pass-input').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
@@ -22904,6 +23462,13 @@
           state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
           if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
           tx = 0; tz = -2148; msg = '⛩️ 已傳送至【青雲宗・內門演武廣場】！前方小隊長正教導 20 名弟子練武！'; col = 0xffe066;
+        } else if (dest === 'gate_golem') {
+          unlockAllGates();
+          state.waterElementUnlocked = true;
+          state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
+          if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
+          resetGateGolemBoss();
+          tx = 0; tz = -2404; rotY = Math.PI; yaw = 0; msg = '🤖 已傳送至【青雲宗・核心四象廣場】！前方正是跑速 50 的【守門傀儡】（左右長老大殿與宗主大殿暫不開放）！'; col = 0xffcf4d;
         }
         closeModals();
         player.pos.set(tx, world.getHeightAt(tx, tz), tz);
@@ -23616,6 +24181,7 @@
     initZhaoWujiBoss();
     initNamelessSoulBoss();
     initArrayElderBoss();
+    initGateGolemBoss();
     if (world && world.setRearWallBroken) {
       world.setRearWallBroken(Boolean(state.rearWallBroken));
     }
@@ -23760,6 +24326,7 @@
         updateZhaoWujiBoss(dt, simElapsed);
         updateNamelessSoulBoss(dt, simElapsed);
       updateArrayElderBoss(dt, simElapsed);
+      updateGateGolemBoss(dt, simElapsed);
       if (player.meshData && player.meshData.pAxeBladeMat && isPlayerWieldingPanguAxe()) {
         player.meshData.pAxeBladeMat.emissiveIntensity = 0.72 + Math.sin(simElapsed * 3.8) * 0.22;
       }

@@ -73,6 +73,20 @@ window.GAME_DATA = (() => {
   const LEVELS_PER_REALM = 9 * SUB_STAGES.length; // 每大境界 9 重 × 6 小階 = 54 級
   const MAX_LEVEL = REALM_STAGES.length * LEVELS_PER_REALM; // 486 級
 
+  const MARKET_SHOP_PRICES = {
+    equip: {
+      common: 1000,
+      rare: 5000,
+      epic: 15000,
+      legendary: 50000,
+      mythic: 200000
+    },
+    bodyPillBuy: 150000,
+    bodyPillSell: 100000,
+    energyPillBuy: 2000,
+    hpPillBuy: 3500
+  };
+
   const TRIBULATION_CONFIG = {
     maxShields: 9,
     strikeCount: 9,        // 每次渡劫共降下九道天雷（前八道逐步削血，第九道集中最大傷害，過程中不可回血）
@@ -1120,6 +1134,25 @@ window.GAME_DATA = (() => {
         panguAxe: { name: '召喚陣・盤古一斧', windup: 2.2, axeWidth: 56, explosionRadius: 36, damage: 2500 }
       }
     },
+    boss_gate_golem: {
+      id: 'boss_gate_golem',
+      name: '青雲宗・守門傀儡',
+      shortName: '守門傀儡',
+      title: '鎮守青雲核心四象廣場的極速玄甲戰傀 · 跑速 50 如超人降世',
+      maxHp: 100000,           // 血量 10 萬
+      damage: 700,             // 每劍 700 傷害
+      moveSpeed: 50,           // 跑速 50（超人級疾衝！）
+      raiseTime: 0.2,          // 舉劍 0.2 秒
+      slashTime: 0.2,          // 砍出 0.2 秒
+      recoverTime: 0.14,       // 緊湊收劍空檔
+      attackRange: 4.4,        // 攻擊範圍不大
+      hitRadius: 4.8,
+      aggroRange: 44,
+      leashRange: 92,
+      exp: 2600,
+      spiritStones: 5000,
+      respawnTime: 60
+    },
     boss_zhao_wuji: {
       id: 'boss_zhao_wuji',
       name: '青雲宗外門長老・趙無極',
@@ -1457,6 +1490,7 @@ window.GAME_DATA = (() => {
     LEVELS_PER_REALM,
     MAX_LEVEL,
     TRIBULATION_CONFIG,
+    MARKET_SHOP_PRICES,
     getExpRequired,
     getRealmName,
     isMajorRealmBottleneck,

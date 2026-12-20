@@ -8670,6 +8670,160 @@ window.Entities3D = (() => {
     return grp;
   }
 
+  // ============================================================================
+  // 【青雲宗・守門傀儡】（核心四象廣場第一隻 Boss · 跑速 50 極速重甲超人戰傀！）
+  // ============================================================================
+  function createGateGolemMesh() {
+    const root = new THREE.Group();
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x2a3b48, emissive: 0x0b2230, emissiveIntensity: 0.35, metalness: 0.82, roughness: 0.28 });
+    const jadeMat = new THREE.MeshStandardMaterial({ color: 0x1e5c5e, emissive: 0x0c3e42, emissiveIntensity: 0.45, metalness: 0.55, roughness: 0.32 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffcf4d, emissive: 0xb36a0a, emissiveIntensity: 0.65, metalness: 0.9, roughness: 0.2 });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0x58ffd2 });
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xe6f8ff, emissive: 0xffc83d, emissiveIntensity: 0.72, metalness: 0.92, roughness: 0.16 });
+    const flashMaterials = [armorMat, jadeMat, goldMat];
+
+    const body = new THREE.Group();
+    body.position.y = 1.65;
+    root.add(body);
+
+    // 厚重雙腿（玄甲戰脛＋金箍膝甲）
+    const makeLeg = (sx) => {
+      const leg = new THREE.Group();
+      leg.position.set(sx * 0.46, 0, 0);
+      const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.82, 0.5), armorMat);
+      thigh.position.y = -0.38;
+      const knee = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), goldMat);
+      knee.position.set(0, -0.78, 0.22);
+      const shin = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.86, 0.48), jadeMat);
+      shin.position.y = -1.16;
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.24, 0.72), goldMat);
+      foot.position.set(0, -1.52, 0.12);
+      leg.add(thigh, knee, shin, foot);
+      return leg;
+    };
+    const legL = makeLeg(-1);
+    const legR = makeLeg(1);
+    body.add(legL, legR);
+
+    // 魁梧玄金胸甲＋胸口發光靈核＋雙層護肩
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.52, 0.92), armorMat);
+    torso.position.y = 0.78;
+    body.add(torso);
+    const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.96, 0.22), jadeMat);
+    chestPlate.position.set(0, 0.92, 0.44);
+    body.add(chestPlate);
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), coreMat);
+    core.position.set(0, 0.94, 0.58);
+    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.055, 6, 16), goldMat);
+    coreRing.position.set(0, 0.94, 0.56);
+    body.add(core, coreRing);
+
+    const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.76, 0.36, 8), goldMat);
+    waist.position.y = 0.06;
+    body.add(waist);
+
+    // 背後旋轉青金神輪（極速奔襲時高速旋轉！）
+    const backRing = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.08, 8, 24), goldMat);
+    backRing.position.set(0, 1.15, -0.62);
+    body.add(backRing);
+
+    // 玄甲戰盔＋發光雙目護目鏡＋沖天金冠
+    const head = new THREE.Group();
+    head.position.set(0, 1.82, 0);
+    const helm = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.72, 0.68), armorMat);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.14, 0.14), coreMat);
+    visor.position.set(0, 0.04, 0.32);
+    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.68, 4), goldMat);
+    crest.position.set(0, 0.62, 0);
+    head.add(helm, visor, crest);
+    body.add(head);
+
+    // 左重甲盾臂
+    const armL = new THREE.Group();
+    armL.position.set(-0.98, 1.32, 0);
+    const pauldronL = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.58, 0.84), goldMat);
+    pauldronL.position.set(-0.08, 0.14, 0);
+    const foreL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.24, 0.44), armorMat);
+    foreL.position.y = -0.58;
+    armL.add(pauldronL, foreL);
+    body.add(armL);
+
+    // 右巨劍戰臂（持 3.4m 青雲玄金大劍！）
+    const armR = new THREE.Group();
+    armR.position.set(0.98, 1.32, 0);
+    const pauldronR = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.58, 0.84), goldMat);
+    pauldronR.position.set(0.08, 0.14, 0);
+    const foreR = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.24, 0.44), armorMat);
+    foreR.position.y = -0.58;
+    const swordPivot = new THREE.Group();
+    swordPivot.position.set(0.06, -1.12, 0.16);
+    swordPivot.rotation.x = Math.PI * 0.42;
+    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.68, 8), goldMat);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.14, 0.2), goldMat);
+    guard.position.y = 0.34;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.75, 0.08), bladeMat);
+    blade.position.y = 1.72;
+    const bladeTip = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 4), bladeMat);
+    bladeTip.rotation.y = Math.PI / 4;
+    bladeTip.position.y = 3.35;
+    swordPivot.add(hilt, guard, blade, bladeTip);
+    armR.add(pauldronR, foreR, swordPivot);
+    body.add(armR);
+
+    // 腳下玄金戰陣微光圈
+    const baseRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.4, 1.72, 28),
+      new THREE.MeshBasicMaterial({ color: 0x58ffd2, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+    );
+    baseRing.rotation.x = -Math.PI / 2;
+    baseRing.position.y = 0.08;
+    root.add(baseRing);
+
+    return {
+      root, body, legL, legR, armL, armR, swordPivot, backRing, core, bladeMat, flashMaterials,
+      walkPhase: 0
+    };
+  }
+
+  function animateGateGolem(md, { state, moving, phasePct = 0 }, dt, elapsed) {
+    if (!md) return;
+    if (moving) md.walkPhase += dt * 26;
+    const s = Math.sin(md.walkPhase);
+
+    md.backRing.rotation.z += dt * (moving ? 9.5 : 2.2);
+    md.core.rotation.y += dt * 3.5;
+
+    if (state === 'raise') {
+      // 0.2s 疾速高舉重劍蓄勢！
+      const p = Math.min(1, phasePct);
+      md.body.rotation.x = -0.14 * p;
+      md.body.rotation.y = -0.32 * p;
+      md.armR.rotation.x = -2.55 * p;
+      md.armR.rotation.z = -0.18 * p;
+      md.armL.rotation.x = 0.45 * p;
+      md.bladeMat.emissiveIntensity = 0.8 + p * 1.4;
+    } else if (state === 'slash') {
+      // 0.2s 雷霆揮劍劈斬！
+      const p = Math.min(1, phasePct);
+      md.body.rotation.x = -0.14 + 0.48 * p;
+      md.body.rotation.y = -0.32 + 0.78 * p;
+      md.armR.rotation.x = -2.55 + 3.55 * p;
+      md.armR.rotation.z = -0.18 + 0.32 * p;
+      md.armL.rotation.x = 0.45 - 0.85 * p;
+      md.bladeMat.emissiveIntensity = 2.2 - p * 1.2;
+    } else {
+      md.body.rotation.x = moving ? 0.26 : Math.sin(elapsed * 2.2) * 0.025;
+      md.body.rotation.y = moving ? s * 0.14 : 0;
+      md.legL.rotation.x = moving ? s * 0.82 : 0;
+      md.legR.rotation.x = moving ? -s * 0.82 : 0;
+      md.armL.rotation.x = moving ? -s * 0.65 : 0.08;
+      md.armR.rotation.x = moving ? -0.35 + s * 0.35 : -0.18;
+      md.armR.rotation.z = 0;
+      md.bladeMat.emissiveIntensity = 0.72 + Math.sin(elapsed * 5) * 0.15;
+    }
+    md.body.position.y = 1.65 + (moving ? Math.abs(s) * 0.14 : Math.sin(elapsed * 2.4) * 0.04);
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -8726,6 +8880,8 @@ window.Entities3D = (() => {
     animateArrayElder,
     createPanguAxeMesh,
     createSeaMonsterMesh,
+    createGateGolemMesh,
+    animateGateGolem,
     createIronPalmBossMesh,
     animateIronPalmBoss,
     createLootOrbMesh

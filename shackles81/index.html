@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261216bm" />
+  <link rel="stylesheet" href="css/style.css?v=20261216bn" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -335,6 +335,9 @@
           <button class="modal-close" data-close-modal>✕</button>
         </div>
 
+        <div class="bag-section-title">💊 靈丹行囊（體修丹全屬性 +10% · 氣血丹按 7 · 回仙丹按 8）</div>
+        <div id="bag-pills-bar" class="bag-pills-bar"></div>
+
         <div class="bag-section-title">穿戴中裝備（武器・裝甲・飾品・戰靴）</div>
         <div id="equipped-slots" class="gear-grid equipped-grid"></div>
 
@@ -578,6 +581,10 @@
               <button class="auth-tp-card" data-auth-tp="inner_plaza">
                 <span class="tp-title">⛩️ 青雲宗・內門演武廣場</span>
                 <span class="tp-sub">20 名青雲弟子＋10000 血演武小隊長</span>
+              </button>
+              <button class="auth-tp-card danger" data-auth-tp="gate_golem">
+                <span class="tp-title">🤖 青雲核心廣場・守門傀儡</span>
+                <span class="tp-sub">Boss 區第一隻（10 萬血 · 跑速 50 · 700 傷 · 掉體修丹）</span>
               </button>
             </div>
           </div>
@@ -912,6 +919,49 @@
         </div>
 
         <div class="shop-items-list">
+          <div class="bag-section-title" style="margin-top:4px;">💊 珍稀靈丹交易（買入／賣出／隨時服用）</div>
+          <div class="upgrade-row">
+            <div>
+              <div class="up-title">💊 體修丹 <span class="up-step">服用全數據 +10%（可疊加）</span></div>
+              <div id="shop-body-pill-detail" class="up-detail">擊敗青雲宗守門傀儡掉落！可賣給千面鬼換 100,000 靈石，或花 150,000 靈石買入服用永久強化全身！</div>
+            </div>
+            <div class="shop-multi-btns">
+              <button id="btn-shop-buy-body-pill" class="up-btn">💎 150,000 買入</button>
+              <button id="btn-shop-sell-body-pill" class="mini-btn synth">💰 賣出 +100,000</button>
+              <button id="btn-shop-eat-body-pill" class="mini-btn equip">✨ 立刻服用</button>
+            </div>
+          </div>
+          <div class="upgrade-row">
+            <div>
+              <div class="up-title">❤️ 氣血丹 <span class="up-step">回滿全部血量（快捷鍵 7）</span></div>
+              <div id="shop-hp-pill-detail" class="up-detail">珍貴大還氣血靈丹，存入行囊後戰鬥中隨時按 [7] 立即將血量補滿！</div>
+            </div>
+            <button id="btn-shop-buy-hp-pill" class="up-btn">💎 3,500 買入</button>
+          </div>
+          <div class="upgrade-row">
+            <div>
+              <div class="up-title">💙 回仙丹 <span class="up-step">回滿全部能量（快捷鍵 8）</span></div>
+              <div id="shop-energy-pill-detail" class="up-detail">極品聚靈回仙丹，存入行囊後戰鬥中隨時按 [8] 立即將靈氣能量補滿！</div>
+            </div>
+            <button id="btn-shop-buy-energy-pill" class="up-btn">💎 2,000 買入</button>
+          </div>
+
+          <div class="bag-section-title" style="margin-top:12px;">⚔️ 黑市裝備坊（任選裝備種類・指定品階直購）</div>
+          <div class="shop-slot-tabs" id="shop-equip-slot-tabs">
+            <button class="bag-tab active" data-shop-slot="weapon">⚔️ 武器</button>
+            <button class="bag-tab" data-shop-slot="armor">🛡️ 裝甲</button>
+            <button class="bag-tab" data-shop-slot="accessory">📿 飾品</button>
+            <button class="bag-tab" data-shop-slot="boots">🥾 戰靴</button>
+          </div>
+          <div id="shop-equip-grid" class="shop-equip-grid">
+            <button class="shop-eq-card rarity-common" data-shop-rarity="common"><strong>普通裝備</strong><span>💎 1,000 靈石</span></button>
+            <button class="shop-eq-card rarity-rare" data-shop-rarity="rare"><strong>稀有裝備</strong><span>💎 5,000 靈石</span></button>
+            <button class="shop-eq-card rarity-epic" data-shop-rarity="epic"><strong>史詩裝備</strong><span>💎 15,000 靈石</span></button>
+            <button class="shop-eq-card rarity-legendary" data-shop-rarity="legendary"><strong>傳奇裝備</strong><span>💎 50,000 靈石</span></button>
+            <button class="shop-eq-card rarity-mythic" data-shop-rarity="mythic"><strong>神話裝備</strong><span>💎 200,000 靈石</span></button>
+          </div>
+
+          <div class="bag-section-title" style="margin-top:12px;">🛡️ 九重渡劫護盾＆現場回春</div>
           <div class="upgrade-row">
             <div>
               <div class="up-title">🛡️ 渡劫護盾（+1 道） <span class="up-step">每道減傷 50%</span></div>
@@ -928,8 +978,8 @@
           </div>
           <div class="upgrade-row">
             <div>
-              <div class="up-title">🍵 回春補氣丹 <span class="up-step">氣血能量全滿</span></div>
-              <div class="up-detail">市集煉丹師秘製丹藥，服下立即將氣血與能量補滿，助你以最佳狀態迎戰天雷或強敵。</div>
+              <div class="up-title">🍵 回春補氣丹 <span class="up-step">現場氣血能量全滿</span></div>
+              <div class="up-detail">市集煉丹師現場秘製茶飲，服下立即將氣血與能量補滿。</div>
             </div>
             <button id="btn-shop-buy-heal" class="up-btn">💎 30 靈石服用</button>
           </div>
@@ -983,13 +1033,13 @@
   </div>
 
   <!-- 遊戲腳本依序載入 -->
-  <script src="js/data.js?v=20261216bm"></script>
-  <script src="js/audio.js?v=20261216bm"></script>
-  <script src="js/boss_vfx_sfx.js?v=20261216bm"></script>
-  <script src="js/boss_models3d.js?v=20261216bm"></script>
-  <script src="js/storyteller.js?v=20261216bm"></script>
-  <script src="js/world3d.js?v=20261216bm"></script>
-  <script src="js/entities3d.js?v=20261216bm"></script>
-  <script src="js/main.js?v=20261216bm"></script>
+  <script src="js/data.js?v=20261216bn"></script>
+  <script src="js/audio.js?v=20261216bn"></script>
+  <script src="js/boss_vfx_sfx.js?v=20261216bn"></script>
+  <script src="js/boss_models3d.js?v=20261216bn"></script>
+  <script src="js/storyteller.js?v=20261216bn"></script>
+  <script src="js/world3d.js?v=20261216bn"></script>
+  <script src="js/entities3d.js?v=20261216bn"></script>
+  <script src="js/main.js?v=20261216bn"></script>
 </body>
 </html>

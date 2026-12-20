@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -360, maxX: 182, minZ: -2360, maxZ: 122 };
+  const WORLD_BOUNDS = { minX: -360, maxX: 182, minZ: -2640, maxZ: 122 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -35,6 +35,10 @@ window.World3D = (() => {
   const WATER_TOWN_CENTER = { x: 0, z: -1120 };
   const GREEN_GATE_POS = { x: 64, z: -1122 };
   const ARRAY_ELDER_CENTER = { x: 118, z: -1122 };
+  const QINGYUN_GOLEM_CENTER = { x: 0, z: -2455 };
+  const QINGYUN_LEFT_ELDER_HALL = { x: -96, z: -2455 };
+  const QINGYUN_RIGHT_ELDER_HALL = { x: 96, z: -2455 };
+  const QINGYUN_SECT_MASTER_HALL = { x: 0, z: -2578 };
   const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
   const RIVERBANK_CENTER = { x: 0, z: -1288 };
   const GREAT_RIVER_CENTER = { x: 0, z: -1450 };
@@ -3591,10 +3595,183 @@ window.World3D = (() => {
         });
       });
 
-      // 內門廣場東西圍牆與北端深處殿牆（防止穿出廣場邊界）
+      // 內門廣場東西圍牆與北側通往【核心四象 Boss 廣場】之宏偉仙門通道（中開 32m 大道！）
       boxWalls.push({ minX: -72, maxX: -66, minZ: -2324, maxZ: -2114, minY: 9.0, maxY: 32.0 });
       boxWalls.push({ minX: 66, maxX: 72, minZ: -2324, maxZ: -2114, minY: 9.0, maxY: 32.0 });
-      boxWalls.push({ minX: -72, maxX: 72, minZ: -2326, maxZ: -2318, minY: 9.0, maxY: 32.0 });
+      boxWalls.push({ minX: -72, maxX: -16.5, minZ: -2326, maxZ: -2318, minY: 9.0, maxY: 32.0 });
+      boxWalls.push({ minX: 16.5, maxX: 72, minZ: -2326, maxZ: -2318, minY: 9.0, maxY: 32.0 });
+
+      // ----------------------------------------------------------------------
+      // 5c. 【青雲宗・核心四象 Boss 廣場】(z: -2320 .. -2560, y = 10.0m)
+      // 中央高台：第一隻 Boss【青雲宗・守門傀儡】｜左／右長老大殿＆正北宗主大殿（暫不開放）
+      // ----------------------------------------------------------------------
+      function makeHallSignBoard(title, sub, width = 18, height = 4.6) {
+        const sc = document.createElement('canvas');
+        sc.width = 512; sc.height = 140;
+        const g = sc.getContext('2d');
+        g.fillStyle = '#0e1e2b';
+        g.fillRect(0, 0, 512, 140);
+        g.strokeStyle = '#ffd966';
+        g.lineWidth = 8;
+        g.strokeRect(8, 8, 496, 124);
+        g.fillStyle = '#ffe58f';
+        g.font = 'bold 48px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        g.textAlign = 'center';
+        g.fillText(title, 256, 68);
+        g.fillStyle = '#ff7b6b';
+        g.font = 'bold 30px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        g.fillText(sub, 256, 114);
+        const tex = new THREE.CanvasTexture(sc);
+        return new THREE.Mesh(
+          new THREE.PlaneGeometry(width, height),
+          new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
+        );
+      }
+
+      // 連接演武廣場與核心 Boss 廣場的【核心天橋玉道】(z: -2318 .. -2368)
+      const coreBridge = new THREE.Mesh(
+        new THREE.BoxGeometry(34, 0.5, 52),
+        new THREE.MeshStandardMaterial({ color: 0x3b5263, roughness: 0.82, metalness: 0.1 })
+      );
+      coreBridge.position.set(0, 9.86, -2344);
+      coreBridge.receiveShadow = true;
+      scene.add(coreBridge);
+      [-16.2, 16.2].forEach((bx) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.4, 52), qingyunGoldMat);
+        rail.position.set(bx, 10.7, -2344);
+        scene.add(rail);
+        const gateCol = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 18, 10), jadeWhiteMat);
+        gateCol.position.set(bx, 19.0, -2321);
+        scene.add(gateCol);
+        obstacles.push({ x: bx, z: -2321, r: 1.5, camH: 18 });
+      });
+      const coreArchLint = new THREE.Mesh(new THREE.BoxGeometry(38, 2.6, 3.0), innerHallRoofMat);
+      coreArchLint.position.set(0, 27.6, -2321);
+      scene.add(coreArchLint);
+      const coreArchSign = makeHallSignBoard('青雲宗・核心四象廣場', '⚔️ 強者禁地 · 前方守門傀儡鎮守', 20, 4.4);
+      coreArchSign.position.set(0, 24.4, -2319.4);
+      scene.add(coreArchSign);
+      boxWalls.push({ minX: -20, maxX: -16.4, minZ: -2368, maxZ: -2322, minY: 9.0, maxY: 22.0 });
+      boxWalls.push({ minX: 16.4, maxX: 20, minZ: -2368, maxZ: -2322, minY: 9.0, maxY: 22.0 });
+
+      // 核心四象 Boss 廣場主地坪 (x: -112..112, z: -2366..-2558)
+      const bossPlazaFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(224, 0.55, 192),
+        new THREE.MeshStandardMaterial({ color: 0x2d3f4d, roughness: 0.86, metalness: 0.1 })
+      );
+      bossPlazaFloor.position.set(0, 9.84, -2462);
+      bossPlazaFloor.receiveShadow = true;
+      scene.add(bossPlazaFloor);
+
+      // 十字金邊玉道（南北通宗主大殿、東西連左右長老大殿）
+      const nsRoad = new THREE.Mesh(new THREE.BoxGeometry(18, 0.14, 188), new THREE.MeshStandardMaterial({ color: 0x455f70, roughness: 0.8 }));
+      nsRoad.position.set(0, 10.12, -2460);
+      const ewRoad = new THREE.Mesh(new THREE.BoxGeometry(184, 0.14, 18), new THREE.MeshStandardMaterial({ color: 0x455f70, roughness: 0.8 }));
+      ewRoad.position.set(0, 10.12, -2455);
+      scene.add(nsRoad, ewRoad);
+
+      // 中央【守門傀儡決戰高台】(center: 0, -2455, r = 40m)
+      const golemPlat = new THREE.Mesh(
+        new THREE.CylinderGeometry(40, 43, 0.36, 40),
+        new THREE.MeshStandardMaterial({ color: 0x243746, roughness: 0.8, metalness: 0.16 })
+      );
+      golemPlat.position.set(QINGYUN_GOLEM_CENTER.x, 10.14, QINGYUN_GOLEM_CENTER.z);
+      scene.add(golemPlat);
+      const golemOuterRing = new THREE.Mesh(
+        new THREE.RingGeometry(38.4, 40.2, 48),
+        new THREE.MeshBasicMaterial({ color: 0xffcf4d, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+      );
+      golemOuterRing.rotation.x = -Math.PI / 2;
+      golemOuterRing.position.set(QINGYUN_GOLEM_CENTER.x, 10.35, QINGYUN_GOLEM_CENTER.z);
+      scene.add(golemOuterRing);
+      const golemInnerRing = new THREE.Mesh(
+        new THREE.RingGeometry(15.5, 16.5, 40),
+        new THREE.MeshBasicMaterial({ color: 0x58ffd2, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+      );
+      golemInnerRing.rotation.x = -Math.PI / 2;
+      golemInnerRing.position.set(QINGYUN_GOLEM_CENTER.x, 10.36, QINGYUN_GOLEM_CENTER.z);
+      scene.add(golemInnerRing);
+      // 8 座外圍玄金石柱（避開正東西南北四條通道）
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        const px = QINGYUN_GOLEM_CENTER.x + Math.cos(a) * 41.5;
+        const pz = QINGYUN_GOLEM_CENTER.z + Math.sin(a) * 41.5;
+        const ob = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 14.5, 8), jadeWhiteMat);
+        ob.position.set(px, 17.25, pz);
+        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(1.1, 0), qingyunGoldMat);
+        cap.position.set(px, 25.4, pz);
+        scene.add(ob, cap);
+        obstacles.push({ x: px, z: pz, r: 1.45, camH: 15 });
+      }
+
+      // 輔助建構【長老大殿】＆【宗主大殿】（附發光封印結界＋暫不開放匾額＋實心碰撞）
+      const sealedBarrierMat = new THREE.MeshBasicMaterial({
+        color: 0xff6b4a,
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      function buildSealedBossHall(cx, cz, rotY, title, isMaster = false) {
+        const hg = new THREE.Group();
+        hg.position.set(cx, 10.0, cz);
+        hg.rotation.y = rotY;
+        const w = isMaster ? 68 : 42;
+        const d = isMaster ? 40 : 28;
+        const h = isMaster ? 24 : 17;
+        const base = new THREE.Mesh(new THREE.BoxGeometry(w + 8, 2.4, d + 8), jadeWhiteMat);
+        base.position.y = 1.2;
+        hg.add(base);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), jadeWhiteMat);
+        body.position.y = 2.4 + h * 0.5;
+        hg.add(body);
+        const roof1 = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, isMaster ? 12 : 8, 4), innerHallRoofMat);
+        roof1.rotation.y = Math.PI / 4;
+        roof1.position.y = 2.4 + h + (isMaster ? 5.8 : 3.8);
+        hg.add(roof1);
+        if (isMaster) {
+          const roof2 = new THREE.Mesh(new THREE.ConeGeometry(w * 0.48, 8.5, 4), qingyunGoldMat);
+          roof2.rotation.y = Math.PI / 4;
+          roof2.position.y = 2.4 + h + 13.5;
+          hg.add(roof2);
+        }
+        // 大殿門前金柱與紅色「暫不開放」結界幕
+        const pSpan = isMaster ? 22 : 13;
+        [-pSpan, -pSpan * 0.45, pSpan * 0.45, pSpan].forEach((px) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, h, 8), qingyunGoldMat);
+          col.position.set(px, 2.4 + h * 0.5, d * 0.5 + 1.8);
+          hg.add(col);
+        });
+        const sealVeil = new THREE.Mesh(new THREE.PlaneGeometry(pSpan * 1.9, h * 0.82), sealedBarrierMat);
+        sealVeil.position.set(0, 2.4 + h * 0.42, d * 0.5 + 2.4);
+        hg.add(sealVeil);
+        const sign = makeHallSignBoard(title, '🔒 暫不開放（後續版本解鎖）', isMaster ? 26 : 19, isMaster ? 5.8 : 4.6);
+        sign.position.set(0, 2.4 + h * 0.72, d * 0.5 + 2.9);
+        hg.add(sign);
+        scene.add(hg);
+      }
+
+      // 左側：左長老大殿（面向東 +X）
+      buildSealedBossHall(QINGYUN_LEFT_ELDER_HALL.x, QINGYUN_LEFT_ELDER_HALL.z, Math.PI / 2, '青雲宗・左長老大殿', false);
+      boxWalls.push({ minX: -118, maxX: -76, minZ: -2482, maxZ: -2428, minY: 9.0, maxY: 42.0 });
+
+      // 右側：右長老大殿（面向西 -X）
+      buildSealedBossHall(QINGYUN_RIGHT_ELDER_HALL.x, QINGYUN_RIGHT_ELDER_HALL.z, -Math.PI / 2, '青雲宗・右長老大殿', false);
+      boxWalls.push({ minX: 76, maxX: 118, minZ: -2482, maxZ: -2428, minY: 9.0, maxY: 42.0 });
+
+      // 正北直走：青雲宗主大殿（面向南 +Z）
+      buildSealedBossHall(QINGYUN_SECT_MASTER_HALL.x, QINGYUN_SECT_MASTER_HALL.z, 0, '青雲宗・宗主大殿', true);
+      boxWalls.push({ minX: -42, maxX: 42, minZ: -2608, maxZ: -2550, minY: 9.0, maxY: 56.0 });
+
+      // 核心廣場外圍空氣圍牆（不掉出邊界）
+      boxWalls.push({ minX: -116, maxX: -110, minZ: -2562, maxZ: -2364, minY: 9.0, maxY: 36.0 });
+      boxWalls.push({ minX: 110, maxX: 116, minZ: -2562, maxZ: -2364, minY: 9.0, maxY: 36.0 });
+      boxWalls.push({ minX: -114, maxX: -16.5, minZ: -2370, maxZ: -2364, minY: 9.0, maxY: 36.0 });
+      boxWalls.push({ minX: 16.5, maxX: 114, minZ: -2370, maxZ: -2364, minY: 9.0, maxY: 36.0 });
+      boxWalls.push({ minX: -114, maxX: -41, minZ: -2562, maxZ: -2554, minY: 9.0, maxY: 36.0 });
+      boxWalls.push({ minX: 41, maxX: 114, minZ: -2562, maxZ: -2554, minY: 9.0, maxY: 36.0 });
 
       // ----------------------------------------------------------------------
       // 6. 青雲宗西側隱藏小徑 → 【青雲宗秘境・萬古劍冢】（非必打隱藏秘境 Boss：劍冢守墓靈・無名殘魂）
@@ -4682,6 +4859,10 @@ window.World3D = (() => {
       WATER_TOWN_CENTER,
       GREEN_GATE_POS,
       ARRAY_ELDER_CENTER,
+      QINGYUN_GOLEM_CENTER,
+      QINGYUN_LEFT_ELDER_HALL,
+      QINGYUN_RIGHT_ELDER_HALL,
+      QINGYUN_SECT_MASTER_HALL,
       IRON_PALM_ARENA_CENTER,
       RIVERBANK_CENTER,
       GREAT_RIVER_CENTER,

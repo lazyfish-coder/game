@@ -22369,6 +22369,16 @@
           state.waterElementUnlocked = true;
           resetNamelessSoulBoss();
           tx = -176; tz = -2035; rotY = -Math.PI / 2; yaw = Math.PI / 2; msg = '🗡️ 已傳送至【青雲宗秘境・萬古劍冢】入口！前方為 60000 血隱藏 Boss【劍冢守墓靈・無名殘魂】！'; col = 0x58ffd2;
+        } else if (dest === 'array_elder') {
+          unlockAllGates();
+          resetArrayElderBoss();
+          tx = 72; tz = -1122; rotY = Math.PI / 2; yaw = -Math.PI / 2; msg = '🟢 已傳送至水鄉綠門【護宗陣道古師・陣法老者】八卦陣台入口！'; col = 0x3effcf;
+        } else if (dest === 'inner_plaza') {
+          unlockAllGates();
+          state.waterElementUnlocked = true;
+          state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
+          if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
+          tx = 0; tz = -2148; msg = '⛩️ 已傳送至【青雲宗・內門演武廣場】！前方小隊長正教導 20 名弟子練武！'; col = 0xffe066;
         }
         closeModals();
         player.pos.set(tx, world.getHeightAt(tx, tz), tz);

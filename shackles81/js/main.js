@@ -9013,22 +9013,31 @@
       }
       if (a.age < a.windup) {
         const p = a.age / a.windup;
-        a.mesh.position.y = a.gy + 54 - p * 12;
+        a.mesh.position.y = a.gy + 38 - p * 6;
       } else if (!a.impacted) {
-        const fp = Math.min(1, (a.age - a.windup) / 0.28);
-        a.mesh.position.y = a.gy + 42 * (1 - fp) + 6;
+        const fp = Math.min(1, (a.age - a.windup) / 0.26);
+        a.mesh.position.y = a.gy + 32 * (1 - fp * fp) + 2;
         if (fp >= 1) {
           a.impacted = true;
-          AUDIO.heavenSplitExplosion();
+          a.impactTime = a.age;
+          AUDIO.heavenSplitExplosion(false);
           camCtrl.shakeIntensity = 1.4;
           spawnRingVfx(new THREE.Vector3(a.tx, a.gy, a.tz), 2.2, 28.0, 0xff79e8, 1.25, 0.42);
           spawnRingVfx(new THREE.Vector3(a.tx, a.gy + 1.0, a.tz), 1.6, 22.0, 0x5ef7ff, 1.05, 0.35);
           spawnSparkBurst(new THREE.Vector3(a.tx, a.gy + 3.0, a.tz), 0xffe066, 42, 20);
           damageAllEnemiesInRadius(new THREE.Vector3(a.tx, a.gy, a.tz), 28.0, a.damage, true, false);
         }
-      } else if (a.age >= a.windup + 1.05) {
-        scene.remove(a.mesh);
-        playerPanguAxeAnims.splice(i, 1);
+      } else {
+        const fadeP = Math.min(1, (a.age - (a.impactTime || a.windup)) / 0.65);
+        if (a.mesh.userData) {
+          if (a.mesh.userData.handleMat) a.mesh.userData.handleMat.opacity = (1 - fadeP) * 0.92;
+          if (a.mesh.userData.bladeOuterMat) a.mesh.userData.bladeOuterMat.opacity = (1 - fadeP) * 0.78;
+          if (a.mesh.userData.bladeCoreMat) a.mesh.userData.bladeCoreMat.opacity = (1 - fadeP) * 0.96;
+        }
+        if (fadeP >= 1) {
+          scene.remove(a.mesh);
+          playerPanguAxeAnims.splice(i, 1);
+        }
       }
     }
   }

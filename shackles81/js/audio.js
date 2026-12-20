@@ -1840,6 +1840,13 @@ window.GameAudio = (() => {
         playMetalRing({ baseFreq: 880, duration: 1.1, volume: 0.18, delay: 0.03, wet: 0.42 });
         playCrystalChime([1174.66, 880, 587.33, 440], 0.11, 0.12, 0.055, 0.44);
       }
+    },
+
+    // 76. 雷劫陣天雷轟擊音
+    lightningStrike() {
+      if (!allowPlay('lightning_strike', 70)) return;
+      playCleanPunch({ startFreq: 190, endFreq: 38, duration: 0.42, volume: 0.34, wet: 0.34 });
+      playSweptNoise({ duration: 0.38, startFreq: jitter(3400, 0.16), endFreq: 180, filterType: 'bandpass', Q: 1.4, volume: 0.28, pink: true, wet: 0.32 });
     }
   };
 })();

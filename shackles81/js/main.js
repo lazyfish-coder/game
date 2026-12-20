@@ -1151,6 +1151,7 @@
   const enemyProjectiles = []; // 血狼王三連血爪飛刃
   const ironPrisons = [];      // 【金・鐵陣】鐵刺囚籠（初開 3s / 大成最多 3 籠 5s）
   const marketCitizens = [];   // 邊境市集民眾（開戰時驚慌逃跑）
+  const qingyunPasserbyDisciples = []; // 青雲宗內門路過巡走弟子（日常在殿閣與廣場步道往來漫步）
   const blackMistClouds = [];  // 千面鬼＆玩家【黑毒粉】黑霧毒域
   const waterPuddles = [];     // 第二章水鬼製造的地板緩速水攤
   const buddhaPalmDrops = [];  // 玩家與鐵掌翻江從天而降的巨型純金如來佛掌
@@ -13460,6 +13461,112 @@
   }
 
   // --------------------------------------------------------------------------
+  // 青雲宗內門路過弟子（14 名宗門弟子在功法閣、藏劍樓、丹藥殿與演武廣場周遭往來走動！）
+  // --------------------------------------------------------------------------
+  function initQingyunPasserbyDisciples() {
+    const routes = [
+      // 西側殿閣長廊南北往返（功法閣 ↔ 藏劍樓 ↔ 丹藥殿 ↔ 執事堂）
+      { pts: [[-31, -2132], [-31, -2176], [-31, -2224], [-31, -2272], [-31, -2302], [-25, -2260], [-25, -2172]], speed: 2.9 },
+      { pts: [[-26, -2296], [-26, -2242], [-26, -2186], [-32, -2142], [-24, -2142]], speed: 2.6 },
+      { pts: [[-33, -2160], [-24, -2160], [-24, -2210], [-33, -2244], [-33, -2196]], speed: 3.1 },
+      // 東側殿閣長廊南北往返
+      { pts: [[31, -2132], [31, -2176], [31, -2224], [31, -2272], [31, -2302], [25, -2260], [25, -2172]], speed: 2.85 },
+      { pts: [[26, -2296], [26, -2242], [26, -2186], [32, -2142], [24, -2142]], speed: 2.7 },
+      { pts: [[33, -2160], [24, -2160], [24, -2210], [33, -2244], [33, -2196]], speed: 3.05 },
+      // 南側內門入口大道東西穿行（剛進青雲宗內門就能看到弟子來來往往！）
+      { pts: [[-30, -2136], [-10, -2136], [12, -2136], [30, -2136], [28, -2156], [-28, -2156]], speed: 2.95 },
+      { pts: [[28, -2148], [6, -2146], [-14, -2148], [-30, -2166], [30, -2166]], speed: 2.75 },
+      { pts: [[-18, -2128], [0, -2142], [20, -2128], [26, -2152], [-22, -2152]], speed: 2.55 },
+      // 北側演武台後方寬道往來漫步
+      { pts: [[-30, -2268], [-8, -2274], [14, -2270], [30, -2268], [28, -2296], [-28, -2296]], speed: 2.8 },
+      { pts: [[28, -2284], [4, -2288], [-18, -2284], [-30, -2304], [30, -2304]], speed: 2.65 },
+      // 環繞整個內門廣場大圈巡步（順時針 / 逆時針）
+      { pts: [[-29, -2144], [29, -2144], [29, -2292], [-29, -2292]], speed: 3.25 },
+      { pts: [[29, -2292], [29, -2144], [-29, -2144], [-29, -2292]], speed: 3.15 },
+      { pts: [[-22, -2168], [22, -2168], [32, -2218], [22, -2266], [-22, -2266], [-32, -2218]], speed: 2.9 }
+    ];
+
+    routes.forEach((rt, idx) => {
+      const md = window.Entities3D.createQingyunDiscipleMesh();
+      const startPt = rt.pts[idx % rt.pts.length];
+      const y = world.getHeightAt(startPt[0], startPt[1]);
+      md.root.position.set(startPt[0], y, startPt[1]);
+      md.root.visible = false;
+      scene.add(md.root);
+      qingyunPasserbyDisciples.push({
+        meshData: md,
+        pts: rt.pts,
+        wpIdx: (idx + 1) % rt.pts.length,
+        pos: new THREE.Vector3(startPt[0], y, startPt[1]),
+        rotY: Math.random() * Math.PI * 2,
+        speed: rt.speed,
+        wait: (idx % 3) * 0.65,
+        sideSafeX: startPt[0] < 0 ? -33 : 33
+      });
+    });
+  }
+
+  function updateQingyunPasserbyDisciples(dt, elapsed) {
+    // 玩家進入青雲宗外門近城牆／內門區域（z <= -2045）才啟用更新與繪製
+    const nearInnerSect = player.pos.z <= -2045;
+    if (!nearInnerSect) {
+      for (let i = 0; i < qingyunPasserbyDisciples.length; i++) {
+        if (qingyunPasserbyDisciples[i].meshData.root.visible) {
+          qingyunPasserbyDisciples[i].meshData.root.visible = false;
+        }
+      }
+      return;
+    }
+
+    for (let i = 0; i < qingyunPasserbyDisciples.length; i++) {
+      const d = qingyunPasserbyDisciples[i];
+      if (!d.meshData.root.visible) d.meshData.root.visible = true;
+      let moving = false;
+
+      if (innerPlazaBattleActive) {
+        // 廣場開戰時路過弟子退至兩側殿閣廊道邊觀戰，不干擾戰鬥視線
+        const tx = d.sideSafeX;
+        const tz = Math.max(-2306, Math.min(-2126, d.pos.z));
+        const dx = tx - d.pos.x;
+        const dz = tz - d.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 1.2) {
+          d.rotY = Math.atan2(dx, dz);
+          d.pos.x += (dx / dist) * 5.2 * dt;
+          d.pos.z += (dz / dist) * 5.2 * dt;
+          moving = true;
+        } else {
+          // 面向廣場中央觀望
+          d.rotY = Math.atan2(0 - d.pos.x, -2218 - d.pos.z);
+        }
+      } else {
+        const tgt = d.pts[d.wpIdx];
+        const dx = tgt[0] - d.pos.x;
+        const dz = tgt[1] - d.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.75) {
+          d.rotY = Math.atan2(dx, dz);
+          d.pos.x += (dx / dist) * d.speed * dt;
+          d.pos.z += (dz / dist) * d.speed * dt;
+          moving = true;
+        } else {
+          d.wait -= dt;
+          if (d.wait <= 0) {
+            d.wpIdx = (d.wpIdx + 1) % d.pts.length;
+            d.wait = 0.8 + Math.random() * 2.2;
+          }
+        }
+      }
+
+      if (moving) world.resolveCollision(d.pos, 0.55);
+      d.pos.y = world.getHeightAt(d.pos.x, d.pos.z);
+      d.meshData.root.position.copy(d.pos);
+      d.meshData.root.rotation.y = d.rotY;
+      window.Entities3D.animateQingyunDisciple(d.meshData, { moving, flying: false, attackAnim: 0 }, dt, elapsed);
+    }
+  }
+
+  // --------------------------------------------------------------------------
   // 第四隻 Boss：黑市情報販・千面鬼（血量 11000，盤踞邊境市集）
   // 變身逃跑民眾偷襲 | 黑毒粉(15/s+緩速) | 雙重後撤跳 | 拔劍三連斬(80×3) | 消失0.3s背後刺穿
   // --------------------------------------------------------------------------
@@ -23500,6 +23607,7 @@
     initBloodWolfKing();
     initBloodWolfGod();
     initMarketCitizens();
+    initQingyunPasserbyDisciples();
     initThousandFaces();
     initPoisonWidow();
     initIronPalmBoss();
@@ -23643,6 +23751,7 @@
         updateBloodWolfGod(dt, simElapsed);
         updatePlayerBloodQiStorm(dt);
         updateMarketCitizens(dt, simElapsed);
+        updateQingyunPasserbyDisciples(dt, simElapsed);
         updateThousandFaces(dt, simElapsed);
         updatePoisonWidow(dt, simElapsed);
         updateIronPalmBoss(dt, simElapsed);

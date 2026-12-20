@@ -490,6 +490,32 @@ window.Entities3D = (() => {
     });
     armR.elbow.add(playerTridentGroup);
 
+    // 彩色神器【盤古・開天斧】（擊敗陣法老者獲得，裝備後手持雙翼彩虹巨斧！）
+    const playerPanguAxeGroup = new THREE.Group();
+    playerPanguAxeGroup.position.set(0, -0.32, 0.06);
+    playerPanguAxeGroup.rotation.x = Math.PI * 0.48;
+    playerPanguAxeGroup.visible = false;
+    const pAxeShaftMat = new THREE.MeshStandardMaterial({ color: 0xffd86b, emissive: 0x925408, emissiveIntensity: 0.65, metalness: 0.85, roughness: 0.22 });
+    const pAxeBladeMat = new THREE.MeshStandardMaterial({ color: 0xff8df2, emissive: 0x4ef5ff, emissiveIntensity: 0.95, metalness: 0.78, roughness: 0.18, side: THREE.DoubleSide });
+    const pAxeShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 2.35, 8), pAxeShaftMat);
+    pAxeShaft.position.y = 0.72;
+    playerPanguAxeGroup.add(pAxeShaft);
+    const pAxeShape = new THREE.Shape();
+    pAxeShape.moveTo(0, -0.45);
+    pAxeShape.quadraticCurveTo(0.68, -0.78, 0.92, -0.18);
+    pAxeShape.quadraticCurveTo(0.96, 0.34, 0.65, 0.68);
+    pAxeShape.quadraticCurveTo(0.28, 0.42, 0, 0.32);
+    pAxeShape.quadraticCurveTo(-0.28, 0.42, -0.65, 0.68);
+    pAxeShape.quadraticCurveTo(-0.96, 0.34, -0.92, -0.18);
+    pAxeShape.quadraticCurveTo(-0.68, -0.78, 0, -0.45);
+    const pAxeBlade = new THREE.Mesh(new THREE.ExtrudeGeometry(pAxeShape, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 }), pAxeBladeMat);
+    pAxeBlade.position.set(0, 1.55, -0.03);
+    playerPanguAxeGroup.add(pAxeBlade);
+    const pAxeCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    pAxeCore.position.set(0, 1.55, 0);
+    playerPanguAxeGroup.add(pAxeCore);
+    armR.elbow.add(playerPanguAxeGroup);
+
     // ========================================================================
     // 玩家身上實體顯現的四部位裝備視覺模組（純外觀美化，零數值增減！）
     // ========================================================================
@@ -936,6 +962,8 @@ window.Entities3D = (() => {
       armR,
       swordGroup,
       playerTridentGroup,
+      playerPanguAxeGroup,
+      pAxeBladeMat,
       bladeMat,
       flyBladeMat,
       fVein,
@@ -1054,6 +1082,15 @@ window.Entities3D = (() => {
       bladeColor: 0xffe2e6,
       robeTint: 0x36121a,
       tier: 5
+    },
+    artifact: {
+      main: 0xff79e8,
+      emissive: 0x4ef5ff,
+      trim: 0xffe066,
+      vein: 0xffffff,
+      aura: 0x70f8ff,
+      robeTint: 0x261a44,
+      tier: 6
     }
   };
 
@@ -1064,10 +1101,14 @@ window.Entities3D = (() => {
     // 1. ⚔️ 武器外觀（劍身色澤、劍氣光膜、華麗護手、劍穗流蘇、傳說翻江鎮雲劍／海皇傳奇三叉戟專屬外觀）
     const wp = equipped.weapon;
     const isTrident = Boolean(wp && (wp.isTrident || wp.id === 'relic_water_trident' || (wp.name && wp.name.includes('三叉戟'))));
+    const isPanguAxe = Boolean(wp && (wp.isPanguAxe || wp.id === 'relic_pangu_axe' || (wp.name && wp.name.includes('開天斧'))));
     if (md.playerTridentGroup) {
       md.playerTridentGroup.visible = isTrident;
     }
-    md.swordGroup.visible = !isTrident;
+    if (md.playerPanguAxeGroup) {
+      md.playerPanguAxeGroup.visible = isPanguAxe;
+    }
+    md.swordGroup.visible = !isTrident && !isPanguAxe;
     if (!wp) {
       md.swordGroup.scale.set(1, 1, 1);
       md.bladeMat.color.setHex(0xeff7ff);
@@ -8536,6 +8577,57 @@ window.Entities3D = (() => {
     return grp;
   }
 
+  // 深海巨獸（巨齒鯊魚血盆巨顎 / 深海觸手海怪，供【汪洋大海】竄出海面撕咬敵人！）
+  function createSeaMonsterMesh(isKraken = false) {
+    const grp = new THREE.Group();
+    if (!isKraken) {
+      // 巨齒鯊：龐大深藍鯊頭＋上下血盆巨顎＋兩排銳利白牙＋背鰭
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x16425b, emissive: 0x0a2538, emissiveIntensity: 0.45, roughness: 0.38 });
+      const bellyMat = new THREE.MeshStandardMaterial({ color: 0xbfe6f5, roughness: 0.5 });
+      const fangMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 2.1, 4.6, 12), bodyMat);
+      trunk.position.y = 2.0;
+      grp.add(trunk);
+      const snout = new THREE.Mesh(new THREE.ConeGeometry(1.55, 2.4, 12), bodyMat);
+      snout.position.set(0, 5.2, 0.35);
+      snout.rotation.x = 0.25;
+      grp.add(snout);
+      const lowerJaw = new THREE.Mesh(new THREE.ConeGeometry(1.25, 1.9, 10), bellyMat);
+      lowerJaw.position.set(0, 4.1, -0.75);
+      lowerJaw.rotation.x = -0.42;
+      grp.add(lowerJaw);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const fang = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.65, 5), fangMat);
+        fang.position.set(Math.cos(a) * 1.15, 4.45, Math.sin(a) * 1.15);
+        fang.rotation.x = Math.PI;
+        grp.add(fang);
+      }
+      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.4, 4), bodyMat);
+      fin.position.set(0, 2.8, -1.7);
+      fin.rotation.x = -0.55;
+      grp.add(fin);
+    } else {
+      // 深海巨型海怪：幽藍發光獨眼巨首＋6 條狂舞深海觸手！
+      const krakenMat = new THREE.MeshStandardMaterial({ color: 0x1b3a5c, emissive: 0x0e6b78, emissiveIntensity: 0.55, roughness: 0.35 });
+      const head = new THREE.Mesh(new THREE.SphereGeometry(1.85, 12, 10), krakenMat);
+      head.scale.set(1.0, 1.35, 1.0);
+      head.position.y = 3.2;
+      grp.add(head);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.52, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+      eye.position.set(0, 3.4, 1.55);
+      grp.add(eye);
+      for (let t = 0; t < 6; t++) {
+        const a = (t / 6) * Math.PI * 2;
+        const tent = new THREE.Mesh(new THREE.ConeGeometry(0.42, 5.2, 7), krakenMat);
+        tent.position.set(Math.cos(a) * 2.1, 2.2, Math.sin(a) * 2.1);
+        tent.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45);
+        grp.add(tent);
+      }
+    }
+    return grp;
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -8591,6 +8683,7 @@ window.Entities3D = (() => {
     createArrayElderMesh,
     animateArrayElder,
     createPanguAxeMesh,
+    createSeaMonsterMesh,
     createIronPalmBossMesh,
     animateIronPalmBoss,
     createLootOrbMesh

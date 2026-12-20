@@ -323,6 +323,17 @@ window.GAME_DATA = (() => {
       color: '#ff5263',
       glow: 'rgba(255, 82, 99, 0.75)',
       decomposeExp: 45
+    },
+    artifact: {
+      key: 'artifact',
+      name: '神器',
+      tier: 6,
+      minBonus: 100,
+      maxBonus: 120,
+      color: '#ff79e8',
+      glow: 'rgba(110, 245, 255, 0.9)',
+      isRainbow: true,
+      decomposeExp: 100
     }
   };
 
@@ -1395,6 +1406,22 @@ window.GAME_DATA = (() => {
       category: '劍冢絕學',
       costText: '耗500·10倍傷·30s',
       desc: '擊敗青雲宗秘境隱藏 Boss【劍冢守墓靈・無名殘魂】獲得的核心劍訣！自己化入 22m 青金開天巨劍高舉劈天而下，引爆滿場雷電烈火、漫天碎石與狂暴立體衝擊波，對 22m 內所有敵人（含御空目標）造成基礎攻擊 10 倍的毀滅重擊！（耗氣 500 · 冷卻 30 秒 · 快捷鍵 6 或槽位 1~5）'
+    },
+    vast_ocean: {
+      id: 'vast_ocean',
+      name: '禁忌・汪洋大海',
+      icon: '🌊',
+      category: '水系禁忌之術',
+      costText: '耗180·持續20s·CD40s',
+      desc: '擊敗陣法老者連破兩鎖解鎖的水系禁忌之術！將整片地板化為浩瀚無垠的汪洋大海（持續 20 秒），海內所有敵人大幅減速，並會遭海下不時竄出的深海巨獸（巨齒鯊／深海海怪）撕咬 3～5 次，每次造成基礎傷害 5 倍的恐怖重傷！（冷卻 40 秒）'
+    },
+    pangu_giant_axe: {
+      id: 'pangu_giant_axe',
+      name: '超大斧氣',
+      icon: '🪓',
+      category: '神器絕學',
+      costText: '耗260·開天巨斧·CD32s',
+      desc: '隨彩色神器【開天斧】一併獲得的毀天滅地絕學！召喚媲美城牆的彩色盤古巨斧自九天劈落，引爆超大範圍彩虹衝擊波，對範圍內所有敵人造成 12 倍基礎傷害！（冷卻 32 秒）'
     }
   };
 
@@ -1409,6 +1436,19 @@ window.GAME_DATA = (() => {
     elements: ['metal', 'wood', 'water', 'fire', 'earth', 'thunder', 'wind', 'time', 'space'],
     shacklesPerElement: 9
   };
+
+  function createPanguHeavenAxe() {
+    return {
+      id: 'relic_pangu_axe',
+      name: '盤古・開天斧',
+      slot: 'weapon',
+      rarity: 'artifact',
+      bonus: 115,
+      isPanguAxe: true,
+      locked: true,
+      desc: '【神器・彩色】擊敗護宗陣道古師・陣法老者獲得的太古開天神器！每砍出一擊都會釋放一道兩個人一般大的彩色開天斧氣橫掃敵陣，並賦予絕學【超大斧氣】！'
+    };
+  }
 
   return {
     PROLOGUE_CHAPTERS,
@@ -1432,6 +1472,7 @@ window.GAME_DATA = (() => {
     createScorchedJadePendant,
     createFanjiangLegendarySword,
     createLegendaryWaterTrident,
+    createPanguHeavenAxe,
     rollEquipment,
     rollMobDrop,
     rollBossDrop,

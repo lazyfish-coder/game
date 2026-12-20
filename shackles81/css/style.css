@@ -3101,3 +3101,19 @@ kbd {
   opacity: 0;
   transition: opacity 0.12s ease-out;
 }
+
+@keyframes artifactRainbowGlow {
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+.rarity-artifact {
+  border-color: #ff79e8 !important;
+  box-shadow: 0 0 16px rgba(110, 245, 255, 0.72), inset 0 0 10px rgba(255, 121, 232, 0.38) !important;
+  animation: artifactRainbowGlow 3.2s linear infinite;
+}
+.rarity-tag.artifact, .gear-rarity.artifact {
+  background: linear-gradient(90deg, #ff5e7e, #ffcf4d, #56f59a, #4ee8ff, #c97dff);
+  color: #12081a !important;
+  font-weight: 900;
+  animation: artifactRainbowGlow 3.2s linear infinite;
+}

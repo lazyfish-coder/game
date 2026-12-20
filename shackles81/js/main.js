@@ -58,6 +58,10 @@
       zhaoWujiDefeated: 0,          // 擊敗青雲宗外門長老「趙無極」次數
     innerPlazaCleared: false,     // 是否已全殲青雲內門演武廣場 20 弟子 + 小隊長
     arrayElderDefeated: 0,        // 擊敗水鄉綠門【陣法老者】次數（解鎖青雲內門）
+    arrayElderShacklesBroken: false, // 擊敗陣法老者連破兩鎖（第 14、15 道）
+    vastOceanUnlocked: false,     // 水系禁忌之術【汪洋大海】
+    panguGiantAxeUnlocked: false, // 神器絕學【超大斧氣】
+    hasPanguAxe: false,           // 彩色神器【盤古・開天斧】
       namelessSoulDefeated: 0,      // 擊敗青雲秘境隱藏 Boss「劍冢守墓靈・無名殘魂」次數
       oneSwordOpensHeavenUnlocked: false, // 獲得劍冢絕學【一劍開天】（10倍基傷・冷卻30秒）
       zhaoShacklesBroken: false,    // 擊敗趙無極後連破兩道枷鎖（第 12、13 道）
@@ -346,6 +350,12 @@
     }
     if (state.oneSwordOpensHeavenUnlocked && !state.unlockedAbilities.includes('one_sword_opens_heaven')) {
       state.unlockedAbilities.push('one_sword_opens_heaven');
+    }
+    if (state.vastOceanUnlocked && !state.unlockedAbilities.includes('vast_ocean')) {
+      state.unlockedAbilities.push('vast_ocean');
+    }
+    if (state.panguGiantAxeUnlocked && !state.unlockedAbilities.includes('pangu_giant_axe')) {
+      state.unlockedAbilities.push('pangu_giant_axe');
     }
     state.abilitySlots = Array.isArray(parsed.abilitySlots) && parsed.abilitySlots.length === DATA.MAX_ABILITY_SLOTS
       ? parsed.abilitySlots.slice()
@@ -969,6 +979,8 @@
     else if (abilityId === 'wolf_transform') toggleWolfTransform();
     else if (abilityId === 'blood_qi_slash') performBloodQiSlash();
     else if (abilityId === 'one_sword_opens_heaven') performOneSwordOpensHeaven();
+    else if (abilityId === 'vast_ocean') performVastOcean();
+    else if (abilityId === 'pangu_giant_axe') performPanguGiantAxe();
     else if (abilityId === 'giant_water_blade') performGiantWaterBlade();
     else if (abilityId === 'water_beam') {
       if (player.waterBeamActive) stopWaterBeam();
@@ -1020,6 +1032,8 @@
     skillWolfTransformCooldown: 0,
     skillBloodQiSlashCooldown: 0,
     skillHeavenSplitCooldown: 0,
+    skillVastOceanCooldown: 0,
+    skillPanguAxeCooldown: 0,
     skillGiantWaterBladeCooldown: 0,
     waterWalk: false,
     waterWalkRippleTick: 0,
@@ -2842,12 +2856,13 @@
     closeModals();
     cleanupShackleAnimMeshes();
 
+    const isArrayElderDouble = mode === 'array_elder_double';
     const isZhaoDouble = mode === 'zhao_double';
     const isIronPalmDouble = mode === 'iron_palm_double';
     const isWidowDouble = mode === 'widow_double';
     const isGhostDouble = mode === 'ghost_double';
     const isWolfDouble = mode === 'wolf_double';
-    const isDouble = mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble;
+    const isDouble = mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble;
     shackleAnim.active = true;
     shackleAnim.mode = mode;
     shackleAnim.timer = 0;
@@ -3028,17 +3043,32 @@
         shackleAnim.spiralRings.forEach((r) => (r.visible = true));
 
         // 永久套用枷鎖打破加成（1/3/5/7/9/11 道，每道全屬性 +20%！）
+        const isArrayElderDouble = shackleAnim.mode === 'array_elder_double';
         const isZhaoDouble = shackleAnim.mode === 'zhao_double';
         const isIronPalmDouble = shackleAnim.mode === 'iron_palm_double';
         const isWidowDouble = shackleAnim.mode === 'widow_double';
         const isGhostDouble = shackleAnim.mode === 'ghost_double';
         const isWolfDouble = shackleAnim.mode === 'wolf_double';
-        const isDouble = shackleAnim.mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble;
+        const isDouble = shackleAnim.mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble;
         state.firstShackleBroken = true;
         state.metalAbilityUnlocked = true;
         unlockAbility('metal_spikes', true);
 
-        if (isZhaoDouble) {
+        if (isArrayElderDouble) {
+          state.arrayElderShacklesBroken = true;
+          state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 15);
+          state.vastOceanUnlocked = true;
+          state.panguGiantAxeUnlocked = true;
+          unlockAbility('vast_ocean', true);
+          unlockAbility('pangu_giant_axe', true);
+          if (!state.hasPanguAxe) {
+            state.hasPanguAxe = true;
+            const axeItem = DATA.createPanguHeavenAxe();
+            addItemToInventory(axeItem, false);
+            state.equipped.weapon = axeItem;
+            syncPlayerEquipmentVisuals();
+          }
+        } else if (isZhaoDouble) {
           state.zhaoShacklesBroken = true;
           state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 13);
           state.waterElementUnlocked = true;
@@ -8688,6 +8718,321 @@
     return Boolean(wp && (wp.isTrident || wp.id === 'relic_water_trident' || (wp.name && wp.name.includes('三叉戟'))));
   }
 
+
+  function isPlayerWieldingPanguAxe() {
+    const wp = state.equipped && state.equipped.weapon;
+    return Boolean(wp && (wp.isPanguAxe || wp.id === 'relic_pangu_axe' || (wp.name && wp.name.includes('開天斧'))));
+  }
+
+  // 神器【盤古・開天斧】普攻專屬：每砍出一擊都飛出一道「兩個人一般大（寬約 4.4m）」的彩色開天斧氣！
+  function spawnPanguSwingAxeWave(stats, isThirdHit, comboStep) {
+    const dir = new THREE.Vector3(Math.sin(player.rotY), 0, Math.cos(player.rotY)).normalize();
+    const scale = isThirdHit ? 1.28 : 1.05;
+    const hueBase = (performance.now() * 0.0005 + comboStep * 0.3) % 1;
+    const c1 = new THREE.Color().setHSL(hueBase, 1.0, 0.62);
+    const c2 = new THREE.Color().setHSL((hueBase + 0.33) % 1, 1.0, 0.65);
+
+    const waveGroup = new THREE.Group();
+    const rollGroup = new THREE.Group();
+    const arcPlane = new THREE.Group();
+    arcPlane.rotation.x = Math.PI / 2;
+
+    const arc = Math.PI * 0.96;
+    const outerMat = new THREE.MeshBasicMaterial({ color: c1, transparent: true, opacity: 0.95 });
+    const waveOuter = new THREE.Mesh(new THREE.TorusGeometry(2.2 * scale, 0.24 * scale, 10, 26, arc), outerMat);
+    waveOuter.rotation.z = Math.PI / 2 - arc / 2;
+    arcPlane.add(waveOuter);
+
+    const innerMat = new THREE.MeshBasicMaterial({ color: c2, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+    const waveInner = new THREE.Mesh(new THREE.TorusGeometry(2.05 * scale, 0.13 * scale, 8, 22, arc * 0.9), innerMat);
+    waveInner.rotation.z = Math.PI / 2 - (arc * 0.9) / 2;
+    arcPlane.add(waveInner);
+
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.48, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const waveGlow = new THREE.Mesh(new THREE.RingGeometry(1.05 * scale, 2.38 * scale, 24, 1, Math.PI / 2 - arc / 2, arc), glowMat);
+    arcPlane.add(waveGlow);
+
+    if (comboStep === 1) rollGroup.rotation.z = 0.22;
+    else if (comboStep === 2) rollGroup.rotation.z = -0.22;
+    else rollGroup.rotation.z = Math.PI * 0.5;
+
+    rollGroup.add(arcPlane);
+    waveGroup.add(rollGroup);
+    waveGroup.rotation.y = player.rotY;
+
+    const startPos = player.pos.clone().add(new THREE.Vector3(0, 1.45, 0)).addScaledVector(dir, 1.8);
+    waveGroup.position.copy(startPos);
+    scene.add(waveGroup);
+
+    AUDIO.swordWave();
+    projectiles.push({
+      kind: 'pangu_swing_axe',
+      mesh: waveGroup,
+      pos: startPos,
+      altOffset: player.flightAltOffset || 0,
+      dir,
+      speed: 31,
+      hitRadius: 4.4 * scale,
+      damage: Math.round(stats.attack * (isThirdHit ? 1.85 : 1.45)),
+      life: 1.05,
+      hitIds: new Set()
+    });
+  }
+
+  // ── 水系禁忌之術：【汪洋大海】（整片地板化為大海 · 減速 · 3~5次深海巨獸咬擊每次5倍基傷 · 持續20s · 冷卻40s）──
+  const vastOceanState = {
+    active: false,
+    timer: 0,
+    duration: 20.0,
+    radius: 36.0,
+    center: new THREE.Vector3(),
+    groundY: 0,
+    group: null,
+    waveRing: null,
+    biteTimes: [],
+    biteIdx: 0,
+    monsters: []
+  };
+
+  // ── 神器絕學：【超大斧氣】（玩家召喚城牆級盤古彩虹巨斧從天劈落 · 12倍基傷 · 冷卻32s）──
+  const playerPanguAxeAnims = [];
+
+  function damageAllEnemiesInRadius(centerPos, radius, dmg, isCrit = true, applySlow = false) {
+    mobs.forEach((m) => {
+      if (!m.alive) return;
+      if (Math.hypot(m.pos.x - centerPos.x, m.pos.z - centerPos.z) <= radius + 1.0) {
+        if (applySlow) m.slowTimer = Math.max(m.slowTimer || 0, 1.6);
+        if (dmg > 0) damageMob(m, dmg, isCrit);
+      }
+    });
+    const hitSingleBoss = (b, fn, rAdd = 2.0) => {
+      if (b && b.alive && Math.hypot(b.pos.x - centerPos.x, b.pos.z - centerPos.z) <= radius + rAdd) {
+        if (applySlow) b.slowTimer = Math.max(b.slowTimer || 0, 1.6);
+        if (dmg > 0) fn(dmg, isCrit);
+      }
+    };
+    hitSingleBoss(boss, damageBoss, 2.2);
+    hitSingleBoss(corpseDaoist, damageCorpseDaoist, 2.2);
+    hitSingleBoss(bloodWolfKing, damageBloodWolfKing, 2.6);
+    hitSingleBoss(bloodWolfGod, damageBloodWolfGod, 2.8);
+    hitSingleBoss(thousandFaces, damageThousandFaces, 2.2);
+    hitSingleBoss(poisonWidow, damagePoisonWidow, 2.2);
+    hitSingleBoss(ironPalmBoss, damageIronPalmBoss, 2.6);
+    hitSingleBoss(giantTurtleBoss, damageGiantTurtleBoss, 4.5);
+    hitSingleBoss(waterKingBoss, damageWaterKingBoss, 2.6);
+    hitSingleBoss(zhaoWujiBoss, damageZhaoWujiBoss, 2.8);
+    hitSingleBoss(namelessSoulBoss, damageNamelessSoulBoss, 2.8);
+    hitSingleBoss(arrayElderBoss, damageArrayElderBoss, 2.8);
+    elderClones.forEach((cl) => {
+      if (cl.alive && Math.hypot(cl.pos.x - centerPos.x, cl.pos.z - centerPos.z) <= radius + 1.4) {
+        if (dmg > 0) damageElderClone(cl, dmg, isCrit);
+      }
+    });
+  }
+
+  function performVastOcean() {
+    if (!state.vastOceanUnlocked && !state.unlockedAbilities.includes('vast_ocean')) {
+      showToast('尚未解鎖水系禁忌之術【汪洋大海】！（擊敗水鄉綠門陣法老者獲得）', 'warn');
+      return;
+    }
+    if (player.skillVastOceanCooldown > 0) {
+      showToast(`【汪洋大海】冷卻中（剩餘 ${player.skillVastOceanCooldown.toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    const cost = 180;
+    if (player.energy < cost) {
+      showToast(`靈氣不足！施展【汪洋大海】需要 ${cost} 能量。`, 'warn');
+      return;
+    }
+    player.energy -= cost;
+    player.skillVastOceanCooldown = 40.0;
+
+    if (vastOceanState.group) scene.remove(vastOceanState.group);
+    vastOceanState.monsters.forEach((m) => scene.remove(m.mesh));
+    vastOceanState.monsters.length = 0;
+
+    const gy = world.getHeightAt(player.pos.x, player.pos.z);
+    vastOceanState.active = true;
+    vastOceanState.timer = 0;
+    vastOceanState.center.set(player.pos.x, gy, player.pos.z);
+    vastOceanState.groundY = gy;
+
+    // 隨機安排 3 ~ 5 次深海巨獸突襲咬擊時間點（分佈於 20 秒內）
+    const totalBites = 3 + Math.floor(Math.random() * 3); // 3, 4, 或 5 次
+    const times = [];
+    for (let i = 0; i < totalBites; i++) {
+      const slotStart = 1.6 + (i * 16.5) / totalBites;
+      times.push(slotStart + Math.random() * (14.5 / totalBites));
+    }
+    times.sort((a, b) => a - b);
+    vastOceanState.biteTimes = times;
+    vastOceanState.biteIdx = 0;
+
+    const grp = new THREE.Group();
+    grp.position.set(player.pos.x, gy + 0.16, player.pos.z);
+    const seaDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(vastOceanState.radius, 48),
+      new THREE.MeshBasicMaterial({ color: 0x0a5b88, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false })
+    );
+    seaDisc.rotation.x = -Math.PI / 2;
+    const waveRing = new THREE.Mesh(
+      new THREE.RingGeometry(vastOceanState.radius - 1.4, vastOceanState.radius, 48),
+      new THREE.MeshBasicMaterial({ color: 0x5ef7ff, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    waveRing.rotation.x = -Math.PI / 2;
+    waveRing.position.y = 0.06;
+    grp.add(seaDisc, waveRing);
+    scene.add(grp);
+    vastOceanState.group = grp;
+    vastOceanState.waveRing = waveRing;
+
+    AUDIO.waterSplash();
+    camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.65);
+    spawnRingVfx(vastOceanState.center, 2.0, vastOceanState.radius, 0x38bdf8, 0.95, 0.35);
+    showToast(`🌊 水系禁忌【汪洋大海】展開！整片大地化為深海（持續 20 秒 · 深海巨獸將突襲咬擊 ${totalBites} 次！）`, 'gold');
+    updateHUD();
+  }
+
+  function performPanguGiantAxe() {
+    if (!state.panguGiantAxeUnlocked && !state.unlockedAbilities.includes('pangu_giant_axe')) {
+      showToast('尚未解鎖【超大斧氣】！（擊敗水鄉綠門陣法老者獲得）', 'warn');
+      return;
+    }
+    if (player.skillPanguAxeCooldown > 0) {
+      showToast(`【超大斧氣】冷卻中（剩餘 ${player.skillPanguAxeCooldown.toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    const cost = 260;
+    if (player.energy < cost) {
+      showToast(`靈氣不足！施展【超大斧氣】需要 ${cost} 能量。`, 'warn');
+      return;
+    }
+    player.energy -= cost;
+    player.skillPanguAxeCooldown = 32.0;
+
+    const dir = new THREE.Vector3(Math.sin(player.rotY), 0, Math.cos(player.rotY)).normalize();
+    const tx = player.pos.x + dir.x * 16;
+    const tz = player.pos.z + dir.z * 16;
+    const gy = world.getHeightAt(tx, tz);
+    const axeMesh = window.Entities3D.createPanguAxeMesh();
+    axeMesh.scale.setScalar(0.92);
+    axeMesh.position.set(tx, gy + 54, tz);
+    axeMesh.rotation.y = player.rotY;
+    scene.add(axeMesh);
+
+    AUDIO.bossCharge(true);
+    showToast('🪓 神器絕學【超大斧氣】！召喚彩色盤古開天巨斧自九天劈落！', 'gold');
+    playerPanguAxeAnims.push({
+      mesh: axeMesh,
+      tx, tz, gy,
+      age: 0,
+      windup: 0.72,
+      impacted: false,
+      damage: Math.round(getPlayerStats().attack * 12)
+    });
+    updateHUD();
+  }
+
+  function updateVastOceanAndPanguAxe(dt, elapsed) {
+    // 1. 更新【汪洋大海】持續 20 秒＋減速＋3~5 次深海巨獸咬擊（每次 5 倍基礎傷害）
+    if (vastOceanState.active) {
+      vastOceanState.timer += dt;
+      if (vastOceanState.waveRing) {
+        vastOceanState.waveRing.rotation.z += dt * 0.65;
+        const pulse = 1 + Math.sin(elapsed * 4.5) * 0.025;
+        vastOceanState.group.scale.set(pulse, 1, pulse);
+      }
+      // 持續減速海內所有敵人
+      damageAllEnemiesInRadius(vastOceanState.center, vastOceanState.radius, 0, false, true);
+
+      // 觸發排程中的深海巨獸竄出咬擊！
+      while (vastOceanState.biteIdx < vastOceanState.biteTimes.length && vastOceanState.timer >= vastOceanState.biteTimes[vastOceanState.biteIdx]) {
+        vastOceanState.biteIdx += 1;
+        // 優先鎖定海內的活著敵人或 Boss
+        const candidates = [];
+        mobs.forEach((m) => { if (m.alive && Math.hypot(m.pos.x - vastOceanState.center.x, m.pos.z - vastOceanState.center.z) <= vastOceanState.radius) candidates.push(m.pos); });
+        elderClones.forEach((cl) => { if (cl.alive && Math.hypot(cl.pos.x - vastOceanState.center.x, cl.pos.z - vastOceanState.center.z) <= vastOceanState.radius) candidates.push(cl.pos); });
+        [boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces, poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss, zhaoWujiBoss, namelessSoulBoss, arrayElderBoss].forEach((b) => {
+          if (b && b.alive && Math.hypot(b.pos.x - vastOceanState.center.x, b.pos.z - vastOceanState.center.z) <= vastOceanState.radius + 4) candidates.push(b.pos);
+        });
+        let bitePos;
+        if (candidates.length > 0) {
+          bitePos = candidates[Math.floor(Math.random() * candidates.length)].clone();
+        } else {
+          const a = Math.random() * Math.PI * 2;
+          const r = Math.random() * (vastOceanState.radius * 0.65);
+          bitePos = new THREE.Vector3(vastOceanState.center.x + Math.cos(a) * r, vastOceanState.groundY, vastOceanState.center.z + Math.sin(a) * r);
+        }
+        const isKraken = Math.random() < 0.45;
+        const mMesh = window.Entities3D.createSeaMonsterMesh(isKraken);
+        mMesh.position.set(bitePos.x, vastOceanState.groundY - 4.5, bitePos.z);
+        mMesh.rotation.y = Math.random() * Math.PI * 2;
+        scene.add(mMesh);
+        vastOceanState.monsters.push({ mesh: mMesh, baseY: vastOceanState.groundY, age: 0, dur: 1.35 });
+
+        const biteDmg = Math.round(getPlayerStats().attack * 5);
+        AUDIO.waterSplash();
+        AUDIO.bossSlam();
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.52);
+        spawnRingVfx(new THREE.Vector3(bitePos.x, vastOceanState.groundY + 0.3, bitePos.z), 1.0, 9.2, 0x5ef7ff, 0.85, 0.28);
+        spawnSparkBurst(new THREE.Vector3(bitePos.x, vastOceanState.groundY + 2.4, bitePos.z), 0x8efcff, 18, 12);
+        addFloatingText(new THREE.Vector3(bitePos.x, vastOceanState.groundY + 4.8, bitePos.z), isKraken ? '🐙 深海海怪撕咬！(5倍傷)' : '🦈 巨齒鯊破海狂咬！(5倍傷)', '#72f7ff', 21);
+        damageAllEnemiesInRadius(bitePos, 8.2, biteDmg, true, true);
+      }
+
+      if (vastOceanState.timer >= vastOceanState.duration) {
+        vastOceanState.active = false;
+        if (vastOceanState.group) {
+          scene.remove(vastOceanState.group);
+          vastOceanState.group = null;
+        }
+      }
+    }
+
+    // 更新竄出海面的深海巨獸動畫
+    for (let i = vastOceanState.monsters.length - 1; i >= 0; i--) {
+      const sm = vastOceanState.monsters[i];
+      sm.age += dt;
+      const p = Math.min(1, sm.age / sm.dur);
+      const lift = Math.sin(p * Math.PI) * 5.6;
+      sm.mesh.position.y = sm.baseY - 4.2 + lift;
+      sm.mesh.rotation.y += dt * 1.6;
+      if (sm.age >= sm.dur) {
+        scene.remove(sm.mesh);
+        vastOceanState.monsters.splice(i, 1);
+      }
+    }
+
+    // 2. 更新玩家【超大斧氣】彩色盤古巨斧劈落與爆炸（12 倍基傷！）
+    for (let i = playerPanguAxeAnims.length - 1; i >= 0; i--) {
+      const a = playerPanguAxeAnims[i];
+      a.age += dt;
+      const hue = (elapsed * 0.85) % 1;
+      if (a.mesh.userData && a.mesh.userData.bladeOuterMat) {
+        a.mesh.userData.bladeOuterMat.color.setHSL(hue, 1.0, 0.62);
+      }
+      if (a.age < a.windup) {
+        const p = a.age / a.windup;
+        a.mesh.position.y = a.gy + 54 - p * 12;
+      } else if (!a.impacted) {
+        const fp = Math.min(1, (a.age - a.windup) / 0.28);
+        a.mesh.position.y = a.gy + 42 * (1 - fp) + 6;
+        if (fp >= 1) {
+          a.impacted = true;
+          AUDIO.heavenSplitExplosion();
+          camCtrl.shakeIntensity = 1.4;
+          spawnRingVfx(new THREE.Vector3(a.tx, a.gy, a.tz), 2.2, 28.0, 0xff79e8, 1.25, 0.42);
+          spawnRingVfx(new THREE.Vector3(a.tx, a.gy + 1.0, a.tz), 1.6, 22.0, 0x5ef7ff, 1.05, 0.35);
+          spawnSparkBurst(new THREE.Vector3(a.tx, a.gy + 3.0, a.tz), 0xffe066, 42, 20);
+          damageAllEnemiesInRadius(new THREE.Vector3(a.tx, a.gy, a.tz), 28.0, a.damage, true, false);
+        }
+      } else if (a.age >= a.windup + 1.05) {
+        scene.remove(a.mesh);
+        playerPanguAxeAnims.splice(i, 1);
+      }
+    }
+  }
+
   function isPlayerWieldingMythicSword() {
     const wp = state.equipped && state.equipped.weapon;
     return Boolean(wp && wp.rarity === 'mythic' && !isPlayerWieldingTrident());
@@ -10306,9 +10651,40 @@
       gainSpiritStones(2500, arrayElderBoss.pos);
       const drop = DATA.rollBossDrop();
       spawnLootOrb(arrayElderBoss.pos, drop);
+      const firstElderClear = !state.arrayElderShacklesBroken;
       updateBossHUD();
       updateHUD();
-      showToast('🏆 擊敗【護宗陣道古師・陣法老者】！青雲宗內門護宗大陣徹底崩解，內門大門現已洞開！', 'gold');
+      if (firstElderClear) {
+        startShackleBreakCutscene('array_elder_double', () => {
+          showToast('⛓️ 連破兩道枷鎖！解鎖水系禁忌【汪洋大海】、彩色神器【開天斧】＆【超大斧氣】，青雲宗內門大門已洞開！', 'gold');
+          showBossVictoryRewardsModal({
+            bossName: '護宗陣道古師・陣法老者',
+            subtitle: '護宗大陣崩解，青雲宗內門大門現已洞開！連破第 14、15 道枷鎖！',
+            items: [
+              {
+                icon: '⛓️',
+                title: `再開兩道枷鎖（累計 ${state.shacklesBrokenCount} / 81 道）`,
+                tag: '全屬性 +40%',
+                desc: '體內枷鎖再碎兩道，全屬性永久再提升 +40%！'
+              },
+              {
+                icon: '🌊',
+                title: '水系禁忌之術：【汪洋大海】',
+                tag: '持續20s · 巨獸咬3~5次(5倍傷) · CD40s',
+                desc: '將整片地板化為汪洋大海，海內敵人大幅減速，並會遭海下竄出的深海巨獸（巨齒鯊／海怪）咬擊 3～5 次，每次造成 5 倍基礎傷害！'
+              },
+              {
+                icon: '🪓',
+                title: '彩色神器：【盤古・開天斧】＆絕學【超大斧氣】',
+                tag: '神器・彩色（已自動裝備）',
+                desc: '每砍出一擊都會釋放兩個人一般大的彩色開天斧氣！同時領悟絕學【超大斧氣】，召喚城牆級開天巨斧劈落造成 12 倍毀滅重擊！'
+              }
+            ]
+          });
+        });
+      } else {
+        showToast('🏆 再次擊敗【陣法老者】！青雲宗內門大門已開啟！', 'gold');
+      }
       return;
     }
 
@@ -16079,7 +16455,9 @@
         md.slashGroup.rotation.set(-0.42, 0, Math.PI * 0.44);
       }
       // 神話級長劍專屬技能：每一劍皆順勢斬出一道貫穿赤金神話劍氣！
-      if (isPlayerWieldingMythicSword()) {
+      if (isPlayerWieldingPanguAxe()) {
+        spawnPanguSwingAxeWave(stats, isThirdHit, player.comboStep);
+      } else if (isPlayerWieldingMythicSword()) {
         spawnMythicSwingSwordWave(stats, isThirdHit, player.comboStep);
       }
     }
@@ -17179,6 +17557,8 @@
     if (player.skillWolfTransformCooldown > 0) player.skillWolfTransformCooldown = Math.max(0, player.skillWolfTransformCooldown - dt);
     if (player.skillBloodQiSlashCooldown > 0) player.skillBloodQiSlashCooldown = Math.max(0, player.skillBloodQiSlashCooldown - dt);
     if (player.skillHeavenSplitCooldown > 0) player.skillHeavenSplitCooldown = Math.max(0, player.skillHeavenSplitCooldown - dt);
+    if (player.skillVastOceanCooldown > 0) player.skillVastOceanCooldown = Math.max(0, player.skillVastOceanCooldown - dt);
+    if (player.skillPanguAxeCooldown > 0) player.skillPanguAxeCooldown = Math.max(0, player.skillPanguAxeCooldown - dt);
     if (player.skillGiantWaterBladeCooldown > 0) player.skillGiantWaterBladeCooldown = Math.max(0, player.skillGiantWaterBladeCooldown - dt);
     if (bellStrikeCooldown > 0) bellStrikeCooldown = Math.max(0, bellStrikeCooldown - dt);
     if (player.hurtFlash > 0) player.hurtFlash -= dt;
@@ -19809,10 +20189,21 @@
       } else if (abId === 'giant_water_blade') {
         if (cdEl) cdEl.textContent = player.skillGiantWaterBladeCooldown > 0 ? player.skillGiantWaterBladeCooldown.toFixed(1) + 's' : '';
         if (costEl) costEl.textContent = '耗85·十倍巨刃';
+      } else if (abId === 'vast_ocean') {
+        state.vastOceanUnlocked = true;
+      } else if (abId === 'pangu_giant_axe') {
+        state.panguGiantAxeUnlocked = true;
       } else if (abId === 'one_sword_opens_heaven') {
         if (cdEl) cdEl.textContent = player.skillHeavenSplitCooldown > 0 ? player.skillHeavenSplitCooldown.toFixed(1) + 's' : '';
         if (costEl) costEl.textContent = '耗500·10倍傷';
         if (btnEl) btnEl.classList.toggle('active-flight', playerHeavenSplitAnim.active);
+      } else if (abId === 'vast_ocean') {
+        if (cdEl) cdEl.textContent = player.skillVastOceanCooldown > 0 ? player.skillVastOceanCooldown.toFixed(1) + 's' : '';
+        if (costEl) costEl.textContent = vastOceanState.active ? `海域展開 ${(vastOceanState.duration - vastOceanState.timer).toFixed(0)}s` : '耗180·巨獸咬5倍';
+        if (btnEl) btnEl.classList.toggle('active-flight', vastOceanState.active);
+      } else if (abId === 'pangu_giant_axe') {
+        if (cdEl) cdEl.textContent = player.skillPanguAxeCooldown > 0 ? player.skillPanguAxeCooldown.toFixed(1) + 's' : '';
+        if (costEl) costEl.textContent = '耗260·12倍巨斧';
       } else if (abId === 'water_beam') {
         if (cdEl) cdEl.textContent = '';
         if (costEl) costEl.textContent = player.waterBeamActive ? (state.waterBeamMastered ? '大成巨柱噴射中' : '噴射中·跟鼠連爆') : (state.waterBeamMastered ? '大成·3倍巨水柱' : '長按·跟鼠連爆');
@@ -22828,6 +23219,11 @@
         updateZhaoWujiBoss(dt, simElapsed);
         updateNamelessSoulBoss(dt, simElapsed);
       updateArrayElderBoss(dt, simElapsed);
+      updateVastOceanAndPanguAxe(dt, simElapsed);
+      if (player.meshData && player.meshData.pAxeBladeMat && isPlayerWieldingPanguAxe()) {
+        player.meshData.pAxeBladeMat.color.setHSL((simElapsed * 0.45) % 1, 1.0, 0.65);
+        player.meshData.pAxeBladeMat.emissive.setHSL(((simElapsed * 0.45) + 0.5) % 1, 1.0, 0.5);
+      }
         updatePlayerTridentBoomerang(dt);
         updatePlayerWaterBeam(dt);
         updateAllyZombies(dt, simElapsed);

@@ -3506,15 +3506,16 @@ window.World3D = (() => {
 
       // ----------------------------------------------------------------------
       // 5b. 【青雲宗・內門演武廣場】(z: -2116 .. -2318, y = 10.0m，打敗趙無極開門後可步入！)
-      // 左右兩側林立宗門殿閣建築，中央廣場由小隊長教導 20 名青雲弟子練武！
+      // 獨立群組以便在核心 Boss 廣場時整塊空間剔除，大幅提升幀率！
       // ----------------------------------------------------------------------
+      const innerPlazaGroup = new THREE.Group();
       const innerPlazaFloor = new THREE.Mesh(
         new THREE.BoxGeometry(142, 0.45, 204),
         new THREE.MeshStandardMaterial({ color: 0x384b59, roughness: 0.86, metalness: 0.08 })
       );
       innerPlazaFloor.position.set(0, 9.88, -2218);
       innerPlazaFloor.receiveShadow = true;
-      scene.add(innerPlazaFloor);
+      innerPlazaGroup.add(innerPlazaFloor);
 
       // 內門廣場中央青玉御道與金邊飾條
       const innerAvenue = new THREE.Mesh(
@@ -3522,11 +3523,11 @@ window.World3D = (() => {
         new THREE.MeshStandardMaterial({ color: 0x4b6373, roughness: 0.8, metalness: 0.1 })
       );
       innerAvenue.position.set(0, 10.12, -2216);
-      scene.add(innerAvenue);
+      innerPlazaGroup.add(innerAvenue);
       [-8.3, 8.3].forEach((bx) => {
         const trim = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.18, 196), qingyunGoldMat);
         trim.position.set(bx, 10.14, -2216);
-        scene.add(trim);
+        innerPlazaGroup.add(trim);
       });
 
       // 中央【演武校場高台】(z = -2218，小隊長站立指導眾弟子練武！)
@@ -3535,14 +3536,14 @@ window.World3D = (() => {
         new THREE.MeshStandardMaterial({ color: 0x2c4252, roughness: 0.82, metalness: 0.12 })
       );
       drillStage.position.set(0, 10.18, -2218);
-      scene.add(drillStage);
+      innerPlazaGroup.add(drillStage);
       const drillRing = new THREE.Mesh(
         new THREE.RingGeometry(27.2, 28.5, 48),
         new THREE.MeshBasicMaterial({ color: 0xffd86b, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
       );
       drillRing.rotation.x = -Math.PI / 2;
       drillRing.position.set(0, 10.35, -2218);
-      scene.add(drillRing);
+      innerPlazaGroup.add(drillRing);
 
       // 左右兩側宏偉青雲內門建築群（功法閣、藏劍樓、丹藥殿、執事堂，皆附實心碰撞！）
       const innerHallRoofMat = new THREE.MeshStandardMaterial({ color: 0x154d5c, roughness: 0.42, metalness: 0.28 });
@@ -3563,7 +3564,6 @@ window.World3D = (() => {
           const hallBody = new THREE.Mesh(new THREE.BoxGeometry(17.5, bodyH, 21), jadeWhiteMat);
           hallBody.position.y = 1.4 + bodyH * 0.5;
           hallG.add(hallBody);
-          // 面向廣場側的暖光雕花窗與紅漆柱
           const faceX = bx < 0 ? 8.85 : -8.85;
           [-5.5, 0, 5.5].forEach((wz) => {
             const win = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.2), innerHallWindowMat);
@@ -3583,7 +3583,7 @@ window.World3D = (() => {
           const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.45, 2.2, 8), qingyunGoldMat);
           spire.position.y = 1.4 + bodyH + 6.1;
           hallG.add(spire);
-          scene.add(hallG);
+          innerPlazaGroup.add(hallG);
           boxWalls.push({
             minX: bx - 10.2,
             maxX: bx + 10.2,
@@ -3594,6 +3594,7 @@ window.World3D = (() => {
           });
         });
       });
+      scene.add(innerPlazaGroup);
 
       // 內門廣場東西圍牆與北側通往【核心四象 Boss 廣場】之宏偉仙門通道（中開 32m 大道！）
       boxWalls.push({ minX: -72, maxX: -66, minZ: -2324, maxZ: -2114, minY: 9.0, maxY: 32.0 });

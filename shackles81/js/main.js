@@ -2306,9 +2306,17 @@
   // --------------------------------------------------------------------------
   // 3D 特效（震波、刀光、靈氣劍芒、突破金柱）
   // --------------------------------------------------------------------------
+  const SHARED_RING_VFX_GEO = new THREE.RingGeometry(0.65, 1.0, 24);
+  const SHARED_SPARK_VFX_GEO = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+  function _disposeVfxEntry(v) {
+    if (!v || !v.mesh) return;
+    scene.remove(v.mesh);
+    if (v.mesh.material && v.mesh.material.dispose) v.mesh.material.dispose();
+  }
   function spawnRingVfx(pos, startR, endR, colorHex, duration = 0.5, yOffset = 0.25) {
+    if (vfxList.length >= 140) _disposeVfxEntry(vfxList.shift());
     const mesh = new THREE.Mesh(
-      new THREE.RingGeometry(0.65, 1.0, 36),
+      SHARED_RING_VFX_GEO,
       new THREE.MeshBasicMaterial({
         color: colorHex,
         transparent: true,
@@ -2324,6 +2332,7 @@
     vfxList.push({
       mesh,
       type: 'ring',
+      sharedGeo: true,
       startR,
       endR,
       life: duration,
@@ -2349,9 +2358,11 @@
   }
 
   function spawnSparkBurst(pos, colorHex, count = 12, speed = 7) {
-    for (let i = 0; i < count; i++) {
+    const n = Math.min(count, 22);
+    for (let i = 0; i < n; i++) {
+      if (vfxList.length >= 140) _disposeVfxEntry(vfxList.shift());
       const m = new THREE.Mesh(
-        new THREE.BoxGeometry(0.16, 0.16, 0.16),
+        SHARED_SPARK_VFX_GEO,
         new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 })
       );
       m.position.set(pos.x, pos.y + 1.0, pos.z);
@@ -2359,7 +2370,7 @@
       const spd = speed * (0.4 + Math.random() * 0.75);
       const vel = new THREE.Vector3(Math.cos(a) * spd, 2.5 + Math.random() * 4.5, Math.sin(a) * spd);
       scene.add(m);
-      vfxList.push({ mesh: m, type: 'spark', vel, life: 0.45 + Math.random() * 0.25, maxLife: 0.65 });
+      vfxList.push({ mesh: m, type: 'spark', sharedGeo: true, vel, life: 0.45 + Math.random() * 0.25, maxLife: 0.65 });
     }
   }
 
@@ -9042,8 +9053,8 @@
     const rockGeo = new THREE.DodecahedronGeometry(2.6, 0);
     const rockMatDark = new THREE.MeshStandardMaterial({ color: 0x2b1810, emissive: 0xff5a18, emissiveIntensity: 0.9, roughness: 0.72 });
     const rockMatGlow = new THREE.MeshBasicMaterial({ color: 0xffcf40 });
-    for (let i = 0; i < 36; i++) {
-      const a = (i / 36) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
       const spd = 28 + Math.random() * 68;
       const rk = new THREE.Mesh(rockGeo, i % 3 === 0 ? rockMatGlow : rockMatDark);
       const sc = 0.8 + Math.random() * 2.2;
@@ -9449,6 +9460,10 @@
 
       if (ex.age >= ex.dur) {
         scene.remove(ex.grp);
+        ex.grp.traverse((ch) => {
+          if (ch.geometry && ch.geometry.dispose) ch.geometry.dispose();
+          if (ch.material && ch.material.dispose) ch.material.dispose();
+        });
         panguExplosions.splice(i, 1);
       }
     }
@@ -11748,7 +11763,7 @@
         gateGolemBoss.pos.z = Math.max(-2546, Math.min(-2372, gateGolemBoss.pos.z));
         moving = true;
         if (gateGolemBoss.speedTrailCd <= 0) {
-          gateGolemBoss.speedTrailCd = 0.08;
+          gateGolemBoss.speedTrailCd = 0.24;
           spawnRingVfx(new THREE.Vector3(gateGolemBoss.pos.x, gateGolemBoss.pos.y + 1.4, gateGolemBoss.pos.z), 0.5, 3.0, 0x58ffd2, 0.22, 0.12);
         }
       } else {
@@ -11798,7 +11813,11 @@
     gateGolemBoss.meshData.root.position.copy(gateGolemBoss.pos);
     gateGolemBoss.meshData.root.rotation.y = gateGolemBoss.rotY;
     window.Entities3D.animateGateGolem(gateGolemBoss.meshData, { state: gateGolemBoss.state, moving, phasePct }, dt, elapsed);
-    updateBossHUD();
+    gateGolemBoss.hudCd = (gateGolemBoss.hudCd || 0) - dt;
+    if (gateGolemBoss.hudCd <= 0) {
+      gateGolemBoss.hudCd = 0.1;
+      updateBossHUD();
+    }
   }
 
   function initNamelessSoulBoss() {
@@ -13928,8 +13947,8 @@
   }
 
   function updateQingyunPasserbyDisciples(dt, elapsed) {
-    // 玩家進入青雲宗外門近城牆／內門區域（z <= -2045）才啟用更新與繪製
-    const nearInnerSect = player.pos.z <= -2045;
+    // 僅在內門演武廣場區域（z: -2045 .. -2358）啟用更新與繪製；步入核心 Boss 廣場立刻剔除零耗能！
+    const nearInnerSect = player.pos.z <= -2045 && player.pos.z >= -2358;
     if (!nearInnerSect) {
       for (let i = 0; i < qingyunPasserbyDisciples.length; i++) {
         if (qingyunPasserbyDisciples[i].meshData.root.visible) {
@@ -18937,8 +18956,8 @@
         continue;
       }
 
-      // 遠距小怪（距離玩家 > 95m）直接隱藏並跳過每幀骨架動畫與碰撞運算！
-      if (Math.abs(m.pos.z - player.pos.z) > 95) {
+      // 遠距小怪（距離玩家 > 95m，或步入核心 Boss 廣場時隱藏內門演武隊列）直接跳過骨架動畫與碰撞！
+      if (Math.abs(m.pos.z - player.pos.z) > 95 || (m.isInnerPlazaSquad && !innerPlazaBattleActive && player.pos.z < -2365)) {
         if (m.meshData.root.visible) m.meshData.root.visible = false;
         if (m.beamMesh && m.beamMesh.visible) m.beamMesh.visible = false;
         continue;
@@ -19977,6 +19996,8 @@
       }
       if (v.life <= 0) {
         scene.remove(v.mesh);
+        if (v.mesh.material && v.mesh.material.dispose) v.mesh.material.dispose();
+        if (!v.sharedGeo && v.mesh.geometry && v.mesh.geometry.dispose) v.mesh.geometry.dispose();
         vfxList.splice(i, 1);
       }
     }

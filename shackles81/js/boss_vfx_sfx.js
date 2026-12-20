@@ -2,27 +2,184 @@
   'use strict';
 
 /**
- * 新手村五大 Boss 真 3D 立體特效模組 (UnifiedBossVFX3D + UnifiedBossSFX)
- * 01 刀疤劉 / 02 腐屍道人 / 03 血狼王 / 04 千面鬼(3D悟空瞬身) / 05 毒寡婦(3D蛛網・仙門靈石)
- * 全部以 Three.js 世界座標與 3D 幾何渲染，貼合地形、具備真實透視與前後遮擋。
+ * 新手村五大 Boss 零卡頓高質感 3D 特效模組 (UnifiedBossVFX3D + UnifiedBossSFX)
+ * - 全部幾何體、柔光漸層貼圖與粒子池於初始化時一次建立，戰鬥與大跳落地全程 ZERO 幾何體分配，杜絕卡頓！
+ * - 採用柔邊羽化程序貼圖（月牙刀氣、貼地裂紋、八股毒蛛網、能量光柱、柔光衝擊環），兼顧 3D 透視與動漫級質感。
  */
 class UnifiedBossVFX3D {
   constructor(scene, getHeightAt) {
     this.scene = scene;
     this.getHeightAt = typeof getHeightAt === 'function' ? getHeightAt : () => 0;
     this.effects = [];
-    this.particles = [];
-    this.maxParticles = 320;
 
-    // 共用基礎幾何體，降低 GC 與 draw call 開銷
-    this.sphereGeo = new THREE.SphereGeometry(0.18, 6, 6);
-    this.boxGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
-    this.ringGeo = new THREE.RingGeometry(0.84, 1.0, 28);
-    this.ringGeo.rotateX(-Math.PI / 2);
-    this.discGeo = new THREE.CircleGeometry(1.0, 28);
-    this.discGeo.rotateX(-Math.PI / 2);
-    this.cylGeo = new THREE.CylinderGeometry(1.0, 1.0, 1.0, 16, 1, true);
-    this.coneGeo = new THREE.ConeGeometry(0.35, 1.0, 8);
+    // 1. 預先烘焙柔邊羽化程序貼圖（一次生成，全程共用！）
+    this.texGlow = this._makeCanvasTex(128, (g, s) => {
+      const h = s * 0.5;
+      const gr = g.createRadialGradient(h, h, 0, h, h, h);
+      gr.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+      gr.addColorStop(0.28, 'rgba(255,255,255,0.72)');
+      gr.addColorStop(0.62, 'rgba(255,255,255,0.18)');
+      gr.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, s, s);
+    });
+
+    this.texRing = this._makeCanvasTex(256, (g, s) => {
+      const h = s * 0.5;
+      const gr = g.createRadialGradient(h, h, h * 0.62, h, h, h);
+      gr.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+      gr.addColorStop(0.55, 'rgba(255,255,255,0.18)');
+      gr.addColorStop(0.82, 'rgba(255,255,255,0.98)');
+      gr.addColorStop(0.92, 'rgba(255,255,255,0.55)');
+      gr.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, s, s);
+    });
+
+    this.texSlash = this._makeCanvasTex(256, (g, s) => {
+      const h = s * 0.5;
+      g.save();
+      g.translate(h, h);
+      for (let layer = 0; layer < 2; layer++) {
+        g.beginPath();
+        const rOut = h * (layer === 0 ? 0.94 : 0.91);
+        const rIn = h * (layer === 0 ? 0.56 : 0.78);
+        const steps = 32;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const a = -Math.PI * 0.68 + t * Math.PI * 1.36;
+          const x = Math.cos(a) * rOut;
+          const y = Math.sin(a) * rOut;
+          if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+        }
+        for (let i = steps; i >= 0; i--) {
+          const t = i / steps;
+          const a = -Math.PI * 0.68 + t * Math.PI * 1.36;
+          const bulge = Math.sin(t * Math.PI);
+          const ri = rOut - (rOut - rIn) * Math.pow(bulge, 0.75);
+          g.lineTo(Math.cos(a) * ri, Math.sin(a) * ri);
+        }
+        g.closePath();
+        g.fillStyle = layer === 0 ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,1.0)';
+        g.fill();
+      }
+      g.restore();
+    });
+
+    this.texCrack = this._makeCanvasTex(256, (g, s) => {
+      const h = s * 0.5;
+      g.translate(h, h);
+      // 暗底裂坑＋發光裂縫（單張貼圖取代 16 個幾何體，零卡頓！）
+      const gr = g.createRadialGradient(0, 0, 2, 0, 0, h * 0.92);
+      gr.addColorStop(0.0, 'rgba(255,255,255,0.92)');
+      gr.addColorStop(0.45, 'rgba(255,255,255,0.42)');
+      gr.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      g.strokeStyle = gr;
+      g.lineCap = 'round';
+      for (let i = 0; i < 9; i++) {
+        const a = (Math.PI * 2 * i) / 9 + (i % 2 ? 0.14 : -0.1);
+        const len = h * (0.62 + (i % 3) * 0.12);
+        const midA = a + (i % 2 ? 0.16 : -0.16);
+        g.lineWidth = 4.2;
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(Math.cos(midA) * len * 0.48, Math.sin(midA) * len * 0.48);
+        g.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+        g.stroke();
+        // 分岔裂紋
+        g.lineWidth = 2.2;
+        g.beginPath();
+        g.moveTo(Math.cos(midA) * len * 0.48, Math.sin(midA) * len * 0.48);
+        g.lineTo(Math.cos(a + 0.35) * len * 0.8, Math.sin(a + 0.35) * len * 0.8);
+        g.stroke();
+      }
+    });
+
+    this.texWeb = this._makeCanvasTex(256, (g, s) => {
+      const h = s * 0.5;
+      g.translate(h, h);
+      const rad = h * 0.92;
+      g.strokeStyle = 'rgba(255,255,255,0.95)';
+      g.lineWidth = 2.8;
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 * i) / 8;
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        g.stroke();
+      }
+      for (let r = 1; r <= 4; r++) {
+        const rr = (rad * r) / 4;
+        g.lineWidth = 2.6 - r * 0.25;
+        g.beginPath();
+        for (let i = 0; i <= 8; i++) {
+          const a0 = (Math.PI * 2 * i) / 8;
+          const a1 = (Math.PI * 2 * (i + 1)) / 8;
+          const am = (a0 + a1) * 0.5;
+          const x0 = Math.cos(a0) * rr, y0 = Math.sin(a0) * rr;
+          const x1 = Math.cos(a1) * rr, y1 = Math.sin(a1) * rr;
+          const cx = Math.cos(am) * rr * 0.82, cy = Math.sin(am) * rr * 0.82;
+          if (i === 0) g.moveTo(x0, y0);
+          g.quadraticCurveTo(cx, cy, x1, y1);
+        }
+        g.stroke();
+      }
+    });
+
+    this.texBeam = this._makeCanvasTex(128, (g, s) => {
+      const gr = g.createLinearGradient(0, 0, 0, s);
+      gr.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+      gr.addColorStop(0.25, 'rgba(255,255,255,0.85)');
+      gr.addColorStop(0.85, 'rgba(255,255,255,1.0)');
+      gr.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, s, s);
+    });
+
+    // 2. 預先建立所有共用 3D 幾何體（戰鬥中全程零 new Geometry！）
+    this.geoGround = new THREE.PlaneGeometry(2, 2);
+    this.geoGround.rotateX(-Math.PI / 2);
+    this.geoCyl = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true);
+    this.geoCone = new THREE.ConeGeometry(0.45, 1, 8, 1, true);
+    this.geoConeFwd = new THREE.ConeGeometry(0.45, 1, 8, 1, true);
+    this.geoConeFwd.rotateX(Math.PI / 2);
+    this.geoConeFwd.translate(0, 0, 0.5);
+    this.geoTorus = new THREE.TorusGeometry(1, 0.08, 6, 18);
+    this.geoSlice = new THREE.BoxGeometry(1.5, 0.085, 0.35);
+    this.geoMask = new THREE.BoxGeometry(0.4, 0.52, 0.1);
+    this.geoFang = new THREE.ConeGeometry(0.24, 1.3, 5);
+    this.geoNeedle = new THREE.ConeGeometry(0.11, 2.2, 5);
+    this.geoNeedle.rotateX(Math.PI / 2);
+
+    // 3. 預先分配粒子池（64 顆重用粒子，大跳落地絕不觸發 GC／Shader 編譯卡頓！）
+    this.poolSize = 64;
+    this.poolIdx = 0;
+    this.pool = [];
+    const ptGeo = new THREE.PlaneGeometry(0.55, 0.55);
+    for (let i = 0; i < this.poolSize; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: this.texGlow,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const mesh = new THREE.Mesh(ptGeo, mat);
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.pool.push({ mesh, mat, active: false, vx: 0, vy: 0, vz: 0, grav: 10, age: 0, life: 0.4, baseScale: 1 });
+    }
+  }
+
+  _makeCanvasTex(size, fn) {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    fn(c.getContext('2d'), size);
+    const t = new THREE.CanvasTexture(c);
+    t.needsUpdate = true;
+    return t;
   }
 
   _groundY(x, z, fallbackY = 0) {
@@ -30,149 +187,102 @@ class UnifiedBossVFX3D {
     return Number.isFinite(gy) ? gy : fallbackY;
   }
 
-  _matAdd(color, opacity = 0.9, doubleSide = true) {
+  _matAdd(color, opacity = 0.9, map = null) {
     return new THREE.MeshBasicMaterial({
       color,
+      map,
       transparent: true,
       opacity,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      side: doubleSide ? THREE.DoubleSide : THREE.FrontSide
+      side: THREE.DoubleSide
     });
   }
 
-  _matAlpha(color, opacity = 0.72, doubleSide = true) {
+  _matAlpha(color, opacity = 0.65, map = null) {
     return new THREE.MeshBasicMaterial({
       color,
+      map,
       transparent: true,
       opacity,
       depthWrite: false,
-      side: doubleSide ? THREE.DoubleSide : THREE.FrontSide
+      side: THREE.DoubleSide
     });
   }
 
-  _addEffect(group, duration, onUpdate, ownGeos = []) {
+  _addEffect(group, duration, onUpdate) {
     this.scene.add(group);
-    this.effects.push({ group, age: 0, duration, onUpdate, ownGeos });
+    this.effects.push({ group, age: 0, duration, onUpdate });
   }
 
-  _spawnParticles(origin, count, opts = {}) {
+  _emitParticles(origin, count, opts = {}) {
     const color = opts.color ?? 0xffffff;
     const speedMin = opts.speedMin ?? 4;
     const speedMax = opts.speedMax ?? 11;
     const upMin = opts.upMin ?? 1.5;
     const upMax = opts.upMax ?? 5.5;
-    const gravity = opts.gravity ?? 12;
+    const grav = opts.gravity ?? 12;
     const lifeMin = opts.lifeMin ?? 0.28;
-    const lifeMax = opts.lifeMax ?? 0.58;
+    const lifeMax = opts.lifeMax ?? 0.52;
     const scale = opts.scale ?? 1.0;
-    const isBox = Boolean(opts.isBox);
 
     for (let i = 0; i < count; i++) {
-      if (this.particles.length >= this.maxParticles) {
-        const old = this.particles.shift();
-        this.scene.remove(old.mesh);
-        old.mesh.material.dispose();
-      }
-      const mat = isBox ? this._matAlpha(color, 0.92, false) : this._matAdd(color, 0.92, false);
-      const mesh = new THREE.Mesh(isBox ? this.boxGeo : this.sphereGeo, mat);
+      const pt = this.pool[this.poolIdx];
+      this.poolIdx = (this.poolIdx + 1) % this.poolSize;
       const a = Math.random() * Math.PI * 2;
       const spd = speedMin + Math.random() * (speedMax - speedMin);
-      mesh.position.set(
-        origin.x + (Math.random() - 0.5) * (opts.spread || 0.8),
-        origin.y + (Math.random() - 0.5) * 0.4,
-        origin.z + (Math.random() - 0.5) * (opts.spread || 0.8)
+      pt.active = true;
+      pt.age = 0;
+      pt.life = lifeMin + Math.random() * (lifeMax - lifeMin);
+      pt.vx = Math.cos(a) * spd;
+      pt.vy = upMin + Math.random() * (upMax - upMin);
+      pt.vz = Math.sin(a) * spd;
+      pt.grav = grav;
+      pt.baseScale = scale * (0.7 + Math.random() * 0.6);
+      pt.mat.color.setHex(color);
+      pt.mat.opacity = 0.95;
+      pt.mesh.position.set(
+        origin.x + (Math.random() - 0.5) * (opts.spread || 0.7),
+        origin.y + (Math.random() - 0.5) * 0.35,
+        origin.z + (Math.random() - 0.5) * (opts.spread || 0.7)
       );
-      mesh.scale.setScalar(scale * (0.65 + Math.random() * 0.7));
-      this.scene.add(mesh);
-      this.particles.push({
-        mesh,
-        vx: Math.cos(a) * spd,
-        vy: upMin + Math.random() * (upMax - upMin),
-        vz: Math.sin(a) * spd,
-        gravity,
-        age: 0,
-        life: lifeMin + Math.random() * (lifeMax - lifeMin)
-      });
+      pt.mesh.scale.setScalar(pt.baseScale);
+      pt.mesh.visible = true;
     }
   }
 
-  _spawnGroundCracks3D(pos, radius, colorHex, duration = 1.45) {
-    const g = new THREE.Group();
-    const gy = this._groundY(pos.x, pos.z, pos.y) + 0.09;
-    g.position.set(pos.x, gy, pos.z);
-    const ownGeos = [];
-    const glowMats = [];
-    const darkMats = [];
-
-    for (let i = 0; i < 8; i++) {
-      const ang = (Math.PI * 2 * i) / 8 + (Math.random() - 0.5) * 0.28;
-      const len = radius * (0.55 + Math.random() * 0.42);
-      const segGeo = new THREE.PlaneGeometry(0.28, len);
-      segGeo.rotateX(-Math.PI / 2);
-      segGeo.translate(0, 0, len * 0.5);
-      ownGeos.push(segGeo);
-
-      const dMat = this._matAlpha(0x0b1220, 0.85);
-      darkMats.push(dMat);
-      const dark = new THREE.Mesh(segGeo, dMat);
-      dark.rotation.y = ang;
-      g.add(dark);
-
-      const gGeo = new THREE.PlaneGeometry(0.11, len * 0.94);
-      gGeo.rotateX(-Math.PI / 2);
-      gGeo.translate(0, 0.02, len * 0.47);
-      ownGeos.push(gGeo);
-      const glMat = this._matAdd(colorHex, 0.95);
-      glowMats.push(glMat);
-      const glow = new THREE.Mesh(gGeo, glMat);
-      glow.rotation.y = ang;
-      g.add(glow);
-    }
-
-    this._addEffect(g, duration, (p) => {
-      const fade = p < 0.55 ? 1 : 1 - (p - 0.55) / 0.45;
-      for (const m of darkMats) m.opacity = fade * 0.82;
-      for (const m of glowMats) m.opacity = fade * (p < 0.35 ? 0.95 : 0.42);
-    }, ownGeos);
-  }
-
-  // === BOSS 01：刀疤劉（3D 月牙刀氣、裂地重斬、疾風突刺） ===
+  // === BOSS 01：刀疤劉（柔邊月牙刀氣、單張發光地裂＋柔光衝擊波、疾風突刺） ===
   spawnSlash3D(pos, rotY, opts = {}) {
     const r = opts.radius || 5.2;
     const color = opts.color ?? 0xff5722;
     const coreColor = opts.coreColor ?? 0xfef08a;
     const dir = opts.clockwise ? 1 : -1;
-    const dur = opts.duration || 0.32;
-
     const g = new THREE.Group();
     g.position.set(pos.x, pos.y + (opts.yOff ?? 1.45), pos.z);
     g.rotation.y = rotY;
 
-    const outerGeo = new THREE.TorusGeometry(r, r * 0.14, 8, 28, Math.PI * 0.88);
-    outerGeo.rotateX(Math.PI / 2);
-    const coreGeo = new THREE.TorusGeometry(r * 1.01, r * 0.055, 8, 28, Math.PI * 0.82);
-    coreGeo.rotateX(Math.PI / 2);
+    const m1 = this._matAdd(color, 0.92, this.texSlash);
+    const m2 = this._matAdd(coreColor, 0.98, this.texSlash);
+    const arc1 = new THREE.Mesh(this.geoGround, m1);
+    const arc2 = new THREE.Mesh(this.geoGround, m2);
+    arc1.scale.setScalar(r);
+    arc2.scale.setScalar(r * 0.92);
+    arc2.position.y = 0.04;
+    const tilt = opts.tilt ?? (dir > 0 ? 0.24 : -0.24);
+    arc1.rotation.z = tilt;
+    arc2.rotation.z = tilt;
+    g.add(arc1, arc2);
 
-    const oMat = this._matAdd(color, 0.88);
-    const cMat = this._matAdd(coreColor, 0.98);
-    const outer = new THREE.Mesh(outerGeo, oMat);
-    const core = new THREE.Mesh(coreGeo, cMat);
-    const tilt = opts.tilt ?? (dir > 0 ? 0.22 : -0.22);
-    outer.rotation.z = tilt;
-    core.rotation.z = tilt;
-    g.add(outer, core);
+    this._emitParticles(new THREE.Vector3(pos.x, pos.y + 1.4, pos.z), 8, { color: coreColor, speedMin: 6, speedMax: 13, scale: 1.1 });
 
-    this._spawnParticles(new THREE.Vector3(pos.x, pos.y + 1.4, pos.z), 14, { color: coreColor, speedMin: 6, speedMax: 14, scale: 0.75 });
-
-    this._addEffect(g, dur, (p) => {
+    this._addEffect(g, opts.duration || 0.3, (p) => {
       const ease = 1 - Math.pow(1 - p, 3);
       const fade = Math.max(0, 1 - Math.pow(p, 1.7));
-      g.rotation.y = rotY + (-0.95 + ease * 1.9) * dir;
-      g.scale.setScalar(0.75 + ease * 0.45);
-      oMat.opacity = fade * 0.88;
-      cMat.opacity = fade;
-    }, [outerGeo, coreGeo]);
+      g.rotation.y = rotY + (-1.05 + ease * 2.1) * dir;
+      g.scale.setScalar(0.72 + ease * 0.42);
+      m1.opacity = fade * 0.92;
+      m2.opacity = fade;
+    });
   }
 
   spawnSlam3D(pos, opts = {}) {
@@ -180,127 +290,111 @@ class UnifiedBossVFX3D {
     const color = opts.color ?? 0xff4b26;
     const coreColor = opts.coreColor ?? 0xfef08a;
     const gy = this._groundY(pos.x, pos.z, pos.y);
-    this._spawnGroundCracks3D(pos, maxR, color, 1.5);
 
     const g = new THREE.Group();
-    g.position.set(pos.x, gy + 0.14, pos.z);
-    const rMat1 = this._matAdd(coreColor, 0.96);
-    const rMat2 = this._matAdd(color, 0.84);
-    const ring1 = new THREE.Mesh(this.ringGeo, rMat1);
-    const ring2 = new THREE.Mesh(this.ringGeo, rMat2);
-    ring2.position.y = 0.08;
-    const flashMat = this._matAdd(color, 0.65);
-    const flashDisc = new THREE.Mesh(this.discGeo, flashMat);
-    g.add(ring1, ring2, flashDisc);
+    g.position.set(pos.x, gy + 0.1, pos.z);
 
-    this._spawnParticles(new THREE.Vector3(pos.x, gy + 0.5, pos.z), 18, { color, speedMin: 5, speedMax: 13, upMin: 3, upMax: 9, gravity: 18, scale: 1.15, isBox: true });
+    const crackMat = this._matAdd(color, 0.95, this.texCrack);
+    const crack = new THREE.Mesh(this.geoGround, crackMat);
+    crack.scale.setScalar(maxR * 0.92);
+    crack.rotation.y = Math.random() * Math.PI * 2;
+    g.add(crack);
 
-    this._addEffect(g, 0.62, (p) => {
-      const ease = 1 - Math.pow(1 - p, 3);
-      const fade = Math.max(0, 1 - Math.pow(p, 1.65));
-      ring1.scale.setScalar(0.8 + ease * maxR);
-      ring2.scale.setScalar(0.5 + ease * maxR * 1.18);
-      flashDisc.scale.setScalar(0.6 + ease * maxR * 0.55);
-      rMat1.opacity = fade * 0.95;
-      rMat2.opacity = fade * 0.82;
-      flashMat.opacity = Math.max(0, (1 - p * 2.6) * 0.65);
+    const ringMat = this._matAdd(coreColor, 0.95, this.texRing);
+    const ring = new THREE.Mesh(this.geoGround, ringMat);
+    ring.position.y = 0.06;
+    g.add(ring);
+
+    const flashMat = this._matAdd(color, 0.78, this.texGlow);
+    const flash = new THREE.Mesh(this.geoGround, flashMat);
+    flash.position.y = 0.04;
+    g.add(flash);
+
+    this._emitParticles(new THREE.Vector3(pos.x, gy + 0.45, pos.z), 10, { color, speedMin: 5, speedMax: 12, upMin: 3, upMax: 8, gravity: 16, scale: 1.45 });
+
+    this._addEffect(g, 1.15, (p) => {
+      const ringP = Math.min(1, p * 2.1);
+      const ease = 1 - Math.pow(1 - ringP, 3);
+      ring.scale.setScalar(0.8 + ease * maxR * 1.12);
+      ringMat.opacity = Math.max(0, (1 - Math.pow(ringP, 1.5)) * 0.95);
+      flash.scale.setScalar(0.8 + ease * maxR * 0.72);
+      flashMat.opacity = Math.max(0, (1 - p * 3.8) * 0.78);
+      crackMat.opacity = p < 0.55 ? 0.92 : (1 - (p - 0.55) / 0.45) * 0.92;
     });
   }
 
   spawnWindThrust3D(pos, rotY, opts = {}) {
-    const len = opts.length || 9.5;
+    const len = opts.length || 9.0;
     const color = opts.color ?? 0xfb923c;
     const coreColor = opts.coreColor ?? 0xfef08a;
-
     const g = new THREE.Group();
     g.position.set(pos.x, pos.y + 1.45, pos.z);
     g.rotation.y = rotY;
 
-    const lanceGeo = new THREE.ConeGeometry(0.9, len, 10, 1, true);
-    lanceGeo.rotateX(Math.PI / 2);
-    lanceGeo.translate(0, 0, len * 0.5);
-    const lMat = this._matAdd(color, 0.76);
-    const lance = new THREE.Mesh(lanceGeo, lMat);
+    const lMat = this._matAdd(color, 0.78, this.texBeam);
+    const lance = new THREE.Mesh(this.geoConeFwd, lMat);
+    lance.scale.set(2.0, 2.0, len);
     g.add(lance);
 
-    const coreGeo = new THREE.ConeGeometry(0.32, len * 1.05, 8);
-    coreGeo.rotateX(Math.PI / 2);
-    coreGeo.translate(0, 0, len * 0.52);
-    const cMat = this._matAdd(coreColor, 0.96);
-    g.add(new THREE.Mesh(coreGeo, cMat));
-
-    const rings = [];
     const rMats = [];
-    const torusGeo = new THREE.TorusGeometry(1.1, 0.08, 8, 20);
-    for (let k = 0; k < 4; k++) {
-      const rm = this._matAdd(k % 2 ? color : coreColor, 0.85);
-      const rg = new THREE.Mesh(torusGeo, rm);
-      rg.position.z = 1.6 + k * (len * 0.21);
+    const rings = [];
+    for (let k = 0; k < 3; k++) {
+      const rm = this._matAdd(k === 0 ? coreColor : color, 0.88);
+      const rg = new THREE.Mesh(this.geoTorus, rm);
+      rg.position.z = 1.6 + k * (len * 0.25);
       g.add(rg);
       rings.push(rg);
       rMats.push(rm);
     }
 
-    this._addEffect(g, 0.38, (p) => {
+    this._addEffect(g, 0.36, (p) => {
       const ease = 1 - Math.pow(1 - Math.min(1, p * 1.9), 3);
-      const fade = Math.max(0, 1 - Math.pow(p, 1.75));
-      g.scale.set(1 - p * 0.35, 1 - p * 0.35, 0.3 + ease * 0.95);
-      lMat.opacity = fade * 0.76;
-      cMat.opacity = fade * 0.96;
+      const fade = Math.max(0, 1 - Math.pow(p, 1.7));
+      lance.scale.set(2.0 * (1 - p * 0.35), 2.0 * (1 - p * 0.35), len * (0.3 + ease * 0.85));
+      lMat.opacity = fade * 0.78;
       rings.forEach((rg, k) => {
-        rg.scale.setScalar(0.55 + ease * (1.25 - k * 0.14));
-        rMats[k].opacity = fade * 0.82;
+        rg.scale.setScalar(0.6 + ease * (1.35 - k * 0.16));
+        rMats[k].opacity = fade * 0.85;
       });
-    }, [lanceGeo, coreGeo, torusGeo]);
+    });
   }
 
-  // === BOSS 02：腐屍道人（3D 腐屍重拳、貼地毒沼領域、毒氣噴流） ===
+  // === BOSS 02：腐屍道人 ===
   spawnCorpsePunch3D(pos, rotY, opts = {}) {
     const isFinisher = Boolean(opts.isFinisher);
     const color = opts.color ?? 0x4ade80;
     const coreColor = opts.coreColor ?? 0xecfccb;
     const sc = (opts.scale || 1.0) * (isFinisher ? 1.42 : 1.0);
-
     const g = new THREE.Group();
     g.position.set(pos.x, pos.y + 1.35, pos.z);
     g.rotation.y = rotY;
 
-    const coneGeo = new THREE.ConeGeometry(1.15 * sc, 3.8 * sc, 10, 1, true);
-    coneGeo.rotateX(Math.PI / 2);
-    coneGeo.translate(0, 0, 1.9 * sc);
-    const cMat = this._matAdd(color, 0.85);
-    g.add(new THREE.Mesh(coneGeo, cMat));
+    const cMat = this._matAdd(color, 0.82, this.texBeam);
+    const cone = new THREE.Mesh(this.geoConeFwd, cMat);
+    cone.scale.set(2.2 * sc, 2.2 * sc, 3.8 * sc);
+    g.add(cone);
 
-    const tGeo = new THREE.TorusGeometry(0.95 * sc, 0.09 * sc, 8, 20);
-    const rMats = [];
-    const rings = [];
-    for (let k = 0; k < 3; k++) {
-      const rm = this._matAdd(k === 0 ? coreColor : color, 0.9);
-      const rg = new THREE.Mesh(tGeo, rm);
-      rg.position.z = (0.6 + k * 0.95) * sc;
-      g.add(rg);
-      rings.push(rg);
-      rMats.push(rm);
-    }
+    const rMat = this._matAdd(coreColor, 0.92);
+    const ring = new THREE.Mesh(this.geoTorus, rMat);
+    ring.position.z = 1.6 * sc;
+    g.add(ring);
 
-    this._spawnParticles(new THREE.Vector3(pos.x, pos.y + 1.3, pos.z), isFinisher ? 16 : 9, { color, speedMin: 4, speedMax: 11, scale: isFinisher ? 1.1 : 0.8 });
+    this._emitParticles(new THREE.Vector3(pos.x, pos.y + 1.3, pos.z), isFinisher ? 9 : 5, { color, speedMin: 4, speedMax: 10, scale: isFinisher ? 1.4 : 1.0 });
 
-    this._addEffect(g, isFinisher ? 0.38 : 0.26, (p) => {
+    this._addEffect(g, isFinisher ? 0.35 : 0.25, (p) => {
       const ease = 1 - Math.pow(1 - p, 3);
-      const fade = Math.max(0, 1 - Math.pow(p, 1.8));
+      const fade = Math.max(0, 1 - Math.pow(p, 1.75));
       g.position.x = pos.x + Math.sin(rotY) * (ease * 1.8 * sc);
       g.position.z = pos.z + Math.cos(rotY) * (ease * 1.8 * sc);
-      cMat.opacity = fade * 0.85;
-      rings.forEach((rg, k) => {
-        rg.scale.setScalar(0.5 + ease * (1.2 + k * 0.35));
-        rMats[k].opacity = fade * (0.9 - k * 0.18);
-      });
-    }, [coneGeo, tGeo]);
+      ring.scale.setScalar((0.6 + ease * 1.4) * sc);
+      cMat.opacity = fade * 0.82;
+      rMat.opacity = fade * 0.92;
+    });
   }
 
   spawnPoisonField3D(pos, opts = {}) {
     const r = opts.radius || 7.2;
-    const dur = opts.duration || 3.4;
+    const dur = opts.duration || 3.2;
     const color = opts.color ?? 0x22c55e;
     const coreColor = opts.coreColor ?? 0xbef264;
     const darkColor = opts.darkColor ?? 0x052e16;
@@ -309,76 +403,60 @@ class UnifiedBossVFX3D {
     const g = new THREE.Group();
     g.position.set(pos.x, gy + 0.1, pos.z);
 
-    const dMat = this._matAlpha(darkColor, 0.56);
-    const baseDisc = new THREE.Mesh(this.discGeo, dMat);
-    baseDisc.scale.setScalar(r);
-    g.add(baseDisc);
+    const dMat = this._matAlpha(darkColor, 0.62, this.texGlow);
+    const disc = new THREE.Mesh(this.geoGround, dMat);
+    disc.scale.setScalar(r);
+    g.add(disc);
 
-    const rMat1 = this._matAdd(color, 0.82);
-    const outerRing = new THREE.Mesh(this.ringGeo, rMat1);
-    outerRing.scale.setScalar(r);
-    outerRing.position.y = 0.04;
-    g.add(outerRing);
-
-    const rMat2 = this._matAdd(coreColor, 0.65);
-    const innerRing = new THREE.Mesh(this.ringGeo, rMat2);
-    innerRing.scale.setScalar(r * 0.72);
-    innerRing.position.y = 0.06;
-    g.add(innerRing);
+    const rMat = this._matAdd(color, 0.85, this.texRing);
+    const ring = new THREE.Mesh(this.geoGround, rMat);
+    ring.scale.setScalar(r);
+    ring.position.y = 0.04;
+    g.add(ring);
 
     let emitAcc = 0;
     this._addEffect(g, dur, (p, dt) => {
       const fade = p > 0.78 ? 1 - (p - 0.78) / 0.22 : Math.min(1, p * 5);
       const pulse = 1 + Math.sin(p * dur * 6) * 0.03;
-      baseDisc.scale.setScalar(r * pulse);
-      outerRing.scale.setScalar(r * pulse);
-      innerRing.rotation.y += dt * 1.8;
-      dMat.opacity = fade * 0.56;
-      rMat1.opacity = fade * 0.82;
-      rMat2.opacity = fade * 0.65;
-
-      emitAcc += dt * 14 * fade;
+      disc.scale.setScalar(r * pulse);
+      ring.scale.setScalar(r * pulse);
+      dMat.opacity = fade * 0.62;
+      rMat.opacity = fade * 0.85;
+      emitAcc += dt * 7 * fade;
       while (emitAcc >= 1) {
         emitAcc -= 1;
         const a = Math.random() * Math.PI * 2;
-        const rad = Math.sqrt(Math.random()) * r * 0.85;
-        this._spawnParticles(
-          new THREE.Vector3(pos.x + Math.cos(a) * rad, gy + 0.3, pos.z + Math.sin(a) * rad),
+        const rad = Math.sqrt(Math.random()) * r * 0.8;
+        this._emitParticles(
+          new THREE.Vector3(pos.x + Math.cos(a) * rad, gy + 0.35, pos.z + Math.sin(a) * rad),
           1,
-          { color: Math.random() > 0.35 ? color : coreColor, speedMin: 0.4, speedMax: 1.4, upMin: 1.8, upMax: 3.8, gravity: -0.8, lifeMin: 0.55, lifeMax: 0.95, scale: 1.6 }
+          { color: Math.random() > 0.35 ? color : coreColor, speedMin: 0.4, speedMax: 1.2, upMin: 2.0, upMax: 3.8, gravity: -0.6, lifeMin: 0.5, lifeMax: 0.85, scale: 2.1 }
         );
       }
     });
   }
 
   spawnPoisonBlast3D(pos, rotY, opts = {}) {
-    const len = opts.range || 8.8;
+    const len = opts.range || 8.5;
     const color = opts.color ?? 0x4ade80;
-    const coreColor = opts.coreColor ?? 0xd9f99d;
     const g = new THREE.Group();
     g.position.set(pos.x, pos.y + 1.35, pos.z);
     g.rotation.y = rotY;
-
-    const coneGeo = new THREE.ConeGeometry(2.6, len, 12, 1, true);
-    coneGeo.rotateX(-Math.PI / 2);
-    coneGeo.translate(0, 0, len * 0.5);
-    const mat = this._matAdd(color, 0.52);
-    g.add(new THREE.Mesh(coneGeo, mat));
-
-    this._spawnParticles(new THREE.Vector3(pos.x + Math.sin(rotY) * 2.5, pos.y + 1.3, pos.z + Math.cos(rotY) * 2.5), 14, { color: coreColor, speedMin: 5, speedMax: 12, scale: 1.0 });
-
-    this._addEffect(g, 0.45, (p) => {
+    const mat = this._matAdd(color, 0.62, this.texBeam);
+    const cone = new THREE.Mesh(this.geoConeFwd, mat);
+    cone.scale.set(4.5, 4.5, len);
+    g.add(cone);
+    this._addEffect(g, 0.42, (p) => {
       const ease = 1 - Math.pow(1 - Math.min(1, p * 1.8), 3);
-      const fade = Math.max(0, 1 - Math.pow(p, 1.6));
-      g.scale.set(0.5 + ease * 0.7, 0.5 + ease * 0.7, 0.25 + ease * 0.85);
-      mat.opacity = fade * 0.52;
-    }, [coneGeo]);
+      cone.scale.set(4.5 * (0.5 + ease * 0.65), 4.5 * (0.5 + ease * 0.65), len * (0.25 + ease * 0.85));
+      mat.opacity = Math.max(0, (1 - Math.pow(p, 1.6)) * 0.62);
+    });
   }
 
-  // === BOSS 03：血狼王（3D 四道血爪、血狼嚎波、上下顎巨牙撕咬、沖天血煞法相柱） ===
+  // === BOSS 03：血狼王 ===
   spawnWolfClaw3D(pos, rotY, opts = {}) {
     const r = opts.radius || 5.4;
-    const lines = opts.lines || 4;
+    const lines = Math.min(4, opts.lines || 4);
     const color = opts.color ?? 0xf43f5e;
     const coreColor = opts.coreColor ?? 0xffe4e6;
     const dir = opts.clockwise ? 1 : -1;
@@ -386,58 +464,47 @@ class UnifiedBossVFX3D {
     const g = new THREE.Group();
     g.position.set(pos.x, pos.y + 1.5, pos.z);
     g.rotation.y = rotY;
-
-    const ownGeos = [];
     const mats = [];
     for (let i = 0; i < lines; i++) {
-      const yOff = (i - (lines - 1) * 0.5) * 0.48;
-      const rad = r * (1.0 - Math.abs(i - (lines - 1) * 0.5) * 0.08);
-      const arcGeo = new THREE.TorusGeometry(rad, 0.14, 6, 22, Math.PI * 0.72);
-      arcGeo.rotateX(Math.PI / 2);
-      ownGeos.push(arcGeo);
-      const m = this._matAdd(i % 2 === 0 ? color : coreColor, 0.92);
+      const m = this._matAdd(i % 2 === 0 ? color : coreColor, 0.92, this.texSlash);
       mats.push(m);
-      const mesh = new THREE.Mesh(arcGeo, m);
-      mesh.position.y = yOff;
-      mesh.rotation.z = 0.28 * dir;
-      g.add(mesh);
+      const arc = new THREE.Mesh(this.geoGround, m);
+      arc.position.y = (i - (lines - 1) * 0.5) * 0.46;
+      arc.scale.setScalar(r * (1.0 - Math.abs(i - (lines - 1) * 0.5) * 0.08));
+      arc.rotation.z = 0.28 * dir;
+      g.add(arc);
     }
-
-    this._spawnParticles(new THREE.Vector3(pos.x, pos.y + 1.5, pos.z), 14, { color, speedMin: 6, speedMax: 14, scale: 0.85 });
-
-    this._addEffect(g, 0.3, (p) => {
+    this._emitParticles(new THREE.Vector3(pos.x, pos.y + 1.5, pos.z), 8, { color, speedMin: 6, speedMax: 13, scale: 1.2 });
+    this._addEffect(g, 0.28, (p) => {
       const ease = 1 - Math.pow(1 - p, 3);
       const fade = Math.max(0, 1 - Math.pow(p, 1.7));
-      g.rotation.y = rotY + (-0.85 + ease * 1.7) * dir;
-      g.scale.setScalar(0.75 + ease * 0.38);
+      g.rotation.y = rotY + (-0.95 + ease * 1.9) * dir;
+      g.scale.setScalar(0.75 + ease * 0.35);
       for (const m of mats) m.opacity = fade * 0.92;
-    }, ownGeos);
+    });
   }
 
   spawnWolfHowl3D(pos, opts = {}) {
-    const maxR = opts.radius || 9.5;
+    const maxR = opts.radius || 9.2;
     const color = opts.color ?? 0xe11d48;
     const coreColor = opts.coreColor ?? 0xfecdd3;
-
     const g = new THREE.Group();
-    g.position.set(pos.x, pos.y + 1.6, pos.z);
+    g.position.set(pos.x, pos.y + 1.55, pos.z);
     const rings = [];
-    const rMats = [];
+    const mats = [];
     for (let k = 0; k < 3; k++) {
-      const m = this._matAdd(k === 0 ? coreColor : color, 0.9);
-      const rg = new THREE.Mesh(this.ringGeo, m);
+      const m = this._matAdd(k === 0 ? coreColor : color, 0.92, this.texRing);
+      const rg = new THREE.Mesh(this.geoGround, m);
       rg.position.y = k * 0.35;
       g.add(rg);
       rings.push(rg);
-      rMats.push(m);
+      mats.push(m);
     }
-
-    this._addEffect(g, 0.72, (p) => {
+    this._addEffect(g, 0.68, (p) => {
       rings.forEach((rg, k) => {
         const rp = Math.max(0, Math.min(1, p * 1.35 - k * 0.18));
-        const sc = 0.6 + (1 - Math.pow(1 - rp, 2.5)) * maxR;
-        rg.scale.setScalar(sc);
-        rMats[k].opacity = rp > 0 && rp < 1 ? (1 - rp) * 0.88 : 0;
+        rg.scale.setScalar(0.6 + (1 - Math.pow(1 - rp, 2.5)) * maxR);
+        mats[k].opacity = rp > 0 && rp < 1 ? (1 - rp) * 0.9 : 0;
       });
     });
   }
@@ -446,45 +513,35 @@ class UnifiedBossVFX3D {
     const color = opts.color ?? 0xe11d48;
     const coreColor = opts.coreColor ?? 0xffe4e6;
     const sc = opts.scale || 1.2;
-
     const g = new THREE.Group();
     g.position.set(pos.x, pos.y + 1.45, pos.z);
     g.rotation.y = rotY;
-
-    const upperJaw = new THREE.Group();
-    const lowerJaw = new THREE.Group();
-    const fangGeo = new THREE.ConeGeometry(0.24 * sc, 1.35 * sc, 6);
+    const upper = new THREE.Group();
+    const lower = new THREE.Group();
     const fMat = this._matAdd(color, 0.94);
     const cMat = this._matAdd(coreColor, 0.98);
-
     for (let f = -2; f <= 2; f++) {
-      const fx = f * 0.56 * sc;
+      const fx = f * 0.54 * sc;
       const fz = (1 - Math.abs(f) * 0.22) * 0.65 * sc;
-      const fh = 1.0 - Math.abs(f) * 0.14;
-      const uf = new THREE.Mesh(fangGeo, f === 0 ? cMat : fMat);
-      uf.position.set(fx, 0, fz);
-      uf.rotation.x = Math.PI;
-      uf.scale.setScalar(fh);
-      upperJaw.add(uf);
-
-      const lf = new THREE.Mesh(fangGeo, f === 0 ? cMat : fMat);
-      lf.position.set(fx, 0, fz);
-      lf.scale.setScalar(fh);
-      lowerJaw.add(lf);
+      const fh = (1.0 - Math.abs(f) * 0.14) * sc;
+      const uf = new THREE.Mesh(this.geoFang, f === 0 ? cMat : fMat);
+      uf.position.set(fx, 0, fz); uf.rotation.x = Math.PI; uf.scale.setScalar(fh);
+      upper.add(uf);
+      const lf = new THREE.Mesh(this.geoFang, f === 0 ? cMat : fMat);
+      lf.position.set(fx, 0, fz); lf.scale.setScalar(fh);
+      lower.add(lf);
     }
-    g.add(upperJaw, lowerJaw);
-
-    this._spawnParticles(new THREE.Vector3(pos.x, pos.y + 1.45, pos.z), 16, { color, speedMin: 5, speedMax: 13, scale: 0.9 });
-
-    this._addEffect(g, 0.36, (p) => {
+    g.add(upper, lower);
+    this._emitParticles(new THREE.Vector3(pos.x, pos.y + 1.45, pos.z), 8, { color, speedMin: 5, speedMax: 12, scale: 1.25 });
+    this._addEffect(g, 0.34, (p) => {
       const clamp = Math.min(1, p * 3.6);
-      const gap = (1 - Math.pow(clamp, 2.2)) * 2.1 * sc;
+      const gap = (1 - Math.pow(clamp, 2.2)) * 2.0 * sc;
       const fade = Math.max(0, 1 - Math.pow(p, 1.85));
-      upperJaw.position.y = gap;
-      lowerJaw.position.y = -gap;
+      upper.position.y = gap;
+      lower.position.y = -gap;
       fMat.opacity = fade * 0.94;
       cMat.opacity = fade;
-    }, [fangGeo]);
+    });
   }
 
   spawnWolfAvatarSlam3D(pos, opts = {}) {
@@ -492,128 +549,103 @@ class UnifiedBossVFX3D {
     const color = opts.color ?? 0xbe123c;
     const coreColor = opts.coreColor ?? 0xfecdd3;
     const gy = this._groundY(pos.x, pos.z, pos.y);
-    this._spawnGroundCracks3D(pos, maxR, color, 1.65);
-
     const g = new THREE.Group();
     g.position.set(pos.x, gy + 0.12, pos.z);
 
-    // 沖天血煞光柱（外柱＋內熱核）
-    const pMatOuter = this._matAdd(color, 0.62);
-    const pillarOuter = new THREE.Mesh(this.cylGeo, pMatOuter);
-    pillarOuter.scale.set(2.4, 24, 2.4);
-    pillarOuter.position.y = 12;
-    g.add(pillarOuter);
+    const pMatOuter = this._matAdd(color, 0.68, this.texBeam);
+    const pOuter = new THREE.Mesh(this.geoCyl, pMatOuter);
+    pOuter.scale.set(2.5, 22, 2.5);
+    pOuter.position.y = 11;
+    g.add(pOuter);
 
-    const pMatInner = this._matAdd(coreColor, 0.92);
-    const pillarInner = new THREE.Mesh(this.cylGeo, pMatInner);
-    pillarInner.scale.set(0.85, 24, 0.85);
-    pillarInner.position.y = 12;
-    g.add(pillarInner);
+    const pMatInner = this._matAdd(coreColor, 0.94, this.texBeam);
+    const pInner = new THREE.Mesh(this.geoCyl, pMatInner);
+    pInner.scale.set(0.9, 22, 0.9);
+    pInner.position.y = 11;
+    g.add(pInner);
 
-    // 三層貼地裂地衝擊環
-    const rings = [];
-    const rMats = [];
-    for (let k = 0; k < 3; k++) {
-      const rm = this._matAdd(k === 0 ? coreColor : color, 0.92);
-      const rg = new THREE.Mesh(this.ringGeo, rm);
-      rg.position.y = 0.06 + k * 0.06;
-      g.add(rg);
-      rings.push(rg);
-      rMats.push(rm);
-    }
+    const crackMat = this._matAdd(color, 0.95, this.texCrack);
+    const crack = new THREE.Mesh(this.geoGround, crackMat);
+    crack.scale.setScalar(maxR);
+    g.add(crack);
 
-    this._spawnParticles(new THREE.Vector3(pos.x, gy + 0.6, pos.z), 24, { color, speedMin: 6, speedMax: 16, upMin: 4, upMax: 12, gravity: 16, scale: 1.2, isBox: true });
+    const ringMat = this._matAdd(coreColor, 0.95, this.texRing);
+    const ring = new THREE.Mesh(this.geoGround, ringMat);
+    ring.position.y = 0.06;
+    g.add(ring);
 
-    this._addEffect(g, 0.86, (p) => {
+    this._emitParticles(new THREE.Vector3(pos.x, gy + 0.6, pos.z), 12, { color, speedMin: 6, speedMax: 15, upMin: 4, upMax: 11, gravity: 14, scale: 1.6 });
+
+    this._addEffect(g, 0.92, (p) => {
       const ease = 1 - Math.pow(1 - p, 3);
-      const fade = Math.max(0, 1 - Math.pow(p, 1.55));
-      const pFade = p < 0.58 ? 1 - p / 0.58 : 0;
-      pillarOuter.scale.set(2.4 * pFade + 0.1, 24, 2.4 * pFade + 0.1);
-      pillarInner.scale.set(0.85 * pFade + 0.05, 24, 0.85 * pFade + 0.05);
-      pMatOuter.opacity = pFade * 0.62;
-      pMatInner.opacity = pFade * 0.92;
-      rings.forEach((rg, k) => {
-        rg.scale.setScalar((0.8 + ease * maxR) * (1 - k * 0.2));
-        rMats[k].opacity = fade * (0.92 - k * 0.18);
-      });
+      const fade = Math.max(0, 1 - Math.pow(p, 1.5));
+      const pFade = p < 0.6 ? 1 - p / 0.6 : 0;
+      pOuter.scale.set(2.5 * pFade + 0.1, 22, 2.5 * pFade + 0.1);
+      pInner.scale.set(0.9 * pFade + 0.05, 22, 0.9 * pFade + 0.05);
+      pMatOuter.opacity = pFade * 0.68;
+      pMatInner.opacity = pFade * 0.94;
+      ring.scale.setScalar(0.8 + ease * maxR * 1.15);
+      ringMat.opacity = fade * 0.95;
+      crackMat.opacity = fade * 0.92;
     });
   }
 
-  // === BOSS 04：千面鬼（3D 悟空式橫向切層瞬移、四面具旋轉偽裝） ===
+  // === BOSS 04：千面鬼（3D 悟空式橫向切層瞬移、四面具旋轉） ===
   spawnBlink3D(fromPos, toPos, opts = {}) {
     const color = opts.color ?? 0xa855f7;
     const coreColor = opts.coreColor ?? 0xf5d0fe;
     const g = new THREE.Group();
-    const ownGeos = [];
 
-    const makeSliceCluster = (centerPos) => {
+    const makeCluster = (centerPos) => {
       const cg = new THREE.Group();
-      cg.position.set(centerPos.x, centerPos.y + 1.2, centerPos.z);
+      cg.position.set(centerPos.x, centerPos.y + 1.25, centerPos.z);
+      const sMatW = this._matAdd(0xffffff, 0.95);
+      const sMatC = this._matAdd(color, 0.88);
       const slices = [];
-      const sliceGeo = new THREE.BoxGeometry(1.5, 0.09, 0.45);
-      ownGeos.push(sliceGeo);
-      for (let i = 0; i < 11; i++) {
-        const frac = i / 10 - 0.5;
-        const m = this._matAdd(i % 2 === 0 ? 0xffffff : color, 0.92);
-        const s = new THREE.Mesh(sliceGeo, m);
-        s.position.y = frac * 2.1;
+      for (let i = 0; i < 8; i++) {
+        const s = new THREE.Mesh(this.geoSlice, i % 2 === 0 ? sMatW : sMatC);
+        s.position.y = (i / 7 - 0.5) * 2.1;
         cg.add(s);
-        slices.push({ mesh: s, mat: m, dir: i % 2 === 0 ? 1 : -1, spd: 0.75 + Math.random() * 0.6 });
+        slices.push({ mesh: s, dir: i % 2 === 0 ? 1 : -1, spd: 0.8 + (i % 3) * 0.28 });
       }
-      const rMat = this._matAdd(0xffffff, 0.92);
-      const ring = new THREE.Mesh(this.ringGeo, rMat);
-      ring.position.y = -0.7;
+      const rMat = this._matAdd(coreColor, 0.92, this.texRing);
+      const ring = new THREE.Mesh(this.geoGround, rMat);
+      ring.position.y = -0.8;
       cg.add(ring);
       g.add(cg);
-      return { cg, slices, ring, rMat };
+      return { slices, sMatW, sMatC, ring, rMat };
     };
 
-    const startC = makeSliceCluster(fromPos);
-    const endC = makeSliceCluster(toPos);
+    const startC = makeCluster(fromPos);
+    const endC = makeCluster(toPos);
 
-    // 極細 3D 空間折躍光束線（起點直連終點）
-    const dx = toPos.x - fromPos.x;
-    const dy = (toPos.y + 1.2) - (fromPos.y + 1.2);
-    const dz = toPos.z - fromPos.z;
-    const dist = Math.max(0.2, Math.hypot(dx, dy, dz));
-    const beamGeo = new THREE.CylinderGeometry(0.06, 0.06, dist, 6);
-    beamGeo.rotateX(Math.PI / 2);
-    ownGeos.push(beamGeo);
-    const beamMat = this._matAdd(coreColor, 0.85);
-    const beam = new THREE.Mesh(beamGeo, beamMat);
-    beam.position.set((fromPos.x + toPos.x) * 0.5, (fromPos.y + toPos.y) * 0.5 + 1.2, (fromPos.z + toPos.z) * 0.5);
-    beam.lookAt(toPos.x, toPos.y + 1.2, toPos.z);
-    g.add(beam);
+    this._emitParticles(new THREE.Vector3(toPos.x, toPos.y + 1.25, toPos.z), 8, { color: 0xffffff, speedMin: 5, speedMax: 11, scale: 1.0 });
 
-    this._spawnParticles(new THREE.Vector3(toPos.x, toPos.y + 1.2, toPos.z), 12, { color: 0xffffff, speedMin: 5, speedMax: 12, scale: 0.65 });
-
-    this._addEffect(g, 0.36, (p) => {
-      // 起點橫向拉裂震散（前 55%）
-      const dp = Math.min(1, p / 0.55);
-      const dFade = p < 0.55 ? 1 - dp : 0;
+    this._addEffect(g, 0.34, (p) => {
+      const dp = Math.min(1, p / 0.52);
+      const dFade = p < 0.52 ? 1 - dp : 0;
+      startC.sMatW.opacity = dFade * 0.95;
+      startC.sMatC.opacity = dFade * 0.85;
       startC.slices.forEach((sl) => {
         sl.mesh.scale.x = 1 + dp * 3.8 * sl.spd;
         sl.mesh.position.x = sl.dir * dp * 2.2 * sl.spd;
-        sl.mat.opacity = dFade * 0.9;
       });
       startC.ring.scale.setScalar(0.6 + dp * 3.8);
-      startC.rMat.opacity = dFade * 0.85;
+      startC.rMat.opacity = dFade * 0.9;
 
-      // 空間折躍閃線（0.06 ~ 0.34）
-      beamMat.opacity = p > 0.06 && p < 0.34 ? (1 - Math.abs((p - 0.2) / 0.14)) * 0.82 : 0;
-
-      // 終點由寬至窄「啪！」地收束成形（0.18 ~ 1.0）
-      const ap = Math.max(0, Math.min(1, (p - 0.18) / 0.82));
-      const aFade = p > 0.18 ? 1 - Math.pow(ap, 1.5) : 0;
+      const ap = Math.max(0, Math.min(1, (p - 0.16) / 0.84));
+      const aFade = p > 0.16 ? 1 - Math.pow(ap, 1.5) : 0;
       const conv = Math.max(0, 1 - ap / 0.42);
+      const cOp = p > 0.16 && ap < 0.44 ? (1 - ap / 0.44) : 0;
+      endC.sMatW.opacity = cOp * 0.95;
+      endC.sMatC.opacity = cOp * 0.85;
       endC.slices.forEach((sl) => {
         sl.mesh.scale.x = 1 + conv * 3.6 * sl.spd;
         sl.mesh.position.x = -sl.dir * conv * 2.0 * sl.spd;
-        sl.mat.opacity = p > 0.18 && ap < 0.45 ? (1 - ap / 0.45) * 0.95 : 0;
       });
       endC.ring.scale.setScalar(0.6 + (1 - Math.pow(1 - ap, 3)) * 4.8);
       endC.rMat.opacity = aFade * 0.92;
-    }, ownGeos);
+    });
   }
 
   spawnDisguise3D(pos, opts = {}) {
@@ -621,206 +653,169 @@ class UnifiedBossVFX3D {
     const coreColor = opts.coreColor ?? 0xfef08a;
     const g = new THREE.Group();
     g.position.set(pos.x, pos.y + 1.35, pos.z);
-
-    const maskGeo = new THREE.BoxGeometry(0.42, 0.56, 0.12);
+    const mMat = this._matAdd(coreColor, 0.92);
     const masks = [];
-    const mMats = [];
     for (let i = 0; i < 4; i++) {
-      const m = this._matAdd(i % 2 === 0 ? 0xf8fafc : coreColor, 0.92);
-      const mesh = new THREE.Mesh(maskGeo, m);
+      const mesh = new THREE.Mesh(this.geoMask, mMat);
       g.add(mesh);
       masks.push(mesh);
-      mMats.push(m);
     }
-    const rMat = this._matAdd(color, 0.85);
-    const ring = new THREE.Mesh(this.ringGeo, rMat);
+    const rMat = this._matAdd(color, 0.88, this.texRing);
+    const ring = new THREE.Mesh(this.geoGround, rMat);
     ring.position.y = -1.1;
     g.add(ring);
-
-    this._addEffect(g, 0.68, (p) => {
+    this._addEffect(g, 0.64, (p) => {
       const fade = Math.max(0, 1 - Math.pow(p, 1.65));
       const rad = 1.1 + Math.sin(p * Math.PI) * 2.8;
       masks.forEach((mesh, i) => {
         const a = p * Math.PI * 3.2 + (i * Math.PI * 0.5);
         mesh.position.set(Math.cos(a) * rad, Math.sin(p * Math.PI * 2 + i) * 0.35, Math.sin(a) * rad);
         mesh.rotation.y = -a + Math.PI / 2;
-        mMats[i].opacity = fade * 0.92;
       });
+      mMat.opacity = fade * 0.92;
       ring.scale.setScalar(0.8 + (1 - Math.pow(1 - p, 2.5)) * 4.6);
-      rMat.opacity = fade * 0.85;
-    }, [maskGeo]);
+      rMat.opacity = fade * 0.88;
+    });
   }
 
-  // === BOSS 05：毒寡婦（3D 貼地八股毒蛛網、扇形立體毒針、仙門靈石三層光柱引爆） ===
+  // === BOSS 05：毒寡婦（單張高精細 3D 貼地毒蛛網、扇形毒針、三層仙門靈石光柱） ===
   spawnSpiderWeb3D(pos, opts = {}) {
-    const maxR = opts.radius || 9.2;
+    const maxR = opts.radius || 10.5;
     const color = opts.color ?? 0x9333ea;
     const coreColor = opts.coreColor ?? 0xe879f9;
     const gy = this._groundY(pos.x, pos.z, pos.y);
-
     const g = new THREE.Group();
-    g.position.set(pos.x, gy + 0.14, pos.z);
-    const ownGeos = [];
-    const mats = [];
+    g.position.set(pos.x, gy + 0.13, pos.z);
 
-    // 八股放射狀毒蛛主絲
-    const spokeGeo = new THREE.PlaneGeometry(0.16, maxR);
-    spokeGeo.rotateX(-Math.PI / 2);
-    spokeGeo.translate(0, 0, maxR * 0.5);
-    ownGeos.push(spokeGeo);
-    const sMat = this._matAdd(coreColor, 0.92);
-    mats.push(sMat);
-    for (let s = 0; s < 8; s++) {
-      const sp = new THREE.Mesh(spokeGeo, sMat);
-      sp.rotation.y = (Math.PI * 2 * s) / 8;
-      g.add(sp);
-    }
+    const wMat = this._matAdd(coreColor, 0.94, this.texWeb);
+    const web = new THREE.Mesh(this.geoGround, wMat);
+    web.scale.setScalar(maxR);
+    g.add(web);
 
-    // 四層同心收緊毒蛛網環
-    for (let r = 1; r <= 4; r++) {
-      const rr = (maxR * r) / 4;
-      const rgGeo = new THREE.RingGeometry(rr - 0.12, rr + 0.12, 8);
-      rgGeo.rotateX(-Math.PI / 2);
-      ownGeos.push(rgGeo);
-      const rm = this._matAdd(r % 2 === 0 ? color : coreColor, 0.85);
-      mats.push(rm);
-      const rmMesh = new THREE.Mesh(rgGeo, rm);
-      rmMesh.position.y = 0.02;
-      g.add(rmMesh);
-    }
+    const glowMat = this._matAdd(color, 0.55, this.texGlow);
+    const glow = new THREE.Mesh(this.geoGround, glowMat);
+    glow.scale.setScalar(maxR * 0.85);
+    glow.position.y = -0.02;
+    g.add(glow);
 
-    this._spawnParticles(new THREE.Vector3(pos.x, gy + 0.5, pos.z), 16, { color: 0xa3e635, speedMin: 4, speedMax: 11, scale: 0.85 });
+    this._emitParticles(new THREE.Vector3(pos.x, gy + 0.5, pos.z), 8, { color: 0xa3e635, speedMin: 4, speedMax: 10, scale: 1.25 });
 
     this._addEffect(g, 1.05, (p) => {
       const snap = 1 - Math.pow(1 - Math.min(1, p * 4.0), 3);
       const fade = p < 0.6 ? 1 : Math.max(0, 1 - (p - 0.6) / 0.4);
       g.scale.setScalar(Math.max(0.05, snap));
-      g.rotation.y = p * 0.28;
-      for (const m of mats) m.opacity = fade * 0.9;
-    }, ownGeos);
+      g.rotation.y = p * 0.25;
+      wMat.opacity = fade * 0.94;
+      glowMat.opacity = fade * 0.55;
+    });
   }
 
   spawnVenomNeedles3D(pos, rotY, opts = {}) {
-    const count = opts.count || 13;
+    const count = Math.min(13, opts.count || 11);
     const color = opts.color ?? 0xa855f7;
-    const coreColor = opts.coreColor ?? 0xecfccb;
     const g = new THREE.Group();
-    const needleGeo = new THREE.ConeGeometry(0.11, 2.2, 5);
-    needleGeo.rotateX(Math.PI / 2);
-
+    const mat = this._matAdd(color, 0.95);
     const needles = [];
     const spread = 0.96;
     for (let i = 0; i < count; i++) {
       const frac = count === 1 ? 0 : (i / (count - 1) - 0.5);
       const ang = rotY + frac * spread;
-      const mat = this._matAdd(i % 3 === 0 ? 0xa3e635 : (i % 2 === 0 ? color : coreColor), 0.95);
-      const m = new THREE.Mesh(needleGeo, mat);
+      const m = new THREE.Mesh(this.geoNeedle, mat);
       m.position.set(pos.x + Math.sin(ang) * 1.0, pos.y + 1.45, pos.z + Math.cos(ang) * 1.0);
       m.rotation.y = ang;
       g.add(m);
-      needles.push({ mesh: m, mat, vx: Math.sin(ang) * 28, vz: Math.cos(ang) * 28 });
+      needles.push({ mesh: m, vx: Math.sin(ang) * 28, vz: Math.cos(ang) * 28 });
     }
-
-    this._addEffect(g, 0.46, (p, dt) => {
-      const fade = Math.max(0, 1 - Math.pow(p, 2));
+    this._addEffect(g, 0.44, (p, dt) => {
+      mat.opacity = Math.max(0, (1 - Math.pow(p, 2)) * 0.95);
       for (const nd of needles) {
         nd.mesh.position.x += nd.vx * dt;
         nd.mesh.position.z += nd.vz * dt;
-        nd.mat.opacity = fade * 0.95;
       }
-    }, [needleGeo]);
-  }
-
-  spawnSpiritDetonation3D(pos, opts = {}) {
-    const maxR = opts.radius || 11.5;
-    const color = opts.color ?? 0xa855f7;
-    const gy = this._groundY(pos.x, pos.z, pos.y);
-    this._spawnGroundCracks3D(pos, maxR, 0x38bdf8, 1.75);
-
-    const g = new THREE.Group();
-    g.position.set(pos.x, gy + 0.14, pos.z);
-
-    // 三層沖天仙門靈石光柱（外毒紫＋中仙青＋內金白）
-    const pMat1 = this._matAdd(color, 0.55);
-    const p1 = new THREE.Mesh(this.cylGeo, pMat1);
-    p1.scale.set(2.8, 28, 2.8);
-    p1.position.y = 14;
-    g.add(p1);
-
-    const pMat2 = this._matAdd(0x38bdf8, 0.78);
-    const p2 = new THREE.Mesh(this.cylGeo, pMat2);
-    p2.scale.set(1.55, 28, 1.55);
-    p2.position.y = 14;
-    g.add(p2);
-
-    const pMat3 = this._matAdd(0xfef9c3, 0.96);
-    const p3 = new THREE.Mesh(this.cylGeo, pMat3);
-    p3.scale.set(0.68, 28, 0.68);
-    p3.position.y = 14;
-    g.add(p3);
-
-    // 三層貼地能量擴散波
-    const ringColors = [0xfef08a, 0x38bdf8, color];
-    const rings = [];
-    const rMats = [];
-    for (let k = 0; k < 3; k++) {
-      const rm = this._matAdd(ringColors[k], 0.92);
-      const rg = new THREE.Mesh(this.ringGeo, rm);
-      rg.position.y = 0.05 + k * 0.06;
-      g.add(rg);
-      rings.push(rg);
-      rMats.push(rm);
-    }
-
-    this._spawnParticles(new THREE.Vector3(pos.x, gy + 0.8, pos.z), 26, { color: 0x38bdf8, speedMin: 6, speedMax: 16, upMin: 4, upMax: 13, gravity: 12, scale: 1.1 });
-
-    this._addEffect(g, 0.96, (p) => {
-      const ease = 1 - Math.pow(1 - p, 3);
-      const fade = Math.max(0, 1 - Math.pow(p, 1.6));
-      const cFade = p < 0.6 ? 1 - p / 0.6 : 0;
-      p1.scale.set(2.8 * cFade + 0.1, 28, 2.8 * cFade + 0.1);
-      p2.scale.set(1.55 * cFade + 0.08, 28, 1.55 * cFade + 0.08);
-      p3.scale.set(0.68 * cFade + 0.04, 28, 0.68 * cFade + 0.04);
-      pMat1.opacity = cFade * 0.55;
-      pMat2.opacity = cFade * 0.78;
-      pMat3.opacity = cFade * 0.96;
-      rings.forEach((rg, k) => {
-        rg.scale.setScalar((0.8 + ease * maxR) * (1 - k * 0.2));
-        rMats[k].opacity = fade * (0.92 - k * 0.18);
-      });
     });
   }
 
-  update(dt) {
+  spawnSpiritDetonation3D(pos, opts = {}) {
+    const maxR = opts.radius || 12.0;
+    const color = opts.color ?? 0xa855f7;
+    const gy = this._groundY(pos.x, pos.z, pos.y);
+    const g = new THREE.Group();
+    g.position.set(pos.x, gy + 0.14, pos.z);
+
+    const pMat1 = this._matAdd(color, 0.62, this.texBeam);
+    const p1 = new THREE.Mesh(this.geoCyl, pMat1);
+    p1.scale.set(2.9, 26, 2.9); p1.position.y = 13;
+    const pMat2 = this._matAdd(0x38bdf8, 0.85, this.texBeam);
+    const p2 = new THREE.Mesh(this.geoCyl, pMat2);
+    p2.scale.set(1.5, 26, 1.5); p2.position.y = 13;
+    const pMat3 = this._matAdd(0xfef9c3, 0.98, this.texBeam);
+    const p3 = new THREE.Mesh(this.geoCyl, pMat3);
+    p3.scale.set(0.62, 26, 0.62); p3.position.y = 13;
+    g.add(p1, p2, p3);
+
+    const crackMat = this._matAdd(0x38bdf8, 0.95, this.texCrack);
+    const crack = new THREE.Mesh(this.geoGround, crackMat);
+    crack.scale.setScalar(maxR);
+    g.add(crack);
+
+    const ringMat = this._matAdd(0xfef08a, 0.96, this.texRing);
+    const ring = new THREE.Mesh(this.geoGround, ringMat);
+    ring.position.y = 0.06;
+    g.add(ring);
+
+    this._emitParticles(new THREE.Vector3(pos.x, gy + 0.8, pos.z), 12, { color: 0x38bdf8, speedMin: 6, speedMax: 15, upMin: 4, upMax: 12, gravity: 11, scale: 1.55 });
+
+    this._addEffect(g, 0.96, (p) => {
+      const ease = 1 - Math.pow(1 - p, 3);
+      const fade = Math.max(0, 1 - Math.pow(p, 1.55));
+      const cFade = p < 0.6 ? 1 - p / 0.6 : 0;
+      p1.scale.set(2.9 * cFade + 0.1, 26, 2.9 * cFade + 0.1);
+      p2.scale.set(1.5 * cFade + 0.08, 26, 1.5 * cFade + 0.08);
+      p3.scale.set(0.62 * cFade + 0.04, 26, 0.62 * cFade + 0.04);
+      pMat1.opacity = cFade * 0.62;
+      pMat2.opacity = cFade * 0.85;
+      pMat3.opacity = cFade * 0.98;
+      ring.scale.setScalar(0.8 + ease * maxR * 1.15);
+      ringMat.opacity = fade * 0.96;
+      crackMat.opacity = fade * 0.95;
+    });
+  }
+
+  update(dt, camera = null) {
     if (!dt || dt <= 0) return;
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const ef = this.effects[i];
       ef.age += dt;
       if (ef.age >= ef.duration) {
         this.scene.remove(ef.group);
+        const disposed = new Set();
         ef.group.traverse((obj) => {
-          if (obj.material) obj.material.dispose();
+          if (obj.material && !disposed.has(obj.material)) {
+            disposed.add(obj.material);
+            obj.material.dispose();
+          }
         });
-        for (const geo of ef.ownGeos) geo.dispose();
         this.effects.splice(i, 1);
       } else {
         ef.onUpdate(Math.min(1, ef.age / ef.duration), dt);
       }
     }
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const pt = this.particles[i];
+    for (let i = 0; i < this.poolSize; i++) {
+      const pt = this.pool[i];
+      if (!pt.active) continue;
       pt.age += dt;
       if (pt.age >= pt.life) {
-        this.scene.remove(pt.mesh);
-        pt.mesh.material.dispose();
-        this.particles.splice(i, 1);
+        pt.active = false;
+        pt.mesh.visible = false;
       } else {
         pt.mesh.position.x += pt.vx * dt;
         pt.mesh.position.y += pt.vy * dt;
         pt.mesh.position.z += pt.vz * dt;
-        pt.vy -= pt.gravity * dt;
+        pt.vy -= pt.grav * dt;
         const p = pt.age / pt.life;
-        pt.mesh.material.opacity = (1 - p) * 0.92;
+        pt.mat.opacity = (1 - p) * 0.95;
+        pt.mesh.scale.setScalar(pt.baseScale * (1 - p * 0.45));
+        if (camera) pt.mesh.quaternion.copy(camera.quaternion);
       }
     }
   }

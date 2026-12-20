@@ -186,7 +186,7 @@ function buildScarBoss3D(tex) {
             for (let i = 0; i < 6; i++) {
                 const a = i * 1.05 + 0.35, dist = 1.38 + (i % 2) * 0.16;
                 const rk = new THREE.Mesh(i % 2 === 0 ? new THREE.BoxGeometry(0.22, 0.07, 0.14) : new THREE.DodecahedronGeometry(0.075, 0), stoneMat);
-                rk.position.set(Math.cos(a) * dist, 0.025, Math.sin(a) * dist); rk.rotation.set(i * 0.2, a, i * 0.15); rk.castShadow = true; root.add(rk);
+                rk.position.set(Math.cos(a) * dist, 0.025, Math.sin(a) * dist); rk.rotation.set(i * 0.2, a, i * 0.15); rk.castShadow = false; root.add(rk);
             }
 
             const brazier = new THREE.Group(); brazier.position.set(-1.26, 0, -0.86);
@@ -200,7 +200,7 @@ function buildScarBoss3D(tex) {
             const coals = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 1), new THREE.MeshStandardMaterial({ color: 0x451a03, emissive: 0xea580c, emissiveIntensity: 1.5 }));
             coals.scale.set(1.15, 0.48, 1.15); coals.position.y = 0.44;
             const flame = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.34, 7), new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.85 })); flame.position.y = 0.62;
-            const bLight = new THREE.PointLight(0xf97316, 1.45, 5.2); bLight.position.set(0, 0.82, 0.15);
+            const bLight = new THREE.Object3D(); bLight.position.set(0, 0.82, 0.15);
             brazier.add(bBowl, bRim, coals, flame, bLight); root.add(brazier);
             const embers = [];
             const eGeo = new THREE.OctahedronGeometry(0.018, 0), eMat = new THREE.MeshBasicMaterial({ color: 0xfdba74 });
@@ -297,7 +297,7 @@ function buildScarBoss3D(tex) {
             for (let ts = -1; ts <= 1; ts++) {
                 const tm = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.17, 6), bandanaMat); tm.position.set(ts*0.018, -0.265, 0); jadeGroup.add(tm); jadeTassels.push(tm);
             }
-            const jadeLight = new THREE.PointLight(0x34d399, 1.4, 2.4); jadeLight.position.set(0, -0.095, 0.14);
+            const jadeLight = new THREE.Object3D(); jadeLight.position.set(0, -0.095, 0.14);
             jadeGroup.add(jCord, jKnot, jadeRim, jClamp, jadeCore, jadeLight); upperBody.add(jadeGroup);
 
             // 左肩三層疊片鐵肩甲＋五尖刺
@@ -402,7 +402,7 @@ function buildScarBoss3D(tex) {
             }
             rightArm.add(sword); upperBody.add(rightArm);
 
-            charGroup.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+            charGroup.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
             return { root, charGroup, upperBody, headGroup, leftArm, rightArm, capeMesh, capeBase, ribbon1, ribbon2, jadeGroup, jadeTassels, jadeLight, gourdGroup, bladeRings, bLight, flame, embers, hitMats: [skinMat, vestMat, ironMat, bladeMat], jumpTimer: 0, jumpDur: 0.4, action: { type: 'idle', timer: 0, duration: 0.28, dir: 1 } };
         }
 
@@ -429,7 +429,7 @@ function buildDaoistBoss3D(tex) {
             root.add(dais1, dais2, toxicRing);
             for (const [x, z, ry, tz, h] of [[-1.28, -0.82, 0.52, 0.14, 0.92], [1.32, -0.78, -0.58, -0.12, 0.74]]) {
                 const tb = new THREE.Group(); tb.position.set(x, 0, z); tb.rotation.set(0.08, ry, tz);
-                const slab = new THREE.Mesh(new THREE.BoxGeometry(0.42, h, 0.12), stoneMat); slab.position.y = h*0.5; slab.castShadow = true;
+                const slab = new THREE.Mesh(new THREE.BoxGeometry(0.42, h, 0.12), stoneMat); slab.position.y = h*0.5; slab.castShadow = false;
                 const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.12, 10, 1, false, 0, Math.PI), stoneMat); cap.rotation.set(Math.PI/2, 0, Math.PI/2); cap.position.y = h;
                 const ts = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.3), talismanMat); ts.position.set(0.03, h*0.62, 0.064); ts.rotation.z = -0.1;
                 tb.add(slab, cap, ts); root.add(tb);
@@ -443,7 +443,7 @@ function buildDaoistBoss3D(tex) {
                 const fg = new THREE.Group();
                 fg.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.068, 1), new THREE.MeshBasicMaterial({ color: 0xbef264 })));
                 fg.add(new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.35 })));
-                const fl = new THREE.PointLight(0x4ade80, 0.9, 2.8); fg.add(fl);
+                const fl = new THREE.Object3D(); fg.add(fl);
                 root.add(fg);
                 ghostFlames.push({ group: fg, light: fl, angle: (g*Math.PI*2)/3, rad: 1.08 + g*0.14, baseY: 1.15 + g*0.32 });
             }
@@ -525,13 +525,13 @@ function buildDaoistBoss3D(tex) {
                 const sl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.21, 0.34, 10, 1, true), robeMat); sl2.position.set(side*0.06, -0.34, 0.22); sl2.rotation.set(-0.98, 0, side*-0.08);
                 const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.3, 8), skinMat); fore.position.set(side*0.06, -0.36, 0.24); fore.rotation.set(-1.02, 0, side*-0.08);
                 const clawH = createDetailedHand(side, skinMat, skinMat, 'claw', clawMat); clawH.position.set(side*0.07, -0.45, 0.42); clawH.rotation.set(-0.85, 0, side*-0.2);
-                const hl = new THREE.PointLight(0x4ade80, 1.1, 2.2); hl.position.set(side*0.07, -0.45, 0.48);
+                const hl = new THREE.Object3D(); hl.position.set(side*0.07, -0.45, 0.48);
                 a.add(sl1, sl2, fore, clawH, hl); return a;
             };
             const leftArm = mkArm(-1), rightArm = mkArm(1);
             upperBody.add(leftArm, rightArm);
 
-            charGroup.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+            charGroup.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
             return { root, charGroup, upperBody, headGroup, leftArm, rightArm, bcMesh, bcBase, talismans, ghostFlames, hitMats: [skinMat, robeMat, blackClothMat, boneMat], action: { type: 'idle', timer: 0, duration: 0.26, hand: 1 } };
         }
 
@@ -572,7 +572,7 @@ function buildWolfBoss3D(tex) {
             for (let i = 0; i < 6; i++) {
                 const a = (i / 6) * Math.PI * 2 + 0.32;
                 const crag = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.62 + (i % 2) * 0.34, 5), rockMat);
-                crag.position.set(Math.cos(a) * 1.66, 0.22, Math.sin(a) * 1.66); crag.rotation.set(Math.sin(a) * 0.32, a, -Math.cos(a) * 0.32); crag.castShadow = true; root.add(crag);
+                crag.position.set(Math.cos(a) * 1.66, 0.22, Math.sin(a) * 1.66); crag.rotation.set(Math.sin(a) * 0.32, a, -Math.cos(a) * 0.32); crag.castShadow = false; root.add(crag);
             }
             const mistOrbs = [];
             for (let m = 0; m < 8; m++) {
@@ -754,7 +754,7 @@ function buildWolfBoss3D(tex) {
                 lf2.position.set(s * 0.065, 0.036, 0.26);
                 jaw.add(lf, lf2);
             }
-            const eyeLight = new THREE.PointLight(0xff1e42, 1.15, 2.5);
+            const eyeLight = new THREE.Object3D();
             eyeLight.position.set(0, 0.06, 0.42);
             headGroup.add(jaw, eyeLight);
             neckGroup.add(headGroup);
@@ -848,7 +848,7 @@ function buildWolfBoss3D(tex) {
             }
             root.add(avatarGroup);
 
-            charGroup.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+            charGroup.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
             return { root, charGroup, body, neckGroup, headGroup, jaw, flLeg, frLeg, tail, chainLinks, mistOrbs, avatarGroup, hitMats: [furMat, maneMat, clawMat], action: { type: 'idle', timer: 0, duration: 0.3, dir: 1 }, avatarTimer: 0, avatarDur: 0.95 };
         }
 
@@ -892,11 +892,11 @@ function buildGhostBoss3D(tex) {
             const lanArm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.03), goldMat); lanArm.position.set(-1.18, 1.58, -0.78);
             const lanBody = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.28, 6), new THREE.MeshBasicMaterial({ color: 0xc084fc })); lanBody.position.set(-1.05, 1.42, -0.78);
             const lanCap = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.1, 6), goldMat); lanCap.position.set(-1.05, 1.58, -0.78);
-            const lanLight = new THREE.PointLight(0xa855f7, 1.35, 4.8); lanLight.position.set(-1.05, 1.42, -0.65);
+            const lanLight = new THREE.Object3D(); lanLight.position.set(-1.05, 1.42, -0.65);
             root.add(lanPole, lanArm, lanBody, lanCap, lanLight);
 
             // 側後方黑市情報木箱與散落捲軸
-            const crate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.36), woodMat); crate.position.set(1.22, 0.17, -0.76); crate.rotation.y = -0.4; crate.castShadow = true; root.add(crate);
+            const crate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.36), woodMat); crate.position.set(1.22, 0.17, -0.76); crate.rotation.y = -0.4; crate.castShadow = false; root.add(crate);
             for (let sc = 0; sc < 3; sc++) {
                 const scr = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.28, 8), scrollMat);
                 scr.position.set(1.18 + (sc-1)*0.08, 0.37, -0.74 + sc*0.03); scr.rotation.set(Math.PI/2, 0, 0.3 + sc*0.35); root.add(scr);
@@ -1007,7 +1007,7 @@ function buildGhostBoss3D(tex) {
                 cUpper.add(arm, cEye);
             }
 
-            charGroup.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+            charGroup.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
             return { root, charGroup, ghostBody, civilianBody, cUpper, upperBody, headGroup, leftArm, rightArm, capeMesh, capeBase, floatingMasks, lanLight, hitMats: [robeMat, mainMaskMat, bladeMat], isDisguised: false, disguiseTimer: 0, blinkTimer: 0, blinkDur: 0.34, blinkOffsetX: 0, blinkDir: 1, action: { type: 'idle', timer: 0, duration: 0.26, dir: 1 } };
         }
 
@@ -1046,7 +1046,7 @@ function buildWidowBoss3D(tex) {
                 const ear = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 6, 12), goldMat); ear.position.set(s*0.32, 0.52, 0); cauldron.add(ear);
             }
             const brew = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 16), new THREE.MeshBasicMaterial({ color: 0xa3e635 })); brew.position.y = 0.58;
-            const brewLight = new THREE.PointLight(0xd946ef, 1.35, 4.8); brewLight.position.set(0, 0.84, 0.12);
+            const brewLight = new THREE.Object3D(); brewLight.position.set(0, 0.84, 0.12);
             cauldron.add(pot, potRim, brew, brewLight); root.add(cauldron);
             const brewBubbles = [];
             for (let b = 0; b < 6; b++) {
@@ -1060,7 +1060,7 @@ function buildWidowBoss3D(tex) {
             const innerCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff })); innerCore.scale.set(0.6, 1.4, 0.6);
             const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.014, 8, 28), goldMat);
             const haloRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.01, 6, 24), new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.65 }));
-            const spiritLight = new THREE.PointLight(0x38bdf8, 1.65, 4.5);
+            const spiritLight = new THREE.Object3D();
             spiritStoneGroup.add(crystal, innerCore, haloRing, haloRing2, spiritLight);
             for (let s = 0; s < 4; s++) {
                 const a = (s*Math.PI)/2;
@@ -1153,7 +1153,7 @@ function buildWidowBoss3D(tex) {
             const leftArm = mkArm(-1), rightArm = mkArm(1);
             upperBody.add(leftArm, rightArm);
 
-            charGroup.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+            charGroup.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
             return { root, charGroup, upperBody, headGroup, leftArm, rightArm, sashMesh, sashBase, spiderLegs, spiritStoneGroup, crystal, haloRing, haloRing2, spiritLight, brewLight, brewBubbles, hitMats: [robeMat, silkMat, spiderLegMat], ultTimer: 0, ultDur: 0.92, action: { type: 'idle', timer: 0, duration: 0.3, dir: 1 } };
         }
 

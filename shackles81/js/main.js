@@ -18205,7 +18205,7 @@
     // 更新前五大 Boss 真 3D 立體特效（完全以 Three.js 世界座標渲染，絕無 2D 貼紙感）
     if (bossVfx) {
       const vfxDt = isWorldPaused() ? 0 : Math.min(0.05, dt || 0.016);
-      bossVfx.update(vfxDt);
+      bossVfx.update(vfxDt, camera);
     }
 
     mobs.forEach((m) => {

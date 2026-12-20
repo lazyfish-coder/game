@@ -8337,6 +8337,205 @@ window.Entities3D = (() => {
     return grp;
   }
 
+  // --------------------------------------------------------------------------
+  // 8. 【護宗陣道古師・陣法老者】（血量 100 · 三重開局大陣光環 · 分身 · 盤古巨斧）
+  // --------------------------------------------------------------------------
+  function createArrayElderMesh(isClone = false) {
+    const root = new THREE.Group();
+    const robeMat = new THREE.MeshStandardMaterial({
+      color: isClone ? 0x165f52 : 0x103b38,
+      emissive: isClone ? 0x0d9488 : 0x064e3b,
+      emissiveIntensity: isClone ? 0.55 : 0.25,
+      transparent: isClone,
+      opacity: isClone ? 0.76 : 1.0,
+      roughness: 0.55,
+      side: THREE.DoubleSide
+    });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xf6c959,
+      emissive: 0x926412,
+      emissiveIntensity: 0.45,
+      metalness: 0.72,
+      roughness: 0.3
+    });
+    const skinMat = new THREE.MeshStandardMaterial({ color: isClone ? 0xa7f3d0 : 0xdec0a8, roughness: 0.65 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.6 });
+
+    const body = new THREE.Group();
+    body.scale.setScalar(isClone ? 1.15 : 1.38);
+    root.add(body);
+
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.64, 1.05, 14), robeMat);
+    skirt.position.y = 0.52;
+    body.add(skirt);
+
+    const upper = new THREE.Group();
+    upper.position.y = 1.02;
+    body.add(upper);
+
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.34, 0.82, 14), robeMat);
+    torso.position.y = 0.4;
+    upper.add(torso);
+
+    const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.38, 0.14, 14), goldMat);
+    sash.position.y = 0.08;
+    upper.add(sash);
+
+    // 仙風道骨白鬚老者頭雕＋玉冠
+    const head = new THREE.Group();
+    head.position.set(0, 0.98, 0.02);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), skinMat);
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.18, 8), goldMat);
+    crown.position.y = 0.24;
+    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.48, 7), hairMat);
+    beard.position.set(0, -0.26, 0.15);
+    beard.rotation.x = Math.PI - 0.18;
+    const hairBack = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.65, 8), hairMat);
+    hairBack.position.set(0, -0.18, -0.18);
+    hairBack.rotation.x = Math.PI + 0.18;
+    head.add(skull, crown, beard, hairBack);
+    [-1, 1].forEach((s) => {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.018, 0.02), new THREE.MeshBasicMaterial({ color: 0x5effe8 }));
+      eye.position.set(s * 0.072, 0.03, 0.21);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.018, 0.02), hairMat);
+      brow.position.set(s * 0.075, 0.075, 0.21);
+      head.add(eye, brow);
+    });
+    upper.add(head);
+
+    // 雙臂＋右手法杖（翠玉陣道拂塵杖）
+    const armL = new THREE.Group();
+    armL.position.set(-0.46, 0.68, 0);
+    const slL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 0.62, 10), robeMat);
+    slL.position.set(-0.04, -0.28, 0.1);
+    slL.rotation.x = -0.35;
+    armL.add(slL);
+
+    const armR = new THREE.Group();
+    armR.position.set(0.46, 0.68, 0);
+    const slR = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 0.62, 10), robeMat);
+    slR.position.set(0.04, -0.28, 0.1);
+    slR.rotation.x = -0.35;
+    armR.add(slR);
+
+    if (!isClone) {
+      const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 2.25, 8), goldMat);
+      staff.position.set(0.08, 0.12, 0.34);
+      const orb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.16, 0),
+        new THREE.MeshBasicMaterial({ color: 0x5effe8 })
+      );
+      orb.position.set(0.08, 1.32, 0.34);
+      armR.add(staff, orb);
+    }
+    upper.add(armL, armR);
+
+    // 背後八卦陣盤光輪＋三重腳下開局 Buff 陣環（限縮陣・強法陣・取靈陣）
+    let backHalo = null;
+    const buffRings = [];
+    if (!isClone) {
+      backHalo = new THREE.Mesh(
+        new THREE.RingGeometry(0.85, 1.12, 8),
+        new THREE.MeshBasicMaterial({ color: 0x3effcf, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      backHalo.position.set(0, 0.62, -0.42);
+      upper.add(backHalo);
+
+      const ringColors = [0x38bdf8, 0xfbbf24, 0x34d399];
+      const ringRadii = [3.2, 4.6, 6.2];
+      for (let i = 0; i < 3; i++) {
+        const rg = new THREE.Mesh(
+          new THREE.RingGeometry(ringRadii[i] - 0.18, ringRadii[i], 32),
+          new THREE.MeshBasicMaterial({ color: ringColors[i], transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        rg.rotation.x = -Math.PI / 2;
+        rg.position.y = 0.14 + i * 0.04;
+        root.add(rg);
+        buffRings.push(rg);
+      }
+    }
+
+    return {
+      root,
+      body,
+      upper,
+      head,
+      armL,
+      armR,
+      backHalo,
+      buffRings,
+      walkPhase: 0,
+      flashMaterials: [robeMat, skinMat]
+    };
+  }
+
+  function animateArrayElder(md, { state, moving, buffsCount = 0, exhausted = false }, dt, elapsed) {
+    if (md.backHalo) {
+      md.backHalo.rotation.z += dt * (exhausted ? 0.35 : 1.65);
+      md.backHalo.material.opacity = exhausted ? 0.15 : 0.72;
+    }
+    if (md.buffRings) {
+      md.buffRings.forEach((rg, idx) => {
+        const active = !exhausted && idx < buffsCount;
+        rg.material.opacity = active ? 0.58 + Math.sin(elapsed * 4 + idx) * 0.16 : 0;
+        rg.rotation.z += dt * (idx % 2 === 0 ? 1.1 : -1.35);
+      });
+    }
+    if (exhausted) {
+      md.body.position.y = -0.36;
+      md.upper.rotation.x = 0.38;
+      md.armL.rotation.x = 0.35;
+      md.armR.rotation.x = 0.35;
+      return;
+    }
+    md.body.position.y = Math.sin(elapsed * 2.6) * 0.12 + (moving ? 0.05 : 0.18);
+    if (state === 'opening_buff' || state === 'pangu_axe') {
+      md.upper.rotation.x = -0.16;
+      md.armL.rotation.x = -2.2 + Math.sin(elapsed * 8) * 0.15;
+      md.armR.rotation.x = -2.2 + Math.cos(elapsed * 8) * 0.15;
+    } else if (state === 'fire_rain' || state === 'thunder_array' || state === 'ground_spikes' || state === 'clone_summon') {
+      md.upper.rotation.x = -0.06;
+      md.armL.rotation.x = -1.35 + Math.sin(elapsed * 6) * 0.2;
+      md.armR.rotation.x = -1.55 + Math.cos(elapsed * 6) * 0.2;
+    } else {
+      md.upper.rotation.x = 0.04;
+      md.armL.rotation.x = Math.sin(elapsed * 2.4) * 0.16;
+      md.armR.rotation.x = -Math.sin(elapsed * 2.4) * 0.16;
+    }
+  }
+
+  // 盤古開天巨斧模型（寬度近 56m，媲美青雲宗城牆的霸氣巨型開天斧氣！）
+  function createPanguAxeMesh() {
+    const grp = new THREE.Group();
+    const handleMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+    const bladeOuterMat = new THREE.MeshBasicMaterial({ color: 0xff7b29, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const bladeCoreMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.96, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 42, 10), handleMat);
+    handle.position.y = 14;
+    grp.add(handle);
+
+    // 雙翼巨型開天斧刃（總跨幅約 56m，跟青雲宗城牆一樣震撼！）
+    const bladeShape = new THREE.Shape();
+    bladeShape.moveTo(0, -14);
+    bladeShape.quadraticCurveTo(18, -22, 28, -8);
+    bladeShape.quadraticCurveTo(30, 6, 24, 18);
+    bladeShape.quadraticCurveTo(12, 12, 0, 8);
+    bladeShape.quadraticCurveTo(-12, 12, -24, 18);
+    bladeShape.quadraticCurveTo(-30, 6, -28, -8);
+    bladeShape.quadraticCurveTo(-18, -22, 0, -14);
+    const bladeGeo = new THREE.ShapeGeometry(bladeShape);
+    const bladeOuter = new THREE.Mesh(bladeGeo, bladeOuterMat);
+    bladeOuter.position.y = -4;
+    const bladeCore = new THREE.Mesh(bladeGeo, bladeCoreMat);
+    bladeCore.position.set(0, -4, 0.2);
+    bladeCore.scale.set(0.84, 0.84, 1);
+    grp.add(bladeOuter, bladeCore);
+
+    grp.userData = { handleMat, bladeOuterMat, bladeCoreMat };
+    return grp;
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -8389,6 +8588,9 @@ window.Entities3D = (() => {
     createCh2WolfMesh,
     createWaterGhostMesh,
     createGiantBuddhaPalmMesh,
+    createArrayElderMesh,
+    animateArrayElder,
+    createPanguAxeMesh,
     createIronPalmBossMesh,
     animateIronPalmBoss,
     createLootOrbMesh

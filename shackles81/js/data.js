@@ -1089,6 +1089,26 @@ window.GAME_DATA = (() => {
       swordQiSpeed: 31.0,
       swordQiDamage: 500
     },
+    boss_array_elder: {
+      id: 'boss_array_elder',
+      name: '護宗陣道古師・陣法老者',
+      shortName: '陣法老者',
+      title: '親手佈下青雲宗內門護宗大陣的隱世陣法宗師 · 擊敗後方可破陣入內門',
+      maxHp: 100,              // 血量 100（限縮陣每次最高只吃 20 傷！）
+      maxHitDamage: 20,        // 限縮陣：玩家單次傷害上限 20
+      exp: 1800,
+      aggroRange: 38,
+      leashRange: 54,
+      repelRadius: 10.5,       // 排斥陣觸發半徑
+      repelCooldown: 1.4,
+      skills: {
+        fireRain: { name: '火星陣', duration: 10.0, count: 50, damage: 900, hitRadius: 3.4 },
+        thunderArray: { name: '雷劫陣', duration: 10.0, perSecond: 3, damage: 1000, hitRadius: 3.6 },
+        cloneAttack: { name: '分身攻擊', cloneCount: 3, cloneHp: 7000, cloneDamage: 500, castTime: 2.8 },
+        groundSpikes: { name: '地刺陣', waves: 3, spikesPerWave: 9, telegraphTime: 0.85, damage: 900, hitRadius: 3.2 },
+        panguAxe: { name: '召喚陣・盤古一斧', windup: 2.2, axeWidth: 56, explosionRadius: 36, damage: 2500 }
+      }
+    },
     boss_zhao_wuji: {
       id: 'boss_zhao_wuji',
       name: '青雲宗外門長老・趙無極',

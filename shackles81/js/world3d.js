@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -360, maxX: 128, minZ: -2360, maxZ: 122 };
+  const WORLD_BOUNDS = { minX: -360, maxX: 182, minZ: -2360, maxZ: 122 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -33,6 +33,8 @@ window.World3D = (() => {
   const UG_CEILING_BREACH = { x: 0, z: -818 };
   const BELL_PEAK_CENTER = { x: 0, z: -990 };
   const WATER_TOWN_CENTER = { x: 0, z: -1120 };
+  const GREEN_GATE_POS = { x: 64, z: -1122 };
+  const ARRAY_ELDER_CENTER = { x: 118, z: -1122 };
   const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
   const RIVERBANK_CENTER = { x: 0, z: -1288 };
   const GREAT_RIVER_CENTER = { x: 0, z: -1450 };
@@ -424,9 +426,9 @@ window.World3D = (() => {
     // ------------------------------------------------------------------------
     // 大型地形網格（精簡頂點密度讓高山與大場景常駐 60FPS 流暢不掉幀）
     // ------------------------------------------------------------------------
-    const groundGeo = new THREE.PlaneGeometry(640, 2760, 92, 280);
+    const groundGeo = new THREE.PlaneGeometry(720, 2760, 96, 280);
     groundGeo.rotateX(-Math.PI / 2);
-    groundGeo.translate(-130, 0, -1180); // X 涵蓋 -450 到 +190，Z 涵蓋 -2560 到 +200
+    groundGeo.translate(-95, 0, -1180); // X 涵蓋 -455 到 +265，Z 涵蓋 -2560 到 +200
     const pos = groundGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const gx = pos.getX(i);
@@ -2466,7 +2468,7 @@ window.World3D = (() => {
       addJiangnanHouse(-30, -1094, 12, 10, 7.6, Math.PI / 2);
       addJiangnanHouse(30, -1094, 12, 10, 7.6, -Math.PI / 2);
       addJiangnanHouse(-30, -1126, 13, 10, 8.8, Math.PI / 2);
-      addJiangnanHouse(30, -1126, 13, 10, 8.8, -Math.PI / 2);
+      addJiangnanHouse(30, -1148, 12, 10, 8.2, -Math.PI / 2);
       addJiangnanHouse(-30, -1152, 11, 9, 7.2, Math.PI / 2);
       addJiangnanHouse(30, -1152, 11, 9, 7.2, -Math.PI / 2);
 
@@ -2494,10 +2496,10 @@ window.World3D = (() => {
       waterTownG.add(shipG);
       boxWalls.push({ minX: -72, maxX: -56, minZ: -1138, maxZ: -1102, minY: wtY - 2.0, maxY: wtY + 12.0 });
 
-      // (5) 東側大河【水下龍宮遺跡】(x = +64, z = -1122)：翡翠龍宮牌坊與水中發光龍柱！
+      // (5) 東側大河【陣道綠門 → 陣法老者戰場】(綠門 x = +64, z = -1122 → 八卦陣道台 x = +118, z = -1122)
       const dragonG = new THREE.Group();
       dragonG.position.set(64, wtY - 1.4, -1122);
-      dragonG.rotation.y = -0.35;
+      dragonG.rotation.y = Math.PI / 2; // 面向西側水鄉，讓玩家筆直穿過綠門步入陣道戰場！
       [-9, 9].forEach((dx) => {
         const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 13.5, 10), jadePalaceMat);
         pillar.position.set(dx, 5.6, 0);
@@ -2506,19 +2508,67 @@ window.World3D = (() => {
         pearl.position.set(dx, 13.4, 0);
         dragonG.add(pearl);
         animatedProps.push({ mesh: pearl, type: 'floatSpin', baseY: wtY - 1.4 + 13.4 });
-        obstacles.push({ x: 64 + Math.cos(-0.35) * dx, z: -1122 - Math.sin(-0.35) * dx, r: 1.55, camH: 14.0 });
+        obstacles.push({ x: 64, z: -1122 - dx, r: 1.55, camH: 14.0 });
       });
       const palaceLint = new THREE.Mesh(new THREE.BoxGeometry(22, 2.2, 2.6), jadePalaceMat);
       palaceLint.position.set(0, 10.8, 0);
       dragonG.add(palaceLint);
-      const dragonRing = new THREE.Mesh(
-        new THREE.RingGeometry(12, 13.8, 36),
-        new THREE.MeshBasicMaterial({ color: 0x3effcf, transparent: true, opacity: 0.36, side: THREE.DoubleSide })
+      const gatePortalVeil = new THREE.Mesh(
+        new THREE.PlaneGeometry(16, 10.2),
+        new THREE.MeshBasicMaterial({ color: 0x3effcf, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
       );
-      dragonRing.rotation.x = -Math.PI / 2;
-      dragonRing.position.set(0, 1.45, 0);
-      dragonG.add(dragonRing);
+      gatePortalVeil.position.set(0, 5.4, 0);
+      dragonG.add(gatePortalVeil);
+      animatedProps.push({ mesh: gatePortalVeil, type: 'pulse', baseOpacity: 0.22 });
       waterTownG.add(dragonG);
+
+      // 連接青雲水鄉與陣道戰場的【碧玉石橋】與【八卦陣道台】(center: 118, -1122, r = 44m, y = 2.0m)
+      const arrayBridge = new THREE.Mesh(
+        new THREE.BoxGeometry(44, 0.8, 16),
+        new THREE.MeshStandardMaterial({ color: 0x264d4b, roughness: 0.8, metalness: 0.14 })
+      );
+      arrayBridge.position.set(60, wtY - 0.35, -1122);
+      waterTownG.add(arrayBridge);
+
+      const arrayPlatform = new THREE.Mesh(
+        new THREE.CylinderGeometry(45, 47, 0.9, 24),
+        new THREE.MeshStandardMaterial({ color: 0x1a3036, roughness: 0.84, metalness: 0.14 })
+      );
+      arrayPlatform.position.set(ARRAY_ELDER_CENTER.x, wtY - 0.4, ARRAY_ELDER_CENTER.z);
+      arrayPlatform.receiveShadow = true;
+      waterTownG.add(arrayPlatform);
+
+      const arrayOuterRing = new THREE.Mesh(
+        new THREE.RingGeometry(41.2, 43.2, 48),
+        new THREE.MeshBasicMaterial({ color: 0x3effcf, transparent: true, opacity: 0.52, side: THREE.DoubleSide })
+      );
+      arrayOuterRing.rotation.x = -Math.PI / 2;
+      arrayOuterRing.position.set(ARRAY_ELDER_CENTER.x, wtY + 0.08, ARRAY_ELDER_CENTER.z);
+      waterTownG.add(arrayOuterRing);
+      animatedProps.push({ mesh: arrayOuterRing, type: 'spinZ' });
+
+      const arrayInnerRing = new THREE.Mesh(
+        new THREE.RingGeometry(19.5, 20.8, 36),
+        new THREE.MeshBasicMaterial({ color: 0xffd86b, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+      );
+      arrayInnerRing.rotation.x = -Math.PI / 2;
+      arrayInnerRing.position.set(ARRAY_ELDER_CENTER.x, wtY + 0.09, ARRAY_ELDER_CENTER.z);
+      waterTownG.add(arrayInnerRing);
+
+      // 八卦陣台外圍 8 根陣道石柱（西側留入口不擋路）
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        if (Math.cos(a) < -0.75) continue;
+        const px = ARRAY_ELDER_CENTER.x + Math.cos(a) * 42.5;
+        const pz = ARRAY_ELDER_CENTER.z + Math.sin(a) * 42.5;
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.15, 11.5, 8), jadePalaceMat);
+        col.position.set(px, wtY + 5.75, pz);
+        waterTownG.add(col);
+        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), tealLanternMat);
+        orb.position.set(px, wtY + 12.2, pz);
+        waterTownG.add(orb);
+        obstacles.push({ x: px, z: pz, r: 1.4, camH: 12.5 });
+      }
 
       const townLight1 = new THREE.PointLight(0x6bffdb, 2.2, 58);
       townLight1.position.set(0, wtY + 9, -1118);
@@ -3838,16 +3888,17 @@ window.World3D = (() => {
       buildBambooCluster(bx, bz)
     );
 
-    // 壯闊環山仙俠絕壁（環繞整座仙俠世界最外圍 z: -2220 .. +210，絕不橫跨河岸、水下龍宮或青雲宗！）
+    // 壯闊環山仙俠絕壁（環繞整座仙俠世界最外圍 z: -2450 .. +210，徹底避開青雲內門演武廣場與東側陣道秘境！）
     const cliffMat = new THREE.MeshStandardMaterial({ color: 0x1b202b, roughness: 0.96 });
     for (let i = 0; i < 96; i++) {
       const a = (i / 96) * Math.PI * 2;
-      const mx = Math.cos(a) * (205 + (i % 3) * 18);
-      const mz = -1005 + Math.sin(a) * (1215 + (i % 3) * 18);
-      // 避開西側血狼秘徑與血狼神洞府、青雲西側萬古劍冢墳場、以及北側大河／水下龍宮／青雲宗視野通道！
+      const mx = Math.cos(a) * (225 + (i % 3) * 18);
+      const mz = -1120 + Math.sin(a) * (1340 + (i % 3) * 18);
+      // 避開西側血狼秘徑與血狼神洞府、青雲西側萬古劍冢墳場、東側綠門陣道台、以及北側大河／水下龍宮／青雲內外門通道！
       if (mx < -105 && mz <= -300 && mz >= -460) continue;
       if (mx < -40 && mz <= -1920 && mz >= -2160) continue;
-      if (Math.abs(mx) < 155 && mz < -1230 && mz > -2210) continue;
+      if (mx > 40 && mz <= -1040 && mz >= -1210) continue;
+      if (Math.abs(mx) < 165 && mz < -1230 && mz > -2420) continue;
       const mh = 56 + (i % 5) * 18;
       const mr = 22 + (i % 4) * 7;
       const peak = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 6), cliffMat);
@@ -4518,6 +4569,8 @@ window.World3D = (() => {
       UG_CEILING_BREACH,
       BELL_PEAK_CENTER,
       WATER_TOWN_CENTER,
+      GREEN_GATE_POS,
+      ARRAY_ELDER_CENTER,
       IRON_PALM_ARENA_CENTER,
       RIVERBANK_CENTER,
       GREAT_RIVER_CENTER,

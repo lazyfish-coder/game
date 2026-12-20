@@ -57,6 +57,7 @@
       waterKingDefeated: 0,         // 擊敗水下小 Boss「水人王」次數
       zhaoWujiDefeated: 0,          // 擊敗青雲宗外門長老「趙無極」次數
     innerPlazaCleared: false,     // 是否已全殲青雲內門演武廣場 20 弟子 + 小隊長
+    arrayElderDefeated: 0,        // 擊敗水鄉綠門【陣法老者】次數（解鎖青雲內門）
       namelessSoulDefeated: 0,      // 擊敗青雲秘境隱藏 Boss「劍冢守墓靈・無名殘魂」次數
       oneSwordOpensHeavenUnlocked: false, // 獲得劍冢絕學【一劍開天】（10倍基傷・冷卻30秒）
       zhaoShacklesBroken: false,    // 擊敗趙無極後連破兩道枷鎖（第 12、13 道）
@@ -411,7 +412,7 @@
       world.setUgCeilingBroken(Boolean(state.ugCeilingBroken));
     }
     if (world && world.setInnerGateOpened) {
-      world.setInnerGateOpened((state.zhaoWujiDefeated || 0) > 0 || Boolean(state.zhaoShacklesBroken));
+      world.setInnerGateOpened((state.arrayElderDefeated || 0) > 0);
     }
     syncPlayerEquipmentVisuals();
     resetCorpseDaoist();
@@ -8078,9 +8079,8 @@
   function handleZhaoWujiDefeated() {
     const firstShackleClear = !state.zhaoShacklesBroken;
     state.zhaoWujiDefeated = (state.zhaoWujiDefeated || 0) + 1;
-    if (world && world.setInnerGateOpened) {
-      world.setInnerGateOpened(true);
-      showToast('⛩️ 轟隆巨響！青雲宗內門護宗大門已洞開，可步入【內門演武廣場】！', 'gold');
+    if ((state.arrayElderDefeated || 0) <= 0) {
+      showToast('🔒 內門護宗大陣依然封鎖！須前往【青雲水鄉・水鬼旁綠門】擊敗創造此陣法之【陣法老者】方可進入青雲宗內門！（地圖已標示綠門）', 'gold');
     }
     AUDIO.bossVictory();
     camCtrl.shakeIntensity = 0.72;
@@ -10118,6 +10118,556 @@
     }
   }
 
+
+  // --------------------------------------------------------------------------
+  // 6f. 【護宗陣道古師・陣法老者】（水鬼旁綠門 Boss · HP 100 · 三重開局 Buff · 六大陣法 · 靈力枯竭）
+  // --------------------------------------------------------------------------
+  let arrayElderBoss = null;
+  const elderClones = [];
+  const elderHazards = []; // 火星雨 / 雷劫 / 地刺預警 / 盤古開天巨斧
+
+  function clearArrayElderHazards() {
+    for (let i = elderHazards.length - 1; i >= 0; i--) {
+      const h = elderHazards[i];
+      if (h.mesh) scene.remove(h.mesh);
+      if (h.telegraph) scene.remove(h.telegraph);
+    }
+    elderHazards.length = 0;
+    for (let i = elderClones.length - 1; i >= 0; i--) {
+      if (elderClones[i].meshData && elderClones[i].meshData.root) {
+        scene.remove(elderClones[i].meshData.root);
+      }
+    }
+    elderClones.length = 0;
+  }
+
+  function hitArrayElderAndClonesInRadius(centerPos, radius, dmg, isCrit = false) {
+    if (arrayElderBoss && arrayElderBoss.alive) {
+      if (Math.hypot(arrayElderBoss.pos.x - centerPos.x, arrayElderBoss.pos.z - centerPos.z) <= radius + 1.6) {
+        damageArrayElderBoss(dmg, isCrit);
+      }
+    }
+    for (let i = elderClones.length - 1; i >= 0; i--) {
+      const cl = elderClones[i];
+      if (cl.alive && Math.hypot(cl.pos.x - centerPos.x, cl.pos.z - centerPos.z) <= radius + 1.3) {
+        damageElderClone(cl, dmg, isCrit);
+      }
+    }
+  }
+
+  function initArrayElderBoss() {
+    const cfg = DATA.ENEMIES.boss_array_elder;
+    const meshData = window.Entities3D.createArrayElderMesh(false);
+    const c = world.ARRAY_ELDER_CENTER || { x: 118, z: -1122 };
+    const gy = world.getHeightAt(c.x, c.z);
+    meshData.root.position.set(c.x, gy, c.z);
+    scene.add(meshData.root);
+
+    arrayElderBoss = {
+      cfg,
+      meshData,
+      home: new THREE.Vector3(c.x, gy, c.z),
+      pos: new THREE.Vector3(c.x, gy, c.z),
+      rotY: -Math.PI / 2,
+      hp: cfg.maxHp,
+      maxHp: cfg.maxHp,
+      alive: true,
+      engaged: false,
+      buffsDone: false,
+      buffsCount: 0,
+      state: 'idle',
+      stateTimer: 0,
+      cycleIdx: 0,
+      subTimer: 0,
+      subCount: 0,
+      repelCd: 0,
+      hitFlash: 0,
+      respawnTimer: 0
+    };
+  }
+
+  function resetArrayElderBoss() {
+    if (!arrayElderBoss) return;
+    clearArrayElderHazards();
+    arrayElderBoss.hp = arrayElderBoss.maxHp;
+    arrayElderBoss.alive = true;
+    arrayElderBoss.engaged = false;
+    arrayElderBoss.buffsDone = false;
+    arrayElderBoss.buffsCount = 0;
+    arrayElderBoss.state = 'idle';
+    arrayElderBoss.stateTimer = 0;
+    arrayElderBoss.cycleIdx = 0;
+    arrayElderBoss.subTimer = 0;
+    arrayElderBoss.subCount = 0;
+    arrayElderBoss.repelCd = 0;
+    arrayElderBoss.pos.copy(arrayElderBoss.home);
+    arrayElderBoss.meshData.root.position.copy(arrayElderBoss.pos);
+    arrayElderBoss.meshData.root.visible = true;
+    updateBossHUD();
+  }
+
+  function triggerArrayElderRepel(msg = '🌀 【排斥陣】發動！無形陣力將你震飛推開！') {
+    if (!arrayElderBoss) return;
+    arrayElderBoss.repelCd = arrayElderBoss.cfg.repelCooldown || 1.4;
+    AUDIO.bossCharge(true);
+    spawnRingVfx(arrayElderBoss.pos, 1.4, 15.0, 0x3effcf, 0.72, 0.28);
+    spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), 0x3effcf, 14, 10);
+    const away = new THREE.Vector3(player.pos.x - arrayElderBoss.pos.x, 0, player.pos.z - arrayElderBoss.pos.z);
+    if (away.lengthSq() < 0.01) away.set(-1, 0, 0);
+    away.normalize();
+    player.pos.x = arrayElderBoss.pos.x + away.x * 19.5;
+    player.pos.z = arrayElderBoss.pos.z + away.z * 19.5;
+    world.resolveCollision(player.pos, 0.5);
+    camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.48);
+    showToast(msg, 'warn');
+  }
+
+  function spawnElderClones() {
+    const sk = arrayElderBoss.cfg.skills.cloneAttack;
+    for (let i = 0; i < sk.cloneCount; i++) {
+      if (elderClones.length >= 6) break;
+      const a = (i / sk.cloneCount) * Math.PI * 2 + Math.random() * 0.4;
+      const cx = arrayElderBoss.pos.x + Math.cos(a) * 10;
+      const cz = arrayElderBoss.pos.z + Math.sin(a) * 10;
+      const cy = world.getHeightAt(cx, cz);
+      const md = window.Entities3D.createArrayElderMesh(true);
+      md.root.position.set(cx, cy, cz);
+      scene.add(md.root);
+      spawnRingVfx(new THREE.Vector3(cx, cy, cz), 0.5, 4.5, 0x3effcf, 0.55, 0.2);
+      elderClones.push({
+        meshData: md,
+        pos: new THREE.Vector3(cx, cy, cz),
+        rotY: 0,
+        hp: sk.cloneHp,
+        maxHp: sk.cloneHp,
+        damage: sk.cloneDamage,
+        alive: true,
+        attackCd: 0.7,
+        hitFlash: 0
+      });
+    }
+    showToast('👥 陣法老者施展【分身攻擊】！召喚 3 具分身（各 7000 血・一拳 500 傷）圍攻而來！', 'warn');
+  }
+
+  function damageElderClone(cl, dmg, isCrit = false) {
+    if (!cl || !cl.alive) return;
+    cl.hp -= dmg;
+    cl.hitFlash = 0.16;
+    AUDIO.hit(isCrit);
+    spawnSparkBurst(new THREE.Vector3(cl.pos.x, cl.pos.y + 1.5, cl.pos.z), 0x3effcf, 8, 6);
+    addFloatingText(new THREE.Vector3(cl.pos.x, cl.pos.y + 2.8, cl.pos.z), `${Math.round(dmg)}`, isCrit ? '#ffd859' : '#8efcff', isCrit ? 22 : 17);
+    if (cl.hp <= 0) {
+      cl.alive = false;
+      scene.remove(cl.meshData.root);
+      spawnRingVfx(cl.pos, 0.6, 5.2, 0x3effcf, 0.5, 0.2);
+      addFloatingText(new THREE.Vector3(cl.pos.x, cl.pos.y + 2.6, cl.pos.z), '💥 分身破滅！', '#7dffb3', 18);
+    }
+  }
+
+  function damageArrayElderBoss(dmg, isCrit = false) {
+    if (!arrayElderBoss || !arrayElderBoss.alive) return;
+    if (!arrayElderBoss.engaged) {
+      arrayElderBoss.engaged = true;
+      arrayElderBoss.state = 'opening_buff';
+      arrayElderBoss.stateTimer = 0;
+      arrayElderBoss.buffsCount = 0;
+      arrayElderBoss.buffsDone = false;
+      updateBossHUD();
+      return;
+    }
+    // 非靈力枯竭期間受大陣護體免疫傷害！
+    if (arrayElderBoss.state !== 'exhausted') {
+      if ((arrayElderBoss.immuneToastCd || 0) <= 0) {
+        arrayElderBoss.immuneToastCd = 1.1;
+        addFloatingText(new THREE.Vector3(arrayElderBoss.pos.x, arrayElderBoss.pos.y + 3.4, arrayElderBoss.pos.z), '🛡️ 陣法護體（等其靈力枯竭！）', '#7effea', 17);
+      }
+      return;
+    }
+    // 【限縮陣】：玩家單次傷害上限最多 20！
+    const cappedDmg = Math.min(arrayElderBoss.cfg.maxHitDamage || 20, Math.max(1, Math.round(dmg)));
+    arrayElderBoss.hp = Math.max(0, arrayElderBoss.hp - cappedDmg);
+    arrayElderBoss.hitFlash = 0.22;
+    AUDIO.hit(true);
+    spawnSparkBurst(new THREE.Vector3(arrayElderBoss.pos.x, arrayElderBoss.pos.y + 1.8, arrayElderBoss.pos.z), 0xffdf66, 16, 10);
+    addFloatingText(new THREE.Vector3(arrayElderBoss.pos.x, arrayElderBoss.pos.y + 3.4, arrayElderBoss.pos.z), `-${cappedDmg} (限縮陣上限)`, '#ffe066', 23);
+
+    if (arrayElderBoss.hp <= 0) {
+      arrayElderBoss.alive = false;
+      arrayElderBoss.engaged = false;
+      arrayElderBoss.respawnTimer = 60;
+      arrayElderBoss.meshData.root.visible = false;
+      clearArrayElderHazards();
+      state.arrayElderDefeated = (state.arrayElderDefeated || 0) + 1;
+      if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
+      AUDIO.bossVictory();
+      camCtrl.shakeIntensity = 0.82;
+      spawnRingVfx(arrayElderBoss.pos, 1.4, 26.0, 0x3effcf, 0.95, 0.3);
+      gainExp(arrayElderBoss.cfg.exp, arrayElderBoss.cfg.name);
+      gainSpiritStones(2500, arrayElderBoss.pos);
+      const drop = DATA.rollBossDrop();
+      spawnLootOrb(arrayElderBoss.pos, drop);
+      updateBossHUD();
+      updateHUD();
+      showToast('🏆 擊敗【護宗陣道古師・陣法老者】！青雲宗內門護宗大陣徹底崩解，內門大門現已洞開！', 'gold');
+      return;
+    }
+
+    // 玩家趁靈力枯竭打完這一下後，老者立刻重聚靈力開啟下一輪六大陣法！
+    arrayElderBoss.state = 'cycle_ready';
+    arrayElderBoss.stateTimer = 0;
+    arrayElderBoss.cycleIdx = 0;
+    triggerArrayElderRepel('🌀 老者重聚靈力！排斥陣將你彈開，新一輪陣法循環開始！');
+    updateBossHUD();
+  }
+
+  function updateArrayElderBoss(dt, elapsed) {
+    if (!arrayElderBoss) return;
+    if (!arrayElderBoss.alive) {
+      arrayElderBoss.respawnTimer -= dt;
+      if (arrayElderBoss.respawnTimer <= 0) resetArrayElderBoss();
+      return;
+    }
+    if (arrayElderBoss.repelCd > 0) arrayElderBoss.repelCd -= dt;
+    if (arrayElderBoss.immuneToastCd > 0) arrayElderBoss.immuneToastCd -= dt;
+    if (arrayElderBoss.hitFlash > 0) {
+      arrayElderBoss.hitFlash -= dt;
+      arrayElderBoss.meshData.flashMaterials.forEach((m) => m.emissive && m.emissive.setHex(arrayElderBoss.hitFlash > 0 ? 0xccaa22 : 0x064e3b));
+    }
+
+    const dxP = player.pos.x - arrayElderBoss.pos.x;
+    const dzP = player.pos.z - arrayElderBoss.pos.z;
+    const distP = Math.hypot(dxP, dzP);
+    arrayElderBoss.rotY = Math.atan2(dxP, dzP);
+
+    if (!arrayElderBoss.engaged) {
+      if (!player.dead && distP <= arrayElderBoss.cfg.aggroRange && player.pos.x >= 72) {
+        arrayElderBoss.engaged = true;
+        arrayElderBoss.state = 'opening_buff';
+        arrayElderBoss.stateTimer = 0;
+        arrayElderBoss.buffsCount = 0;
+        arrayElderBoss.buffsDone = false;
+        showToast('👴 陣法老者現身！「老夫親手佈下青雲護宗大陣，豈容爾等輕易破之！」', 'gold');
+        updateBossHUD();
+      }
+      window.Entities3D.animateArrayElder(arrayElderBoss.meshData, { state: 'idle', moving: false, buffsCount: 0, exhausted: false }, dt, elapsed);
+      return;
+    }
+
+    if (player.dead || distP > arrayElderBoss.cfg.leashRange + 16) {
+      resetArrayElderBoss();
+      return;
+    }
+
+    // 1. 更新分身 AI（7000 血 / 一拳 500 傷）
+    for (let i = elderClones.length - 1; i >= 0; i--) {
+      const cl = elderClones[i];
+      if (!cl.alive) { elderClones.splice(i, 1); continue; }
+      if (cl.attackCd > 0) cl.attackCd -= dt;
+      if (cl.hitFlash > 0) {
+        cl.hitFlash -= dt;
+        cl.meshData.flashMaterials.forEach((m) => m.emissive && m.emissive.setHex(cl.hitFlash > 0 ? 0xffffff : 0x0d9488));
+      }
+      const cdx = player.pos.x - cl.pos.x;
+      const cdz = player.pos.z - cl.pos.z;
+      const cd = Math.hypot(cdx, cdz);
+      cl.rotY = Math.atan2(cdx, cdz);
+      if (cd > 2.8) {
+        cl.pos.x += (cdx / cd) * 6.8 * dt;
+        cl.pos.z += (cdz / cd) * 6.8 * dt;
+      } else if (cl.attackCd <= 0 && !player.dead && Math.abs(player.pos.y - cl.pos.y) <= 3.2) {
+        cl.attackCd = 1.45;
+        AUDIO.punchHit(true);
+        damagePlayer(cl.damage, '陣法老者分身・靈力重拳');
+        spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), 0x3effcf, 10, 8);
+      }
+      cl.pos.y = world.getHeightAt(cl.pos.x, cl.pos.z);
+      cl.meshData.root.position.copy(cl.pos);
+      cl.meshData.root.rotation.y = cl.rotY;
+      window.Entities3D.animateArrayElder(cl.meshData, { state: 'chase', moving: cd > 2.8, buffsCount: 0, exhausted: false }, dt, elapsed);
+    }
+
+    // 2. 更新所有陣法投射／地面預警特效（火星雨 / 雷劫 / 地刺 / 盤古一斧）
+    for (let i = elderHazards.length - 1; i >= 0; i--) {
+      const h = elderHazards[i];
+      h.age += dt;
+      if (h.kind === 'fireball') {
+        const p = Math.min(1, h.age / h.dur);
+        if (h.mesh) {
+          h.mesh.position.set(h.tx, h.gy + 26 * (1 - p), h.tz);
+        }
+        if (h.age >= h.dur) {
+          if (h.mesh) scene.remove(h.mesh);
+          if (h.telegraph) scene.remove(h.telegraph);
+          spawnRingVfx(new THREE.Vector3(h.tx, h.gy, h.tz), 0.5, h.hitRadius * 1.25, 0xff5a1f, 0.42, 0.16);
+          if (!player.dead && Math.hypot(player.pos.x - h.tx, player.pos.z - h.tz) <= h.hitRadius && Math.abs(player.pos.y - h.gy) <= 4.5) {
+            damagePlayer(h.damage, '陣法老者・火星陣');
+          }
+          elderHazards.splice(i, 1);
+        }
+      } else if (h.kind === 'thunder') {
+        if (!h.struck && h.age >= h.teleDur) {
+          h.struck = true;
+          if (h.telegraph) scene.remove(h.telegraph);
+          h.telegraph = null;
+          const bolt = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.45, 0.75, 42, 8),
+            new THREE.MeshBasicMaterial({ color: 0xb8f3ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
+          );
+          bolt.position.set(h.tx, h.gy + 21, h.tz);
+          scene.add(bolt);
+          h.mesh = bolt;
+          AUDIO.lightningStrike();
+          spawnRingVfx(new THREE.Vector3(h.tx, h.gy, h.tz), 0.6, h.hitRadius * 1.3, 0x70e4ff, 0.45, 0.18);
+          if (!player.dead && Math.hypot(player.pos.x - h.tx, player.pos.z - h.tz) <= h.hitRadius && Math.abs(player.pos.y - h.gy) <= 12) {
+            damagePlayer(h.damage, '陣法老者・雷劫陣');
+          }
+        }
+        if (h.age >= h.teleDur + 0.28) {
+          if (h.mesh) scene.remove(h.mesh);
+          elderHazards.splice(i, 1);
+        }
+      } else if (h.kind === 'spike') {
+        if (!h.erupted && h.age >= h.teleDur) {
+          h.erupted = true;
+          if (h.telegraph) scene.remove(h.telegraph);
+          h.telegraph = null;
+          const spk = new THREE.Mesh(
+            new THREE.ConeGeometry(1.15, 6.4, 6),
+            new THREE.MeshStandardMaterial({ color: 0x3a5254, emissive: 0x186a5e, emissiveIntensity: 0.55, roughness: 0.5 })
+          );
+          spk.position.set(h.tx, h.gy + 3.1, h.tz);
+          scene.add(spk);
+          h.mesh = spk;
+          AUDIO.floorSmash();
+          if (!player.dead && Math.hypot(player.pos.x - h.tx, player.pos.z - h.tz) <= h.hitRadius && (player.pos.y - h.gy) <= 5.6) {
+            damagePlayer(h.damage, '陣法老者・地刺陣');
+          }
+        }
+        if (h.age >= h.teleDur + 0.85) {
+          if (h.mesh) scene.remove(h.mesh);
+          elderHazards.splice(i, 1);
+        }
+      } else if (h.kind === 'pangu_axe') {
+        if (h.age < h.windup) {
+          const p = h.age / h.windup;
+          if (h.mesh) {
+            h.mesh.position.set(h.tx, h.gy + 58 - p * 12, h.tz);
+            h.mesh.rotation.y = Math.atan2(player.pos.x - h.tx, player.pos.z - h.tz);
+          }
+        } else if (!h.impacted) {
+          const fallP = Math.min(1, (h.age - h.windup) / 0.36);
+          if (h.mesh) h.mesh.position.set(h.tx, h.gy + 46 * (1 - fallP) + 8, h.tz);
+          if (fallP >= 1) {
+            h.impacted = true;
+            if (h.telegraph) scene.remove(h.telegraph);
+            h.telegraph = null;
+            AUDIO.heavenSplitExplosion();
+            camCtrl.shakeIntensity = 1.45;
+            spawnRingVfx(new THREE.Vector3(h.tx, h.gy, h.tz), 2.5, h.explosionRadius, 0xff7b29, 1.35, 0.45);
+            spawnRingVfx(new THREE.Vector3(h.tx, h.gy + 1.2, h.tz), 1.8, h.explosionRadius * 0.72, 0xfef08a, 1.15, 0.38);
+            spawnSparkBurst(new THREE.Vector3(h.tx, h.gy + 3.5, h.tz), 0xffb84d, 48, 22);
+            if (!player.dead && Math.hypot(player.pos.x - h.tx, player.pos.z - h.tz) <= h.explosionRadius && Math.abs(player.pos.y - h.gy) <= 18) {
+              damagePlayer(h.damage, '陣法老者・召喚陣【盤古一斧】');
+            }
+          }
+        } else if (h.age >= h.windup + 1.25) {
+          if (h.mesh) scene.remove(h.mesh);
+          elderHazards.splice(i, 1);
+        }
+      }
+    }
+
+    // 3. 被動【排斥陣】：只要未靈力枯竭，玩家靠近立刻震開！
+    if (arrayElderBoss.state !== 'exhausted' && arrayElderBoss.state !== 'opening_buff' && arrayElderBoss.repelCd <= 0 && distP <= arrayElderBoss.cfg.repelRadius) {
+      triggerArrayElderRepel();
+    }
+
+    // 4. 狀態機：開場三重 Buff 動畫 → 依序施展 5 大陣法 → 靈力枯竭（給玩家打 1 下）
+    arrayElderBoss.stateTimer += dt;
+    const sk = arrayElderBoss.cfg.skills;
+    const cycleOrder = ['fire_rain', 'thunder_array', 'clone_summon', 'ground_spikes', 'pangu_axe'];
+
+    if (arrayElderBoss.state === 'opening_buff') {
+      if (arrayElderBoss.buffsCount < 1 && arrayElderBoss.stateTimer >= 0.25) {
+        arrayElderBoss.buffsCount = 1;
+        AUDIO.bossCharge(false);
+        spawnRingVfx(arrayElderBoss.pos, 1.0, 14.0, 0x38bdf8, 0.75, 0.25);
+        showToast('🛡️ 陣法老者開啟【限縮陣】：你對他造成的傷害最多為 20！', 'gold');
+      } else if (arrayElderBoss.buffsCount < 2 && arrayElderBoss.stateTimer >= 1.35) {
+        arrayElderBoss.buffsCount = 2;
+        AUDIO.bossCharge(true);
+        spawnRingVfx(arrayElderBoss.pos, 1.0, 16.0, 0xfbbf24, 0.75, 0.25);
+        showToast('🔥 陣法老者開啟【強法陣】：所有陣法威力提升十倍！', 'warn');
+      } else if (arrayElderBoss.buffsCount < 3 && arrayElderBoss.stateTimer >= 2.45) {
+        arrayElderBoss.buffsCount = 3;
+        AUDIO.bossCharge(true);
+        spawnRingVfx(arrayElderBoss.pos, 1.0, 18.0, 0x34d399, 0.75, 0.25);
+        showToast('💠 陣法老者開啟【取靈陣】：持續汲取天地靈氣維繫法力！', 'info');
+      }
+      if (arrayElderBoss.stateTimer >= 3.55) {
+        arrayElderBoss.buffsDone = true;
+        arrayElderBoss.state = 'cycle_ready';
+        arrayElderBoss.stateTimer = 0;
+        arrayElderBoss.cycleIdx = 0;
+      }
+    } else if (arrayElderBoss.state === 'cycle_ready') {
+      if (arrayElderBoss.stateTimer >= 1.1) {
+        if (arrayElderBoss.cycleIdx >= cycleOrder.length) {
+          arrayElderBoss.state = 'exhausted';
+          arrayElderBoss.stateTimer = 0;
+          AUDIO.uiClick();
+          spawnRingVfx(arrayElderBoss.pos, 1.0, 12.0, 0xffe066, 0.65, 0.22);
+          showToast('⚡ 陣法老者所有陣法施放完畢——【靈力枯竭】！排斥陣已失效，快上前打他一下（上限 20 傷）！', 'gold');
+        } else {
+          const nextSkill = cycleOrder[arrayElderBoss.cycleIdx++];
+          arrayElderBoss.state = nextSkill;
+          arrayElderBoss.stateTimer = 0;
+          arrayElderBoss.subTimer = 0;
+          arrayElderBoss.subCount = 0;
+          if (nextSkill === 'fire_rain') {
+            showToast('☄️ 陣法老者開啟【火星陣】！10 秒內降下 50 顆火星雨（每顆 900 傷）！', 'warn');
+          } else if (nextSkill === 'thunder_array') {
+            showToast('⚡ 陣法老者開啟【雷劫陣】！10 秒內每秒降下 3 道天雷（每道 1000 傷）！', 'warn');
+          } else if (nextSkill === 'clone_summon') {
+            spawnElderClones();
+          } else if (nextSkill === 'ground_spikes') {
+            showToast('🪨 陣法老者開啟【地刺陣】！注意地板紅圈預警，快閃躲尖刺（每刺 900 傷）！', 'warn');
+          } else if (nextSkill === 'pangu_axe') {
+            showToast('🪓 陣法老者大招【召喚陣・盤古一斧】！城牆級開天巨斧自九天劈落（3 倍爆炸・2500 傷）！', 'warn');
+            const tx = player.pos.x;
+            const tz = player.pos.z;
+            const gy = world.getHeightAt(tx, tz);
+            const tel = new THREE.Mesh(
+              new THREE.RingGeometry(sk.panguAxe.explosionRadius - 1.2, sk.panguAxe.explosionRadius, 48),
+              new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+            );
+            tel.rotation.x = -Math.PI / 2;
+            tel.position.set(tx, gy + 0.18, tz);
+            scene.add(tel);
+            const axeMesh = window.Entities3D.createPanguAxeMesh();
+            axeMesh.position.set(tx, gy + 58, tz);
+            scene.add(axeMesh);
+            elderHazards.push({
+              kind: 'pangu_axe',
+              tx, tz, gy,
+              age: 0,
+              windup: sk.panguAxe.windup,
+              explosionRadius: sk.panguAxe.explosionRadius,
+              damage: sk.panguAxe.damage,
+              impacted: false,
+              mesh: axeMesh,
+              telegraph: tel
+            });
+          }
+        }
+      }
+    } else if (arrayElderBoss.state === 'fire_rain') {
+      // 10 秒 50 顆火星雨（每 0.2s 落 1 顆，每顆 900 傷）
+      arrayElderBoss.subTimer += dt;
+      while (arrayElderBoss.subTimer >= 0.2 && arrayElderBoss.subCount < sk.fireRain.count) {
+        arrayElderBoss.subTimer -= 0.2;
+        arrayElderBoss.subCount += 1;
+        const aimPlayer = arrayElderBoss.subCount % 3 === 0;
+        const a = Math.random() * Math.PI * 2;
+        const rad = aimPlayer ? Math.random() * 5.5 : Math.sqrt(Math.random()) * 36;
+        const tx = aimPlayer ? player.pos.x + Math.cos(a) * rad : arrayElderBoss.home.x + Math.cos(a) * rad;
+        const tz = aimPlayer ? player.pos.z + Math.sin(a) * rad : arrayElderBoss.home.z + Math.sin(a) * rad;
+        const gy = world.getHeightAt(tx, tz);
+        const tel = new THREE.Mesh(
+          new THREE.RingGeometry(sk.fireRain.hitRadius - 0.35, sk.fireRain.hitRadius, 20),
+          new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+        );
+        tel.rotation.x = -Math.PI / 2;
+        tel.position.set(tx, gy + 0.14, tz);
+        scene.add(tel);
+        const fb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.95, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xff7b29 })
+        );
+        fb.position.set(tx, gy + 26, tz);
+        scene.add(fb);
+        elderHazards.push({ kind: 'fireball', tx, tz, gy, age: 0, dur: 0.65, hitRadius: sk.fireRain.hitRadius, damage: sk.fireRain.damage, mesh: fb, telegraph: tel });
+      }
+      if (arrayElderBoss.stateTimer >= sk.fireRain.duration) {
+        arrayElderBoss.state = 'cycle_ready';
+        arrayElderBoss.stateTimer = 0;
+      }
+    } else if (arrayElderBoss.state === 'thunder_array') {
+      // 10 秒雷劫陣，每秒降下 3 道雷劫（每道 1000 傷）
+      arrayElderBoss.subTimer += dt;
+      while (arrayElderBoss.subTimer >= (1 / sk.thunderArray.perSecond) && arrayElderBoss.subCount < 30) {
+        arrayElderBoss.subTimer -= (1 / sk.thunderArray.perSecond);
+        arrayElderBoss.subCount += 1;
+        const aimPlayer = arrayElderBoss.subCount % 3 === 1;
+        const a = Math.random() * Math.PI * 2;
+        const rad = aimPlayer ? Math.random() * 5.0 : Math.sqrt(Math.random()) * 36;
+        const tx = aimPlayer ? player.pos.x + Math.cos(a) * rad : arrayElderBoss.home.x + Math.cos(a) * rad;
+        const tz = aimPlayer ? player.pos.z + Math.sin(a) * rad : arrayElderBoss.home.z + Math.sin(a) * rad;
+        const gy = world.getHeightAt(tx, tz);
+        const tel = new THREE.Mesh(
+          new THREE.RingGeometry(sk.thunderArray.hitRadius - 0.35, sk.thunderArray.hitRadius, 20),
+          new THREE.MeshBasicMaterial({ color: 0x70e4ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+        );
+        tel.rotation.x = -Math.PI / 2;
+        tel.position.set(tx, gy + 0.15, tz);
+        scene.add(tel);
+        elderHazards.push({ kind: 'thunder', tx, tz, gy, age: 0, teleDur: 0.58, struck: false, hitRadius: sk.thunderArray.hitRadius, damage: sk.thunderArray.damage, mesh: null, telegraph: tel });
+      }
+      if (arrayElderBoss.stateTimer >= sk.thunderArray.duration) {
+        arrayElderBoss.state = 'cycle_ready';
+        arrayElderBoss.stateTimer = 0;
+      }
+    } else if (arrayElderBoss.state === 'clone_summon') {
+      if (arrayElderBoss.stateTimer >= sk.cloneAttack.castTime) {
+        arrayElderBoss.state = 'cycle_ready';
+        arrayElderBoss.stateTimer = 0;
+      }
+    } else if (arrayElderBoss.state === 'ground_spikes') {
+      arrayElderBoss.subTimer += dt;
+      if (arrayElderBoss.subCount < sk.groundSpikes.waves && (arrayElderBoss.subCount === 0 || arrayElderBoss.subTimer >= 1.35)) {
+        arrayElderBoss.subTimer = 0;
+        arrayElderBoss.subCount += 1;
+        for (let k = 0; k < sk.groundSpikes.spikesPerWave; k++) {
+          const underP = k === 0;
+          const a = Math.random() * Math.PI * 2;
+          const rad = underP ? 0 : (4 + Math.random() * 26);
+          const tx = underP ? player.pos.x : player.pos.x + Math.cos(a) * rad;
+          const tz = underP ? player.pos.z : player.pos.z + Math.sin(a) * rad;
+          const gy = world.getHeightAt(tx, tz);
+          const tel = new THREE.Mesh(
+            new THREE.RingGeometry(sk.groundSpikes.hitRadius - 0.35, sk.groundSpikes.hitRadius, 20),
+            new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+          );
+          tel.rotation.x = -Math.PI / 2;
+          tel.position.set(tx, gy + 0.16, tz);
+          scene.add(tel);
+          elderHazards.push({ kind: 'spike', tx, tz, gy, age: 0, teleDur: sk.groundSpikes.telegraphTime, erupted: false, hitRadius: sk.groundSpikes.hitRadius, damage: sk.groundSpikes.damage, mesh: null, telegraph: tel });
+        }
+      }
+      if (arrayElderBoss.stateTimer >= 4.4) {
+        arrayElderBoss.state = 'cycle_ready';
+        arrayElderBoss.stateTimer = 0;
+      }
+    } else if (arrayElderBoss.state === 'pangu_axe') {
+      if (arrayElderBoss.stateTimer >= sk.panguAxe.windup + 1.35) {
+        arrayElderBoss.state = 'cycle_ready';
+        arrayElderBoss.stateTimer = 0;
+      }
+    } else if (arrayElderBoss.state === 'exhausted') {
+      // 靈力枯竭狀態：等待玩家上前攻擊一下！
+    }
+
+    arrayElderBoss.meshData.root.position.copy(arrayElderBoss.pos);
+    arrayElderBoss.meshData.root.rotation.y = arrayElderBoss.rotY;
+    window.Entities3D.animateArrayElder(arrayElderBoss.meshData, {
+      state: arrayElderBoss.state,
+      moving: false,
+      buffsCount: arrayElderBoss.buffsCount,
+      exhausted: arrayElderBoss.state === 'exhausted'
+    }, dt, elapsed);
+    updateBossHUD();
+  }
+
   function initNamelessSoulBoss() {
     if (!world || !world.SWORD_TOMB_CENTER) return;
     const cfg = DATA.ENEMIES.boss_nameless_soul;
@@ -10992,6 +11542,8 @@
         if (waterKingBoss && waterKingBoss.alive && inR(waterKingBoss.pos, 2.8)) damageWaterKingBoss(dmg, true);
         if (zhaoWujiBoss && zhaoWujiBoss.alive && inR(zhaoWujiBoss.pos, 3.0)) damageZhaoWujiBoss(dmg, true);
         if (namelessSoulBoss && namelessSoulBoss.alive && inR(namelessSoulBoss.pos, 3.0)) damageNamelessSoulBoss(dmg, true);
+        if (arrayElderBoss && arrayElderBoss.alive && inR(arrayElderBoss.pos, 3.0)) damageArrayElderBoss(dmg, true);
+        elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 2.2)) damageElderClone(cl, dmg, true); });
       }
 
       const after = t - 0.94;
@@ -11441,6 +11993,8 @@
       if (waterKingBoss && waterKingBoss.alive) tryBeamHit(waterKingBoss.pos, () => damageWaterKingBoss(tickDmg, false), 0.72);
       if (zhaoWujiBoss && zhaoWujiBoss.alive) tryBeamHit(zhaoWujiBoss.pos, () => damageZhaoWujiBoss(tickDmg, false), 0.65);
       if (namelessSoulBoss && namelessSoulBoss.alive) tryBeamHit(namelessSoulBoss.pos, () => damageNamelessSoulBoss(tickDmg, false), 0.65);
+      if (arrayElderBoss && arrayElderBoss.alive) tryBeamHit(arrayElderBoss.pos, () => damageArrayElderBoss(tickDmg, false), 0.7);
+      elderClones.forEach((cl) => { if (cl.alive) tryBeamHit(cl.pos, () => damageElderClone(cl, tickDmg, false), 0.7); });
     }
   }
 
@@ -12094,6 +12648,8 @@
           if (waterKingBoss && waterKingBoss.alive && hitAt(waterKingBoss.pos, 2.6)) damageWaterKingBoss(fb.damage, true);
           if (zhaoWujiBoss && zhaoWujiBoss.alive && hitAt(zhaoWujiBoss.pos, 2.4)) damageZhaoWujiBoss(fb.damage, true);
           if (namelessSoulBoss && namelessSoulBoss.alive && hitAt(namelessSoulBoss.pos, 2.6)) damageNamelessSoulBoss(fb.damage, true);
+          if (arrayElderBoss && arrayElderBoss.alive && hitAt(arrayElderBoss.pos, 2.6)) damageArrayElderBoss(fb.damage, true);
+          elderClones.forEach((cl) => { if (cl.alive && hitAt(cl.pos, 2.0)) damageElderClone(cl, fb.damage, true); });
           ancientWaterSouls.forEach((as) => { if (as.alive && hitAt(as.pos, 1.3)) damageAncientWaterSoul(as, fb.damage, true); });
           summonedBloodWolves.forEach((sw) => { if (sw.alive && hitAt(sw.pos, 1.0)) damageSummonedBloodWolf(sw, fb.damage, true); });
           flyingGoldBlocks.splice(i, 1);
@@ -15272,6 +15828,8 @@
             if (waterKingBoss && waterKingBoss.alive && hitR(waterKingBoss.pos, 2.6)) damageWaterKingBoss(bp.damage, true);
             if (zhaoWujiBoss && zhaoWujiBoss.alive && hitR(zhaoWujiBoss.pos, 2.4)) damageZhaoWujiBoss(bp.damage, true);
             if (namelessSoulBoss && namelessSoulBoss.alive && hitR(namelessSoulBoss.pos, 2.6)) damageNamelessSoulBoss(bp.damage, true);
+            if (arrayElderBoss && arrayElderBoss.alive && hitR(arrayElderBoss.pos, 2.6)) damageArrayElderBoss(bp.damage, true);
+            elderClones.forEach((cl) => { if (cl.alive && hitR(cl.pos, 2.0)) damageElderClone(cl, bp.damage, true); });
             ancientWaterSouls.forEach((as) => { if (as.alive && hitR(as.pos, 1.3)) damageAncientWaterSoul(as, bp.damage, true); });
             summonedBloodWolves.forEach((sw) => { if (sw.alive && hitR(sw.pos, 1.0)) damageSummonedBloodWolf(sw, bp.damage, true); });
           }
@@ -15581,6 +16139,12 @@
     if (namelessSoulBoss && namelessSoulBoss.alive) {
       checkHit(namelessSoulBoss.pos, 2.4, () => damageNamelessSoulBoss(dmg, isThirdHit));
     }
+    if (arrayElderBoss && arrayElderBoss.alive) {
+      checkHit(arrayElderBoss.pos, 2.4, () => damageArrayElderBoss(dmg, isThirdHit));
+    }
+    elderClones.forEach((cl) => {
+      if (cl.alive) checkHit(cl.pos, 2.0, () => damageElderClone(cl, dmg, isThirdHit));
+    });
     ancientWaterSouls.forEach((as) => {
       if (as.alive) checkHit(as.pos, 1.2, () => damageAncientWaterSoul(as, dmg, isThirdHit));
     });
@@ -15733,6 +16297,7 @@
     if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs(namelessSoulBoss.pos.y - player.pos.y) <= 3.8 && Math.hypot(namelessSoulBoss.pos.x - player.pos.x, namelessSoulBoss.pos.z - player.pos.z) <= radius + 2.4) {
       damageNamelessSoulBoss(dmg, true);
     }
+    hitArrayElderAndClonesInRadius(player.pos, range + 1.8, dmg, true);
     ancientWaterSouls.forEach((as) => {
       if (as.alive && Math.abs(as.pos.y - player.pos.y) <= 5.5 && Math.hypot(as.pos.x - player.pos.x, as.pos.z - player.pos.z) <= radius + 1.2) {
         damageAncientWaterSoul(as, dmg, true);
@@ -16919,11 +17484,13 @@
       },
       {
         z: -2105.0,
-        cleared: (state.zhaoWujiDefeated || 0) > 0 || Boolean(state.zhaoShacklesBroken),
+        cleared: (state.arrayElderDefeated || 0) > 0,
         minX: -95,
-        bossName: '青雲宗外門長老・趙無極',
+        bossName: '護宗陣道古師・陣法老者',
         nextArea: '青雲宗・內門演武廣場',
-        customMsg: '⛩️ 前方為【青雲宗內門大門】，須先擊敗外門長老【趙無極】方可破門入內！'
+        customMsg: (state.zhaoWujiDefeated || 0) > 0
+          ? '🔒 護宗大陣尚未消散！請按 [M] 查看地圖，前往【青雲水鄉・水鬼旁綠門】擊敗創造此陣法之【陣法老者】方可進入！'
+          : '⛩️ 前方為【青雲宗內門大門】，須先擊敗趙無極並破除【陣法老者】的護宗大陣方可入內！'
       }
     ];
     for (let i = 0; i < mandatoryBossAirWalls.length; i++) {
@@ -17465,7 +18032,11 @@
 
       if (isTurtle && m.pos.z < -1404) m.pos.z = -1404;
       if (isWaterman && m.pos.z < -1792) m.pos.z = -1792;
-      if (isDisciple) m.pos.z = Math.max(-2102, Math.min(-1954, m.pos.z));
+      if (isDisciple) {
+        m.pos.z = m.isInnerPlazaSquad
+          ? Math.max(-2312, Math.min(-2118, m.pos.z))
+          : Math.max(-2102, Math.min(-1954, m.pos.z));
+      }
       world.resolveCollision(m.pos, isWolf ? 0.72 : 0.65);
       m.pos.y = world.getHeightAt(m.pos.x, m.pos.z);
 
@@ -17891,6 +18462,19 @@
           damageZhaoWujiBoss(p.damage, true);
         }
       }
+      if (arrayElderBoss && arrayElderBoss.alive && !p.hitIds.has('array_elder')) {
+        if (Math.abs((arrayElderBoss.pos.y + 1.5) - p.pos.y) <= 3.6 && Math.hypot(arrayElderBoss.pos.x - p.pos.x, arrayElderBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 1.4) {
+          p.hitIds.add('array_elder');
+          damageArrayElderBoss(p.damage, true);
+        }
+      }
+      elderClones.forEach((cl, ci) => {
+        const key = 'elder_clone_' + ci;
+        if (cl.alive && !p.hitIds.has(key) && Math.hypot(cl.pos.x - p.pos.x, cl.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 1.1) {
+          p.hitIds.add(key);
+          damageElderClone(cl, p.damage, true);
+        }
+      });
       if (namelessSoulBoss && namelessSoulBoss.alive && !p.hitIds.has('nameless_soul')) {
         if (Math.abs((namelessSoulBoss.pos.y + 1.6) - p.pos.y) <= 4.0 && Math.hypot(namelessSoulBoss.pos.x - p.pos.x, namelessSoulBoss.pos.z - p.pos.z) < (p.hitRadius ? p.hitRadius + 1.0 : 2.8)) {
           p.hitIds.add('nameless_soul');
@@ -17998,6 +18582,9 @@
         hit = true;
       } else if (zhaoWujiBoss && zhaoWujiBoss.alive && Math.abs((zhaoWujiBoss.pos.y + 1.5) - sp.pos.y) <= 2.8 && Math.hypot(zhaoWujiBoss.pos.x - sp.pos.x, zhaoWujiBoss.pos.z - sp.pos.z) < 2.4) {
         damageZhaoWujiBoss(sp.damage, true);
+        hit = true;
+      } else if (arrayElderBoss && arrayElderBoss.alive && Math.abs((arrayElderBoss.pos.y + 1.6) - sp.pos.y) <= 3.0 && Math.hypot(arrayElderBoss.pos.x - sp.pos.x, arrayElderBoss.pos.z - sp.pos.z) <= 2.4) {
+        damageArrayElderBoss(sp.damage, true);
         hit = true;
       } else if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs((namelessSoulBoss.pos.y + 1.6) - sp.pos.y) <= 3.2 && Math.hypot(namelessSoulBoss.pos.x - sp.pos.x, namelessSoulBoss.pos.z - sp.pos.z) < 2.6) {
         damageNamelessSoulBoss(sp.damage, true);
@@ -18383,6 +18970,48 @@
         }
       }
     }
+    // 水鬼旁綠門 & 陣法老者 2D 標牌
+    if (world && world.GREEN_GATE_POS && Math.hypot(world.GREEN_GATE_POS.x - player.pos.x, world.GREEN_GATE_POS.z - player.pos.z) < 55) {
+      const gp = projectToScreen(new THREE.Vector3(world.GREEN_GATE_POS.x, 14.5, world.GREEN_GATE_POS.z));
+      if (gp) {
+        overlayCtx.font = '700 14px "Noto Serif TC", serif';
+        overlayCtx.textAlign = 'center';
+        const gTxt = (state.arrayElderDefeated || 0) > 0
+          ? '🟢 陣道綠門（陣法老者已破 · 青雲內門已開啟）'
+          : '🟢 陣道綠門：進入討伐創造護宗大陣之【陣法老者】！';
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.85)';
+        overlayCtx.fillText(gTxt, gp.x + 1, gp.y - 9);
+        overlayCtx.fillStyle = '#5effcf';
+        overlayCtx.fillText(gTxt, gp.x, gp.y - 10);
+      }
+    }
+    if (arrayElderBoss && arrayElderBoss.alive && Math.hypot(arrayElderBoss.pos.x - player.pos.x, arrayElderBoss.pos.z - player.pos.z) < 65) {
+      const ep = projectToScreen(new THREE.Vector3(arrayElderBoss.pos.x, arrayElderBoss.pos.y + 4.4, arrayElderBoss.pos.z));
+      if (ep) {
+        overlayCtx.font = '700 15px "Noto Serif TC", serif';
+        overlayCtx.textAlign = 'center';
+        const eTxt = arrayElderBoss.state === 'exhausted'
+          ? '⚡ 陣法老者【靈力枯竭 — 快打他一下！】'
+          : `👴 護宗陣道古師・陣法老者（HP ${Math.ceil(arrayElderBoss.hp)} / 100）`;
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.88)';
+        overlayCtx.fillText(eTxt, ep.x + 1, ep.y - 9);
+        overlayCtx.fillStyle = arrayElderBoss.state === 'exhausted' ? '#ffe066' : '#6effdf';
+        overlayCtx.fillText(eTxt, ep.x, ep.y - 10);
+      }
+    }
+    elderClones.forEach((cl) => {
+      if (!cl.alive) return;
+      const cp = projectToScreen(new THREE.Vector3(cl.pos.x, cl.pos.y + 3.2, cl.pos.z));
+      if (!cp) return;
+      overlayCtx.font = '700 11px "Noto Sans TC", sans-serif';
+      overlayCtx.textAlign = 'center';
+      overlayCtx.fillStyle = '#8efcff';
+      overlayCtx.fillText(`👥 陣法分身 ${Math.ceil(cl.hp)}/${cl.maxHp}`, cp.x, cp.y - 7);
+      overlayCtx.fillStyle = 'rgba(10, 20, 24, 0.85)';
+      overlayCtx.fillRect(cp.x - 32, cp.y, 64, 5);
+      overlayCtx.fillStyle = '#3effcf';
+      overlayCtx.fillRect(cp.x - 32, cp.y, 64 * Math.max(0, cl.hp / cl.maxHp), 5);
+    });
     if (player.pos.z < -2108) {
       const cap = mobs.find((m) => m.enemyKey === 'qingyun_captain' && m.alive);
       if (cap && Math.hypot(cap.pos.x - player.pos.x, cap.pos.z - player.pos.z) < 68) {
@@ -19308,6 +19937,7 @@
     if (!barWrap) return;
 
     const showNameless = namelessSoulBoss && namelessSoulBoss.alive && namelessSoulBoss.engaged;
+    const showArrayElder = arrayElderBoss && arrayElderBoss.alive && arrayElderBoss.engaged;
     const showZhaoWuji = zhaoWujiBoss && zhaoWujiBoss.alive && zhaoWujiBoss.engaged;
     const showWaterKing = waterKingBoss && waterKingBoss.alive && waterKingBoss.engaged;
     const showGiantTurtle = giantTurtleBoss && giantTurtleBoss.alive && giantTurtleBoss.engaged;
@@ -19328,7 +19958,7 @@
       }
     };
 
-    if (!showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       if (AUDIO.setBgmMode) AUDIO.setBgmMode('calm');
       syncBgmBtn('calm');
@@ -19344,7 +19974,24 @@
     const castName = document.getElementById('boss-cast-name');
     const castFill = document.getElementById('boss-cast-fill');
 
-    if (showNameless) {
+    if (showArrayElder) {
+      if (nameEl) nameEl.textContent = arrayElderBoss.cfg.name;
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(arrayElderBoss.hp)} / ${arrayElderBoss.maxHp}（限縮陣：單次上限 20 傷）`;
+      document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (arrayElderBoss.hp / arrayElderBoss.maxHp) * 100)}%`;
+      const stMap = {
+        opening_buff: '✨ 開局上陣：限縮陣・強法陣・取靈陣！',
+        fire_rain: '☄️ 【火星陣】50 顆火星雨傾瀉中（900/顆）！',
+        thunder_array: '⚡ 【雷劫陣】每秒 3 道天雷轟擊中（1000/道）！',
+        clone_summon: '👥 【分身攻擊】3 具 7000 血分身圍攻！',
+        ground_spikes: '🪨 【地刺陣】注意紅圈預警閃避（900/刺）！',
+        pangu_axe: '🪓 大招【召喚陣・盤古一斧】天降巨斧（2500 傷）！',
+        exhausted: '⚡ 【靈力枯竭】排斥陣失效！快上前攻擊他一下！',
+        cycle_ready: '🌀 【取靈陣】重聚陣法靈力中…'
+      };
+      castBar.classList.remove('hidden');
+      castName.textContent = stMap[arrayElderBoss.state] || '🌀 陣法運轉中';
+      castFill.style.width = arrayElderBoss.state === 'exhausted' ? '100%' : `${Math.min(100, (arrayElderBoss.stateTimer / 3.0) * 100)}%`;
+    } else if (showNameless) {
       if (tagEl) tagEl.textContent = '🗡️ 青雲宗秘境・萬古劍冢隱藏 Boss（非必打）';
       if (nameEl) nameEl.textContent = namelessSoulBoss.cfg.name;
       document.getElementById('boss-hp-text').textContent = `${Math.ceil(namelessSoulBoss.hp)} / ${namelessSoulBoss.maxHp}`;
@@ -20246,6 +20893,7 @@
       drawScrollPin(0.50, 0.935, 'rgba(82, 247, 184, 1)', 5, '↓ 來自第一域：百毒地宮破頂', '', 'top');
       drawScrollPin(0.50, 0.695, 'rgba(255, 224, 110, 1)', 6.5, '🔔 青雲古鐘山頂', state.bellStrikeCount > 0 ? `已敲響 ${state.bellStrikeCount} 次` : '揮劍或點鈕敲鐘', 'right');
       drawScrollPin(0.46, 0.565, 'rgba(107, 255, 219, 1)', 5.5, '青雲水鄉古城', '水鬼盤踞', 'left');
+      drawScrollPin(0.84, 0.565, (state.arrayElderDefeated || 0) > 0 ? 'rgba(92, 224, 148, 1)' : ((state.zhaoWujiDefeated || 0) > 0 ? 'rgba(255, 224, 72, 1)' : 'rgba(62, 255, 207, 1)'), 7, '🟢 水鄉綠門・陣法老者', (state.arrayElderDefeated || 0) > 0 ? '✅ 護宗大陣已破' : ((state.zhaoWujiDefeated || 0) > 0 ? '⭐ 目標！打敗後開青雲內門' : '護宗大陣創造者'), 'bottom');
       drawScrollPin(0.56, 0.455, ironPalmBoss && ironPalmBoss.alive ? 'rgba(255, 196, 56, 1)' : 'rgba(92, 224, 148, 1)', 6.5, '漕幫總舵大碼頭', 'Boss·鐵掌翻江', 'right');
       drawScrollPin(0.535, 0.365, 'rgba(128, 242, 180, 1)', 5.5, '大河河岸・古渡口', '按 H 輕功水上飄', 'left');
       drawScrollPin(0.50, 0.255, giantTurtleBoss && giantTurtleBoss.alive ? 'rgba(56, 232, 255, 1)' : 'rgba(92, 224, 148, 1)', 7, '浩瀚大河・河底巨鼋', '野外 Boss (HP 30000)', 'right');
@@ -20271,6 +20919,7 @@
           { name: '🐺 青雲山路', tag: '野怪區', cls: 'info', sub: '500 血 / 100 傷青雲妖狼盤踞山道。' },
           { name: '🔔 青雲古鐘山頂', tag: state.bellStrikeCount > 0 ? `已敲 ${state.bellStrikeCount} 次` : '可互動', cls: state.bellStrikeCount > 0 ? 'done' : 'info', sub: '山頂古老巨鐘，揮劍或點擊按鈕即可敲響（日後將有大用）。' },
           { name: '🏮 青雲水鄉・運河古城', tag: '水鬼區', cls: 'info', sub: '600 血水鬼盤踞，會於地面製造緩速水攤。' },
+          { name: '🟢 水鄉綠門・護宗陣道古師（陣法老者）', tag: (state.arrayElderDefeated || 0) > 0 ? '✅ 已破陣' : ((state.zhaoWujiDefeated || 0) > 0 ? '⭐ 必打目標' : '👹 陣法 Boss'), cls: (state.arrayElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '位於青雲水鄉東側水鬼旁綠門｜HP 100（限縮陣單次最多20傷）｜火星陣、雷劫陣、7000血分身、地刺陣、盤古一斧｜擊敗後開啟青雲宗內門！' },
           { name: '🖐️ 漕幫大碼頭・鐵掌翻江', tag: ironPalmBoss && ironPalmBoss.alive ? '👹 存活' : '✅ 已破', cls: ironPalmBoss && ironPalmBoss.alive ? 'alive' : 'done', sub: 'HP 20000｜破十一鎖、大金塊大成 9 倍、獲翻江鎮雲劍＆如來佛掌。' },
           { name: '🏞️ 大河河岸・古渡口', tag: '輕功渡河', cls: 'info', sub: '踏入大河前須按 [H] 開啟輕功水上飄，能量歸零將直接溺死！' },
           { name: '🐢 浩瀚大河・河底巨鼋', tag: giantTurtleBoss && giantTurtleBoss.alive ? '👹 野外 Boss' : '✅ 已破', cls: giantTurtleBoss && giantTurtleBoss.alive ? 'alive' : 'done', sub: 'HP 30000（周圍伴生 1500 血回血小烏龜）｜獲水行神通、大水刃＆水線。' },
@@ -22039,6 +22688,7 @@
     initWaterKingBoss();
     initZhaoWujiBoss();
     initNamelessSoulBoss();
+    initArrayElderBoss();
     if (world && world.setRearWallBroken) {
       world.setRearWallBroken(Boolean(state.rearWallBroken));
     }
@@ -22049,7 +22699,7 @@
       world.setUgCeilingBroken(Boolean(state.ugCeilingBroken));
     }
     if (world && world.setInnerGateOpened) {
-      world.setInnerGateOpened((state.zhaoWujiDefeated || 0) > 0 || Boolean(state.zhaoShacklesBroken));
+      world.setInnerGateOpened((state.arrayElderDefeated || 0) > 0);
     }
   }
 
@@ -22177,6 +22827,7 @@
         updateWaterKingBoss(dt, simElapsed);
         updateZhaoWujiBoss(dt, simElapsed);
         updateNamelessSoulBoss(dt, simElapsed);
+      updateArrayElderBoss(dt, simElapsed);
         updatePlayerTridentBoomerang(dt);
         updatePlayerWaterBeam(dt);
         updateAllyZombies(dt, simElapsed);

@@ -1069,6 +1069,26 @@ window.GAME_DATA = (() => {
       flyAttackRange: 26.0,
       flyBoltSpeed: 28.0
     },
+    qingyun_captain: {
+      id: 'qingyun_captain',
+      name: '青雲演武小隊長',
+      maxHp: 10000,            // 血量 10000
+      damage: 500,             // 傷害 500
+      attackCooldown: 1.75,
+      exp: 420,
+      moveSpeed: 5.8,
+      aggroRange: 26,
+      leashRange: 62,
+      attackRange: 3.3,
+      flyHpThreshold: 0.3,
+      flyAltitude: 8.2,
+      flyAttackRange: 28.0,
+      flyBoltSpeed: 30.0,
+      swordQiCooldown: 3.8,    // 專屬劍氣波冷卻
+      swordQiRange: 28.0,
+      swordQiSpeed: 31.0,
+      swordQiDamage: 500
+    },
     boss_zhao_wuji: {
       id: 'boss_zhao_wuji',
       name: '青雲宗外門長老・趙無極',

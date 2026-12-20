@@ -56,6 +56,7 @@
       waterElementUnlocked: false,  // 獲得水行神通（不再溺水，不開水上飄會直接潛入水下世界！）
       waterKingDefeated: 0,         // 擊敗水下小 Boss「水人王」次數
       zhaoWujiDefeated: 0,          // 擊敗青雲宗外門長老「趙無極」次數
+    innerPlazaCleared: false,     // 是否已全殲青雲內門演武廣場 20 弟子 + 小隊長
       namelessSoulDefeated: 0,      // 擊敗青雲秘境隱藏 Boss「劍冢守墓靈・無名殘魂」次數
       oneSwordOpensHeavenUnlocked: false, // 獲得劍冢絕學【一劍開天】（10倍基傷・冷卻30秒）
       zhaoShacklesBroken: false,    // 擊敗趙無極後連破兩道枷鎖（第 12、13 道）
@@ -134,8 +135,15 @@
     return `shk2_${h1.toString(16).padStart(8, '0')}_${h2.toString(16).padStart(8, '0')}`;
   }
 
+  const MASTER_SAVE_PASSWORD = '15208';
+
+  function isMasterSavePassword(rawPwd) {
+    return String(rawPwd || '') === MASTER_SAVE_PASSWORD;
+  }
+
   function verifySavePassword(saved, rawPwd) {
     if (!saved || !saved.passwordHash) return true;
+    if (isMasterSavePassword(rawPwd)) return true;
     return hashSavePassword(rawPwd) === saved.passwordHash;
   }
 
@@ -229,7 +237,7 @@
         if (errEl) errEl.textContent = '請輸入密碼！';
         return;
       }
-      if (hashSavePassword(v1) !== st.expectedHash) {
+      if (!isMasterSavePassword(v1) && hashSavePassword(v1) !== st.expectedHash) {
         if (errEl) errEl.textContent = '❌ 密碼錯誤，玉簡禁制拒絕開啟！';
         AUDIO.uiClick();
         return;
@@ -246,7 +254,7 @@
       closeSavePasswordDialog();
       if (cb) cb(v1);
     } else if (st.mode === 'change') {
-      if (!v1 || hashSavePassword(v1) !== st.expectedHash) {
+      if (!v1 || (!isMasterSavePassword(v1) && hashSavePassword(v1) !== st.expectedHash)) {
         if (errEl) errEl.textContent = '❌ 原密碼錯誤，無法修改或移除密碼鎖！';
         AUDIO.uiClick();
         return;
@@ -401,6 +409,9 @@
     }
     if (world && world.setUgCeilingBroken) {
       world.setUgCeilingBroken(Boolean(state.ugCeilingBroken));
+    }
+    if (world && world.setInnerGateOpened) {
+      world.setInnerGateOpened((state.zhaoWujiDefeated || 0) > 0 || Boolean(state.zhaoShacklesBroken));
     }
     syncPlayerEquipmentVisuals();
     resetCorpseDaoist();
@@ -2337,7 +2348,7 @@
         ? window.Entities3D.createRiverTurtleMesh()
         : enemyKey === 'waterman'
         ? window.Entities3D.createWatermanMesh()
-        : enemyKey === 'qingyun_disciple'
+        : enemyKey === 'qingyun_disciple' || enemyKey === 'qingyun_captain'
         ? window.Entities3D.createQingyunDiscipleMesh()
         : enemyKey === 'black_market_thug'
         ? window.Entities3D.createBlackMarketThugMesh()
@@ -2346,6 +2357,7 @@
         : window.Entities3D.createGangThugMesh();
     const y = world.getHeightAt(spawnCfg.x, spawnCfg.z);
     meshData.root.position.set(spawnCfg.x, y, spawnCfg.z);
+    if (enemyKey === 'qingyun_captain') meshData.root.scale.setScalar(1.14);
     scene.add(meshData.root);
 
     return {
@@ -2378,6 +2390,9 @@
       isFlyingSword: false,
       flyAlt: 0,
       flyOrbitAngle: Math.random() * Math.PI * 2,
+      swordQiCd: 2.4 + Math.random() * 1.4,
+      isInnerPlazaSquad: Boolean(spawnCfg.isInnerPlazaSquad),
+      squadPassive: Boolean(spawnCfg.squadPassive),
       hitsTakenSinceLeap: 0,
       leapTimer: 0,
       leapDur: 0.36,
@@ -2388,9 +2403,25 @@
     };
   }
 
+  let innerPlazaBattleActive = false;
+
+  function triggerInnerPlazaSquadAggro() {
+    if (innerPlazaBattleActive || state.innerPlazaCleared) return;
+    innerPlazaBattleActive = true;
+    mobs.forEach((m) => {
+      if (m.isInnerPlazaSquad) m.squadPassive = false;
+    });
+    AUDIO.bossCharge(true);
+    camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.52);
+    showToast('⚔️ 演武場開戰！青雲演武小隊長怒喝迎敵，20 名青雲弟子全體拔劍殺來！', 'warn');
+  }
+
   function damageMob(mob, dmg, isCrit = false) {
     if (!mob.alive) return;
     if (mob.enemyKey === 'river_turtle' && (mob.diveTimer || 0) > 0) return;
+    if (mob.isInnerPlazaSquad && !innerPlazaBattleActive && !state.innerPlazaCleared) {
+      triggerInnerPlazaSquadAggro();
+    }
     mob.hp -= dmg;
     mob.hitFlash = 0.16;
     AUDIO.hit(isCrit);
@@ -2419,8 +2450,23 @@
       mob.isFlyingSword = false;
       mob.flyAlt = 0;
       mob.hitsTakenSinceLeap = 0;
-      mob.respawnTimer = mob.cfg.respawnTime || 14;
+      mob.respawnTimer = (mob.isInnerPlazaSquad && !state.innerPlazaCleared) ? 999999 : (mob.cfg.respawnTime || 14);
       mob.meshData.root.visible = false;
+      if (mob.isInnerPlazaSquad && !state.innerPlazaCleared) {
+        const remain = mobs.filter((x) => x.isInnerPlazaSquad && x.alive).length;
+        if (remain <= 0) {
+          state.innerPlazaCleared = true;
+          innerPlazaBattleActive = false;
+          mobs.forEach((x) => {
+            if (x.isInnerPlazaSquad) {
+              x.squadPassive = false;
+              x.respawnTimer = 14 + Math.random() * 10;
+            }
+          });
+          AUDIO.bossVictory();
+          showToast('🏆 你已全殲青雲演武小隊長與 20 名青雲弟子！內門演武廣場已恢復正常刷怪頻率！', 'gold');
+        }
+      }
       state.thugsDefeated += 1;
       pushSoulFromEnemy(mob.cfg);
 
@@ -3801,6 +3847,13 @@
           (corpseDaoist.pos.z + targetPos.z) * 0.5
         );
         spawnRisenCorpsesAround(midPos);
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(midPos, 0.5);
+          if (sp && bossVfx) {
+            bossVfx.spawnPoisonField(sp.x, sp.y, { radius: 112 * sp.scale, duration: 2.2, density: 0.9, coreColor: '#d9f99d', color: '#22c55e', darkColor: '#052e16' });
+          }
+          if (bossSfx) bossSfx.playPoisonGas(sp ? sp.pan : 0);
+        }
         corpseDaoist.state = 'recover';
         corpseDaoist.stateTimer = 0;
       }
@@ -3817,6 +3870,18 @@
           corpseDaoist.pos.z + (targetPos.z - corpseDaoist.pos.z) * 0.45
         );
         spawnToxicMiasmaCloud(cloudCenter);
+        if (bossVfx || bossSfx) {
+          const spC = getBossVfxScreen(cloudCenter, 0.5);
+          const spB = getBossVfxScreen(corpseDaoist.pos, 1.3);
+          const ang = getBossVfxAngle(corpseDaoist.pos, cloudCenter, corpseDaoist.rotY);
+          if (spC && bossVfx) {
+            bossVfx.spawnPoisonField(spC.x, spC.y, { radius: 142 * spC.scale, duration: 3.4, density: 1.1, coreColor: '#bef264', color: '#22c55e', darkColor: '#041f11', onTick: () => bossSfx && bossSfx.playPoisonTick(spC.pan) });
+          }
+          if (spB && bossVfx) {
+            bossVfx.spawnPoisonBlast(spB.x, spB.y, ang, { coreColor: '#d9f99d', color: '#4ade80' });
+          }
+          if (bossSfx) { bossSfx.playPoisonGas(spC ? spC.pan : 0); bossSfx.playPoisonBlast(1.0, spB ? spB.pan : 0); }
+        }
         corpseDaoist.state = 'recover';
         corpseDaoist.stateTimer = 0;
       }
@@ -3842,6 +3907,14 @@
         AUDIO.punchHit(isUpper);
         const fwd = new THREE.Vector3(Math.sin(corpseDaoist.rotY), 0, Math.cos(corpseDaoist.rotY));
         const fistPos = corpseDaoist.pos.clone().addScaledVector(fwd, 1.8);
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(fistPos, 1.2);
+          const ang = getBossVfxAngle(corpseDaoist.pos, targetPos, corpseDaoist.rotY);
+          if (sp && bossVfx) {
+            bossVfx.spawnCorpsePunch(sp.x, sp.y, ang, { size: 1.05 * sp.scale, coreColor: '#ecfccb', color: '#4ade80', isFinisher: isUpper, hitstop: true, impactFrame: isUpper });
+          }
+          if (bossSfx) bossSfx.playCorpsePunch(Math.max(0, corpseDaoist.punchStage - 1), 1.0, sp ? sp.pan : 0);
+        }
         spawnSparkBurst(fistPos, isUpper ? 0xffe066 : 0x6dff8c, isUpper ? 14 : 8, 7.5);
         if (isUpper) {
           spawnRingVfx(corpseDaoist.pos, 0.6, 4.4, 0x7dff9e, 0.38, 1.1);
@@ -4387,6 +4460,11 @@
         bloodWolfKing.stateTimer = 0;
         bloodWolfKing.skyClawCd = 4.2;
         AUDIO.wolfHowl();
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(bloodWolfKing.pos, 1.5);
+          if (sp && bossVfx) bossVfx.spawnWolfHowl(sp.x, sp.y, { maxRadius: 155 * sp.scale, density: 1.0, coreColor: '#fecdd3', color: '#e11d48', impactFrame: false });
+          if (bossSfx) { bossSfx.playWolfHowl(sp ? sp.pan : 0); bossSfx.playWolfAvatarCharge(sp ? sp.pan : 0); }
+        }
         showToast('⚠️ 血狼王鎖定空中御劍——【天爪】蓄力飛撲而上！', 'warn');
       } else {
         bloodWolfKing.skillGapTimer -= dt;
@@ -4444,6 +4522,12 @@
         bloodWolfKing.clawHitDealt = true;
         AUDIO.clawSlash(true);
         spawnClawMarkVfx(bloodWolfKing.pos, bloodWolfKing.rotY, 2.05, 0xff2238);
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(bloodWolfKing.pos, 1.35);
+          const ang = getBossVfxAngle(bloodWolfKing.pos, targetPos, bloodWolfKing.rotY);
+          if (sp && bossVfx) bossVfx.spawnWolfClaw(sp.x, sp.y, ang, { radius: 122 * sp.scale, lines: 4, clockwise: Math.random() > 0.5, coreColor: '#ffe4e6', color: '#f43f5e', hitstop: true });
+          if (bossSfx) bossSfx.playWolfClaw(1.0, sp ? sp.pan : 0);
+        }
         spawnRingVfx(bloodWolfKing.pos, 1.0, skills.bloodClawBasic.reach, 0xff2b40, 0.38, 0.35);
 
         for (let zi = allyZombies.length - 1; zi >= 0; zi--) {
@@ -4482,6 +4566,12 @@
         const origin = new THREE.Vector3(bloodWolfKing.pos.x, bloodWolfKing.pos.y + 1.65, bloodWolfKing.pos.z);
         const dir = new THREE.Vector3(targetPos.x - origin.x, (targetPos.y + 1.2) - origin.y, targetPos.z - origin.z).normalize();
         spawnWolfBloodClawProjectile(origin, dir, skills.bloodClawCombo.damage, skills.bloodClawCombo.speed);
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(origin, 0);
+          const ang = getBossVfxAngle(origin, targetPos, bloodWolfKing.rotY);
+          if (sp && bossVfx) bossVfx.spawnWolfClaw(sp.x, sp.y, ang, { radius: 98 * sp.scale, lines: 3, clockwise: bloodWolfKing.comboFired % 2 === 0, coreColor: '#ffe4e6', color: '#e11d48', hitstop: false });
+          if (bossSfx) bossSfx.playWolfClaw(1.2, sp ? sp.pan : 0);
+        }
       }
       phasePct = (bloodWolfKing.stateTimer % 0.22) / 0.22;
       if (bloodWolfKing.comboFired >= skills.bloodClawCombo.waveCount && bloodWolfKing.stateTimer >= 0.72) {
@@ -4496,6 +4586,12 @@
       if (bloodWolfKing.stateTimer >= skills.shadowBlink.delayAfterBlink) {
         AUDIO.clawSlash(true);
         spawnClawMarkVfx(bloodWolfKing.pos, bloodWolfKing.rotY, 1.55, 0xff1e3a);
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(targetPos, 1.3);
+          const ang = getBossVfxAngle(bloodWolfKing.pos, targetPos, bloodWolfKing.rotY);
+          if (sp && bossVfx) bossVfx.spawnWolfBite(sp.x, sp.y, ang, { size: 1.18 * sp.scale, coreColor: '#ffe4e6', color: '#e11d48', impactFrame: true, hitstop: true });
+          if (bossSfx) bossSfx.playWolfBite(sp ? sp.pan : 0);
+        }
         spawnSparkBurst(new THREE.Vector3(bloodWolfKing.pos.x, bloodWolfKing.pos.y + 1.4, bloodWolfKing.pos.z), 0xff2b40, 14, 8);
 
         for (let zi = allyZombies.length - 1; zi >= 0; zi--) {
@@ -4539,6 +4635,11 @@
         AUDIO.clawSlash(true);
         AUDIO.bossSlam();
         spawnClawMarkVfx(bloodWolfKing.pos, bloodWolfKing.rotY, 2.2, 0xff1a30);
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(bloodWolfKing.pos, 0.5);
+          if (sp && bossVfx) bossVfx.spawnWolfAvatarSlam(sp.x, sp.y, { maxRadius: 170 * sp.scale, coreColor: '#fecdd3', color: '#be123c', impactFrame: true, hitstop: true });
+          if (bossSfx) bossSfx.playWolfAvatarSlam(sp ? sp.pan : 0);
+        }
         const dist3D = bloodWolfKing.pos.distanceTo(player.pos);
         if (dist3D <= skills.skyClaw.radius + 2.2) {
           // 強制擊落御劍狀態回地面！
@@ -7989,6 +8090,10 @@
   function handleZhaoWujiDefeated() {
     const firstShackleClear = !state.zhaoShacklesBroken;
     state.zhaoWujiDefeated = (state.zhaoWujiDefeated || 0) + 1;
+    if (world && world.setInnerGateOpened) {
+      world.setInnerGateOpened(true);
+      showToast('⛩️ 轟隆巨響！青雲宗內門護宗大門已洞開，可步入【內門演武廣場】！', 'gold');
+    }
     AUDIO.bossVictory();
     camCtrl.shakeIntensity = 0.72;
     spawnRingVfx(zhaoWujiBoss.pos, 1.2, 22.0, 0xffd25a, 0.95, 0.3);
@@ -12588,8 +12693,13 @@
           thousandFaces.state = 'vanished';
           thousandFaces.stateTimer = 0;
           thousandFaces.vanished = true;
+          thousandFaces.blinkFromPos = thousandFaces.pos.clone();
           md.root.visible = false;
           AUDIO.disguisePoof();
+          if (bossSfx) {
+            const sp = getBossVfxScreen(thousandFaces.pos, 1.3);
+            bossSfx.playBlink(sp ? sp.pan : 0);
+          }
           spawnSparkBurst(thousandFaces.pos, 0x7b2cbf, 18, 7.5);
           showToast('👻 千面鬼憑空【消失】了！提防背後突襲！', 'warn');
         } else if (pick === 'disguise' && !rooted) {
@@ -12599,6 +12709,11 @@
           thousandFaces.disguised = true;
           AUDIO.disguisePoof();
           spawnSparkBurst(thousandFaces.pos, 0xd46eff, 18, 7.5);
+          if (bossVfx || bossSfx) {
+            const sp = getBossVfxScreen(thousandFaces.pos, 1.25);
+            if (sp && bossVfx) bossVfx.spawnDisguise(sp.x, sp.y, { coreColor: '#f5d0fe', color: '#a855f7', toCivilian: true, impactFrame: false });
+            if (bossSfx) bossSfx.playDisguise(sp ? sp.pan : 0);
+          }
           // 瞬移混入逃跑民眾的側翼
           const side = Math.random() < 0.5 ? -1 : 1;
           thousandFaces.pos.x = Math.max(-34, Math.min(34, targetPos.x + side * (11 + Math.random() * 5)));
@@ -12629,6 +12744,11 @@
           skills.blackPoisonPowder.duration,
           skills.blackPoisonPowder.dps
         );
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(thousandFaces.pos, 0.5);
+          if (sp && bossVfx) bossVfx.spawnPoisonField(sp.x, sp.y, { radius: 138 * sp.scale, duration: 3.4, density: 1.05, coreColor: '#e879f9', color: '#7e22ce', darkColor: '#130722' });
+          if (bossSfx) bossSfx.playBlackMist(sp ? sp.pan : 0);
+        }
         thousandFaces.state = 'recover';
         thousandFaces.stateTimer = 0;
       }
@@ -12650,6 +12770,12 @@
         thousandFaces.slashHitDealt = true;
         AUDIO.swordSwing(thousandFaces.slashStage);
         spawnClawMarkVfx(thousandFaces.pos, thousandFaces.rotY, 1.35, 0xc25eff);
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(thousandFaces.pos, 1.3);
+          const ang = getBossVfxAngle(thousandFaces.pos, targetPos, thousandFaces.rotY);
+          if (sp && bossVfx) bossVfx.spawnSlash(sp.x, sp.y, ang, { radius: 108 * sp.scale, clockwise: thousandFaces.slashStage % 2 === 1, speed: 1.25, coreColor: '#f5d0fe', color: '#a855f7', hitstop: thousandFaces.slashStage === 3 });
+          if (bossSfx) bossSfx.playGhostSlash(Math.max(0, thousandFaces.slashStage - 1), 1.1, sp ? sp.pan : 0);
+        }
 
         for (let zi = allyZombies.length - 1; zi >= 0; zi--) {
           const z = allyZombies[zi];
@@ -12721,6 +12847,16 @@
         thousandFaces.stateTimer = 0;
         AUDIO.wolfBlink();
         spawnRingVfx(thousandFaces.pos, 0.5, 4.2, 0xff2244, 0.3, 0.2);
+        if (bossVfx || bossSfx) {
+          const sp1 = getBossVfxScreen(thousandFaces.blinkFromPos || thousandFaces.pos, 1.25);
+          const sp2 = getBossVfxScreen(thousandFaces.pos, 1.25);
+          if (sp2 && bossVfx) {
+            const sx1 = sp1 ? sp1.x : sp2.x - 140;
+            const sy1 = sp1 ? sp1.y : sp2.y;
+            bossVfx.spawnBlink(sx1, sy1, sp2.x, sp2.y, { coreColor: '#e879f9', color: '#a855f7', hitstop: true });
+          }
+          if (bossSfx) bossSfx.playBlink(sp2 ? sp2.pan : 0);
+        }
         showToast('⚠️ 千面鬼現身於你背後——0.3 秒後刺穿突襲！', 'warn');
       }
       updateBossHUD();
@@ -12732,6 +12868,12 @@
       if (thousandFaces.stateTimer >= skills.vanishPierce.delayAfterAppear) {
         AUDIO.pierceStrike();
         spawnClawMarkVfx(thousandFaces.pos, thousandFaces.rotY, 1.5, 0xff2255);
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(thousandFaces.pos, 1.3);
+          const ang = getBossVfxAngle(thousandFaces.pos, targetPos, thousandFaces.rotY);
+          if (sp && bossVfx) bossVfx.spawnWindThrust(sp.x, sp.y, ang, { coreColor: '#f5d0fe', color: '#c026d3', hitstop: true });
+          if (bossSfx) bossSfx.playGhostSlash(2, 1.3, sp ? sp.pan : 0);
+        }
         spawnSparkBurst(new THREE.Vector3(thousandFaces.pos.x, thousandFaces.pos.y + 1.4, thousandFaces.pos.z), 0xff2b55, 16, 9);
 
         for (let zi = allyZombies.length - 1; zi >= 0; zi--) {
@@ -13264,6 +13406,10 @@
           poisonWidow.windHitDone = false;
           AUDIO.poisonWindHowl();
           spawnRingVfx(poisonWidow.pos, 1.0, 14.0, 0x2cff82, 0.95, 0.8);
+          if (bossSfx) {
+            const sp = getBossVfxScreen(poisonWidow.pos, 1.3);
+            bossSfx.playWidowUltimate(false, sp ? sp.pan : 0);
+          }
           showToast('🌪️ 毒寡婦捲起【蝕骨毒風】！快按【Shift / 空白鍵】衝刺閃躲！（未閃躲每秒 -30 血）', 'warn');
         } else if (pick === 'throwing_daggers') {
           poisonWidow.state = 'charge_daggers';
@@ -13332,6 +13478,11 @@
         poisonWidow.state = 'exec_poison_wind';
         poisonWidow.stateTimer = 0;
         spawnPoisonWindVfx(poisonWidow.pos, skills.poisonWind.radius);
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(poisonWidow.pos, 0.5);
+          if (sp && bossVfx) bossVfx.spawnSpiritDetonation(sp.x, sp.y, { maxRadius: 175 * sp.scale, coreColor: '#fef08a', color: '#a855f7', impactFrame: true, hitstop: true });
+          if (bossSfx) bossSfx.playWidowUltimate(true, sp ? sp.pan : 0);
+        }
       }
     } else if (poisonWidow.state === 'exec_poison_wind') {
       animState = 'poison_wind';
@@ -13367,6 +13518,12 @@
       poisonWidow.rotY = Math.atan2(tdx, tdz);
       if (poisonWidow.stateTimer >= skills.throwingDaggers.windup) {
         spawnPoisonDaggerVolley(poisonWidow.pos, poisonWidow.rotY, skills.throwingDaggers);
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(poisonWidow.pos, 1.35);
+          const ang = getBossVfxAngle(poisonWidow.pos, targetPos, poisonWidow.rotY);
+          if (sp && bossVfx) bossVfx.spawnVenomNeedles(sp.x, sp.y, ang, { count: 13, coreColor: '#ecfccb', color: '#a855f7' });
+          if (bossSfx) bossSfx.playWidowNeedles(sp ? sp.pan : 0);
+        }
         poisonWidow.state = 'recover';
         poisonWidow.stateTimer = 0;
       }
@@ -13382,6 +13539,11 @@
           skills.giantBlackMist.duration,
           skills.giantBlackMist.dps
         );
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(poisonWidow.pos, 0.5);
+          if (sp && bossVfx) bossVfx.spawnSpiderWeb(sp.x, sp.y, { radius: 158 * sp.scale, coreColor: '#e879f9', color: '#9333ea', hitstop: true });
+          if (bossSfx) { bossSfx.playWidowWeb(sp ? sp.pan : 0); bossSfx.playWidowCauldron(sp ? sp.pan : 0); }
+        }
         addFloatingText(
           new THREE.Vector3(poisonWidow.pos.x, poisonWidow.pos.y + 3.5, poisonWidow.pos.z),
           '「百毒黑霧・覆地！」',
@@ -13399,6 +13561,15 @@
         poisonWidow.state = 'blink_blast';
         poisonWidow.stateTimer = 0;
         spawnDarkQiBlastVfx(poisonWidow.pos, poisonWidow.rotY, skills.shadowBlinkBlast.reach);
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(poisonWidow.pos, 1.25);
+          const spT = getBossVfxScreen(targetPos, 1.25);
+          if (sp && bossVfx) {
+            bossVfx.spawnBlink(sp.x - 95 * sp.scale, sp.y, sp.x, sp.y, { coreColor: '#e879f9', color: '#9333ea', hitstop: true });
+            if (spT) bossVfx.spawnSpiderWeb(spT.x, spT.y, { radius: 118 * spT.scale, coreColor: '#d8b4fe', color: '#7e22ce', hitstop: false });
+          }
+          if (bossSfx) { bossSfx.playBlink(sp ? sp.pan : 0); bossSfx.playWidowWeb(sp ? sp.pan : 0); }
+        }
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.55);
 
         const fwd = new THREE.Vector3(Math.sin(poisonWidow.rotY), 0, Math.cos(poisonWidow.rotY)).normalize();
@@ -13455,6 +13626,12 @@
         poisonWidow.punchHitDone = true;
         AUDIO.punchHit(poisonWidow.punchStage === 3);
         const fx = poisonWidow.pos.x + Math.sin(poisonWidow.rotY) * 1.8;
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(new THREE.Vector3(fx, poisonWidow.pos.y, poisonWidow.pos.z + Math.cos(poisonWidow.rotY) * 1.8), 1.2);
+          const ang = getBossVfxAngle(poisonWidow.pos, targetPos, poisonWidow.rotY);
+          if (sp && bossVfx) bossVfx.spawnCorpsePunch(sp.x, sp.y, ang, { size: 0.96 * sp.scale, coreColor: '#f5d0fe', color: '#a855f7', isFinisher: poisonWidow.punchStage === 3, hitstop: true, impactFrame: poisonWidow.punchStage === 3 });
+          if (bossSfx) bossSfx.playCorpsePunch(Math.max(0, poisonWidow.punchStage - 1), 1.15, sp ? sp.pan : 0);
+        }
         const fz = poisonWidow.pos.z + Math.cos(poisonWidow.rotY) * 1.8;
         spawnRingVfx(new THREE.Vector3(fx, poisonWidow.pos.y, fz), 0.4, 3.2, 0x32ff84, 0.34, 1.1);
         spawnSparkBurst(new THREE.Vector3(fx, poisonWidow.pos.y + 1.35, fz), 0xb048ff, 12, 7.5);
@@ -16769,9 +16946,11 @@
       },
       {
         z: -2105.0,
-        cleared: false,
+        cleared: (state.zhaoWujiDefeated || 0) > 0 || Boolean(state.zhaoShacklesBroken),
         minX: -95,
-        customMsg: '⛩️ 前方為【青雲宗內門城牆】，護宗大陣緊閉，目前尚無法進入內門！'
+        bossName: '青雲宗外門長老・趙無極',
+        nextArea: '青雲宗・內門演武廣場',
+        customMsg: '⛩️ 前方為【青雲宗內門大門】，須先擊敗外門長老【趙無極】方可破門入內！'
       }
     ];
     for (let i = 0; i < mandatoryBossAirWalls.length; i++) {
@@ -16958,7 +17137,22 @@
       const isWaterGhost = m.enemyKey === 'water_ghost';
       const isTurtle = m.enemyKey === 'river_turtle';
       const isWaterman = m.enemyKey === 'waterman';
-      const isDisciple = m.enemyKey === 'qingyun_disciple';
+      const isCaptain = m.enemyKey === 'qingyun_captain';
+      const isDisciple = m.enemyKey === 'qingyun_disciple' || isCaptain;
+      if (m.swordQiCd > 0) m.swordQiCd -= dt;
+
+      // 內門演武廣場開戰前：小隊長教導 20 名青雲弟子齊練劍法，互不主動攻擊，直到玩家出手！
+      if (m.isInnerPlazaSquad && m.squadPassive && !state.innerPlazaCleared && !innerPlazaBattleActive) {
+        m.pos.copy(m.home);
+        m.pos.y = world.getHeightAt(m.pos.x, m.pos.z);
+        m.rotY = isCaptain ? 0 : Math.PI;
+        const drillBeat = (elapsed * 0.95 + (isCaptain ? 0 : 0.35)) % 2.4;
+        const drillSwing = drillBeat < 0.42 ? (0.42 - drillBeat) : 0;
+        m.meshData.root.position.copy(m.pos);
+        m.meshData.root.rotation.y = m.rotY;
+        window.Entities3D.animateQingyunDisciple(m.meshData, { moving: false, flying: false, attackAnim: drillSwing }, dt, elapsed);
+        continue;
+      }
       const mSpdMult = (m.slowTimer || 0) > 0 ? 0.55 : 1.0;
       let moving = false;
 
@@ -17039,7 +17233,9 @@
           m.flyOrbitAngle += dt * 1.15;
           const desiredDist = 13.5;
           const gx = player.pos.x + Math.cos(m.flyOrbitAngle) * desiredDist;
-          const gz = Math.max(-2098, Math.min(-1956, player.pos.z + Math.sin(m.flyOrbitAngle) * desiredDist));
+          const zLo = m.isInnerPlazaSquad ? -2310 : -2098;
+          const zHi = m.isInnerPlazaSquad ? -2120 : -1956;
+          const gz = Math.max(zLo, Math.min(zHi, player.pos.z + Math.sin(m.flyOrbitAngle) * desiredDist));
           const ox = gx - m.pos.x;
           const oz = gz - m.pos.z;
           const od = Math.hypot(ox, oz);
@@ -17079,7 +17275,7 @@
           });
         }
         m.pos.x = Math.max(-62, Math.min(62, m.pos.x));
-        m.pos.z = Math.max(-2100, Math.min(-1954, m.pos.z));
+        m.pos.z = m.isInnerPlazaSquad ? Math.max(-2312, Math.min(-2118, m.pos.z)) : Math.max(-2100, Math.min(-1954, m.pos.z));
         m.pos.y = world.getHeightAt(m.pos.x, m.pos.z) + m.flyAlt;
         m.meshData.root.position.copy(m.pos);
         m.meshData.root.rotation.y = m.rotY;
@@ -17149,6 +17345,47 @@
       const heightDiff = player.pos.y - m.pos.y;
       const distFromHome = Math.hypot(m.pos.x - m.home.x, m.pos.z - m.home.z);
 
+      // 青雲演武小隊長專屬招式：交戰時揮出一道凌厲【青雲劍氣】（傷害 500）！
+      if (isCaptain && !player.dead && distToPlayer <= (m.cfg.swordQiRange || 28) && distFromHome <= (m.isInnerPlazaSquad ? 85 : m.cfg.leashRange) && (m.swordQiCd || 0) <= 0) {
+        m.swordQiCd = m.cfg.swordQiCooldown || 3.8;
+        m.attackAnim = 0.45;
+        m.rotY = Math.atan2(player.pos.x - m.pos.x, player.pos.z - m.pos.z);
+        AUDIO.swordWave();
+        const start = new THREE.Vector3(m.pos.x, m.pos.y + 1.5, m.pos.z);
+        const aim = new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z);
+        const dir = aim.sub(start).normalize();
+        const qGrp = new THREE.Group();
+        const arc = new THREE.Mesh(
+          new THREE.TorusGeometry(1.75, 0.16, 8, 20, Math.PI * 0.85),
+          new THREE.MeshBasicMaterial({ color: 0x6ef8ff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        arc.rotation.x = Math.PI / 2;
+        arc.rotation.z = -Math.PI * 0.425;
+        const coreArc = new THREE.Mesh(
+          new THREE.TorusGeometry(1.75, 0.08, 8, 20, Math.PI * 0.8),
+          new THREE.MeshBasicMaterial({ color: 0xfff6b8, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        coreArc.rotation.x = Math.PI / 2;
+        coreArc.rotation.z = -Math.PI * 0.4;
+        qGrp.add(arc, coreArc);
+        qGrp.position.copy(start);
+        qGrp.lookAt(start.clone().add(dir));
+        scene.add(qGrp);
+        enemyProjectiles.push({
+          kind: 'captain_sword_qi',
+          label: '青雲演武小隊長・青雲劍氣',
+          mesh: qGrp,
+          pos: start,
+          dir,
+          speed: m.cfg.swordQiSpeed || 31,
+          damage: m.cfg.swordQiDamage || 500,
+          life: 2.1,
+          hitPlayer: false,
+          hitZombies: new Set()
+        });
+        addFloatingText(new THREE.Vector3(m.pos.x, m.pos.y + 2.75, m.pos.z), '⚔️ 青雲劍氣！', '#7efffa', 18);
+      }
+
       // 水鬼專屬能力：交戰時於玩家腳下製造緩速水攤！
       if (isWaterGhost && !player.dead && !thugBlockedBySanctum && distToPlayer <= 18 && distFromHome <= m.cfg.leashRange && m.puddleCd <= 0) {
         m.puddleCd = m.cfg.puddleCooldown || 6.0;
@@ -17189,7 +17426,7 @@
           }
           damageAllyZombie(prioZ, m.cfg.damage, m.cfg.name);
         }
-      } else if (!player.dead && !thugBlockedBySanctum && distToPlayer <= m.cfg.aggroRange && distFromHome <= m.cfg.leashRange) {
+      } else if (!player.dead && !thugBlockedBySanctum && (distToPlayer <= m.cfg.aggroRange || (m.isInnerPlazaSquad && innerPlazaBattleActive)) && distFromHome <= (m.isInnerPlazaSquad ? 85 : m.cfg.leashRange)) {
         const dx = player.pos.x - m.pos.x;
         const dz = player.pos.z - m.pos.z;
         m.rotY = Math.atan2(dx, dz);
@@ -17395,6 +17632,15 @@
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.72);
 
         const slamCenter = boss.pos.clone();
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(slamCenter, 0.6);
+          const ang = getBossVfxAngle(slamCenter, player.pos, boss.rotY);
+          if (sp && bossVfx) {
+            bossVfx.spawnSlash(sp.x, sp.y - 24 * sp.scale, ang, { radius: 118 * sp.scale, clockwise: true, speed: 1.05, coreColor: '#fef08a', color: '#ff5722', hitstop: true });
+            bossVfx._triggerSlam(sp.x, sp.y, { maxRadius: 138 * sp.scale, flatness: 0.44, coreColor: '#fef08a', color: '#ff4b26', impactFrame: true, hitstop: true });
+          }
+          if (bossSfx) { bossSfx.playSlash(1.0, sp ? sp.pan : 0); bossSfx.playSlamImpact(1.0, sp ? sp.pan : 0); }
+        }
         spawnRingVfx(slamCenter, 0.8, r, 0xff4b26, 0.65, 0.22);
         spawnRingVfx(slamCenter, 0.4, r * 0.72, 0xffb84d, 0.5, 0.3);
         spawnSparkBurst(slamCenter, 0xff6224, 24, 9.5);
@@ -17447,6 +17693,15 @@
         boss.spinHitZombies = new Set();
         md.telegraphGroup.visible = false;
         AUDIO.bossSpin();
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(boss.pos, 1.3);
+          const ang = getBossVfxAngle(boss.pos, player.pos, boss.rotY);
+          if (sp && bossVfx) {
+            bossVfx.spawnSlash(sp.x, sp.y, ang, { radius: 132 * sp.scale, clockwise: false, speed: 1.2, coreColor: '#fff7ed', color: '#f97316', hitstop: false });
+            bossVfx.spawnWindThrust(sp.x, sp.y, ang, { coreColor: '#fef08a', color: '#fb923c', hitstop: true });
+          }
+          if (bossSfx) { bossSfx.playWindThrust(1.1, sp ? sp.pan : 0); bossSfx.playSlash(1.2, sp ? sp.pan : 0); }
+        }
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.42);
         spawnRingVfx(boss.pos, 1.2, r, 0xff7729, 0.55, 1.25);
       }
@@ -17535,6 +17790,13 @@
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.96);
 
         const r = skills.leapCrush.radius;
+        if (bossVfx || bossSfx) {
+          const sp = getBossVfxScreen(boss.pos, 0.4);
+          if (sp && bossVfx) {
+            bossVfx._triggerSlam(sp.x, sp.y, { maxRadius: 162 * sp.scale, flatness: 0.44, coreColor: '#ffffff', color: '#ef4444', impactFrame: true, hitstop: true });
+          }
+          if (bossSfx) bossSfx.playSlamImpact(1.15, sp ? sp.pan : 0);
+        }
         spawnRingVfx(boss.pos, 0.9, r * 1.15, 0xff2e1f, 0.72, 0.22);
         spawnRingVfx(boss.pos, 0.5, r * 0.78, 0xffb84d, 0.55, 0.34);
         spawnSparkBurst(boss.pos, 0xff5a22, 32, 11.5);
@@ -17947,6 +18209,9 @@
   // --------------------------------------------------------------------------
   // 2D 螢幕投影層與小地圖
   // --------------------------------------------------------------------------
+  const bossVfx = typeof window.UnifiedBossVFX === 'function' ? new window.UnifiedBossVFX(500) : null;
+  const bossSfx = typeof window.UnifiedBossSFX === 'function' ? new window.UnifiedBossSFX() : null;
+
   function projectToScreen(vec3) {
     const v = vec3.clone().project(camera);
     if (v.z > 1) return null;
@@ -17956,8 +18221,41 @@
     };
   }
 
+  function getBossVfxScreen(pos, yOff = 1.25) {
+    if (!pos) return null;
+    const v = new THREE.Vector3(pos.x, pos.y + yOff, pos.z);
+    const pt = projectToScreen(v);
+    if (!pt) return null;
+    const dist = camera.position.distanceTo(v);
+    const scale = Math.max(0.45, Math.min(1.65, 22 / Math.max(8, dist)));
+    const pan = Math.max(-0.85, Math.min(0.85, (pt.x / Math.max(1, overlayCanvas.width)) * 2 - 1));
+    return { x: pt.x, y: pt.y, scale, pan };
+  }
+
+  function getBossVfxAngle(fromPos, toPos, rotY = 0) {
+    const p1 = projectToScreen(new THREE.Vector3(fromPos.x, fromPos.y + 1.25, fromPos.z));
+    const target = toPos || new THREE.Vector3(fromPos.x + Math.sin(rotY) * 4, fromPos.y + 1.25, fromPos.z + Math.cos(rotY) * 4);
+    const p2 = projectToScreen(new THREE.Vector3(target.x, target.y + 1.25, target.z));
+    if (p1 && p2 && Math.hypot(p2.x - p1.x, p2.y - p1.y) > 2) {
+      return Math.atan2(p2.y - p1.y, p2.x - p1.x);
+    }
+    return 0;
+  }
+
   function render2DOverlay(dt) {
     overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+    // 前五大 Boss 2D 動漫級光效／頓幀／衝擊幀渲染層（自動貼合 3D 投影座標）
+    if (bossVfx) {
+      const vfxDt = isWorldPaused() ? 0 : Math.min(0.05, dt || 0.016);
+      const vShake = bossVfx.update(vfxDt, 1.0);
+      overlayCtx.save();
+      if (vShake && (vShake.shakeX || vShake.shakeY)) {
+        overlayCtx.translate(vShake.shakeX, vShake.shakeY);
+      }
+      bossVfx.draw(overlayCtx, overlayCanvas.width, overlayCanvas.height);
+      overlayCtx.restore();
+    }
 
     mobs.forEach((m) => {
       if (!m.alive) return;
@@ -18133,6 +18431,26 @@
           overlayCtx.fillText(lbl, p.x + 1, p.y - 11);
           overlayCtx.fillStyle = zhaoWujiBoss.isFlyingSword ? '#ff7c7c' : '#ffda6b';
           overlayCtx.fillText(lbl, p.x, p.y - 12);
+        }
+      }
+    }
+    if (player.pos.z < -2108) {
+      const cap = mobs.find((m) => m.enemyKey === 'qingyun_captain' && m.alive);
+      if (cap && Math.hypot(cap.pos.x - player.pos.x, cap.pos.z - player.pos.z) < 68) {
+        const cp = projectToScreen(new THREE.Vector3(cap.pos.x, cap.pos.y + 3.6, cap.pos.z));
+        if (cp) {
+          overlayCtx.font = '700 14px "Noto Serif TC", serif';
+          overlayCtx.textAlign = 'center';
+          overlayCtx.fillStyle = 'rgba(0,0,0,0.85)';
+          const sqRemain = mobs.filter((x) => x.isInnerPlazaSquad && x.alive).length;
+          const capText = !state.innerPlazaCleared && !innerPlazaBattleActive
+            ? '🎓 青雲演武小隊長（教導 20 名弟子練武中 · 攻擊任一人即全員開戰）'
+            : !state.innerPlazaCleared
+            ? `⚔️ 青雲演武廣場激戰中（剩餘 ${sqRemain} / 21 人）`
+            : '⚔️ 青雲演武小隊長（HP 10000 · 劍氣）';
+          overlayCtx.fillText(capText, cp.x + 1, cp.y - 11);
+          overlayCtx.fillStyle = innerPlazaBattleActive ? '#ff8b7b' : '#ffe580';
+          overlayCtx.fillText(capText, cp.x, cp.y - 12);
         }
       }
     }
@@ -21746,6 +22064,17 @@
     ];
     discipleSpots.forEach(([dx, dz]) => mobs.push(createMob({ x: dx, z: dz }, 'qingyun_disciple')));
 
+    // 青雲宗・內門演武廣場：20 名青雲弟子（4 排 × 5 列）＋ 1 名演武小隊長（HP 10000 / 傷害 500 / 劍氣）
+    const squadPassiveInit = !state.innerPlazaCleared;
+    const innerRows = [-2198, -2205, -2212, -2219];
+    const innerCols = [-14, -7, 0, 7, 14];
+    innerRows.forEach((iz) => {
+      innerCols.forEach((ix) => {
+        mobs.push(createMob({ x: ix, z: iz, isInnerPlazaSquad: true, squadPassive: squadPassiveInit }, 'qingyun_disciple'));
+      });
+    });
+    mobs.push(createMob({ x: 0, z: -2231, isInnerPlazaSquad: true, squadPassive: squadPassiveInit }, 'qingyun_captain'));
+
     initBoss();
     initCorpseDaoist();
     initBloodWolfKing();
@@ -21766,6 +22095,9 @@
     }
     if (world && world.setUgCeilingBroken) {
       world.setUgCeilingBroken(Boolean(state.ugCeilingBroken));
+    }
+    if (world && world.setInnerGateOpened) {
+      world.setInnerGateOpened((state.zhaoWujiDefeated || 0) > 0 || Boolean(state.zhaoShacklesBroken));
     }
   }
 

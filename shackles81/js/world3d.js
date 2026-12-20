@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -360, maxX: 128, minZ: -2126, maxZ: 122 };
+  const WORLD_BOUNDS = { minX: -360, maxX: 128, minZ: -2360, maxZ: 122 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -48,7 +48,8 @@ window.World3D = (() => {
   const SWORD_TOMB_CENTER = { x: -248, z: -2035 };
   const ZHAO_WUJI_CENTER = { x: 0, z: -2094 };
   const QINGYUN_INNER_WALL_Z = -2112;
-  const SEAL_GATE_POS = { x: 0, z: -2155 };
+  const QINGYUN_INNER_PLAZA_CENTER = { x: 0, z: -2220 };
+  const SEAL_GATE_POS = { x: 0, z: -2345 };
 
   function isInGreatRiver(x, z) {
     return z < -1312 && z > -1592;
@@ -423,9 +424,9 @@ window.World3D = (() => {
     // ------------------------------------------------------------------------
     // 大型地形網格（精簡頂點密度讓高山與大場景常駐 60FPS 流暢不掉幀）
     // ------------------------------------------------------------------------
-    const groundGeo = new THREE.PlaneGeometry(640, 2440, 92, 250);
+    const groundGeo = new THREE.PlaneGeometry(640, 2760, 92, 280);
     groundGeo.rotateX(-Math.PI / 2);
-    groundGeo.translate(-130, 0, -1020); // X 涵蓋 -450 到 +190，Z 涵蓋 -2240 到 +200
+    groundGeo.translate(-130, 0, -1180); // X 涵蓋 -450 到 +190，Z 涵蓋 -2560 到 +200
     const pos = groundGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const gx = pos.getX(i);
@@ -3268,12 +3269,19 @@ window.World3D = (() => {
       scene.add(zhaoRingInner);
       animatedProps.push({ mesh: zhaoRingInner, type: 'spinZ' });
 
-      // 5. 【青雲宗內門城牆】(z = -2112，宏偉白玉金邊巨城與緊閉護宗金門，現階段無法進入！)
+      // 5. 【青雲宗內門城牆】(z = -2112，擊敗趙無極後中央護宗金門打開，直通內門演武廣場！)
       const innerWallG = new THREE.Group();
       innerWallG.position.set(0, 10.0, QINGYUN_INNER_WALL_Z);
-      const wallMain = new THREE.Mesh(new THREE.BoxGeometry(168, 22, 6.5), jadeWhiteMat);
-      wallMain.position.set(0, 11.0, 0);
-      innerWallG.add(wallMain);
+      // 左右城牆翼段（留出中央 15m 寬、13.5m 高的通天大門洞！）
+      [-45.75, 45.75].forEach((wx) => {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(76.5, 22, 6.5), jadeWhiteMat);
+        wing.position.set(wx, 11.0, 0);
+        innerWallG.add(wing);
+      });
+      // 大門上方城樓過樑
+      const gateLintel = new THREE.Mesh(new THREE.BoxGeometry(16, 8.5, 6.5), jadeWhiteMat);
+      gateLintel.position.set(0, 17.75, 0);
+      innerWallG.add(gateLintel);
       const wallTrim = new THREE.Mesh(new THREE.BoxGeometry(170, 1.4, 7.2), qingyunRoofMat);
       wallTrim.position.set(0, 22.3, 0);
       innerWallG.add(wallTrim);
@@ -3289,18 +3297,30 @@ window.World3D = (() => {
         innerWallG.add(tRoof);
       });
 
-      // 緊閉的巨型內門青金大門與護宗結界光幕
-      const closedGate = new THREE.Mesh(new THREE.BoxGeometry(14, 13.5, 1.6), qingyunGoldMat);
-      closedGate.position.set(0, 6.75, 3.2);
-      innerWallG.add(closedGate);
+      // 擊敗趙無極前緊閉的護宗青金雙扇大門與結界光幕（開啟後自動隱藏露出門洞！）
+      const innerGateClosedGroup = new THREE.Group();
+      const closedGate = new THREE.Mesh(new THREE.BoxGeometry(15, 13.5, 1.6), qingyunGoldMat);
+      closedGate.position.set(0, 6.75, 2.2);
+      innerGateClosedGroup.add(closedGate);
 
       const barrierVeil = new THREE.Mesh(
         new THREE.PlaneGeometry(18, 15),
         new THREE.MeshBasicMaterial({ color: 0x4ef5ff, transparent: true, opacity: 0.28, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
       );
-      barrierVeil.position.set(0, 7.5, 4.3);
-      innerWallG.add(barrierVeil);
+      barrierVeil.position.set(0, 7.5, 3.6);
+      innerGateClosedGroup.add(barrierVeil);
       animatedProps.push({ mesh: barrierVeil, type: 'pulse', baseOpacity: 0.28 });
+      innerWallG.add(innerGateClosedGroup);
+
+      // 門洞兩側開啟後的朱金門扉裝飾
+      const innerGateOpenGroup = new THREE.Group();
+      innerGateOpenGroup.visible = false;
+      [-8.2, 8.2].forEach((dx) => {
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.2, 13.2, 6.8), qingyunGoldMat);
+        leaf.position.set(dx, 6.6, -2.6);
+        innerGateOpenGroup.add(leaf);
+      });
+      innerWallG.add(innerGateOpenGroup);
 
       const iwCanvas = document.createElement('canvas');
       iwCanvas.width = 512;
@@ -3314,10 +3334,10 @@ window.World3D = (() => {
       ictx.fillStyle = '#ffe58f';
       ictx.font = 'bold 42px "Noto Serif TC", serif';
       ictx.textAlign = 'center';
-      ictx.fillText('青 雲 宗 ・ 內 門 城 牆', 256, 62);
+      ictx.fillText('青 雲 宗 ・ 內 門 演 武 門', 256, 62);
       ictx.fillStyle = '#8efcff';
-      ictx.font = 'bold 25px "Noto Sans TC", sans-serif';
-      ictx.fillText('🔒 內門護宗大陣緊閉（暫未開放進入）', 256, 110);
+      ictx.font = 'bold 24px "Noto Sans TC", sans-serif';
+      ictx.fillText('⚔️ 擊敗外門長老・趙無極即可破門入內', 256, 110);
       const iwPlaque = new THREE.Mesh(
         new THREE.PlaneGeometry(15.5, 4.4),
         new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(iwCanvas) })
@@ -3326,14 +3346,108 @@ window.World3D = (() => {
       innerWallG.add(iwPlaque);
 
       scene.add(innerWallG);
-      boxWalls.push({
-        minX: -86,
-        maxX: 86,
-        minZ: QINGYUN_INNER_WALL_Z - 4.2,
-        maxZ: QINGYUN_INNER_WALL_Z + 4.4,
-        minY: 9.0,
-        maxY: 38.0
+      scene.userData.innerGateClosedGroup = innerGateClosedGroup;
+      scene.userData.innerGateOpenGroup = innerGateOpenGroup;
+      // 城牆左右實牆碰撞 + 中央可開關門洞碰撞
+      boxWalls.push({ minX: -86, maxX: -7.5, minZ: QINGYUN_INNER_WALL_Z - 4.2, maxZ: QINGYUN_INNER_WALL_Z + 4.4, minY: 9.0, maxY: 38.0 });
+      boxWalls.push({ minX: 7.5, maxX: 86, minZ: QINGYUN_INNER_WALL_Z - 4.2, maxZ: QINGYUN_INNER_WALL_Z + 4.4, minY: 9.0, maxY: 38.0 });
+      boxWalls.push({ tag: 'inner_gate_door', active: true, minX: -8.0, maxX: 8.0, minZ: QINGYUN_INNER_WALL_Z - 4.2, maxZ: QINGYUN_INNER_WALL_Z + 4.4, minY: 9.0, maxY: 26.0 });
+
+      // ----------------------------------------------------------------------
+      // 5b. 【青雲宗・內門演武廣場】(z: -2116 .. -2318, y = 10.0m，打敗趙無極開門後可步入！)
+      // 左右兩側林立宗門殿閣建築，中央廣場由小隊長教導 20 名青雲弟子練武！
+      // ----------------------------------------------------------------------
+      const innerPlazaFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(142, 0.45, 204),
+        new THREE.MeshStandardMaterial({ color: 0x384b59, roughness: 0.86, metalness: 0.08 })
+      );
+      innerPlazaFloor.position.set(0, 9.88, -2218);
+      innerPlazaFloor.receiveShadow = true;
+      scene.add(innerPlazaFloor);
+
+      // 內門廣場中央青玉御道與金邊飾條
+      const innerAvenue = new THREE.Mesh(
+        new THREE.BoxGeometry(16, 0.14, 196),
+        new THREE.MeshStandardMaterial({ color: 0x4b6373, roughness: 0.8, metalness: 0.1 })
+      );
+      innerAvenue.position.set(0, 10.12, -2216);
+      scene.add(innerAvenue);
+      [-8.3, 8.3].forEach((bx) => {
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.18, 196), qingyunGoldMat);
+        trim.position.set(bx, 10.14, -2216);
+        scene.add(trim);
       });
+
+      // 中央【演武校場高台】(z = -2218，小隊長站立指導眾弟子練武！)
+      const drillStage = new THREE.Mesh(
+        new THREE.CylinderGeometry(28, 30, 0.28, 32),
+        new THREE.MeshStandardMaterial({ color: 0x2c4252, roughness: 0.82, metalness: 0.12 })
+      );
+      drillStage.position.set(0, 10.18, -2218);
+      scene.add(drillStage);
+      const drillRing = new THREE.Mesh(
+        new THREE.RingGeometry(27.2, 28.5, 48),
+        new THREE.MeshBasicMaterial({ color: 0xffd86b, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+      );
+      drillRing.rotation.x = -Math.PI / 2;
+      drillRing.position.set(0, 10.35, -2218);
+      scene.add(drillRing);
+
+      // 左右兩側宏偉青雲內門建築群（功法閣、藏劍樓、丹藥殿、執事堂，皆附實心碰撞！）
+      const innerHallRoofMat = new THREE.MeshStandardMaterial({ color: 0x154d5c, roughness: 0.42, metalness: 0.28 });
+      const innerHallWindowMat = new THREE.MeshStandardMaterial({
+        color: 0xffdf8c,
+        emissive: 0xffb84d,
+        emissiveIntensity: 0.72,
+        roughness: 0.3
+      });
+      [-2150, -2196, -2244, -2290].forEach((bz, idx) => {
+        [-48, 48].forEach((bx) => {
+          const hallG = new THREE.Group();
+          hallG.position.set(bx, 10.0, bz);
+          const basePlat = new THREE.Mesh(new THREE.BoxGeometry(20, 1.4, 24), jadeWhiteMat);
+          basePlat.position.y = 0.7;
+          hallG.add(basePlat);
+          const bodyH = idx % 2 === 0 ? 11.5 : 14.5;
+          const hallBody = new THREE.Mesh(new THREE.BoxGeometry(17.5, bodyH, 21), jadeWhiteMat);
+          hallBody.position.y = 1.4 + bodyH * 0.5;
+          hallG.add(hallBody);
+          // 面向廣場側的暖光雕花窗與紅漆柱
+          const faceX = bx < 0 ? 8.85 : -8.85;
+          [-5.5, 0, 5.5].forEach((wz) => {
+            const win = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.2), innerHallWindowMat);
+            win.position.set(faceX, 5.5, wz);
+            win.rotation.y = bx < 0 ? Math.PI / 2 : -Math.PI / 2;
+            hallG.add(win);
+          });
+          [-8.2, 8.2].forEach((pz) => {
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, bodyH, 8), qingyunGoldMat);
+            col.position.set(bx < 0 ? 9.1 : -9.1, 1.4 + bodyH * 0.5, pz);
+            hallG.add(col);
+          });
+          const roof1 = new THREE.Mesh(new THREE.ConeGeometry(16.8, 5.6, 4), innerHallRoofMat);
+          roof1.rotation.y = Math.PI / 4;
+          roof1.position.y = 1.4 + bodyH + 2.6;
+          hallG.add(roof1);
+          const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.45, 2.2, 8), qingyunGoldMat);
+          spire.position.y = 1.4 + bodyH + 6.1;
+          hallG.add(spire);
+          scene.add(hallG);
+          boxWalls.push({
+            minX: bx - 10.2,
+            maxX: bx + 10.2,
+            minZ: bz - 12.2,
+            maxZ: bz + 12.2,
+            minY: 9.0,
+            maxY: 32.0
+          });
+        });
+      });
+
+      // 內門廣場東西圍牆與北端深處殿牆（防止穿出廣場邊界）
+      boxWalls.push({ minX: -72, maxX: -66, minZ: -2324, maxZ: -2114, minY: 9.0, maxY: 32.0 });
+      boxWalls.push({ minX: 66, maxX: 72, minZ: -2324, maxZ: -2114, minY: 9.0, maxY: 32.0 });
+      boxWalls.push({ minX: -72, maxX: 72, minZ: -2326, maxZ: -2318, minY: 9.0, maxY: 32.0 });
 
       // ----------------------------------------------------------------------
       // 6. 青雲宗西側隱藏小徑 → 【青雲宗秘境・萬古劍冢】（非必打隱藏秘境 Boss：劍冢守墓靈・無名殘魂）
@@ -3929,6 +4043,20 @@ window.World3D = (() => {
       }
     }
 
+    function setInnerGateOpened(opened) {
+      if (scene.userData.innerGateClosedGroup) {
+        scene.userData.innerGateClosedGroup.visible = !opened;
+      }
+      if (scene.userData.innerGateOpenGroup) {
+        scene.userData.innerGateOpenGroup.visible = !!opened;
+      }
+      for (let i = 0; i < boxWalls.length; i++) {
+        if (boxWalls[i].tag === 'inner_gate_door') {
+          boxWalls[i].active = !opened;
+        }
+      }
+    }
+
     // ------------------------------------------------------------------------
     // 碰撞解析（圓柱障礙 + 牆壁盒形碰撞，後牆被打穿後即可直通新地圖！）
     // ------------------------------------------------------------------------
@@ -4405,6 +4533,7 @@ window.World3D = (() => {
       SWORD_TOMB_CENTER,
       ZHAO_WUJI_CENTER,
       QINGYUN_INNER_WALL_Z,
+      QINGYUN_INNER_PLAZA_CENTER,
       SEAL_GATE_POS,
       isInGreatRiver,
       isInUnderwaterWorld,
@@ -4417,6 +4546,7 @@ window.World3D = (() => {
       setRearWallBroken,
       setMarketFloorBroken,
       setUgCeilingBroken,
+      setInnerGateOpened,
       triggerBellStrike,
       resolveCollision,
       resolveCameraPosition,

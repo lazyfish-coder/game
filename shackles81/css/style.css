@@ -1142,13 +1142,20 @@ kbd {
   position: absolute;
   inset: 0;
   border-radius: 10px;
-  background: rgba(8, 10, 14, 0.74);
+  background: linear-gradient(
+    to top,
+    rgba(8, 10, 14, 0.8) 0%,
+    rgba(8, 10, 14, 0.8) var(--cd-pct, 100%),
+    rgba(8, 10, 14, 0.14) var(--cd-pct, 100%),
+    rgba(8, 10, 14, 0.14) 100%
+  );
   color: #ffd966;
   font-size: 0.95rem;
   font-weight: 900;
   display: flex;
   align-items: center;
   justify-content: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
 }
 
 .skill-cd:empty {

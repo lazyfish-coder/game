@@ -8802,66 +8802,68 @@
   const panguExplosions = [];
 
   function spawnPanguGiantExplosion(tx, gy, tz, radius = 28.0) {
+    // 5 倍超震撼毀天滅地大爆炸規模！
+    const vR = radius * 5.0;
     const grp = new THREE.Group();
     grp.position.set(tx, gy, tz);
 
-    // 1. 白金熾熱爆心火球
+    // 1. 白金熾熱爆心火球（極速膨脹至 70m 級！）
     const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff8cc, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
-    const coreSphere = new THREE.Mesh(new THREE.SphereGeometry(1.0, 18, 14), coreMat);
-    coreSphere.position.y = 2.0;
+    const coreSphere = new THREE.Mesh(new THREE.SphereGeometry(1.0, 22, 16), coreMat);
+    coreSphere.position.y = 6.0;
     grp.add(coreSphere);
 
-    // 2. 翻湧赤金烈焰外層爆炸巨球
-    const domeMat = new THREE.MeshBasicMaterial({ color: 0xff4e14, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false });
-    const domeSphere = new THREE.Mesh(new THREE.SphereGeometry(1.0, 20, 14), domeMat);
-    domeSphere.position.y = 1.2;
+    // 2. 翻湧赤金烈焰外層爆炸巨球（膨脹覆蓋 110m 天際！）
+    const domeMat = new THREE.MeshBasicMaterial({ color: 0xff4812, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false });
+    const domeSphere = new THREE.Mesh(new THREE.SphereGeometry(1.0, 24, 16), domeMat);
+    domeSphere.position.y = 4.0;
     grp.add(domeSphere);
 
-    // 3. 衝天烈焰蘑菇火柱＋頂部爆雲金環
-    const pillarMat = new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.24, radius * 0.52, 54, 16, 1, true), pillarMat);
-    pillar.position.y = 27;
+    // 3. 220m 貫天烈焰蘑菇火柱＋高空翻湧爆雲巨環
+    const pillarMat = new THREE.MeshBasicMaterial({ color: 0xff8218, transparent: true, opacity: 0.68, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(vR * 0.16, vR * 0.36, 220, 18, 1, true), pillarMat);
+    pillar.position.y = 110;
     grp.add(pillar);
 
-    const crownMat = new THREE.MeshBasicMaterial({ color: 0xff6218, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false });
-    const crown = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.42, 3.6, 10, 24), crownMat);
+    const crownMat = new THREE.MeshBasicMaterial({ color: 0xff5a14, transparent: true, opacity: 0.76, blending: THREE.AdditiveBlending, depthWrite: false });
+    const crown = new THREE.Mesh(new THREE.TorusGeometry(vR * 0.3, 12.0, 12, 28), crownMat);
     crown.rotation.x = Math.PI / 2;
-    crown.position.y = 12;
+    crown.position.y = 26;
     grp.add(crown);
 
-    // 4. 地面焦黑爆坑＋熾熱裂縫金環
-    const craterMat = new THREE.MeshBasicMaterial({ color: 0x160904, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false });
-    const crater = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.82, 32), craterMat);
+    // 4. 超巨型焦黑爆坑＋熾熱裂縫金環
+    const craterMat = new THREE.MeshBasicMaterial({ color: 0x160803, transparent: true, opacity: 0.84, side: THREE.DoubleSide, depthWrite: false });
+    const crater = new THREE.Mesh(new THREE.CircleGeometry(vR * 0.56, 40), craterMat);
     crater.rotation.x = -Math.PI / 2;
-    crater.position.y = 0.14;
+    crater.position.y = 0.16;
     grp.add(crater);
 
-    const fissureMat = new THREE.MeshBasicMaterial({ color: 0xff9b26, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const fissure = new THREE.Mesh(new THREE.RingGeometry(radius * 0.35, radius * 0.88, 32), fissureMat);
+    const fissureMat = new THREE.MeshBasicMaterial({ color: 0xff9b26, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const fissure = new THREE.Mesh(new THREE.RingGeometry(vR * 0.2, vR * 0.62, 40), fissureMat);
     fissure.rotation.x = -Math.PI / 2;
-    fissure.position.y = 0.18;
+    fissure.position.y = 0.22;
     grp.add(fissure);
 
-    // 5. 26 塊熾熱熔岩碎石高空噴射四散飛濺！
+    // 5. 36 塊巨型熾熱熔岩隕石沖天噴射百米四散轟落！
     const debris = [];
-    const rockGeo = new THREE.DodecahedronGeometry(1.15, 0);
-    const rockMatDark = new THREE.MeshStandardMaterial({ color: 0x2b1810, emissive: 0xff5a18, emissiveIntensity: 0.85, roughness: 0.75 });
-    const rockMatGlow = new THREE.MeshBasicMaterial({ color: 0xffc840 });
-    for (let i = 0; i < 26; i++) {
-      const a = (i / 26) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
-      const spd = 10 + Math.random() * 24;
+    const rockGeo = new THREE.DodecahedronGeometry(2.6, 0);
+    const rockMatDark = new THREE.MeshStandardMaterial({ color: 0x2b1810, emissive: 0xff5a18, emissiveIntensity: 0.9, roughness: 0.72 });
+    const rockMatGlow = new THREE.MeshBasicMaterial({ color: 0xffcf40 });
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
+      const spd = 28 + Math.random() * 68;
       const rk = new THREE.Mesh(rockGeo, i % 3 === 0 ? rockMatGlow : rockMatDark);
-      const sc = 0.55 + Math.random() * 1.45;
+      const sc = 0.8 + Math.random() * 2.2;
       rk.scale.setScalar(sc);
-      rk.position.set(Math.cos(a) * 2.5, 1.5 + Math.random() * 2.0, Math.sin(a) * 2.5);
+      rk.position.set(Math.cos(a) * 6.0, 3.0 + Math.random() * 5.0, Math.sin(a) * 6.0);
       grp.add(rk);
       debris.push({
         mesh: rk,
         vx: Math.cos(a) * spd,
-        vy: 16 + Math.random() * 26,
+        vy: 42 + Math.random() * 64,
         vz: Math.sin(a) * spd,
-        rx: (Math.random() - 0.5) * 8,
-        rz: (Math.random() - 0.5) * 8
+        rx: (Math.random() - 0.5) * 7,
+        rz: (Math.random() - 0.5) * 7
       });
     }
 
@@ -8870,15 +8872,15 @@
       grp, coreSphere, coreMat, domeSphere, domeMat,
       pillar, pillarMat, crown, crownMat,
       crater, craterMat, fissure, fissureMat,
-      debris, radius, age: 0, dur: 2.2
+      debris, radius: vR, age: 0, dur: 2.85
     });
 
-    // 疊加多層金紅地面衝擊波與高密火花爆發
-    spawnRingVfx(new THREE.Vector3(tx, gy, tz), 2.5, radius * 1.25, 0xff4514, 1.45, 0.5);
-    spawnRingVfx(new THREE.Vector3(tx, gy + 1.0, tz), 1.8, radius * 0.95, 0xffa629, 1.25, 0.42);
-    spawnRingVfx(new THREE.Vector3(tx, gy + 2.0, tz), 1.2, radius * 0.68, 0xfff0a0, 1.0, 0.34);
-    spawnSparkBurst(new THREE.Vector3(tx, gy + 3.5, tz), 0xffcf40, 56, 26);
-    spawnSparkBurst(new THREE.Vector3(tx, gy + 2.2, tz), 0xff4a18, 42, 22);
+    // 疊加多層 140m 級金紅地面震波與超高空漫天火花！
+    spawnRingVfx(new THREE.Vector3(tx, gy, tz), 6.0, vR * 1.05, 0xff3d10, 1.85, 0.75);
+    spawnRingVfx(new THREE.Vector3(tx, gy + 2.5, tz), 4.0, vR * 0.78, 0xff9b22, 1.55, 0.62);
+    spawnRingVfx(new THREE.Vector3(tx, gy + 5.0, tz), 3.0, vR * 0.52, 0xfff0a0, 1.3, 0.48);
+    spawnSparkBurst(new THREE.Vector3(tx, gy + 8.0, tz), 0xffcf40, 72, 58);
+    spawnSparkBurst(new THREE.Vector3(tx, gy + 5.0, tz), 0xff4514, 56, 48);
   }
 
   function damageAllEnemiesInRadius(centerPos, radius, dmg, isCrit = true, applySlow = false) {
@@ -9211,35 +9213,35 @@
       const blastP = Math.min(1, ex.age / 0.42);
       const easeOut = 1 - Math.pow(1 - blastP, 3);
 
-      // 爆心白金火球快速膨脹並閃爍消散
-      const coreR = 2.0 + easeOut * ex.radius * 0.68;
-      ex.coreSphere.scale.set(coreR, coreR * 0.88, coreR);
-      ex.coreMat.opacity = Math.max(0, (1 - Math.min(1, ex.age / 0.65)) * 0.96);
+      // 爆心白金火球快速膨脹至 70m 級並閃爍消散
+      const coreR = 6.0 + easeOut * ex.radius * 0.48;
+      ex.coreSphere.scale.set(coreR, coreR * 0.86, coreR);
+      ex.coreMat.opacity = Math.max(0, (1 - Math.min(1, ex.age / 0.85)) * 0.92);
 
-      // 外層赤紅翻湧爆炸巨球擴張至全爆區
-      const domeR = 3.0 + easeOut * ex.radius * 1.04;
-      ex.domeSphere.scale.set(domeR, domeR * 0.76, domeR);
-      ex.domeMat.opacity = Math.max(0, (1 - Math.min(1, ex.age / 1.15)) * 0.78);
+      // 外層赤紅翻湧爆炸巨球擴張至 110m 天際
+      const domeR = 10.0 + easeOut * ex.radius * 0.78;
+      ex.domeSphere.scale.set(domeR, domeR * 0.72, domeR);
+      ex.domeMat.opacity = Math.max(0, (1 - Math.min(1, ex.age / 1.55)) * 0.72);
 
-      // 衝天烈焰柱與上升爆雲金環
-      const pilFade = Math.max(0, 1 - Math.min(1, ex.age / 1.25));
-      ex.pillar.scale.set(0.55 + easeOut * 1.15, 0.3 + easeOut * 0.95, 0.55 + easeOut * 1.15);
-      ex.pillarMat.opacity = pilFade * 0.72;
-      ex.crown.position.y = 8 + easeOut * 30;
-      const crownScale = 0.6 + easeOut * 1.5;
-      ex.crown.scale.set(crownScale, crownScale, 1 + easeOut * 0.6);
-      ex.crownMat.opacity = Math.max(0, (1 - Math.min(1, ex.age / 1.35)) * 0.75);
+      // 220m 貫天烈焰柱與高空蘑菇爆雲巨環
+      const pilFade = Math.max(0, 1 - Math.min(1, ex.age / 1.65));
+      ex.pillar.scale.set(0.5 + easeOut * 1.25, 0.25 + easeOut * 0.95, 0.5 + easeOut * 1.25);
+      ex.pillarMat.opacity = pilFade * 0.68;
+      ex.crown.position.y = 22 + easeOut * 105;
+      const crownScale = 0.55 + easeOut * 1.65;
+      ex.crown.scale.set(crownScale, crownScale, 1 + easeOut * 0.75);
+      ex.crownMat.opacity = Math.max(0, (1 - Math.min(1, ex.age / 1.75)) * 0.76);
 
-      // 地面焦黑爆坑與熾熱裂縫餘溫（後半段漸冷淡出）
-      const craterFade = p < 0.6 ? 1 : Math.max(0, 1 - (p - 0.6) / 0.4);
-      ex.craterMat.opacity = craterFade * 0.82;
-      ex.fissureMat.opacity = Math.max(0, (1 - p) * 0.9);
-      ex.fissure.rotation.z += dt * 0.45;
+      // 超巨型地面焦黑爆坑與熾熱裂縫餘溫（後半段漸冷淡出）
+      const craterFade = p < 0.62 ? 1 : Math.max(0, 1 - (p - 0.62) / 0.38);
+      ex.craterMat.opacity = craterFade * 0.84;
+      ex.fissureMat.opacity = Math.max(0, (1 - p) * 0.92);
+      ex.fissure.rotation.z += dt * 0.4;
 
-      // 26 塊熔岩碎石拋物線四散飛濺
+      // 36 塊巨型熔岩隕石高空拋物線四散飛濺
       for (let k = 0; k < ex.debris.length; k++) {
         const d = ex.debris[k];
-        d.vy -= 44 * dt;
+        d.vy -= 72 * dt;
         d.mesh.position.x += d.vx * dt;
         d.mesh.position.y = Math.max(0.25, d.mesh.position.y + d.vy * dt);
         d.mesh.position.z += d.vz * dt;
@@ -19442,9 +19444,10 @@
       heavenCamZoom.holdTimer = Math.max(0, heavenCamZoom.holdTimer - dt);
     }
     const isExplodingWide = heavenCamZoom.holdTimer > 0;
+    const isPanguMegaBlast = panguExplosions.length > 0 && isExplodingWide;
     const isChargingHeaven = playerHeavenSplitAnim.active && !playerHeavenSplitAnim.impacted;
-    const goalExtraDist = isExplodingWide ? 29.0 : (isChargingHeaven ? 14.5 : 0);
-    const goalExtraH = isExplodingWide ? 9.5 : (isChargingHeaven ? 4.5 : 0);
+    const goalExtraDist = isPanguMegaBlast ? 68.0 : (isExplodingWide ? 29.0 : (isChargingHeaven ? 14.5 : 0));
+    const goalExtraH = isPanguMegaBlast ? 24.0 : (isExplodingWide ? 9.5 : (isChargingHeaven ? 4.5 : 0));
     const goalFocusBlend = isExplodingWide ? 0.65 : (isChargingHeaven ? 0.5 : 0);
     const zoomRate = (isExplodingWide || isChargingHeaven) ? 5.8 : 2.8;
     heavenCamZoom.extraDist += (goalExtraDist - heavenCamZoom.extraDist) * Math.min(1, dt * zoomRate);
@@ -20512,41 +20515,52 @@
       const cdEl = document.getElementById(`slot-cd-${i}`);
       const costEl = document.getElementById(`slot-cost-${i}`);
       const btnEl = document.querySelector(`[data-ability-slot="${i}"]`);
-      if (abId === 'sword_wave' && cdEl) {
-        cdEl.textContent = player.skillSlashCooldown > 0 ? player.skillSlashCooldown.toFixed(1) + 's' : '';
-      } else if (abId === 'qi_burst' && cdEl) {
-        cdEl.textContent = player.skillBurstCooldown > 0 ? player.skillBurstCooldown.toFixed(1) + 's' : '';
+      const setSlotCd = (rem, maxCd) => {
+        if (!cdEl) return;
+        if (rem > 0) {
+          cdEl.textContent = rem.toFixed(1) + 's';
+          const pct = Math.max(0, Math.min(100, (rem / Math.max(0.1, maxCd)) * 100));
+          if (cdEl.style && cdEl.style.setProperty) cdEl.style.setProperty('--cd-pct', pct.toFixed(1) + '%');
+        } else {
+          cdEl.textContent = '';
+          if (cdEl.style && cdEl.style.setProperty) cdEl.style.setProperty('--cd-pct', '0%');
+        }
+      };
+      if (abId === 'sword_wave') {
+        setSlotCd(player.skillSlashCooldown, DATA.PLAYER_BASE.skillSlashCooldown || 3.5);
+      } else if (abId === 'qi_burst') {
+        setSlotCd(player.skillBurstCooldown, DATA.PLAYER_BASE.skillBurstCooldown || 6.0);
       } else if (abId === 'heal_breath') {
-        if (cdEl) cdEl.textContent = player.skillHealCooldown > 0 ? player.skillHealCooldown.toFixed(1) + 's' : '';
+        setSlotCd(player.skillHealCooldown, DATA.PLAYER_BASE.skillHealCooldown || 9.0);
         if (costEl) costEl.textContent = `耗氣20·回${stats.healSkillValue}`;
       } else if (abId === 'metal_spikes') {
-        if (cdEl) cdEl.textContent = player.skillMetalCooldown > 0 ? player.skillMetalCooldown.toFixed(1) + 's' : '';
+        setSlotCd(player.skillMetalCooldown, DATA.PLAYER_BASE.skillMetalCooldown || 6.5);
         if (costEl) costEl.textContent = state.metalAbilityMastered ? '大成·25塊 耗60' : '初開·12塊 耗60';
       } else if (abId === 'summon_zombie') {
         const zt = DATA.getZombieSummonTier(state.zombieSummonUses);
-        if (cdEl) cdEl.textContent = player.skillZombieCooldown > 0 ? player.skillZombieCooldown.toFixed(1) + 's' : '';
+        setSlotCd(player.skillZombieCooldown, DATA.PLAYER_BASE.skillZombieCooldown || 12.0);
         if (costEl) costEl.textContent = `${zt.name}·魂${state.souls || 0}·耗130`;
       } else if (abId === 'metal_iron_prison') {
-        if (cdEl) cdEl.textContent = player.skillIronPrisonCooldown > 0 ? player.skillIronPrisonCooldown.toFixed(1) + 's' : '';
+        setSlotCd(player.skillIronPrisonCooldown, DATA.PLAYER_BASE.skillIronPrisonCooldown || 11.0);
         if (costEl) costEl.textContent = state.ironPrisonMastered ? '大成·3籠5s 耗100' : '初開·1籠3s 耗100';
       } else if (abId === 'black_poison_powder') {
-        if (cdEl) cdEl.textContent = player.skillBlackPoisonCooldown > 0 ? player.skillBlackPoisonCooldown.toFixed(1) + 's' : '';
+        setSlotCd(player.skillBlackPoisonCooldown, DATA.PLAYER_BASE.skillBlackPoisonCooldown || 9.0);
         if (costEl) costEl.textContent = '耗70·黑霧緩速';
       } else if (abId === 'giant_gold_block') {
         const maxMult = state.goldBlockMastered ? DATA.PLAYER_BASE.skillGoldBlockMasterMaxMult : DATA.PLAYER_BASE.skillGoldBlockMaxMult;
-        if (cdEl) cdEl.textContent = player.skillGoldBlockCooldown > 0 ? player.skillGoldBlockCooldown.toFixed(1) + 's' : '';
+        setSlotCd(player.skillGoldBlockCooldown, DATA.PLAYER_BASE.skillGoldBlockCooldown || 10.0);
         if (costEl) costEl.textContent = goldBlockCharge.active ? '蓄力中·鬆開砸落' : `${state.goldBlockMastered ? '大成' : '初開'}·${maxMult}倍(${stats.attack * maxMult})`;
         if (btnEl) btnEl.classList.toggle('active-flight', goldBlockCharge.active);
       } else if (abId === 'buddha_palm') {
-        if (cdEl) cdEl.textContent = player.skillBuddhaPalmCooldown > 0 ? player.skillBuddhaPalmCooldown.toFixed(1) + 's' : '';
+        setSlotCd(player.skillBuddhaPalmCooldown, DATA.PLAYER_BASE.skillBuddhaPalmCooldown || 12.0);
         if (costEl) costEl.textContent = `耗110·從天而降`;
       } else if (abId === 'wolf_transform') {
-        if (cdEl) cdEl.textContent = player.skillWolfTransformCooldown > 0 ? player.skillWolfTransformCooldown.toFixed(1) + 's' : '';
+        setSlotCd(player.skillWolfTransformCooldown, DATA.PLAYER_BASE.skillWolfTransformCooldown || 30.0);
         if (costEl) costEl.textContent = player.wolfForm ? `狼血 ${Math.ceil(player.wolfHp)}` : '耗60·冷卻30s';
         if (btnEl) btnEl.classList.toggle('active-flight', player.wolfForm);
       } else if (abId === 'blood_qi_slash') {
         const bt = DATA.getBloodQiSlashTier(state.bloodQiSlashUses || 0);
-        if (cdEl) cdEl.textContent = player.skillBloodQiSlashCooldown > 0 ? player.skillBloodQiSlashCooldown.toFixed(1) + 's' : '';
+        setSlotCd(player.skillBloodQiSlashCooldown, bt.cooldown || 11.0);
         if (costEl) {
           if (playerBloodQiStorm.active) {
             const rem = Math.max(0, (playerBloodQiStorm.duration || bt.duration) - playerBloodQiStorm.timer);
@@ -20557,22 +20571,18 @@
         }
         if (btnEl) btnEl.classList.toggle('active-flight', playerBloodQiStorm.active);
       } else if (abId === 'giant_water_blade') {
-        if (cdEl) cdEl.textContent = player.skillGiantWaterBladeCooldown > 0 ? player.skillGiantWaterBladeCooldown.toFixed(1) + 's' : '';
+        setSlotCd(player.skillGiantWaterBladeCooldown, DATA.PLAYER_BASE.skillGiantWaterBladeCooldown || 8.5);
         if (costEl) costEl.textContent = '耗85·十倍巨刃';
-      } else if (abId === 'vast_ocean') {
-        state.vastOceanUnlocked = true;
-      } else if (abId === 'pangu_giant_axe') {
-        state.panguGiantAxeUnlocked = true;
       } else if (abId === 'one_sword_opens_heaven') {
-        if (cdEl) cdEl.textContent = player.skillHeavenSplitCooldown > 0 ? player.skillHeavenSplitCooldown.toFixed(1) + 's' : '';
+        setSlotCd(player.skillHeavenSplitCooldown, DATA.PLAYER_BASE.skillHeavenSplitCooldown || 30.0);
         if (costEl) costEl.textContent = '耗500·10倍傷';
         if (btnEl) btnEl.classList.toggle('active-flight', playerHeavenSplitAnim.active);
       } else if (abId === 'vast_ocean') {
-        if (cdEl) cdEl.textContent = player.skillVastOceanCooldown > 0 ? player.skillVastOceanCooldown.toFixed(1) + 's' : '';
+        setSlotCd(player.skillVastOceanCooldown, 40.0);
         if (costEl) costEl.textContent = vastOceanState.active ? `海域展開 ${(vastOceanState.duration - vastOceanState.timer).toFixed(0)}s` : '耗180·巨獸咬5倍';
         if (btnEl) btnEl.classList.toggle('active-flight', vastOceanState.active);
       } else if (abId === 'pangu_giant_axe') {
-        if (cdEl) cdEl.textContent = player.skillPanguAxeCooldown > 0 ? player.skillPanguAxeCooldown.toFixed(1) + 's' : '';
+        setSlotCd(player.skillPanguAxeCooldown, 32.0);
         if (costEl) costEl.textContent = '耗260·12倍巨斧';
       } else if (abId === 'water_beam') {
         if (cdEl) cdEl.textContent = '';

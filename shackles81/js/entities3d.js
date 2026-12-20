@@ -492,8 +492,8 @@ window.Entities3D = (() => {
 
     // 太古神器【盤古・開天斧】（擊敗陣法老者獲得，立持玄金熾焰開天巨斧，氣勢威嚴！）
     const playerPanguAxeGroup = new THREE.Group();
-    playerPanguAxeGroup.position.set(0.02, -0.34, 0.05);
-    playerPanguAxeGroup.rotation.set(0.16, Math.PI * 0.5, 0); // 斧柄自然豎立、雙刃朝前立持！
+    playerPanguAxeGroup.position.set(0.02, -0.34, 0.06);
+    playerPanguAxeGroup.rotation.set(0.62, Math.PI * 0.5, 0); // 斧柄直立並微微前傾（約 25° 備戰姿態）、雙刃朝前！
     playerPanguAxeGroup.visible = false;
     const pAxeShaftMat = new THREE.MeshStandardMaterial({ color: 0x332418, emissive: 0x7a4208, emissiveIntensity: 0.45, metalness: 0.82, roughness: 0.28 });
     const pAxeGoldMat = new THREE.MeshStandardMaterial({ color: 0xf5c851, emissive: 0xb8680a, emissiveIntensity: 0.62, metalness: 0.9, roughness: 0.2 });

@@ -13085,8 +13085,6 @@
   }
 
   function updateNamelessSoulBoss(dt, elapsed) {
-    updateHeavenSplitVfx(dt);
-    updatePlayerHeavenSplitAnim(dt);
     if (!namelessSoulBoss) return;
 
     // 1. 更新【斬天】超大劍氣波
@@ -25548,9 +25546,11 @@
         if (_bossShouldTick(poisonWidow)) updatePoisonWidow(dt, simElapsed);
         if (_bossShouldTick(ironPalmBoss)) updateIronPalmBoss(dt, simElapsed);
         if (_bossShouldTick(giantTurtleBoss) || ancientWaterSouls.length > 0 || tsunamiWaves.length > 0 || fountainZones.length > 0) updateGiantTurtleBoss(dt, simElapsed);
-        if (_bossShouldTick(waterKingBoss)) updateWaterKingBoss(dt, simElapsed);
-        if (_bossShouldTick(zhaoWujiBoss) || zhaoDebrisList.length > 0) updateZhaoWujiBoss(dt, simElapsed);
-        if (_bossShouldTick(namelessSoulBoss) || namelessSkyWaves.length > 0) updateNamelessSoulBoss(dt, simElapsed);
+        updateHeavenSplitVfx(dt);
+        updatePlayerHeavenSplitAnim(dt);
+        if (_bossShouldTick(waterKingBoss) || kingThrownTrident) updateWaterKingBoss(dt, simElapsed);
+        if (_bossShouldTick(zhaoWujiBoss) || zhaoDebrisList.length > 0 || zhaoAfterimages.length > 0) updateZhaoWujiBoss(dt, simElapsed);
+        if (_bossShouldTick(namelessSoulBoss) || namelessSkyWaves.length > 0 || namelessGodSlashes.length > 0 || namelessRainBolts.length > 0 || namelessRainState.active) updateNamelessSoulBoss(dt, simElapsed);
         if (_bossShouldTick(arrayElderBoss) || elderClones.length > 0) updateArrayElderBoss(dt, simElapsed);
         if (_bossShouldTick(gateGolemBoss, 210)) updateGateGolemBoss(effDt, simElapsed);
         if (_bossShouldTick(secondElderBoss, 210) || secondElderProjs.length > 0) updateSecondElderBoss(effDt, simElapsed);

@@ -3634,15 +3634,26 @@ window.World3D = (() => {
       }
 
       // 連接演武廣場與核心 Boss 廣場的【無門開闊玉道】(z: -2318 .. -2368)
+      // 效能優化：整個核心 Boss 廣場與三座 4 倍大殿全採用低開銷 MeshLambertMaterial＋共享幾何＋獨立空間剔除群組！
+      const bossJadeMat = new THREE.MeshLambertMaterial({ color: 0xb7cad4, emissive: 0x162834, emissiveIntensity: 0.22 });
+      const bossRoofMat = new THREE.MeshLambertMaterial({ color: 0x1d3b4c, emissive: 0x091a24, emissiveIntensity: 0.25 });
+      const bossGoldMat = new THREE.MeshLambertMaterial({ color: 0xe6bc4c, emissive: 0x5c3e08, emissiveIntensity: 0.32 });
+      const bossFloorMat = new THREE.MeshLambertMaterial({ color: 0x2b3d4b });
+      const bossBridgeMat = new THREE.MeshLambertMaterial({ color: 0x3b5263 });
+      const roadMat = new THREE.MeshLambertMaterial({ color: 0x455f70 });
+      const golemPlatMat = new THREE.MeshLambertMaterial({ color: 0x243746 });
+      const pineLeafMat = new THREE.MeshLambertMaterial({ color: 0x1e5c45 });
+      const pineTrunkMat = new THREE.MeshLambertMaterial({ color: 0x4a3424 });
+
       const coreBridge = new THREE.Mesh(
         new THREE.BoxGeometry(34, 0.5, 52),
-        new THREE.MeshStandardMaterial({ color: 0x3b5263, roughness: 0.82, metalness: 0.1 })
+        bossBridgeMat
       );
       coreBridge.position.set(0, 9.86, -2344);
-      coreBridge.receiveShadow = true;
       bossPlazaGroup.add(coreBridge);
+      const railGeo = new THREE.BoxGeometry(0.9, 1.2, 52);
       [-16.2, 16.2].forEach((bx) => {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.2, 52), qingyunGoldMat);
+        const rail = new THREE.Mesh(railGeo, bossGoldMat);
         rail.position.set(bx, 10.6, -2344);
         bossPlazaGroup.add(rail);
       });
@@ -3652,84 +3663,91 @@ window.World3D = (() => {
       // 核心四象 Boss 廣場主地坪 (x: -246..246, z: -2366..-2704，全面涵蓋 4 倍面積超巨型三殿！)
       const bossPlazaFloor = new THREE.Mesh(
         new THREE.BoxGeometry(492, 0.55, 340),
-        new THREE.MeshStandardMaterial({ color: 0x2b3d4b, roughness: 0.86, metalness: 0.1 })
+        bossFloorMat
       );
       bossPlazaFloor.position.set(0, 9.84, -2535);
-      bossPlazaFloor.receiveShadow = true;
       bossPlazaGroup.add(bossPlazaFloor);
 
       // 十字金邊玉道（南北通宗主大殿、東西連二長老與大長老大殿）
-      const roadMat = new THREE.MeshStandardMaterial({ color: 0x455f70, roughness: 0.78 });
       const nsRoad = new THREE.Mesh(new THREE.BoxGeometry(20, 0.14, 224), roadMat);
       nsRoad.position.set(0, 10.12, -2476);
       const ewRoad = new THREE.Mesh(new THREE.BoxGeometry(224, 0.14, 22), roadMat);
       ewRoad.position.set(0, 10.12, -2455);
       bossPlazaGroup.add(nsRoad, ewRoad);
       // 玉道兩側金邊飾條
+      const nsTrimGeo = new THREE.BoxGeometry(0.45, 0.16, 206);
       [-10.3, 10.3].forEach((rx) => {
-        const trim = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 206), qingyunGoldMat);
+        const trim = new THREE.Mesh(nsTrimGeo, bossGoldMat);
         trim.position.set(rx, 10.14, -2468);
         bossPlazaGroup.add(trim);
       });
+      const ewTrimGeo = new THREE.BoxGeometry(210, 0.16, 0.45);
       [-2444.7, -2465.3].forEach((rz) => {
-        const trim = new THREE.Mesh(new THREE.BoxGeometry(210, 0.16, 0.45), qingyunGoldMat);
+        const trim = new THREE.Mesh(ewTrimGeo, bossGoldMat);
         trim.position.set(0, 10.14, rz);
         bossPlazaGroup.add(trim);
       });
 
       // 中央【守門傀儡決戰高台】(center: 0, -2455, r = 40m)
       const golemPlat = new THREE.Mesh(
-        new THREE.CylinderGeometry(40, 43, 0.36, 40),
-        new THREE.MeshStandardMaterial({ color: 0x243746, roughness: 0.8, metalness: 0.16 })
+        new THREE.CylinderGeometry(40, 43, 0.36, 32),
+        golemPlatMat
       );
       golemPlat.position.set(QINGYUN_GOLEM_CENTER.x, 10.14, QINGYUN_GOLEM_CENTER.z);
       bossPlazaGroup.add(golemPlat);
       const golemOuterRing = new THREE.Mesh(
-        new THREE.RingGeometry(38.4, 40.2, 48),
+        new THREE.RingGeometry(38.4, 40.2, 40),
         new THREE.MeshBasicMaterial({ color: 0xffcf4d, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
       );
       golemOuterRing.rotation.x = -Math.PI / 2;
       golemOuterRing.position.set(QINGYUN_GOLEM_CENTER.x, 10.35, QINGYUN_GOLEM_CENTER.z);
       bossPlazaGroup.add(golemOuterRing);
       const golemInnerRing = new THREE.Mesh(
-        new THREE.RingGeometry(15.5, 16.5, 40),
+        new THREE.RingGeometry(15.5, 16.5, 32),
         new THREE.MeshBasicMaterial({ color: 0x58ffd2, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
       );
       golemInnerRing.rotation.x = -Math.PI / 2;
       golemInnerRing.position.set(QINGYUN_GOLEM_CENTER.x, 10.36, QINGYUN_GOLEM_CENTER.z);
       bossPlazaGroup.add(golemInnerRing);
 
-      // 8 座外圍玄金石柱＋4 座浮空古劍碑＋12 盞玄玉靈燈＋4 座仙松花壇（豐富廣場細節！）
+      // 8 座外圍玄金石柱＋12 盞玄玉靈燈＋4 座仙松花壇（全共享幾何降 VBO 綁定！）
       const lanternOrbMat = new THREE.MeshBasicMaterial({ color: 0xffe484 });
-      const pineLeafMat = new THREE.MeshStandardMaterial({ color: 0x1e5c45, roughness: 0.78 });
+      const obGeo = new THREE.CylinderGeometry(0.95, 1.25, 14.5, 7);
+      const obCapGeo = new THREE.OctahedronGeometry(1.1, 0);
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
         const px = QINGYUN_GOLEM_CENTER.x + Math.cos(a) * 41.5;
         const pz = QINGYUN_GOLEM_CENTER.z + Math.sin(a) * 41.5;
-        const ob = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 14.5, 8), jadeWhiteMat);
+        const ob = new THREE.Mesh(obGeo, bossJadeMat);
         ob.position.set(px, 17.25, pz);
-        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(1.1, 0), qingyunGoldMat);
+        const cap = new THREE.Mesh(obCapGeo, bossGoldMat);
         cap.position.set(px, 25.4, pz);
         bossPlazaGroup.add(ob, cap);
         obstacles.push({ x: px, z: pz, r: 1.45, camH: 15 });
       }
       // 十字大道兩側 12 座玄玉靈燈柱
+      const postGeo = new THREE.CylinderGeometry(0.36, 0.48, 6.2, 7);
+      const lampGeo = new THREE.OctahedronGeometry(0.68, 0);
       [[-13, -2386], [13, -2386], [-13, -2524], [13, -2524], [-58, -2441], [-58, -2469], [-78, -2441], [-78, -2469], [58, -2441], [58, -2469], [78, -2441], [78, -2469]].forEach(([lx, lz]) => {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.48, 6.2, 8), jadeWhiteMat);
+        const post = new THREE.Mesh(postGeo, bossJadeMat);
         post.position.set(lx, 13.1, lz);
-        const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), lanternOrbMat);
+        const lamp = new THREE.Mesh(lampGeo, lanternOrbMat);
         lamp.position.set(lx, 16.7, lz);
         bossPlazaGroup.add(post, lamp);
       });
-      // 廣場四隅 4 座仙松玉壇與古劍碑
+      // 廣場四隅 4 座仙松玉壇
+      const planterGeo = new THREE.CylinderGeometry(5.2, 5.8, 1.4, 8);
+      const trunkGeo = new THREE.CylinderGeometry(0.45, 0.72, 6.8, 6);
+      const crown1Geo = new THREE.ConeGeometry(4.2, 4.6, 7);
+      const crown2Geo = new THREE.ConeGeometry(3.0, 3.8, 7);
       [[-62, -2396], [62, -2396], [-62, -2514], [62, -2514]].forEach(([tx, tz]) => {
-        const planter = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.8, 1.4, 8), jadeWhiteMat);
+        const planter = new THREE.Mesh(planterGeo, bossJadeMat);
         planter.position.set(tx, 10.7, tz);
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.72, 6.8, 7), new THREE.MeshStandardMaterial({ color: 0x4a3424, roughness: 0.9 }));
+        const trunk = new THREE.Mesh(trunkGeo, pineTrunkMat);
         trunk.position.set(tx, 14.4, tz);
-        const crown1 = new THREE.Mesh(new THREE.ConeGeometry(4.2, 4.6, 7), pineLeafMat);
+        const crown1 = new THREE.Mesh(crown1Geo, pineLeafMat);
         crown1.position.set(tx, 18.6, tz);
-        const crown2 = new THREE.Mesh(new THREE.ConeGeometry(3.0, 3.8, 7), pineLeafMat);
+        const crown2 = new THREE.Mesh(crown2Geo, pineLeafMat);
         crown2.position.set(tx, 21.4, tz);
         bossPlazaGroup.add(planter, trunk, crown1, crown2);
         obstacles.push({ x: tx, z: tz, r: 5.2, camH: 14 });
@@ -3743,24 +3761,27 @@ window.World3D = (() => {
         const wg = new THREE.Group();
         wg.position.set(cx, 10.0, cz);
         wg.rotation.y = ang;
-        const body = new THREE.Mesh(new THREE.BoxGeometry(5.6, wallH, len), jadeWhiteMat);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(5.6, wallH, len), bossJadeMat);
         body.position.y = wallH * 0.5;
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.8, len + 0.6), innerHallRoofMat);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.8, len + 0.6), bossRoofMat);
         cap.position.y = wallH + 0.9;
-        const goldBand = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.7, len + 0.2), qingyunGoldMat);
+        const goldBand = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.7, len + 0.2), bossGoldMat);
         goldBand.position.y = wallH - 2.2;
         wg.add(body, cap, goldBand);
         bossPlazaGroup.add(wg);
       }
+      const towerBaseGeo = new THREE.BoxGeometry(20, 38, 20);
+      const towerRoofGeo = new THREE.ConeGeometry(18, 11, 4);
+      const towerSpireGeo = new THREE.CylinderGeometry(0.32, 0.8, 4.4, 6);
       function addCornerWatchtower(tx, tz) {
         const tg = new THREE.Group();
         tg.position.set(tx, 10.0, tz);
-        const base = new THREE.Mesh(new THREE.BoxGeometry(20, 38, 20), jadeWhiteMat);
+        const base = new THREE.Mesh(towerBaseGeo, bossJadeMat);
         base.position.y = 19.0;
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(18, 11, 4), innerHallRoofMat);
+        const roof = new THREE.Mesh(towerRoofGeo, bossRoofMat);
         roof.rotation.y = Math.PI / 4;
         roof.position.y = 43.2;
-        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.8, 4.4, 8), qingyunGoldMat);
+        const spire = new THREE.Mesh(towerSpireGeo, bossGoldMat);
         spire.position.y = 50.5;
         tg.add(base, roof, spire);
         bossPlazaGroup.add(tg);
@@ -3781,77 +3802,85 @@ window.World3D = (() => {
       addFortressWall(158, -2364, 18, -2364, 24);
       addCornerWatchtower(158, -2364);
 
-      // ── 左側開放超宏偉大殿：【青雲宗・二長老大殿】（面積 4 倍：140m × 148m！高度 2 倍：48m 挑高殿牆！）──
+      // ── 左側開放超宏偉大殿：【青雲宗・二長老大殿】（面積 4 倍：140m × 148m！高度 2 倍：48m 挑高殿牆！獨立群組加速剔除！）──
       const seG = new THREE.Group();
       seG.position.set(QINGYUN_SECOND_ELDER_CENTER.x, 10.0, QINGYUN_SECOND_ELDER_CENTER.z);
-      const seFloor = new THREE.Mesh(new THREE.BoxGeometry(140, 0.4, 148), new THREE.MeshStandardMaterial({ color: 0x1a2634, roughness: 0.74, metalness: 0.14 }));
+      const seFloor = new THREE.Mesh(new THREE.BoxGeometry(140, 0.4, 148), new THREE.MeshLambertMaterial({ color: 0x1a2634 }));
       seFloor.position.y = 0.14;
-      const seCarpet = new THREE.Mesh(new THREE.BoxGeometry(130, 0.08, 28), new THREE.MeshStandardMaterial({ color: 0x6b1723, roughness: 0.82 }));
+      const seCarpet = new THREE.Mesh(new THREE.BoxGeometry(130, 0.08, 28), new THREE.MeshLambertMaterial({ color: 0x6b1723 }));
       seCarpet.position.y = 0.36;
+      const seCarpetTrimGeo = new THREE.BoxGeometry(130, 0.1, 0.7);
       [-14.4, 14.4].forEach((cz) => {
-        const cTrim = new THREE.Mesh(new THREE.BoxGeometry(130, 0.1, 0.7), qingyunGoldMat);
+        const cTrim = new THREE.Mesh(seCarpetTrimGeo, bossGoldMat);
         cTrim.position.set(0, 0.38, cz);
         seG.add(cTrim);
       });
-      const seFloorRing1 = new THREE.Mesh(new THREE.RingGeometry(33.0, 35.0, 56), new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.58, side: THREE.DoubleSide }));
+      const seFloorRing1 = new THREE.Mesh(new THREE.RingGeometry(33.0, 35.0, 44), new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.58, side: THREE.DoubleSide }));
       seFloorRing1.rotation.x = -Math.PI / 2; seFloorRing1.position.y = 0.42;
-      const seFloorRing2 = new THREE.Mesh(new THREE.RingGeometry(20.0, 21.2, 44), new THREE.MeshBasicMaterial({ color: 0x58ffd2, transparent: true, opacity: 0.48, side: THREE.DoubleSide }));
+      const seFloorRing2 = new THREE.Mesh(new THREE.RingGeometry(20.0, 21.2, 36), new THREE.MeshBasicMaterial({ color: 0x58ffd2, transparent: true, opacity: 0.48, side: THREE.DoubleSide }));
       seFloorRing2.rotation.x = -Math.PI / 2; seFloorRing2.position.y = 0.43;
       seG.add(seFloor, seCarpet, seFloorRing1, seFloorRing2);
 
       // 西側超宏偉【二長老劍尊寶座高台】＋背後巨型金雕萬劍屏風！
-      const dais1 = new THREE.Mesh(new THREE.BoxGeometry(20, 1.6, 48), jadeWhiteMat);
+      const dais1 = new THREE.Mesh(new THREE.BoxGeometry(20, 1.6, 48), bossJadeMat);
       dais1.position.set(-54, 0.9, 0);
-      const dais2 = new THREE.Mesh(new THREE.BoxGeometry(14, 1.6, 34), qingyunGoldMat);
+      const dais2 = new THREE.Mesh(new THREE.BoxGeometry(14, 1.6, 34), bossGoldMat);
       dais2.position.set(-58, 2.5, 0);
-      const throneBack = new THREE.Mesh(new THREE.BoxGeometry(1.8, 24, 30), new THREE.MeshStandardMaterial({ color: 0x132436, roughness: 0.45, metalness: 0.4 }));
+      const throneBack = new THREE.Mesh(new THREE.BoxGeometry(1.8, 24, 30), new THREE.MeshLambertMaterial({ color: 0x132436 }));
       throneBack.position.set(-64.5, 15.2, 0);
-      const throneFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 25.5, 32), qingyunGoldMat);
+      const throneFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 25.5, 32), bossGoldMat);
       throneFrame.position.set(-65.2, 15.2, 0);
-      const throneSword = new THREE.Mesh(new THREE.BoxGeometry(0.6, 20.5, 2.4), qingyunGoldMat);
+      const throneSword = new THREE.Mesh(new THREE.BoxGeometry(0.6, 20.5, 2.4), bossGoldMat);
       throneSword.position.set(-63.4, 15.6, 0);
-      const throneGuard = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.4, 8.6), qingyunGoldMat);
+      const throneGuard = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.4, 8.6), bossGoldMat);
       throneGuard.position.set(-63.4, 9.2, 0);
       seG.add(dais1, dais2, throneFrame, throneBack, throneSword, throneGuard);
 
       // 三面 48m 挑高玄玉實牆（西/北/南）＋ 東側左右門翼牆（中留 36m 寬 × 28m 高宏偉敞開大門！）
       const seWallH = 48;
-      const seWestW = new THREE.Mesh(new THREE.BoxGeometry(4.2, seWallH, 150), jadeWhiteMat);
+      const seWestW = new THREE.Mesh(new THREE.BoxGeometry(4.2, seWallH, 150), bossJadeMat);
       seWestW.position.set(-69.5, seWallH * 0.5, 0);
-      const seNorthW = new THREE.Mesh(new THREE.BoxGeometry(142, seWallH, 4.2), jadeWhiteMat);
+      const seNSWallGeo = new THREE.BoxGeometry(142, seWallH, 4.2);
+      const seNorthW = new THREE.Mesh(seNSWallGeo, bossJadeMat);
       seNorthW.position.set(0, seWallH * 0.5, -73.5);
-      const seSouthW = new THREE.Mesh(new THREE.BoxGeometry(142, seWallH, 4.2), jadeWhiteMat);
+      const seSouthW = new THREE.Mesh(seNSWallGeo, bossJadeMat);
       seSouthW.position.set(0, seWallH * 0.5, 73.5);
-      const seEastWingN = new THREE.Mesh(new THREE.BoxGeometry(4.2, seWallH, 56), jadeWhiteMat);
+      const seWingGeo = new THREE.BoxGeometry(4.2, seWallH, 56);
+      const seEastWingN = new THREE.Mesh(seWingGeo, bossJadeMat);
       seEastWingN.position.set(69.5, seWallH * 0.5, -46.0);
-      const seEastWingS = new THREE.Mesh(new THREE.BoxGeometry(4.2, seWallH, 56), jadeWhiteMat);
+      const seEastWingS = new THREE.Mesh(seWingGeo, bossJadeMat);
       seEastWingS.position.set(69.5, seWallH * 0.5, 46.0);
-      const seEastLintel = new THREE.Mesh(new THREE.BoxGeometry(4.6, 20, 40), jadeWhiteMat);
+      const seEastLintel = new THREE.Mesh(new THREE.BoxGeometry(4.6, 20, 40), bossJadeMat);
       seEastLintel.position.set(69.5, 38.0, 0);
       seG.add(seWestW, seNorthW, seSouthW, seEastWingN, seEastWingS, seEastLintel);
 
-      // 殿內 12 根 48m 盤金通天大柱＋懸掛古玉仙燈＋牆側 8 座巨型金焰鼎爐！
+      // 殿內 12 根 48m 盤金通天大柱＋懸掛古玉仙燈＋牆側 8 座巨型金焰鼎爐（全共享幾何！）
       const brazierFlameMat = new THREE.MeshBasicMaterial({ color: 0xffb833 });
+      const seColGeo = new THREE.CylinderGeometry(1.5, 1.85, seWallH, 8);
+      const seColBaseGeo = new THREE.CylinderGeometry(2.4, 2.7, 1.8, 8);
+      const seLanternGeo = new THREE.OctahedronGeometry(1.45, 0);
       [[-48, -56], [-48, 56], [-24, -56], [-24, 56], [0, -56], [0, 56], [24, -56], [24, 56], [48, -56], [48, 56], [62, -22], [62, 22]].forEach(([px, pz]) => {
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.85, seWallH, 10), qingyunGoldMat);
+        const col = new THREE.Mesh(seColGeo, bossGoldMat);
         col.position.set(px, seWallH * 0.5, pz);
-        const colBase = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.7, 1.8, 8), jadeWhiteMat);
+        const colBase = new THREE.Mesh(seColBaseGeo, bossJadeMat);
         colBase.position.set(px, 0.9, pz);
-        const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(1.45, 0), lanternOrbMat);
+        const lantern = new THREE.Mesh(seLanternGeo, lanternOrbMat);
         lantern.position.set(px, 28.0, pz < 0 ? pz + 3.6 : pz - 3.6);
         seG.add(col, colBase, lantern);
       });
+      const seBowlGeo = new THREE.CylinderGeometry(2.1, 1.3, 2.8, 7);
+      const seFlameGeo = new THREE.ConeGeometry(1.45, 3.8, 6);
       [[-36, -64], [-12, -64], [12, -64], [36, -64], [-36, 64], [-12, 64], [12, 64], [36, 64]].forEach(([bx, bz]) => {
-        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.3, 2.8, 8), qingyunGoldMat);
+        const bowl = new THREE.Mesh(seBowlGeo, bossGoldMat);
         bowl.position.set(bx, 2.0, bz);
-        const fl = new THREE.Mesh(new THREE.ConeGeometry(1.45, 3.8, 7), brazierFlameMat);
+        const fl = new THREE.Mesh(seFlameGeo, brazierFlameMat);
         fl.position.set(bx, 4.8, bz);
         seG.add(bowl, fl);
       });
       // 48m 高挑青瓦重簷宏偉大殿屋頂（總高達 90m！）
-      const seRoofEave = new THREE.Mesh(new THREE.BoxGeometry(154, 3.6, 162), innerHallRoofMat);
+      const seRoofEave = new THREE.Mesh(new THREE.BoxGeometry(154, 3.6, 162), bossRoofMat);
       seRoofEave.position.y = seWallH + 1.8;
-      const seRoofPeak = new THREE.Mesh(new THREE.ConeGeometry(108, 32, 4), innerHallRoofMat);
+      const seRoofPeak = new THREE.Mesh(new THREE.ConeGeometry(108, 32, 4), bossRoofMat);
       seRoofPeak.rotation.y = Math.PI / 4;
       seRoofPeak.position.y = seWallH + 19.6;
       seG.add(seRoofEave, seRoofPeak);
@@ -3860,7 +3889,7 @@ window.World3D = (() => {
       seSign.rotation.y = Math.PI / 2;
       seSign.position.set(72.2, 34.0, 0);
       seG.add(seSign);
-      bossPlazaGroup.add(seG);
+      scene.add(seG);
       // 二長老大殿 4 倍面積實心牆碰撞（東側 z: -2473..-2437 完全敞開！）
       boxWalls.push({ minX: -234, maxX: -230, minZ: -2531, maxZ: -2379, minY: 9.0, maxY: 64.0 });
       boxWalls.push({ minX: -234, maxX: -90, minZ: -2531, maxZ: -2527, minY: 9.0, maxY: 64.0 });
@@ -3868,7 +3897,7 @@ window.World3D = (() => {
       boxWalls.push({ minX: -94, maxX: -89.5, minZ: -2531, maxZ: -2473.5, minY: 9.0, maxY: 64.0 });
       boxWalls.push({ minX: -94, maxX: -89.5, minZ: -2436.5, maxZ: -2379, minY: 9.0, maxY: 64.0 });
 
-      // 輔助建構【4 倍面積・2 倍高度】大長老大殿＆宗主大殿（附巨型封印結界＋暫不開放匾額）
+      // 輔助建構【4 倍面積・2 倍高度】大長老大殿＆宗主大殿（獨立頂層群組，進入二長老大殿時自動隱藏！）
       const sealedBarrierMat = new THREE.MeshBasicMaterial({
         color: 0xff6b4a,
         transparent: true,
@@ -3885,25 +3914,26 @@ window.World3D = (() => {
         const w = isMaster ? 156 : 140;
         const d = isMaster ? 104 : 140;
         const h = isMaster ? 56 : 48;
-        const base = new THREE.Mesh(new THREE.BoxGeometry(w + 14, 3.4, d + 14), jadeWhiteMat);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(w + 14, 3.4, d + 14), bossJadeMat);
         base.position.y = 1.7;
         hg.add(base);
-        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), jadeWhiteMat);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bossJadeMat);
         body.position.y = 3.4 + h * 0.5;
         hg.add(body);
-        const roof1 = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, isMaster ? 28 : 26, 4), innerHallRoofMat);
+        const roof1 = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, isMaster ? 28 : 26, 4), bossRoofMat);
         roof1.rotation.y = Math.PI / 4;
         roof1.position.y = 3.4 + h + (isMaster ? 13.5 : 12.5);
         hg.add(roof1);
         if (isMaster) {
-          const roof2 = new THREE.Mesh(new THREE.ConeGeometry(w * 0.48, 20.0, 4), qingyunGoldMat);
+          const roof2 = new THREE.Mesh(new THREE.ConeGeometry(w * 0.48, 20.0, 4), bossGoldMat);
           roof2.rotation.y = Math.PI / 4;
           roof2.position.y = 3.4 + h + 31.0;
           hg.add(roof2);
         }
         const pSpan = isMaster ? 44 : 36;
+        const hColGeo = new THREE.CylinderGeometry(1.4, 1.75, h, 7);
         [-pSpan, -pSpan * 0.45, pSpan * 0.45, pSpan].forEach((px) => {
-          const col = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.75, h, 8), qingyunGoldMat);
+          const col = new THREE.Mesh(hColGeo, bossGoldMat);
           col.position.set(px, 3.4 + h * 0.5, d * 0.5 + 3.0);
           hg.add(col);
         });
@@ -3913,16 +3943,20 @@ window.World3D = (() => {
         const sign = makeHallSignBoard(title, '🔒 暫不開放（後續版本解鎖）', isMaster ? 44 : 36, isMaster ? 9.2 : 7.6);
         sign.position.set(0, 3.4 + h * 0.72, d * 0.5 + 4.5);
         hg.add(sign);
-        bossPlazaGroup.add(hg);
+        scene.add(hg);
+        return hg;
       }
 
       // 東側：4 倍面積・2 倍高度大長老大殿（面向西 -X，暫不開放）
-      buildSealedBossHall(QINGYUN_RIGHT_ELDER_HALL.x, QINGYUN_RIGHT_ELDER_HALL.z, -Math.PI / 2, '青雲宗・大長老大殿', false);
+      const firstElderHallGroup = buildSealedBossHall(QINGYUN_RIGHT_ELDER_HALL.x, QINGYUN_RIGHT_ELDER_HALL.z, -Math.PI / 2, '青雲宗・大長老大殿', false);
       boxWalls.push({ minX: 90, maxX: 234, minZ: -2529, maxZ: -2381, minY: 9.0, maxY: 80.0 });
 
       // 正北直走：4 倍面積・2 倍高度青雲宗主大殿（雙層金頂，面向南 +Z，暫不開放）
-      buildSealedBossHall(QINGYUN_SECT_MASTER_HALL.x, QINGYUN_SECT_MASTER_HALL.z, 0, '青雲宗・宗主大殿', true);
+      const sectMasterHallGroup = buildSealedBossHall(QINGYUN_SECT_MASTER_HALL.x, QINGYUN_SECT_MASTER_HALL.z, 0, '青雲宗・宗主大殿', true);
       boxWalls.push({ minX: -82, maxX: 82, minZ: -2692, maxZ: -2582, minY: 9.0, maxY: 110.0 });
+      scene.userData.firstElderHallGroup = firstElderHallGroup;
+      scene.userData.sectMasterHallGroup = sectMasterHallGroup;
+      scene.userData.innerPlazaGroup = innerPlazaGroup;
 
       // 核心廣場外圍城牆碰撞（配合四座角樓與連接城牆）
       boxWalls.push({ minX: -162, maxX: -154, minZ: -2598, maxZ: -2529, minY: 9.0, maxY: 42.0 });
@@ -4475,9 +4509,11 @@ window.World3D = (() => {
       if (excludedFromCull.has(child) || child.isLight) return;
       tmpBox.setFromObject(child);
       if (!tmpBox.isEmpty()) {
+        const cx = (tmpBox.min.x + tmpBox.max.x) * 0.5;
+        const halfX = (tmpBox.max.x - tmpBox.min.x) * 0.5;
         const cz = (tmpBox.min.z + tmpBox.max.z) * 0.5;
         const halfZ = (tmpBox.max.z - tmpBox.min.z) * 0.5;
-        cullables.push({ obj: child, z: cz, halfZ });
+        cullables.push({ obj: child, x: cx, halfX, z: cz, halfZ });
       }
     });
 
@@ -4879,13 +4915,20 @@ window.World3D = (() => {
       dirLight.target.position.set(sx, sy, sz);
       dirLight.position.set(sx - 34, sy + 58, sz + 24);
 
-      // 每 0.14 秒執行一次精準空間距離剔除（116m 半徑：上山時絕不提前載入整座邊境市集！）與最近 3 盞動態光源重分配
+      // 每 0.14 秒執行一次精準 2D (X+Z) 空間距離剔除與室內遮擋隱藏，徹底消除核心廣場／大殿 GPU 過繪卡頓！
       cullTimer += dt;
       if (cullTimer >= 0.14) {
         cullTimer = 0;
+        const insideSecondElderHall = fx < -98 && fx > -232 && fz < -2383 && fz > -2527;
+        const insideBossPlazaWalls = fz < -2395 && Math.abs(fx) < 236;
+        // 步入全封閉高牆圍繞的核心 Boss 廣場／二長老大殿時，下方 53,760 三角形地形全被地板與城牆遮擋，直接隱藏大幅提升幀率！
+        if (ground.visible === insideBossPlazaWalls) ground.visible = !insideBossPlazaWalls;
         for (let i = 0; i < cullables.length; i++) {
           const c = cullables[i];
-          const vis = Math.abs(c.z - fz) <= 116 + c.halfZ;
+          let vis = Math.abs(c.x - fx) <= 135 + c.halfX && Math.abs(c.z - fz) <= 116 + c.halfZ;
+          if (insideSecondElderHall && (c.obj === scene.userData.firstElderHallGroup || c.obj === scene.userData.sectMasterHallGroup || c.obj === scene.userData.innerPlazaGroup)) {
+            vis = false;
+          }
           if (c.obj.visible !== vis) c.obj.visible = vis;
         }
 

@@ -9723,7 +9723,7 @@
   }
 
   function _disposeGroupMats(grp) {
-    if (!grp) return;
+    if (!grp || (grp.userData && grp.userData.sharedMats)) return;
     if (grp.userData && grp.userData.mats) {
       grp.userData.mats.forEach((m) => m && m.dispose && m.dispose());
     }
@@ -12571,7 +12571,10 @@
 
       if (removeMe || pr.life <= 0 || pr.pos.y < 9.5) {
         if (pr.kind === 'sword' && pr.pos.y < 10.6) {
-          spawnRingVfx(new THREE.Vector3(pr.pos.x, 10.2, pr.pos.z), 0.25, 1.8, 0xffe066, 0.25, 0.12);
+          secondElderBoss._swRingTick = ((secondElderBoss._swRingTick || 0) + 1) & 3;
+          if (secondElderBoss._swRingTick === 0) {
+            spawnRingVfx(new THREE.Vector3(pr.pos.x, 10.2, pr.pos.z), 0.25, 1.8, 0xffe066, 0.25, 0.12);
+          }
         }
         scene.remove(pr.mesh);
         _disposeGroupMats(pr.mesh);
@@ -25350,12 +25353,37 @@
   }
 
   let shadowFrameToggle = 0;
+  let bossCullTimer = 99;
+
+  function _bossShouldTick(b, maxZ = 165) {
+    if (!b) return false;
+    if (!b.alive || b.engaged) return true;
+    return Math.abs((b.pos ? b.pos.z : 0) - player.pos.z) <= maxZ;
+  }
+
+  function syncDistantBossCulling(dt) {
+    bossCullTimer += dt;
+    if (bossCullTimer < 0.16) return;
+    bossCullTimer = 0;
+    const allBosses = [
+      boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces,
+      poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss,
+      zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss
+    ];
+    for (let i = 0; i < allBosses.length; i++) {
+      const b = allBosses[i];
+      if (!b || !b.meshData || !b.meshData.root) continue;
+      if (!b.alive) continue;
+      const vis = Boolean(b.engaged) || (Math.abs(b.pos.z - player.pos.z) <= 155 && Math.abs(b.pos.x - player.pos.x) <= 185);
+      if (b.meshData.root.visible !== vis) b.meshData.root.visible = vis;
+    }
+  }
 
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(0.05, clock.getDelta());
-    shadowFrameToggle = (shadowFrameToggle + 1) & 1;
-    if (renderer && shadowFrameToggle === 0) {
+    shadowFrameToggle = (shadowFrameToggle + 1) & 3;
+    if (renderer && shadowFrameToggle === 0 && (!gameStarted || player.pos.z > -2365)) {
       renderer.shadowMap.needsUpdate = true;
     }
 
@@ -25467,23 +25495,24 @@
         world.update(effDt, simElapsed, player.pos);
         updatePlayer(effDt, simElapsed);
         updateMobs(dt, simElapsed);
-        updateBoss(dt, simElapsed);
-        updateCorpseDaoistAndSummons(dt, simElapsed);
-        updateBloodWolfKing(dt, simElapsed);
-        updateBloodWolfGod(dt, simElapsed);
+        syncDistantBossCulling(dt);
+        if (_bossShouldTick(boss)) updateBoss(dt, simElapsed);
+        if (_bossShouldTick(corpseDaoist) || summonedCorpses.length > 0) updateCorpseDaoistAndSummons(dt, simElapsed);
+        if (_bossShouldTick(bloodWolfKing)) updateBloodWolfKing(dt, simElapsed);
+        if (_bossShouldTick(bloodWolfGod)) updateBloodWolfGod(dt, simElapsed);
         updatePlayerBloodQiStorm(dt);
         updateMarketCitizens(dt, simElapsed);
         updateQingyunPasserbyDisciples(dt, simElapsed);
-        updateThousandFaces(dt, simElapsed);
-        updatePoisonWidow(dt, simElapsed);
-        updateIronPalmBoss(dt, simElapsed);
-        updateGiantTurtleBoss(dt, simElapsed);
-        updateWaterKingBoss(dt, simElapsed);
-        updateZhaoWujiBoss(dt, simElapsed);
-        updateNamelessSoulBoss(dt, simElapsed);
-      updateArrayElderBoss(dt, simElapsed);
-      updateGateGolemBoss(effDt, simElapsed);
-      updateSecondElderBoss(effDt, simElapsed);
+        if (_bossShouldTick(thousandFaces)) updateThousandFaces(dt, simElapsed);
+        if (_bossShouldTick(poisonWidow)) updatePoisonWidow(dt, simElapsed);
+        if (_bossShouldTick(ironPalmBoss)) updateIronPalmBoss(dt, simElapsed);
+        if (_bossShouldTick(giantTurtleBoss)) updateGiantTurtleBoss(dt, simElapsed);
+        if (_bossShouldTick(waterKingBoss)) updateWaterKingBoss(dt, simElapsed);
+        if (_bossShouldTick(zhaoWujiBoss)) updateZhaoWujiBoss(dt, simElapsed);
+        if (_bossShouldTick(namelessSoulBoss)) updateNamelessSoulBoss(dt, simElapsed);
+        if (_bossShouldTick(arrayElderBoss)) updateArrayElderBoss(dt, simElapsed);
+        if (_bossShouldTick(gateGolemBoss, 210)) updateGateGolemBoss(effDt, simElapsed);
+        if (_bossShouldTick(secondElderBoss, 210)) updateSecondElderBoss(effDt, simElapsed);
       if (player.meshData && player.meshData.pAxeBladeMat && isPlayerWieldingPanguAxe()) {
         player.meshData.pAxeBladeMat.emissiveIntensity = 0.72 + Math.sin(simElapsed * 3.8) * 0.22;
       }

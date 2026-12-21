@@ -9096,58 +9096,84 @@ window.Entities3D = (() => {
   const _SW_GUARD_GEO = new THREE.BoxGeometry(0.46, 0.08, 0.09);
   const _SW_TRAIL_GEO = new THREE.ConeGeometry(0.16, 1.8, 5);
   _SW_TRAIL_GEO.rotateX(-Math.PI / 2);
+  const _SW_MAT_CACHE = new Map();
 
   function createFlyingSpiritSwordMesh(colorHex = 0xffe066, scale = 1.0) {
+    let mats = _SW_MAT_CACHE.get(colorHex);
+    if (!mats) {
+      mats = [
+        new THREE.MeshBasicMaterial({ color: 0xfff8d6, transparent: true, opacity: 0.96 }),
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 }),
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })
+      ];
+      _SW_MAT_CACHE.set(colorHex, mats);
+    }
     const g = new THREE.Group();
-    const bMat = new THREE.MeshBasicMaterial({ color: 0xfff8d6, transparent: true, opacity: 0.96 });
-    const gMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 });
-    const tMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
-    const blade = new THREE.Mesh(_SW_BLADE_GEO, bMat); blade.position.z = 0.6;
-    const guard = new THREE.Mesh(_SW_GUARD_GEO, gMat); guard.position.z = -0.45;
-    const trail = new THREE.Mesh(_SW_TRAIL_GEO, tMat); trail.position.z = -1.4;
+    const blade = new THREE.Mesh(_SW_BLADE_GEO, mats[0]); blade.position.z = 0.6;
+    const guard = new THREE.Mesh(_SW_GUARD_GEO, mats[1]); guard.position.z = -0.45;
+    const trail = new THREE.Mesh(_SW_TRAIL_GEO, mats[2]); trail.position.z = -1.4;
     g.add(blade, guard, trail);
     g.scale.setScalar(scale);
-    g.userData.mats = [bMat, gMat, tMat];
+    g.userData.sharedMats = true;
     return g;
   }
 
-  // 真正彎月弧形 3D 劍氣（斬仙術一式／二式／三式專屬，絕非方塊！）
+  // 真正彎月弧形 3D 劍氣（零分配共享幾何＋共享材質池，96 道齊射完全不掉幀、不漏顯存！）
+  const _CRES_ARC = Math.PI * 0.92;
+  const _CRES_OUTER_GEO = new THREE.TorusGeometry(1.0, 0.12, 6, 16, _CRES_ARC);
+  const _CRES_CORE_GEO = new THREE.TorusGeometry(0.97, 0.055, 5, 14, _CRES_ARC * 0.88);
+  const _CRES_FAN_GEO = new THREE.RingGeometry(0.45, 1.05, 14, 1, Math.PI / 2 - _CRES_ARC / 2, _CRES_ARC);
+  const _CRES_MAT_CACHE = new Map();
+
   function createCrescentSwordQiMesh(colorHex = 0xffcf40, coreHex = 0xfffbe6, radius = 2.0, tiltZ = 0) {
+    const key = colorHex + '_' + coreHex;
+    let mats = _CRES_MAT_CACHE.get(key);
+    if (!mats) {
+      mats = [
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: coreHex, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      ];
+      _CRES_MAT_CACHE.set(key, mats);
+    }
     const grp = new THREE.Group();
     const roll = new THREE.Group();
     roll.rotation.z = tiltZ;
     const plane = new THREE.Group();
     plane.rotation.x = Math.PI / 2;
-    const arc = Math.PI * 0.92;
-    const oMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
-    const cMat = new THREE.MeshBasicMaterial({ color: coreHex, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
-    const fMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const outer = new THREE.Mesh(new THREE.TorusGeometry(radius, radius * 0.12, 8, 22, arc), oMat);
-    outer.rotation.z = Math.PI / 2 - arc / 2;
-    const core = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.97, radius * 0.055, 6, 18, arc * 0.88), cMat);
-    core.rotation.z = Math.PI / 2 - (arc * 0.88) / 2;
-    const fan = new THREE.Mesh(new THREE.RingGeometry(radius * 0.45, radius * 1.05, 18, 1, Math.PI / 2 - arc / 2, arc), fMat);
+    const outer = new THREE.Mesh(_CRES_OUTER_GEO, mats[0]);
+    outer.rotation.z = Math.PI / 2 - _CRES_ARC / 2;
+    const core = new THREE.Mesh(_CRES_CORE_GEO, mats[1]);
+    core.rotation.z = Math.PI / 2 - (_CRES_ARC * 0.88) / 2;
+    const fan = new THREE.Mesh(_CRES_FAN_GEO, mats[2]);
     plane.add(outer, core, fan);
     roll.add(plane);
     grp.add(roll);
-    grp.userData.mats = [oMat, cMat, fMat];
+    grp.scale.setScalar(radius);
+    grp.userData.sharedMats = true;
     return grp;
   }
 
-  // 「定」仙氣光球（白金法印雙環旋轉）
+  // 「定」仙氣光球（白金法印雙環旋轉，共享幾何與材質）
+  const _SEAL_CORE_GEO = new THREE.OctahedronGeometry(0.72, 1);
+  const _SEAL_RING_GEO = new THREE.TorusGeometry(1.35, 0.09, 6, 18);
+  const _SEAL_HALO_GEO = new THREE.SphereGeometry(1.25, 10, 8);
+  const _SEAL_MATS = [
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98 }),
+    new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0x70f8ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })
+  ];
+
   function createSealQiOrbMesh() {
     const g = new THREE.Group();
-    const cMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98 });
-    const rMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
-    const hMat = new THREE.MeshBasicMaterial({ color: 0x70f8ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
-    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 1), cMat);
-    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.09, 6, 20), rMat);
-    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.09, 6, 20), rMat);
+    const core = new THREE.Mesh(_SEAL_CORE_GEO, _SEAL_MATS[0]);
+    const ring1 = new THREE.Mesh(_SEAL_RING_GEO, _SEAL_MATS[1]);
+    const ring2 = new THREE.Mesh(_SEAL_RING_GEO, _SEAL_MATS[1]);
     ring2.rotation.x = Math.PI / 2;
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(1.25, 12, 10), hMat);
+    const halo = new THREE.Mesh(_SEAL_HALO_GEO, _SEAL_MATS[2]);
     g.add(core, ring1, ring2, halo);
     g.userData.ring1 = ring1; g.userData.ring2 = ring2;
-    g.userData.mats = [cMat, rMat, hMat];
+    g.userData.sharedMats = true;
     return g;
   }
 

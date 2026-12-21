@@ -10680,7 +10680,17 @@
     playerDomainState.timer = 0;
     playerDomainState.duration = 30.0;
     playerDomainState.arena = ar;
-    playerDomainState.playerReturnPos.copy(player.pos);
+    // 【領域對轟・破界抵銷】若身處宗主玄機子的火獄／劍獄中施展自身領域，直接粉碎並抵銷敵方領域！
+    let clashedEnemyDomain = null;
+    if (sectMasterBoss && sectMasterBoss.alive && sectMasterBoss.domainPhase !== 'hall') {
+      clashedEnemyDomain = sectMasterBoss.domainPhase === 'fire' ? '火獄' : '劍獄';
+      clearSectMasterEffects();
+      sectMasterBoss.domainPhase = 'hall';
+      // 結束後雙方直接回到宗主大殿，不回退到已被抵銷的敵方領域
+      playerDomainState.playerReturnPos.set(0, 10.0, -2618);
+    } else {
+      playerDomainState.playerReturnPos.copy(player.pos);
+    }
     playerDomainState.dragged.length = 0;
     playerDomainState.draggedSet.clear();
     playerDomainState.tickAcc = 0;
@@ -10694,7 +10704,7 @@
       if (t.ref === thousandFaces && !thousandFaces.engaged) return;
       const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
       if (d <= 74 || t.ref.engaged) {
-        const origPos = t.pos.clone();
+        const origPos = (clashedEnemyDomain && t.ref === sectMasterBoss) ? sectMasterBoss.home.clone() : t.pos.clone();
         const a = (idx * 0.9) % (Math.PI * 2);
         const rad = idx === 0 ? 0 : (10 + (idx % 4) * 6);
         t.pos.set(ar.x + Math.cos(a) * rad, ar.y, ar.z - 14 + Math.sin(a) * rad);
@@ -10726,7 +10736,12 @@
     player.pos.set(ar.x, ar.y, ar.z + 22);
     if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
     if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
-    showToast(`${cfg.title}！${cfg.desc}`, 'gold');
+    if (clashedEnemyDomain) {
+      showToast(`💥 領域對轟・破界抵銷！你的${cfg.title}強行粉碎了玄機子的【${clashedEnemyDomain}】！`, 'gold');
+      addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 4.8, player.pos.z), `💥 抵銷敵方【${clashedEnemyDomain}】！`, '#ffe066', 28);
+    } else {
+      showToast(`${cfg.title}！${cfg.desc}`, 'gold');
+    }
     updateHUD();
   }
 

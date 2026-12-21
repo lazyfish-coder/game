@@ -1187,6 +1187,7 @@ window.GameAudio = (() => {
 
     // 3. 靈氣劍芒（清亮劍吟＋滑順金色月弧風聲）
     swordWave() {
+      if (!allowPlay('sword_wave', 85)) return;
       playMetalRing({ baseFreq: 1046.5, duration: 0.38, volume: 0.12, wet: 0.34 });
       playGuzhengPluck(587.33, 0.11, 0.02, 0.45, 1.2);
       playSweptNoise({ duration: 0.28, startFreq: 3200, endFreq: 720, Q: 1.8, volume: 0.17, pink: true, wet: 0.24 });
@@ -1202,6 +1203,7 @@ window.GameAudio = (() => {
 
     // 5. 輕功瞬步（輕盈絲風拂過）
     dash() {
+      if (!allowPlay('dash', 70)) return;
       playSweptNoise({ duration: 0.18, startFreq: jitter(720, 0.06), endFreq: 2800, Q: 1.5, volume: 0.14, pink: true, wet: 0.18 });
       playGuzhengPluck(jitter(784, 0.04), 0.055, 0.01, 0.2, 0.9);
     },

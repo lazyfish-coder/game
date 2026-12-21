@@ -9091,38 +9091,33 @@ window.Entities3D = (() => {
   }
 
   // 共用立體飛劍幾何（15把/秒高效繪製，真正有劍鋒、劍格、金光尾焰的 3D 飛劍！）
-  const _SW_BLADE_GEO = new THREE.ConeGeometry(0.11, 2.35, 4);
+  const _SW_BLADE_GEO = new THREE.ConeGeometry(0.12, 2.55, 4);
   _SW_BLADE_GEO.rotateX(Math.PI / 2);
-  const _SW_GUARD_GEO = new THREE.BoxGeometry(0.46, 0.08, 0.09);
-  const _SW_TRAIL_GEO = new THREE.ConeGeometry(0.16, 1.8, 5);
-  _SW_TRAIL_GEO.rotateX(-Math.PI / 2);
+  const _SW_GUARD_GEO = new THREE.BoxGeometry(0.5, 0.09, 0.1);
   const _SW_MAT_CACHE = new Map();
 
   function createFlyingSpiritSwordMesh(colorHex = 0xffe066, scale = 1.0) {
     let mats = _SW_MAT_CACHE.get(colorHex);
     if (!mats) {
       mats = [
-        new THREE.MeshBasicMaterial({ color: 0xfff8d6, transparent: true, opacity: 0.96 }),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 }),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: 0xfff8d6 }),
+        new THREE.MeshBasicMaterial({ color: colorHex })
       ];
       _SW_MAT_CACHE.set(colorHex, mats);
     }
     const g = new THREE.Group();
-    const blade = new THREE.Mesh(_SW_BLADE_GEO, mats[0]); blade.position.z = 0.6;
-    const guard = new THREE.Mesh(_SW_GUARD_GEO, mats[1]); guard.position.z = -0.45;
-    const trail = new THREE.Mesh(_SW_TRAIL_GEO, mats[2]); trail.position.z = -1.4;
-    g.add(blade, guard, trail);
+    const blade = new THREE.Mesh(_SW_BLADE_GEO, mats[0]); blade.position.z = 0.55;
+    const guard = new THREE.Mesh(_SW_GUARD_GEO, mats[1]); guard.position.z = -0.55;
+    g.add(blade, guard);
     g.scale.setScalar(scale);
     g.userData.sharedMats = true;
     return g;
   }
 
-  // 真正彎月弧形 3D 劍氣（零分配共享幾何＋共享材質池，96 道齊射完全不掉幀、不漏顯存！）
+  // 真正彎月弧形 3D 劍氣（零分配共享幾何＋精簡 2 層銳利月牙，徹底消除 96 道齊射過繪卡頓！）
   const _CRES_ARC = Math.PI * 0.92;
-  const _CRES_OUTER_GEO = new THREE.TorusGeometry(1.0, 0.12, 6, 16, _CRES_ARC);
-  const _CRES_CORE_GEO = new THREE.TorusGeometry(0.97, 0.055, 5, 14, _CRES_ARC * 0.88);
-  const _CRES_FAN_GEO = new THREE.RingGeometry(0.45, 1.05, 14, 1, Math.PI / 2 - _CRES_ARC / 2, _CRES_ARC);
+  const _CRES_OUTER_GEO = new THREE.TorusGeometry(1.0, 0.13, 5, 14, _CRES_ARC);
+  const _CRES_CORE_GEO = new THREE.TorusGeometry(0.97, 0.055, 4, 12, _CRES_ARC * 0.88);
   const _CRES_MAT_CACHE = new Map();
 
   function createCrescentSwordQiMesh(colorHex = 0xffcf40, coreHex = 0xfffbe6, radius = 2.0, tiltZ = 0) {
@@ -9130,9 +9125,8 @@ window.Entities3D = (() => {
     let mats = _CRES_MAT_CACHE.get(key);
     if (!mats) {
       mats = [
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }),
-        new THREE.MeshBasicMaterial({ color: coreHex, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false }),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: coreHex, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false })
       ];
       _CRES_MAT_CACHE.set(key, mats);
     }
@@ -9145,8 +9139,7 @@ window.Entities3D = (() => {
     outer.rotation.z = Math.PI / 2 - _CRES_ARC / 2;
     const core = new THREE.Mesh(_CRES_CORE_GEO, mats[1]);
     core.rotation.z = Math.PI / 2 - (_CRES_ARC * 0.88) / 2;
-    const fan = new THREE.Mesh(_CRES_FAN_GEO, mats[2]);
-    plane.add(outer, core, fan);
+    plane.add(outer, core);
     roll.add(plane);
     grp.add(roll);
     grp.scale.setScalar(radius);

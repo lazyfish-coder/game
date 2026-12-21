@@ -9068,8 +9068,20 @@
     return Boolean(wp && (wp.isPanguAxe || wp.id === 'relic_pangu_axe' || (wp.name && wp.name.includes('開天斧'))));
   }
 
-  // 神器【盤古・開天斧】普攻專屬：每砍出一擊都飛出一道「兩個人一般大（寬約 4.4m）」的彩色開天斧氣！
+  // 神器【盤古・開天斧】普攻專屬：每砍出一擊都飛出一道「兩個人一般大（寬約 4.4m）」的開天斧氣（零分配共享幾何與材質！）
+  let _panguWaveCache = null;
   function spawnPanguSwingAxeWave(stats, isThirdHit, comboStep) {
+    if (!_panguWaveCache) {
+      const arc = Math.PI * 0.96;
+      _panguWaveCache = {
+        outerGeo: new THREE.TorusGeometry(2.2, 0.24, 6, 16, arc),
+        innerGeo: new THREE.TorusGeometry(2.05, 0.13, 5, 14, arc * 0.9),
+        outerMatNormal: new THREE.MeshBasicMaterial({ color: 0xff7b1f, transparent: true, opacity: 0.95 }),
+        outerMatThird: new THREE.MeshBasicMaterial({ color: 0xff4518, transparent: true, opacity: 0.95 }),
+        innerMat: new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false }),
+        arc
+      };
+    }
     const dir = new THREE.Vector3(Math.sin(player.rotY), 0, Math.cos(player.rotY)).normalize();
     const scale = isThirdHit ? 1.28 : 1.05;
     const waveGroup = new THREE.Group();
@@ -9077,20 +9089,14 @@
     const arcPlane = new THREE.Group();
     arcPlane.rotation.x = Math.PI / 2;
 
-    const arc = Math.PI * 0.96;
-    const outerMat = new THREE.MeshBasicMaterial({ color: isThirdHit ? 0xff4518 : 0xff7b1f, transparent: true, opacity: 0.95 });
-    const waveOuter = new THREE.Mesh(new THREE.TorusGeometry(2.2 * scale, 0.24 * scale, 10, 26, arc), outerMat);
-    waveOuter.rotation.z = Math.PI / 2 - arc / 2;
+    const waveOuter = new THREE.Mesh(_panguWaveCache.outerGeo, isThirdHit ? _panguWaveCache.outerMatThird : _panguWaveCache.outerMatNormal);
+    waveOuter.rotation.z = Math.PI / 2 - _panguWaveCache.arc / 2;
     arcPlane.add(waveOuter);
 
-    const innerMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false });
-    const waveInner = new THREE.Mesh(new THREE.TorusGeometry(2.05 * scale, 0.13 * scale, 8, 22, arc * 0.9), innerMat);
-    waveInner.rotation.z = Math.PI / 2 - (arc * 0.9) / 2;
+    const waveInner = new THREE.Mesh(_panguWaveCache.innerGeo, _panguWaveCache.innerMat);
+    waveInner.rotation.z = Math.PI / 2 - (_panguWaveCache.arc * 0.9) / 2;
     arcPlane.add(waveInner);
-
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0xff9b26, transparent: true, opacity: 0.46, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const waveGlow = new THREE.Mesh(new THREE.RingGeometry(1.05 * scale, 2.38 * scale, 24, 1, Math.PI / 2 - arc / 2, arc), glowMat);
-    arcPlane.add(waveGlow);
+    arcPlane.scale.setScalar(scale);
 
     if (comboStep === 1) rollGroup.rotation.z = 0.22;
     else if (comboStep === 2) rollGroup.rotation.z = -0.22;
@@ -12015,8 +12021,12 @@
     gateGolemBoss.hp = Math.max(0, gateGolemBoss.hp - finalDmg);
     gateGolemBoss.hitFlash = 0.14;
     AUDIO.hit(isCrit);
-    spawnSparkBurst(new THREE.Vector3(gateGolemBoss.pos.x, gateGolemBoss.pos.y + 2.2, gateGolemBoss.pos.z), isCrit ? 0xffdf66 : 0x58ffd2, isCrit ? 12 : 7, 9);
-    addFloatingText(new THREE.Vector3(gateGolemBoss.pos.x, gateGolemBoss.pos.y + 4.4, gateGolemBoss.pos.z), `${finalDmg}`, isCrit ? '#ffe066' : '#8efcff', isCrit ? 24 : 18);
+    const _gNow = performance.now();
+    if (!gateGolemBoss._lastVfxAt || _gNow - gateGolemBoss._lastVfxAt >= 120) {
+      gateGolemBoss._lastVfxAt = _gNow;
+      spawnSparkBurst(new THREE.Vector3(gateGolemBoss.pos.x, gateGolemBoss.pos.y + 2.2, gateGolemBoss.pos.z), isCrit ? 0xffdf66 : 0x58ffd2, isCrit ? 8 : 4, 8);
+      addFloatingText(new THREE.Vector3(gateGolemBoss.pos.x, gateGolemBoss.pos.y + 4.4, gateGolemBoss.pos.z), `${finalDmg}`, isCrit ? '#ffe066' : '#8efcff', isCrit ? 24 : 18);
+    }
 
     if (gateGolemBoss.hp <= 0) {
       gateGolemBoss.alive = false;
@@ -12414,8 +12424,12 @@
     secondElderBoss.hp = Math.max(0, secondElderBoss.hp - finalDmg);
     secondElderBoss.hitFlash = 0.14;
     AUDIO.hit(isCrit);
-    spawnSparkBurst(new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 2.2, secondElderBoss.pos.z), isCrit ? 0xffe066 : 0x7effea, isCrit ? 10 : 6, 8);
-    addFloatingText(new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 4.4, secondElderBoss.pos.z), `${finalDmg}`, isCrit ? '#ffe066' : '#8efcff', isCrit ? 24 : 18);
+    const _seNow = performance.now();
+    if (!secondElderBoss._lastVfxAt || _seNow - secondElderBoss._lastVfxAt >= 120) {
+      secondElderBoss._lastVfxAt = _seNow;
+      spawnSparkBurst(new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 2.2, secondElderBoss.pos.z), isCrit ? 0xffe066 : 0x7effea, isCrit ? 8 : 4, 8);
+      addFloatingText(new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 4.4, secondElderBoss.pos.z), `${finalDmg}`, isCrit ? '#ffe066' : '#8efcff', isCrit ? 24 : 18);
+    }
 
     if (secondElderBoss.hp <= 0) {
       // 特殊機制：首次死亡時渾身金光大漲，復活 50,000 血！
@@ -12491,6 +12505,10 @@
   }
 
   function _spawnSecondElderProj(kind, pos, dir, speed, damage, colorHex, scale = 1.0, tiltZ = 0) {
+    if (secondElderProjs.length >= 56) {
+      const old = secondElderProjs.shift();
+      if (old && old.mesh) { scene.remove(old.mesh); _disposeGroupMats(old.mesh); }
+    }
     let mesh;
     if (kind === 'sword') {
       mesh = window.Entities3D.createFlyingSpiritSwordMesh(colorHex, scale);
@@ -12686,7 +12704,8 @@
         const sx = secondElderBoss.home.x + Math.cos(a) * r;
         const sy = hb.ceilingY - 2.5;
         const sz = secondElderBoss.home.z + Math.sin(a) * r;
-        const aim = new THREE.Vector3(player.pos.x + (Math.random() - 0.5) * 3.5 - sx, (player.pos.y + 1.2) - sy, player.pos.z + (Math.random() - 0.5) * 3.5 - sz).normalize();
+        const scatter = (Math.random() < 0.38) ? 4.2 : 11.5;
+        const aim = new THREE.Vector3(player.pos.x + (Math.random() - 0.5) * scatter - sx, (player.pos.y + 1.2) - sy, player.pos.z + (Math.random() - 0.5) * scatter - sz).normalize();
         _spawnSecondElderProj('sword', new THREE.Vector3(sx, sy, sz), aim, Math.max(56, sk.swordArray.speed), sk.swordArray.damage, 0xffe066, 1.12);
       }
       if (secondElderBoss.stateTimer >= sk.swordArray.duration) {
@@ -18156,6 +18175,7 @@
 
     player.hp -= amount;
     player.hurtFlash = 0.25;
+    player.invulnTimer = Math.max(player.invulnTimer || 0, 0.35);
     AUDIO.playerHurt();
     camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.28);
     addFloatingText(
@@ -25214,7 +25234,7 @@
       : null;
     camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 220);
 
-    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
     renderer.shadowMap.enabled = true;
@@ -25493,7 +25513,7 @@
         }
         simElapsed += effDt;
         world.update(effDt, simElapsed, player.pos);
-        updatePlayer(effDt, simElapsed);
+        updatePlayer(worldSlowMoTimer > 0 ? dt * 0.72 : dt, simElapsed);
         updateMobs(dt, simElapsed);
         syncDistantBossCulling(dt);
         if (_bossShouldTick(boss)) updateBoss(dt, simElapsed);
@@ -25523,7 +25543,7 @@
         updateGoldBlockSkill(effDt, simElapsed);
         updateProjectilesAndVfx(effDt, simElapsed);
         updateCamera(dt);
-        render2DOverlay(dt);
+        if ((shadowFrameToggle & 1) === 0 || worldSlowMoTimer > 0) render2DOverlay(dt);
         hudSyncTimer += dt;
         if (hudSyncTimer >= 0.08) {
           hudSyncTimer = 0;

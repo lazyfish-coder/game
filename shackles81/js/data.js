@@ -1174,6 +1174,27 @@ window.GAME_DATA = (() => {
         seal108: { name: '定・百零八碎身斬', windup: 0.42, boltSpeed: 34, damage: 1500, energyDrain: 500, slashes: 108 }
       }
     },
+    boss_first_elder: {
+      id: 'boss_first_elder',
+      name: '青雲宗・大長老',
+      shortName: '大長老',
+      title: '坐鎮赤焰大長老大殿的預知炎尊 · 預判未來／火砲／神火／火陣／地火流星／地獄手',
+      maxHp: 160000,           // 血量 16 萬
+      moveSpeed: 11.2,
+      aggroRange: 68,
+      leashRange: 135,
+      exp: 12000,
+      spiritStones: 30000,
+      respawnTime: 80,
+      skills: {
+        foresight: { name: '預判未來', chance: 0.5, cooldown: 2.0 },
+        fireCannon: { name: '火砲', damage: 2000, speed: 38, explodeRadius: 13.5, fireDuration: 10.0, fireDps: 200, fireRadius: 6.2 },
+        divineFire: { name: '神火', count: 14, interval: 0.21, damage: 600, speed: 36, fireDuration: 10.0, fireDps: 200, fireRadius: 4.4 },
+        fireArray: { name: '火陣', duration: 10.0, pillarCount: 10, dps: 500, pillarRadius: 3.1, moveSpeed: 11.5 },
+        earthfireMeteor: { name: '地火流星', windup: 1.5, fallTime: 0.65, repairTime: 1.9, damage: 2500, radius: 24.0, fireCount: 10, fireDuration: 10.0, fireDps: 200, fireRadius: 5.5 },
+        hellHand: { name: '地獄手', windup: 0.55, grabRange: 54.0, liftTime: 0.65, slamTime: 0.28, damage: 500 }
+      }
+    },
     boss_zhao_wuji: {
       id: 'boss_zhao_wuji',
       name: '青雲宗外門長老・趙無極',
@@ -1491,7 +1512,23 @@ window.GAME_DATA = (() => {
       icon: '🪵',
       category: '木行神通',
       costText: '耗120·10根1000血·15s·CD25s',
-      desc: '擊敗二長老再破兩道枷鎖覺醒的木系神通！召喚 10 根青靈神木柱圍困敵人（每根血量 1000），敵人必須打斷其中一根才能破牢脫困，最多持續 15 秒！（冷卻 25 秒）'
+      desc: '擊敗二長老再破兩道枷鎖覺醒的木系神通！召喚 10 根青靈神木柱圍困敵人（每根血量 1000，擊敗大長老達大成後變為 2000 血），敵人必須打斷其中一根才能破牢脫困，最多持續 15 秒！（冷卻 25 秒）'
+    },
+    earthfire_meteor: {
+      id: 'earthfire_meteor',
+      name: '地火流星',
+      icon: '☄️',
+      category: '炎尊絕學',
+      costText: '耗260·9倍傷+10s火海·CD34s',
+      desc: '擊敗青雲宗【大長老】習得的焚天絕學！召喚巨型赤焰地火流星自蒼穹轟落（基礎傷害 9 倍・22m 巨爆），並於地面散落大片熊熊火海持續灼燒敵人 10 秒！（冷卻 34 秒）'
+    },
+    wood_spike: {
+      id: 'wood_spike',
+      name: '木・木刺',
+      icon: '🌿',
+      category: '木行神通',
+      costText: '耗110·巨木穿刺·CD14s',
+      desc: '擊敗大長老再破兩道枷鎖覺醒的木系殺招！從敵人腳下地板猛然刺出一根參天青靈巨木尖刺，貫穿並擊飛範圍內所有敵人，造成基礎傷害 5.5 倍的穿刺重擊！（冷卻 14 秒）'
     }
   };
 

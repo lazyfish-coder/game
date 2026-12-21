@@ -9188,6 +9188,366 @@ window.Entities3D = (() => {
     return g;
   }
 
+  // --------------------------------------------------------------------------
+  // 【青雲宗・大長老】高精細赤焰丹尊 3D 模型（烈日炎輪光背＋六顆懸浮神火珠＋天眼預知印＋赤金仙袍！）
+  // --------------------------------------------------------------------------
+  function createFirstElderMesh() {
+    const root = new THREE.Group();
+    const robeMat = new THREE.MeshLambertMaterial({ color: 0x3b0f14, emissive: 0x26080b, emissiveIntensity: 0.45 });
+    const innerMat = new THREE.MeshLambertMaterial({ color: 0xffe8cc, emissive: 0x5c2614, emissiveIntensity: 0.25 });
+    const trimGoldMat = new THREE.MeshLambertMaterial({ color: 0xffc83d, emissive: 0xb35c00, emissiveIntensity: 0.65 });
+    const skinMat = new THREE.MeshLambertMaterial({ color: 0xf0d2b6 });
+    const hairMat = new THREE.MeshLambertMaterial({ color: 0xf7f8fc });
+    const fireCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff5c0 });
+    const fireGlowMat = new THREE.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false });
+    const flashMaterials = [robeMat, innerMat, trimGoldMat];
+
+    const body = new THREE.Group();
+    body.position.y = 1.32;
+    root.add(body);
+
+    // 1. 威嚴赤金仙袍長擺（LatheGeometry 層疊寬袖道袍）
+    const robePts = [
+      new THREE.Vector2(0.92, -1.28),
+      new THREE.Vector2(0.72, -0.82),
+      new THREE.Vector2(0.48, -0.32),
+      new THREE.Vector2(0.38, 0.12),
+      new THREE.Vector2(0.48, 0.62),
+      new THREE.Vector2(0.56, 1.08),
+      new THREE.Vector2(0.3, 1.24)
+    ];
+    body.add(new THREE.Mesh(new THREE.LatheGeometry(robePts, 16), robeMat));
+    const innerFront = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.9, 0.34), innerMat);
+    innerFront.position.set(0, -0.1, 0.28);
+    const hemRing = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.055, 6, 20), trimGoldMat);
+    hemRing.rotation.x = Math.PI / 2; hemRing.position.y = -1.22;
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.45, 0.22, 14), trimGoldMat);
+    belt.position.y = 0.16;
+    const beltGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), fireGlowMat);
+    beltGem.position.set(0, 0.16, 0.45);
+    const sash = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.2, 0.06), trimGoldMat);
+    sash.position.set(0, -0.44, 0.44);
+    body.add(innerFront, hemRing, belt, beltGem, sash);
+
+    // 炎肩金甲與飄帶
+    [-1, 1].forEach((s) => {
+      const sh = new THREE.Mesh(new THREE.SphereGeometry(0.27, 10, 8), trimGoldMat);
+      sh.scale.set(1.15, 0.72, 1.0);
+      sh.position.set(s * 0.62, 1.06, 0);
+      body.add(sh);
+    });
+
+    // 2. 威嚴仙尊頭雕（銀白長髮＋飄逸長髯＋赤金炎冠＋額心預判未來金印天眼！）
+    const headG = new THREE.Group();
+    headG.position.set(0, 1.48, 0.04);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), skinMat);
+    head.scale.set(0.92, 1.06, 0.96);
+    const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.22, 8), trimGoldMat);
+    crownBase.position.y = 0.28;
+    const crownFlame = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.36, 5), fireGlowMat);
+    crownFlame.position.set(0, 0.52, 0.05);
+    const thirdEye = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), fireCoreMat);
+    thirdEye.position.set(0, 0.11, 0.265);
+    [-1, 1].forEach((s) => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), fireCoreMat);
+      eye.position.set(s * 0.1, 0.03, 0.25);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.03), hairMat);
+      brow.position.set(s * 0.1, 0.09, 0.25); brow.rotation.z = s * -0.18;
+      headG.add(eye, brow);
+    });
+    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.76, 8), hairMat);
+    beard.rotation.x = Math.PI; beard.position.set(0, -0.44, 0.18);
+    const backHair = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.08, 0.14), hairMat);
+    backHair.position.set(0, -0.34, -0.22);
+    headG.add(head, crownBase, crownFlame, thirdEye, beard, backHair);
+    body.add(headG);
+
+    // 3. 雙臂與寬大炎袖（右手掌心常駐熾熱神火球，單手舉起即可狂射神火！）
+    const rightArm = new THREE.Group();
+    rightArm.position.set(-0.62, 1.0, 0.02);
+    const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.28, 0.92, 8), robeMat);
+    rSleeve.position.y = -0.42;
+    const rCuff = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.035, 6, 12), trimGoldMat);
+    rCuff.rotation.x = Math.PI / 2; rCuff.position.y = -0.86;
+    const rHand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), skinMat);
+    rHand.position.y = -0.94;
+    const palmFire = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), fireGlowMat);
+    palmFire.position.set(0, -1.1, 0.12);
+    const palmCore = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), fireCoreMat);
+    palmCore.position.copy(palmFire.position);
+    rightArm.add(rSleeve, rCuff, rHand, palmFire, palmCore);
+    body.add(rightArm);
+
+    const leftArm = new THREE.Group();
+    leftArm.position.set(0.62, 1.0, 0.02);
+    const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.28, 0.92, 8), robeMat);
+    lSleeve.position.y = -0.42;
+    const lCuff = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.035, 6, 12), trimGoldMat);
+    lCuff.rotation.x = Math.PI / 2; lCuff.position.y = -0.86;
+    const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), skinMat);
+    lHand.position.y = -0.94;
+    leftArm.add(lSleeve, lCuff, lHand);
+    body.add(leftArm);
+
+    // 4. 背後【赤焰烈日神輪】＋ 6 顆懸浮神火珠（極具大長老威壓！）
+    const haloGroup = new THREE.Group();
+    haloGroup.position.set(0, 1.2, -0.58);
+    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.065, 6, 24), trimGoldMat);
+    const haloInner = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.035, 6, 20), fireGlowMat);
+    haloGroup.add(haloRing, haloInner);
+    const fireOrbGeo = new THREE.SphereGeometry(0.16, 8, 6);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const orb = new THREE.Mesh(fireOrbGeo, fireGlowMat);
+      orb.position.set(Math.cos(a) * 1.45, Math.sin(a) * 1.45, 0);
+      haloGroup.add(orb);
+    }
+    body.add(haloGroup);
+
+    // 腳下灼熱赤金丹火光環
+    const footRing = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.45, 28), fireGlowMat);
+    footRing.rotation.x = -Math.PI / 2;
+    footRing.position.y = 0.08;
+    root.add(footRing);
+
+    root.scale.setScalar(1.25);
+    return { root, body, headG, rightArm, leftArm, palmFire, haloGroup, footRing, flashMaterials };
+  }
+
+  function animateFirstElder(md, opts, dt, elapsed) {
+    if (!md) return;
+    const st = (opts && opts.state) || 'idle';
+    const moving = Boolean(opts && opts.moving);
+    md.body.position.y = 1.32 + Math.sin(elapsed * 2.8) * 0.14;
+    if (md.haloGroup) md.haloGroup.rotation.z += dt * (st === 'idle' ? 0.8 : 2.8);
+    if (md.footRing) md.footRing.rotation.z -= dt * 1.5;
+
+    let rX = -0.25, rZ = -0.15, lX = -0.25, lZ = 0.15;
+    if (st === 'divine_fire') {
+      // 單手高舉朝玩家瘋狂射出神火！
+      rX = -2.45 + Math.sin(elapsed * 22) * 0.16;
+      rZ = -0.18;
+      lX = 0.2; lZ = 0.4;
+    } else if (st === 'fire_cannon') {
+      rX = -1.55; rZ = 0.05;
+      lX = -0.5; lZ = 0.3;
+    } else if (st === 'fire_array' || st === 'meteor' || st === 'repair') {
+      rX = -2.75; rZ = -0.35;
+      lX = -2.75; lZ = 0.35;
+    } else if (st === 'hell_hand') {
+      rX = -0.4; rZ = -0.35;
+      lX = -2.2 + Math.sin(elapsed * 10) * 0.3; lZ = 0.25;
+    } else if (moving) {
+      rX = -0.3 + Math.sin(elapsed * 6) * 0.25;
+      lX = -0.3 - Math.sin(elapsed * 6) * 0.25;
+    }
+    const k = Math.min(1, dt * 12);
+    md.rightArm.rotation.x += (rX - md.rightArm.rotation.x) * k;
+    md.rightArm.rotation.z += (rZ - md.rightArm.rotation.z) * k;
+    md.leftArm.rotation.x += (lX - md.leftArm.rotation.x) * k;
+    md.leftArm.rotation.z += (lZ - md.leftArm.rotation.z) * k;
+    if (md.palmFire) {
+      const ps = (st === 'divine_fire' || st === 'fire_cannon' || st === 'meteor') ? (1.45 + Math.sin(elapsed * 24) * 0.28) : 0.9;
+      md.palmFire.scale.setScalar(ps);
+    }
+  }
+
+  // 天花板【赤焰焚天火陣】512×512 程式化法陣紋理（共用快取）
+  let _sharedFireArrayTex = null;
+  function createFireArrayDiscMesh(radius = 46) {
+    if (!_sharedFireArrayTex) {
+      const c = document.createElement('canvas'); c.width = c.height = 512;
+      const g = c.getContext('2d');
+      g.translate(256, 256);
+      const rad = g.createRadialGradient(0, 0, 14, 0, 0, 250);
+      rad.addColorStop(0, 'rgba(255, 240, 150, 0.52)');
+      rad.addColorStop(0.5, 'rgba(255, 92, 24, 0.34)');
+      rad.addColorStop(0.9, 'rgba(200, 24, 12, 0.42)');
+      rad.addColorStop(1, 'rgba(200, 24, 12, 0)');
+      g.fillStyle = rad; g.beginPath(); g.arc(0, 0, 250, 0, Math.PI * 2); g.fill();
+      [242, 224, 170, 152, 92].forEach((r, idx) => {
+        g.strokeStyle = idx % 2 === 0 ? 'rgba(255, 210, 80, 0.95)' : 'rgba(255, 86, 28, 0.85)';
+        g.lineWidth = idx === 0 ? 7 : 3.5;
+        g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
+      });
+      for (let i = 0; i < 12; i++) {
+        g.save(); g.rotate((i * Math.PI) / 6);
+        g.strokeStyle = 'rgba(255, 196, 68, 0.88)';
+        g.lineWidth = 3.5;
+        g.beginPath(); g.moveTo(0, -92); g.lineTo(0, -224); g.stroke();
+        g.fillStyle = 'rgba(255, 236, 140, 0.95)';
+        g.beginPath(); g.moveTo(0, -246); g.lineTo(10, -222); g.lineTo(-10, -222); g.closePath(); g.fill();
+        g.restore();
+      }
+      _sharedFireArrayTex = new THREE.CanvasTexture(c);
+    }
+    const g = new THREE.Group();
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(radius, 40),
+      new THREE.MeshBasicMaterial({ map: _sharedFireArrayTex, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    disc.rotation.x = Math.PI / 2;
+    g.add(disc);
+    return g;
+  }
+
+  // 共用零分配火砲／神火球、地板持續火海、移動火柱、地火流星、地獄手、木刺 3D 模型！
+  const _FB_CORE_GEO = new THREE.SphereGeometry(0.65, 10, 8);
+  const _FB_SHELL_GEO = new THREE.SphereGeometry(1.05, 10, 8);
+  const _FB_MATS = {
+    core: new THREE.MeshBasicMaterial({ color: 0xfff8cc }),
+    cannon: new THREE.MeshBasicMaterial({ color: 0xff4512, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false }),
+    divine: new THREE.MeshBasicMaterial({ color: 0xff7b1f, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending, depthWrite: false })
+  };
+
+  function createFireballProjMesh(isCannon = false) {
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(_FB_CORE_GEO, _FB_MATS.core);
+    const shell = new THREE.Mesh(_FB_SHELL_GEO, isCannon ? _FB_MATS.cannon : _FB_MATS.divine);
+    g.add(core, shell);
+    g.scale.setScalar(isCannon ? 2.1 : 1.05);
+    g.userData.sharedMats = true;
+    return g;
+  }
+
+  const _FIRE_PATCH_RING_GEO = new THREE.RingGeometry(0.2, 1.0, 18);
+  const _FIRE_PATCH_CONE_GEO = new THREE.ConeGeometry(0.32, 1.55, 5);
+  const _FIRE_PATCH_MATS = [
+    new THREE.MeshBasicMaterial({ color: 0xff3b0f, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xff9a26, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending, depthWrite: false })
+  ];
+
+  function createGroundFirePatchMesh(radius = 5.0) {
+    const g = new THREE.Group();
+    const disc = new THREE.Mesh(_FIRE_PATCH_RING_GEO, _FIRE_PATCH_MATS[0]);
+    disc.rotation.x = -Math.PI / 2;
+    disc.scale.setScalar(radius);
+    disc.position.y = 0.12;
+    g.add(disc);
+    const fl1 = new THREE.Mesh(_FIRE_PATCH_CONE_GEO, _FIRE_PATCH_MATS[1]);
+    fl1.position.set(0, 1.1, 0); fl1.scale.set(radius * 0.45, 1.5, radius * 0.45);
+    const fl2 = new THREE.Mesh(_FIRE_PATCH_CONE_GEO, _FIRE_PATCH_MATS[1]);
+    fl2.position.set(radius * 0.35, 0.85, radius * 0.22); fl2.scale.set(radius * 0.3, 1.15, radius * 0.3);
+    const fl3 = new THREE.Mesh(_FIRE_PATCH_CONE_GEO, _FIRE_PATCH_MATS[1]);
+    fl3.position.set(-radius * 0.32, 0.9, -radius * 0.25); fl3.scale.set(radius * 0.32, 1.2, radius * 0.32);
+    g.add(fl1, fl2, fl3);
+    g.userData.flames = [fl1, fl2, fl3];
+    g.userData.sharedMats = true;
+    return g;
+  }
+
+  const _FIRE_PILLAR_OUTER_GEO = new THREE.CylinderGeometry(1.0, 1.15, 48, 10, 1, true);
+  const _FIRE_PILLAR_CORE_GEO = new THREE.CylinderGeometry(0.45, 0.52, 48, 8, 1, true);
+  const _FIRE_PILLAR_RING_GEO = new THREE.RingGeometry(0.75, 1.18, 20);
+  const _FIRE_PILLAR_MATS = [
+    new THREE.MeshBasicMaterial({ color: 0xff4512, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xff7b1f, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+  ];
+
+  function createMovingFirePillarMesh(radius = 3.1) {
+    const g = new THREE.Group();
+    const outer = new THREE.Mesh(_FIRE_PILLAR_OUTER_GEO, _FIRE_PILLAR_MATS[0]);
+    outer.position.y = 24; outer.scale.set(radius, 1, radius);
+    const core = new THREE.Mesh(_FIRE_PILLAR_CORE_GEO, _FIRE_PILLAR_MATS[1]);
+    core.position.y = 24; core.scale.set(radius, 1, radius);
+    const ring = new THREE.Mesh(_FIRE_PILLAR_RING_GEO, _FIRE_PILLAR_MATS[2]);
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2; ring.scale.setScalar(radius);
+    g.add(outer, core, ring);
+    g.userData.sharedMats = true;
+    return g;
+  }
+
+  const _METEOR_ROCK_GEO = new THREE.DodecahedronGeometry(1.0, 1);
+  const _METEOR_GLOW_GEO = new THREE.SphereGeometry(1.22, 12, 10);
+  const _METEOR_TAIL_GEO = new THREE.ConeGeometry(1.18, 3.2, 10, 1, true);
+  const _METEOR_MATS = [
+    new THREE.MeshLambertMaterial({ color: 0x2b0b08, emissive: 0xff4210, emissiveIntensity: 0.95 }),
+    new THREE.MeshBasicMaterial({ color: 0xff7b1f, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xffcf40, transparent: true, opacity: 0.52, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+  ];
+
+  function createEarthfireMeteorMesh(radius = 10.5) {
+    const g = new THREE.Group();
+    const rock = new THREE.Mesh(_METEOR_ROCK_GEO, _METEOR_MATS[0]);
+    const glow = new THREE.Mesh(_METEOR_GLOW_GEO, _METEOR_MATS[1]);
+    const tail = new THREE.Mesh(_METEOR_TAIL_GEO, _METEOR_MATS[2]);
+    tail.position.y = 1.9;
+    g.add(rock, glow, tail);
+    g.scale.setScalar(radius);
+    g.userData.sharedMats = true;
+    return g;
+  }
+
+  // 【地獄手】巨型黑曜赤焰魔爪手（能直接把御劍中的玩家從空中一把抓下來重摔！）
+  function createHellHandMesh() {
+    const g = new THREE.Group();
+    const obsMat = new THREE.MeshLambertMaterial({ color: 0x1e0b10, emissive: 0x6b1111, emissiveIntensity: 0.72 });
+    const lavaMat = new THREE.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.8, 0.9), obsMat);
+    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 2.4, 8), obsMat);
+    wrist.position.y = -2.2;
+    const rune = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.88, 16), lavaMat);
+    rune.position.z = 0.5;
+    g.add(palm, wrist, rune);
+    const fingers = [];
+    for (let i = 0; i < 4; i++) {
+      const fg = new THREE.Group();
+      fg.position.set(-1.05 + i * 0.7, 1.35, 0);
+      const seg1 = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.65, 0.52), obsMat);
+      seg1.position.y = 0.8;
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.1, 5), lavaMat);
+      claw.position.y = 2.1;
+      fg.add(seg1, claw);
+      g.add(fg);
+      fingers.push(fg);
+    }
+    const thumb = new THREE.Group();
+    thumb.position.set(1.38, 0.1, 0.25);
+    thumb.rotation.z = -0.65;
+    const tSeg = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.4, 0.5), obsMat);
+    tSeg.position.y = 0.65;
+    const tClaw = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.9, 5), lavaMat);
+    tClaw.position.y = 1.65;
+    thumb.add(tSeg, tClaw);
+    g.add(thumb);
+    fingers.push(thumb);
+    g.userData = { fingers, obsMat, lavaMat };
+    return g;
+  }
+
+  // 【木・木刺】從地板猛然刺出的參天青靈神木巨刺！
+  const _WSPIKE_TRUNK_GEO = new THREE.ConeGeometry(1.65, 13.5, 8);
+  const _WSPIKE_SUB_GEO = new THREE.ConeGeometry(0.72, 6.2, 6);
+  const _WSPIKE_RING_GEO = new THREE.TorusGeometry(2.2, 0.14, 6, 18);
+  const _WSPIKE_MATS = [
+    new THREE.MeshLambertMaterial({ color: 0x4d3118, emissive: 0x165c28, emissiveIntensity: 0.55 }),
+    new THREE.MeshBasicMaterial({ color: 0x4eff7a, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false })
+  ];
+
+  function createWoodSpikeMesh() {
+    const g = new THREE.Group();
+    const main = new THREE.Mesh(_WSPIKE_TRUNK_GEO, _WSPIKE_MATS[0]);
+    main.position.y = 6.75;
+    const ring = new THREE.Mesh(_WSPIKE_RING_GEO, _WSPIKE_MATS[1]);
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.35;
+    g.add(main, ring);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.4;
+      const sub = new THREE.Mesh(_WSPIKE_SUB_GEO, _WSPIKE_MATS[0]);
+      sub.position.set(Math.cos(a) * 1.35, 2.6, Math.sin(a) * 1.35);
+      sub.rotation.z = -Math.cos(a) * 0.42;
+      sub.rotation.x = Math.sin(a) * 0.42;
+      g.add(sub);
+    }
+    const tipGlow = new THREE.Mesh(_WSPIKE_SUB_GEO, _WSPIKE_MATS[1]);
+    tipGlow.position.y = 10.6;
+    tipGlow.scale.set(0.65, 0.9, 0.65);
+    g.add(tipGlow);
+    g.userData.sharedMats = true;
+    return g;
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -9248,6 +9608,15 @@ window.Entities3D = (() => {
     animateGateGolem,
     createSecondElderMesh,
     animateSecondElder,
+    createFirstElderMesh,
+    animateFirstElder,
+    createFireArrayDiscMesh,
+    createFireballProjMesh,
+    createGroundFirePatchMesh,
+    createMovingFirePillarMesh,
+    createEarthfireMeteorMesh,
+    createHellHandMesh,
+    createWoodSpikeMesh,
     createSwordArrayDiscMesh,
     createFlyingSpiritSwordMesh,
     createCrescentSwordQiMesh,

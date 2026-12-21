@@ -40,6 +40,8 @@ window.World3D = (() => {
   const QINGYUN_SECOND_ELDER_CENTER = { x: -162, z: -2455 };
   const SECOND_ELDER_HALL_BOUNDS = { minX: -230, maxX: -94, minZ: -2527, maxZ: -2383, ceilingY: 56.5 };
   const QINGYUN_RIGHT_ELDER_HALL = { x: 162, z: -2455 };
+  const QINGYUN_FIRST_ELDER_CENTER = { x: 162, z: -2455 };
+  const FIRST_ELDER_HALL_BOUNDS = { minX: 94, maxX: 230, minZ: -2527, maxZ: -2383, ceilingY: 56.5 };
   const QINGYUN_SECT_MASTER_HALL = { x: 0, z: -2636 };
   const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
   const RIVERBANK_CENTER = { x: 0, z: -1288 };
@@ -3947,9 +3949,129 @@ window.World3D = (() => {
         return hg;
       }
 
-      // 東側：4 倍面積・2 倍高度大長老大殿（面向西 -X，暫不開放）
-      const firstElderHallGroup = buildSealedBossHall(QINGYUN_RIGHT_ELDER_HALL.x, QINGYUN_RIGHT_ELDER_HALL.z, -Math.PI / 2, '青雲宗・大長老大殿', false);
-      boxWalls.push({ minX: 90, maxX: 234, minZ: -2529, maxZ: -2381, minY: 9.0, maxY: 80.0 });
+      // ── 東側開放超宏偉大殿：【青雲宗・大長老大殿】（赤焰丹火風格 · 4 倍面積 140m × 148m · 2 倍高度 48m · 含可砸破與靈力修復穹頂！）──
+      const feG = new THREE.Group();
+      feG.position.set(QINGYUN_FIRST_ELDER_CENTER.x, 10.0, QINGYUN_FIRST_ELDER_CENTER.z);
+      const feCrimsonWallMat = new THREE.MeshLambertMaterial({ color: 0x3b1f22, emissive: 0x1c0808, emissiveIntensity: 0.24 });
+      const feFloorMat = new THREE.MeshLambertMaterial({ color: 0x221618 });
+      const feCarpetMat = new THREE.MeshLambertMaterial({ color: 0x8c1d18 });
+      const feRoofMat = new THREE.MeshLambertMaterial({ color: 0x421514, emissive: 0x1a0605, emissiveIntensity: 0.25 });
+      const feFloor = new THREE.Mesh(new THREE.BoxGeometry(140, 0.4, 148), feFloorMat);
+      feFloor.position.y = 0.14;
+      const feCarpet = new THREE.Mesh(new THREE.BoxGeometry(130, 0.08, 28), feCarpetMat);
+      feCarpet.position.y = 0.36;
+      [-14.4, 14.4].forEach((cz) => {
+        const cTrim = new THREE.Mesh(seCarpetTrimGeo, bossGoldMat);
+        cTrim.position.set(0, 0.38, cz);
+        feG.add(cTrim);
+      });
+      const feFloorRing1 = new THREE.Mesh(new THREE.RingGeometry(33.0, 35.4, 44), new THREE.MeshBasicMaterial({ color: 0xff6220, transparent: true, opacity: 0.62, side: THREE.DoubleSide }));
+      feFloorRing1.rotation.x = -Math.PI / 2; feFloorRing1.position.y = 0.42;
+      const feFloorRing2 = new THREE.Mesh(new THREE.RingGeometry(20.0, 21.4, 36), new THREE.MeshBasicMaterial({ color: 0xffcf40, transparent: true, opacity: 0.52, side: THREE.DoubleSide }));
+      feFloorRing2.rotation.x = -Math.PI / 2; feFloorRing2.position.y = 0.43;
+      feG.add(feFloor, feCarpet, feFloorRing1, feFloorRing2);
+
+      // 東側超宏偉【大長老赤焰丹尊寶座高台】＋背後烈日炎輪巨型金屏風！
+      const feDais1 = new THREE.Mesh(new THREE.BoxGeometry(20, 1.6, 48), feCrimsonWallMat);
+      feDais1.position.set(54, 0.9, 0);
+      const feDais2 = new THREE.Mesh(new THREE.BoxGeometry(14, 1.6, 34), bossGoldMat);
+      feDais2.position.set(58, 2.5, 0);
+      const feThroneFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 25.5, 32), bossGoldMat);
+      feThroneFrame.position.set(65.2, 15.2, 0);
+      const feThroneBack = new THREE.Mesh(new THREE.BoxGeometry(1.8, 24, 30), feRoofMat);
+      feThroneBack.position.set(64.5, 15.2, 0);
+      const feSunRing = new THREE.Mesh(new THREE.TorusGeometry(8.5, 0.75, 8, 24), new THREE.MeshBasicMaterial({ color: 0xff7b29 }));
+      feSunRing.rotation.y = Math.PI / 2;
+      feSunRing.position.set(63.2, 16.5, 0);
+      feG.add(feDais1, feDais2, feThroneFrame, feThroneBack, feSunRing);
+
+      // 三面 48m 挑高赤金實牆（東/北/南）＋ 西側左右門翼牆（中留 36m 寬 × 28m 高宏偉敞開大門！）
+      const feEastW = new THREE.Mesh(new THREE.BoxGeometry(4.2, seWallH, 150), feCrimsonWallMat);
+      feEastW.position.set(69.5, seWallH * 0.5, 0);
+      const feNorthW = new THREE.Mesh(seNSWallGeo, feCrimsonWallMat);
+      feNorthW.position.set(0, seWallH * 0.5, -73.5);
+      const feSouthW = new THREE.Mesh(seNSWallGeo, feCrimsonWallMat);
+      feSouthW.position.set(0, seWallH * 0.5, 73.5);
+      const feWestWingN = new THREE.Mesh(seWingGeo, feCrimsonWallMat);
+      feWestWingN.position.set(-69.5, seWallH * 0.5, -46.0);
+      const feWestWingS = new THREE.Mesh(seWingGeo, feCrimsonWallMat);
+      feWestWingS.position.set(-69.5, seWallH * 0.5, 46.0);
+      const feWestLintel = new THREE.Mesh(new THREE.BoxGeometry(4.6, 20, 40), feCrimsonWallMat);
+      feWestLintel.position.set(-69.5, 38.0, 0);
+      feG.add(feEastW, feNorthW, feSouthW, feWestWingN, feWestWingS, feWestLintel);
+
+      // 殿內 12 根 48m 炎金大柱＋懸掛赤焰仙燈＋牆側 8 座巨型烈火鼎爐（全共享幾何！）
+      const feLanternMat = new THREE.MeshBasicMaterial({ color: 0xff6e2b });
+      [[-48, -56], [-48, 56], [-24, -56], [-24, 56], [0, -56], [0, 56], [24, -56], [24, 56], [48, -56], [48, 56], [-62, -22], [-62, 22]].forEach(([px, pz]) => {
+        const col = new THREE.Mesh(seColGeo, bossGoldMat);
+        col.position.set(px, seWallH * 0.5, pz);
+        const colBase = new THREE.Mesh(seColBaseGeo, feCrimsonWallMat);
+        colBase.position.set(px, 0.9, pz);
+        const lantern = new THREE.Mesh(seLanternGeo, feLanternMat);
+        lantern.position.set(px, 28.0, pz < 0 ? pz + 3.6 : pz - 3.6);
+        feG.add(col, colBase, lantern);
+      });
+      [[-36, -64], [-12, -64], [12, -64], [36, -64], [-36, 64], [-12, 64], [12, 64], [36, 64]].forEach(([bx, bz]) => {
+        const bowl = new THREE.Mesh(seBowlGeo, bossGoldMat);
+        bowl.position.set(bx, 2.0, bz);
+        const fl = new THREE.Mesh(seFlameGeo, brazierFlameMat);
+        fl.position.set(bx, 4.8, bz);
+        feG.add(bowl, fl);
+      });
+
+      // 大長老大殿【可砸破＆靈力修復屋頂系統】（施放地火流星時直接砸穿破洞，隨後靈力法陣綻放修復！）
+      const feCeilingIntact = new THREE.Group();
+      const feRoofEave = new THREE.Mesh(new THREE.BoxGeometry(154, 3.6, 162), feRoofMat);
+      feRoofEave.position.y = seWallH + 1.8;
+      const feRoofPeak = new THREE.Mesh(new THREE.ConeGeometry(108, 32, 4), feRoofMat);
+      feRoofPeak.rotation.y = Math.PI / 4;
+      feRoofPeak.position.y = seWallH + 19.6;
+      feCeilingIntact.add(feRoofEave, feRoofPeak);
+      feG.add(feCeilingIntact);
+
+      const feCeilingBroken = new THREE.Group();
+      // 四塊殘留屋頂邊緣（中央空出 46m×46m 巨大焦黑破口，直通星空！）
+      const feBrokenN = new THREE.Mesh(new THREE.BoxGeometry(154, 3.6, 54), feRoofMat); feBrokenN.position.set(0, seWallH + 1.8, -54);
+      const feBrokenS = new THREE.Mesh(new THREE.BoxGeometry(154, 3.6, 54), feRoofMat); feBrokenS.position.set(0, seWallH + 1.8, 54);
+      const feBrokenW = new THREE.Mesh(new THREE.BoxGeometry(50, 3.6, 58), feRoofMat); feBrokenW.position.set(-52, seWallH + 1.8, 0);
+      const feBrokenE = new THREE.Mesh(new THREE.BoxGeometry(50, 3.6, 58), feRoofMat); feBrokenE.position.set(52, seWallH + 1.8, 0);
+      const feHoleRim = new THREE.Mesh(
+        new THREE.TorusGeometry(25.5, 1.8, 6, 20),
+        new THREE.MeshBasicMaterial({ color: 0xff5a18 })
+      );
+      feHoleRim.rotation.x = Math.PI / 2;
+      feHoleRim.position.set(0, seWallH + 0.8, 0);
+      feCeilingBroken.add(feBrokenN, feBrokenS, feBrokenW, feBrokenE, feHoleRim);
+      feCeilingBroken.visible = false;
+      feG.add(feCeilingBroken);
+
+      // 靈力修復天花板法陣光幕（修復中亮起青金法印收攏癒合！）
+      const feRepairSeal = new THREE.Mesh(
+        new THREE.CircleGeometry(28, 32),
+        new THREE.MeshBasicMaterial({ color: 0x58ffd2, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      feRepairSeal.rotation.x = Math.PI / 2;
+      feRepairSeal.position.set(0, seWallH + 0.4, 0);
+      feRepairSeal.visible = false;
+      feG.add(feRepairSeal);
+
+      const feSign = makeHallSignBoard('青雲宗・大長老大殿', '🔥 預判未來・步入大殿挑戰大長老', 36, 7.6, '#ff9944');
+      feSign.rotation.y = -Math.PI / 2;
+      feSign.position.set(-72.2, 34.0, 0);
+      feG.add(feSign);
+      scene.add(feG);
+      const firstElderHallGroup = feG;
+      scene.userData.secondElderHallGroup = seG;
+      scene.userData.feCeilingIntact = feCeilingIntact;
+      scene.userData.feCeilingBroken = feCeilingBroken;
+      scene.userData.feRepairSeal = feRepairSeal;
+
+      // 大長老大殿 4 倍面積實心牆碰撞（西側 z: -2473..-2437 完全敞開！）
+      boxWalls.push({ minX: 230, maxX: 234, minZ: -2531, maxZ: -2379, minY: 9.0, maxY: 64.0 });
+      boxWalls.push({ minX: 90, maxX: 234, minZ: -2531, maxZ: -2527, minY: 9.0, maxY: 64.0 });
+      boxWalls.push({ minX: 90, maxX: 234, minZ: -2383, maxZ: -2379, minY: 9.0, maxY: 64.0 });
+      boxWalls.push({ minX: 89.5, maxX: 94, minZ: -2531, maxZ: -2473.5, minY: 9.0, maxY: 64.0 });
+      boxWalls.push({ minX: 89.5, maxX: 94, minZ: -2436.5, maxZ: -2379, minY: 9.0, maxY: 64.0 });
 
       // 正北直走：4 倍面積・2 倍高度青雲宗主大殿（雙層金頂，面向南 +Z，暫不開放）
       const sectMasterHallGroup = buildSealedBossHall(QINGYUN_SECT_MASTER_HALL.x, QINGYUN_SECT_MASTER_HALL.z, 0, '青雲宗・宗主大殿', true);
@@ -4580,6 +4702,12 @@ window.World3D = (() => {
       }
     }
 
+    function setFirstElderCeilingState(mode = 'intact') {
+      if (scene.userData.feCeilingIntact) scene.userData.feCeilingIntact.visible = (mode === 'intact');
+      if (scene.userData.feCeilingBroken) scene.userData.feCeilingBroken.visible = (mode !== 'intact');
+      if (scene.userData.feRepairSeal) scene.userData.feRepairSeal.visible = (mode === 'repairing');
+    }
+
     function setGreenGateAwakened(awakened) {
       if (scene.userData.greenGatePortalVeil) {
         scene.userData.greenGatePortalVeil.visible = !!awakened;
@@ -4920,13 +5048,17 @@ window.World3D = (() => {
       if (cullTimer >= 0.14) {
         cullTimer = 0;
         const insideSecondElderHall = fx < -98 && fx > -232 && fz < -2383 && fz > -2527;
+        const insideFirstElderHall = fx > 98 && fx < 232 && fz < -2383 && fz > -2527;
         const insideBossPlazaWalls = fz < -2395 && Math.abs(fx) < 236;
-        // 步入全封閉高牆圍繞的核心 Boss 廣場／二長老大殿時，下方 53,760 三角形地形全被地板與城牆遮擋，直接隱藏大幅提升幀率！
+        // 步入全封閉高牆圍繞的核心 Boss 廣場／長老大殿時，下方 53,760 三角形地形全被地板與城牆遮擋，直接隱藏大幅提升幀率！
         if (ground.visible === insideBossPlazaWalls) ground.visible = !insideBossPlazaWalls;
         for (let i = 0; i < cullables.length; i++) {
           const c = cullables[i];
           let vis = Math.abs(c.x - fx) <= 135 + c.halfX && Math.abs(c.z - fz) <= 116 + c.halfZ;
           if (insideSecondElderHall && (c.obj === scene.userData.firstElderHallGroup || c.obj === scene.userData.sectMasterHallGroup || c.obj === scene.userData.innerPlazaGroup)) {
+            vis = false;
+          }
+          if (insideFirstElderHall && (c.obj === scene.userData.secondElderHallGroup || c.obj === scene.userData.sectMasterHallGroup || c.obj === scene.userData.innerPlazaGroup)) {
             vis = false;
           }
           if (c.obj.visible !== vis) c.obj.visible = vis;
@@ -5069,6 +5201,8 @@ window.World3D = (() => {
       QINGYUN_SECOND_ELDER_CENTER,
       SECOND_ELDER_HALL_BOUNDS,
       QINGYUN_RIGHT_ELDER_HALL,
+      QINGYUN_FIRST_ELDER_CENTER,
+      FIRST_ELDER_HALL_BOUNDS,
       QINGYUN_SECT_MASTER_HALL,
       IRON_PALM_ARENA_CENTER,
       RIVERBANK_CENTER,
@@ -5100,6 +5234,7 @@ window.World3D = (() => {
       setUgCeilingBroken,
       setInnerGateOpened,
       setGreenGateAwakened,
+      setFirstElderCeilingState,
       triggerBellStrike,
       resolveCollision,
       resolveCameraPosition,

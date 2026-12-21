@@ -1639,9 +1639,9 @@ window.GAME_DATA = (() => {
     { id: 'qingyun_inner', region: '第三域・青雲仙宗', name: '青雲宗內門演武廣場', desc: '內門殿宇與演武大廣場', x: 0, z: -2220, radius: 75 },
     { id: 'qingyun_core', region: '第三域・青雲核心', name: '青雲核心廣場（守門傀儡／雙長老）', desc: '四象核心廣場與三大殿', x: 0, z: -2455, radius: 95 },
     { id: 'sect_master', region: '第三域・青雲核心', name: '青雲宗・宗主大殿（玄機子）', desc: '至高宗主大殿', x: 0, z: -2618, radius: 68 },
-    { id: 'endless_desert', region: '第四域・西漠罪土', name: '無盡沙海＆古國遺跡', desc: '青雲宗後方沙海・毒巨蠍棲地', x: 0, z: -2755, radius: 115 },
-    { id: 'demon_cave', region: '第四域・西漠罪土', name: '風蝕魔窟', desc: '西漠風蝕奇岩魔窟', x: -96, z: -3010, radius: 72 },
-    { id: 'lawless_city', region: '第四域・西漠罪土', name: '無主之城', desc: '流放罪修聚集的荒漠孤城', x: 0, z: -3260, radius: 92 }
+    { id: 'endless_desert', region: '第四域・西漠罪土', name: '無盡沙海＆古國遺跡', desc: '青雲宗後方沙海・10隻毒巨蠍棲地', x: 0, z: -2765, radius: 130 },
+    { id: 'demon_cave', region: '第四域・西漠罪土', name: '風蝕魔窟', desc: '西漠風蝕奇岩魔窟', x: -112, z: -3420, radius: 85 },
+    { id: 'lawless_city', region: '第四域・西漠罪土', name: '無主之城', desc: '流放罪修聚集的荒漠孤城', x: 0, z: -3820, radius: 105 }
   ];
 
   function createWanHuoSword() {

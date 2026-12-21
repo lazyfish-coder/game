@@ -541,14 +541,14 @@
     if (!world) return '青石鎮廢墟';
     if (world.isInSwordTomb && world.isInSwordTomb(player.pos.x, player.pos.z)) return '青雲宗秘境・萬古劍冢';
     if (player.pos.x <= -54 && player.pos.z <= -2016 && player.pos.z >= -2054) return '青雲禁地小徑（通往萬古劍冢）';
-    if (player.pos.z <= -4300) {
+    if (player.pos.z <= -4900) {
       if (player.pos.x < -110) return '領域展開・劍獄煉獄';
       if (player.pos.x > 110) return '領域展開・太古森林';
       return '領域展開・焦炎火獄';
     }
-    if (player.pos.z <= -3185) return '西漠罪土・無主之城';
-    if (player.pos.z <= -2945 && player.pos.x <= -52) return '西漠罪土・風蝕魔窟';
-    if (player.pos.z <= -2860 && player.pos.x >= 32) return '西漠罪土・地下古國遺跡';
+    if (player.pos.z <= -3740) return '西漠罪土・無主之城';
+    if (player.pos.z <= -3320 && player.pos.x <= -56) return '西漠罪土・風蝕魔窟';
+    if (player.pos.z <= -3070 && player.pos.x >= 40) return '西漠罪土・地下古國遺跡';
     if (player.pos.z <= -2690) return '西漠罪土・無盡沙海';
     if (player.pos.z <= -2580) return '青雲宗・宗主大殿';
     if (player.pos.z <= -2370) return '青雲宗・核心四象廣場';
@@ -14719,8 +14719,8 @@
     clearSectMasterEffects();
     sectMasterBoss.domainPhase = phase;
     const ar = phase === 'fire'
-      ? ((world && world.FIRE_PRISON_ARENA) || { x: 0, z: -4500, y: 10.0 })
-      : ((world && world.SWORD_PRISON_ARENA) || { x: -220, z: -4500, y: 10.0 });
+      ? ((world && world.FIRE_PRISON_ARENA) || { x: 0, z: -5100, y: 10.0 })
+      : ((world && world.SWORD_PRISON_ARENA) || { x: -220, z: -5100, y: 10.0 });
     if (player.swordFlight) player.swordFlightAlt = 0;
     player.pos.set(ar.x, ar.y, ar.z + 24);
     if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
@@ -14754,6 +14754,189 @@
       isBoss: true,
       onTeleport: () => _commitSectMasterDomainTeleport(phase)
     });
+  }
+
+  // 擊敗宗主玄機子後：【玩家一拳轟爛宗主大殿後門】過場動畫（揭示 1.4 公里無盡沙海！）
+  const sectMasterGateSmashAnim = {
+    active: false,
+    timer: 0,
+    duration: 2.85,
+    smashed: false,
+    onDone: null,
+    debris: [],
+    fistGlow: null
+  };
+
+  function _cleanupGateSmashDebris() {
+    for (let i = sectMasterGateSmashAnim.debris.length - 1; i >= 0; i--) {
+      const d = sectMasterGateSmashAnim.debris[i];
+      if (d.mesh) scene.remove(d.mesh);
+    }
+    sectMasterGateSmashAnim.debris.length = 0;
+    if (sectMasterGateSmashAnim._sharedGeo) { sectMasterGateSmashAnim._sharedGeo.dispose(); sectMasterGateSmashAnim._sharedGeo = null; }
+    if (sectMasterGateSmashAnim._sharedStoneMat) { sectMasterGateSmashAnim._sharedStoneMat.dispose(); sectMasterGateSmashAnim._sharedStoneMat = null; }
+    if (sectMasterGateSmashAnim._sharedGoldMat) { sectMasterGateSmashAnim._sharedGoldMat.dispose(); sectMasterGateSmashAnim._sharedGoldMat = null; }
+    if (sectMasterGateSmashAnim.fistGlow) {
+      scene.remove(sectMasterGateSmashAnim.fistGlow);
+      if (sectMasterGateSmashAnim.fistGlow.geometry) sectMasterGateSmashAnim.fistGlow.geometry.dispose();
+      if (sectMasterGateSmashAnim.fistGlow.material) sectMasterGateSmashAnim.fistGlow.material.dispose();
+      sectMasterGateSmashAnim.fistGlow = null;
+    }
+  }
+
+  function startSectMasterBackGateSmashCutscene(onDone) {
+    _cleanupGateSmashDebris();
+    closeModals();
+    clearHeldInputs();
+    if (playerDomainState.active) endPlayerDomainExpansion(true);
+    if (player.swordFlight) player.swordFlightAlt = 0;
+    // 先確保北門處於完整封印狀態，讓玩家親眼看見自己一拳把它轟得粉碎！
+    if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(false);
+
+    sectMasterGateSmashAnim.active = true;
+    sectMasterGateSmashAnim.timer = 0;
+    sectMasterGateSmashAnim.duration = 2.85;
+    sectMasterGateSmashAnim.smashed = false;
+    sectMasterGateSmashAnim.onDone = onDone || null;
+
+    player.pos.set(0, 10.0, -2662);
+    player.rotY = Math.PI; // 正對北方宗主後門 (z = -2686)
+    camCtrl.yaw = 0;
+    if (player.meshData && player.meshData.root) {
+      player.meshData.root.position.copy(player.pos);
+      player.meshData.root.rotation.y = player.rotY;
+    }
+    if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
+
+    const fg = new THREE.Mesh(
+      new THREE.SphereGeometry(0.95, 14, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    fg.position.set(0, 11.8, -2663.2);
+    scene.add(fg);
+    sectMasterGateSmashAnim.fistGlow = fg;
+
+    AUDIO.bossCharge(true);
+    showToast('💥 破鎖神威匯聚雙拳——一拳轟碎宗主大殿北門，殺出西漠無盡沙海！', 'gold');
+  }
+
+  function updateSectMasterBackGateSmashCutscene(dt, elapsed) {
+    if (!sectMasterGateSmashAnim.active) return;
+    sectMasterGateSmashAnim.timer += dt;
+    const t = sectMasterGateSmashAnim.timer;
+    const gateZ = -2686;
+
+    if (t < 0.82) {
+      // 階段 1 (0 ~ 0.82s)：疾步衝向北側封印巨門，右拳匯聚熾烈金紅神威！
+      const p = t / 0.82;
+      const ease = p * p * (3 - 2 * p);
+      player.pos.set(0, 10.0, -2662 - ease * 16.5); // 衝至 z = -2678.5
+      player.rotY = Math.PI;
+      if (player.meshData && player.meshData.root) {
+        player.meshData.root.position.copy(player.pos);
+        player.meshData.root.rotation.y = player.rotY;
+        window.Entities3D.animatePlayer(player.meshData, { moving: true, running: true, speed: 18, attackTimer: 0, castingTimer: 0.2 }, dt, elapsed);
+      }
+      if (sectMasterGateSmashAnim.fistGlow) {
+        sectMasterGateSmashAnim.fistGlow.position.set(player.pos.x + 0.55, 11.8, player.pos.z - 1.1);
+        sectMasterGateSmashAnim.fistGlow.scale.setScalar(0.6 + p * 1.65);
+      }
+      camera.position.lerp(new THREE.Vector3(7.5 - p * 2.5, 13.8, player.pos.z + 11.5), Math.min(1, dt * 8));
+      camera.lookAt(0, 14.5, gateZ);
+    } else if (t < 1.12) {
+      // 階段 2 (0.82 ~ 1.12s)：蓄力拉拳，空氣震顫！
+      const p = (t - 0.82) / 0.30;
+      player.pos.set(0, 10.0, -2678.5 - p * 4.2);
+      if (player.meshData && player.meshData.root) {
+        player.meshData.root.position.copy(player.pos);
+        window.Entities3D.animatePlayer(player.meshData, { moving: false, attackTimer: 0.35, comboStep: 3 }, dt, elapsed);
+      }
+      if (sectMasterGateSmashAnim.fistGlow) {
+        sectMasterGateSmashAnim.fistGlow.position.set(player.pos.x, 12.1, player.pos.z - 1.5);
+        sectMasterGateSmashAnim.fistGlow.scale.setScalar(2.2 + p * 1.4);
+      }
+      camera.position.set(5.2 + (Math.random() - 0.5) * 0.3, 13.5, player.pos.z + 9.5);
+      camera.lookAt(0, 15.0, gateZ);
+    } else {
+      // 階段 3 (1.12s)：一拳轟爛整座宗主大殿後門！！34 塊巨石金塊漫天炸飛，露出 1.4 公里無盡沙海！
+      if (!sectMasterGateSmashAnim.smashed) {
+        sectMasterGateSmashAnim.smashed = true;
+        if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
+        if (sectMasterGateSmashAnim.fistGlow) sectMasterGateSmashAnim.fistGlow.visible = false;
+        AUDIO.floorSmash();
+        AUDIO.heavenSplitExplosion(false);
+        camCtrl.shakeIntensity = 2.0;
+
+        const impactPos = new THREE.Vector3(0, 14.5, gateZ);
+        spawnRingVfx(impactPos, 2.0, 44.0, 0xffd54f, 1.0, 0.45);
+        spawnRingVfx(new THREE.Vector3(0, 10.5, gateZ - 4), 1.5, 36.0, 0xff6e2b, 0.9, 0.4);
+        spawnSparkBurst(impactPos, 0xffe066, 36, 26);
+        spawnSparkBurst(new THREE.Vector3(0, 13.0, gateZ - 2), 0xff7b29, 28, 22);
+        addFloatingText(new THREE.Vector3(0, 19.5, gateZ), '💥 轟碎宗門後門・直通無盡沙海！', '#ffe066', 30);
+
+        const debGeo = new THREE.DodecahedronGeometry(1.55, 0);
+        const debStoneMat = new THREE.MeshLambertMaterial({ color: 0x4b5c6b, emissive: 0x161f28, emissiveIntensity: 0.4 });
+        const debGoldMat = new THREE.MeshLambertMaterial({ color: 0xf5cb5c, emissive: 0x6e4408, emissiveIntensity: 0.4 });
+        sectMasterGateSmashAnim._sharedGeo = debGeo;
+        sectMasterGateSmashAnim._sharedStoneMat = debStoneMat;
+        sectMasterGateSmashAnim._sharedGoldMat = debGoldMat;
+        for (let i = 0; i < 34; i++) {
+          const dm = new THREE.Mesh(debGeo, i % 4 === 0 ? debGoldMat : debStoneMat);
+          const sc = 0.65 + Math.random() * 1.45;
+          dm.scale.set(sc * 1.2, sc * 0.8, sc);
+          dm.position.set((Math.random() - 0.5) * 30, 11.5 + Math.random() * 16, gateZ - 1);
+          scene.add(dm);
+          sectMasterGateSmashAnim.debris.push({
+            mesh: dm,
+            vx: (Math.random() - 0.5) * 28,
+            vy: 8 + Math.random() * 18,
+            vz: -(22 + Math.random() * 36),
+            rx: (Math.random() - 0.5) * 10,
+            ry: (Math.random() - 0.5) * 10
+          });
+        }
+        if (world && world.refreshVisibility) world.refreshVisibility(new THREE.Vector3(0, 10, gateZ - 35));
+      }
+
+      // 更新漫天飛散的碎門巨石物理
+      for (let i = 0; i < sectMasterGateSmashAnim.debris.length; i++) {
+        const d = sectMasterGateSmashAnim.debris[i];
+        d.vy -= 36 * dt;
+        d.mesh.position.x += d.vx * dt;
+        d.mesh.position.y += d.vy * dt;
+        d.mesh.position.z += d.vz * dt;
+        const gy = world.getHeightAt(d.mesh.position.x, d.mesh.position.z) + 0.7;
+        if (d.mesh.position.y < gy) {
+          d.mesh.position.y = gy;
+          d.vy *= -0.28;
+          d.vx *= 0.75;
+          d.vz *= 0.75;
+        }
+        d.mesh.rotation.x += d.rx * dt;
+        d.mesh.rotation.y += d.ry * dt;
+      }
+
+      // 鏡頭穿過剛被轟碎的巨門，壯麗俯瞰遠方的無盡沙海、地下古國遺跡與無主之城！
+      const p2 = Math.min(1, (t - 1.12) / (sectMasterGateSmashAnim.duration - 1.12));
+      const shake = (1 - p2) * 0.9;
+      camera.position.lerp(
+        new THREE.Vector3((Math.random() - 0.5) * shake, 14.5 + p2 * 10.5 + (Math.random() - 0.5) * shake, gateZ + 12 - p2 * 30),
+        Math.min(1, dt * 6)
+      );
+      camera.lookAt(0, 8.5, gateZ - 140);
+    }
+
+    if (t >= sectMasterGateSmashAnim.duration) {
+      const cb = sectMasterGateSmashAnim.onDone;
+      sectMasterGateSmashAnim.active = false;
+      sectMasterGateSmashAnim.onDone = null;
+      _cleanupGateSmashDebris();
+      player.pos.set(0, 10.0, -2676);
+      player.rotY = Math.PI;
+      camCtrl.yaw = 0;
+      if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
+      if (typeof cb === 'function') cb();
+    }
   }
 
   function damageSectMasterBoss(dmg, isCrit = false) {
@@ -14823,21 +15006,22 @@
           showToast('🔥 獲得彩色神器武器【萬火劍】（攻擊 +135% · 每擊從背後法陣召喚 3 顆火球合計 1.5 倍基傷）！', 'gold');
         }
       }
-      // 解鎖至寶【青雲神舟】並開啟宗主大殿北側通往【無盡沙海】的古道封印！
+      // 解鎖至寶【青雲神舟】（首通由玩家在動畫中親手一拳轟爛宗主大殿後門！）
       state.spiritBoatUnlocked = true;
-      if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
       if (!Array.isArray(state.visitedWaypoints)) state.visitedWaypoints = ['village'];
       if (!state.visitedWaypoints.includes('sect_master')) state.visitedWaypoints.push('sect_master');
-      showToast('⛵ 獲得至寶【青雲神舟】（按 V 任意傳送去過之地），並開啟大殿北門直通【無盡沙海】！', 'gold');
       const firstClear = !state.sectMasterShacklesBroken;
+      if (!firstClear && world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
+      showToast('⛵ 獲得至寶【青雲神舟】（按 V 任意傳送去過之地）！', 'gold');
       markUnsaved();
       updateBossHUD();
       updateHUD();
 
       if (firstClear) {
         startShackleBreakCutscene('sect_master_double', () => {
-          showToast('👑 擊敗青雲宗主・玄機子！驚天真相揭開——真正的幕後黑手竟來自「中州聖地」！', 'gold');
-          showBossRewardsModal({
+          startSectMasterBackGateSmashCutscene(() => {
+            showToast('👑 擊敗青雲宗主・玄機子！驚天真相揭開——真正的幕後黑手竟來自「中州聖地」！', 'gold');
+            showBossRewardsModal({
             bossName: '【區域守關】青雲宗宗主・玄機子',
             subtitle: '交戰後玄機子吐血倒地，你才發現青雲宗竟也是被推到台前的替死鬼——青石鎮屠村當晚，連他自己也被神秘強者重傷，真正的黑手直指更上層的「中州聖地」！',
             items: [
@@ -14872,6 +15056,7 @@
                 desc: '體內第 20、21 道枷鎖齊崩！【木・木刺】臻至大成一次刺出 3 根巨木，並覺醒終極木系領域【森林領域】將所有人拖入林海，30 秒內不斷破土刺出 1 倍基傷巨木刺！'
               }
             ]
+            });
           });
         });
       } else {
@@ -23095,7 +23280,7 @@
       }
 
       if (!inPlayerDom) {
-        if (isScorpion) m.pos.z = Math.max(-3175, Math.min(-2748, m.pos.z));
+        if (isScorpion) m.pos.z = Math.max(-3680, Math.min(-2748, m.pos.z));
         if (isTurtle && m.pos.z < -1404) m.pos.z = -1404;
         if (isWaterman && m.pos.z < -1792) m.pos.z = -1792;
         if (isDisciple) {
@@ -28407,11 +28592,12 @@
     });
     mobs.push(createMob({ x: 0, z: -2231, isInnerPlazaSquad: true, squadPassive: squadPassiveInit }, 'qingyun_captain'));
 
-    // 第四域・西漠無盡沙海＆地下古國遺跡：首批 9 隻【毒巨蠍】（8000血 / 300傷 / 兩倍長毒尾刺中20秒泛紫每秒-30血！）
+    // 第四域・西漠無盡沙海＆地下古國遺跡：10 隻【毒巨蠍】（8000血 / 300傷 / 兩倍長毒尾刺中20秒泛紫每秒-30血！）
     const desertScorpionSpots = [
-      [-18, -2790], [22, -2805], [0, -2855],
-      [-46, -2890], [42, -2895], [76, -2955],
-      [-32, -2980], [24, -3035], [-58, -3065]
+      [-18, -2790], [22, -2810], [0, -2865],
+      [-48, -2925], [46, -2945], [-16, -3035],
+      [68, -3105], [92, -3215], [-44, -3275],
+      [26, -3355]
     ];
     desertScorpionSpots.forEach(([sx, sz]) => mobs.push(createMob({ x: sx, z: sz }, 'desert_scorpion')));
 
@@ -28590,6 +28776,12 @@
         render2DOverlay(dt);
       } else if (spiritBoatSailAnim.active) {
         updateSpiritBoatSail(dt);
+      } else if (sectMasterGateSmashAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.5, simElapsed, player.pos);
+        updateSectMasterBackGateSmashCutscene(dt, simElapsed);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
       } else if (domainExpandAnim.active) {
         simElapsed += dt * 0.2;
         world.update(dt * 0.25, simElapsed, player.pos);

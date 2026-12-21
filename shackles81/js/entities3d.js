@@ -9756,6 +9756,270 @@ window.Entities3D = (() => {
     return g;
   }
 
+  // --------------------------------------------------------------------------
+  // 【區域守關・青雲宗宗主・玄機子】至高劍火雙絕宗主 3D 模型
+  // （帝皇玄金層疊道袍＋左炎右劍雙神肩甲＋背後四劍四火太極雙輪＋玄機天炎仙劍！）
+  // --------------------------------------------------------------------------
+  function createSectMasterMesh() {
+    const root = new THREE.Group();
+    const robeMat = new THREE.MeshLambertMaterial({ color: 0x0e1a2e, emissive: 0x071224, emissiveIntensity: 0.48 });
+    const innerMat = new THREE.MeshLambertMaterial({ color: 0xf4f8ff, emissive: 0x243b5e, emissiveIntensity: 0.25 });
+    const goldMat = new THREE.MeshLambertMaterial({ color: 0xffd54f, emissive: 0xb87308, emissiveIntensity: 0.72 });
+    const crimsonMat = new THREE.MeshLambertMaterial({ color: 0x8f1a18, emissive: 0x5c0e0c, emissiveIntensity: 0.55 });
+    const skinMat = new THREE.MeshLambertMaterial({ color: 0xf0d5bc });
+    const hairMat = new THREE.MeshLambertMaterial({ color: 0xf7f9ff });
+    const cyanGlowMat = new THREE.MeshBasicMaterial({ color: 0x6effdf, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+    const fireGlowMat = new THREE.MeshBasicMaterial({ color: 0xff6218, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+    const swordBladeMat = new THREE.MeshBasicMaterial({ color: 0xe6ffff });
+    const flashMaterials = [robeMat, innerMat, goldMat, crimsonMat];
+
+    const body = new THREE.Group();
+    body.position.y = 1.38;
+    root.add(body);
+
+    // 1. 至高宗主玄金道袍長擺
+    const robePts = [
+      new THREE.Vector2(0.98, -1.34),
+      new THREE.Vector2(0.76, -0.84),
+      new THREE.Vector2(0.5, -0.32),
+      new THREE.Vector2(0.4, 0.14),
+      new THREE.Vector2(0.5, 0.66),
+      new THREE.Vector2(0.6, 1.14),
+      new THREE.Vector2(0.32, 1.3)
+    ];
+    body.add(new THREE.Mesh(new THREE.LatheGeometry(robePts, 18), robeMat));
+    const innerFront = new THREE.Mesh(new THREE.BoxGeometry(0.48, 2.0, 0.36), innerMat);
+    innerFront.position.set(0, -0.1, 0.28);
+    const hemRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.06, 6, 22), goldMat);
+    hemRing.rotation.x = Math.PI / 2; hemRing.position.y = -1.28;
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.47, 0.24, 14), goldMat);
+    belt.position.y = 0.18;
+    const sashFire = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.28, 0.06), crimsonMat);
+    sashFire.position.set(-0.14, -0.46, 0.45);
+    const sashSword = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.28, 0.06), goldMat);
+    sashSword.position.set(0.14, -0.46, 0.45);
+    body.add(innerFront, hemRing, belt, sashFire, sashSword);
+
+    // 非對稱「左炎右劍」宗主雙神肩甲
+    const shL = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), crimsonMat);
+    shL.scale.set(1.2, 0.78, 1.05); shL.position.set(0.68, 1.12, 0);
+    const shLFlame = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.46, 5), fireGlowMat);
+    shLFlame.position.set(0.76, 1.44, 0);
+    const shR = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), goldMat);
+    shR.scale.set(1.2, 0.78, 1.05); shR.position.set(-0.68, 1.12, 0);
+    const shRWing = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.56, 4), cyanGlowMat);
+    shRWing.position.set(-0.82, 1.46, 0); shRWing.rotation.z = 0.4;
+    body.add(shL, shLFlame, shR, shRWing);
+
+    // 2. 威嚴仙尊頭雕（銀髮飄髯＋帝皇太極玄冠）
+    const headG = new THREE.Group();
+    headG.position.set(0, 1.56, 0.04);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.29, 14, 12), skinMat);
+    head.scale.set(0.92, 1.06, 0.96);
+    const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.24, 8), goldMat);
+    crownBase.position.y = 0.3;
+    const crownSpire = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), cyanGlowMat);
+    crownSpire.position.set(0, 0.56, 0.04);
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.034, 6, 6), fireGlowMat);
+    eyeL.position.set(0.1, 0.03, 0.26);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.034, 6, 6), cyanGlowMat);
+    eyeR.position.set(-0.1, 0.03, 0.26);
+    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.86, 8), hairMat);
+    beard.rotation.x = Math.PI; beard.position.set(0, -0.48, 0.18);
+    const backHair = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.18, 0.15), hairMat);
+    backHair.position.set(0, -0.36, -0.22);
+    headG.add(head, crownBase, crownSpire, eyeL, eyeR, beard, backHair);
+    body.add(headG);
+
+    // 3. 右臂持【玄機天炎仙劍】＋ 左臂掌心懸浮【熾熱神火球】
+    const rightArm = new THREE.Group();
+    rightArm.position.set(-0.66, 1.04, 0.02);
+    const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.3, 0.96, 8), robeMat);
+    rSleeve.position.y = -0.44;
+    const rCuff = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.038, 6, 12), goldMat);
+    rCuff.rotation.x = Math.PI / 2; rCuff.position.y = -0.9;
+    const swordG = new THREE.Group();
+    swordG.position.set(0, -0.98, 0.12);
+    swordG.rotation.x = Math.PI * 0.45;
+    const sHilt = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 6), goldMat);
+    const sGuard = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.09, 0.12), goldMat);
+    sGuard.position.y = 0.22;
+    const sBlade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.55, 0.035), swordBladeMat);
+    sBlade.position.y = 1.5;
+    const sAura = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.65, 0.06), cyanGlowMat);
+    sAura.position.y = 1.5;
+    swordG.add(sHilt, sGuard, sBlade, sAura);
+    rightArm.add(rSleeve, rCuff, swordG);
+    body.add(rightArm);
+
+    const leftArm = new THREE.Group();
+    leftArm.position.set(0.66, 1.04, 0.02);
+    const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.3, 0.96, 8), robeMat);
+    lSleeve.position.y = -0.44;
+    const lCuff = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.038, 6, 12), crimsonMat);
+    lCuff.rotation.x = Math.PI / 2; lCuff.position.y = -0.9;
+    const palmOrb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), fireGlowMat);
+    palmOrb.position.set(0, -1.14, 0.14);
+    leftArm.add(lSleeve, lCuff, palmOrb);
+    body.add(leftArm);
+
+    // 4. 背後至高【太極劍火雙輪光背】（4 柄飛劍＋4 顆神火珠反向旋轉！）
+    const haloOuter = new THREE.Group();
+    haloOuter.position.set(0, 1.32, -0.66);
+    haloOuter.add(new THREE.Mesh(new THREE.TorusGeometry(1.95, 0.075, 6, 28), goldMat));
+    const miniSwordGeo = new THREE.ConeGeometry(0.09, 0.95, 4);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const ms = new THREE.Mesh(miniSwordGeo, cyanGlowMat);
+      ms.position.set(Math.cos(a) * 1.95, Math.sin(a) * 1.95, 0);
+      ms.rotation.z = a - Math.PI / 2;
+      haloOuter.add(ms);
+    }
+    const haloInner = new THREE.Group();
+    haloInner.position.set(0, 1.32, -0.58);
+    haloInner.add(new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.055, 6, 24), fireGlowMat));
+    const miniOrbGeo = new THREE.SphereGeometry(0.18, 8, 6);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const mo = new THREE.Mesh(miniOrbGeo, fireGlowMat);
+      mo.position.set(Math.cos(a) * 1.38, Math.sin(a) * 1.38, 0);
+      haloInner.add(mo);
+    }
+    body.add(haloOuter, haloInner);
+
+    // 腳下雙色太極劍火領域光環
+    const footRing = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.75, 32), goldMat);
+    footRing.rotation.x = -Math.PI / 2;
+    footRing.position.y = 0.08;
+    root.add(footRing);
+
+    root.scale.setScalar(1.34);
+    return { root, body, headG, rightArm, leftArm, palmOrb, haloOuter, haloInner, footRing, flashMaterials };
+  }
+
+  function animateSectMaster(md, opts, dt, elapsed) {
+    if (!md) return;
+    const st = (opts && opts.state) || 'idle';
+    const moving = Boolean(opts && opts.moving);
+    md.body.position.y = 1.38 + Math.sin(elapsed * 2.6) * 0.16;
+    if (md.haloOuter) md.haloOuter.rotation.z += dt * (st === 'idle' ? 0.9 : 3.2);
+    if (md.haloInner) md.haloInner.rotation.z -= dt * (st === 'idle' ? 1.2 : 3.8);
+    if (md.footRing) md.footRing.rotation.z += dt * 1.4;
+
+    let rX = -0.28, rZ = -0.15, lX = -0.28, lZ = 0.15;
+    if (st === 'divine_sword') {
+      rX = -2.4 + Math.sin(elapsed * 22) * 0.18; rZ = -0.15;
+      lX = 0.15; lZ = 0.4;
+    } else if (st === 'sword_cannon' || st === 'slash1_strike') {
+      rX = -1.65; rZ = 0.12; lX = -0.6; lZ = 0.35;
+    } else if (st === 'charge_slash2' || st === 'myriad_fire_array' || st === 'sword_pillar_array') {
+      rX = -2.8; rZ = -0.35; lX = -2.8; lZ = 0.35;
+    } else if (st === 'slash3') {
+      rX = -1.35 + Math.sin(elapsed * 24) * 1.05; rZ = Math.cos(elapsed * 24) * 0.7;
+      lX = -0.6; lZ = 0.35;
+    } else if (st === 'domain_cast') {
+      rX = -1.8; rZ = -1.15; lX = -1.8; lZ = 1.15;
+    } else if (moving) {
+      rX = -0.3 + Math.sin(elapsed * 6) * 0.26;
+      lX = -0.3 - Math.sin(elapsed * 6) * 0.26;
+    }
+    const k = Math.min(1, dt * 12);
+    md.rightArm.rotation.x += (rX - md.rightArm.rotation.x) * k;
+    md.rightArm.rotation.z += (rZ - md.rightArm.rotation.z) * k;
+    md.leftArm.rotation.x += (lX - md.leftArm.rotation.x) * k;
+    md.leftArm.rotation.z += (lZ - md.leftArm.rotation.z) * k;
+    if (md.palmOrb) {
+      md.palmOrb.scale.setScalar((st === 'myriad_fire_array' || st === 'domain_cast') ? (1.6 + Math.sin(elapsed * 20) * 0.3) : 1.0);
+    }
+  }
+
+  // 【劍炮】巨型青金能量劍砲彈（神劍彈頭＋雙旋光環＋彗星劍芒拖尾，共用零分配！）
+  let _scCache = null;
+  function createSwordCannonMesh() {
+    if (!_scCache) {
+      const bladeGeo = new THREE.ConeGeometry(0.68, 5.4, 4);
+      bladeGeo.rotateX(Math.PI / 2);
+      const tailGeo = new THREE.ConeGeometry(1.15, 4.8, 10, 1, true);
+      tailGeo.rotateX(-Math.PI / 2);
+      _scCache = {
+        bladeGeo,
+        tailGeo,
+        ringGeo: new THREE.TorusGeometry(1.55, 0.14, 6, 20),
+        coreMat: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+        auraMat: new THREE.MeshBasicMaterial({ color: 0x58ffd2, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+        ringMat: new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+      };
+    }
+    const g = new THREE.Group();
+    const blade = new THREE.Mesh(_scCache.bladeGeo, _scCache.coreMat); blade.position.z = 1.2;
+    const tail = new THREE.Mesh(_scCache.tailGeo, _scCache.auraMat); tail.position.z = -2.2;
+    const r1 = new THREE.Mesh(_scCache.ringGeo, _scCache.ringMat);
+    const r2 = new THREE.Mesh(_scCache.ringGeo, _scCache.ringMat);
+    r1.rotation.set(0.5, 0.4, 0); r2.rotation.set(-0.5, -0.4, Math.PI / 2);
+    g.add(blade, tail, r1, r2);
+    g.scale.setScalar(1.55);
+    g.userData = { spinRings: [r1, r2], sharedMats: true };
+    return g;
+  }
+
+  // 【劍柱陣】50m 移動青金劍氣龍捲柱（旋渦劍風＋4 條螺旋劍光環＋發光劍紋底座！）
+  let _spCache = null;
+  function createMovingSwordPillarMesh(radius = 3.1) {
+    if (!_spCache) {
+      const tb = _getFireTexBundle();
+      _spCache = {
+        outerGeo: new THREE.CylinderGeometry(1.05, 1.25, 50, 14, 1, true),
+        coreGeo: new THREE.CylinderGeometry(0.45, 0.56, 50, 10, 1, true),
+        ringGeo: new THREE.TorusGeometry(1.38, 0.15, 6, 20),
+        baseGeo: new THREE.RingGeometry(0.65, 1.35, 22),
+        outerMat: new THREE.MeshBasicMaterial({ map: tb.flameTex, color: 0x48ffe0, transparent: true, opacity: 0.84, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+        coreMat: new THREE.MeshBasicMaterial({ color: 0xeaffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+        ringMat: new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending, depthWrite: false })
+      };
+    }
+    const g = new THREE.Group();
+    const outer = new THREE.Mesh(_spCache.outerGeo, _spCache.outerMat);
+    outer.position.y = 25; outer.scale.set(radius, 1, radius);
+    const core = new THREE.Mesh(_spCache.coreGeo, _spCache.coreMat);
+    core.position.y = 25; core.scale.set(radius, 1, radius);
+    const base = new THREE.Mesh(_spCache.baseGeo, _spCache.ringMat);
+    base.rotation.x = -Math.PI / 2; base.position.y = 0.22; base.scale.setScalar(radius);
+    g.add(outer, core, base);
+    [8, 20, 32, 43].forEach((ry, idx) => {
+      const r = new THREE.Mesh(_spCache.ringGeo, _spCache.ringMat);
+      r.position.y = ry; r.scale.setScalar(radius);
+      r.rotation.set(Math.PI / 2 + (idx % 2 ? 0.36 : -0.36), idx * 0.8, 0.25);
+      g.add(r);
+    });
+    g.userData.sharedMats = true;
+    return g;
+  }
+
+  // 【萬火陣】天降赤焰火箭彈（熔岩箭鏃＋動態流火拖尾，共用零分配！）
+  let _faCache = null;
+  function createFallingFireArrowMesh(scale = 1.0) {
+    if (!_faCache) {
+      const tb = _getFireTexBundle();
+      const headGeo = new THREE.ConeGeometry(0.28, 2.2, 5);
+      headGeo.rotateX(Math.PI / 2);
+      const tailGeo = new THREE.ConeGeometry(0.45, 2.8, 7, 1, true);
+      tailGeo.rotateX(-Math.PI / 2);
+      _faCache = {
+        headGeo,
+        tailGeo,
+        headMat: new THREE.MeshBasicMaterial({ color: 0xfff0a0 }),
+        tailMat: new THREE.MeshBasicMaterial({ map: tb.flameTex, color: 0xff5212, transparent: true, opacity: 0.86, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      };
+    }
+    const g = new THREE.Group();
+    const head = new THREE.Mesh(_faCache.headGeo, _faCache.headMat); head.position.z = 0.7;
+    const tail = new THREE.Mesh(_faCache.tailGeo, _faCache.tailMat); tail.position.z = -1.3;
+    g.add(head, tail);
+    g.scale.setScalar(scale);
+    g.userData.sharedMats = true;
+    return g;
+  }
+
   // 【木・木刺】從地板猛然刺出的參天青靈神木巨刺！
   const _WSPIKE_TRUNK_GEO = new THREE.ConeGeometry(1.65, 13.5, 8);
   const _WSPIKE_SUB_GEO = new THREE.ConeGeometry(0.72, 6.2, 6);
@@ -9850,6 +10114,11 @@ window.Entities3D = (() => {
     animateSecondElder,
     createFirstElderMesh,
     animateFirstElder,
+    createSectMasterMesh,
+    animateSectMaster,
+    createSwordCannonMesh,
+    createMovingSwordPillarMesh,
+    createFallingFireArrowMesh,
     createFireArrayDiscMesh,
     createFireballProjMesh,
     createGroundFirePatchMesh,

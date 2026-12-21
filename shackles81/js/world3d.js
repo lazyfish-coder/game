@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -360, maxX: 280, minZ: -2740, maxZ: 122 };
+  const WORLD_BOUNDS = { minX: -360, maxX: 340, minZ: -3220, maxZ: 122 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -43,6 +43,12 @@ window.World3D = (() => {
   const QINGYUN_FIRST_ELDER_CENTER = { x: 162, z: -2455 };
   const FIRST_ELDER_HALL_BOUNDS = { minX: 94, maxX: 230, minZ: -2527, maxZ: -2383, ceilingY: 56.5 };
   const QINGYUN_SECT_MASTER_HALL = { x: 0, z: -2636 };
+  const QINGYUN_SECT_MASTER_CENTER = { x: 0, z: -2636 };
+  const SECT_MASTER_HALL_BOUNDS = { minX: -76, maxX: 76, minZ: -2686, maxZ: -2586, ceilingY: 62.5 };
+  // 三大獨立領域空間戰場（透過瞬間傳送切換地形，零建築穿模且極致流暢！）
+  const FIRE_PRISON_ARENA = { x: 0, z: -3120, y: 10.0, radius: 74 };
+  const SWORD_PRISON_ARENA = { x: -220, z: -3120, y: 10.0, radius: 74 };
+  const FOREST_DOMAIN_ARENA = { x: 220, z: -3120, y: 10.0, radius: 74 };
   const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
   const RIVERBANK_CENTER = { x: 0, z: -1288 };
   const GREAT_RIVER_CENTER = { x: 0, z: -1450 };
@@ -4073,12 +4079,241 @@ window.World3D = (() => {
       boxWalls.push({ minX: 89.5, maxX: 94, minZ: -2531, maxZ: -2473.5, minY: 9.0, maxY: 64.0 });
       boxWalls.push({ minX: 89.5, maxX: 94, minZ: -2436.5, maxZ: -2379, minY: 9.0, maxY: 64.0 });
 
-      // 正北直走：4 倍面積・2 倍高度青雲宗主大殿（雙層金頂，面向南 +Z，暫不開放）
-      const sectMasterHallGroup = buildSealedBossHall(QINGYUN_SECT_MASTER_HALL.x, QINGYUN_SECT_MASTER_HALL.z, 0, '青雲宗・宗主大殿', true);
-      boxWalls.push({ minX: -82, maxX: 82, minZ: -2692, maxZ: -2582, minY: 9.0, maxY: 110.0 });
+      // ── 正北開放至高大殿：【青雲宗・宗主大殿】（區域守關：宗主玄機子！156m × 104m × 56m 雙層金頂帝殿，南側 40m 寬敞開大門！）──
+      const smG = new THREE.Group();
+      smG.position.set(QINGYUN_SECT_MASTER_CENTER.x, 10.0, QINGYUN_SECT_MASTER_CENTER.z);
+      const smWallH = 56;
+      const smWallMat = new THREE.MeshLambertMaterial({ color: 0x162436, emissive: 0x091322, emissiveIntensity: 0.3 });
+      const smFloorMat = new THREE.MeshLambertMaterial({ color: 0x121b28 });
+      const smCarpetMat = new THREE.MeshLambertMaterial({ color: 0x5c1428 });
+      const smRoofMat = new THREE.MeshLambertMaterial({ color: 0x1a2f44, emissive: 0x0a1826, emissiveIntensity: 0.28 });
+
+      const smFloor = new THREE.Mesh(new THREE.BoxGeometry(156, 0.4, 104), smFloorMat);
+      smFloor.position.y = 0.14;
+      const smCarpet = new THREE.Mesh(new THREE.BoxGeometry(30, 0.08, 96), smCarpetMat);
+      smCarpet.position.y = 0.36;
+      const smCarpetTrimGeo = new THREE.BoxGeometry(0.75, 0.1, 96);
+      [-15.4, 15.4].forEach((cx) => {
+        const ct = new THREE.Mesh(smCarpetTrimGeo, bossGoldMat);
+        ct.position.set(cx, 0.38, 0);
+        smG.add(ct);
+      });
+      // 中央【劍火雙絕太極玄環】
+      const smRingOuter = new THREE.Mesh(new THREE.RingGeometry(32.0, 34.4, 48), new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.65, side: THREE.DoubleSide }));
+      smRingOuter.rotation.x = -Math.PI / 2; smRingOuter.position.y = 0.42;
+      const smRingFire = new THREE.Mesh(new THREE.RingGeometry(21.0, 22.8, 36, 1, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: 0.68, side: THREE.DoubleSide }));
+      smRingFire.rotation.x = -Math.PI / 2; smRingFire.position.y = 0.44;
+      const smRingSword = new THREE.Mesh(new THREE.RingGeometry(21.0, 22.8, 36, 1, Math.PI, Math.PI), new THREE.MeshBasicMaterial({ color: 0x58ffd2, transparent: true, opacity: 0.68, side: THREE.DoubleSide }));
+      smRingSword.rotation.x = -Math.PI / 2; smRingSword.position.y = 0.44;
+      smG.add(smFloor, smCarpet, smRingOuter, smRingFire, smRingSword);
+
+      // 北側至高【玄機宗主玉座高台】＋ 劍火雙絕巨型屏風（左赤炎日輪、右青金天劍！）
+      const smDais1 = new THREE.Mesh(new THREE.BoxGeometry(56, 1.8, 18), smWallMat);
+      smDais1.position.set(0, 0.9, -40);
+      const smDais2 = new THREE.Mesh(new THREE.BoxGeometry(38, 1.6, 12), bossGoldMat);
+      smDais2.position.set(0, 2.6, -42);
+      const smScreenFrame = new THREE.Mesh(new THREE.BoxGeometry(40, 28, 2.2), bossGoldMat);
+      smScreenFrame.position.set(0, 17.0, -47.5);
+      const smScreenBody = new THREE.Mesh(new THREE.BoxGeometry(37, 26, 1.8), smRoofMat);
+      smScreenBody.position.set(0, 17.0, -46.8);
+      const smEmblemFire = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.65, 8, 22), new THREE.MeshBasicMaterial({ color: 0xff6218 }));
+      smEmblemFire.position.set(-9.5, 17.5, -45.5);
+      const smEmblemSword = new THREE.Mesh(new THREE.BoxGeometry(1.8, 19.5, 0.6), new THREE.MeshBasicMaterial({ color: 0x6effdf }));
+      smEmblemSword.position.set(9.5, 17.5, -45.5);
+      const smEmblemGuard = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.2, 0.7), bossGoldMat);
+      smEmblemGuard.position.set(9.5, 12.2, -45.4);
+      smG.add(smDais1, smDais2, smScreenFrame, smScreenBody, smEmblemFire, smEmblemSword, smEmblemGuard);
+
+      // 三面 56m 挑高皇城實牆（北/西/東）＋ 南側左右門翼牆（中留 40m 寬 × 30m 高至高敞開大門！）
+      const smNorthW = new THREE.Mesh(new THREE.BoxGeometry(158, smWallH, 4.2), smWallMat);
+      smNorthW.position.set(0, smWallH * 0.5, -51.5);
+      const smSideWGeo = new THREE.BoxGeometry(4.2, smWallH, 106);
+      const smWestW = new THREE.Mesh(smSideWGeo, smWallMat); smWestW.position.set(-77.5, smWallH * 0.5, 0);
+      const smEastW = new THREE.Mesh(smSideWGeo, smWallMat); smEastW.position.set(77.5, smWallH * 0.5, 0);
+      const smSouthWingGeo = new THREE.BoxGeometry(58, smWallH, 4.2);
+      const smSouthW = new THREE.Mesh(smSouthWingGeo, smWallMat); smSouthW.position.set(-49, smWallH * 0.5, 51.5);
+      const smSouthE = new THREE.Mesh(smSouthWingGeo, smWallMat); smSouthE.position.set(49, smWallH * 0.5, 51.5);
+      const smSouthLintel = new THREE.Mesh(new THREE.BoxGeometry(44, 26, 4.6), smWallMat);
+      smSouthLintel.position.set(0, 43.0, 51.5);
+      smG.add(smNorthW, smWestW, smEastW, smSouthW, smSouthE, smSouthLintel);
+
+      // 殿內 12 根 56m 盤龍金柱＋雙色仙燈＋8 座至高炎金鼎爐
+      const smColGeo = new THREE.CylinderGeometry(1.65, 2.0, smWallH, 8);
+      const smCyanLanternMat = new THREE.MeshBasicMaterial({ color: 0x6effdf });
+      [[-58, -36], [58, -36], [-58, -12], [58, -12], [-58, 12], [58, 12], [-58, 36], [58, 36], [-24, -36], [24, -36], [-24, 38], [24, 38]].forEach(([px, pz], idx) => {
+        const col = new THREE.Mesh(smColGeo, bossGoldMat);
+        col.position.set(px, smWallH * 0.5, pz);
+        const base = new THREE.Mesh(seColBaseGeo, smWallMat);
+        base.position.set(px, 0.9, pz);
+        const lan = new THREE.Mesh(seLanternGeo, idx % 2 === 0 ? feLanternMat : smCyanLanternMat);
+        lan.position.set(px < 0 ? px + 3.6 : px - 3.6, 32.0, pz);
+        smG.add(col, base, lan);
+      });
+      [[-42, -38], [42, -38], [-42, -12], [42, -12], [-42, 14], [42, 14], [-42, 38], [42, 38]].forEach(([bx, bz]) => {
+        const bowl = new THREE.Mesh(seBowlGeo, bossGoldMat); bowl.position.set(bx, 2.0, bz);
+        const fl = new THREE.Mesh(seFlameGeo, brazierFlameMat); fl.position.set(bx, 4.8, bz);
+        smG.add(bowl, fl);
+      });
+      // 雙層帝王金頂（總高達 106m！）
+      const smRoofEave = new THREE.Mesh(new THREE.BoxGeometry(170, 4.0, 118), smRoofMat);
+      smRoofEave.position.y = smWallH + 2.0;
+      const smRoof1 = new THREE.Mesh(new THREE.ConeGeometry(116, 28, 4), smRoofMat);
+      smRoof1.rotation.y = Math.PI / 4; smRoof1.position.y = smWallH + 17.5;
+      const smRoof2 = new THREE.Mesh(new THREE.ConeGeometry(72, 22, 4), bossGoldMat);
+      smRoof2.rotation.y = Math.PI / 4; smRoof2.position.y = smWallH + 36.5;
+      smG.add(smRoofEave, smRoof1, smRoof2);
+
+      const smSign = makeHallSignBoard('青雲宗・宗主大殿', '👑 區域守關・宗主玄機子（劍火雙絕）', 44, 9.2, '#ffe066');
+      smSign.position.set(0, 36.0, 54.4);
+      smG.add(smSign);
+      scene.add(smG);
+      const sectMasterHallGroup = smG;
+
+      // 宗主大殿實心牆碰撞（南側 x: -20..+20 完全敞開！）
+      boxWalls.push({ minX: -80, maxX: 80, minZ: -2690, maxZ: -2686, minY: 9.0, maxY: 72.0 });
+      boxWalls.push({ minX: -80, maxX: -76, minZ: -2690, maxZ: -2582, minY: 9.0, maxY: 72.0 });
+      boxWalls.push({ minX: 76, maxX: 80, minZ: -2690, maxZ: -2582, minY: 9.0, maxY: 72.0 });
+      boxWalls.push({ minX: -80, maxX: -20.5, minZ: -2586, maxZ: -2582, minY: 9.0, maxY: 72.0 });
+      boxWalls.push({ minX: 20.5, maxX: 80, minZ: -2586, maxZ: -2582, minY: 9.0, maxY: 72.0 });
       scene.userData.firstElderHallGroup = firstElderHallGroup;
       scene.userData.sectMasterHallGroup = sectMasterHallGroup;
       scene.userData.innerPlazaGroup = innerPlazaGroup;
+
+      // ----------------------------------------------------------------------
+      // 5d. 三大獨立領域空間戰場（z = -3120, y = 10.0m, r = 74m）：
+      //     ① 【火獄領域】(0, -3120) ② 【劍獄領域】(-220, -3120) ③ 【森林領域】(+220, -3120)
+      // ----------------------------------------------------------------------
+      function _makeDomainFloorTex(kind) {
+        const c = document.createElement('canvas'); c.width = c.height = 512;
+        const g = c.getContext('2d');
+        g.translate(256, 256);
+        if (kind === 'fire') {
+          const rad = g.createRadialGradient(0, 0, 12, 0, 0, 252);
+          rad.addColorStop(0, '#ff8a24'); rad.addColorStop(0.35, '#c92a0c');
+          rad.addColorStop(0.75, '#4a0d08'); rad.addColorStop(1, '#1c0504');
+          g.fillStyle = rad; g.fillRect(-256, -256, 512, 512);
+          for (let i = 0; i < 34; i++) {
+            const a = (i / 34) * Math.PI * 2;
+            g.strokeStyle = i % 2 === 0 ? 'rgba(255, 224, 96, 0.85)' : 'rgba(255, 92, 18, 0.72)';
+            g.lineWidth = i % 3 === 0 ? 4.5 : 2.2;
+            g.beginPath(); g.moveTo(Math.cos(a) * 18, Math.sin(a) * 18);
+            g.lineTo(Math.cos(a + 0.14) * 128, Math.sin(a + 0.14) * 128);
+            g.lineTo(Math.cos(a - 0.08) * 246, Math.sin(a - 0.08) * 246);
+            g.stroke();
+          }
+          [90, 175, 236].forEach((rr) => {
+            g.strokeStyle = 'rgba(255, 195, 65, 0.58)'; g.lineWidth = 3;
+            g.beginPath(); g.arc(0, 0, rr, 0, Math.PI * 2); g.stroke();
+          });
+        } else if (kind === 'sword') {
+          const rad = g.createRadialGradient(0, 0, 12, 0, 0, 252);
+          rad.addColorStop(0, '#1c4054'); rad.addColorStop(0.45, '#0e2234');
+          rad.addColorStop(0.85, '#08131f'); rad.addColorStop(1, '#040a12');
+          g.fillStyle = rad; g.fillRect(-256, -256, 512, 512);
+          [64, 132, 196, 240].forEach((rr, idx) => {
+            g.strokeStyle = idx % 2 === 0 ? 'rgba(110, 255, 223, 0.78)' : 'rgba(255, 218, 96, 0.65)';
+            g.lineWidth = idx === 3 ? 5 : 2.5;
+            g.beginPath(); g.arc(0, 0, rr, 0, Math.PI * 2); g.stroke();
+          });
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * Math.PI * 2;
+            g.strokeStyle = 'rgba(110, 255, 223, 0.5)'; g.lineWidth = 2;
+            g.beginPath(); g.moveTo(Math.cos(a) * 64, Math.sin(a) * 64);
+            g.lineTo(Math.cos(a) * 240, Math.sin(a) * 240); g.stroke();
+          }
+        } else {
+          const rad = g.createRadialGradient(0, 0, 12, 0, 0, 252);
+          rad.addColorStop(0, '#1d5e38'); rad.addColorStop(0.48, '#103b24');
+          rad.addColorStop(0.85, '#092216'); rad.addColorStop(1, '#04120b');
+          g.fillStyle = rad; g.fillRect(-256, -256, 512, 512);
+          for (let i = 0; i < 24; i++) {
+            const a = (i / 24) * Math.PI * 2;
+            g.strokeStyle = i % 2 === 0 ? 'rgba(84, 255, 146, 0.68)' : 'rgba(165, 255, 120, 0.42)';
+            g.lineWidth = 3;
+            g.beginPath(); g.moveTo(0, 0);
+            g.quadraticCurveTo(Math.cos(a + 0.3) * 120, Math.sin(a + 0.3) * 120, Math.cos(a) * 244, Math.sin(a) * 244);
+            g.stroke();
+          }
+          [85, 168, 238].forEach((rr) => {
+            g.strokeStyle = 'rgba(78, 255, 130, 0.55)'; g.lineWidth = 3;
+            g.beginPath(); g.arc(0, 0, rr, 0, Math.PI * 2); g.stroke();
+          });
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      // ① 【火獄領域・焦炎煉獄】(0, -3120, r = 74m)
+      const firePrisonArenaGroup = new THREE.Group();
+      firePrisonArenaGroup.position.set(FIRE_PRISON_ARENA.x, FIRE_PRISON_ARENA.y, FIRE_PRISON_ARENA.z);
+      const fpFloor = new THREE.Mesh(new THREE.CircleGeometry(76, 40), new THREE.MeshBasicMaterial({ map: _makeDomainFloorTex('fire') }));
+      fpFloor.rotation.x = -Math.PI / 2; fpFloor.position.y = 0.04;
+      const fpWallRing = new THREE.Mesh(new THREE.CylinderGeometry(75, 78, 34, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0xff4512, transparent: true, opacity: 0.28, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      fpWallRing.position.y = 17;
+      firePrisonArenaGroup.add(fpFloor, fpWallRing);
+      const fpSpireGeo = new THREE.ConeGeometry(8.5, 42, 6);
+      const fpSpireMat = new THREE.MeshLambertMaterial({ color: 0x260908, emissive: 0x7a1a08, emissiveIntensity: 0.55 });
+      const fpFlameGeo = new THREE.ConeGeometry(4.5, 18, 6);
+      const fpFlameMat = new THREE.MeshBasicMaterial({ color: 0xff7b1f, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false });
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const sp = new THREE.Mesh(fpSpireGeo, fpSpireMat);
+        sp.position.set(Math.cos(a) * 76, 18 + (i % 3) * 5, Math.sin(a) * 76);
+        sp.rotation.set((i % 2 ? 0.14 : -0.14), a, 0.1);
+        const fl = new THREE.Mesh(fpFlameGeo, fpFlameMat);
+        fl.position.set(Math.cos(a) * 68, 8.5, Math.sin(a) * 68);
+        firePrisonArenaGroup.add(sp, fl);
+      }
+      scene.add(firePrisonArenaGroup);
+
+      // ② 【劍獄領域・萬劍煉獄】(-220, -3120, r = 74m)
+      const swordPrisonArenaGroup = new THREE.Group();
+      swordPrisonArenaGroup.position.set(SWORD_PRISON_ARENA.x, SWORD_PRISON_ARENA.y, SWORD_PRISON_ARENA.z);
+      const spFloor = new THREE.Mesh(new THREE.CircleGeometry(76, 40), new THREE.MeshBasicMaterial({ map: _makeDomainFloorTex('sword') }));
+      spFloor.rotation.x = -Math.PI / 2; spFloor.position.y = 0.04;
+      const spDomeRing = new THREE.Mesh(new THREE.TorusGeometry(68, 1.4, 8, 36), new THREE.MeshBasicMaterial({ color: 0x6effdf, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false }));
+      spDomeRing.rotation.x = Math.PI / 2; spDomeRing.position.y = 38;
+      swordPrisonArenaGroup.add(spFloor, spDomeRing);
+      const giantBladeGeo = new THREE.BoxGeometry(2.8, 38, 0.7);
+      const giantGuardGeo = new THREE.BoxGeometry(9.5, 1.6, 1.4);
+      const spBladeMat = new THREE.MeshLambertMaterial({ color: 0xaef6ff, emissive: 0x186e7a, emissiveIntensity: 0.65 });
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2;
+        const sg = new THREE.Group();
+        sg.position.set(Math.cos(a) * 74, 0, Math.sin(a) * 74);
+        sg.rotation.y = -a + Math.PI / 2;
+        sg.rotation.x = (i % 2 === 0 ? 0.18 : -0.14);
+        const bl = new THREE.Mesh(giantBladeGeo, spBladeMat); bl.position.y = 19;
+        const gd = new THREE.Mesh(giantGuardGeo, bossGoldMat); gd.position.y = 35;
+        sg.add(bl, gd);
+        swordPrisonArenaGroup.add(sg);
+      }
+      scene.add(swordPrisonArenaGroup);
+
+      // ③ 【森林領域・太古神木林海】(+220, -3120, r = 74m)
+      const forestDomainArenaGroup = new THREE.Group();
+      forestDomainArenaGroup.position.set(FOREST_DOMAIN_ARENA.x, FOREST_DOMAIN_ARENA.y, FOREST_DOMAIN_ARENA.z);
+      const fdFloor = new THREE.Mesh(new THREE.CircleGeometry(76, 40), new THREE.MeshBasicMaterial({ map: _makeDomainFloorTex('forest') }));
+      fdFloor.rotation.x = -Math.PI / 2; fdFloor.position.y = 0.04;
+      const fdHalo = new THREE.Mesh(new THREE.TorusGeometry(66, 1.2, 8, 36), new THREE.MeshBasicMaterial({ color: 0x4eff7a, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false }));
+      fdHalo.rotation.x = Math.PI / 2; fdHalo.position.y = 32;
+      forestDomainArenaGroup.add(fdFloor, fdHalo);
+      const fdTrunkGeo = new THREE.CylinderGeometry(2.1, 3.4, 28, 7);
+      const fdCrown1Geo = new THREE.ConeGeometry(13.5, 18, 7);
+      const fdCrown2Geo = new THREE.ConeGeometry(9.5, 14, 7);
+      const fdTrunkMat = new THREE.MeshLambertMaterial({ color: 0x3b2414, emissive: 0x102916, emissiveIntensity: 0.35 });
+      const fdLeafMat = new THREE.MeshLambertMaterial({ color: 0x186e3b, emissive: 0x145c2c, emissiveIntensity: 0.5 });
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        const r = 72 + (i % 2) * 5;
+        const tg = new THREE.Group();
+        tg.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+        const tr = new THREE.Mesh(fdTrunkGeo, fdTrunkMat); tr.position.y = 14;
+        const c1 = new THREE.Mesh(fdCrown1Geo, fdLeafMat); c1.position.y = 26;
+        const c2 = new THREE.Mesh(fdCrown2Geo, fdLeafMat); c2.position.y = 35;
+        tg.add(tr, c1, c2);
+        forestDomainArenaGroup.add(tg);
+      }
+      scene.add(forestDomainArenaGroup);
 
       // 核心廣場外圍城牆碰撞（配合四座角樓與連接城牆）
       boxWalls.push({ minX: -162, maxX: -154, minZ: -2598, maxZ: -2529, minY: 9.0, maxY: 42.0 });
@@ -4776,6 +5011,25 @@ window.World3D = (() => {
         }
       }
 
+      // 三大領域空間圓形邊界碰撞（火獄 / 劍獄 / 森林，r = 71m，絕不掉出領域！）
+      if (posObj.z <= -3020) {
+        const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA];
+        for (let i = 0; i < arenas.length; i++) {
+          const ar = arenas[i];
+          if (Math.abs(posObj.x - ar.x) <= 95) {
+            const cdx = posObj.x - ar.x;
+            const cdz = posObj.z - ar.z;
+            const d = Math.hypot(cdx, cdz);
+            const maxR = (ar.radius - 3.0) - radius;
+            if (d > maxR && d > 0.001) {
+              posObj.x = ar.x + (cdx / d) * maxR;
+              posObj.z = ar.z + (cdz / d) * maxR;
+            }
+            break;
+          }
+        }
+      }
+
       // 血狼神洞府圓形岩壁實體碰撞（除正東寬闊洞口外，防止穿出洞壁！）
       if (posObj.x <= -166 && Math.abs(posObj.z - WOLF_GOD_CAVE_CENTER.z) <= 58) {
         const cdx = posObj.x - WOLF_GOD_CAVE_CENTER.x;
@@ -5049,8 +5303,9 @@ window.World3D = (() => {
         cullTimer = 0;
         const insideSecondElderHall = fx < -98 && fx > -232 && fz < -2383 && fz > -2527;
         const insideFirstElderHall = fx > 98 && fx < 232 && fz < -2383 && fz > -2527;
-        const insideBossPlazaWalls = fz < -2395 && Math.abs(fx) < 236;
-        // 步入全封閉高牆圍繞的核心 Boss 廣場／長老大殿時，下方 53,760 三角形地形全被地板與城牆遮擋，直接隱藏大幅提升幀率！
+        const insideSectMasterHall = Math.abs(fx) < 78 && fz < -2588 && fz > -2688;
+        const insideBossPlazaWalls = fz < -2395;
+        // 步入全封閉高牆圍繞的核心 Boss 廣場／長老大殿／三大領域空間時，下方 53,760 三角形地形全數隱藏大幅提升幀率！
         if (ground.visible === insideBossPlazaWalls) ground.visible = !insideBossPlazaWalls;
         for (let i = 0; i < cullables.length; i++) {
           const c = cullables[i];
@@ -5059,6 +5314,9 @@ window.World3D = (() => {
             vis = false;
           }
           if (insideFirstElderHall && (c.obj === scene.userData.secondElderHallGroup || c.obj === scene.userData.sectMasterHallGroup || c.obj === scene.userData.innerPlazaGroup)) {
+            vis = false;
+          }
+          if (insideSectMasterHall && (c.obj === scene.userData.firstElderHallGroup || c.obj === scene.userData.secondElderHallGroup || c.obj === scene.userData.innerPlazaGroup)) {
             vis = false;
           }
           if (c.obj.visible !== vis) c.obj.visible = vis;
@@ -5204,6 +5462,11 @@ window.World3D = (() => {
       QINGYUN_FIRST_ELDER_CENTER,
       FIRST_ELDER_HALL_BOUNDS,
       QINGYUN_SECT_MASTER_HALL,
+      QINGYUN_SECT_MASTER_CENTER,
+      SECT_MASTER_HALL_BOUNDS,
+      FIRE_PRISON_ARENA,
+      SWORD_PRISON_ARENA,
+      FOREST_DOMAIN_ARENA,
       IRON_PALM_ARENA_CENTER,
       RIVERBANK_CENTER,
       GREAT_RIVER_CENTER,

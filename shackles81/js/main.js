@@ -70,6 +70,12 @@
     firstElderShacklesBroken: false, // 擊敗大長老連破兩鎖（第 18、19 道）
     earthfireMeteorUnlocked: false,  // 大長老傳承【地火流星】
     woodSpikeUnlocked: false,     // 木行神通【木・木刺】
+    woodSpikeMastered: false,     // 擊敗宗主【木刺大成】：一次刺出 3 根巨木刺！
+    sectMasterDefeated: 0,        // 擊敗區域守關【青雲宗宗主・玄機子】次數
+    sectMasterShacklesBroken: false, // 擊敗宗主連破兩鎖（第 20、21 道）
+    firePrisonDomainUnlocked: false,  // 領域展開【火獄】
+    swordPrisonDomainUnlocked: false, // 領域展開【劍獄】
+    forestDomainUnlocked: false,  // 木行終極領域【森林】
     bodyPills: 0,                 // 持有【體修丹】數量（可賣千面鬼 10 萬靈石或服用全屬性 +10%）
     bodyPillsEaten: 0,            // 累計已服用【體修丹】數量（每顆全數據永久 +10%）
     hpPills: 0,                   // 持有【氣血丹】數量（按 7 或行囊服用：回滿血量）
@@ -385,6 +391,15 @@
     if (state.woodSpikeUnlocked && !state.unlockedAbilities.includes('wood_spike')) {
       state.unlockedAbilities.push('wood_spike');
     }
+    if (state.firePrisonDomainUnlocked && !state.unlockedAbilities.includes('fire_prison_domain')) {
+      state.unlockedAbilities.push('fire_prison_domain');
+    }
+    if (state.swordPrisonDomainUnlocked && !state.unlockedAbilities.includes('sword_prison_domain')) {
+      state.unlockedAbilities.push('sword_prison_domain');
+    }
+    if (state.forestDomainUnlocked && !state.unlockedAbilities.includes('forest_domain')) {
+      state.unlockedAbilities.push('forest_domain');
+    }
     state.abilitySlots = Array.isArray(parsed.abilitySlots) && parsed.abilitySlots.length === DATA.MAX_ABILITY_SLOTS
       ? parsed.abilitySlots.slice()
       : ['sword_wave', 'qi_burst', 'heal_breath', state.metalAbilityUnlocked ? 'metal_spikes' : null, state.swordFlightUnlocked ? 'sword_flight' : null];
@@ -416,6 +431,9 @@
       document.getElementById('hud').classList.remove('hidden');
     }
 
+    if (typeof playerDomainState !== 'undefined' && playerDomainState.active) {
+      endPlayerDomainExpansion(true);
+    }
     const stats = getComputedStats();
     player.dead = false;
     const deathEl = document.getElementById('death-overlay');
@@ -1024,6 +1042,9 @@
     else if (abilityId === 'wood_prison') performWoodPrison();
     else if (abilityId === 'earthfire_meteor') performEarthfireMeteor();
     else if (abilityId === 'wood_spike') performWoodSpike();
+    else if (abilityId === 'fire_prison_domain') performFirePrisonDomain();
+    else if (abilityId === 'sword_prison_domain') performSwordPrisonDomain();
+    else if (abilityId === 'forest_domain') performForestDomain();
     else if (abilityId === 'giant_water_blade') performGiantWaterBlade();
     else if (abilityId === 'water_beam') {
       if (player.waterBeamActive) stopWaterBeam();
@@ -1081,6 +1102,9 @@
     skillWoodPrisonCooldown: 0,
     skillEarthfireMeteorCooldown: 0,
     skillWoodSpikeCooldown: 0,
+    skillFirePrisonCooldown: 0,
+    skillSwordPrisonCooldown: 0,
+    skillForestDomainCooldown: 0,
     skillGiantWaterBladeCooldown: 0,
     waterWalk: false,
     waterWalkRippleTick: 0,
@@ -3190,6 +3214,7 @@
     closeModals();
     cleanupShackleAnimMeshes();
 
+    const isSectMasterDouble = mode === 'sect_master_double';
     const isFirstElderDouble = mode === 'first_elder_double';
     const isSecondElderDouble = mode === 'second_elder_double';
     const isArrayElderDouble = mode === 'array_elder_double';
@@ -3198,7 +3223,7 @@
     const isWidowDouble = mode === 'widow_double';
     const isGhostDouble = mode === 'ghost_double';
     const isWolfDouble = mode === 'wolf_double';
-    const isDouble = mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble || isSecondElderDouble || isFirstElderDouble;
+    const isDouble = mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble || isSecondElderDouble || isFirstElderDouble || isSectMasterDouble;
     shackleAnim.active = true;
     shackleAnim.mode = mode;
     shackleAnim.timer = 0;
@@ -3379,6 +3404,7 @@
         shackleAnim.spiralRings.forEach((r) => (r.visible = true));
 
         // 永久套用枷鎖打破加成（1/3/5/7/9/11 道，每道全屬性 +20%！）
+        const isSectMasterDouble = shackleAnim.mode === 'sect_master_double';
         const isFirstElderDouble = shackleAnim.mode === 'first_elder_double';
         const isSecondElderDouble = shackleAnim.mode === 'second_elder_double';
         const isArrayElderDouble = shackleAnim.mode === 'array_elder_double';
@@ -3387,12 +3413,24 @@
         const isWidowDouble = shackleAnim.mode === 'widow_double';
         const isGhostDouble = shackleAnim.mode === 'ghost_double';
         const isWolfDouble = shackleAnim.mode === 'wolf_double';
-        const isDouble = shackleAnim.mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble || isSecondElderDouble || isFirstElderDouble;
+        const isDouble = shackleAnim.mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble || isSecondElderDouble || isFirstElderDouble || isSectMasterDouble;
         state.firstShackleBroken = true;
         state.metalAbilityUnlocked = true;
         unlockAbility('metal_spikes', true);
 
-        if (isFirstElderDouble) {
+        if (isSectMasterDouble) {
+          state.sectMasterShacklesBroken = true;
+          state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 21);
+          state.woodSpikeMastered = true;
+          state.firePrisonDomainUnlocked = true;
+          state.swordPrisonDomainUnlocked = true;
+          state.forestDomainUnlocked = true;
+          unlockAbility('fire_prison_domain', true);
+          unlockAbility('sword_prison_domain', true);
+          unlockAbility('forest_domain', true);
+          if (!state._hiddenShackles.unlockedElements.includes('wood')) state._hiddenShackles.unlockedElements.push('wood');
+          if (!state._hiddenShackles.unlockedElements.includes('fire')) state._hiddenShackles.unlockedElements.push('fire');
+        } else if (isFirstElderDouble) {
           state.firstElderShacklesBroken = true;
           state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 19);
           state.woodPrisonMastered = true;
@@ -6007,6 +6045,7 @@
       if (gateGolemBoss && gateGolemBoss.alive && inR(gateGolemBoss.pos, 2.6)) damageGateGolemBoss(d, true);
       if (secondElderBoss && secondElderBoss.alive && inR(secondElderBoss.pos, 2.6)) damageSecondElderBoss(d, true);
       if (firstElderBoss && firstElderBoss.alive && inR(firstElderBoss.pos, 2.6)) damageFirstElderBoss(d, true);
+      if (sectMasterBoss && sectMasterBoss.alive && inR(sectMasterBoss.pos, 2.8)) damageSectMasterBoss(d, true);
       elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 1.8)) damageElderClone(cl, d, true); });
       ancientWaterSouls.forEach((as) => { if (as.alive && inR(as.pos, 1.2)) damageAncientWaterSoul(as, d, true); });
     }
@@ -9307,6 +9346,7 @@
     hitSingleBoss(gateGolemBoss, damageGateGolemBoss, 2.8);
     hitSingleBoss(secondElderBoss, damageSecondElderBoss, 2.8);
     hitSingleBoss(firstElderBoss, damageFirstElderBoss, 2.8);
+    hitSingleBoss(sectMasterBoss, damageSectMasterBoss, 3.0);
     elderClones.forEach((cl) => {
       if (cl.alive && Math.hypot(cl.pos.x - centerPos.x, cl.pos.z - centerPos.z) <= radius + 1.4) {
         if (dmg > 0) damageElderClone(cl, dmg, isCrit);
@@ -9500,7 +9540,7 @@
         const candidates = [];
         mobs.forEach((m) => { if (m.alive && Math.hypot(m.pos.x - vastOceanState.center.x, m.pos.z - vastOceanState.center.z) <= vastOceanState.radius) candidates.push(m.pos); });
         elderClones.forEach((cl) => { if (cl.alive && Math.hypot(cl.pos.x - vastOceanState.center.x, cl.pos.z - vastOceanState.center.z) <= vastOceanState.radius) candidates.push(cl.pos); });
-        [boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces, poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss, zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss].forEach((b) => {
+        [boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces, poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss, zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss, sectMasterBoss].forEach((b) => {
           if (b && b.alive && Math.hypot(b.pos.x - vastOceanState.center.x, b.pos.z - vastOceanState.center.z) <= vastOceanState.radius + 4) candidates.push(b.pos);
         });
         let bitePos;
@@ -9686,7 +9726,7 @@
       [bloodWolfGod, damageBloodWolfGod, 250], [thousandFaces, damageThousandFaces, 100], [poisonWidow, damagePoisonWidow, 120],
       [ironPalmBoss, damageIronPalmBoss, 180], [giantTurtleBoss, damageGiantTurtleBoss, 260], [waterKingBoss, damageWaterKingBoss, 300],
       [zhaoWujiBoss, damageZhaoWujiBoss, 500], [namelessSoulBoss, damageNamelessSoulBoss, 600], [arrayElderBoss, damageArrayElderBoss, 450],
-      [gateGolemBoss, damageGateGolemBoss, 700], [secondElderBoss, damageSecondElderBoss, 550], [firstElderBoss, damageFirstElderBoss, 650]
+      [gateGolemBoss, damageGateGolemBoss, 700], [secondElderBoss, damageSecondElderBoss, 550], [firstElderBoss, damageFirstElderBoss, 650], [sectMasterBoss, damageSectMasterBoss, 750]
     ];
     bosses.forEach(([b, fn, atk]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, hit: (d) => fn(d, true), atk }); });
     return list;
@@ -10054,15 +10094,20 @@
     const tz = best ? best.pos.z : player.pos.z + dir.z * 10;
     const gy = world.getHeightAt(tx, tz);
 
-    const mesh = window.Entities3D.createWoodSpikeMesh();
-    mesh.position.set(tx, gy - 12.5, tz);
-    scene.add(mesh);
     const dmg = Math.round(getComputedStats().attack * 5.5);
-    playerWoodSpikes.push({ mesh, pos: new THREE.Vector3(tx, gy, tz), age: 0, hitDone: false, dmg });
+    const spikeOffsets = state.woodSpikeMastered ? [[0, 0], [-4.6, 3.2], [4.6, -3.2]] : [[0, 0]];
+    spikeOffsets.forEach(([ox, oz]) => {
+      const sx = tx + ox, sz = tz + oz;
+      const sgy = world.getHeightAt(sx, sz);
+      const mesh = window.Entities3D.createWoodSpikeMesh();
+      mesh.position.set(sx, sgy - 12.5, sz);
+      scene.add(mesh);
+      playerWoodSpikes.push({ mesh, pos: new THREE.Vector3(sx, sgy, sz), age: 0, hitDone: false, dmg });
+    });
 
     AUDIO.floorSmash();
-    spawnRingVfx(new THREE.Vector3(tx, gy, tz), 0.8, 8.2, 0x4eff7a, 0.52, 0.25);
-    showToast('🌿 施展【木・木刺】！參天青靈巨木自地底破土穿刺！', 'gold');
+    spawnRingVfx(new THREE.Vector3(tx, gy, tz), 0.8, state.woodSpikeMastered ? 12.5 : 8.2, 0x4eff7a, 0.52, 0.25);
+    showToast(state.woodSpikeMastered ? '🌿 施展【木刺大成】！三根參天青靈巨木同時破土穿刺！' : '🌿 施展【木・木刺】！參天青靈巨木自地底破土穿刺！', 'gold');
     updateHUD();
   }
 
@@ -10191,6 +10236,204 @@
           playerWoodSpikes.splice(i, 1);
         }
       }
+    }
+    updatePlayerDomainExpansion(dt, elapsed);
+  }
+
+  // ── 玩家三大領域展開：【火獄】(30s · 每秒基傷1/5 · CD60s) / 【劍獄】(30s · 每劍1倍基傷 · CD60s) / 【森林】(30s · 連環1倍基傷木刺 · CD60s) ──
+  const playerDomainState = {
+    active: false,
+    kind: null, // 'fire' | 'sword' | 'forest'
+    timer: 0,
+    duration: 30.0,
+    arena: null,
+    playerReturnPos: new THREE.Vector3(),
+    dragged: [], // [{ ref, pos, origPos, hit }]
+    tickAcc: 0,
+    swords: []
+  };
+
+  function endPlayerDomainExpansion(silent = false) {
+    if (!playerDomainState.active) return;
+    for (let i = playerDomainState.swords.length - 1; i >= 0; i--) {
+      scene.remove(playerDomainState.swords[i].mesh);
+    }
+    playerDomainState.swords.length = 0;
+    // 將玩家與所有尚存的被拖入敵人／Boss 瞬間安全送回原本位置！
+    if (!player.dead) {
+      player.pos.copy(playerDomainState.playerReturnPos);
+      if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
+      spawnRingVfx(player.pos, 1.0, 10.0, 0xffe066, 0.65, 0.25);
+    }
+    playerDomainState.dragged.forEach((d) => {
+      if (d.ref && d.ref.alive && d.pos) {
+        d.pos.copy(d.origPos);
+        if (d.ref.meshData && d.ref.meshData.root) d.ref.meshData.root.position.copy(d.origPos);
+      }
+    });
+    const labelMap = { fire: '火獄領域', sword: '劍獄領域', forest: '森林領域' };
+    const lbl = labelMap[playerDomainState.kind] || '領域';
+    playerDomainState.active = false;
+    playerDomainState.kind = null;
+    playerDomainState.arena = null;
+    playerDomainState.dragged.length = 0;
+    if (!silent) showToast(`✨ 【${lbl}】持續 30 秒結束，空間恢復原狀！`, 'info');
+    updateHUD();
+  }
+
+  function _startPlayerDomain(kind) {
+    if (player.dead || activeModal || tribulationAnim.active) return;
+    const cfgMap = {
+      fire: { unlockKey: 'firePrisonDomainUnlocked', abId: 'fire_prison_domain', cdKey: 'skillFirePrisonCooldown', cost: 300, arena: world && world.FIRE_PRISON_ARENA, title: '🔥 領域展開・火獄', desc: '全地板 30 秒灼燒所有敵人（每秒 1/5 基傷）！', col: 0xff4512 },
+      sword: { unlockKey: 'swordPrisonDomainUnlocked', abId: 'sword_prison_domain', cdKey: 'skillSwordPrisonCooldown', cost: 320, arena: world && world.SWORD_PRISON_ARENA, title: '⚔️ 領域展開・劍獄', desc: '30 秒萬劍橫空貫穿敵陣（每劍 1 倍基傷）！', col: 0x6effdf },
+      forest: { unlockKey: 'forestDomainUnlocked', abId: 'forest_domain', cdKey: 'skillForestDomainCooldown', cost: 300, arena: world && world.FOREST_DOMAIN_ARENA, title: '🌲 領域展開・森林', desc: '所有人拖入太古林海 30 秒，地底連環刺出 1 倍基傷木刺！', col: 0x4eff7a }
+    };
+    const cfg = cfgMap[kind];
+    if (!cfg || !cfg.arena) return;
+    if (!state[cfg.unlockKey] && !state.unlockedAbilities.includes(cfg.abId)) {
+      showToast(`尚未習得【${cfg.title}】！（擊敗青雲宗宗主・玄機子獲得）`, 'warn');
+      return;
+    }
+    if (player[cfg.cdKey] > 0) {
+      showToast(`【${cfg.title}】冷卻中（剩餘 ${player[cfg.cdKey].toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy) && player.energy < cfg.cost) {
+      showToast(`靈氣不足！施展【${cfg.title}】需要 ${cfg.cost} 能量。`, 'warn');
+      return;
+    }
+    if (playerDomainState.active) endPlayerDomainExpansion(true);
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy)) player.energy -= cfg.cost;
+    player[cfg.cdKey] = 60.0; // 冷卻 1 分鐘！
+    player.castingTimer = 0.45;
+
+    const ar = cfg.arena;
+    playerDomainState.active = true;
+    playerDomainState.kind = kind;
+    playerDomainState.timer = 0;
+    playerDomainState.duration = 30.0;
+    playerDomainState.arena = ar;
+    playerDomainState.playerReturnPos.copy(player.pos);
+    playerDomainState.dragged.length = 0;
+    playerDomainState.tickAcc = 0;
+
+    // 收集周遭 72m 內所有活著的敵人與 Boss，全部強行拖入領域空間！
+    const allTargets = _getAllAliveCombatTargets();
+    let idx = 0;
+    allTargets.forEach((t) => {
+      if (!t || !t.ref || !t.ref.alive) return;
+      const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
+      if (d <= 74 || t.ref.engaged) {
+        const origPos = t.pos.clone();
+        const a = (idx * 0.9) % (Math.PI * 2);
+        const rad = idx === 0 ? 0 : (10 + (idx % 4) * 6);
+        t.pos.set(ar.x + Math.cos(a) * rad, ar.y, ar.z - 14 + Math.sin(a) * rad);
+        if (t.ref.meshData && t.ref.meshData.root) {
+          t.ref.meshData.root.position.copy(t.pos);
+          t.ref.meshData.root.visible = true;
+        }
+        playerDomainState.dragged.push({ ref: t.ref, pos: t.pos, origPos, hit: t.hit });
+        idx++;
+      }
+    });
+
+    player.pos.set(ar.x, ar.y, ar.z + 22);
+    if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
+    AUDIO.bossCharge(true);
+    AUDIO.heavenSplitExplosion(false);
+    camCtrl.shakeIntensity = 1.35;
+    spawnRingVfx(player.pos, 1.0, 26.0, cfg.col, 0.9, 0.35);
+    showToast(`${cfg.title}！${cfg.desc}`, 'gold');
+    updateHUD();
+  }
+
+  function performFirePrisonDomain() { _startPlayerDomain('fire'); }
+  function performSwordPrisonDomain() { _startPlayerDomain('sword'); }
+  function performForestDomain() { _startPlayerDomain('forest'); }
+
+  function updatePlayerDomainExpansion(dt, elapsed) {
+    if (!playerDomainState.active) return;
+    if (player.dead) { endPlayerDomainExpansion(true); return; }
+    playerDomainState.timer += dt;
+    const ar = playerDomainState.arena;
+    const baseAtk = getComputedStats().attack;
+
+    // 過濾存活的被拖入敵人並維持在領域內
+    const aliveList = playerDomainState.dragged.filter((d) => d.ref && d.ref.alive);
+
+    if (playerDomainState.kind === 'fire') {
+      // 【火獄】：每秒對領域內所有敵人造成基傷 1/5 的全地灼燒傷害！
+      playerDomainState.tickAcc += dt;
+      if (playerDomainState.tickAcc >= 1.0) {
+        playerDomainState.tickAcc = 0;
+        const burnDmg = Math.max(1, Math.round(baseAtk / 5));
+        aliveList.forEach((d) => {
+          d.hit(burnDmg);
+          spawnRingVfx(new THREE.Vector3(d.pos.x, 10.2, d.pos.z), 0.5, 4.5, 0xff5a18, 0.4, 0.2);
+        });
+      }
+    } else if (playerDomainState.kind === 'sword') {
+      // 【劍獄】：不斷有神劍橫空飛過斬擊敵人，每把劍造成 1 倍基礎傷害！
+      playerDomainState.tickAcc += dt;
+      if (playerDomainState.tickAcc >= 0.22) {
+        playerDomainState.tickAcc = 0;
+        if (playerDomainState.swords.length < 34) {
+          const ang = Math.random() * Math.PI * 2;
+          const sx = ar.x + Math.cos(ang) * 66;
+          const sz = ar.z + Math.sin(ang) * 66;
+          const sy = 11.4 + Math.random() * 3.8;
+          const target = aliveList.length > 0 ? aliveList[Math.floor(Math.random() * aliveList.length)] : null;
+          const tx = target ? target.pos.x + (Math.random() - 0.5) * 2.0 : ar.x;
+          const tz = target ? target.pos.z + (Math.random() - 0.5) * 2.0 : ar.z;
+          const dir = new THREE.Vector3(tx - sx, (target ? target.pos.y + 1.6 : 11.8) - sy, tz - sz).normalize();
+          const sm = window.Entities3D.createFlyingSpiritSwordMesh(0x6effdf, 1.4);
+          sm.position.set(sx, sy, sz);
+          sm.lookAt(sx + dir.x * 10, sy + dir.y * 10, sz + dir.z * 10);
+          scene.add(sm);
+          playerDomainState.swords.push({ mesh: sm, pos: new THREE.Vector3(sx, sy, sz), dir, speed: 62, dmg: Math.round(baseAtk), life: 2.4 });
+        }
+      }
+    } else if (playerDomainState.kind === 'forest') {
+      // 【森林領域】：不斷從地底破土刺出木刺攻擊敵人，每根傷害 = 玩家基傷！
+      playerDomainState.tickAcc += dt;
+      if (playerDomainState.tickAcc >= 0.55) {
+        playerDomainState.tickAcc = 0;
+        const target = aliveList.length > 0 ? aliveList[Math.floor(Math.random() * aliveList.length)] : null;
+        const a = Math.random() * Math.PI * 2;
+        const r = 6 + Math.random() * 32;
+        const tx = target ? target.pos.x + (Math.random() - 0.5) * 2.2 : ar.x + Math.cos(a) * r;
+        const tz = target ? target.pos.z + (Math.random() - 0.5) * 2.2 : ar.z + Math.sin(a) * r;
+        const wm = window.Entities3D.createWoodSpikeMesh();
+        wm.position.set(tx, 10.0 - 12.5, tz);
+        scene.add(wm);
+        playerWoodSpikes.push({ mesh: wm, pos: new THREE.Vector3(tx, 10.0, tz), age: 0, hitDone: false, dmg: Math.round(baseAtk) });
+        spawnRingVfx(new THREE.Vector3(tx, 10.15, tz), 0.6, 6.2, 0x4eff7a, 0.38, 0.2);
+      }
+    }
+
+    // 更新玩家劍獄中的飛劍彈道
+    for (let i = playerDomainState.swords.length - 1; i >= 0; i--) {
+      const sw = playerDomainState.swords[i];
+      sw.life -= dt;
+      sw.pos.addScaledVector(sw.dir, sw.speed * dt);
+      sw.mesh.position.copy(sw.pos);
+      let hit = false;
+      for (let k = 0; k < aliveList.length; k++) {
+        const d = aliveList[k];
+        if (Math.hypot(d.pos.x - sw.pos.x, d.pos.z - sw.pos.z) <= 3.0) {
+          d.hit(sw.dmg);
+          hit = true;
+          break;
+        }
+      }
+      if (hit || sw.life <= 0) {
+        scene.remove(sw.mesh);
+        playerDomainState.swords.splice(i, 1);
+      }
+    }
+
+    if (playerDomainState.timer >= playerDomainState.duration) {
+      endPlayerDomainExpansion(false);
     }
   }
 
@@ -10379,6 +10622,7 @@
     if (gateGolemBoss && gateGolemBoss.alive) hitTarget('gate_golem', gateGolemBoss.pos, 2.8, () => damageGateGolemBoss(dmg, true));
     if (secondElderBoss && secondElderBoss.alive) hitTarget('second_elder', secondElderBoss.pos, 2.8, () => damageSecondElderBoss(dmg, true));
     if (firstElderBoss && firstElderBoss.alive) hitTarget('first_elder', firstElderBoss.pos, 2.8, () => damageFirstElderBoss(dmg, true));
+    if (sectMasterBoss && sectMasterBoss.alive) hitTarget('sect_master', sectMasterBoss.pos, 3.0, () => damageSectMasterBoss(dmg, true));
     elderClones.forEach((cl, ci) => { if (cl.alive) hitTarget('elder_clone_' + ci, cl.pos, 2.2, () => damageElderClone(cl, dmg, true)); });
   }
 
@@ -12431,12 +12675,7 @@
   function updateGateGolemBoss(dt, elapsed) {
     if (!gateGolemBoss) return;
     if (sealedHallToastCd > 0) sealedHallToastCd -= dt;
-    if (player.pos.z <= -2380 && sealedHallToastCd <= 0) {
-      if (player.pos.z <= -2576 && Math.abs(player.pos.x) <= 78) {
-        sealedHallToastCd = 3.2;
-        showToast('🔒 【青雲宗・宗主大殿】至高封印籠罩中，暫不開放！', 'info');
-      }
-    }
+    // 三座核心大殿（二長老／大長老／宗主大殿）已全面開放！
 
     if (!gateGolemBoss.alive) {
       gateGolemBoss.respawnTimer -= dt;
@@ -12468,7 +12707,7 @@
       return;
     }
 
-    if (player.dead || distHome > gateGolemBoss.cfg.leashRange + 16 || player.pos.z > -2340) {
+    if (player.dead || (!playerDomainState.active && (distHome > gateGolemBoss.cfg.leashRange + 16 || player.pos.z > -2340))) {
       resetGateGolemBoss();
       return;
     }
@@ -12979,7 +13218,7 @@
       return;
     }
 
-    if (player.dead || player.pos.x > -72 || Math.abs(player.pos.z - (-2455)) > 96) {
+    if (player.dead || (!playerDomainState.active && (player.pos.x > -72 || Math.abs(player.pos.z - (-2455)) > 96))) {
       resetSecondElderBoss();
       return;
     }
@@ -13144,8 +13383,10 @@
       }
     }
 
-    secondElderBoss.pos.x = Math.max(hb.minX + 2, Math.min(hb.maxX - 2, secondElderBoss.pos.x));
-    secondElderBoss.pos.z = Math.max(hb.minZ + 2, Math.min(hb.maxZ - 2, secondElderBoss.pos.z));
+    if (!playerDomainState.active) {
+      secondElderBoss.pos.x = Math.max(hb.minX + 2, Math.min(hb.maxX - 2, secondElderBoss.pos.x));
+      secondElderBoss.pos.z = Math.max(hb.minZ + 2, Math.min(hb.maxZ - 2, secondElderBoss.pos.z));
+    }
     secondElderBoss.pos.y = 10.0;
     secondElderBoss.meshData.root.position.copy(secondElderBoss.pos);
     secondElderBoss.meshData.root.rotation.y = secondElderBoss.rotY;
@@ -13663,7 +13904,7 @@
       return;
     }
 
-    if (player.dead || player.pos.x < 72 || Math.abs(player.pos.z - (-2455)) > 96) {
+    if (player.dead || (!playerDomainState.active && (player.pos.x < 72 || Math.abs(player.pos.z - (-2455)) > 96))) {
       resetFirstElderBoss();
       return;
     }
@@ -13799,8 +14040,10 @@
       }
     }
 
-    firstElderBoss.pos.x = Math.max(hb.minX + 2, Math.min(hb.maxX - 2, firstElderBoss.pos.x));
-    firstElderBoss.pos.z = Math.max(hb.minZ + 2, Math.min(hb.maxZ - 2, firstElderBoss.pos.z));
+    if (!playerDomainState.active) {
+      firstElderBoss.pos.x = Math.max(hb.minX + 2, Math.min(hb.maxX - 2, firstElderBoss.pos.x));
+      firstElderBoss.pos.z = Math.max(hb.minZ + 2, Math.min(hb.maxZ - 2, firstElderBoss.pos.z));
+    }
     firstElderBoss.pos.y = 10.0;
     firstElderBoss.meshData.root.position.copy(firstElderBoss.pos);
     firstElderBoss.meshData.root.rotation.y = firstElderBoss.rotY;
@@ -13811,6 +14054,704 @@
     firstElderBoss.hudCd = (firstElderBoss.hudCd || 0) - dt;
     if (firstElderBoss.hudCd <= 0) {
       firstElderBoss.hudCd = 0.1;
+      updateBossHUD();
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 6j. 【區域守關・青雲宗宗主・玄機子】（血量 20 萬！神劍700 / 萬火陣220+火 / 劍柱陣550/s / 劍炮2100 / 斬仙三式 / 80%火獄領域 / 40%劍獄領域！）
+  // --------------------------------------------------------------------------
+  let sectMasterBoss = null;
+  const sectMasterProjs = [];
+  const sectMasterFirePatches = [];
+  const sectMasterSwordPillars = [];
+  const sectMasterDomainSwords = [];
+
+  function clearSectMasterEffects() {
+    for (let i = sectMasterProjs.length - 1; i >= 0; i--) {
+      scene.remove(sectMasterProjs[i].mesh);
+      _disposeGroupMats(sectMasterProjs[i].mesh);
+    }
+    sectMasterProjs.length = 0;
+    for (let i = sectMasterFirePatches.length - 1; i >= 0; i--) {
+      scene.remove(sectMasterFirePatches[i].mesh);
+    }
+    sectMasterFirePatches.length = 0;
+    for (let i = sectMasterSwordPillars.length - 1; i >= 0; i--) {
+      scene.remove(sectMasterSwordPillars[i].mesh);
+    }
+    sectMasterSwordPillars.length = 0;
+    for (let i = sectMasterDomainSwords.length - 1; i >= 0; i--) {
+      scene.remove(sectMasterDomainSwords[i].mesh);
+    }
+    sectMasterDomainSwords.length = 0;
+    if (sectMasterBoss && sectMasterBoss.roofDisc) {
+      scene.remove(sectMasterBoss.roofDisc);
+      sectMasterBoss.roofDisc = null;
+    }
+    if (sectMasterBoss && sectMasterBoss.chargeVfx) {
+      scene.remove(sectMasterBoss.chargeVfx);
+      sectMasterBoss.chargeVfx = null;
+    }
+  }
+
+  function _getSectMasterArenaInfo() {
+    if (sectMasterBoss && sectMasterBoss.domainPhase === 'fire' && world && world.FIRE_PRISON_ARENA) {
+      const a = world.FIRE_PRISON_ARENA;
+      return { isDomain: true, cx: a.x, cz: a.z, radius: a.radius - 3, minX: a.x - 70, maxX: a.x + 70, minZ: a.z - 70, maxZ: a.z + 70, ceilingY: 56.0 };
+    }
+    if (sectMasterBoss && sectMasterBoss.domainPhase === 'sword' && world && world.SWORD_PRISON_ARENA) {
+      const a = world.SWORD_PRISON_ARENA;
+      return { isDomain: true, cx: a.x, cz: a.z, radius: a.radius - 3, minX: a.x - 70, maxX: a.x + 70, minZ: a.z - 70, maxZ: a.z + 70, ceilingY: 56.0 };
+    }
+    if (playerDomainState && playerDomainState.active && playerDomainState.arena) {
+      const a = playerDomainState.arena;
+      return { isDomain: true, cx: a.x, cz: a.z, radius: a.radius - 3, minX: a.x - 70, maxX: a.x + 70, minZ: a.z - 70, maxZ: a.z + 70, ceilingY: 56.0 };
+    }
+    const hb = (world && world.SECT_MASTER_HALL_BOUNDS) || { minX: -76, maxX: 76, minZ: -2686, maxZ: -2586, ceilingY: 62.5 };
+    return { isDomain: false, cx: 0, cz: -2636, radius: 74, minX: hb.minX, maxX: hb.maxX, minZ: hb.minZ, maxZ: hb.maxZ, ceilingY: hb.ceilingY };
+  }
+
+  function _spawnSectMasterFirePatch(x, z, radius = 4.5, duration = 10.0, dps = 200) {
+    if (sectMasterFirePatches.length >= 24) {
+      const old = sectMasterFirePatches.shift();
+      if (old && old.mesh) scene.remove(old.mesh);
+    }
+    const m = window.Entities3D.createGroundFirePatchMesh(radius);
+    m.position.set(x, 10.05, z);
+    scene.add(m);
+    sectMasterFirePatches.push({ mesh: m, pos: new THREE.Vector3(x, 10.05, z), radius, life: duration, dps, tickAcc: 0.25 });
+  }
+
+  function _spawnSectMasterProj(kind, pos, dir, speed, damage, colorHex = 0x6effdf, tiltZ = 0) {
+    if (sectMasterProjs.length >= 58) {
+      const old = sectMasterProjs.shift();
+      if (old && old.mesh) { scene.remove(old.mesh); _disposeGroupMats(old.mesh); }
+    }
+    let mesh;
+    if (kind === 'divine_sword') {
+      mesh = window.Entities3D.createFlyingSpiritSwordMesh(0x6effdf, 1.38);
+    } else if (kind === 'fire_arrow') {
+      mesh = window.Entities3D.createFallingFireArrowMesh(1.25);
+    } else if (kind === 'sword_cannon') {
+      mesh = window.Entities3D.createSwordCannonMesh();
+    } else if (kind === 'slash1') {
+      mesh = window.Entities3D.createCrescentSwordQiMesh(0xffcf40, 0xffffff, 4.2, 0);
+    } else if (kind === 'slash2') {
+      mesh = window.Entities3D.createCrescentSwordQiMesh(0xffe57f, 0xffffff, 1.45, 0);
+    } else {
+      mesh = window.Entities3D.createCrescentSwordQiMesh(colorHex, 0xfff8d6, 2.35, tiltZ);
+    }
+    mesh.position.copy(pos);
+    mesh.lookAt(pos.clone().add(dir));
+    scene.add(mesh);
+    sectMasterProjs.push({
+      kind, mesh,
+      pos: pos.clone(),
+      dir: dir.clone().normalize(),
+      speed, damage,
+      hitRadius: kind === 'slash1' ? 3.8 : (kind === 'sword_cannon' ? 3.4 : (kind === 'slash3' ? 2.4 : 1.9)),
+      life: (kind === 'slash1' || kind === 'fire_arrow' || kind === 'sword_cannon') ? 6.5 : 5.2
+    });
+  }
+
+  function initSectMasterBoss() {
+    const cfg = DATA.ENEMIES.boss_sect_master;
+    const c = (world && world.QINGYUN_SECT_MASTER_CENTER) || { x: 0, z: -2636 };
+    const gy = world.getHeightAt(c.x, c.z);
+    const meshData = window.Entities3D.createSectMasterMesh();
+    meshData.root.position.set(c.x, gy, c.z);
+    meshData.root.rotation.y = 0;
+    scene.add(meshData.root);
+
+    sectMasterBoss = {
+      cfg,
+      meshData,
+      home: new THREE.Vector3(c.x, gy, c.z),
+      pos: new THREE.Vector3(c.x, gy, c.z),
+      rotY: 0,
+      hp: cfg.maxHp,
+      maxHp: cfg.maxHp,
+      alive: true,
+      engaged: false,
+      state: 'idle',
+      stateTimer: 0,
+      skillCd: 1.1,
+      nextSkillIdx: 0,
+      subAcc: 0,
+      subCount: 0,
+      domainPhase: 'hall', // 'hall' | 'fire' | 'sword'
+      fireDomainTriggered: false,
+      swordDomainTriggered: false,
+      domainBurnAcc: 0,
+      domainSwordAcc: 0,
+      roofDisc: null,
+      chargeVfx: null,
+      hitFlash: 0,
+      slowTimer: 0,
+      rootedTimer: 0,
+      respawnTimer: 0,
+      hudCd: 0
+    };
+  }
+
+  function resetSectMasterBoss() {
+    if (!sectMasterBoss) return;
+    clearSectMasterEffects();
+    worldSlowMoTimer = 0;
+    sectMasterBoss.hp = sectMasterBoss.cfg.maxHp;
+    sectMasterBoss.maxHp = sectMasterBoss.cfg.maxHp;
+    sectMasterBoss.alive = true;
+    sectMasterBoss.engaged = false;
+    sectMasterBoss.state = 'idle';
+    sectMasterBoss.stateTimer = 0;
+    sectMasterBoss.skillCd = 1.1;
+    sectMasterBoss.nextSkillIdx = 0;
+    sectMasterBoss.domainPhase = 'hall';
+    sectMasterBoss.fireDomainTriggered = false;
+    sectMasterBoss.swordDomainTriggered = false;
+    sectMasterBoss.pos.copy(sectMasterBoss.home);
+    sectMasterBoss.rotY = 0;
+    sectMasterBoss.meshData.root.position.copy(sectMasterBoss.pos);
+    sectMasterBoss.meshData.root.visible = true;
+    updateBossHUD();
+  }
+
+  function _enterSectMasterDomain(phase) {
+    if (!sectMasterBoss) return;
+    if (playerDomainState && playerDomainState.active) {
+      endPlayerDomainExpansion(true);
+    }
+    clearSectMasterEffects();
+    sectMasterBoss.domainPhase = phase;
+    const ar = phase === 'fire'
+      ? ((world && world.FIRE_PRISON_ARENA) || { x: 0, z: -3120, y: 10.0 })
+      : ((world && world.SWORD_PRISON_ARENA) || { x: -220, z: -3120, y: 10.0 });
+    player.pos.set(ar.x, ar.y, ar.z + 24);
+    sectMasterBoss.pos.set(ar.x, ar.y, ar.z - 16);
+    sectMasterBoss.rotY = 0;
+    sectMasterBoss.meshData.root.position.copy(sectMasterBoss.pos);
+    sectMasterBoss.meshData.root.visible = true;
+    sectMasterBoss.state = 'chase';
+    sectMasterBoss.stateTimer = 0;
+    sectMasterBoss.skillCd = 1.3;
+    AUDIO.bossCharge(true);
+    AUDIO.heavenSplitExplosion(false);
+    camCtrl.shakeIntensity = 1.5;
+    const col = phase === 'fire' ? 0xff4512 : 0x58ffd2;
+    spawnRingVfx(player.pos, 1.0, 26.0, col, 0.9, 0.35);
+    spawnRingVfx(sectMasterBoss.pos, 1.0, 26.0, col, 0.9, 0.35);
+    if (phase === 'fire') {
+      showToast('🔥 宗主玄機子血量跌破 80%——領域展開【火獄】！兩人已瞬移入焦炎煉獄，全地板持續灼燒！', 'warn');
+      addFloatingText(new THREE.Vector3(sectMasterBoss.pos.x, sectMasterBoss.pos.y + 6.0, sectMasterBoss.pos.z), '🔥 領域展開・火獄！', '#ff5a18', 28);
+    } else {
+      showToast('⚔️ 宗主玄機子血量跌破 40%——終極領域展開【劍獄】！萬千神劍橫空貫穿煉獄（300傷/劍）！', 'warn');
+      addFloatingText(new THREE.Vector3(sectMasterBoss.pos.x, sectMasterBoss.pos.y + 6.0, sectMasterBoss.pos.z), '⚔️ 領域展開・劍獄！', '#6effdf', 28);
+    }
+    updateBossHUD();
+  }
+
+  function damageSectMasterBoss(dmg, isCrit = false) {
+    if (!sectMasterBoss || !sectMasterBoss.alive) return;
+    if (!sectMasterBoss.engaged) {
+      sectMasterBoss.engaged = true;
+      sectMasterBoss.state = 'chase';
+      sectMasterBoss.stateTimer = 0;
+      sectMasterBoss.skillCd = 0.8;
+      showToast('👑 【青雲宗宗主・玄機子】起身！「既已連闖二殿，便讓老夫親自見識你的八十一道靈根！」', 'gold');
+    }
+
+    const finalDmg = Math.max(1, Math.round(dmg));
+    sectMasterBoss.hp = Math.max(0, sectMasterBoss.hp - finalDmg);
+    sectMasterBoss.hitFlash = 0.14;
+    AUDIO.hit(isCrit);
+    const _smNow = performance.now();
+    if (!sectMasterBoss._lastVfxAt || _smNow - sectMasterBoss._lastVfxAt >= 120) {
+      sectMasterBoss._lastVfxAt = _smNow;
+      spawnSparkBurst(new THREE.Vector3(sectMasterBoss.pos.x, sectMasterBoss.pos.y + 2.4, sectMasterBoss.pos.z), isCrit ? 0xffe066 : 0x6effdf, isCrit ? 8 : 4, 8);
+      addFloatingText(new THREE.Vector3(sectMasterBoss.pos.x, sectMasterBoss.pos.y + 5.0, sectMasterBoss.pos.z), `${finalDmg}`, isCrit ? '#ffe066' : '#8efcff', isCrit ? 24 : 18);
+    }
+
+    // 血量低於 80% 展開【火獄領域】；血量低於 40% 展開【劍獄領域】（若玩家未開啟自身領域時自動切換地形！）
+    const hpRatio = sectMasterBoss.hp / sectMasterBoss.maxHp;
+    if (sectMasterBoss.hp > 0 && !playerDomainState.active) {
+      if (!sectMasterBoss.swordDomainTriggered && hpRatio < 0.4) {
+        sectMasterBoss.fireDomainTriggered = true;
+        sectMasterBoss.swordDomainTriggered = true;
+        _enterSectMasterDomain('sword');
+      } else if (!sectMasterBoss.fireDomainTriggered && hpRatio < 0.8) {
+        sectMasterBoss.fireDomainTriggered = true;
+        _enterSectMasterDomain('fire');
+      }
+    }
+
+    if (sectMasterBoss.hp <= 0) {
+      const wasInDomain = sectMasterBoss.domainPhase !== 'hall';
+      sectMasterBoss.alive = false;
+      sectMasterBoss.engaged = false;
+      sectMasterBoss.domainPhase = 'hall';
+      sectMasterBoss.respawnTimer = sectMasterBoss.cfg.respawnTime || 90;
+      sectMasterBoss.meshData.root.visible = false;
+      clearSectMasterEffects();
+      worldSlowMoTimer = 0;
+
+      // 擊敗後領域崩解，若身處火獄／劍獄則瞬間送回青雲宗主大殿！
+      if (wasInDomain && !playerDomainState.active) {
+        player.pos.set(0, 10.0, -2618);
+        player.rotY = Math.PI;
+        spawnRingVfx(player.pos, 1.0, 14.0, 0xffe066, 0.85, 0.3);
+      }
+
+      state.sectMasterDefeated = (state.sectMasterDefeated || 0) + 1;
+      AUDIO.bossVictory();
+      camCtrl.shakeIntensity = 1.4;
+      spawnRingVfx(sectMasterBoss.home, 1.5, 32.0, 0xffe066, 1.0, 0.35);
+      gainExp(sectMasterBoss.cfg.exp, sectMasterBoss.cfg.name);
+      gainSpiritStones(sectMasterBoss.cfg.spiritStones || 50000, player.pos);
+      spawnLootOrb(new THREE.Vector3(player.pos.x, 10.0, player.pos.z - 4), DATA.rollBossDrop());
+      const firstClear = !state.sectMasterShacklesBroken;
+      markUnsaved();
+      updateBossHUD();
+      updateHUD();
+
+      if (firstClear) {
+        startShackleBreakCutscene('sect_master_double', () => {
+          showToast('👑 擊敗青雲宗主・玄機子！驚天真相揭開——真正的幕後黑手竟來自「中州聖地」！', 'gold');
+          showBossRewardsModal({
+            bossName: '【區域守關】青雲宗宗主・玄機子',
+            subtitle: '交戰後玄機子吐血倒地，你才發現青雲宗竟也是被推到台前的替死鬼——青石鎮屠村當晚，連他自己也被神秘強者重傷，真正的黑手直指更上層的「中州聖地」！',
+            items: [
+              {
+                icon: '🔥',
+                title: '領域展開：【領域・火獄】',
+                tag: '持續30s · 每秒基傷 1/5 全地灼燒 · CD60s',
+                desc: '將周遭敵人與 Boss 一同拖入焦炎熔岩【火獄領域】30 秒，整片熔岩大地每秒灼燒所有敵人（基礎傷害 1/5）！'
+              },
+              {
+                icon: '⚔️',
+                title: '領域展開：【領域・劍獄】',
+                tag: '持續30s · 萬劍飛斬每劍 1 倍基傷 · CD60s',
+                desc: '將周遭敵人拖入【劍獄領域】30 秒，領域內不斷有璀璨神劍橫空飛過斬殺敵陣，每劍造成 1 倍基礎傷害！'
+              },
+              {
+                icon: '🌲',
+                title: '再開兩鎖（+40%）＆【木刺大成(3根)】＆【木・森林領域】',
+                tag: '木刺變3根 · 森林領域30s連環1倍基傷木刺 · CD60s',
+                desc: '體內第 20、21 道枷鎖齊崩！【木・木刺】臻至大成一次刺出 3 根巨木，並覺醒終極木系領域【森林領域】將所有人拖入林海，30 秒內不斷破土刺出 1 倍基傷巨木刺！'
+              }
+            ]
+          });
+        });
+      } else {
+        showToast('🏆 再次擊敗【青雲宗宗主・玄機子】！', 'gold');
+      }
+    } else {
+      updateBossHUD();
+    }
+  }
+
+  function updateSectMasterBoss(dt, elapsed) {
+    if (!sectMasterBoss) return;
+    if (!sectMasterBoss.alive) {
+      sectMasterBoss.respawnTimer -= dt;
+      if (sectMasterBoss.respawnTimer <= 0) resetSectMasterBoss();
+      return;
+    }
+
+    const ar = _getSectMasterArenaInfo();
+    const sk = sectMasterBoss.cfg.skills;
+    if (sectMasterBoss.slowTimer > 0) sectMasterBoss.slowTimer = Math.max(0, sectMasterBoss.slowTimer - dt);
+
+    // 1. 更新宗主彈道（神劍700 / 萬火陣220+火 / 劍炮2100撞牆爆 / 斬仙三式！）
+    for (let i = sectMasterProjs.length - 1; i >= 0; i--) {
+      const pr = sectMasterProjs[i];
+      pr.life -= dt;
+      pr.pos.addScaledVector(pr.dir, pr.speed * dt);
+      pr.mesh.position.copy(pr.pos);
+      if (pr.mesh.userData && pr.mesh.userData.spinRings) {
+        pr.mesh.userData.spinRings[0].rotation.z += dt * 8;
+        pr.mesh.userData.spinRings[1].rotation.z -= dt * 7;
+      }
+
+      const hitPlayer = !player.dead && Math.hypot(player.pos.x - pr.pos.x, player.pos.z - pr.pos.z) <= pr.hitRadius && Math.abs((player.pos.y + 1.4) - pr.pos.y) <= 3.6;
+      const hitWall = ar.isDomain
+        ? (Math.hypot(pr.pos.x - ar.cx, pr.pos.z - ar.cz) >= ar.radius - 1.5 || pr.pos.y <= 10.4)
+        : (pr.pos.x <= ar.minX + 1.5 || pr.pos.x >= ar.maxX - 1.5 || pr.pos.z <= ar.minZ + 1.5 || pr.pos.z >= ar.maxZ - 1.5 || pr.pos.y <= 10.4);
+
+      let removeMe = false;
+      if (hitPlayer) {
+        if (pr.kind === 'sword_cannon') {
+          removeMe = true;
+        } else {
+          const nm = pr.kind === 'divine_sword' ? '玄機子・神劍' : (pr.kind === 'fire_arrow' ? '玄機子・萬火陣' : (pr.kind === 'slash1' ? '玄機子・斬仙術一式' : (pr.kind === 'slash2' ? '玄機子・斬仙術二式' : '玄機子・斬仙術三式')));
+          damagePlayer(pr.damage, nm);
+          if (pr.kind === 'fire_arrow') _spawnSectMasterFirePatch(pr.pos.x, pr.pos.z, sk.myriadFireArray.fireRadius, sk.myriadFireArray.fireDuration, sk.myriadFireArray.fireDps);
+          removeMe = true;
+        }
+      }
+
+      if (pr.kind === 'sword_cannon' && (hitPlayer || hitWall || pr.life <= 0)) {
+        removeMe = true;
+        const exR = sk.swordCannon.explodeRadius || 14.0;
+        AUDIO.heavenSplitExplosion(false);
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.2);
+        spawnRingVfx(new THREE.Vector3(pr.pos.x, 10.3, pr.pos.z), 1.4, exR * 1.15, 0x58ffd2, 0.8, 0.3);
+        spawnRingVfx(new THREE.Vector3(pr.pos.x, 11.2, pr.pos.z), 1.0, exR * 0.72, 0xffe066, 0.65, 0.3);
+        spawnSparkBurst(new THREE.Vector3(pr.pos.x, Math.max(11.4, pr.pos.y), pr.pos.z), 0x6effdf, 18, 18);
+        addFloatingText(new THREE.Vector3(pr.pos.x, Math.max(13, pr.pos.y + 2.6), pr.pos.z), '💥 劍炮轟爆！(2100傷)', '#6effdf', 23);
+        if (!player.dead && Math.hypot(player.pos.x - pr.pos.x, player.pos.z - pr.pos.z) <= exR) {
+          damagePlayer(sk.swordCannon.damage, '玄機子・劍炮轟爆');
+        }
+      } else if (!removeMe && pr.kind === 'slash1' && hitWall) {
+        removeMe = true;
+        const exR = sk.immortalSlash1.wallExplodeRadius || 16.0;
+        AUDIO.heavenSplitExplosion(false);
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.2);
+        spawnRingVfx(new THREE.Vector3(pr.pos.x, 10.3, pr.pos.z), 1.4, exR * 1.15, 0xffcf40, 0.85, 0.3);
+        spawnSparkBurst(new THREE.Vector3(pr.pos.x, pr.pos.y, pr.pos.z), 0xffe066, 18, 20);
+        addFloatingText(new THREE.Vector3(pr.pos.x, pr.pos.y + 3.5, pr.pos.z), '💥 金色劍氣撞壁爆裂！(1000傷)', '#ffe066', 22);
+        if (!player.dead && Math.hypot(player.pos.x - pr.pos.x, player.pos.z - pr.pos.z) <= exR) {
+          damagePlayer(sk.immortalSlash1.wallExplodeDamage || 1000, '玄機子・斬仙術一式爆裂');
+        }
+      } else if (!removeMe && pr.kind === 'fire_arrow' && (hitWall || pr.pos.y <= 10.6)) {
+        removeMe = true;
+        if (Math.random() < 0.38) {
+          _spawnSectMasterFirePatch(pr.pos.x, pr.pos.z, sk.myriadFireArray.fireRadius, sk.myriadFireArray.fireDuration, sk.myriadFireArray.fireDps);
+        }
+      }
+
+      if (removeMe || pr.life <= 0 || pr.pos.y < 9.5) {
+        scene.remove(pr.mesh);
+        _disposeGroupMats(pr.mesh);
+        sectMasterProjs.splice(i, 1);
+      }
+    }
+
+    // 2. 更新萬火陣留下的地面灼燒烈火
+    for (let i = sectMasterFirePatches.length - 1; i >= 0; i--) {
+      const fp = sectMasterFirePatches[i];
+      fp.life -= dt;
+      fp.tickAcc += dt;
+      if (fp.mesh.userData && fp.mesh.userData.flames) {
+        const sc = 0.86 + Math.sin(elapsed * 14 + i) * 0.22;
+        fp.mesh.userData.flames[0].scale.y = (fp.mesh.userData.baseH || 4.2) * sc;
+      }
+      if (fp.tickAcc >= 0.5) {
+        fp.tickAcc = 0;
+        if (!player.dead && !player.swordFlight && Math.hypot(player.pos.x - fp.pos.x, player.pos.z - fp.pos.z) <= fp.radius && player.pos.y < 12.6) {
+          damagePlayer(Math.round(fp.dps * 0.5), '玄機子・萬火陣地火');
+        }
+      }
+      if (fp.life <= 0) {
+        scene.remove(fp.mesh);
+        sectMasterFirePatches.splice(i, 1);
+      }
+    }
+
+    // 3. 更新【劍柱陣】10 道移動青金劍氣柱（每秒 550 傷！）
+    for (let i = sectMasterSwordPillars.length - 1; i >= 0; i--) {
+      const pl = sectMasterSwordPillars[i];
+      pl.life -= dt;
+      pl.tickAcc += dt;
+      pl.steerAcc += dt;
+      if (pl.steerAcc >= 1.15) {
+        pl.steerAcc = 0;
+        const ang = (i % 2 === 0 && !player.dead)
+          ? Math.atan2(player.pos.z - pl.pos.z, player.pos.x - pl.pos.x) + (Math.random() - 0.5) * 0.6
+          : Math.random() * Math.PI * 2;
+        pl.vx = Math.cos(ang) * sk.swordPillarArray.moveSpeed;
+        pl.vz = Math.sin(ang) * sk.swordPillarArray.moveSpeed;
+      }
+      pl.pos.x += pl.vx * dt;
+      pl.pos.z += pl.vz * dt;
+      if (ar.isDomain) {
+        const cdx = pl.pos.x - ar.cx, cdz = pl.pos.z - ar.cz;
+        const d = Math.hypot(cdx, cdz);
+        if (d > ar.radius - 4) { pl.vx *= -1; pl.vz *= -1; }
+      } else {
+        if (pl.pos.x < ar.minX + 5 || pl.pos.x > ar.maxX - 5) { pl.vx *= -1; pl.pos.x = Math.max(ar.minX + 5, Math.min(ar.maxX - 5, pl.pos.x)); }
+        if (pl.pos.z < ar.minZ + 5 || pl.pos.z > ar.maxZ - 5) { pl.vz *= -1; pl.pos.z = Math.max(ar.minZ + 5, Math.min(ar.maxZ - 5, pl.pos.z)); }
+      }
+      pl.mesh.position.set(pl.pos.x, 10.0, pl.pos.z);
+      pl.mesh.rotation.y += dt * 4.8;
+      if (pl.tickAcc >= 0.5) {
+        pl.tickAcc = 0;
+        if (!player.dead && Math.hypot(player.pos.x - pl.pos.x, player.pos.z - pl.pos.z) <= pl.radius) {
+          damagePlayer(Math.round(sk.swordPillarArray.dps * 0.5), '玄機子・劍柱陣');
+        }
+      }
+      if (pl.life <= 0) {
+        scene.remove(pl.mesh);
+        sectMasterSwordPillars.splice(i, 1);
+      }
+    }
+
+    // 4. 宗主【火獄／劍獄】領域環境持續傷害與橫空飛劍！
+    if (sectMasterBoss.engaged && !playerDomainState.active) {
+      if (sectMasterBoss.domainPhase === 'fire') {
+        sectMasterBoss.domainBurnAcc += dt;
+        if (sectMasterBoss.domainBurnAcc >= 0.5) {
+          sectMasterBoss.domainBurnAcc = 0;
+          if (!player.dead && !player.swordFlight && player.pos.y < 12.6) {
+            damagePlayer(Math.round((sk.firePrison.floorDps || 200) * 0.5), '玄機子・火獄熔岩地板');
+          }
+        }
+      } else if (sectMasterBoss.domainPhase === 'sword') {
+        sectMasterBoss.domainSwordAcc += dt * (sk.swordPrison.perSecond || 8);
+        while (sectMasterBoss.domainSwordAcc >= 1) {
+          sectMasterBoss.domainSwordAcc -= 1;
+          if (sectMasterDomainSwords.length < 36) {
+            const ang = Math.random() * Math.PI * 2;
+            const sx = ar.cx + Math.cos(ang) * (ar.radius - 2);
+            const sz = ar.cz + Math.sin(ang) * (ar.radius - 2);
+            const sy = 11.4 + Math.random() * 4.2;
+            const aimX = Math.random() < 0.55 ? (player.pos.x + (Math.random() - 0.5) * 9) : (ar.cx - Math.cos(ang) * 40);
+            const aimZ = Math.random() < 0.55 ? (player.pos.z + (Math.random() - 0.5) * 9) : (ar.cz - Math.sin(ang) * 40);
+            const dir = new THREE.Vector3(aimX - sx, (player.pos.y + 1.3) - sy, aimZ - sz).normalize();
+            const sm = window.Entities3D.createFlyingSpiritSwordMesh(0x6effdf, 1.45);
+            sm.position.set(sx, sy, sz);
+            sm.lookAt(sx + dir.x * 10, sy + dir.y * 10, sz + dir.z * 10);
+            scene.add(sm);
+            sectMasterDomainSwords.push({ mesh: sm, pos: new THREE.Vector3(sx, sy, sz), dir, speed: sk.swordPrison.swordSpeed || 56, dmg: sk.swordPrison.swordDamage || 300, life: 2.8 });
+          }
+        }
+      }
+    }
+    for (let i = sectMasterDomainSwords.length - 1; i >= 0; i--) {
+      const ds = sectMasterDomainSwords[i];
+      ds.life -= dt;
+      ds.pos.addScaledVector(ds.dir, ds.speed * dt);
+      ds.mesh.position.copy(ds.pos);
+      let rm = ds.life <= 0;
+      if (!rm && !player.dead && Math.hypot(player.pos.x - ds.pos.x, player.pos.z - ds.pos.z) <= 2.1 && Math.abs((player.pos.y + 1.4) - ds.pos.y) <= 3.2) {
+        damagePlayer(ds.dmg, '玄機子・劍獄飛劍');
+        rm = true;
+      }
+      if (rm) {
+        scene.remove(ds.mesh);
+        sectMasterDomainSwords.splice(i, 1);
+      }
+    }
+
+    if (sectMasterBoss.hitFlash > 0) {
+      sectMasterBoss.hitFlash -= dt;
+      sectMasterBoss.meshData.flashMaterials.forEach((m) => m.emissive && m.emissive.setHex(sectMasterBoss.hitFlash > 0 ? 0xffffff : 0x071224));
+    }
+
+    const dxP = player.pos.x - sectMasterBoss.pos.x;
+    const dzP = player.pos.z - sectMasterBoss.pos.z;
+    const distP = Math.hypot(dxP, dzP);
+    const inHall = Math.abs(player.pos.x) <= 78 && player.pos.z <= -2580 && player.pos.z >= -2690;
+
+    if (!sectMasterBoss.engaged) {
+      if (!player.dead && inHall && distP <= sectMasterBoss.cfg.aggroRange) {
+        sectMasterBoss.engaged = true;
+        sectMasterBoss.state = 'chase';
+        sectMasterBoss.stateTimer = 0;
+        sectMasterBoss.skillCd = 1.0;
+        showToast('👑 【青雲宗宗主・玄機子】現身！「既闖宗主大殿，便試試老夫的劍火雙絕與火劍雙獄！」', 'gold');
+        updateBossHUD();
+      }
+      window.Entities3D.animateSectMaster(sectMasterBoss.meshData, { state: 'idle', moving: false }, dt, elapsed);
+      return;
+    }
+
+    // 脫戰檢查（身處領域中或玩家開啟領域時絕不誤觸脫戰！）
+    if (player.dead || (!playerDomainState.active && sectMasterBoss.domainPhase === 'hall' && (player.pos.z > -2566 || Math.abs(player.pos.x) > 96))) {
+      resetSectMasterBoss();
+      return;
+    }
+
+    const skillCycle = ['divine_sword', 'sword_cannon', 'myriad_fire_array', 'slash1', 'sword_pillar_array', 'slash2', 'slash3'];
+    let moving = false;
+    sectMasterBoss.stateTimer += dt;
+    sectMasterBoss.rotY = Math.atan2(dxP, dzP);
+
+    if (sectMasterBoss.state === 'chase') {
+      if (distP > 13) {
+        const spd = sectMasterBoss.cfg.moveSpeed * (sectMasterBoss.slowTimer > 0 ? 0.5 : 1.0);
+        sectMasterBoss.pos.x += (dxP / distP) * spd * dt;
+        sectMasterBoss.pos.z += (dzP / distP) * spd * dt;
+        moving = true;
+      }
+      sectMasterBoss.skillCd -= dt;
+      if (sectMasterBoss.skillCd <= 0) {
+        const next = skillCycle[sectMasterBoss.nextSkillIdx % skillCycle.length];
+        sectMasterBoss.nextSkillIdx += 1;
+        sectMasterBoss.state = next;
+        sectMasterBoss.stateTimer = 0;
+        sectMasterBoss.subAcc = 0;
+        sectMasterBoss.subCount = 0;
+        if (next === 'divine_sword') {
+          showToast('⚔️ 玄機子施展【神劍】！單手狂射 14 道神劍（700 傷/劍）！', 'warn');
+        } else if (next === 'sword_cannon') {
+          const dir = new THREE.Vector3(dxP, (player.pos.y + 1.4) - 12.4, dzP).normalize();
+          _spawnSectMasterProj('sword_cannon', new THREE.Vector3(sectMasterBoss.pos.x, 12.4, sectMasterBoss.pos.z), dir, sk.swordCannon.speed, sk.swordCannon.damage);
+          AUDIO.bossCharge(false);
+          showToast('💠 玄機子打出【劍炮】！命中或撞壁引爆 2100 傷青金轟爆！', 'warn');
+        } else if (next === 'myriad_fire_array') {
+          if (sectMasterBoss.roofDisc) scene.remove(sectMasterBoss.roofDisc);
+          const rd = window.Entities3D.createFireArrayDiscMesh(46);
+          rd.position.set(ar.cx, ar.ceilingY - 1.5, ar.cz);
+          scene.add(rd);
+          sectMasterBoss.roofDisc = rd;
+          AUDIO.bossCharge(true);
+          showToast('🔥 玄機子展開穹頂【萬火陣】！10 秒內每秒射下 15 道赤焰火箭（220 傷＋灼燒地板）！', 'warn');
+        } else if (next === 'sword_pillar_array') {
+          if (sectMasterBoss.roofDisc) scene.remove(sectMasterBoss.roofDisc);
+          const rd = window.Entities3D.createSwordArrayDiscMesh(46);
+          rd.position.set(ar.cx, ar.ceilingY - 1.5, ar.cz);
+          scene.add(rd);
+          sectMasterBoss.roofDisc = rd;
+          for (let k = 0; k < sk.swordPillarArray.pillarCount; k++) {
+            const a = (k / sk.swordPillarArray.pillarCount) * Math.PI * 2;
+            const r = 16 + (k % 3) * 14;
+            const px = ar.cx + Math.cos(a) * r;
+            const pz = ar.cz + Math.sin(a) * r;
+            const pm = window.Entities3D.createMovingSwordPillarMesh(sk.swordPillarArray.pillarRadius);
+            pm.position.set(px, 10.0, pz);
+            scene.add(pm);
+            sectMasterSwordPillars.push({
+              mesh: pm, pos: new THREE.Vector3(px, 10.0, pz),
+              vx: Math.cos(a + 1.2) * sk.swordPillarArray.moveSpeed,
+              vz: Math.sin(a + 1.2) * sk.swordPillarArray.moveSpeed,
+              radius: sk.swordPillarArray.pillarRadius,
+              life: sk.swordPillarArray.duration, tickAcc: 0.25, steerAcc: Math.random()
+            });
+          }
+          AUDIO.bossCharge(true);
+          showToast('🌪️ 玄機子展開【劍柱陣】！10 道移動青金劍氣柱席捲全場（每秒 550 傷）！', 'warn');
+        } else if (next === 'slash1') {
+          const bx = Math.max(ar.minX + 4, Math.min(ar.maxX - 4, player.pos.x - Math.sin(player.rotY) * 4.8));
+          const bz = Math.max(ar.minZ + 4, Math.min(ar.maxZ - 4, player.pos.z - Math.cos(player.rotY) * 4.8));
+          sectMasterBoss.pos.set(bx, 10.0, bz);
+          AUDIO.dash();
+          spawnRingVfx(sectMasterBoss.pos, 0.8, 8.0, 0xffd54f, 0.45, 0.3);
+          showToast('⚡ 玄機子【斬仙術・一式】瞬移至背後蓄劍欲斬！', 'warn');
+        } else if (next === 'slash2') {
+          AUDIO.bossCharge(true);
+          if (sectMasterBoss.chargeVfx) scene.remove(sectMasterBoss.chargeVfx);
+          const cg = new THREE.Group();
+          cg.position.copy(sectMasterBoss.pos);
+          const cp = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 1.4, 26, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.34, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+          cp.position.y = 13;
+          cg.add(cp);
+          scene.add(cg);
+          sectMasterBoss.chargeVfx = cg;
+          showToast('⚔️ 玄機子舉劍蓄力 3 秒——【斬仙術・二式】即將四面八方狂射劍氣（衝刺閃避）！', 'warn');
+        } else if (next === 'slash3') {
+          showToast('🔥 玄機子施展【斬仙術・三式】！瘋狂連斬 12 道劍氣（500 傷/道）！', 'warn');
+        }
+        updateBossHUD();
+      }
+    } else if (sectMasterBoss.state === 'divine_sword') {
+      sectMasterBoss.subAcc += dt;
+      if (sectMasterBoss.subCount < sk.divineSword.count && sectMasterBoss.subAcc >= sk.divineSword.interval) {
+        sectMasterBoss.subAcc = 0; sectMasterBoss.subCount += 1;
+        const ang = Math.atan2(dxP, dzP) + (Math.random() - 0.5) * 0.2;
+        const aimY = ((player.pos.y + 1.2) - 12.8) / Math.max(12, distP);
+        AUDIO.swordWave();
+        _spawnSectMasterProj('divine_sword', new THREE.Vector3(sectMasterBoss.pos.x, 12.8, sectMasterBoss.pos.z), new THREE.Vector3(Math.sin(ang), Math.max(-0.32, Math.min(0.25, aimY)), Math.cos(ang)), sk.divineSword.speed, sk.divineSword.damage);
+      }
+      if (sectMasterBoss.subCount >= sk.divineSword.count && sectMasterBoss.stateTimer >= sk.divineSword.count * sk.divineSword.interval + 0.4) {
+        sectMasterBoss.state = 'chase'; sectMasterBoss.stateTimer = 0; sectMasterBoss.skillCd = 1.5;
+      }
+    } else if (sectMasterBoss.state === 'sword_cannon') {
+      if (sectMasterBoss.stateTimer >= 0.85) {
+        sectMasterBoss.state = 'chase'; sectMasterBoss.stateTimer = 0; sectMasterBoss.skillCd = 1.5;
+      }
+    } else if (sectMasterBoss.state === 'myriad_fire_array') {
+      if (sectMasterBoss.roofDisc) sectMasterBoss.roofDisc.rotation.y += dt * 2.5;
+      sectMasterBoss.subAcc += dt * sk.myriadFireArray.perSecond;
+      while (sectMasterBoss.subAcc >= 1 && sectMasterBoss.stateTimer < sk.myriadFireArray.duration) {
+        sectMasterBoss.subAcc -= 1;
+        const a = Math.random() * Math.PI * 2, r = Math.random() * 44;
+        const sx = ar.cx + Math.cos(a) * r, sy = ar.ceilingY - 2.5, sz = ar.cz + Math.sin(a) * r;
+        const sc = (Math.random() < 0.38) ? 4.4 : 12.0;
+        const aim = new THREE.Vector3(player.pos.x + (Math.random() - 0.5) * sc - sx, (player.pos.y + 1.1) - sy, player.pos.z + (Math.random() - 0.5) * sc - sz).normalize();
+        _spawnSectMasterProj('fire_arrow', new THREE.Vector3(sx, sy, sz), aim, sk.myriadFireArray.speed, sk.myriadFireArray.damage);
+      }
+      if (sectMasterBoss.stateTimer >= sk.myriadFireArray.duration) {
+        if (sectMasterBoss.roofDisc) { scene.remove(sectMasterBoss.roofDisc); sectMasterBoss.roofDisc = null; }
+        sectMasterBoss.state = 'chase'; sectMasterBoss.stateTimer = 0; sectMasterBoss.skillCd = 1.6;
+      }
+    } else if (sectMasterBoss.state === 'sword_pillar_array') {
+      if (sectMasterBoss.roofDisc) sectMasterBoss.roofDisc.rotation.y -= dt * 2.6;
+      if (sectMasterBoss.stateTimer >= sk.swordPillarArray.duration) {
+        if (sectMasterBoss.roofDisc) { scene.remove(sectMasterBoss.roofDisc); sectMasterBoss.roofDisc = null; }
+        sectMasterBoss.state = 'chase'; sectMasterBoss.stateTimer = 0; sectMasterBoss.skillCd = 1.6;
+      }
+    } else if (sectMasterBoss.state === 'slash1') {
+      if (sectMasterBoss.subCount === 0 && sectMasterBoss.stateTimer >= sk.immortalSlash1.windup) {
+        sectMasterBoss.subCount = 1;
+        worldSlowMoTimer = sk.immortalSlash1.slowDuration || 1.7;
+        const dir = new THREE.Vector3(dxP, 0, dzP).normalize();
+        AUDIO.swordWave();
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.58);
+        spawnRingVfx(sectMasterBoss.pos, 1.0, 12.0, 0xffd54f, 0.55, 0.3);
+        showToast('⏱️ 【斬仙術・一式】斬落瞬間——時間凝滯 0.3 倍！閃開金色劍氣與撞壁爆裂！', 'warn');
+        _spawnSectMasterProj('slash1', new THREE.Vector3(sectMasterBoss.pos.x, sectMasterBoss.pos.y + 1.8, sectMasterBoss.pos.z), dir, sk.immortalSlash1.speed, sk.immortalSlash1.damage, 0xffcf40, 0);
+      }
+      if (sectMasterBoss.stateTimer >= sk.immortalSlash1.windup + 0.65) {
+        sectMasterBoss.state = 'chase'; sectMasterBoss.stateTimer = 0; sectMasterBoss.skillCd = 1.5;
+      }
+    } else if (sectMasterBoss.state === 'slash2') {
+      if (sectMasterBoss.chargeVfx) {
+        sectMasterBoss.chargeVfx.position.copy(sectMasterBoss.pos);
+        sectMasterBoss.chargeVfx.rotation.y += dt * 7;
+      }
+      if (sectMasterBoss.stateTimer >= sk.immortalSlash2.chargeTime) {
+        if (sectMasterBoss.chargeVfx) { scene.remove(sectMasterBoss.chargeVfx); sectMasterBoss.chargeVfx = null; }
+        const waveIdx = Math.floor((sectMasterBoss.stateTimer - sk.immortalSlash2.chargeTime) / 0.38);
+        if (waveIdx < sk.immortalSlash2.waves && sectMasterBoss.subCount <= waveIdx) {
+          sectMasterBoss.subCount = waveIdx + 1;
+          AUDIO.swordWave();
+          const n = sk.immortalSlash2.bladesPerWave;
+          const off = waveIdx * (Math.PI / n);
+          for (let k = 0; k < n; k++) {
+            const ang = (k / n) * Math.PI * 2 + off;
+            _spawnSectMasterProj('slash2', new THREE.Vector3(sectMasterBoss.pos.x, sectMasterBoss.pos.y + 1.6, sectMasterBoss.pos.z), new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang)), sk.immortalSlash2.speed, sk.immortalSlash2.damage, 0xffe57f, 0);
+          }
+        }
+        if (sectMasterBoss.stateTimer >= sk.immortalSlash2.chargeTime + sk.immortalSlash2.waves * 0.38 + 0.45) {
+          sectMasterBoss.state = 'chase'; sectMasterBoss.stateTimer = 0; sectMasterBoss.skillCd = 1.5;
+        }
+      }
+    } else if (sectMasterBoss.state === 'slash3') {
+      sectMasterBoss.subAcc += dt;
+      if (sectMasterBoss.subCount < sk.immortalSlash3.count && sectMasterBoss.subAcc >= sk.immortalSlash3.interval) {
+        sectMasterBoss.subAcc = 0; sectMasterBoss.subCount += 1;
+        const baseA = Math.atan2(dxP, dzP) + (Math.random() - 0.5) * 0.14;
+        const tilts = [0.42, -0.42, Math.PI * 0.5, 0.25, -0.25];
+        AUDIO.swordWave();
+        _spawnSectMasterProj('slash3', new THREE.Vector3(sectMasterBoss.pos.x, sectMasterBoss.pos.y + 1.8, sectMasterBoss.pos.z), new THREE.Vector3(Math.sin(baseA), 0, Math.cos(baseA)), sk.immortalSlash3.speed, sk.immortalSlash3.damage, sectMasterBoss.subCount % 2 === 0 ? 0x6effdf : 0xffcf40, tilts[sectMasterBoss.subCount % tilts.length]);
+      }
+      if (sectMasterBoss.subCount >= sk.immortalSlash3.count && sectMasterBoss.stateTimer >= sk.immortalSlash3.count * sk.immortalSlash3.interval + 0.4) {
+        sectMasterBoss.state = 'chase'; sectMasterBoss.stateTimer = 0; sectMasterBoss.skillCd = 1.5;
+      }
+    }
+
+    if (ar.isDomain) {
+      const cdx = sectMasterBoss.pos.x - ar.cx, cdz = sectMasterBoss.pos.z - ar.cz;
+      const cd = Math.hypot(cdx, cdz);
+      if (cd > ar.radius - 3 && cd > 0.01) {
+        sectMasterBoss.pos.x = ar.cx + (cdx / cd) * (ar.radius - 3);
+        sectMasterBoss.pos.z = ar.cz + (cdz / cd) * (ar.radius - 3);
+      }
+    } else {
+      sectMasterBoss.pos.x = Math.max(ar.minX + 2, Math.min(ar.maxX - 2, sectMasterBoss.pos.x));
+      sectMasterBoss.pos.z = Math.max(ar.minZ + 2, Math.min(ar.maxZ - 2, sectMasterBoss.pos.z));
+    }
+    sectMasterBoss.pos.y = 10.0;
+    sectMasterBoss.meshData.root.position.copy(sectMasterBoss.pos);
+    sectMasterBoss.meshData.root.rotation.y = sectMasterBoss.rotY;
+    window.Entities3D.animateSectMaster(sectMasterBoss.meshData, {
+      state: sectMasterBoss.state === 'slash2' ? 'charge_slash2' : (sectMasterBoss.state === 'slash1' ? (sectMasterBoss.subCount > 0 ? 'slash1_strike' : 'charge_slash2') : sectMasterBoss.state),
+      moving
+    }, dt, elapsed);
+    sectMasterBoss.hudCd = (sectMasterBoss.hudCd || 0) - dt;
+    if (sectMasterBoss.hudCd <= 0) {
+      sectMasterBoss.hudCd = 0.1;
       updateBossHUD();
     }
   }
@@ -14691,6 +15632,7 @@
         if (gateGolemBoss && gateGolemBoss.alive && inR(gateGolemBoss.pos, 3.0)) damageGateGolemBoss(dmg, true);
         if (secondElderBoss && secondElderBoss.alive && inR(secondElderBoss.pos, 3.0)) damageSecondElderBoss(dmg, true);
         if (firstElderBoss && firstElderBoss.alive && inR(firstElderBoss.pos, 3.0)) damageFirstElderBoss(dmg, true);
+        if (sectMasterBoss && sectMasterBoss.alive && inR(sectMasterBoss.pos, 3.2)) damageSectMasterBoss(dmg, true);
         elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 2.2)) damageElderClone(cl, dmg, true); });
       }
 
@@ -15145,6 +16087,7 @@
       if (gateGolemBoss && gateGolemBoss.alive) tryBeamHit(gateGolemBoss.pos, () => damageGateGolemBoss(tickDmg, false), 0.8);
       if (secondElderBoss && secondElderBoss.alive) tryBeamHit(secondElderBoss.pos, () => damageSecondElderBoss(tickDmg, false), 0.8);
       if (firstElderBoss && firstElderBoss.alive) tryBeamHit(firstElderBoss.pos, () => damageFirstElderBoss(tickDmg, false), 0.8);
+      if (sectMasterBoss && sectMasterBoss.alive) tryBeamHit(sectMasterBoss.pos, () => damageSectMasterBoss(tickDmg, false), 0.8);
       elderClones.forEach((cl) => { if (cl.alive) tryBeamHit(cl.pos, () => damageElderClone(cl, tickDmg, false), 0.7); });
     }
   }
@@ -15803,6 +16746,7 @@
           if (gateGolemBoss && gateGolemBoss.alive && hitAt(gateGolemBoss.pos, 2.8)) damageGateGolemBoss(fb.damage, true);
           if (secondElderBoss && secondElderBoss.alive && hitAt(secondElderBoss.pos, 2.8)) damageSecondElderBoss(fb.damage, true);
           if (firstElderBoss && firstElderBoss.alive && hitAt(firstElderBoss.pos, 2.8)) damageFirstElderBoss(fb.damage, true);
+          if (sectMasterBoss && sectMasterBoss.alive && hitAt(sectMasterBoss.pos, 3.0)) damageSectMasterBoss(fb.damage, true);
           elderClones.forEach((cl) => { if (cl.alive && hitAt(cl.pos, 2.0)) damageElderClone(cl, fb.damage, true); });
           ancientWaterSouls.forEach((as) => { if (as.alive && hitAt(as.pos, 1.3)) damageAncientWaterSoul(as, fb.damage, true); });
           summonedBloodWolves.forEach((sw) => { if (sw.alive && hitAt(sw.pos, 1.0)) damageSummonedBloodWolf(sw, fb.damage, true); });
@@ -19092,6 +20036,7 @@
             if (gateGolemBoss && gateGolemBoss.alive && hitR(gateGolemBoss.pos, 2.8)) damageGateGolemBoss(bp.damage, true);
             if (secondElderBoss && secondElderBoss.alive && hitR(secondElderBoss.pos, 2.8)) damageSecondElderBoss(bp.damage, true);
             if (firstElderBoss && firstElderBoss.alive && hitR(firstElderBoss.pos, 2.8)) damageFirstElderBoss(bp.damage, true);
+            if (sectMasterBoss && sectMasterBoss.alive && hitR(sectMasterBoss.pos, 3.0)) damageSectMasterBoss(bp.damage, true);
             elderClones.forEach((cl) => { if (cl.alive && hitR(cl.pos, 2.0)) damageElderClone(cl, bp.damage, true); });
             ancientWaterSouls.forEach((as) => { if (as.alive && hitR(as.pos, 1.3)) damageAncientWaterSoul(as, bp.damage, true); });
             summonedBloodWolves.forEach((sw) => { if (sw.alive && hitR(sw.pos, 1.0)) damageSummonedBloodWolf(sw, bp.damage, true); });
@@ -19288,6 +20233,27 @@
     if (giantTurtleBoss && giantTurtleBoss.alive && giantTurtleBoss.engaged) {
       resetGiantTurtleBoss();
     }
+    if (zhaoWujiBoss && zhaoWujiBoss.alive && zhaoWujiBoss.engaged) {
+      resetZhaoWujiBoss();
+    }
+    if (namelessSoulBoss && namelessSoulBoss.alive && namelessSoulBoss.engaged) {
+      resetNamelessSoulBoss();
+    }
+    if (arrayElderBoss && arrayElderBoss.alive && arrayElderBoss.engaged) {
+      resetArrayElderBoss();
+    }
+    if (gateGolemBoss && gateGolemBoss.alive && gateGolemBoss.engaged) {
+      resetGateGolemBoss();
+    }
+    if (secondElderBoss && secondElderBoss.alive && secondElderBoss.engaged) {
+      resetSecondElderBoss();
+    }
+    if (firstElderBoss && firstElderBoss.alive && firstElderBoss.engaged) {
+      resetFirstElderBoss();
+    }
+    if (sectMasterBoss && sectMasterBoss.alive && sectMasterBoss.engaged) {
+      resetSectMasterBoss();
+    }
     clearEnemyProjectilesAndPrisons();
 
     const overlay = document.getElementById('death-overlay');
@@ -19435,6 +20401,9 @@
     }
     if (firstElderBoss && firstElderBoss.alive) {
       checkHit(firstElderBoss.pos, 2.8, () => damageFirstElderBoss(dmg, isThirdHit));
+    }
+    if (sectMasterBoss && sectMasterBoss.alive) {
+      checkHit(sectMasterBoss.pos, 3.0, () => damageSectMasterBoss(dmg, isThirdHit));
     }
     elderClones.forEach((cl) => {
       if (cl.alive) checkHit(cl.pos, 2.0, () => damageElderClone(cl, dmg, isThirdHit));
@@ -19595,6 +20564,7 @@
     if (gateGolemBoss && gateGolemBoss.alive && Math.hypot(gateGolemBoss.pos.x - player.pos.x, gateGolemBoss.pos.z - player.pos.z) <= radius + 2.4) damageGateGolemBoss(dmg, true);
     if (secondElderBoss && secondElderBoss.alive && Math.hypot(secondElderBoss.pos.x - player.pos.x, secondElderBoss.pos.z - player.pos.z) <= radius + 2.4) damageSecondElderBoss(dmg, true);
     if (firstElderBoss && firstElderBoss.alive && Math.hypot(firstElderBoss.pos.x - player.pos.x, firstElderBoss.pos.z - player.pos.z) <= radius + 2.4) damageFirstElderBoss(dmg, true);
+    if (sectMasterBoss && sectMasterBoss.alive && Math.hypot(sectMasterBoss.pos.x - player.pos.x, sectMasterBoss.pos.z - player.pos.z) <= radius + 2.6) damageSectMasterBoss(dmg, true);
     ancientWaterSouls.forEach((as) => {
       if (as.alive && Math.abs(as.pos.y - player.pos.y) <= 5.5 && Math.hypot(as.pos.x - player.pos.x, as.pos.z - player.pos.z) <= radius + 1.2) {
         damageAncientWaterSoul(as, dmg, true);
@@ -19716,6 +20686,9 @@
     }
     if (firstElderBoss && firstElderBoss.alive && Math.hypot(firstElderBoss.pos.x - player.pos.x, firstElderBoss.pos.z - player.pos.z) <= 48) {
       candidateTargets.push({ kind: 'first_elder', ref: firstElderBoss });
+    }
+    if (sectMasterBoss && sectMasterBoss.alive && Math.hypot(sectMasterBoss.pos.x - player.pos.x, sectMasterBoss.pos.z - player.pos.z) <= 48) {
+      candidateTargets.push({ kind: 'sect_master', ref: sectMasterBoss });
     }
     elderClones.forEach((cl) => {
       if (cl.alive && Math.hypot(cl.pos.x - player.pos.x, cl.pos.z - player.pos.z) <= 40) candidateTargets.push({ kind: 'elder_clone', ref: cl });
@@ -20118,6 +21091,13 @@
             bestTarget = { kind: 'first_elder', ref: firstElderBoss };
           }
         }
+        if (sectMasterBoss && sectMasterBoss.alive && sectMasterBoss.engaged) {
+          const d = Math.hypot(sectMasterBoss.pos.x - z.pos.x, sectMasterBoss.pos.z - z.pos.z);
+          if (d < bestDist + 8) {
+            bestDist = d;
+            bestTarget = { kind: 'sect_master', ref: sectMasterBoss };
+          }
+        }
         elderClones.forEach((cl) => {
           if (!cl.alive) return;
           const d = Math.hypot(cl.pos.x - z.pos.x, cl.pos.z - z.pos.z);
@@ -20175,6 +21155,7 @@
             else if (bestTarget.kind === 'gate_golem') damageGateGolemBoss(z.damage, false);
             else if (bestTarget.kind === 'second_elder') damageSecondElderBoss(z.damage, false);
             else if (bestTarget.kind === 'first_elder') damageFirstElderBoss(z.damage, false);
+            else if (bestTarget.kind === 'sect_master') damageSectMasterBoss(z.damage, false);
             else if (bestTarget.kind === 'elder_clone') damageElderClone(bestTarget.ref, z.damage, false);
             else if (bestTarget.kind === 'ancient_soul') damageAncientWaterSoul(bestTarget.ref, z.damage, false);
           }
@@ -20538,6 +21519,9 @@
     if (player.skillWoodPrisonCooldown > 0) player.skillWoodPrisonCooldown = Math.max(0, player.skillWoodPrisonCooldown - dt);
     if (player.skillEarthfireMeteorCooldown > 0) player.skillEarthfireMeteorCooldown = Math.max(0, player.skillEarthfireMeteorCooldown - dt);
     if (player.skillWoodSpikeCooldown > 0) player.skillWoodSpikeCooldown = Math.max(0, player.skillWoodSpikeCooldown - dt);
+    if (player.skillFirePrisonCooldown > 0) player.skillFirePrisonCooldown = Math.max(0, player.skillFirePrisonCooldown - dt);
+    if (player.skillSwordPrisonCooldown > 0) player.skillSwordPrisonCooldown = Math.max(0, player.skillSwordPrisonCooldown - dt);
+    if (player.skillForestDomainCooldown > 0) player.skillForestDomainCooldown = Math.max(0, player.skillForestDomainCooldown - dt);
     if (player.skillGiantWaterBladeCooldown > 0) player.skillGiantWaterBladeCooldown = Math.max(0, player.skillGiantWaterBladeCooldown - dt);
     if (bellStrikeCooldown > 0) bellStrikeCooldown = Math.max(0, bellStrikeCooldown - dt);
     if (player.hurtFlash > 0) player.hurtFlash -= dt;
@@ -21846,6 +22830,12 @@
           damageFirstElderBoss(p.damage, true);
         }
       }
+      if (sectMasterBoss && sectMasterBoss.alive && !p.hitIds.has('sect_master')) {
+        if (Math.abs((sectMasterBoss.pos.y + 1.8) - p.pos.y) <= 4.2 && Math.hypot(sectMasterBoss.pos.x - p.pos.x, sectMasterBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 1.8) {
+          p.hitIds.add('sect_master');
+          damageSectMasterBoss(p.damage, true);
+        }
+      }
       elderClones.forEach((cl, ci) => {
         const key = 'elder_clone_' + ci;
         if (cl.alive && !p.hitIds.has(key) && Math.hypot(cl.pos.x - p.pos.x, cl.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 1.1) {
@@ -21972,6 +22962,9 @@
         hit = true;
       } else if (firstElderBoss && firstElderBoss.alive && Math.abs((firstElderBoss.pos.y + 1.8) - sp.pos.y) <= 3.4 && Math.hypot(firstElderBoss.pos.x - sp.pos.x, firstElderBoss.pos.z - sp.pos.z) <= 2.8) {
         damageFirstElderBoss(sp.damage, true);
+        hit = true;
+      } else if (sectMasterBoss && sectMasterBoss.alive && Math.abs((sectMasterBoss.pos.y + 1.8) - sp.pos.y) <= 3.6 && Math.hypot(sectMasterBoss.pos.x - sp.pos.x, sectMasterBoss.pos.z - sp.pos.z) <= 3.0) {
+        damageSectMasterBoss(sp.damage, true);
         hit = true;
       } else if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs((namelessSoulBoss.pos.y + 1.6) - sp.pos.y) <= 3.2 && Math.hypot(namelessSoulBoss.pos.x - sp.pos.x, namelessSoulBoss.pos.z - sp.pos.z) < 2.6) {
         damageNamelessSoulBoss(sp.damage, true);
@@ -22418,6 +23411,17 @@
         const fTxt = `🔥 青雲宗・大長老（HP ${Math.ceil(firstElderBoss.hp).toLocaleString()} / 160,000）`;
         overlayCtx.fillStyle = 'rgba(0,0,0,0.85)'; overlayCtx.fillText(fTxt, fp.x + 1, fp.y + 1);
         overlayCtx.fillStyle = '#ff9944'; overlayCtx.fillText(fTxt, fp.x, fp.y);
+      }
+    }
+    if (sectMasterBoss && sectMasterBoss.alive && Math.hypot(sectMasterBoss.pos.x - player.pos.x, sectMasterBoss.pos.z - player.pos.z) < 120) {
+      const mp = projectToScreen(new THREE.Vector3(sectMasterBoss.pos.x, sectMasterBoss.pos.y + 5.4, sectMasterBoss.pos.z));
+      if (mp) {
+        overlayCtx.font = 'bold 15px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        overlayCtx.textAlign = 'center';
+        const dTag = sectMasterBoss.domainPhase === 'fire' ? '【火獄領域】' : (sectMasterBoss.domainPhase === 'sword' ? '【劍獄領域】' : '');
+        const mTxt = `👑 青雲宗宗主・玄機子${dTag}（HP ${Math.ceil(sectMasterBoss.hp).toLocaleString()} / 200,000）`;
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.88)'; overlayCtx.fillText(mTxt, mp.x + 1, mp.y + 1);
+        overlayCtx.fillStyle = '#ffe066'; overlayCtx.fillText(mTxt, mp.x, mp.y);
       }
     }
     if (gateGolemBoss && gateGolemBoss.alive && Math.hypot(gateGolemBoss.pos.x - player.pos.x, gateGolemBoss.pos.z - player.pos.z) < 72) {
@@ -23288,7 +24292,19 @@
         if (costEl) costEl.textContent = '耗260·9倍流星+火海';
       } else if (abId === 'wood_spike') {
         setSlotCd(player.skillWoodSpikeCooldown, 14.0);
-        if (costEl) costEl.textContent = '耗110·5.5倍巨木刺';
+        if (costEl) costEl.textContent = state.woodSpikeMastered ? '大成·3根巨木刺' : '耗110·5.5倍巨木刺';
+      } else if (abId === 'fire_prison_domain') {
+        setSlotCd(player.skillFirePrisonCooldown, 60.0);
+        if (costEl) costEl.textContent = (playerDomainState.active && playerDomainState.kind === 'fire') ? `火獄中 ${(30 - playerDomainState.timer).toFixed(0)}s` : '30s全地灼燒·CD60s';
+        if (btnEl) btnEl.classList.toggle('active-flight', playerDomainState.active && playerDomainState.kind === 'fire');
+      } else if (abId === 'sword_prison_domain') {
+        setSlotCd(player.skillSwordPrisonCooldown, 60.0);
+        if (costEl) costEl.textContent = (playerDomainState.active && playerDomainState.kind === 'sword') ? `劍獄中 ${(30 - playerDomainState.timer).toFixed(0)}s` : '30s萬劍1倍傷·CD60s';
+        if (btnEl) btnEl.classList.toggle('active-flight', playerDomainState.active && playerDomainState.kind === 'sword');
+      } else if (abId === 'forest_domain') {
+        setSlotCd(player.skillForestDomainCooldown, 60.0);
+        if (costEl) costEl.textContent = (playerDomainState.active && playerDomainState.kind === 'forest') ? `森林中 ${(30 - playerDomainState.timer).toFixed(0)}s` : '30s連環木刺·CD60s';
+        if (btnEl) btnEl.classList.toggle('active-flight', playerDomainState.active && playerDomainState.kind === 'forest');
       } else if (abId === 'water_beam') {
         if (cdEl) cdEl.textContent = '';
         if (costEl) costEl.textContent = player.waterBeamActive ? (state.waterBeamMastered ? '大成巨柱噴射中' : '噴射中·跟鼠連爆') : (state.waterBeamMastered ? '大成·3倍巨水柱' : '長按·跟鼠連爆');
@@ -23390,7 +24406,16 @@
           extraInfo = `<div class="ab-extra">炎尊絕學：召喚巨型地火流星造成 <strong>${mDmg} 傷害（9 倍基傷）</strong>＋地面 10 秒大片火海持續灼燒｜ 冷卻 34 秒</div>`;
         } else if (ab.id === 'wood_spike' && unlocked) {
           const wDmg = Math.round(getComputedStats().attack * 5.5);
-          extraInfo = `<div class="ab-extra">木系神通：自地板刺出參天巨木尖刺造成 <strong>${wDmg} 傷害（5.5 倍基傷）</strong>並減速擊退｜ 冷卻 14 秒</div>`;
+          extraInfo = `<div class="ab-extra">木系神通${state.woodSpikeMastered ? '【大成・3根齊刺】' : ''}：自地板刺出參天巨木尖刺造成 <strong>${wDmg} 傷害（5.5 倍基傷）</strong>｜ 冷卻 14 秒</div>`;
+        } else if (ab.id === 'fire_prison_domain' && unlocked) {
+          const fDps = Math.max(1, Math.round(getComputedStats().attack / 5));
+          extraInfo = `<div class="ab-extra">炎道領域：拖入火獄 <strong>30 秒</strong>，整片熔岩地板每秒灼燒 <strong>${fDps} 傷害（基傷 1/5）</strong>｜ 冷卻 60 秒</div>`;
+        } else if (ab.id === 'sword_prison_domain' && unlocked) {
+          const swD = Math.round(getComputedStats().attack);
+          extraInfo = `<div class="ab-extra">劍道領域：拖入劍獄 <strong>30 秒</strong>，領域內神劍不斷橫空飛斬，每劍造成 <strong>${swD} 傷害（1 倍基傷）</strong>｜ 冷卻 60 秒</div>`;
+        } else if (ab.id === 'forest_domain' && unlocked) {
+          const fsD = Math.round(getComputedStats().attack);
+          extraInfo = `<div class="ab-extra">木行領域：拖入太古森林 <strong>30 秒</strong>，地底不斷破土刺出巨木刺，每根造成 <strong>${fsD} 傷害（1 倍基傷）</strong>｜ 冷卻 60 秒</div>`;
         }
 
         let actions = '';
@@ -23431,6 +24456,7 @@
     if (!barWrap) return;
 
     const showNameless = namelessSoulBoss && namelessSoulBoss.alive && namelessSoulBoss.engaged;
+    const showSectMaster = sectMasterBoss && sectMasterBoss.alive && sectMasterBoss.engaged;
     const showFirstElder = firstElderBoss && firstElderBoss.alive && firstElderBoss.engaged;
     const showSecondElder = secondElderBoss && secondElderBoss.alive && secondElderBoss.engaged;
     const showGateGolem = gateGolemBoss && gateGolemBoss.alive && gateGolemBoss.engaged;
@@ -23455,7 +24481,7 @@
       }
     };
 
-    if (!showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       if (AUDIO.setBgmMode) AUDIO.setBgmMode('calm');
       syncBgmBtn('calm');
@@ -23471,6 +24497,29 @@
     const castName = document.getElementById('boss-cast-name');
     const castFill = document.getElementById('boss-cast-fill');
 
+    if (showSectMaster) {
+      const pLbl = sectMasterBoss.domainPhase === 'fire' ? ' · 🔥 火獄領域展開中' : (sectMasterBoss.domainPhase === 'sword' ? ' · ⚔️ 劍獄領域展開中' : ' · 區域守關');
+      if (tagEl) tagEl.textContent = `👑 青雲宗主大殿${pLbl}`;
+      if (nameEl) nameEl.textContent = sectMasterBoss.cfg.name;
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(sectMasterBoss.hp).toLocaleString()} / ${sectMasterBoss.maxHp.toLocaleString()}`;
+      document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (sectMasterBoss.hp / sectMasterBoss.maxHp) * 100)}%`;
+      if (castWrap) {
+        castWrap.classList.remove('hidden');
+        const smm = {
+          divine_sword: '⚔️ 【神劍】單手狂射 14 道神劍（700/劍）！',
+          sword_cannon: '💠 【劍炮】青金能量巨劍炮射出（撞壁／命中爆 2100 傷）！',
+          myriad_fire_array: '🔥 【萬火陣】穹頂 15 箭/秒火雨傾瀉（220 傷＋灼燒地板）！',
+          sword_pillar_array: '🌪️ 【劍柱陣】10 道移動青金劍柱席捲全場（550 傷/秒）！',
+          slash1: '⏱️ 【斬仙術・一式】0.3 倍慢動作！閃開金色劍氣與撞壁爆裂！',
+          slash2: '⚔️ 【斬仙術・二式】舉劍蓄力 3 秒 → 四面八方極密劍氣！',
+          slash3: '🔥 【斬仙術・三式】瘋狂連斬 12 道劍氣（500/道）！'
+        };
+        const smd = { divine_sword: 3.3, sword_cannon: 0.85, myriad_fire_array: 10.0, sword_pillar_array: 10.0, slash1: 1.1, slash2: 3.0, slash3: 2.6 };
+        castName.textContent = smm[sectMasterBoss.state] || '👑 宗主玄機子劍火雙絕蓄勢待發…（80%開火獄 · 40%開劍獄）';
+        castFill.style.width = `${Math.min(100, (sectMasterBoss.stateTimer / (smd[sectMasterBoss.state] || 1.5)) * 100)}%`;
+      }
+      return;
+    }
     if (showFirstElder) {
       if (tagEl) tagEl.textContent = '🔥 青雲大長老大殿 · 預知未來炎尊（10% 閃避反擊火砲）';
       if (nameEl) nameEl.textContent = firstElderBoss.cfg.name;
@@ -24534,6 +25583,7 @@
           { name: '🤖 青雲宗核心四象廣場（守門傀儡）', tag: (state.gateGolemDefeated || 0) > 0 ? '✅ 已擊敗' : '👹 核心 Boss #1', cls: (state.gateGolemDefeated || 0) > 0 ? 'done' : 'alive', sub: '穿過青雲內門廣場直走｜HP 100,000 · 跑速 50 · 700 傷｜擊敗掉【體修丹】！' },
           { name: '⚔️ 青雲宗・二長老大殿（二長老）', tag: (state.secondElderDefeated || 0) > 0 ? '✅ 已破陣' : '👹 核心 Boss #2', cls: (state.secondElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場西側大殿｜HP 100,000＋金光復活 50,000｜萬法劍陣、斬仙三式、定108碎身斬｜掉回魂飾、劍陣＆木鎮！' },
           { name: '🔥 青雲宗・大長老大殿（大長老）', tag: (state.firstElderDefeated || 0) > 0 ? '✅ 已破陣' : '👹 核心 Boss #3', cls: (state.firstElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場東側大殿｜HP 160,000｜預判未來10%閃避反擊、火砲、神火、移動火陣、地火流星砸穿屋頂、地獄手｜掉地火流星、木刺＆木鎮大成！' },
+          { name: '👑 青雲宗・宗主大殿（區域守關・玄機子）', tag: (state.sectMasterDefeated || 0) > 0 ? '✅ 已揭真相' : '👑 區域守關', cls: (state.sectMasterDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場正北至高大殿｜HP 200,000｜神劍、萬火陣、劍柱陣、劍炮、斬仙三式、80%火獄、40%劍獄｜掉火獄、劍獄、森林領域＆木刺大成！' },
           { name: '🖐️ 漕幫大碼頭・鐵掌翻江', tag: ironPalmBoss && ironPalmBoss.alive ? '👹 存活' : '✅ 已破', cls: ironPalmBoss && ironPalmBoss.alive ? 'alive' : 'done', sub: 'HP 20000｜破十一鎖、大金塊大成 9 倍、獲翻江鎮雲劍＆如來佛掌。' },
           { name: '🏞️ 大河河岸・古渡口', tag: '輕功渡河', cls: 'info', sub: '踏入大河前須按 [H] 開啟輕功水上飄，能量歸零將直接溺死！' },
           { name: '🐢 浩瀚大河・河底巨鼋', tag: giantTurtleBoss && giantTurtleBoss.alive ? '👹 野外 Boss' : '✅ 已破', cls: giantTurtleBoss && giantTurtleBoss.alive ? 'alive' : 'done', sub: 'HP 30000（周圍伴生 1500 血回血小烏龜）｜獲水行神通、大水刃＆水線。' },
@@ -24685,6 +25735,13 @@
       state.earthfireMeteorUnlocked = true;
     } else if (abId === 'wood_spike') {
       state.woodSpikeUnlocked = true;
+      if (master) state.woodSpikeMastered = true;
+    } else if (abId === 'fire_prison_domain') {
+      state.firePrisonDomainUnlocked = true;
+    } else if (abId === 'sword_prison_domain') {
+      state.swordPrisonDomainUnlocked = true;
+    } else if (abId === 'forest_domain') {
+      state.forestDomainUnlocked = true;
     } else if (abId === 'one_sword_opens_heaven') {
       state.oneSwordOpensHeavenUnlocked = true;
     } else if (abId === 'water_beam') {
@@ -25724,6 +26781,14 @@
           if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
           resetFirstElderBoss();
           tx = 102; tz = -2455; rotY = Math.PI / 2; yaw = -Math.PI / 2; msg = '🔥 已傳送至【青雲宗・大長老大殿】宏偉大門內！向前挑戰 16 萬血預知炎尊大長老！'; col = 0xff6e2b;
+        } else if (dest === 'sect_master') {
+          unlockAllGates();
+          state.waterElementUnlocked = true;
+          state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
+          if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
+          if (playerDomainState.active) endPlayerDomainExpansion(true);
+          resetSectMasterBoss();
+          tx = 0; tz = -2594; rotY = Math.PI; yaw = 0; msg = '👑 已傳送至【青雲宗・宗主大殿】至高大門內！直面區域守關 20 萬血宗主玄機子！'; col = 0xffe066;
         }
         closeModals();
         player.pos.set(tx, world.getHeightAt(tx, tz), tz);
@@ -26446,6 +27511,7 @@
     initGateGolemBoss();
     initSecondElderBoss();
     initFirstElderBoss();
+    initSectMasterBoss();
     if (world && world.setRearWallBroken) {
       world.setRearWallBroken(Boolean(state.rearWallBroken));
     }
@@ -26484,7 +27550,7 @@
     const allBosses = [
       boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces,
       poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss,
-      zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss
+      zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss, sectMasterBoss
     ];
     for (let i = 0; i < allBosses.length; i++) {
       const b = allBosses[i];
@@ -26633,6 +27699,7 @@
         if (_bossShouldTick(gateGolemBoss, 210)) updateGateGolemBoss(effDt, simElapsed);
         if (_bossShouldTick(secondElderBoss, 210) || secondElderProjs.length > 0) updateSecondElderBoss(effDt, simElapsed);
         if (_bossShouldTick(firstElderBoss, 210) || firstElderProjs.length > 0 || firstElderFirePatches.length > 0 || firstElderFirePillars.length > 0 || firstElderMeteors.length > 0 || firstElderHellHand.active) updateFirstElderBoss(effDt, simElapsed);
+        if (_bossShouldTick(sectMasterBoss, 210) || sectMasterProjs.length > 0 || sectMasterFirePatches.length > 0 || sectMasterSwordPillars.length > 0 || sectMasterDomainSwords.length > 0) updateSectMasterBoss(effDt, simElapsed);
       if (player.meshData && player.meshData.pAxeBladeMat && isPlayerWieldingPanguAxe()) {
         player.meshData.pAxeBladeMat.emissiveIntensity = 0.72 + Math.sin(simElapsed * 3.8) * 0.22;
       }

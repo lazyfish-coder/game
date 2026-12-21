@@ -1195,6 +1195,30 @@ window.GAME_DATA = (() => {
         hellHand: { name: '地獄手', windup: 0.55, grabRange: 54.0, liftTime: 0.65, slamTime: 0.28, damage: 500 }
       }
     },
+    boss_sect_master: {
+      id: 'boss_sect_master',
+      name: '青雲宗宗主・玄機子',
+      shortName: '宗主玄機子',
+      title: '青雲宗至高宗主 · 劍火雙絕／斬仙三式／火獄與劍獄雙領域（區域守關）',
+      maxHp: 200000,           // 血量 20 萬
+      moveSpeed: 11.8,
+      aggroRange: 72,
+      leashRange: 145,
+      exp: 18000,
+      spiritStones: 50000,
+      respawnTime: 90,
+      skills: {
+        divineSword: { name: '神劍', count: 14, interval: 0.21, damage: 700, speed: 39 }, // 神火劍版：無灼燒，傷+100=700
+        myriadFireArray: { name: '萬火陣', duration: 10.0, perSecond: 15, damage: 220, speed: 54, fireDuration: 10.0, fireDps: 200, fireRadius: 4.5 }, // 劍陣火版：傷-100=220，附灼燒地板
+        swordPillarArray: { name: '劍柱陣', duration: 10.0, pillarCount: 10, dps: 550, pillarRadius: 3.1, moveSpeed: 12.0 }, // 火柱陣劍版：每秒+50=550
+        swordCannon: { name: '劍炮', damage: 2100, speed: 40, explodeRadius: 14.0 }, // 火砲劍版：無灼燒，傷+100=2100
+        immortalSlash1: { name: '斬仙術・一式', slowScale: 0.3, slowDuration: 1.7, windup: 0.45, damage: 1000, wallExplodeDamage: 1000, wallExplodeRadius: 16.0, speed: 34 },
+        immortalSlash2: { name: '斬仙術・二式', chargeTime: 3.0, waves: 3, bladesPerWave: 32, damage: 200, speed: 27 },
+        immortalSlash3: { name: '斬仙術・三式', count: 12, interval: 0.22, damage: 500, speed: 36 },
+        firePrison: { name: '火獄領域', hpThreshold: 0.8, floorDps: 200 },
+        swordPrison: { name: '劍獄領域', hpThreshold: 0.4, swordDamage: 300, perSecond: 8, swordSpeed: 56 }
+      }
+    },
     boss_zhao_wuji: {
       id: 'boss_zhao_wuji',
       name: '青雲宗外門長老・趙無極',
@@ -1528,7 +1552,31 @@ window.GAME_DATA = (() => {
       icon: '🌿',
       category: '木行神通',
       costText: '耗110·巨木穿刺·CD14s',
-      desc: '擊敗大長老再破兩道枷鎖覺醒的木系殺招！從敵人腳下地板猛然刺出一根參天青靈巨木尖刺，貫穿並擊飛範圍內所有敵人，造成基礎傷害 5.5 倍的穿刺重擊！（冷卻 14 秒）'
+      desc: '擊敗大長老再破兩道枷鎖覺醒的木系殺招！從敵人腳下地板猛然刺出參天青靈巨木尖刺（擊敗宗主達大成後同時刺出 3 根！），貫穿並擊飛範圍內所有敵人，造成基礎傷害 5.5 倍的穿刺重擊！（冷卻 14 秒）'
+    },
+    fire_prison_domain: {
+      id: 'fire_prison_domain',
+      name: '領域・火獄',
+      icon: '🔥',
+      category: '炎道領域',
+      costText: '耗300·30s全地灼燒·CD60s',
+      desc: '擊敗青雲宗宗主【玄機子】習得的領域展開！將周遭所有敵人強行拖入焦炎熔岩【火獄領域】30 秒，整片熔岩地板持續灼燒所有敵人，每秒造成基礎傷害 1/5 的全場烈焰傷害！（冷卻 60 秒）'
+    },
+    sword_prison_domain: {
+      id: 'sword_prison_domain',
+      name: '領域・劍獄',
+      icon: '⚔️',
+      category: '劍道領域',
+      costText: '耗320·30s萬劍飛斬·CD60s',
+      desc: '擊敗青雲宗宗主【玄機子】習得的領域展開！將周遭所有敵人拖入【劍獄領域】30 秒，領域內不斷有璀璨神劍橫空飛斬敵陣，每一把飛劍皆造成 1 倍基礎傷害！（冷卻 60 秒）'
+    },
+    forest_domain: {
+      id: 'forest_domain',
+      name: '木・森林領域',
+      icon: '🌲',
+      category: '木行領域',
+      costText: '耗300·30s連環木刺·CD60s',
+      desc: '擊敗宗主玄機子再破兩鎖覺醒的木系終極領域！將周遭所有敵人拖入太古神木【森林領域】30 秒，林海地底不斷破土刺出參天巨木尖刺，每根造成 1 倍基礎傷害！（冷卻 60 秒）'
     }
   };
 

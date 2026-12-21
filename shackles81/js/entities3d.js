@@ -10126,6 +10126,149 @@ window.Entities3D = (() => {
     return g;
   }
 
+  // ==========================================================================
+  // 20. 第四域・無盡沙海【毒巨蠍】3D 巨型荒漠毒蠍模型（6 節毒尾可伸長至體長兩倍穿刺！）
+  // ==========================================================================
+  function createGiantScorpionMesh() {
+    const root = new THREE.Group();
+    const carapaceMat = new THREE.MeshStandardMaterial({ color: 0x261830, emissive: 0x160721, emissiveIntensity: 0.42, roughness: 0.34, metalness: 0.45 });
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x3f244f, emissive: 0x240b36, emissiveIntensity: 0.45, roughness: 0.3, metalness: 0.55 });
+    const venomGlowMat = new THREE.MeshBasicMaterial({ color: 0xc84bff, transparent: true, opacity: 0.92 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff4dff });
+
+    const bodyGrp = new THREE.Group();
+    bodyGrp.position.y = 0.82;
+    root.add(bodyGrp);
+
+    const thorax = new THREE.Mesh(new THREE.SphereGeometry(1.12, 12, 10), carapaceMat);
+    thorax.scale.set(1.02, 0.56, 1.55);
+    bodyGrp.add(thorax);
+    for (let i = 0; i < 3; i++) {
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(1.65 - i * 0.16, 0.24, 0.72), armorMat);
+      plate.position.set(0, 0.48 - i * 0.04, 0.55 - i * 0.68);
+      const vein = new THREE.Mesh(new THREE.BoxGeometry(1.1 - i * 0.12, 0.08, 0.16), venomGlowMat);
+      vein.position.set(0, 0.61 - i * 0.04, 0.55 - i * 0.68);
+      bodyGrp.add(plate, vein);
+    }
+    [-0.36, 0.36, -0.18, 0.18].forEach((ex, idx) => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(idx < 2 ? 0.11 : 0.075, 8, 6), eyeMat);
+      eye.position.set(ex, 0.16, 1.56 + (idx >= 2 ? 0.1 : 0));
+      bodyGrp.add(eye);
+    });
+
+    const pincers = [];
+    [-1, 1].forEach((side) => {
+      const arm = new THREE.Group();
+      arm.position.set(side * 0.95, 0.06, 1.15);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.25, 7), armorMat);
+      upper.rotation.x = Math.PI * 0.42;
+      upper.rotation.z = side * -0.45;
+      upper.position.set(side * 0.42, 0.04, 0.52);
+      const clawGrp = new THREE.Group();
+      clawGrp.position.set(side * 0.85, 0.08, 1.12);
+      const clawOuter = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.18, 6), carapaceMat);
+      clawOuter.rotation.x = Math.PI * 0.5;
+      clawOuter.position.set(side * 0.1, 0, 0.45);
+      const clawInner = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.88, 6), venomGlowMat);
+      clawInner.rotation.x = Math.PI * 0.5;
+      clawInner.rotation.y = side * -0.25;
+      clawInner.position.set(side * -0.14, 0, 0.36);
+      clawGrp.add(clawOuter, clawInner);
+      arm.add(upper, clawGrp);
+      bodyGrp.add(arm);
+      pincers.push(arm);
+    });
+
+    const legs = [];
+    [-1, 1].forEach((side) => {
+      for (let l = 0; l < 4; l++) {
+        const leg = new THREE.Group();
+        leg.position.set(side * 0.88, -0.1, 0.65 - l * 0.54);
+        const seg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.05, 6), armorMat);
+        seg1.rotation.z = side * -1.05;
+        seg1.position.set(side * 0.45, 0.18, 0);
+        const seg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.15, 6), carapaceMat);
+        seg2.rotation.z = side * 0.35;
+        seg2.position.set(side * 1.02, -0.28, 0);
+        leg.add(seg1, seg2);
+        bodyGrp.add(leg);
+        legs.push({ grp: leg, side, idx: l });
+      }
+    });
+
+    const tailPivot = new THREE.Group();
+    tailPivot.position.set(0, 0.28, -1.35);
+    bodyGrp.add(tailPivot);
+    const tailSegs = [];
+    let parentSeg = tailPivot;
+    for (let s = 0; s < 6; s++) {
+      const segGrp = new THREE.Group();
+      if (s > 0) segGrp.position.set(0, 0, -0.68);
+      const r = 0.34 - s * 0.036;
+      const segMesh = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r, 0.74, 8), s % 2 === 0 ? armorMat : carapaceMat);
+      segMesh.rotation.x = Math.PI * 0.5;
+      segMesh.position.z = -0.34;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.92, 0.04, 6, 12), venomGlowMat);
+      ring.position.z = -0.34;
+      segGrp.add(segMesh, ring);
+      parentSeg.add(segGrp);
+      tailSegs.push(segGrp);
+      parentSeg = segGrp;
+    }
+    const venomBulb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), venomGlowMat);
+    venomBulb.position.set(0, 0, -0.78);
+    const stinger = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.95, 7), new THREE.MeshBasicMaterial({ color: 0xf5b8ff }));
+    stinger.rotation.x = -Math.PI * 0.5;
+    stinger.position.set(0, 0, -1.36);
+    const stabBeamMat = new THREE.MeshBasicMaterial({ color: 0xc84bff, transparent: true, opacity: 0.0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const stabBeam = new THREE.Mesh(new THREE.ConeGeometry(0.36, 4.2, 8, 1, true), stabBeamMat);
+    stabBeam.rotation.x = -Math.PI * 0.5;
+    stabBeam.position.set(0, 0, -2.9);
+    parentSeg.add(venomBulb, stinger, stabBeam);
+
+    return {
+      root,
+      bodyGrp,
+      pincers,
+      legs,
+      tailPivot,
+      tailSegs,
+      stabBeamMat,
+      flashMaterials: [carapaceMat, armorMat]
+    };
+  }
+
+  function animateGiantScorpion(md, stateObj, dt, elapsed) {
+    if (!md) return;
+    const moving = Boolean(stateObj && stateObj.moving);
+    const strike = Math.max(0, Math.min(1, (stateObj && stateObj.tailExtend) || 0));
+    const freq = moving ? 13.0 : 3.2;
+
+    md.bodyGrp.position.y = 0.82 + Math.sin(elapsed * 5.0) * 0.05 + strike * 0.25;
+    md.legs.forEach((l) => {
+      const ph = elapsed * freq + l.idx * 1.4 + (l.side > 0 ? Math.PI : 0);
+      l.grp.rotation.y = moving ? Math.sin(ph) * 0.28 : Math.sin(ph) * 0.05;
+      l.grp.rotation.z = moving ? Math.cos(ph) * 0.12 * l.side : 0;
+    });
+    md.pincers.forEach((p, idx) => {
+      const side = idx === 0 ? -1 : 1;
+      p.rotation.y = side * (0.14 + Math.sin(elapsed * 4.5 + idx) * 0.14 - strike * 0.22);
+    });
+
+    md.tailPivot.rotation.x = (1 - strike) * (-0.85) + strike * (-2.95);
+    md.tailPivot.position.y = 0.28 + strike * 0.85;
+    md.tailPivot.position.z = -1.35 + strike * 1.85;
+    for (let i = 0; i < md.tailSegs.length; i++) {
+      const seg = md.tailSegs[i];
+      const baseCurl = i === 0 ? -0.42 : (i < 4 ? -0.46 : -0.32);
+      seg.rotation.x = baseCurl * (1 - strike * 0.94);
+      seg.scale.set(1.0, 1.0, 1.0 + strike * 0.88);
+    }
+    if (md.stabBeamMat) {
+      md.stabBeamMat.opacity = strike > 0.35 ? Math.min(0.85, (strike - 0.35) * 1.45) : 0;
+    }
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -10208,6 +10351,8 @@ window.Entities3D = (() => {
     createWoodPillarMesh,
     createIronPalmBossMesh,
     animateIronPalmBoss,
+    createGiantScorpionMesh,
+    animateGiantScorpion,
     createLootOrbMesh
   };
 })();

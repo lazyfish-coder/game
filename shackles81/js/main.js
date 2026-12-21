@@ -72,6 +72,8 @@
     woodSpikeUnlocked: false,     // 木行神通【木・木刺】
     woodSpikeMastered: false,     // 擊敗宗主【木刺大成】：一次刺出 3 根巨木刺！
     sectMasterDefeated: 0,        // 擊敗區域守關【青雲宗宗主・玄機子】次數
+    spiritBoatUnlocked: false,    // 擊敗宗主玄機子獲得【青雲神舟】（可傳送至去過的任何地方！）
+    visitedWaypoints: ['village'], // 曾踏足過的神舟航點 ID 清單
     sectMasterShacklesBroken: false, // 擊敗宗主連破兩鎖（第 20、21 道）
     firePrisonDomainUnlocked: false,  // 領域展開【火獄】
     swordPrisonDomainUnlocked: false, // 領域展開【劍獄】
@@ -470,6 +472,11 @@
     if (world && world.setInnerGateOpened) {
       world.setInnerGateOpened((state.arrayElderDefeated || 0) > 0);
     }
+    if (world && world.setSectMasterBackGateOpened) {
+      world.setSectMasterBackGateOpened((state.sectMasterDefeated || 0) > 0);
+    }
+    if ((state.sectMasterDefeated || 0) > 0) state.spiritBoatUnlocked = true;
+    if (!Array.isArray(state.visitedWaypoints) || state.visitedWaypoints.length === 0) state.visitedWaypoints = ['village'];
     if (world && world.setGreenGateAwakened) {
       const greenReady = (state.zhaoWujiDefeated || 0) > 0 || Boolean(state.zhaoShacklesBroken) || (state.arrayElderDefeated || 0) > 0;
       world.setGreenGateAwakened(greenReady);
@@ -496,6 +503,8 @@
     player.daggerPoisonTimer = 0;
     player.daggerPoisonTickTimer = 0;
     player.daggerPoisonStacks = 0;
+    player.scorpionPoisonTimer = 0;
+    player.scorpionPoisonTickTimer = 0;
     player.waterSlowTimer = 0;
     player.bloodBleedTimer = 0;
     player.bloodBleedTickTimer = 0;
@@ -514,6 +523,8 @@
     if (pwEl) pwEl.classList.add('hidden');
     const dpEl = document.getElementById('dagger-poison-overlay');
     if (dpEl) dpEl.classList.add('hidden');
+    const spEl = document.getElementById('scorpion-poison-overlay');
+    if (spEl) spEl.classList.add('hidden');
 
     hasUnsavedChanges = false;
     closeModals();
@@ -530,7 +541,18 @@
     if (!world) return '青石鎮廢墟';
     if (world.isInSwordTomb && world.isInSwordTomb(player.pos.x, player.pos.z)) return '青雲宗秘境・萬古劍冢';
     if (player.pos.x <= -54 && player.pos.z <= -2016 && player.pos.z >= -2054) return '青雲禁地小徑（通往萬古劍冢）';
-    if (player.pos.z <= -2102) return '青雲宗・內門城牆（尚未開放）';
+    if (player.pos.z <= -4300) {
+      if (player.pos.x < -110) return '領域展開・劍獄煉獄';
+      if (player.pos.x > 110) return '領域展開・太古森林';
+      return '領域展開・焦炎火獄';
+    }
+    if (player.pos.z <= -3185) return '西漠罪土・無主之城';
+    if (player.pos.z <= -2945 && player.pos.x <= -52) return '西漠罪土・風蝕魔窟';
+    if (player.pos.z <= -2860 && player.pos.x >= 32) return '西漠罪土・地下古國遺跡';
+    if (player.pos.z <= -2690) return '西漠罪土・無盡沙海';
+    if (player.pos.z <= -2580) return '青雲宗・宗主大殿';
+    if (player.pos.z <= -2370) return '青雲宗・核心四象廣場';
+    if (player.pos.z <= -2102) return '青雲宗・內門演武廣場';
     if (player.pos.z <= -1945) return '青雲宗・外門白玉廣場';
     if (player.pos.z <= -1886) return '水下登仙階（通往青雲宗）';
     if (player.pos.z <= -1796) return '水下龍宮・水人王殿';
@@ -1136,6 +1158,8 @@
     daggerPoisonTimer: 0,
     daggerPoisonTickTimer: 0,
     daggerPoisonStacks: 0,
+    scorpionPoisonTimer: 0,
+    scorpionPoisonTickTimer: 0,
     waterSlowTimer: 0,
     bloodBleedTimer: 0,
     bloodBleedTickTimer: 0
@@ -2721,6 +2745,8 @@
         ? window.Entities3D.createRiverTurtleMesh()
         : enemyKey === 'waterman'
         ? window.Entities3D.createWatermanMesh()
+        : enemyKey === 'desert_scorpion'
+        ? window.Entities3D.createGiantScorpionMesh()
         : enemyKey === 'qingyun_disciple' || enemyKey === 'qingyun_captain'
         ? window.Entities3D.createQingyunDiscipleMesh()
         : enemyKey === 'black_market_thug'
@@ -14693,8 +14719,8 @@
     clearSectMasterEffects();
     sectMasterBoss.domainPhase = phase;
     const ar = phase === 'fire'
-      ? ((world && world.FIRE_PRISON_ARENA) || { x: 0, z: -3120, y: 10.0 })
-      : ((world && world.SWORD_PRISON_ARENA) || { x: -220, z: -3120, y: 10.0 });
+      ? ((world && world.FIRE_PRISON_ARENA) || { x: 0, z: -4500, y: 10.0 })
+      : ((world && world.SWORD_PRISON_ARENA) || { x: -220, z: -4500, y: 10.0 });
     if (player.swordFlight) player.swordFlightAlt = 0;
     player.pos.set(ar.x, ar.y, ar.z + 24);
     if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
@@ -14797,6 +14823,12 @@
           showToast('🔥 獲得彩色神器武器【萬火劍】（攻擊 +135% · 每擊從背後法陣召喚 3 顆火球合計 1.5 倍基傷）！', 'gold');
         }
       }
+      // 解鎖至寶【青雲神舟】並開啟宗主大殿北側通往【無盡沙海】的古道封印！
+      state.spiritBoatUnlocked = true;
+      if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
+      if (!Array.isArray(state.visitedWaypoints)) state.visitedWaypoints = ['village'];
+      if (!state.visitedWaypoints.includes('sect_master')) state.visitedWaypoints.push('sect_master');
+      showToast('⛵ 獲得至寶【青雲神舟】（按 V 任意傳送去過之地），並開啟大殿北門直通【無盡沙海】！', 'gold');
       const firstClear = !state.sectMasterShacklesBroken;
       markUnsaved();
       updateBossHUD();
@@ -14809,6 +14841,12 @@
             bossName: '【區域守關】青雲宗宗主・玄機子',
             subtitle: '交戰後玄機子吐血倒地，你才發現青雲宗竟也是被推到台前的替死鬼——青石鎮屠村當晚，連他自己也被神秘強者重傷，真正的黑手直指更上層的「中州聖地」！',
             items: [
+              {
+                icon: '⛵',
+                title: '至寶載具：【青雲神舟】＆開啟西漠古道',
+                tag: '快捷鍵 V · Q版駕舟傳送任何去過之地',
+                desc: '點擊右上角【⛵ 青雲神舟】或按 V 即可駕舟飛往任何曾踏足之地；大殿北側封印亦已解開，直通【無盡沙海・無主之城】！'
+              },
               {
                 icon: '🗡️',
                 title: '彩色神器武器：【萬火劍】',
@@ -22092,6 +22130,44 @@
       if (dpEl) dpEl.classList.add('hidden');
     }
 
+    // 無盡沙海【毒巨蠍】20 秒劇毒：畫面泛紫 + 每秒扣 30 滴血！
+    const scpEl = document.getElementById('scorpion-poison-overlay');
+    if (player.scorpionPoisonTimer > 0 && !player.dead) {
+      player.scorpionPoisonTimer = Math.max(0, player.scorpionPoisonTimer - dt);
+      player.scorpionPoisonTickTimer += dt;
+      if (scpEl) {
+        scpEl.classList.remove('hidden');
+        const scpBadge = document.getElementById('scorpion-poison-badge');
+        if (scpBadge) scpBadge.textContent = `🦂 毒巨蠍劇毒入體（-30 氣血/秒 · 剩餘 ${player.scorpionPoisonTimer.toFixed(1)}s）`;
+      }
+      if (player.scorpionPoisonTickTimer >= 1.0) {
+        player.scorpionPoisonTickTimer -= 1.0;
+        const scpDps = (DATA.ENEMIES.desert_scorpion && DATA.ENEMIES.desert_scorpion.poisonDps) || 30;
+        if (!(state.authorOverrides && state.authorOverrides.godMode)) {
+          player.hp -= scpDps;
+          addFloatingText(
+            new THREE.Vector3(player.pos.x, player.pos.y + 2.45, player.pos.z),
+            `-${scpDps} 蠍毒`,
+            '#d966ff',
+            18
+          );
+          if (player.hp <= 0) {
+            player.hp = 0;
+            player.dead = true;
+            player.respawnTimer = 2.8;
+            player.scorpionPoisonTimer = 0;
+            if (scpEl) scpEl.classList.add('hidden');
+            const overlay = document.getElementById('death-overlay');
+            if (overlay) overlay.classList.remove('hidden');
+            showToast('遭【毒巨蠍劇毒】毒發倒下！即將在青石枯井處重聚氣息……', 'warn');
+          }
+          updateHUD();
+        }
+      }
+    } else if (scpEl) {
+      scpEl.classList.add('hidden');
+    }
+
     if (player.attackCooldown > 0) player.attackCooldown -= dt;
     if (player.attackTimer > 0) player.attackTimer -= dt;
     if (player.castingTimer > 0) player.castingTimer -= dt;
@@ -22623,6 +22699,7 @@
       const isWaterman = m.enemyKey === 'waterman';
       const isCaptain = m.enemyKey === 'qingyun_captain';
       const isDisciple = m.enemyKey === 'qingyun_disciple' || isCaptain;
+      const isScorpion = m.enemyKey === 'desert_scorpion';
       if (m.swordQiCd > 0) m.swordQiCd -= dt;
 
       // 內門演武廣場開戰前：小隊長教導 20 名青雲弟子齊練劍法，互不主動攻擊，直到玩家出手！
@@ -22767,6 +22844,41 @@
         m.meshData.root.position.copy(m.pos);
         m.meshData.root.rotation.y = m.rotY;
         window.Entities3D.animateQingyunDisciple(m.meshData, { moving: true, flying: true, attackAnim: m.attackAnim }, dt, elapsed);
+        continue;
+      }
+
+      // 西漠【毒巨蠍】：尾巴伸長至體長兩倍猛刺（300 傷 ＋ 20 秒畫面泛紫每秒 30 血劇毒！）
+      if (isScorpion && (m.tailStrikeTimer || 0) > 0) {
+        m.tailStrikeTimer = Math.max(0, m.tailStrikeTimer - dt);
+        const dur = 0.64;
+        const prog = 1 - m.tailStrikeTimer / dur;
+        const tailExtend = prog < 0.38 ? (prog / 0.38) : (prog < 0.58 ? 1.0 : Math.max(0, 1 - (prog - 0.58) / 0.42));
+        if (!m.tailHitDone && prog >= 0.36) {
+          m.tailHitDone = true;
+          const tipX = m.pos.x + Math.sin(m.rotY) * 7.2;
+          const tipZ = m.pos.z + Math.cos(m.rotY) * 7.2;
+          AUDIO.clawSlash(false);
+          spawnRingVfx(new THREE.Vector3(tipX, m.pos.y + 1.0, tipZ), 0.5, 3.6, 0xc84bff, 0.45, 0.2);
+          spawnSparkBurst(new THREE.Vector3(tipX, m.pos.y + 1.2, tipZ), 0xd966ff, 14, 10);
+          if (!player.dead && Math.abs(player.pos.y - m.pos.y) <= 3.8) {
+            const pdx = player.pos.x - m.pos.x;
+            const pdz = player.pos.z - m.pos.z;
+            const pDist = Math.hypot(pdx, pdz);
+            const fwdDot = pDist > 0.01 ? ((pdx / pDist) * Math.sin(m.rotY) + (pdz / pDist) * Math.cos(m.rotY)) : 1;
+            const reach = m.cfg.tailExtendRange || 8.2;
+            if (pDist <= reach && (pDist <= 3.0 || fwdDot >= 0.48)) {
+              damagePlayer(m.cfg.damage, '毒巨蠍・兩倍毒尾穿刺');
+              player.scorpionPoisonTimer = m.cfg.poisonDuration || 20.0;
+              player.scorpionPoisonTickTimer = 0.0;
+              addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '🦂 中劇毒！(20s · -30/s)', '#e080ff', 22);
+              showToast('🦂 遭毒巨蠍兩倍長毒尾刺中！劇毒發作 20 秒（畫面泛紫 · 每秒 -30 血）！', 'warn');
+            }
+          }
+        }
+        m.pos.y = world.getHeightAt(m.pos.x, m.pos.z);
+        m.meshData.root.position.copy(m.pos);
+        m.meshData.root.rotation.y = m.rotY;
+        window.Entities3D.animateGiantScorpion(m.meshData, { moving: false, tailExtend }, dt, elapsed);
         continue;
       }
 
@@ -22944,6 +23056,11 @@
             m.beamWindup = m.cfg.beamWindup || 0.55;
             m.beamDir.set(dx, 0, dz).normalize();
             spawnRingVfx(new THREE.Vector3(m.pos.x, m.pos.y + 1.4, m.pos.z), 0.3, 2.2, 0x48f2ff, 0.45, 0.16);
+          } else if (isScorpion) {
+            m.tailStrikeTimer = 0.64;
+            m.tailHitDone = false;
+            m.rotY = Math.atan2(dx, dz);
+            spawnRingVfx(new THREE.Vector3(m.pos.x, m.pos.y + 1.2, m.pos.z), 0.5, 3.2, 0xc84bff, 0.38, 0.16);
           } else if (isTurtle) {
             m.ramTimer = 0.32;
             m.ramHit = false;
@@ -22978,6 +23095,7 @@
       }
 
       if (!inPlayerDom) {
+        if (isScorpion) m.pos.z = Math.max(-3175, Math.min(-2748, m.pos.z));
         if (isTurtle && m.pos.z < -1404) m.pos.z = -1404;
         if (isWaterman && m.pos.z < -1792) m.pos.z = -1792;
         if (isDisciple) {
@@ -22998,6 +23116,8 @@
         window.Entities3D.animateRiverTurtle(md, { moving, ramming: false, diving: false }, dt, elapsed);
       } else if (isWaterman) {
         window.Entities3D.animateWaterman(md, { moving, casting: false }, dt, elapsed);
+      } else if (isScorpion) {
+        window.Entities3D.animateGiantScorpion(md, { moving, tailExtend: 0 }, dt, elapsed);
       } else if (isDisciple) {
         window.Entities3D.animateQingyunDisciple(md, { moving, flying: false, attackAnim: m.attackAnim }, dt, elapsed);
       } else {
@@ -24679,6 +24799,12 @@
 
     setText('hud-realm', realm);
     setText('hud-level-badge', `Lv.${state.level}`);
+    const boatBtnHud = document.getElementById('btn-open-spirit-boat');
+    if (boatBtnHud) {
+      boatBtnHud.classList.toggle('hidden', !state.spiritBoatUnlocked);
+      const bSub = document.getElementById('hud-boat-sub');
+      if (bSub) bSub.textContent = `已錄 ${(state.visitedWaypoints || ['village']).length}/${(DATA.SPIRIT_BOAT_WAYPOINTS || []).length}`;
+    }
     setText('hud-hp-text', `${Math.ceil(player.hp)} / ${stats.maxHp}`);
     setText('hud-energy-text', `${Math.floor(player.energy)} / ${stats.maxEnergy}`);
     setText('hud-exp-text', `${state.exp} / ${reqExp}`);
@@ -26214,6 +26340,119 @@
     }
   }
 
+  // ==========================================================================
+  // 青雲神舟・萬里巡航傳送系統（造訪紀錄 ＋ 黑幕Q版駕船過場小動畫！）
+  // ==========================================================================
+  let wpTrackAcc = 0;
+  function trackVisitedWaypoints(dt) {
+    wpTrackAcc += dt;
+    if (wpTrackAcc < 0.55) return;
+    wpTrackAcc = 0;
+    if (!DATA.SPIRIT_BOAT_WAYPOINTS) return;
+    if (!Array.isArray(state.visitedWaypoints)) state.visitedWaypoints = ['village'];
+    for (let i = 0; i < DATA.SPIRIT_BOAT_WAYPOINTS.length; i++) {
+      const wp = DATA.SPIRIT_BOAT_WAYPOINTS[i];
+      if (state.visitedWaypoints.includes(wp.id)) continue;
+      if (Math.hypot(player.pos.x - wp.x, player.pos.z - wp.z) <= wp.radius) {
+        state.visitedWaypoints.push(wp.id);
+        markUnsaved();
+        if (state.spiritBoatUnlocked) {
+          showToast(`⛵ 神舟星圖已收錄新航點：【${wp.name}】！`, 'info');
+          updateHUD();
+        }
+      }
+    }
+  }
+
+  const spiritBoatSailAnim = {
+    active: false,
+    timer: 0,
+    duration: 1.55,
+    teleported: false,
+    targetWp: null
+  };
+
+  function startSpiritBoatSail(wp) {
+    if (!wp || spiritBoatSailAnim.active || domainExpandAnim.active) return;
+    closeModals();
+    if (playerDomainState.active) endPlayerDomainExpansion(true);
+    if (sectMasterBoss && sectMasterBoss.alive && sectMasterBoss.engaged) resetSectMasterBoss();
+    spiritBoatSailAnim.active = true;
+    spiritBoatSailAnim.timer = 0;
+    spiritBoatSailAnim.duration = 1.55;
+    spiritBoatSailAnim.teleported = false;
+    spiritBoatSailAnim.targetWp = wp;
+
+    const ov = document.getElementById('spirit-boat-overlay');
+    const titleEl = document.getElementById('sb-dest-title');
+    const fillEl = document.getElementById('sb-progress-fill');
+    if (titleEl) titleEl.textContent = `⛵ 駕馭【青雲神舟】航向：${wp.name}`;
+    if (fillEl) fillEl.style.width = '0%';
+    if (ov) {
+      ov.classList.remove('hidden');
+      ov.classList.add('active');
+    }
+    AUDIO.dash();
+  }
+
+  function updateSpiritBoatSail(dt) {
+    if (!spiritBoatSailAnim.active) return;
+    spiritBoatSailAnim.timer += dt;
+    const p = Math.min(1, spiritBoatSailAnim.timer / spiritBoatSailAnim.duration);
+    const fillEl = document.getElementById('sb-progress-fill');
+    if (fillEl) fillEl.style.width = `${Math.round(p * 100)}%`;
+
+    if (!spiritBoatSailAnim.teleported && p >= 0.52) {
+      spiritBoatSailAnim.teleported = true;
+      const wp = spiritBoatSailAnim.targetWp;
+      if (wp) {
+        if (player.swordFlight) player.swordFlightAlt = 0;
+        const gy = world.getHeightAt(wp.x, wp.z);
+        player.pos.set(wp.x, gy, wp.z);
+        player.rotY = Math.PI;
+        camCtrl.yaw = 0;
+        if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
+        if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
+        if (wp.id === 'endless_desert' || wp.id === 'demon_cave' || wp.id === 'lawless_city') {
+          if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
+        }
+        updateHUD();
+      }
+    }
+
+    if (p >= 1) {
+      const wp = spiritBoatSailAnim.targetWp;
+      spiritBoatSailAnim.active = false;
+      spiritBoatSailAnim.targetWp = null;
+      const ov = document.getElementById('spirit-boat-overlay');
+      if (ov) {
+        ov.classList.remove('active');
+        ov.classList.add('hidden');
+      }
+      if (wp) {
+        AUDIO.loot(4);
+        spawnRingVfx(player.pos, 1.0, 9.5, 0x58ffd2, 0.72, 0.25);
+        showToast(`⛵ 青雲神舟已平安降落於【${wp.name}】！`, 'gold');
+      }
+    }
+  }
+
+  function renderSpiritBoatModal() {
+    const listEl = document.getElementById('spirit-boat-list');
+    if (!listEl || !DATA.SPIRIT_BOAT_WAYPOINTS) return;
+    const visited = Array.isArray(state.visitedWaypoints) ? state.visitedWaypoints : ['village'];
+    listEl.innerHTML = DATA.SPIRIT_BOAT_WAYPOINTS.map((wp) => {
+      const unlocked = visited.includes(wp.id);
+      return `
+        <button class="sb-wp-card" data-boat-wp="${wp.id}" ${unlocked ? '' : 'disabled'}>
+          <span class="sb-wp-region">${wp.region}</span>
+          <span class="sb-wp-name">${unlocked ? '⛵ ' : '🔒 '}${wp.name}</span>
+          <span class="sb-wp-desc">${unlocked ? wp.desc : '尚未踏足此地（抵達後自動解鎖）'}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
   function openModal(name) {
     closeModals();
     clearHeldInputs();
@@ -26235,6 +26474,14 @@
     } else if (name === 'region-map') {
       renderRegionMapModal(getCurrentRegionKey());
       document.getElementById('modal-region-map').classList.remove('hidden');
+    } else if (name === 'spirit-boat') {
+      if (!state.spiritBoatUnlocked) {
+        showToast('尚未獲得【青雲神舟】！（擊敗青雲宗宗主・玄機子解鎖）', 'warn');
+        activeModal = null;
+        return;
+      }
+      renderSpiritBoatModal();
+      document.getElementById('modal-spirit-boat').classList.remove('hidden');
     } else if (name === 'save') {
       renderSaveModal();
       document.getElementById('modal-save').classList.remove('hidden');
@@ -26277,7 +26524,7 @@
     closeSavePasswordDialog();
     activeModal = null;
     synthSourceId = null;
-    ['modal-cultivation', 'modal-bag', 'modal-abilities', 'modal-market-shop', 'modal-region-map', 'modal-relic', 'modal-boss-rewards', 'modal-save', 'modal-author', 'modal-author-auth'].forEach((id) => {
+    ['modal-cultivation', 'modal-bag', 'modal-abilities', 'modal-market-shop', 'modal-region-map', 'modal-spirit-boat', 'modal-relic', 'modal-boss-rewards', 'modal-save', 'modal-author', 'modal-author-auth'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -26709,6 +26956,13 @@
         activeModal === 'region-map' ? closeModals() : openModal('region-map');
         return;
       }
+      if (e.code === 'KeyV') {
+        e.preventDefault();
+        if (activeModal === 'spirit-boat') closeModals();
+        else if (state.spiritBoatUnlocked) openModal('spirit-boat');
+        else showToast('尚未獲得【青雲神舟】！（擊敗青雲宗宗主・玄機子獲得）', 'warn');
+        return;
+      }
       if (e.code === 'KeyP') {
         e.preventDefault();
         activeModal === 'save' ? closeModals() : openModal('save');
@@ -26994,6 +27248,18 @@
     document.getElementById('btn-goto-boss').onclick = () => goToBossTemple();
     const openMapBtn = document.getElementById('btn-open-region-map');
     if (openMapBtn) openMapBtn.onclick = () => openModal('region-map');
+    const openBoatBtn = document.getElementById('btn-open-spirit-boat');
+    if (openBoatBtn) openBoatBtn.onclick = () => openModal('spirit-boat');
+    const boatModalEl = document.getElementById('modal-spirit-boat');
+    if (boatModalEl) {
+      boatModalEl.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-boat-wp]');
+        if (!card || card.disabled) return;
+        const wpId = card.dataset.boatWp;
+        const wp = (DATA.SPIRIT_BOAT_WAYPOINTS || []).find((w) => w.id === wpId);
+        if (wp) startSpiritBoatSail(wp);
+      });
+    }
     const miniOpenEl = document.getElementById('btn-minimap-open');
     if (miniOpenEl) miniOpenEl.onclick = () => openModal('region-map');
     const regionTabsEl = document.getElementById('region-map-tabs');
@@ -27258,6 +27524,18 @@
           showToast('🔥 已賜予並裝備彩色神器【萬火劍】（攻擊 +135% · 每擊從背後法陣召喚 3 顆追蹤火球合計 1.5 倍基傷）！', 'gold');
         };
       }
+      const giveBoatBtn = document.getElementById('btn-auth-give-spirit-boat');
+      if (giveBoatBtn) {
+        giveBoatBtn.onclick = () => {
+          state.spiritBoatUnlocked = true;
+          state.visitedWaypoints = (DATA.SPIRIT_BOAT_WAYPOINTS || []).map((w) => w.id);
+          if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
+          AUDIO.loot(5);
+          markUnsaved();
+          updateHUD();
+          showToast('⛵ 已賜予【青雲神舟】並解鎖全部 19 個星圖航點！（按 V 開啟神舟傳送）', 'gold');
+        };
+      }
       giveTridentBtn.onclick = () => {
         state.hasLegendaryTrident = true;
         const tri = DATA.createLegendaryWaterTrident();
@@ -27414,6 +27692,16 @@
           if (playerDomainState.active) endPlayerDomainExpansion(true);
           resetSectMasterBoss();
           tx = 0; tz = -2594; rotY = Math.PI; yaw = 0; msg = '👑 已傳送至【青雲宗・宗主大殿】至高大門內！直面區域守關 20 萬血宗主玄機子！'; col = 0xffe066;
+        } else if (dest === 'endless_desert') {
+          unlockAllGates();
+          state.waterElementUnlocked = true;
+          state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
+          state.sectMasterDefeated = Math.max(1, state.sectMasterDefeated || 0);
+          state.spiritBoatUnlocked = true;
+          if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
+          if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
+          if (playerDomainState.active) endPlayerDomainExpansion(true);
+          tx = 0; tz = -2755; rotY = Math.PI; yaw = 0; msg = '🏜️ 已傳送至【西漠罪土・無盡沙海】！前方為地下古國遺跡、風蝕魔窟與無主之城，小心 8000 血毒巨蠍！'; col = 0xffb84d;
         }
         closeModals();
         player.pos.set(tx, world.getHeightAt(tx, tz), tz);
@@ -28119,6 +28407,14 @@
     });
     mobs.push(createMob({ x: 0, z: -2231, isInnerPlazaSquad: true, squadPassive: squadPassiveInit }, 'qingyun_captain'));
 
+    // 第四域・西漠無盡沙海＆地下古國遺跡：首批 9 隻【毒巨蠍】（8000血 / 300傷 / 兩倍長毒尾刺中20秒泛紫每秒-30血！）
+    const desertScorpionSpots = [
+      [-18, -2790], [22, -2805], [0, -2855],
+      [-46, -2890], [42, -2895], [76, -2955],
+      [-32, -2980], [24, -3035], [-58, -3065]
+    ];
+    desertScorpionSpots.forEach(([sx, sz]) => mobs.push(createMob({ x: sx, z: sz }, 'desert_scorpion')));
+
     initBoss();
     initCorpseDaoist();
     initBloodWolfKing();
@@ -28292,6 +28588,8 @@
         updateBossExecutionCutscene(dt, simElapsed);
         updateProjectilesAndVfx(dt, simElapsed);
         render2DOverlay(dt);
+      } else if (spiritBoatSailAnim.active) {
+        updateSpiritBoatSail(dt);
       } else if (domainExpandAnim.active) {
         simElapsed += dt * 0.2;
         world.update(dt * 0.25, simElapsed, player.pos);
@@ -28299,6 +28597,7 @@
         updateProjectilesAndVfx(dt, simElapsed);
         render2DOverlay(dt);
       } else if (!isWorldPaused()) {
+        trackVisitedWaypoints(dt);
         let effDt = dt;
         if (worldSlowMoTimer > 0) {
           worldSlowMoTimer = Math.max(0, worldSlowMoTimer - dt);

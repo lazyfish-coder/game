@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -360, maxX: 340, minZ: -3220, maxZ: 122 };
+  const WORLD_BOUNDS = { minX: -360, maxX: 340, minZ: -4620, maxZ: 122 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -45,10 +45,15 @@ window.World3D = (() => {
   const QINGYUN_SECT_MASTER_HALL = { x: 0, z: -2636 };
   const QINGYUN_SECT_MASTER_CENTER = { x: 0, z: -2636 };
   const SECT_MASTER_HALL_BOUNDS = { minX: -76, maxX: 76, minZ: -2686, maxZ: -2586, ceilingY: 62.5 };
-  // 三大獨立領域空間戰場（透過瞬間傳送切換地形，零建築穿模且極致流暢！）
-  const FIRE_PRISON_ARENA = { x: 0, z: -3120, y: 10.0, radius: 74 };
-  const SWORD_PRISON_ARENA = { x: -220, z: -3120, y: 10.0, radius: 74 };
-  const FOREST_DOMAIN_ARENA = { x: 220, z: -3120, y: 10.0, radius: 74 };
+  // 第四域・西漠罪土（青雲宗後方：無盡沙海、地下古國遺跡、風蝕魔窟、無主之城！）
+  const ENDLESS_DESERT_ENTRY = { x: 0, z: -2755 };
+  const DESERT_RUINS_CENTER = { x: 78, z: -2920 };
+  const DEMON_CAVE_CENTER = { x: -104, z: -3010 };
+  const LAWLESS_CITY_CENTER = { x: 0, z: -3260 };
+  // 三大獨立領域空間戰場（移至最深處 z = -4500，與無盡沙海完全隔離、零建築穿模！）
+  const FIRE_PRISON_ARENA = { x: 0, z: -4500, y: 10.0, radius: 74 };
+  const SWORD_PRISON_ARENA = { x: -220, z: -4500, y: 10.0, radius: 74 };
+  const FOREST_DOMAIN_ARENA = { x: 220, z: -4500, y: 10.0, radius: 74 };
   const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
   const RIVERBANK_CENTER = { x: 0, z: -1288 };
   const GREAT_RIVER_CENTER = { x: 0, z: -1450 };
@@ -107,6 +112,20 @@ window.World3D = (() => {
       }
     }
 
+    // -13. 三大獨立領域空間戰場 (z <= -4300)：平坦領域地坪 y = 10.0m
+    if (z <= -4300) {
+      return 10.0;
+    }
+    // -12. 第四域・西漠罪土（無盡沙海、地下古國遺跡、風蝕魔窟、無主之城, z <= -2745）：金色大漠地坪 y = 6.0m
+    if (z <= -2745) {
+      return 6.0;
+    }
+    // -11b. 宗主大殿後門 → 無盡沙海斜坡古道 (-2745 < z < -2688)：10.0m -> 6.0m
+    if (z < -2688) {
+      const t = (-2688 - z) / 57;
+      const smooth = t * t * (3 - 2 * t);
+      return 10.0 * (1 - smooth) + 6.0 * smooth;
+    }
     // -11. 青雲宗・外門廣場與內門城牆 (z <= -1942)：白玉仙山平坪 y = 10.0m
     if (z <= -1942) {
       return 10.0;
@@ -4124,9 +4143,20 @@ window.World3D = (() => {
       smEmblemGuard.position.set(9.5, 12.2, -45.4);
       smG.add(smDais1, smDais2, smScreenFrame, smScreenBody, smEmblemFire, smEmblemSword, smEmblemGuard);
 
-      // 三面 56m 挑高皇城實牆（北/西/東）＋ 南側左右門翼牆（中留 40m 寬 × 30m 高至高敞開大門！）
-      const smNorthW = new THREE.Mesh(new THREE.BoxGeometry(158, smWallH, 4.2), smWallMat);
-      smNorthW.position.set(0, smWallH * 0.5, -51.5);
+      // 三面 56m 挑高皇城實牆（北側留 36m 寬北出沙海至高拱門，擊敗宗主後自動開啟！／西／東）＋ 南側左右門翼牆
+      const smNorthWingGeo = new THREE.BoxGeometry(60, smWallH, 4.2);
+      const smNorthW = new THREE.Mesh(smNorthWingGeo, smWallMat); smNorthW.position.set(-48, smWallH * 0.5, -51.5);
+      const smNorthE = new THREE.Mesh(smNorthWingGeo, smWallMat); smNorthE.position.set(48, smWallH * 0.5, -51.5);
+      const smNorthLintel = new THREE.Mesh(new THREE.BoxGeometry(40, 26, 4.6), smWallMat);
+      smNorthLintel.position.set(0, 43.0, -51.5);
+      const smBackGateVeil = new THREE.Mesh(
+        new THREE.PlaneGeometry(36, 30),
+        new THREE.MeshBasicMaterial({ color: 0xffc857, transparent: true, opacity: 0.42, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      smBackGateVeil.position.set(0, 15.0, -51.5);
+      const smBackSign = makeHallSignBoard('北出宗門・無盡沙海', '🏜️ 擊敗宗主玄機子開啟通往西漠罪土古道', 36, 7.2, '#ffe066');
+      smBackSign.position.set(0, 34.0, -48.6);
+      smBackSign.rotation.y = 0;
       const smSideWGeo = new THREE.BoxGeometry(4.2, smWallH, 106);
       const smWestW = new THREE.Mesh(smSideWGeo, smWallMat); smWestW.position.set(-77.5, smWallH * 0.5, 0);
       const smEastW = new THREE.Mesh(smSideWGeo, smWallMat); smEastW.position.set(77.5, smWallH * 0.5, 0);
@@ -4135,7 +4165,8 @@ window.World3D = (() => {
       const smSouthE = new THREE.Mesh(smSouthWingGeo, smWallMat); smSouthE.position.set(49, smWallH * 0.5, 51.5);
       const smSouthLintel = new THREE.Mesh(new THREE.BoxGeometry(44, 26, 4.6), smWallMat);
       smSouthLintel.position.set(0, 43.0, 51.5);
-      smG.add(smNorthW, smWestW, smEastW, smSouthW, smSouthE, smSouthLintel);
+      smG.add(smNorthW, smNorthE, smNorthLintel, smBackGateVeil, smBackSign, smWestW, smEastW, smSouthW, smSouthE, smSouthLintel);
+      scene.userData.smBackGateVeil = smBackGateVeil;
 
       // 殿內 12 根 56m 盤龍金柱＋雙色仙燈＋8 座至高炎金鼎爐
       const smColGeo = new THREE.CylinderGeometry(1.65, 2.0, smWallH, 8);
@@ -4203,8 +4234,10 @@ window.World3D = (() => {
       scene.add(smG);
       const sectMasterHallGroup = smG;
 
-      // 宗主大殿實心牆碰撞（南側 x: -20..+20 完全敞開！）
-      boxWalls.push({ minX: -80, maxX: 80, minZ: -2690, maxZ: -2686, minY: 9.0, maxY: 72.0 });
+      // 宗主大殿實心牆碰撞（南側 x: -20..+20 敞開；北側 x: -18..+18 擊敗宗主後解封直通無盡沙海！）
+      boxWalls.push({ minX: -80, maxX: -18.5, minZ: -2690, maxZ: -2686, minY: 9.0, maxY: 72.0 });
+      boxWalls.push({ minX: 18.5, maxX: 80, minZ: -2690, maxZ: -2686, minY: 9.0, maxY: 72.0 });
+      boxWalls.push({ minX: -18.5, maxX: 18.5, minZ: -2690, maxZ: -2686, minY: 9.0, maxY: 72.0, tag: 'sect_master_back_gate', active: true });
       boxWalls.push({ minX: -80, maxX: -76, minZ: -2690, maxZ: -2582, minY: 9.0, maxY: 72.0 });
       boxWalls.push({ minX: 76, maxX: 80, minZ: -2690, maxZ: -2582, minY: 9.0, maxY: 72.0 });
       boxWalls.push({ minX: -80, maxX: -20.5, minZ: -2586, maxZ: -2582, minY: 9.0, maxY: 72.0 });
@@ -4212,6 +4245,192 @@ window.World3D = (() => {
       scene.userData.firstElderHallGroup = firstElderHallGroup;
       scene.userData.sectMasterHallGroup = sectMasterHallGroup;
       scene.userData.innerPlazaGroup = innerPlazaGroup;
+
+      // ----------------------------------------------------------------------
+      // 5e. 【第四域・西漠罪土】(z: -2688 .. -3440, y = 6.0m)
+      //     ① 無盡沙海＆沙丘古道  ② 東側地下古國遺跡  ③ 西側風蝕魔窟  ④ 正北流放罪修「無主之城」
+      // ----------------------------------------------------------------------
+      const desertRegionGroup = new THREE.Group();
+      function _makeDesertSandTex() {
+        const dc = document.createElement('canvas');
+        dc.width = dc.height = 512;
+        const dg = dc.getContext('2d');
+        dg.fillStyle = '#c99752';
+        dg.fillRect(0, 0, 512, 512);
+        // 風蝕沙波紋理
+        for (let y = 0; y < 512; y += 14) {
+          dg.strokeStyle = y % 28 === 0 ? 'rgba(246, 212, 138, 0.34)' : 'rgba(138, 86, 36, 0.28)';
+          dg.lineWidth = 4;
+          dg.beginPath();
+          for (let x = 0; x <= 512; x += 32) {
+            const wy = y + Math.sin(x * 0.035 + y * 0.08) * 5;
+            if (x === 0) dg.moveTo(x, wy); else dg.lineTo(x, wy);
+          }
+          dg.stroke();
+        }
+        for (let i = 0; i < 1800; i++) {
+          dg.fillStyle = i % 2 === 0 ? 'rgba(255, 232, 172, 0.16)' : 'rgba(110, 62, 22, 0.18)';
+          dg.fillRect((i * 73) % 512, (i * 139) % 512, 3, 2);
+        }
+        const t = new THREE.CanvasTexture(dc);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(16, 24);
+        return t;
+      }
+      const desertSandMat = new THREE.MeshLambertMaterial({ map: _makeDesertSandTex() });
+      const desertRockMat = new THREE.MeshLambertMaterial({ color: 0x8b5632, emissive: 0x261208, emissiveIntensity: 0.22 });
+      const desertDarkRockMat = new THREE.MeshLambertMaterial({ color: 0x45231b, emissive: 0x1d090a, emissiveIntensity: 0.3 });
+      const desertSandstoneMat = new THREE.MeshLambertMaterial({ color: 0xb88b52, emissive: 0x2b1c0b, emissiveIntensity: 0.2 });
+      const desertBannerMat = new THREE.MeshLambertMaterial({ color: 0x8c1e1e, emissive: 0x300808, emissiveIntensity: 0.35, side: THREE.DoubleSide });
+      const desertGlowMat = new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.85 });
+      const desertPurpleMistMat = new THREE.MeshBasicMaterial({ color: 0x9b30ff, transparent: true, opacity: 0.38, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+
+      // 廣袤無盡沙海平地 (520m × 800m, y = 6.0m)
+      const desertFloor = new THREE.Mesh(new THREE.PlaneGeometry(540, 820), desertSandMat);
+      desertFloor.rotation.x = -Math.PI / 2;
+      desertFloor.position.set(0, 6.0, -3110);
+      desertRegionGroup.add(desertFloor);
+
+      // 宗主大殿後門 → 無盡沙海斜坡石沙古道 (z: -2688 .. -2745, y: 10.0 -> 6.0)
+      const exitRamp = new THREE.Mesh(new THREE.BoxGeometry(38, 1.2, 62), desertSandstoneMat);
+      exitRamp.position.set(0, 7.5, -2717);
+      exitRamp.rotation.x = Math.atan2(4.0, 57.0);
+      desertRegionGroup.add(exitRamp);
+      [-18, 18].forEach((rx) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.2, 60), desertRockMat);
+        rail.position.set(rx, 9.2, -2717);
+        rail.rotation.x = Math.atan2(4.0, 57.0);
+        desertRegionGroup.add(rail);
+      });
+
+      // 四周起伏金色大沙丘（營造「無盡沙海」遼闊地平線）
+      const duneGeo = new THREE.SphereGeometry(42, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5);
+      const duneSpots = [
+        [-190, -2790, 1.5, 0.34], [190, -2790, 1.6, 0.36],
+        [-215, -2960, 1.9, 0.42], [210, -2980, 1.8, 0.38],
+        [-205, -3160, 1.7, 0.40], [205, -3160, 1.8, 0.42],
+        [-170, -3390, 2.0, 0.44], [170, -3390, 2.0, 0.44],
+        [0, -3460, 2.6, 0.48]
+      ];
+      duneSpots.forEach(([dx, dz, sx, sy]) => {
+        const dn = new THREE.Mesh(duneGeo, desertSandMat);
+        dn.position.set(dx, 5.6, dz);
+        dn.scale.set(sx, sy, sx * 0.85);
+        desertRegionGroup.add(dn);
+      });
+
+      // ① 【地下古國遺跡】(x = +78, z = -2920)：半埋金字塔古殿、斜倒石柱、發光符文方尖碑
+      const ruinsG = new THREE.Group();
+      ruinsG.position.set(DESERT_RUINS_CENTER.x, 6.0, DESERT_RUINS_CENTER.z);
+      const pyr1 = new THREE.Mesh(new THREE.BoxGeometry(46, 8, 46), desertSandstoneMat); pyr1.position.y = 3.5;
+      const pyr2 = new THREE.Mesh(new THREE.BoxGeometry(32, 8, 32), desertSandstoneMat); pyr2.position.y = 10.5;
+      const pyr3 = new THREE.Mesh(new THREE.BoxGeometry(18, 7, 18), desertRockMat); pyr3.position.y = 17.0;
+      const pyrCore = new THREE.Mesh(new THREE.OctahedronGeometry(4.2, 0), desertGlowMat); pyrCore.position.y = 24.5;
+      ruinsG.add(pyr1, pyr2, pyr3, pyrCore);
+      const dObGeo = new THREE.BoxGeometry(3.2, 18, 3.2);
+      const dObCapGeo = new THREE.ConeGeometry(2.3, 4.2, 4);
+      [[-32, -26, 0.14], [32, -26, -0.18], [-34, 24, -0.22], [30, 26, 0.12], [-44, 0, 0.28]].forEach(([ox, oz, tilt]) => {
+        const og = new THREE.Group();
+        og.position.set(ox, 0, oz);
+        og.rotation.z = tilt;
+        const ob = new THREE.Mesh(dObGeo, desertSandstoneMat); ob.position.y = 8.5;
+        const cap = new THREE.Mesh(dObCapGeo, desertGlowMat); cap.position.y = 19.5; cap.rotation.y = Math.PI * 0.25;
+        og.add(ob, cap);
+        ruinsG.add(og);
+        obstacles.push({ x: DESERT_RUINS_CENTER.x + ox, z: DESERT_RUINS_CENTER.z + oz, r: 2.2 });
+      });
+      const ruinsSign = makeHallSignBoard('地下古國遺跡', '🏺 埋葬千年的西漠古國神殿', 24, 5.2, '#ffd87a');
+      ruinsSign.position.set(-28, 12.5, 34);
+      ruinsG.add(ruinsSign);
+      desertRegionGroup.add(ruinsG);
+
+      // ② 【風蝕魔窟】(x = -104, z = -3010)：雅丹風蝕巨岩拱門、深紅暗岩尖峰、幽紫魔風洞口
+      const caveG = new THREE.Group();
+      caveG.position.set(DEMON_CAVE_CENTER.x, 6.0, DEMON_CAVE_CENTER.z);
+      const dSpireGeo = new THREE.ConeGeometry(11, 44, 7);
+      [[-24, -12, 1.1], [24, -10, 1.25], [-18, 16, 0.85], [22, 18, 0.95], [0, -24, 1.45]].forEach(([sx, sz, sc], idx) => {
+        const sp = new THREE.Mesh(dSpireGeo, idx % 2 === 0 ? desertDarkRockMat : desertRockMat);
+        sp.position.set(sx, 20 * sc, sz);
+        sp.scale.set(sc, sc, sc);
+        sp.rotation.z = (idx % 2 === 0 ? 0.12 : -0.14);
+        caveG.add(sp);
+        obstacles.push({ x: DEMON_CAVE_CENTER.x + sx, z: DEMON_CAVE_CENTER.z + sz, r: 7.5 * sc });
+      });
+      const caveArch = new THREE.Mesh(new THREE.TorusGeometry(18, 4.2, 8, 18, Math.PI), desertDarkRockMat);
+      caveArch.position.set(0, 2.0, -4);
+      const cavePortal = new THREE.Mesh(new THREE.CircleGeometry(15, 24), desertPurpleMistMat);
+      cavePortal.position.set(0, 14.0, -5);
+      const caveSign = makeHallSignBoard('風蝕魔窟', '🌪️ 狂沙蝕骨・魔修試煉凶地', 24, 5.2, '#d88cff');
+      caveSign.position.set(0, 26.0, 2);
+      caveG.add(caveArch, cavePortal, caveSign);
+      desertRegionGroup.add(caveG);
+
+      // ③ 【流放罪修聚集的「無主之城」】(x = 0, z = -3260)：高聳荒漠砂岩城牆、四角烽火瞭望塔、罪修街市與孤城方尖碑
+      const cityG = new THREE.Group();
+      cityG.position.set(LAWLESS_CITY_CENTER.x, 6.0, LAWLESS_CITY_CENTER.z);
+      const cwH = 22;
+      const cityNorthW = new THREE.Mesh(new THREE.BoxGeometry(156, cwH, 5), desertRockMat); cityNorthW.position.set(0, cwH * 0.5, -66);
+      const citySideGeo = new THREE.BoxGeometry(5, cwH, 134);
+      const cityWestW = new THREE.Mesh(citySideGeo, desertRockMat); cityWestW.position.set(-76, cwH * 0.5, 0);
+      const cityEastW = new THREE.Mesh(citySideGeo, desertRockMat); cityEastW.position.set(76, cwH * 0.5, 0);
+      const citySouthWingGeo = new THREE.BoxGeometry(58, cwH, 5);
+      const citySouthW = new THREE.Mesh(citySouthWingGeo, desertRockMat); citySouthW.position.set(-48, cwH * 0.5, 66);
+      const citySouthE = new THREE.Mesh(citySouthWingGeo, desertRockMat); citySouthE.position.set(48, cwH * 0.5, 66);
+      const cityGateBridge = new THREE.Mesh(new THREE.BoxGeometry(42, 7.5, 6.5), desertDarkRockMat); cityGateBridge.position.set(0, 20.5, 66);
+      const citySign = makeHallSignBoard('無主之城', '☠️ 西漠流放罪修聚集的法外孤城', 34, 7.2, '#ff8e6e');
+      citySign.position.set(0, 27.5, 69.8);
+      cityG.add(cityNorthW, cityWestW, cityEastW, citySouthW, citySouthE, cityGateBridge, citySign);
+
+      // 四角烽火瞭望塔＋獵獵作響的罪修赤旗
+      const dTowerGeo = new THREE.BoxGeometry(14, 32, 14);
+      const dBannerGeo = new THREE.PlaneGeometry(5.5, 13);
+      [[-74, -64], [74, -64], [-74, 64], [74, 64]].forEach(([tx, tz]) => {
+        const tw = new THREE.Mesh(dTowerGeo, desertDarkRockMat); tw.position.set(tx, 16, tz);
+        const braz = new THREE.Mesh(new THREE.SphereGeometry(2.4, 8, 6), desertGlowMat); braz.position.set(tx, 33.5, tz);
+        const ban = new THREE.Mesh(dBannerGeo, desertBannerMat); ban.position.set(tx, 22, tz + (tz > 0 ? 7.6 : -7.6));
+        cityG.add(tw, braz, ban);
+      });
+      // 城內兩側罪修土磚屋舍與商帳棚＋中央暗鐵孤城方尖碑
+      const dHouseGeo = new THREE.BoxGeometry(22, 11, 18);
+      [[-46, 32], [46, 32], [-46, 2], [46, 2], [-46, -28], [46, -28]].forEach(([hx, hz]) => {
+        const hs = new THREE.Mesh(dHouseGeo, desertSandstoneMat); hs.position.set(hx, 5.5, hz);
+        const aw = new THREE.Mesh(new THREE.BoxGeometry(8, 0.8, 16), desertBannerMat); aw.position.set(hx > 0 ? hx - 13 : hx + 13, 6.2, hz);
+        cityG.add(hs, aw);
+        obstacles.push({ x: LAWLESS_CITY_CENTER.x + hx, z: LAWLESS_CITY_CENTER.z + hz, r: 10.5 });
+      });
+      const cityObelisk = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 4.2, 28, 6), desertDarkRockMat);
+      cityObelisk.position.set(0, 14, -18);
+      const cityCrown = new THREE.Mesh(new THREE.OctahedronGeometry(3.4, 0), desertGlowMat);
+      cityCrown.position.set(0, 30.5, -18);
+      cityG.add(cityObelisk, cityCrown);
+      obstacles.push({ x: LAWLESS_CITY_CENTER.x, z: LAWLESS_CITY_CENTER.z - 18, r: 4.5 });
+      desertRegionGroup.add(cityG);
+
+      // 無主之城城牆碰撞（南門 x: -19..+19 完全敞開！）
+      boxWalls.push({ minX: -78, maxX: 78, minZ: -3328, maxZ: -3323, minY: 5.0, maxY: 32.0 });
+      boxWalls.push({ minX: -78, maxX: -73, minZ: -3328, maxZ: -3192, minY: 5.0, maxY: 32.0 });
+      boxWalls.push({ minX: 73, maxX: 78, minZ: -3328, maxZ: -3192, minY: 5.0, maxY: 32.0 });
+      boxWalls.push({ minX: -78, maxX: -19.5, minZ: -3197, maxZ: -3192, minY: 5.0, maxY: 32.0 });
+      boxWalls.push({ minX: 19.5, maxX: 78, minZ: -3197, maxZ: -3192, minY: 5.0, maxY: 32.0 });
+
+      // 沙海飄散黃沙微塵（200 粒，僅在西漠區域即時飄移！）
+      const dsCount = 200;
+      const dsPos = new Float32Array(dsCount * 3);
+      for (let i = 0; i < dsCount; i++) {
+        dsPos[i * 3] = (Math.random() - 0.5) * 320;
+        dsPos[i * 3 + 1] = 7.0 + Math.random() * 24;
+        dsPos[i * 3 + 2] = -2720 - Math.random() * 680;
+      }
+      const dsGeo = new THREE.BufferGeometry();
+      dsGeo.setAttribute('position', new THREE.BufferAttribute(dsPos, 3));
+      const desertSandPoints = new THREE.Points(
+        dsGeo,
+        new THREE.PointsMaterial({ color: 0xf4cf86, size: 0.75, transparent: true, opacity: 0.52, depthWrite: false })
+      );
+      desertRegionGroup.add(desertSandPoints);
+      scene.userData.desertSandGeo = dsGeo;
+      scene.userData.desertRegionGroup = desertRegionGroup;
+      scene.add(desertRegionGroup);
 
       // ----------------------------------------------------------------------
       // 5d. 三大獨立領域空間戰場（z = -3120, y = 10.0m, r = 74m）：
@@ -5155,6 +5374,15 @@ window.World3D = (() => {
       if (scene.userData.smRepairSeal) scene.userData.smRepairSeal.visible = (mode === 'repairing');
     }
 
+    function setSectMasterBackGateOpened(opened) {
+      if (scene.userData.smBackGateVeil) scene.userData.smBackGateVeil.visible = !opened;
+      for (let i = 0; i < boxWalls.length; i++) {
+        if (boxWalls[i].tag === 'sect_master_back_gate') {
+          boxWalls[i].active = !opened;
+        }
+      }
+    }
+
     function setGreenGateAwakened(awakened) {
       if (scene.userData.greenGatePortalVeil) {
         scene.userData.greenGatePortalVeil.visible = !!awakened;
@@ -5224,7 +5452,7 @@ window.World3D = (() => {
       }
 
       // 三大領域空間圓形邊界碰撞（火獄 / 劍獄 / 森林，r = 71m，絕不掉出領域！）
-      if (posObj.z <= -3020) {
+      if (posObj.z <= -4380) {
         const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA];
         for (let i = 0; i < arenas.length; i++) {
           const ar = arenas[i];
@@ -5513,6 +5741,19 @@ window.World3D = (() => {
       moon.position.z = fz - 220;
       moonHalo.position.z = fz - 220;
 
+      // 身處【西漠無盡沙海】時驅動漫天飄散風沙（離開即停、零開銷）
+      if (fz < -2680 && fz > -3520 && scene.userData.desertSandGeo) {
+        const dpAttr = scene.userData.desertSandGeo.attributes.position;
+        if (dpAttr && dpAttr.array) {
+          const arr = dpAttr.array;
+          for (let i = 0; i < 200; i++) {
+            arr[i * 3] += (10.5 + (i % 4) * 2.5) * dt;
+            if (arr[i * 3] > 165) arr[i * 3] = -165;
+          }
+          dpAttr.needsUpdate = true;
+        }
+      }
+
       // 身處【火獄領域】內時，即時驅動真實烈焰火海、34m 旋轉火牆與 220 顆熾熱上升火星（離開後零開銷！）
       const fpa = scene.userData.firePrisonAnim;
       if (fpa && Math.abs(fz - FIRE_PRISON_ARENA.z) < 115 && Math.abs(fx - FIRE_PRISON_ARENA.x) < 115) {
@@ -5718,6 +5959,10 @@ window.World3D = (() => {
       QINGYUN_SECT_MASTER_HALL,
       QINGYUN_SECT_MASTER_CENTER,
       SECT_MASTER_HALL_BOUNDS,
+      ENDLESS_DESERT_ENTRY,
+      DESERT_RUINS_CENTER,
+      DEMON_CAVE_CENTER,
+      LAWLESS_CITY_CENTER,
       FIRE_PRISON_ARENA,
       SWORD_PRISON_ARENA,
       FOREST_DOMAIN_ARENA,
@@ -5753,6 +5998,7 @@ window.World3D = (() => {
       setGreenGateAwakened,
       setFirstElderCeilingState,
       setSectMasterCeilingState,
+      setSectMasterBackGateOpened,
       refreshVisibility,
       triggerBellStrike,
       resolveCollision,

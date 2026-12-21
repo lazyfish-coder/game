@@ -1114,6 +1114,21 @@ window.GAME_DATA = (() => {
       swordQiSpeed: 31.0,
       swordQiDamage: 500
     },
+    desert_scorpion: {
+      id: 'desert_scorpion',
+      name: '毒巨蠍',
+      maxHp: 8000,             // 血量 8000
+      damage: 300,             // 傷害 300
+      attackCooldown: 2.15,
+      exp: 680,
+      moveSpeed: 6.2,
+      aggroRange: 28,
+      leashRange: 54,
+      attackRange: 7.8,        // 毒尾伸長至體長兩倍穿刺！
+      tailExtendRange: 8.2,
+      poisonDuration: 20.0,    // 劇毒持續 20 秒（畫面泛紫）
+      poisonDps: 30            // 每秒 30 滴血
+    },
     boss_array_elder: {
       id: 'boss_array_elder',
       name: '護宗陣道古師・陣法老者',
@@ -1606,6 +1621,29 @@ window.GAME_DATA = (() => {
     };
   }
 
+  // 青雲神舟・萬里巡航航點清單（造訪過的地方自動解鎖，可乘神舟任意傳送！）
+  const SPIRIT_BOAT_WAYPOINTS = [
+    { id: 'village', region: '第一域・新手村', name: '青石鎮廢墟', desc: '啟程之地與父母故居', x: 0, z: 54, radius: 55 },
+    { id: 'scar_hall', region: '第一域・新手村', name: '破廟大殿（刀疤劉）', desc: '野狗幫盤踞破廟', x: 0, z: -18, radius: 42 },
+    { id: 'burial', region: '第一域・黑風山', name: '亂葬崗（腐屍道人）', desc: '陰森腐屍古塚', x: 0, z: -195, radius: 55 },
+    { id: 'wolf_peak', region: '第一域・黑風山', name: '黑風山頂（血狼王）', desc: '血狼霸主峰頂', x: 0, z: -380, radius: 52 },
+    { id: 'wolf_god', region: '第一域・黑風山', name: '血狼神洞府', desc: '山頂西側秘境洞窟', x: -216, z: -380, radius: 62 },
+    { id: 'market', region: '第二域・江湖邊境', name: '地下黑市（千面鬼）', desc: '市集商鋪與神裝交易', x: 0, z: -535, radius: 60 },
+    { id: 'widow', region: '第二域・江湖邊境', name: '百毒門內殿（毒寡婦）', desc: '地底千毒煉窟', x: 0, z: -768, radius: 55 },
+    { id: 'bell_peak', region: '第二域・江湖邊境', name: '青雲古鐘峰', desc: '山頂古鐘觀景台', x: 0, z: -990, radius: 48 },
+    { id: 'water_town', region: '第二域・煙雨江湖', name: '青雲水鄉＆漕幫碼頭', desc: '煙雨古鎮與鐵掌幫', x: 0, z: -1190, radius: 68 },
+    { id: 'great_river', region: '第二域・浩瀚大河', name: '浩瀚大河（河底巨鼋）', desc: '波濤大河與巨鼋海域', x: 0, z: -1460, radius: 75 },
+    { id: 'underwater', region: '第三域・深海龍宮', name: '水下龍宮（水人王／陣法老者）', desc: '深海遺跡與綠門大陣', x: 0, z: -1780, radius: 95 },
+    { id: 'qingyun_outer', region: '第三域・青雲仙宗', name: '青雲宗外門廣場（趙無極）', desc: '山門廣場與外門城牆', x: 0, z: -2030, radius: 75 },
+    { id: 'sword_tomb', region: '第三域・青雲秘境', name: '萬古劍冢（無名殘魂）', desc: '隱藏古劍秘境墳場', x: -230, z: -2035, radius: 75 },
+    { id: 'qingyun_inner', region: '第三域・青雲仙宗', name: '青雲宗內門演武廣場', desc: '內門殿宇與演武大廣場', x: 0, z: -2220, radius: 75 },
+    { id: 'qingyun_core', region: '第三域・青雲核心', name: '青雲核心廣場（守門傀儡／雙長老）', desc: '四象核心廣場與三大殿', x: 0, z: -2455, radius: 95 },
+    { id: 'sect_master', region: '第三域・青雲核心', name: '青雲宗・宗主大殿（玄機子）', desc: '至高宗主大殿', x: 0, z: -2618, radius: 68 },
+    { id: 'endless_desert', region: '第四域・西漠罪土', name: '無盡沙海＆古國遺跡', desc: '青雲宗後方沙海・毒巨蠍棲地', x: 0, z: -2755, radius: 115 },
+    { id: 'demon_cave', region: '第四域・西漠罪土', name: '風蝕魔窟', desc: '西漠風蝕奇岩魔窟', x: -96, z: -3010, radius: 72 },
+    { id: 'lawless_city', region: '第四域・西漠罪土', name: '無主之城', desc: '流放罪修聚集的荒漠孤城', x: 0, z: -3260, radius: 92 }
+  ];
+
   function createWanHuoSword() {
     return {
       id: 'relic_wan_huo_sword',
@@ -1655,6 +1693,7 @@ window.GAME_DATA = (() => {
     createScorchedJadePendant,
     createFanjiangLegendarySword,
     createLegendaryWaterTrident,
+    SPIRIT_BOAT_WAYPOINTS,
     createPanguHeavenAxe,
     createWanHuoSword,
     createReviveAmulet,

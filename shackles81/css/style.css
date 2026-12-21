@@ -3381,3 +3381,229 @@ kbd {
   text-shadow: 0 0 24px #4eff7a, 0 0 64px #0f9d4a, 0 6px 24px rgba(0, 0, 0, 0.96);
 }
 .domain-expand-overlay.theme-forest .de-flash { background: #ccffd9; }
+
+/* ==========================================================================
+   毒巨蠍 20 秒劇毒畫面泛紫特效層（每秒 -30 血量）
+   ========================================================================== */
+.scorpion-poison-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  pointer-events: none;
+  background: radial-gradient(circle at center, rgba(168, 42, 235, 0.14) 28%, rgba(122, 16, 196, 0.48) 100%);
+  animation: scorpionPoisonPulse 1.3s ease-in-out infinite;
+}
+
+@keyframes scorpionPoisonPulse {
+  0%, 100% { opacity: 0.78; }
+  50% { opacity: 1; }
+}
+
+.scorpion-poison-badge {
+  position: absolute;
+  top: 282px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(34, 8, 52, 0.92);
+  border: 1.5px solid rgba(208, 118, 255, 0.85);
+  color: #f0c2ff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  box-shadow: 0 0 18px rgba(176, 56, 255, 0.55);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   青雲神舟 HUD 按鈕、星圖傳送視窗 & Q版駕船黑幕過場動畫
+   ========================================================================== */
+.spirit-boat-btn {
+  border-color: rgba(110, 255, 223, 0.65) !important;
+  background: linear-gradient(135deg, rgba(18, 54, 72, 0.92), rgba(38, 30, 14, 0.92)) !important;
+  color: #e8fffb !important;
+}
+.spirit-boat-btn:hover {
+  border-color: #ffe066 !important;
+  box-shadow: 0 0 14px rgba(110, 255, 223, 0.45);
+}
+
+.spirit-boat-modal {
+  max-width: 720px;
+  max-height: 86vh;
+  overflow-y: auto;
+}
+
+.spirit-boat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.sb-wp-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(16, 28, 44, 0.92);
+  border: 1.5px solid rgba(110, 255, 223, 0.42);
+  color: #f0f9ff;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.14s, border-color 0.14s, background 0.14s;
+}
+
+.sb-wp-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #ffe066;
+  background: rgba(24, 46, 68, 0.96);
+}
+
+.sb-wp-card:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+.sb-wp-card .sb-wp-region {
+  font-size: 0.72rem;
+  color: #7ee8ff;
+  letter-spacing: 0.08em;
+}
+.sb-wp-card .sb-wp-name {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #ffe8a3;
+}
+.sb-wp-card .sb-wp-desc {
+  font-size: 0.74rem;
+  color: rgba(226, 238, 252, 0.78);
+}
+
+/* 黑幕＋Q版玩家駕馭神舟動畫層 */
+.spirit-boat-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: radial-gradient(circle at 50% 42%, #0c172b 0%, #03050a 75%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.26s ease;
+}
+
+.spirit-boat-overlay.active {
+  opacity: 1;
+}
+
+.sb-stars {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(2px 2px at 14% 22%, #fff6d6 80%, transparent),
+    radial-gradient(2px 2px at 34% 68%, #7efffa 80%, transparent),
+    radial-gradient(1.5px 1.5px at 56% 18%, #ffffff 80%, transparent),
+    radial-gradient(2.5px 2.5px at 78% 36%, #ffe066 80%, transparent),
+    radial-gradient(2px 2px at 88% 72%, #7efffa 80%, transparent),
+    radial-gradient(1.5px 1.5px at 22% 82%, #ffffff 80%, transparent),
+    radial-gradient(2px 2px at 64% 78%, #ffe066 80%, transparent);
+  background-size: 420px 320px;
+  animation: sbStarsScroll 1.8s linear infinite;
+  opacity: 0.85;
+}
+
+@keyframes sbStarsScroll {
+  from { background-position: 0 0; }
+  to { background-position: -420px 0; }
+}
+
+.sb-clouds {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  height: 46px;
+  background: repeating-linear-gradient(90deg, transparent 0 90px, rgba(110, 255, 223, 0.14) 90px 180px, transparent 180px 260px);
+  border-radius: 999px;
+}
+.sb-clouds-1 { top: 34%; animation: sbCloudDrift 1.4s linear infinite; }
+.sb-clouds-2 { top: 62%; animation: sbCloudDrift 1.05s linear infinite; opacity: 0.7; }
+
+@keyframes sbCloudDrift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-260px); }
+}
+
+.sb-stage {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(520px, 88vw);
+}
+
+.sb-ship-wrap {
+  width: 260px;
+  height: 170px;
+  animation: sbBoatBob 0.85s ease-in-out infinite;
+  filter: drop-shadow(0 8px 22px rgba(88, 255, 210, 0.35));
+}
+
+@keyframes sbBoatBob {
+  0%, 100% { transform: translateY(0px) rotate(-2deg); }
+  50% { transform: translateY(-10px) rotate(2.5deg); }
+}
+
+.sb-chibi-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.sb-chibi-svg .sb-ribbon {
+  animation: sbRibbonWave 0.45s ease-in-out infinite alternate;
+  transform-origin: 138px 67px;
+}
+
+@keyframes sbRibbonWave {
+  from { transform: rotate(-6deg); }
+  to { transform: rotate(9deg); }
+}
+
+.sb-dest-title {
+  font-size: clamp(1.15rem, 2.4vw, 1.5rem);
+  font-weight: 800;
+  color: #ffe8a3;
+  letter-spacing: 0.12em;
+  text-shadow: 0 0 18px rgba(255, 210, 90, 0.55);
+  text-align: center;
+}
+
+.sb-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  border: 1px solid rgba(110, 255, 223, 0.35);
+}
+
+.sb-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #58ffd2, #ffe066);
+  transition: width 0.12s linear;
+}
+
+.sb-tip {
+  font-size: 0.84rem;
+  color: rgba(200, 232, 255, 0.78);
+  letter-spacing: 0.16em;
+}

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261216cj" />
+  <link rel="stylesheet" href="css/style.css?v=20261216ck" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -141,6 +141,10 @@
           <button id="btn-open-region-map" class="hud-btn region-map-btn" title="檢視所屬區域完整地圖與地標進度（快捷鍵 M）">
             <span>🗺️ 區域地圖 <kbd>M</kbd></span>
             <span id="hud-region-sub" class="btn-sub">第一域</span>
+          </button>
+          <button id="btn-open-spirit-boat" class="hud-btn spirit-boat-btn hidden" title="駕馭【青雲神舟】傳送至任何去過之地（快捷鍵 V）">
+            <span>⛵ 青雲神舟 <kbd>V</kbd></span>
+            <span id="hud-boat-sub" class="btn-sub">已錄航點</span>
           </button>
           <button id="btn-hud-tribulation" class="hud-btn tribulation-btn hidden" title="修為已至大境界巔峰，點擊引動天雷渡劫突破！">
             <span>⚡ 引動天雷渡劫</span>
@@ -596,7 +600,11 @@
               </button>
               <button class="auth-tp-card danger" data-auth-tp="sect_master">
                 <span class="tp-title">👑 青雲核心・宗主大殿（區域守關）</span>
-                <span class="tp-sub">宗主玄機子（20 萬血 · 神劍／萬火陣／劍柱陣／劍炮／斬仙三式／火獄＆劍獄領域 · 掉火獄＆劍獄＆森林＆木刺大成）</span>
+                <span class="tp-sub">宗主玄機子（20 萬血 · 神劍／萬火陣／地火流星／劍柱陣／劍炮／斬仙三式／火獄＆劍獄領域 · 掉萬火劍＆青雲神舟＆三領域）</span>
+              </button>
+              <button class="auth-tp-card danger" data-auth-tp="endless_desert">
+                <span class="tp-title">🏜️ 西漠新域・無盡沙海（毒巨蠍／無主之城）</span>
+                <span class="tp-sub">青雲宗後方：無盡沙海、地下古國遺跡、風蝕魔窟與無主之城（首遇 8000 血毒巨蠍）</span>
               </button>
             </div>
           </div>
@@ -633,6 +641,7 @@
               <button id="btn-auth-give-trident" class="mini-btn synth">🔱 獲得傳奇三叉戟</button>
               <button id="btn-auth-give-pangu-axe" class="mini-btn rarity-artifact">🪓 賜予神器開天斧</button>
               <button id="btn-auth-give-wan-huo-sword" class="mini-btn rarity-artifact">🔥 賜予神器萬火劍</button>
+              <button id="btn-auth-give-spirit-boat" class="mini-btn rarity-legendary">⛵ 賜予神舟＆全航點</button>
               <button id="btn-auth-give-revive-amulet" class="mini-btn rarity-artifact">🔮 賜予彩色回魂飾</button>
             </div>
           </div>
@@ -844,6 +853,11 @@
     <!-- 毒寡婦「十連毒飛刀」持續毒傷提示層（每層每秒 -5 血量） -->
     <div id="dagger-poison-overlay" class="dagger-poison-overlay hidden">
       <div class="dagger-poison-badge">🗡️ 飛刀劇毒（-5 氣血/秒）</div>
+    </div>
+
+    <!-- 無盡沙海「毒巨蠍」20 秒劇毒畫面泛紫層（每秒 -30 血量） -->
+    <div id="scorpion-poison-overlay" class="scorpion-poison-overlay hidden">
+      <div id="scorpion-poison-badge" class="scorpion-poison-badge">🦂 毒巨蠍劇毒入體（-30 氣血/秒 · 剩餘 20.0s）</div>
     </div>
 
     <!-- 第二章水鬼「水攤緩速」警示條 -->
@@ -1058,18 +1072,73 @@
       </div>
     </div>
 
+    <!-- 神舟星圖傳送視窗（快捷鍵 V，可飛往任何曾踏足之地） -->
+    <div id="modal-spirit-boat" class="modal-backdrop hidden">
+      <div class="modal-card spirit-boat-modal">
+        <div class="modal-header">
+          <h2>⛵ 青雲神舟・萬里巡航星圖</h2>
+          <button class="close-btn" data-close-modal="modal-spirit-boat">✕</button>
+        </div>
+        <p class="modal-sub">擊敗青雲宗宗主・玄機子獲得的至寶飛舟，可駕舟瞬間橫渡雲海，前往你曾踏足過的任意地標！</p>
+        <div id="spirit-boat-list" class="spirit-boat-grid"></div>
+      </div>
+    </div>
+
+    <!-- 神舟傳送黑幕＋Q版玩家駕船過場小動畫 -->
+    <div id="spirit-boat-overlay" class="spirit-boat-overlay hidden">
+      <div class="sb-stars"></div>
+      <div class="sb-clouds sb-clouds-1"></div>
+      <div class="sb-clouds sb-clouds-2"></div>
+      <div class="sb-stage">
+        <div class="sb-ship-wrap">
+          <svg class="sb-chibi-svg" viewBox="0 0 260 170" xmlns="http://www.w3.org/2000/svg" aria-label="Q版玩家駕馭神舟">
+            <path d="M10 132 Q42 122 72 132 T132 134" fill="none" stroke="#58ffd2" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+            <path d="M0 144 Q36 136 68 145 T126 146" fill="none" stroke="#ffe066" stroke-width="2.5" stroke-linecap="round" opacity="0.6"/>
+            <line x1="120" y1="30" x2="120" y2="112" stroke="#d9a04a" stroke-width="5" stroke-linecap="round"/>
+            <path d="M122 34 Q166 56 154 96 Q136 90 122 95 Z" fill="#fff6df" stroke="#f0b84a" stroke-width="2.5"/>
+            <text x="131" y="72" font-size="16" font-weight="900" fill="#c4421a">雲</text>
+            <path class="sb-ribbon" d="M138 66 Q116 58 98 67" fill="none" stroke="#ff4d5a" stroke-width="4.5" stroke-linecap="round"/>
+            <path class="sb-ribbon" d="M138 68 Q114 70 100 79" fill="none" stroke="#ffd859" stroke-width="3" stroke-linecap="round"/>
+            <path d="M148 92 L174 92 L180 116 L142 116 Z" fill="#1e3a5f" stroke="#ffd859" stroke-width="2.2"/>
+            <path d="M156 92 L166 92 L161 108 Z" fill="#fff4d6"/>
+            <circle cx="161" cy="70" r="21" fill="#ffe1c4" stroke="#3a251c" stroke-width="2.2"/>
+            <path d="M140 68 Q142 44 162 46 Q182 46 182 68 Q174 56 164 60 Q154 54 140 68 Z" fill="#1b1f2e"/>
+            <circle cx="137" cy="66" r="6" fill="#1b1f2e"/>
+            <circle cx="155" cy="72" r="3.4" fill="#141824"/>
+            <circle cx="169" cy="72" r="3.4" fill="#141824"/>
+            <circle cx="156.2" cy="70.8" r="1.2" fill="#ffffff"/>
+            <circle cx="170.2" cy="70.8" r="1.2" fill="#ffffff"/>
+            <ellipse cx="149" cy="78" rx="3.4" ry="1.8" fill="#ff8f9c" opacity="0.72"/>
+            <ellipse cx="175" cy="78" rx="3.4" ry="1.8" fill="#ff8f9c" opacity="0.72"/>
+            <path d="M158 79 Q162 83 166 79" fill="none" stroke="#8a4432" stroke-width="2" stroke-linecap="round"/>
+            <path d="M174 96 L196 84" stroke="#ffe1c4" stroke-width="6.5" stroke-linecap="round"/>
+            <circle cx="198" cy="83" r="4" fill="#ffe1c4"/>
+            <circle cx="145" cy="104" r="9" fill="none" stroke="#e8b84e" stroke-width="2.8"/>
+            <circle cx="145" cy="104" r="3" fill="#ffe066"/>
+            <path d="M56 112 Q140 124 234 98 Q224 134 186 142 L84 142 Q64 134 56 112 Z" fill="#2c4a66" stroke="#f5cb5c" stroke-width="3.2"/>
+            <path d="M74 122 Q144 130 218 110" fill="none" stroke="#6effdf" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="234" cy="96" r="8" fill="#58ffd2" opacity="0.45"/>
+            <circle cx="234" cy="96" r="4.5" fill="#fff7cc"/>
+          </svg>
+        </div>
+        <div id="sb-dest-title" class="sb-dest-title">⛵ 駕馭【青雲神舟】航向：無盡沙海</div>
+        <div class="sb-progress-track"><div id="sb-progress-fill" class="sb-progress-fill"></div></div>
+        <div class="sb-tip">雲海疾馳中・即將抵達目的地…</div>
+      </div>
+    </div>
+
     <!-- 系統提示 Toast -->
     <div id="toast-container"></div>
   </div>
 
   <!-- 遊戲腳本依序載入 -->
-  <script src="js/data.js?v=20261216cj"></script>
-  <script src="js/audio.js?v=20261216cj"></script>
-  <script src="js/boss_vfx_sfx.js?v=20261216cj"></script>
-  <script src="js/boss_models3d.js?v=20261216cj"></script>
-  <script src="js/storyteller.js?v=20261216cj"></script>
-  <script src="js/world3d.js?v=20261216cj"></script>
-  <script src="js/entities3d.js?v=20261216cj"></script>
-  <script src="js/main.js?v=20261216cj"></script>
+  <script src="js/data.js?v=20261216ck"></script>
+  <script src="js/audio.js?v=20261216ck"></script>
+  <script src="js/boss_vfx_sfx.js?v=20261216ck"></script>
+  <script src="js/boss_models3d.js?v=20261216ck"></script>
+  <script src="js/storyteller.js?v=20261216ck"></script>
+  <script src="js/world3d.js?v=20261216ck"></script>
+  <script src="js/entities3d.js?v=20261216ck"></script>
+  <script src="js/main.js?v=20261216ck"></script>
 </body>
 </html>

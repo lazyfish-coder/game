@@ -9722,8 +9722,12 @@
     updateHUD();
   }
 
-  const SHARED_PLAYER_SWORD_GEO = new THREE.BoxGeometry(0.14, 0.14, 2.2);
-  const SHARED_PLAYER_SWORD_MAT = new THREE.MeshBasicMaterial({ color: 0xffe066 });
+  function _disposeGroupMats(grp) {
+    if (!grp) return;
+    if (grp.userData && grp.userData.mats) {
+      grp.userData.mats.forEach((m) => m && m.dispose && m.dispose());
+    }
+  }
 
   function updatePlayerSwordArrayAndWoodPrisons(dt, elapsed) {
     // 1. 更新玩家【萬法劍陣】（15劍/s × 10s，每劍傷害 = 基傷 / 30）
@@ -9752,7 +9756,7 @@
         const ty = aimT ? aimT.pos.y + 1.8 : player.pos.y + 1.4;
         const tz = aimT ? aimT.pos.z + (Math.random() - 0.5) * 1.4 : player.pos.z + Math.cos(player.rotY) * 28;
         const dir = new THREE.Vector3(tx - sx, ty - sy, tz - sz).normalize();
-        const sm = new THREE.Mesh(SHARED_PLAYER_SWORD_GEO, SHARED_PLAYER_SWORD_MAT);
+        const sm = window.Entities3D.createFlyingSpiritSwordMesh(0xffe066, 0.92);
         sm.position.set(sx, sy, sz);
         sm.lookAt(tx, ty, tz);
         scene.add(sm);
@@ -9782,6 +9786,7 @@
         }
         if (hit || sw.life <= 0) {
           scene.remove(sw.mesh);
+          _disposeGroupMats(sw.mesh);
           playerSwordArrayState.swords.splice(i, 1);
         }
       }
@@ -12183,9 +12188,11 @@
   const secondElder108Anim = {
     active: false,
     timer: 0,
-    dur: 3.6,
+    dur: 3.7,
     slashesShown: 0,
     shattered: false,
+    sealGroup: null,
+    slashArcs: [],
     shards: [],
     dmgDealt: false
   };
@@ -12195,8 +12202,13 @@
       scene.remove(secondElderBoss.roofDisc);
       secondElderBoss.roofDisc = null;
     }
+    if (secondElderBoss && secondElderBoss.chargeVfx) {
+      scene.remove(secondElderBoss.chargeVfx);
+      secondElderBoss.chargeVfx = null;
+    }
     for (let i = secondElderProjs.length - 1; i >= 0; i--) {
       scene.remove(secondElderProjs[i].mesh);
+      _disposeGroupMats(secondElderProjs[i].mesh);
     }
     secondElderProjs.length = 0;
     worldSlowMoTimer = 0;
@@ -12212,6 +12224,21 @@
     secondElder108Anim.dmgDealt = false;
     secondElder108Anim.shards.forEach((s) => scene.remove(s.mesh));
     secondElder108Anim.shards.length = 0;
+    secondElder108Anim.slashArcs.forEach((a) => scene.remove(a.mesh));
+    secondElder108Anim.slashArcs.length = 0;
+    if (secondElder108Anim.sealGroup) scene.remove(secondElder108Anim.sealGroup);
+
+    // 雙層金色仙印定身環鎖住玩家！
+    const sg = new THREE.Group();
+    sg.position.set(player.pos.x, player.pos.y + 1.4, player.pos.z);
+    const sMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+    const sr1 = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.08, 6, 28), sMat); sr1.rotation.x = Math.PI / 2;
+    const sr2 = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.08, 6, 28), sMat); sr2.rotation.y = Math.PI / 2;
+    const sr3 = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.06, 6, 28), sMat); sr3.rotation.set(0.6, 0.5, 0);
+    sg.add(sr1, sr2, sr3);
+    scene.add(sg);
+    secondElder108Anim.sealGroup = sg;
+
     worldSlowMoTimer = 0;
     AUDIO.bossCharge(true);
     showToast('⛓️ 被二長老仙氣【定】住！二長老瞬移而來施展【百零八碎身斬】！', 'warn');
@@ -12223,12 +12250,34 @@
     const anim = secondElder108Anim;
     anim.timer += dt;
 
-    // 階段 1 (0 ~ 1.85s)：二長老瞬移至玩家身側瘋狂斬出 108 劍！
-    if (anim.timer < 1.85) {
-      const p = anim.timer / 1.85;
-      const targetSlashes = Math.min(108, Math.floor(p * 108) + 1);
-      const ang = elapsed * 24;
-      secondElderBoss.pos.set(player.pos.x + Math.cos(ang) * 2.8, player.pos.y, player.pos.z + Math.sin(ang) * 2.8);
+    // 電影環繞運鏡俯瞰定身百零八斬！
+    const camAng = elapsed * 1.65;
+    camera.position.set(player.pos.x + Math.cos(camAng) * 14.5, player.pos.y + 6.5, player.pos.z + Math.sin(camAng) * 14.5);
+    camera.lookAt(player.pos.x, player.pos.y + 1.6, player.pos.z);
+
+    if (anim.sealGroup) {
+      anim.sealGroup.rotation.y += dt * 4.5;
+      anim.sealGroup.rotation.z += dt * 2.2;
+    }
+
+    // 更新凌空交錯的 3D 金色斬擊劍痕！
+    for (let i = anim.slashArcs.length - 1; i >= 0; i--) {
+      const sa = anim.slashArcs[i];
+      sa.age += dt;
+      sa.mat.opacity = Math.max(0, 1 - sa.age / 0.28);
+      if (sa.age >= 0.28) {
+        scene.remove(sa.mesh);
+        sa.mat.dispose();
+        anim.slashArcs.splice(i, 1);
+      }
+    }
+
+    // 階段 1 (0 ~ 2.0s)：二長老自四方閃現狂斬 108 劍，空中炸開交錯金色劍痕！
+    if (anim.timer < 2.0) {
+      const p = anim.timer / 2.0;
+      const targetSlashes = Math.min(108, Math.floor(Math.pow(p, 1.15) * 108) + 1);
+      const ang = elapsed * 26;
+      secondElderBoss.pos.set(player.pos.x + Math.cos(ang) * 3.1, player.pos.y, player.pos.z + Math.sin(ang) * 3.1);
       secondElderBoss.rotY = Math.atan2(player.pos.x - secondElderBoss.pos.x, player.pos.z - secondElderBoss.pos.z);
       secondElderBoss.meshData.root.position.copy(secondElderBoss.pos);
       secondElderBoss.meshData.root.rotation.y = secondElderBoss.rotY;
@@ -12237,37 +12286,43 @@
       if (targetSlashes > anim.slashesShown) {
         const step = targetSlashes - anim.slashesShown;
         anim.slashesShown = targetSlashes;
-        if (anim.slashesShown % 9 === 0 || step >= 6) {
+        if (anim.slashesShown % 6 === 0 || step >= 5) {
           AUDIO.swordWave();
-          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.42);
-          spawnRingVfx(new THREE.Vector3(player.pos.x, player.pos.y + 1.5, player.pos.z), 0.4, 4.4, 0xffd54f, 0.22, 0.1);
-          spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.6, player.pos.z), 0xffe066, 6, 10);
-          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.2, player.pos.z), `⚔️ ${anim.slashesShown} / 108 劍！`, '#ffe066', 22);
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.48);
+          const sMat = new THREE.MeshBasicMaterial({ color: anim.slashesShown % 12 === 0 ? 0xffffff : 0xffd54f, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
+          const arcMesh = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.14, 6, 18, Math.PI * 0.95), sMat);
+          arcMesh.position.set(player.pos.x, player.pos.y + 1.5, player.pos.z);
+          arcMesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+          scene.add(arcMesh);
+          anim.slashArcs.push({ mesh: arcMesh, mat: sMat, age: 0 });
+          spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.6, player.pos.z), 0xffe066, 6, 11);
+          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.4, player.pos.z), `⚔️ ${anim.slashesShown} / 108 劍！`, '#ffe066', 23);
         }
       }
     } else if (!anim.shattered) {
-      // 階段 2 (1.85s)：108 劍畢——將玩家斬成 18 塊懸浮發光碎塊，扣 1500 血！
+      // 階段 2 (2.0s)：108 劍畢——定身環炸裂，將玩家斬成 24 塊發光晶體碎塊浮空四散！
       anim.shattered = true;
+      if (anim.sealGroup) { scene.remove(anim.sealGroup); anim.sealGroup = null; }
       if (player.meshData && player.meshData.root) player.meshData.root.visible = false;
-      const shardMat = new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xff6b4a, emissiveIntensity: 0.75 });
-      for (let i = 0; i < 18; i++) {
-        const sm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.32), shardMat);
-        const a = (i / 18) * Math.PI * 2;
-        const r = 1.6 + Math.random() * 2.4;
+      const shardMat = new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xff6b4a, emissiveIntensity: 0.85, roughness: 0.3 });
+      for (let i = 0; i < 24; i++) {
+        const sm = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), shardMat);
+        const a = (i / 24) * Math.PI * 2;
+        const r = 1.8 + Math.random() * 3.0;
         const sx = player.pos.x + Math.cos(a) * r;
-        const sy = player.pos.y + 0.6 + Math.random() * 2.6;
+        const sy = player.pos.y + 0.5 + Math.random() * 3.2;
         const sz = player.pos.z + Math.sin(a) * r;
         sm.position.set(sx, sy, sz);
         scene.add(sm);
         anim.shards.push({ mesh: sm, startPos: new THREE.Vector3(sx, sy, sz), rx: (Math.random() - 0.5) * 10, ry: (Math.random() - 0.5) * 10 });
       }
       AUDIO.heavenSplitExplosion(false);
-      camCtrl.shakeIntensity = 1.15;
-      spawnRingVfx(player.pos, 0.8, 12.0, 0xff5a2a, 0.6, 0.3);
+      camCtrl.shakeIntensity = 1.2;
+      spawnRingVfx(player.pos, 0.8, 14.0, 0xff5a2a, 0.65, 0.3);
       showToast('💥 遭 108 劍斬成碎塊！消耗 500 能量凝聚真元重塑肉身！（-1500 血）', 'warn');
-    } else if (anim.timer < 3.45) {
-      // 階段 3 (1.85s ~ 3.45s)：消耗 500 能量將碎塊重新吸回凝聚成玩家原身！
-      const rp = Math.max(0, Math.min(1, (anim.timer - 2.35) / 1.05));
+    } else if (anim.timer < 3.55) {
+      // 階段 3 (2.0s ~ 3.55s)：消耗 500 能量螺旋吸回碎塊重塑真身！
+      const rp = Math.max(0, Math.min(1, (anim.timer - 2.45) / 1.05));
       const ease = rp * rp * (3 - 2 * rp);
       anim.shards.forEach((s) => {
         s.mesh.position.lerpVectors(s.startPos, new THREE.Vector3(player.pos.x, player.pos.y + 1.4, player.pos.z), ease);
@@ -12275,9 +12330,11 @@
         s.mesh.rotation.y += s.ry * dt;
       });
     } else {
-      // 完成凝聚回復原身：扣除 500 能量 & 1500 血量！
       anim.shards.forEach((s) => scene.remove(s.mesh));
       anim.shards.length = 0;
+      anim.slashArcs.forEach((a) => { scene.remove(a.mesh); a.mat.dispose(); });
+      anim.slashArcs.length = 0;
+      if (anim.sealGroup) { scene.remove(anim.sealGroup); anim.sealGroup = null; }
       if (player.meshData && player.meshData.root) player.meshData.root.visible = true;
       if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy)) {
         player.energy = Math.max(0, player.energy - (secondElderBoss.cfg.skills.seal108.energyDrain || 500));
@@ -12433,19 +12490,28 @@
     }
   }
 
-  const SHARED_ELDER_SWORD_GEO = new THREE.BoxGeometry(0.18, 0.18, 2.6);
-  const SHARED_ELDER_WAVE_GEO = new THREE.BoxGeometry(3.2, 0.25, 1.4);
-  const SHARED_ELDER_SEAL_GEO = new THREE.SphereGeometry(0.75, 10, 8);
-
-  function _spawnSecondElderProj(kind, pos, dir, speed, damage, colorHex, scale = 1.0) {
-    const geo = kind === 'sword' ? SHARED_ELDER_SWORD_GEO : (kind === 'seal' ? SHARED_ELDER_SEAL_GEO : SHARED_ELDER_WAVE_GEO);
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.94 });
-    const mesh = new THREE.Mesh(geo, mat);
+  function _spawnSecondElderProj(kind, pos, dir, speed, damage, colorHex, scale = 1.0, tiltZ = 0) {
+    let mesh;
+    if (kind === 'sword') {
+      mesh = window.Entities3D.createFlyingSpiritSwordMesh(colorHex, scale);
+    } else if (kind === 'seal') {
+      mesh = window.Entities3D.createSealQiOrbMesh();
+      mesh.scale.setScalar(scale);
+    } else if (kind === 'slash1') {
+      mesh = window.Entities3D.createCrescentSwordQiMesh(0xffcf40, 0xffffff, 4.2, 0);
+    } else if (kind === 'slash2') {
+      mesh = window.Entities3D.createCrescentSwordQiMesh(0xffe57f, 0xffffff, 1.45, 0);
+    } else {
+      mesh = window.Entities3D.createCrescentSwordQiMesh(colorHex, 0xfff8d6, 2.35, tiltZ);
+    }
     mesh.position.copy(pos);
-    mesh.scale.setScalar(scale);
     mesh.lookAt(pos.clone().add(dir));
     scene.add(mesh);
-    secondElderProjs.push({ kind, mesh, pos: pos.clone(), dir: dir.clone().normalize(), speed, damage, hitRadius: kind === 'slash1' ? 2.8 : (kind === 'seal' ? 2.1 : 1.7), life: 4.5 });
+    secondElderProjs.push({
+      kind, mesh, pos: pos.clone(), dir: dir.clone().normalize(), speed, damage,
+      hitRadius: kind === 'slash1' ? 3.8 : (kind === 'seal' ? 2.2 : (kind === 'slash3' ? 2.4 : 1.7)),
+      life: 4.5
+    });
   }
 
   function updateSecondElderBoss(dt, elapsed) {
@@ -12464,6 +12530,10 @@
       pr.life -= dt;
       pr.pos.addScaledVector(pr.dir, pr.speed * dt);
       pr.mesh.position.copy(pr.pos);
+      if (pr.kind === 'seal' && pr.mesh.userData && pr.mesh.userData.ring1) {
+        pr.mesh.userData.ring1.rotation.z += dt * 7.5;
+        pr.mesh.userData.ring2.rotation.y += dt * 6.5;
+      }
 
       let removeMe = false;
       // 命中玩家判定
@@ -12486,9 +12556,12 @@
           removeMe = true;
           const exR = secondElderBoss.cfg.skills.immortalSlash1.wallExplodeRadius || 16.0;
           AUDIO.heavenSplitExplosion(false);
-          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.95);
-          spawnRingVfx(new THREE.Vector3(pr.pos.x, 10.3, pr.pos.z), 1.2, exR, 0xffd54f, 0.72, 0.3);
-          spawnSparkBurst(new THREE.Vector3(pr.pos.x, pr.pos.y, pr.pos.z), 0xffe066, 20, 16);
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.25);
+          spawnRingVfx(new THREE.Vector3(pr.pos.x, 10.3, pr.pos.z), 1.4, exR * 1.15, 0xffcf40, 0.85, 0.3);
+          spawnRingVfx(new THREE.Vector3(pr.pos.x, 11.4, pr.pos.z), 1.0, exR * 0.78, 0xff6218, 0.68, 0.3);
+          spawnRingVfx(new THREE.Vector3(pr.pos.x, 12.6, pr.pos.z), 0.8, exR * 0.48, 0xffffff, 0.52, 0.3);
+          spawnSparkBurst(new THREE.Vector3(pr.pos.x, pr.pos.y, pr.pos.z), 0xffe066, 22, 22);
+          spawnSparkBurst(new THREE.Vector3(pr.pos.x, pr.pos.y + 1.5, pr.pos.z), 0xff5a18, 18, 18);
           addFloatingText(new THREE.Vector3(pr.pos.x, pr.pos.y + 3.5, pr.pos.z), '💥 金色劍氣撞牆爆裂！(1000傷)', '#ffe066', 22);
           if (!player.dead && Math.hypot(player.pos.x - pr.pos.x, player.pos.z - pr.pos.z) <= exR) {
             damagePlayer(secondElderBoss.cfg.skills.immortalSlash1.wallExplodeDamage || 1000, '二長老・斬仙術一式撞牆爆裂');
@@ -12497,8 +12570,11 @@
       }
 
       if (removeMe || pr.life <= 0 || pr.pos.y < 9.5) {
+        if (pr.kind === 'sword' && pr.pos.y < 10.6) {
+          spawnRingVfx(new THREE.Vector3(pr.pos.x, 10.2, pr.pos.z), 0.25, 1.8, 0xffe066, 0.25, 0.12);
+        }
         scene.remove(pr.mesh);
-        if (pr.mesh.material && pr.mesh.material.dispose) pr.mesh.material.dispose();
+        _disposeGroupMats(pr.mesh);
         secondElderProjs.splice(i, 1);
       }
     }
@@ -12571,6 +12647,22 @@
           showToast('⏱️ 二長老【斬仙術・一式】瞬移背後！時間凝滯 0.3 倍——閃開金色劍氣與撞牆爆炸！', 'warn');
         } else if (next === 'slash2') {
           AUDIO.bossCharge(true);
+          if (secondElderBoss.chargeVfx) scene.remove(secondElderBoss.chargeVfx);
+          const cg = new THREE.Group();
+          cg.position.copy(secondElderBoss.pos);
+          const cPillar = new THREE.Mesh(
+            new THREE.CylinderGeometry(3.2, 1.4, 24, 16, 1, true),
+            new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.32, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+          );
+          cPillar.position.y = 12;
+          const cRing = new THREE.Mesh(
+            new THREE.RingGeometry(11.2, 12.6, 40),
+            new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+          );
+          cRing.rotation.x = -Math.PI / 2; cRing.position.y = 0.25;
+          cg.add(cPillar, cRing);
+          scene.add(cg);
+          secondElderBoss.chargeVfx = cg;
           spawnRingVfx(secondElderBoss.pos, 1.0, 14.0, 0xffd54f, 1.2, 0.3);
           showToast('⚔️ 二長老舉劍蓄力 3 秒——【斬仙術・二式】即將四面八方狂射劍氣（請準備衝刺閃避）！', 'warn');
         } else if (next === 'slash3') {
@@ -12614,9 +12706,14 @@
         secondElderBoss.skillCd = 1.5;
       }
     } else if (secondElderBoss.state === 'slash2') {
-      // 舉劍 3 秒 → 朝四面八方極密射出 3 波 × 32 道劍氣（每道 200 傷，衝刺才閃得掉！）
+      // 舉劍 3 秒 → 蓄力金色龍捲光柱旋轉收縮 → 四面八方極密射出 3 波 × 32 道彎月劍氣！
       chargePct = Math.min(1, secondElderBoss.stateTimer / sk.immortalSlash2.chargeTime);
+      if (secondElderBoss.chargeVfx) {
+        secondElderBoss.chargeVfx.position.copy(secondElderBoss.pos);
+        secondElderBoss.chargeVfx.rotation.y += dt * (4 + chargePct * 8);
+      }
       if (secondElderBoss.stateTimer >= sk.immortalSlash2.chargeTime) {
+        if (secondElderBoss.chargeVfx) { scene.remove(secondElderBoss.chargeVfx); secondElderBoss.chargeVfx = null; }
         const waveIdx = Math.floor((secondElderBoss.stateTimer - sk.immortalSlash2.chargeTime) / 0.38);
         if (waveIdx < sk.immortalSlash2.waves && secondElderBoss.subCount <= waveIdx) {
           secondElderBoss.subCount = waveIdx + 1;
@@ -12643,7 +12740,9 @@
         const spread = (Math.random() - 0.5) * 0.14;
         const baseA = Math.atan2(dxP, dzP) + spread;
         AUDIO.swordWave();
-        _spawnSecondElderProj('slash3', new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 1.7, secondElderBoss.pos.z), new THREE.Vector3(Math.sin(baseA), 0, Math.cos(baseA)), sk.immortalSlash3.speed, sk.immortalSlash3.damage, 0xff9f38, 1.15);
+        const tilts = [0.42, -0.42, Math.PI * 0.5, 0.25, -0.25];
+        const tiltZ = tilts[secondElderBoss.subCount % tilts.length];
+        _spawnSecondElderProj('slash3', new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 1.8, secondElderBoss.pos.z), new THREE.Vector3(Math.sin(baseA), 0, Math.cos(baseA)), sk.immortalSlash3.speed, sk.immortalSlash3.damage, secondElderBoss.subCount % 2 === 0 ? 0xffcf40 : 0xff7b29, 1.15, tiltZ);
       }
       if (secondElderBoss.subCount >= sk.immortalSlash3.count && secondElderBoss.stateTimer >= sk.immortalSlash3.count * sk.immortalSlash3.interval + 0.4) {
         secondElderBoss.state = 'chase';
@@ -21024,6 +21123,22 @@
 
   function render2DOverlay(dt) {
     overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    // 斬仙術・一式：全場 0.3 倍慢動作時間凝滯視覺濾鏡與警示！
+    if (worldSlowMoTimer > 0) {
+      const ow = overlayCanvas.width, oh = overlayCanvas.height;
+      const gSlow = overlayCtx.createRadialGradient(ow * 0.5, oh * 0.5, ow * 0.22, ow * 0.5, oh * 0.5, ow * 0.62);
+      gSlow.addColorStop(0, 'rgba(255, 215, 80, 0.03)');
+      gSlow.addColorStop(0.75, 'rgba(18, 28, 56, 0.32)');
+      gSlow.addColorStop(1, 'rgba(255, 195, 50, 0.52)');
+      overlayCtx.fillStyle = gSlow;
+      overlayCtx.fillRect(0, 0, ow, oh);
+      overlayCtx.font = 'bold 20px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      overlayCtx.textAlign = 'center';
+      overlayCtx.lineWidth = 4; overlayCtx.strokeStyle = 'rgba(0,0,0,0.85)';
+      overlayCtx.strokeText('⏱️ 【斬仙術・一式】時間凝滯 0.3× — 快閃開金色劍氣與撞牆爆炸！', ow * 0.5, 128);
+      overlayCtx.fillStyle = '#ffe57f';
+      overlayCtx.fillText('⏱️ 【斬仙術・一式】時間凝滯 0.3× — 快閃開金色劍氣與撞牆爆炸！', ow * 0.5, 128);
+    }
 
     // 更新前五大 Boss 真 3D 立體特效（完全以 Three.js 世界座標渲染，絕無 2D 貼紙感）
     if (bossVfx) {

@@ -8825,150 +8825,329 @@ window.Entities3D = (() => {
   }
 
   // ============================================================================
-  // 【青雲宗・二長老】（萬法劍陣劍尊 · 白金玄袍、長鬚仙冠、背後 6 把懸浮仙劍與金色靈環！）
+  // 【青雲宗・二長老】（重製精緻仙俠劍尊：修身層疊仙袍、飄逸披帛、蓮華金冠、12劍雙環法輪、金身回魂光柱！）
   // ============================================================================
   function createSecondElderMesh() {
     const root = new THREE.Group();
-    const robeMat = new THREE.MeshStandardMaterial({ color: 0x162436, emissive: 0x0a1c30, emissiveIntensity: 0.35, roughness: 0.55 });
-    const whiteTrimMat = new THREE.MeshStandardMaterial({ color: 0xe6f2ff, emissive: 0x3b6894, emissiveIntensity: 0.32, roughness: 0.45 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xc97a08, emissiveIntensity: 0.68, metalness: 0.88, roughness: 0.2 });
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xebd1b8, roughness: 0.6 });
-    const hairMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.7 });
-    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xfff8dc, emissive: 0xffc83d, emissiveIntensity: 0.95, metalness: 0.92, roughness: 0.14 });
-    const flashMaterials = [robeMat, whiteTrimMat, goldMat];
+    const outerRobeMat = new THREE.MeshStandardMaterial({ color: 0x0f1d2e, emissive: 0x08192b, emissiveIntensity: 0.36, roughness: 0.52, metalness: 0.16 });
+    const innerRobeMat = new THREE.MeshStandardMaterial({ color: 0xeef6ff, emissive: 0x2c567a, emissiveIntensity: 0.28, roughness: 0.44 });
+    const jadeClothMat = new THREE.MeshStandardMaterial({ color: 0x165e68, emissive: 0x0d424a, emissiveIntensity: 0.42, roughness: 0.42, side: THREE.DoubleSide });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xc47708, emissiveIntensity: 0.72, metalness: 0.9, roughness: 0.18 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xedd3ba, roughness: 0.58 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.65 });
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xfffbe0, emissive: 0xffca3a, emissiveIntensity: 1.05, metalness: 0.94, roughness: 0.12 });
+    const cyanGlowMat = new THREE.MeshBasicMaterial({ color: 0x6effdf, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+    const flashMaterials = [outerRobeMat, innerRobeMat, goldMat];
 
     const body = new THREE.Group();
-    body.position.y = 1.15;
+    body.position.y = 1.28;
     root.add(body);
 
-    // 飄逸深玄金邊仙袍下擺＋修長身形
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.78, 1.32, 12), robeMat);
-    skirt.position.y = -0.45;
-    const goldHem = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.045, 6, 20), goldMat);
-    goldHem.rotation.x = Math.PI / 2;
-    goldHem.position.y = -1.08;
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.4, 1.15, 12), whiteTrimMat);
-    torso.position.y = 0.62;
-    const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.2, 12), goldMat);
-    sash.position.y = 0.16;
-    const cape = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.85, 0.08), robeMat);
-    cape.position.set(0, 0.32, -0.44);
-    cape.rotation.x = 0.12;
-    body.add(skirt, goldHem, torso, sash, cape);
+    // 1. 修長流線型層疊仙袍下擺（LatheGeometry 飄逸寬擺＋金邊底環＋前襟繡金垂帶）
+    const robePts = [
+      new THREE.Vector2(0.86, -1.24),
+      new THREE.Vector2(0.68, -0.82),
+      new THREE.Vector2(0.46, -0.35),
+      new THREE.Vector2(0.36, 0.08),
+      new THREE.Vector2(0.44, 0.58),
+      new THREE.Vector2(0.52, 1.05),
+      new THREE.Vector2(0.28, 1.2)
+    ];
+    const robeMesh = new THREE.Mesh(new THREE.LatheGeometry(robePts, 18), outerRobeMat);
+    body.add(robeMesh);
+    const innerVest = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.34, 1.12, 14), innerRobeMat);
+    innerVest.position.set(0, 0.62, 0.07);
+    const goldBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.42, 0.18, 16), goldMat);
+    goldBelt.position.y = 0.08;
+    const beltGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), cyanGlowMat);
+    beltGem.position.set(0, 0.08, 0.43);
+    const frontStole = new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.24, 0.05), jadeClothMat);
+    frontStole.position.set(0, -0.56, 0.42);
+    frontStole.rotation.x = -0.14;
+    const stoleTrim = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.06), goldMat);
+    stoleTrim.position.set(0, -1.16, 0.51);
+    const hemRing = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.036, 6, 24), goldMat);
+    hemRing.rotation.x = Math.PI / 2;
+    hemRing.position.y = -1.22;
+    body.add(innerVest, goldBelt, beltGem, frontStole, stoleTrim, hemRing);
 
-    // 頭雕＋長銀鬚＋紫金道冠
+    // 雙肩層疊青雲金甲護肩＋兩條凌空飄舞仙俠披帛（Pibo）
+    [-1, 1].forEach((sx) => {
+      const sh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), goldMat);
+      sh.position.set(sx * 0.56, 1.06, 0);
+      sh.rotation.z = sx * -0.35;
+      sh.scale.set(1.1, 0.72, 1.05);
+      body.add(sh);
+    });
+    const piboL = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.055, 6, 24, Math.PI * 1.15), jadeClothMat);
+    piboL.position.set(-0.22, 1.08, -0.22);
+    piboL.rotation.set(0.55, 0.35, 0.75);
+    const piboR = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.055, 6, 24, Math.PI * 1.15), jadeClothMat);
+    piboR.position.set(0.22, 1.08, -0.22);
+    piboR.rotation.set(0.55, -0.35, -2.35);
+    body.add(piboL, piboR);
+
+    // 背後漸寬多節仙尊大披風
+    const cape = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.92, 2.15, 10, 1, true, Math.PI * 0.65, Math.PI * 0.7), outerRobeMat);
+    cape.position.set(0, 0.08, -0.18);
+    cape.rotation.x = 0.12;
+    body.add(cape);
+
+    // 2. 精緻仙尊頭雕：清癯威嚴五官、金芒仙目、三縷飄逸銀髯、長銀髮、蓮華紫金道冠＋雙金簪！
     const head = new THREE.Group();
-    head.position.set(0, 1.48, 0);
-    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 12), skinMat);
-    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.56, 7), hairMat);
-    beard.rotation.x = Math.PI;
-    beard.position.set(0, -0.34, 0.18);
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.26, 8), goldMat);
-    crown.position.y = 0.26;
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffe066 });
-    const eL = new THREE.Mesh(new THREE.SphereGeometry(0.036, 6, 6), eyeMat); eL.position.set(-0.09, 0.04, 0.24);
-    const eR = new THREE.Mesh(new THREE.SphereGeometry(0.036, 6, 6), eyeMat); eR.position.set(0.09, 0.04, 0.24);
-    head.add(cranium, beard, crown, eL, eR);
+    head.position.set(0, 1.48, 0.03);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.22, 10), skinMat);
+    neck.position.y = -0.18;
+    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), skinMat);
+    cranium.scale.set(0.9, 1.08, 0.94);
+    const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.095, 0.16, 10), skinMat);
+    jaw.position.set(0, -0.1, 0.03);
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.085, 0.055), skinMat);
+    nose.position.set(0, 0.01, 0.22);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffe46b });
+    [-1, 1].forEach((sx) => {
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.022, 0.025), hairMat);
+      brow.position.set(sx * 0.076, 0.082, 0.215); brow.rotation.z = sx * -0.22;
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), eyeMat);
+      eye.position.set(sx * 0.072, 0.038, 0.212); eye.scale.set(1.3, 0.65, 0.6);
+      const sideBeard = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.42, 6), hairMat);
+      sideBeard.rotation.x = Math.PI; sideBeard.position.set(sx * 0.085, -0.28, 0.15);
+      head.add(brow, eye, sideBeard);
+    });
+    const mainBeard = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.72, 7), hairMat);
+    mainBeard.rotation.x = Math.PI; mainBeard.position.set(0, -0.44, 0.18);
+    const backHair = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.15, 10, 1, true, Math.PI * 0.55, Math.PI * 0.9), hairMat);
+    backHair.position.set(0, -0.44, -0.08);
+    // 蓮華紫金道冠＋玉珠＋雙貫髮金簪
+    const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.22, 8), goldMat);
+    crownBase.position.y = 0.26;
+    const crownLotus = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.24, 6), goldMat);
+    crownLotus.position.y = 0.44;
+    const crownPin = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.56, 6), goldMat);
+    crownPin.rotation.z = Math.PI / 2; crownPin.position.y = 0.28;
+    const crownGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), cyanGlowMat);
+    crownGem.position.set(0, 0.3, 0.19);
+    head.add(neck, cranium, jaw, nose, mainBeard, backHair, crownBase, crownLotus, crownPin, crownGem);
     body.add(head);
 
-    // 雙臂＋長柄仙尊神劍
+    // 3. 寬袖道袍雙臂＋精緻劍尊長劍（蓮花金格、劍脊發光青紋、垂金穗！）
     const armL = new THREE.Group();
-    armL.position.set(-0.62, 1.04, 0);
-    const sleeveL = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.92, 8), whiteTrimMat);
-    sleeveL.position.y = -0.42;
-    armL.add(sleeveL);
+    armL.position.set(-0.62, 1.0, 0);
+    const upL = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.48, 8), outerRobeMat); upL.position.y = -0.22;
+    const cuffL = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.58, 10), innerRobeMat); cuffL.position.y = -0.6;
+    const handL = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), skinMat); handL.position.y = -0.88;
+    armL.add(upL, cuffL, handL);
     body.add(armL);
 
     const armR = new THREE.Group();
-    armR.position.set(0.62, 1.04, 0);
-    const sleeveR = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.92, 8), whiteTrimMat);
-    sleeveR.position.y = -0.42;
+    armR.position.set(0.62, 1.0, 0);
+    const upR = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.48, 8), outerRobeMat); upR.position.y = -0.22;
+    const cuffR = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.58, 10), innerRobeMat); cuffR.position.y = -0.6;
+    const handR = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), skinMat); handR.position.y = -0.88;
     const swordPivot = new THREE.Group();
-    swordPivot.position.set(0.04, -0.86, 0.12);
-    swordPivot.rotation.x = Math.PI * 0.44;
-    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.46, 8), goldMat);
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.09, 0.12), goldMat);
-    guard.position.y = 0.22;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.13, 2.25, 0.045), bladeMat);
-    blade.position.y = 1.38;
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.36, 4), bladeMat);
-    tip.rotation.y = Math.PI / 4;
-    tip.position.y = 2.66;
-    swordPivot.add(hilt, guard, blade, tip);
-    armR.add(sleeveR, swordPivot);
+    swordPivot.position.set(0.04, -0.9, 0.12);
+    swordPivot.rotation.x = Math.PI * 0.45;
+    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.5, 8), goldMat);
+    const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), cyanGlowMat); pommel.position.y = -0.28;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.1, 0.14), goldMat); guard.position.y = 0.24;
+    const guardWingL = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 4), goldMat); guardWingL.position.set(-0.28, 0.3, 0); guardWingL.rotation.z = 0.7;
+    const guardWingR = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 4), goldMat); guardWingR.position.set(0.28, 0.3, 0); guardWingR.rotation.z = -0.7;
+    const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.11, 2.45, 4), bladeMat);
+    blade.scale.set(1.25, 1, 0.32); blade.position.y = 1.48;
+    const bladeVein = new THREE.Mesh(new THREE.BoxGeometry(0.035, 2.25, 0.06), cyanGlowMat);
+    bladeVein.position.y = 1.46;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.082, 0.46, 4), bladeMat);
+    tip.scale.set(1.25, 1, 0.32); tip.position.y = 2.92;
+    swordPivot.add(hilt, pommel, guard, guardWingL, guardWingR, blade, bladeVein, tip);
+    armR.add(upR, cuffR, handR, swordPivot);
     body.add(armR);
 
-    // 背後金色劍尊神環＋6 把懸浮護體金劍
+    // 4. 背後雙層反向旋轉【十二劍萬法金輪】法相！
     const swordWheel = new THREE.Group();
-    swordWheel.position.set(0, 1.05, -0.68);
-    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.06, 8, 28), goldMat);
-    swordWheel.add(haloRing);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const fs = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.35, 0.04), bladeMat);
-      fs.position.set(Math.cos(a) * 1.55, Math.sin(a) * 1.55, 0);
-      fs.rotation.z = a - Math.PI / 2;
-      swordWheel.add(fs);
+    swordWheel.position.set(0, 1.15, -0.76);
+    const haloOuter = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.065, 8, 36), goldMat);
+    const haloInner = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.045, 6, 28), cyanGlowMat);
+    swordWheel.add(haloOuter, haloInner);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const sw = new THREE.Group();
+      sw.position.set(Math.cos(a) * 1.98, Math.sin(a) * 1.98, 0);
+      sw.rotation.z = a - Math.PI / 2;
+      const sb = new THREE.Mesh(new THREE.ConeGeometry(0.065, 1.38, 4), bladeMat);
+      sb.position.y = 0.35;
+      const sg = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.06), goldMat);
+      sg.position.y = -0.32;
+      sw.add(sb, sg);
+      swordWheel.add(sw);
     }
     body.add(swordWheel);
 
-    // 復活二階段渾身金光大漲氣場罩
+    // 5. 腳下青金劍意蓮花微陣 ＋ 復活二階段【金光大漲通天金身氣場】！
+    const footAura = new THREE.Mesh(
+      new THREE.RingGeometry(1.2, 1.65, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.48, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    footAura.rotation.x = -Math.PI / 2; footAura.position.y = 0.08;
+    root.add(footAura);
+
     const reviveAuraMat = new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const reviveAura = new THREE.Mesh(new THREE.SphereGeometry(2.3, 14, 12), reviveAuraMat);
-    reviveAura.position.y = 1.8;
+    const reviveAura = new THREE.Group();
+    const revShell = new THREE.Mesh(new THREE.SphereGeometry(2.5, 16, 12), reviveAuraMat); revShell.position.y = 1.9;
+    const revPillar = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.2, 18, 16, 1, true), reviveAuraMat); revPillar.position.y = 9.0;
+    reviveAura.add(revShell, revPillar);
     reviveAura.visible = false;
     root.add(reviveAura);
 
-    root.scale.setScalar(1.22);
-    return { root, body, armL, armR, swordPivot, swordWheel, bladeMat, reviveAura, reviveAuraMat, flashMaterials };
+    root.scale.setScalar(1.24);
+    return { root, body, armL, armR, piboL, piboR, swordPivot, swordWheel, haloInner, footAura, bladeMat, reviveAura, reviveAuraMat, flashMaterials };
   }
 
   function animateSecondElder(md, { state, moving, chargePct = 0, revived = false }, dt, elapsed) {
     if (!md) return;
-    md.swordWheel.rotation.z += dt * (revived ? 4.2 : 1.8);
-    md.body.position.y = 1.25 + Math.sin(elapsed * 2.8) * 0.14;
+    md.swordWheel.rotation.z += dt * (revived ? 3.8 : 1.5);
+    if (md.haloInner) md.haloInner.rotation.z -= dt * 3.2;
+    if (md.footAura) md.footAura.rotation.z += dt * 1.4;
+    if (md.piboL && md.piboR) {
+      const wave = Math.sin(elapsed * 4.2) * 0.14;
+      md.piboL.rotation.x = 0.55 + wave;
+      md.piboR.rotation.x = 0.55 - wave;
+    }
+    md.body.position.y = 1.32 + Math.sin(elapsed * 2.8) * 0.16;
     if (md.reviveAura) {
       md.reviveAura.visible = revived;
       if (revived) {
-        md.reviveAuraMat.opacity = 0.24 + Math.sin(elapsed * 7) * 0.08;
-        const sc = 1.0 + Math.sin(elapsed * 5) * 0.07;
-        md.reviveAura.scale.setScalar(sc);
+        md.reviveAuraMat.opacity = 0.24 + Math.sin(elapsed * 8) * 0.09;
+        const sc = 1.0 + Math.sin(elapsed * 5.5) * 0.06;
+        md.reviveAura.scale.set(sc, 1, sc);
       }
     }
     if (state === 'charge_slash2' || state === 'sword_array') {
-      md.armR.rotation.x = -2.65;
-      md.armL.rotation.x = -1.25;
-      md.bladeMat.emissiveIntensity = 1.3 + chargePct * 1.8;
+      md.armR.rotation.x = -2.7;
+      md.armL.rotation.x = -1.45;
+      md.body.rotation.x = -0.1;
+      md.bladeMat.emissiveIntensity = 1.4 + chargePct * 2.2;
     } else if (state === 'slash1_strike' || state === 'slash3') {
-      md.armR.rotation.x = -1.6 + Math.sin(elapsed * 28) * 1.4;
-      md.armL.rotation.x = -0.4;
-      md.bladeMat.emissiveIntensity = 2.0;
+      md.armR.rotation.x = -1.55 + Math.sin(elapsed * 26) * 1.45;
+      md.armL.rotation.x = -0.45;
+      md.body.rotation.y = Math.sin(elapsed * 26) * 0.35;
+      md.bladeMat.emissiveIntensity = 2.3;
     } else {
-      md.armR.rotation.x = moving ? -0.45 : -0.25 + Math.sin(elapsed * 2.2) * 0.1;
-      md.armL.rotation.x = moving ? 0.35 : -0.1;
-      md.bladeMat.emissiveIntensity = revived ? 1.55 : 0.95;
+      md.body.rotation.x = moving ? 0.14 : 0;
+      md.body.rotation.y = 0;
+      md.armR.rotation.x = moving ? -0.48 : -0.26 + Math.sin(elapsed * 2.2) * 0.1;
+      md.armL.rotation.x = moving ? 0.38 : -0.14;
+      md.bladeMat.emissiveIntensity = revived ? 1.8 : 1.05;
     }
   }
 
-  // 萬法劍陣法陣巨盤（屋頂／玩家頭頂展開用）
+  // 程序化烘焙精緻【萬法劍陣】512×512 金青八卦劍紋大陣（屋頂與玩家頭頂共用！）
+  let _sharedSwordArrayTex = null;
   function createSwordArrayDiscMesh(radius = 14) {
+    if (!_sharedSwordArrayTex) {
+      const c = document.createElement('canvas'); c.width = c.height = 512;
+      const g = c.getContext('2d');
+      g.translate(256, 256);
+      const rad = g.createRadialGradient(0, 0, 12, 0, 0, 250);
+      rad.addColorStop(0, 'rgba(110, 255, 223, 0.42)');
+      rad.addColorStop(0.55, 'rgba(255, 208, 72, 0.22)');
+      rad.addColorStop(0.92, 'rgba(255, 184, 48, 0.35)');
+      rad.addColorStop(1, 'rgba(255, 184, 48, 0)');
+      g.fillStyle = rad; g.beginPath(); g.arc(0, 0, 250, 0, Math.PI * 2); g.fill();
+      [242, 228, 174, 158, 96].forEach((r, idx) => {
+        g.strokeStyle = idx % 2 === 0 ? 'rgba(255, 224, 102, 0.92)' : 'rgba(110, 255, 223, 0.78)';
+        g.lineWidth = idx === 0 ? 6 : 3;
+        g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
+      });
+      // 16 道放射古劍光紋與八方陣符
+      for (let i = 0; i < 16; i++) {
+        g.save(); g.rotate((i * Math.PI) / 8);
+        g.strokeStyle = i % 2 === 0 ? 'rgba(255, 232, 130, 0.85)' : 'rgba(110, 255, 223, 0.55)';
+        g.lineWidth = i % 2 === 0 ? 3.5 : 2;
+        g.beginPath(); g.moveTo(0, -96); g.lineTo(0, -228); g.stroke();
+        g.fillStyle = 'rgba(255, 240, 160, 0.95)';
+        g.beginPath(); g.moveTo(0, -246); g.lineTo(8, -226); g.lineTo(-8, -226); g.closePath(); g.fill();
+        g.restore();
+      }
+      _sharedSwordArrayTex = new THREE.CanvasTexture(c);
+    }
     const g = new THREE.Group();
-    const r1 = new THREE.Mesh(
-      new THREE.RingGeometry(radius * 0.86, radius, 40),
-      new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    r1.rotation.x = -Math.PI / 2;
-    const r2 = new THREE.Mesh(
-      new THREE.RingGeometry(radius * 0.48, radius * 0.54, 32),
-      new THREE.MeshBasicMaterial({ color: 0x6effdf, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    r2.rotation.x = -Math.PI / 2;
     const disc = new THREE.Mesh(
-      new THREE.CircleGeometry(radius * 0.85, 32),
-      new THREE.MeshBasicMaterial({ color: 0xffb833, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.CircleGeometry(radius, 48),
+      new THREE.MeshBasicMaterial({ map: _sharedSwordArrayTex, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     disc.rotation.x = -Math.PI / 2;
-    g.add(r1, r2, disc);
+    const outerRing = new THREE.Mesh(
+      new THREE.RingGeometry(radius * 0.96, radius * 1.03, 48),
+      new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    outerRing.rotation.x = -Math.PI / 2; outerRing.position.y = -0.15;
+    const veil = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 0.9, radius * 0.65, 5.5, 24, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.14, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    veil.position.y = -2.8;
+    g.add(disc, outerRing, veil);
+    return g;
+  }
+
+  // 共用立體飛劍幾何（15把/秒高效繪製，真正有劍鋒、劍格、金光尾焰的 3D 飛劍！）
+  const _SW_BLADE_GEO = new THREE.ConeGeometry(0.11, 2.35, 4);
+  _SW_BLADE_GEO.rotateX(Math.PI / 2);
+  const _SW_GUARD_GEO = new THREE.BoxGeometry(0.46, 0.08, 0.09);
+  const _SW_TRAIL_GEO = new THREE.ConeGeometry(0.16, 1.8, 5);
+  _SW_TRAIL_GEO.rotateX(-Math.PI / 2);
+
+  function createFlyingSpiritSwordMesh(colorHex = 0xffe066, scale = 1.0) {
+    const g = new THREE.Group();
+    const bMat = new THREE.MeshBasicMaterial({ color: 0xfff8d6, transparent: true, opacity: 0.96 });
+    const gMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 });
+    const tMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
+    const blade = new THREE.Mesh(_SW_BLADE_GEO, bMat); blade.position.z = 0.6;
+    const guard = new THREE.Mesh(_SW_GUARD_GEO, gMat); guard.position.z = -0.45;
+    const trail = new THREE.Mesh(_SW_TRAIL_GEO, tMat); trail.position.z = -1.4;
+    g.add(blade, guard, trail);
+    g.scale.setScalar(scale);
+    g.userData.mats = [bMat, gMat, tMat];
+    return g;
+  }
+
+  // 真正彎月弧形 3D 劍氣（斬仙術一式／二式／三式專屬，絕非方塊！）
+  function createCrescentSwordQiMesh(colorHex = 0xffcf40, coreHex = 0xfffbe6, radius = 2.0, tiltZ = 0) {
+    const grp = new THREE.Group();
+    const roll = new THREE.Group();
+    roll.rotation.z = tiltZ;
+    const plane = new THREE.Group();
+    plane.rotation.x = Math.PI / 2;
+    const arc = Math.PI * 0.92;
+    const oMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+    const cMat = new THREE.MeshBasicMaterial({ color: coreHex, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
+    const fMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const outer = new THREE.Mesh(new THREE.TorusGeometry(radius, radius * 0.12, 8, 22, arc), oMat);
+    outer.rotation.z = Math.PI / 2 - arc / 2;
+    const core = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.97, radius * 0.055, 6, 18, arc * 0.88), cMat);
+    core.rotation.z = Math.PI / 2 - (arc * 0.88) / 2;
+    const fan = new THREE.Mesh(new THREE.RingGeometry(radius * 0.45, radius * 1.05, 18, 1, Math.PI / 2 - arc / 2, arc), fMat);
+    plane.add(outer, core, fan);
+    roll.add(plane);
+    grp.add(roll);
+    grp.userData.mats = [oMat, cMat, fMat];
+    return grp;
+  }
+
+  // 「定」仙氣光球（白金法印雙環旋轉）
+  function createSealQiOrbMesh() {
+    const g = new THREE.Group();
+    const cMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98 });
+    const rMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+    const hMat = new THREE.MeshBasicMaterial({ color: 0x70f8ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 1), cMat);
+    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.09, 6, 20), rMat);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.09, 6, 20), rMat);
+    ring2.rotation.x = Math.PI / 2;
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(1.25, 12, 10), hMat);
+    g.add(core, ring1, ring2, halo);
+    g.userData.ring1 = ring1; g.userData.ring2 = ring2;
+    g.userData.mats = [cMat, rMat, hMat];
     return g;
   }
 
@@ -9051,6 +9230,9 @@ window.Entities3D = (() => {
     createSecondElderMesh,
     animateSecondElder,
     createSwordArrayDiscMesh,
+    createFlyingSpiritSwordMesh,
+    createCrescentSwordQiMesh,
+    createSealQiOrbMesh,
     createWoodPillarMesh,
     createIronPalmBossMesh,
     animateIronPalmBoss,

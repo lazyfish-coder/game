@@ -14528,7 +14528,7 @@
       showToast('🔥 宗主玄機子血量跌破 80%——領域展開【火獄】！兩人已瞬移入焦炎煉獄，全地板持續灼燒！', 'warn');
       addFloatingText(new THREE.Vector3(sectMasterBoss.pos.x, sectMasterBoss.pos.y + 6.0, sectMasterBoss.pos.z), '🔥 領域展開・火獄！', '#ff5a18', 28);
     } else {
-      showToast('⚔️ 宗主玄機子血量跌破 40%——終極領域展開【劍獄】！萬千神劍橫空貫穿煉獄（300傷/劍）！', 'warn');
+      showToast('⚔️ 宗主玄機子血量跌破 40%——終極領域展開【劍獄】！萬千神劍橫空貫穿煉獄（75傷/劍）！', 'warn');
       addFloatingText(new THREE.Vector3(sectMasterBoss.pos.x, sectMasterBoss.pos.y + 6.0, sectMasterBoss.pos.z), '⚔️ 領域展開・劍獄！', '#6effdf', 28);
     }
     updateBossHUD();
@@ -14844,7 +14844,7 @@
         if (sectMasterBoss.domainBurnAcc >= 0.5) {
           sectMasterBoss.domainBurnAcc = 0;
           if (!player.dead && !player.swordFlight && player.pos.y < 12.6) {
-            damagePlayer(Math.round((sk.firePrison.floorDps || 200) * 0.5), '玄機子・火獄熔岩地板');
+            damagePlayer(Math.round((sk.firePrison.floorDps || 50) * 0.5), '玄機子・火獄熔岩地板');
           }
         }
       } else if (sectMasterBoss.domainPhase === 'sword') {
@@ -14863,7 +14863,7 @@
             sm.position.set(sx, sy, sz);
             sm.lookAt(sx + dir.x * 10, sy + dir.y * 10, sz + dir.z * 10);
             scene.add(sm);
-            sectMasterDomainSwords.push({ mesh: sm, pos: new THREE.Vector3(sx, sy, sz), dir, speed: sk.swordPrison.swordSpeed || 56, dmg: sk.swordPrison.swordDamage || 300, life: 2.8 });
+            sectMasterDomainSwords.push({ mesh: sm, pos: new THREE.Vector3(sx, sy, sz), dir, speed: sk.swordPrison.swordSpeed || 56, dmg: sk.swordPrison.swordDamage || 75, life: 2.8 });
           }
         }
       }

@@ -1216,8 +1216,8 @@ window.GAME_DATA = (() => {
         immortalSlash1: { name: '斬仙術・一式', slowScale: 0.3, slowDuration: 1.7, windup: 0.45, damage: 1000, wallExplodeDamage: 1000, wallExplodeRadius: 16.0, speed: 34 },
         immortalSlash2: { name: '斬仙術・二式', chargeTime: 3.0, waves: 3, bladesPerWave: 32, damage: 200, speed: 27 },
         immortalSlash3: { name: '斬仙術・三式', count: 12, interval: 0.22, damage: 500, speed: 36 },
-        firePrison: { name: '火獄領域', hpThreshold: 0.8, floorDps: 200 },
-        swordPrison: { name: '劍獄領域', hpThreshold: 0.4, swordDamage: 300, perSecond: 8, swordSpeed: 56 }
+        firePrison: { name: '火獄領域', hpThreshold: 0.8, floorDps: 50 },
+        swordPrison: { name: '劍獄領域', hpThreshold: 0.4, swordDamage: 75, perSecond: 8, swordSpeed: 56 }
       }
     },
     boss_zhao_wuji: {

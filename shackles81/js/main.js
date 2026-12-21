@@ -59,6 +59,12 @@
     innerPlazaCleared: false,     // 是否已全殲青雲內門演武廣場 20 弟子 + 小隊長
     arrayElderDefeated: 0,        // 擊敗水鄉綠門【陣法老者】次數（解鎖青雲內門）
     gateGolemDefeated: 0,         // 擊敗青雲核心廣場第一隻 Boss【守門傀儡】次數
+    secondElderDefeated: 0,       // 擊敗青雲二長老次數
+    secondElderShacklesBroken: false, // 擊敗二長老連破兩道枷鎖（解鎖木行【木鎮】）
+    hasReviveAmulet: false,       // 彩色神器飾品【回魂飾】
+    reviveAmuletUsed: false,      // 回魂飾一次性 50% 復活是否已觸發
+    myriadSwordArrayUnlocked: false, // 二長老傳承【萬法劍陣】
+    woodPrisonUnlocked: false,    // 木行神通【木・木鎮】
     bodyPills: 0,                 // 持有【體修丹】數量（可賣千面鬼 10 萬靈石或服用全屬性 +10%）
     bodyPillsEaten: 0,            // 累計已服用【體修丹】數量（每顆全數據永久 +10%）
     hpPills: 0,                   // 持有【氣血丹】數量（按 7 或行囊服用：回滿血量）
@@ -361,6 +367,12 @@
     }
     if (state.panguGiantAxeUnlocked && !state.unlockedAbilities.includes('pangu_giant_axe')) {
       state.unlockedAbilities.push('pangu_giant_axe');
+    }
+    if (state.myriadSwordArrayUnlocked && !state.unlockedAbilities.includes('myriad_sword_array')) {
+      state.unlockedAbilities.push('myriad_sword_array');
+    }
+    if (state.woodPrisonUnlocked && !state.unlockedAbilities.includes('wood_prison')) {
+      state.unlockedAbilities.push('wood_prison');
     }
     state.abilitySlots = Array.isArray(parsed.abilitySlots) && parsed.abilitySlots.length === DATA.MAX_ABILITY_SLOTS
       ? parsed.abilitySlots.slice()
@@ -920,6 +932,7 @@
   let gameStarted = false;
   let activeModal = null; // 'cultivation' | 'bag' | 'relic' | null
   let synthSourceId = null; // 裝備合成選中的目標裝備 ID
+  const synthSelectedIds = new Set(); // 多選批次合成選中的材料 ID
   let bagFilterSlot = 'all';
   let selectedAbilitySlotIdx = 0; // 能力背包目前選定的戰場槽位 (0~4)
 
@@ -996,6 +1009,8 @@
     else if (abilityId === 'one_sword_opens_heaven') performOneSwordOpensHeaven();
     else if (abilityId === 'vast_ocean') performVastOcean();
     else if (abilityId === 'pangu_giant_axe') performPanguGiantAxe();
+    else if (abilityId === 'myriad_sword_array') performMyriadSwordArray();
+    else if (abilityId === 'wood_prison') performWoodPrison();
     else if (abilityId === 'giant_water_blade') performGiantWaterBlade();
     else if (abilityId === 'water_beam') {
       if (player.waterBeamActive) stopWaterBeam();
@@ -1049,6 +1064,8 @@
     skillHeavenSplitCooldown: 0,
     skillVastOceanCooldown: 0,
     skillPanguAxeCooldown: 0,
+    skillSwordArrayCooldown: 0,
+    skillWoodPrisonCooldown: 0,
     skillGiantWaterBladeCooldown: 0,
     waterWalk: false,
     waterWalkRippleTick: 0,
@@ -2273,6 +2290,15 @@
     return null;
   }
 
+  const RARITY_UPGRADE_CHAIN = { common: 'rare', rare: 'epic', epic: 'legendary', legendary: 'mythic' };
+
+  function getEligibleSynthFodders(targetId) {
+    const targetRef = findItemAnywhere(targetId);
+    if (!targetRef) return [];
+    const t = targetRef.item;
+    return state.inventory.filter((i) => i.id !== t.id && i.rarity === t.rarity && !i.locked);
+  }
+
   // 兩個同等級（同品階）裝備合成：加成 +2%
   function synthesizeItems(targetId, fodderId) {
     if (targetId === fodderId) return;
@@ -2294,13 +2320,99 @@
     target.bonus += 2;
     target.synthLevel = (target.synthLevel || 0) + 1;
     state.inventory.splice(fodderIdx, 1);
-    synthSourceId = null;
+    synthSelectedIds.delete(fodderId);
 
     AUDIO.synth();
     markUnsaved();
     updateHUD();
     renderBagModal();
     showToast(`✨ 合成成功！【${target.name}】加成提升 +2%（現為 +${target.bonus}%）`, 'gold');
+  }
+
+  // 多選批次合成：一次將所有勾選的同品階裝備合成進主裝備（每件 +2%）
+  function synthesizeSelectedBatch(targetId) {
+    const targetRef = findItemAnywhere(targetId);
+    if (!targetRef) return;
+    const target = targetRef.item;
+    const picked = state.inventory.filter((i) => synthSelectedIds.has(i.id) && i.id !== target.id && i.rarity === target.rarity && !i.locked);
+    if (picked.length === 0) {
+      showToast('請先點選至少一件同品階裝備作為合成材料！', 'warn');
+      return;
+    }
+    const pickedSet = new Set(picked.map((i) => i.id));
+    state.inventory = state.inventory.filter((i) => !pickedSet.has(i.id));
+    const gain = picked.length * 2;
+    target.bonus += gain;
+    target.synthLevel = (target.synthLevel || 0) + picked.length;
+    synthSelectedIds.clear();
+    AUDIO.synth();
+    markUnsaved();
+    updateHUD();
+    renderBagModal();
+    showToast(`✨ 批次合成 ${picked.length} 件成功！【${target.name}】加成 +${gain}%（現為 +${target.bonus}%）！`, 'gold');
+  }
+
+  // 一鍵合成所有同品階裝備（消耗行囊內全部未鎖定同品階裝備，每件 +2%）
+  function synthesizeAllSameRarity(targetId) {
+    const targetRef = findItemAnywhere(targetId);
+    if (!targetRef) return;
+    const target = targetRef.item;
+    const fodders = getEligibleSynthFodders(targetId);
+    if (fodders.length === 0) {
+      showToast('行囊中沒有其他可消耗的同品階未鎖定裝備！', 'warn');
+      return;
+    }
+    const fSet = new Set(fodders.map((i) => i.id));
+    state.inventory = state.inventory.filter((i) => !fSet.has(i.id));
+    const gain = fodders.length * 2;
+    target.bonus += gain;
+    target.synthLevel = (target.synthLevel || 0) + fodders.length;
+    synthSelectedIds.clear();
+    AUDIO.synth();
+    markUnsaved();
+    updateHUD();
+    renderBagModal();
+    showToast(`⚡ 一鍵全合成 ${fodders.length} 件同品階裝備！【${target.name}】加成 +${gain}%（現為 +${target.bonus}%）！`, 'gold');
+  }
+
+  // 五合一進階合成：消耗 5 件同品階裝備（主裝 + 4 件同品階材料），進階成下一品階且數值僅 +10%！
+  function synthesizeTierUp5(targetId) {
+    const targetRef = findItemAnywhere(targetId);
+    if (!targetRef) return;
+    const target = targetRef.item;
+    const nextRarityKey = RARITY_UPGRADE_CHAIN[target.rarity];
+    if (!nextRarityKey) {
+      showToast('此裝備已達最高可進階品階，無法再五合一升階！', 'warn');
+      return;
+    }
+    // 優先使用玩家已多選的 4 件材料，不足再自動從同品階補齊
+    const allFodders = getEligibleSynthFodders(targetId);
+    if (allFodders.length < 4) {
+      showToast(`五合一進階需要主裝＋另外 4 件同品階裝備（共 5 件），目前尚缺 ${4 - allFodders.length} 件！`, 'warn');
+      return;
+    }
+    const prioritized = [
+      ...allFodders.filter((i) => synthSelectedIds.has(i.id)),
+      ...allFodders.filter((i) => !synthSelectedIds.has(i.id))
+    ].slice(0, 4);
+    const removeSet = new Set(prioritized.map((i) => i.id));
+    state.inventory = state.inventory.filter((i) => !removeSet.has(i.id));
+
+    const nextR = DATA.RARITIES[nextRarityKey];
+    const slotInfo = DATA.EQUIP_SLOTS[target.slot];
+    const rolled = DATA.rollEquipment(nextRarityKey, target.slot);
+    target.rarity = nextRarityKey;
+    if (!target.locked) target.name = rolled.name;
+    target.bonus = target.bonus + 10; // 依規格：五合一進階數值只會 +10！
+    target.synthLevel = (target.synthLevel || 0) + 1;
+    target.desc = `${nextR.name}品階${slotInfo.name}（五合一進階鍛造），可提升${slotInfo.statLabel} +${target.bonus}%。`;
+    synthSelectedIds.clear();
+    syncPlayerEquipmentVisuals();
+    AUDIO.levelUp();
+    markUnsaved();
+    updateHUD();
+    renderBagModal();
+    showToast(`🌟 五合一進階成功！晉升為【${nextR.name}】${target.name}（數值 +10% → 現為 +${target.bonus}%）！`, 'gold');
   }
 
   // --------------------------------------------------------------------------
@@ -3063,6 +3175,7 @@
     closeModals();
     cleanupShackleAnimMeshes();
 
+    const isSecondElderDouble = mode === 'second_elder_double';
     const isArrayElderDouble = mode === 'array_elder_double';
     const isZhaoDouble = mode === 'zhao_double';
     const isIronPalmDouble = mode === 'iron_palm_double';
@@ -3250,18 +3363,37 @@
         shackleAnim.spiralRings.forEach((r) => (r.visible = true));
 
         // 永久套用枷鎖打破加成（1/3/5/7/9/11 道，每道全屬性 +20%！）
+        const isSecondElderDouble = shackleAnim.mode === 'second_elder_double';
         const isArrayElderDouble = shackleAnim.mode === 'array_elder_double';
         const isZhaoDouble = shackleAnim.mode === 'zhao_double';
         const isIronPalmDouble = shackleAnim.mode === 'iron_palm_double';
         const isWidowDouble = shackleAnim.mode === 'widow_double';
         const isGhostDouble = shackleAnim.mode === 'ghost_double';
         const isWolfDouble = shackleAnim.mode === 'wolf_double';
-        const isDouble = shackleAnim.mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble;
+        const isDouble = shackleAnim.mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble || isSecondElderDouble;
         state.firstShackleBroken = true;
         state.metalAbilityUnlocked = true;
         unlockAbility('metal_spikes', true);
 
-        if (isArrayElderDouble) {
+        if (isSecondElderDouble) {
+          state.secondElderShacklesBroken = true;
+          state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 17);
+          state.myriadSwordArrayUnlocked = true;
+          state.woodPrisonUnlocked = true;
+          unlockAbility('myriad_sword_array', true);
+          unlockAbility('wood_prison', true);
+          if (!state._hiddenShackles.unlockedElements.includes('wood')) {
+            state._hiddenShackles.unlockedElements.push('wood');
+          }
+          if (!state.hasReviveAmulet) {
+            state.hasReviveAmulet = true;
+            state.reviveAmuletUsed = false;
+            const amItem = DATA.createReviveAmulet();
+            if (state.equipped.accessory) state.inventory.push(state.equipped.accessory);
+            state.equipped.accessory = amItem;
+            syncPlayerEquipmentVisuals();
+          }
+        } else if (isArrayElderDouble) {
           state.arrayElderShacklesBroken = true;
           state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 15);
           state.vastOceanUnlocked = true;
@@ -5822,6 +5954,7 @@
       if (namelessSoulBoss && namelessSoulBoss.alive && inR(namelessSoulBoss.pos, 2.6)) damageNamelessSoulBoss(d, true);
       if (arrayElderBoss && arrayElderBoss.alive && inR(arrayElderBoss.pos, 2.6)) damageArrayElderBoss(d, true);
       if (gateGolemBoss && gateGolemBoss.alive && inR(gateGolemBoss.pos, 2.6)) damageGateGolemBoss(d, true);
+      if (secondElderBoss && secondElderBoss.alive && inR(secondElderBoss.pos, 2.6)) damageSecondElderBoss(d, true);
       elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 1.8)) damageElderClone(cl, d, true); });
       ancientWaterSouls.forEach((as) => { if (as.alive && inR(as.pos, 1.2)) damageAncientWaterSoul(as, d, true); });
     }
@@ -9114,6 +9247,7 @@
     hitSingleBoss(namelessSoulBoss, damageNamelessSoulBoss, 2.8);
     hitSingleBoss(arrayElderBoss, damageArrayElderBoss, 2.8);
     hitSingleBoss(gateGolemBoss, damageGateGolemBoss, 2.8);
+    hitSingleBoss(secondElderBoss, damageSecondElderBoss, 2.8);
     elderClones.forEach((cl) => {
       if (cl.alive && Math.hypot(cl.pos.x - centerPos.x, cl.pos.z - centerPos.z) <= radius + 1.4) {
         if (dmg > 0) damageElderClone(cl, dmg, isCrit);
@@ -9285,6 +9419,7 @@
   }
 
   function updateVastOceanAndPanguAxe(dt, elapsed) {
+    updatePlayerSwordArrayAndWoodPrisons(dt, elapsed);
     // 1. 更新【汪洋大海】持續 20 秒＋減速＋3~5 次深海巨獸咬擊（每次 5 倍基礎傷害）
     if (vastOceanState.active) {
       vastOceanState.timer += dt;
@@ -9305,7 +9440,7 @@
         const candidates = [];
         mobs.forEach((m) => { if (m.alive && Math.hypot(m.pos.x - vastOceanState.center.x, m.pos.z - vastOceanState.center.z) <= vastOceanState.radius) candidates.push(m.pos); });
         elderClones.forEach((cl) => { if (cl.alive && Math.hypot(cl.pos.x - vastOceanState.center.x, cl.pos.z - vastOceanState.center.z) <= vastOceanState.radius) candidates.push(cl.pos); });
-        [boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces, poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss, zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss].forEach((b) => {
+        [boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces, poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss, zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss].forEach((b) => {
           if (b && b.alive && Math.hypot(b.pos.x - vastOceanState.center.x, b.pos.z - vastOceanState.center.z) <= vastOceanState.radius + 4) candidates.push(b.pos);
         });
         let bitePos;
@@ -9465,6 +9600,227 @@
           if (ch.material && ch.material.dispose) ch.material.dispose();
         });
         panguExplosions.splice(i, 1);
+      }
+    }
+  }
+
+  // ── 劍尊傳承：【萬法劍陣】（10秒每秒15把追蹤飛劍，每劍傷害 = 基傷 / 30，冷卻 28s）──
+  const playerSwordArrayState = {
+    active: false,
+    timer: 0,
+    duration: 10.0,
+    emitAcc: 0,
+    discMesh: null,
+    swords: []
+  };
+
+  // ── 木行神通：【木・木鎮】（10 根 1000 血神木牢柱圍困敵人，打掉一根即破牢，最多 15s，冷卻 25s）──
+  const woodPrisons = [];
+
+  function _getAllAliveCombatTargets() {
+    const list = [];
+    mobs.forEach((m) => { if (m.alive) list.push({ pos: m.pos, ref: m, hit: (d) => damageMob(m, d, true), atk: (m.cfg && m.cfg.damage) || 80 }); });
+    elderClones.forEach((cl) => { if (cl.alive) list.push({ pos: cl.pos, ref: cl, hit: (d) => damageElderClone(cl, d, true), atk: cl.damage || 500 }); });
+    const bosses = [
+      [boss, damageBoss, 60], [corpseDaoist, damageCorpseDaoist, 80], [bloodWolfKing, damageBloodWolfKing, 120],
+      [bloodWolfGod, damageBloodWolfGod, 250], [thousandFaces, damageThousandFaces, 100], [poisonWidow, damagePoisonWidow, 120],
+      [ironPalmBoss, damageIronPalmBoss, 180], [giantTurtleBoss, damageGiantTurtleBoss, 260], [waterKingBoss, damageWaterKingBoss, 300],
+      [zhaoWujiBoss, damageZhaoWujiBoss, 500], [namelessSoulBoss, damageNamelessSoulBoss, 600], [arrayElderBoss, damageArrayElderBoss, 450],
+      [gateGolemBoss, damageGateGolemBoss, 700], [secondElderBoss, damageSecondElderBoss, 550]
+    ];
+    bosses.forEach(([b, fn, atk]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, hit: (d) => fn(d, true), atk }); });
+    return list;
+  }
+
+  function performMyriadSwordArray() {
+    if (!state.myriadSwordArrayUnlocked && !state.unlockedAbilities.includes('myriad_sword_array')) {
+      showToast('尚未解鎖【萬法劍陣】！（擊敗青雲宗二長老獲得）', 'warn');
+      return;
+    }
+    if (player.skillSwordArrayCooldown > 0) {
+      showToast(`【萬法劍陣】冷卻中（剩餘 ${player.skillSwordArrayCooldown.toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    const cost = 220;
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy) && player.energy < cost) {
+      showToast(`靈氣不足！施展【萬法劍陣】需要 ${cost} 能量。`, 'warn');
+      return;
+    }
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy)) player.energy -= cost;
+    player.skillSwordArrayCooldown = 28.0;
+
+    if (playerSwordArrayState.discMesh) scene.remove(playerSwordArrayState.discMesh);
+    const disc = window.Entities3D.createSwordArrayDiscMesh(7.5);
+    disc.position.set(player.pos.x, player.pos.y + 8.5, player.pos.z);
+    scene.add(disc);
+    playerSwordArrayState.active = true;
+    playerSwordArrayState.timer = 0;
+    playerSwordArrayState.emitAcc = 0;
+    playerSwordArrayState.discMesh = disc;
+
+    AUDIO.bossCharge(true);
+    spawnRingVfx(player.pos, 1.0, 9.0, 0xffd54f, 0.55, 0.3);
+    showToast('🗡️ 展開【萬法劍陣】！10 秒內每秒射出 15 把追蹤飛劍（每劍基傷 1/30）！', 'gold');
+    updateHUD();
+  }
+
+  function performWoodPrison() {
+    if (!state.woodPrisonUnlocked && !state.unlockedAbilities.includes('wood_prison')) {
+      showToast('尚未解鎖木系神通【木鎮】！（擊敗青雲宗二長老破兩鎖獲得）', 'warn');
+      return;
+    }
+    if (player.skillWoodPrisonCooldown > 0) {
+      showToast(`【木鎮】冷卻中（剩餘 ${player.skillWoodPrisonCooldown.toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    const cost = 120;
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy) && player.energy < cost) {
+      showToast(`靈氣不足！施展【木鎮】需要 ${cost} 能量。`, 'warn');
+      return;
+    }
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy)) player.energy -= cost;
+    player.skillWoodPrisonCooldown = 25.0;
+
+    // 鎖定 36m 內最近敵人或 Boss，否則在前方 10m 召喚
+    const targets = _getAllAliveCombatTargets();
+    let best = null, bestD = 36;
+    targets.forEach((t) => {
+      const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
+      if (d < bestD) { bestD = d; best = t; }
+    });
+    const dir = new THREE.Vector3(Math.sin(player.rotY), 0, Math.cos(player.rotY)).normalize();
+    const cx = best ? best.pos.x : player.pos.x + dir.x * 10;
+    const cz = best ? best.pos.z : player.pos.z + dir.z * 10;
+    const gy = world.getHeightAt(cx, cz);
+
+    const grp = new THREE.Group();
+    const pillars = [];
+    const r = 4.8;
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const pm = window.Entities3D.createWoodPillarMesh();
+      pm.position.set(cx + Math.cos(a) * r, gy, cz + Math.sin(a) * r);
+      pm.rotation.y = a;
+      grp.add(pm);
+      pillars.push({ mesh: pm, hp: 1000, maxHp: 1000 });
+    }
+    scene.add(grp);
+    woodPrisons.push({
+      grp,
+      center: new THREE.Vector3(cx, gy, cz),
+      radius: r,
+      pillars,
+      trapped: best,
+      age: 0,
+      maxDur: 15.0,
+      enemyAtkAcc: 0
+    });
+
+    AUDIO.floorSmash();
+    spawnRingVfx(new THREE.Vector3(cx, gy, cz), 1.0, r * 1.4, 0x4eff7a, 0.55, 0.25);
+    showToast('🪵 木系神通【木鎮】！10 根千血神木柱降臨圍困敵人（打斷一根即破牢 · 最多 15 秒）！', 'gold');
+    updateHUD();
+  }
+
+  const SHARED_PLAYER_SWORD_GEO = new THREE.BoxGeometry(0.14, 0.14, 2.2);
+  const SHARED_PLAYER_SWORD_MAT = new THREE.MeshBasicMaterial({ color: 0xffe066 });
+
+  function updatePlayerSwordArrayAndWoodPrisons(dt, elapsed) {
+    // 1. 更新玩家【萬法劍陣】（15劍/s × 10s，每劍傷害 = 基傷 / 30）
+    if (playerSwordArrayState.active) {
+      playerSwordArrayState.timer += dt;
+      if (playerSwordArrayState.discMesh) {
+        playerSwordArrayState.discMesh.position.set(player.pos.x, player.pos.y + 8.5, player.pos.z);
+        playerSwordArrayState.discMesh.rotation.y += dt * 3.4;
+      }
+      playerSwordArrayState.emitAcc += dt * 15; // 15 把/秒
+      const swordDmg = Math.max(1, Math.round(getComputedStats().attack / 30));
+      const targets = _getAllAliveCombatTargets();
+      while (playerSwordArrayState.emitAcc >= 1 && playerSwordArrayState.timer < playerSwordArrayState.duration) {
+        playerSwordArrayState.emitAcc -= 1;
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 1.5 + Math.random() * 5.6;
+        const sx = player.pos.x + Math.cos(ang) * rad;
+        const sy = player.pos.y + 8.2;
+        const sz = player.pos.z + Math.sin(ang) * rad;
+        let aimT = null, bestD = 58;
+        for (let k = 0; k < targets.length; k++) {
+          const td = Math.hypot(targets[k].pos.x - player.pos.x, targets[k].pos.z - player.pos.z);
+          if (td < bestD) { bestD = td; aimT = targets[k]; }
+        }
+        const tx = aimT ? aimT.pos.x + (Math.random() - 0.5) * 1.4 : player.pos.x + Math.sin(player.rotY) * 28;
+        const ty = aimT ? aimT.pos.y + 1.8 : player.pos.y + 1.4;
+        const tz = aimT ? aimT.pos.z + (Math.random() - 0.5) * 1.4 : player.pos.z + Math.cos(player.rotY) * 28;
+        const dir = new THREE.Vector3(tx - sx, ty - sy, tz - sz).normalize();
+        const sm = new THREE.Mesh(SHARED_PLAYER_SWORD_GEO, SHARED_PLAYER_SWORD_MAT);
+        sm.position.set(sx, sy, sz);
+        sm.lookAt(tx, ty, tz);
+        scene.add(sm);
+        playerSwordArrayState.swords.push({ mesh: sm, pos: new THREE.Vector3(sx, sy, sz), dir, speed: 46, dmg: swordDmg, life: 1.6 });
+      }
+      if (playerSwordArrayState.timer >= playerSwordArrayState.duration) {
+        playerSwordArrayState.active = false;
+        if (playerSwordArrayState.discMesh) { scene.remove(playerSwordArrayState.discMesh); playerSwordArrayState.discMesh = null; }
+      }
+    }
+
+    if (playerSwordArrayState.swords.length > 0) {
+      const targets = _getAllAliveCombatTargets();
+      for (let i = playerSwordArrayState.swords.length - 1; i >= 0; i--) {
+        const sw = playerSwordArrayState.swords[i];
+        sw.life -= dt;
+        sw.pos.addScaledVector(sw.dir, sw.speed * dt);
+        sw.mesh.position.copy(sw.pos);
+        let hit = false;
+        for (let k = 0; k < targets.length; k++) {
+          const t = targets[k];
+          if (Math.hypot(t.pos.x - sw.pos.x, t.pos.z - sw.pos.z) <= 2.4 && Math.abs((t.pos.y + 1.6) - sw.pos.y) <= 3.6) {
+            t.hit(sw.dmg);
+            hit = true;
+            break;
+          }
+        }
+        if (hit || sw.life <= 0) {
+          scene.remove(sw.mesh);
+          playerSwordArrayState.swords.splice(i, 1);
+        }
+      }
+    }
+
+    // 2. 更新【木・木鎮】：10 根千血木柱圍困敵人，敵人打斷一根即破牢脫困！
+    for (let i = woodPrisons.length - 1; i >= 0; i--) {
+      const wp = woodPrisons[i];
+      wp.age += dt;
+      let broken = false;
+      if (wp.trapped && wp.trapped.ref && wp.trapped.ref.alive) {
+        const ep = wp.trapped.pos;
+        const dx = ep.x - wp.center.x, dz = ep.z - wp.center.z;
+        const d = Math.hypot(dx, dz);
+        if (d > wp.radius - 1.35 && d > 0.01) {
+          ep.x = wp.center.x + (dx / d) * (wp.radius - 1.35);
+          ep.z = wp.center.z + (dz / d) * (wp.radius - 1.35);
+          if (wp.trapped.ref.meshData && wp.trapped.ref.meshData.root) {
+            wp.trapped.ref.meshData.root.position.copy(ep);
+          }
+        }
+        // 被困敵人持續劈砍其中一根木柱（每 0.9s 砍一次）
+        wp.enemyAtkAcc += dt;
+        if (wp.enemyAtkAcc >= 0.9) {
+          wp.enemyAtkAcc = 0;
+          const targetPillar = wp.pillars[0];
+          if (targetPillar) {
+            targetPillar.hp -= Math.max(120, wp.trapped.atk || 250);
+            spawnSparkBurst(targetPillar.mesh.position, 0x4eff7a, 6, 6);
+            if (targetPillar.hp <= 0) {
+              broken = true;
+              addFloatingText(new THREE.Vector3(wp.center.x, wp.center.y + 5.0, wp.center.z), '💥 敵人打斷一根神木柱，破鎮脫困！', '#ffb84d', 19);
+            }
+          }
+        }
+      }
+      if (broken || wp.age >= wp.maxDur) {
+        scene.remove(wp.grp);
+        woodPrisons.splice(i, 1);
       }
     }
   }
@@ -9652,6 +10008,7 @@
     if (namelessSoulBoss && namelessSoulBoss.alive) hitTarget('nameless', namelessSoulBoss.pos, 2.6, () => damageNamelessSoulBoss(dmg, true));
     if (arrayElderBoss && arrayElderBoss.alive) hitTarget('array_elder', arrayElderBoss.pos, 2.6, () => damageArrayElderBoss(dmg, true));
     if (gateGolemBoss && gateGolemBoss.alive) hitTarget('gate_golem', gateGolemBoss.pos, 2.8, () => damageGateGolemBoss(dmg, true));
+    if (secondElderBoss && secondElderBoss.alive) hitTarget('second_elder', secondElderBoss.pos, 2.8, () => damageSecondElderBoss(dmg, true));
     elderClones.forEach((cl, ci) => { if (cl.alive) hitTarget('elder_clone_' + ci, cl.pos, 2.2, () => damageElderClone(cl, dmg, true)); });
   }
 
@@ -11701,13 +12058,10 @@
     if (!gateGolemBoss) return;
     if (sealedHallToastCd > 0) sealedHallToastCd -= dt;
     if (player.pos.z <= -2380 && sealedHallToastCd <= 0) {
-      if (player.pos.x <= -71 && Math.abs(player.pos.z - (-2455)) <= 24) {
+      if (player.pos.x >= 84 && Math.abs(player.pos.z - (-2455)) <= 28) {
         sealedHallToastCd = 3.2;
-        showToast('🔒 【青雲宗・左長老大殿】大陣封閉中，暫不開放！', 'info');
-      } else if (player.pos.x >= 71 && Math.abs(player.pos.z - (-2455)) <= 24) {
-        sealedHallToastCd = 3.2;
-        showToast('🔒 【青雲宗・右長老大殿】大陣封閉中，暫不開放！', 'info');
-      } else if (player.pos.z <= -2544 && Math.abs(player.pos.x) <= 38) {
+        showToast('🔒 【青雲宗・大長老大殿】大陣封閉中，暫不開放！', 'info');
+      } else if (player.pos.z <= -2560 && Math.abs(player.pos.x) <= 44) {
         sealedHallToastCd = 3.2;
         showToast('🔒 【青雲宗・宗主大殿】至高封印籠罩中，暫不開放！', 'info');
       }
@@ -11816,6 +12170,514 @@
     gateGolemBoss.hudCd = (gateGolemBoss.hudCd || 0) - dt;
     if (gateGolemBoss.hudCd <= 0) {
       gateGolemBoss.hudCd = 0.1;
+      updateBossHUD();
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 6h. 【青雲宗・二長老】（血量 100 萬 ＋ 金光復活 5 萬血！萬法劍陣 / 斬仙三式 / 定108碎身斬！）
+  // --------------------------------------------------------------------------
+  let secondElderBoss = null;
+  let worldSlowMoTimer = 0; // 斬仙術一式觸發全場 0.3 倍慢動作計時器
+  const secondElderProjs = [];
+  const secondElder108Anim = {
+    active: false,
+    timer: 0,
+    dur: 3.6,
+    slashesShown: 0,
+    shattered: false,
+    shards: [],
+    dmgDealt: false
+  };
+
+  function clearSecondElderEffects() {
+    if (secondElderBoss && secondElderBoss.roofDisc) {
+      scene.remove(secondElderBoss.roofDisc);
+      secondElderBoss.roofDisc = null;
+    }
+    for (let i = secondElderProjs.length - 1; i >= 0; i--) {
+      scene.remove(secondElderProjs[i].mesh);
+    }
+    secondElderProjs.length = 0;
+    worldSlowMoTimer = 0;
+  }
+
+  function startSecondElder108Cutscene() {
+    if (secondElder108Anim.active || player.dead) return;
+    clearHeldInputs();
+    secondElder108Anim.active = true;
+    secondElder108Anim.timer = 0;
+    secondElder108Anim.slashesShown = 0;
+    secondElder108Anim.shattered = false;
+    secondElder108Anim.dmgDealt = false;
+    secondElder108Anim.shards.forEach((s) => scene.remove(s.mesh));
+    secondElder108Anim.shards.length = 0;
+    worldSlowMoTimer = 0;
+    AUDIO.bossCharge(true);
+    showToast('⛓️ 被二長老仙氣【定】住！二長老瞬移而來施展【百零八碎身斬】！', 'warn');
+    addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.4, player.pos.z), '🔒 定！', '#ffe066', 28);
+  }
+
+  function updateSecondElder108Cutscene(dt, elapsed) {
+    if (!secondElder108Anim.active || !secondElderBoss) return;
+    const anim = secondElder108Anim;
+    anim.timer += dt;
+
+    // 階段 1 (0 ~ 1.85s)：二長老瞬移至玩家身側瘋狂斬出 108 劍！
+    if (anim.timer < 1.85) {
+      const p = anim.timer / 1.85;
+      const targetSlashes = Math.min(108, Math.floor(p * 108) + 1);
+      const ang = elapsed * 24;
+      secondElderBoss.pos.set(player.pos.x + Math.cos(ang) * 2.8, player.pos.y, player.pos.z + Math.sin(ang) * 2.8);
+      secondElderBoss.rotY = Math.atan2(player.pos.x - secondElderBoss.pos.x, player.pos.z - secondElderBoss.pos.z);
+      secondElderBoss.meshData.root.position.copy(secondElderBoss.pos);
+      secondElderBoss.meshData.root.rotation.y = secondElderBoss.rotY;
+      window.Entities3D.animateSecondElder(secondElderBoss.meshData, { state: 'slash3', moving: false, revived: secondElderBoss.phase2Revived }, dt, elapsed);
+
+      if (targetSlashes > anim.slashesShown) {
+        const step = targetSlashes - anim.slashesShown;
+        anim.slashesShown = targetSlashes;
+        if (anim.slashesShown % 9 === 0 || step >= 6) {
+          AUDIO.swordWave();
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.42);
+          spawnRingVfx(new THREE.Vector3(player.pos.x, player.pos.y + 1.5, player.pos.z), 0.4, 4.4, 0xffd54f, 0.22, 0.1);
+          spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.6, player.pos.z), 0xffe066, 6, 10);
+          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.2, player.pos.z), `⚔️ ${anim.slashesShown} / 108 劍！`, '#ffe066', 22);
+        }
+      }
+    } else if (!anim.shattered) {
+      // 階段 2 (1.85s)：108 劍畢——將玩家斬成 18 塊懸浮發光碎塊，扣 1500 血！
+      anim.shattered = true;
+      if (player.meshData && player.meshData.root) player.meshData.root.visible = false;
+      const shardMat = new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xff6b4a, emissiveIntensity: 0.75 });
+      for (let i = 0; i < 18; i++) {
+        const sm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.32), shardMat);
+        const a = (i / 18) * Math.PI * 2;
+        const r = 1.6 + Math.random() * 2.4;
+        const sx = player.pos.x + Math.cos(a) * r;
+        const sy = player.pos.y + 0.6 + Math.random() * 2.6;
+        const sz = player.pos.z + Math.sin(a) * r;
+        sm.position.set(sx, sy, sz);
+        scene.add(sm);
+        anim.shards.push({ mesh: sm, startPos: new THREE.Vector3(sx, sy, sz), rx: (Math.random() - 0.5) * 10, ry: (Math.random() - 0.5) * 10 });
+      }
+      AUDIO.heavenSplitExplosion(false);
+      camCtrl.shakeIntensity = 1.15;
+      spawnRingVfx(player.pos, 0.8, 12.0, 0xff5a2a, 0.6, 0.3);
+      showToast('💥 遭 108 劍斬成碎塊！消耗 500 能量凝聚真元重塑肉身！（-1500 血）', 'warn');
+    } else if (anim.timer < 3.45) {
+      // 階段 3 (1.85s ~ 3.45s)：消耗 500 能量將碎塊重新吸回凝聚成玩家原身！
+      const rp = Math.max(0, Math.min(1, (anim.timer - 2.35) / 1.05));
+      const ease = rp * rp * (3 - 2 * rp);
+      anim.shards.forEach((s) => {
+        s.mesh.position.lerpVectors(s.startPos, new THREE.Vector3(player.pos.x, player.pos.y + 1.4, player.pos.z), ease);
+        s.mesh.rotation.x += s.rx * dt;
+        s.mesh.rotation.y += s.ry * dt;
+      });
+    } else {
+      // 完成凝聚回復原身：扣除 500 能量 & 1500 血量！
+      anim.shards.forEach((s) => scene.remove(s.mesh));
+      anim.shards.length = 0;
+      if (player.meshData && player.meshData.root) player.meshData.root.visible = true;
+      if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy)) {
+        player.energy = Math.max(0, player.energy - (secondElderBoss.cfg.skills.seal108.energyDrain || 500));
+      }
+      anim.active = false;
+      secondElderBoss.state = 'chase';
+      secondElderBoss.stateTimer = 0;
+      secondElderBoss.skillCd = 1.6;
+      damagePlayer(secondElderBoss.cfg.skills.seal108.damage || 1500, '青雲宗・二長老【定・百零八碎身斬】');
+      spawnRingVfx(player.pos, 0.6, 8.0, 0x58ffd2, 0.5, 0.25);
+      addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '✨ 耗 500 能量重塑真身！', '#7effea', 20);
+      updateHUD();
+    }
+  }
+
+  function initSecondElderBoss() {
+    const cfg = DATA.ENEMIES.boss_second_elder;
+    const c = (world && world.QINGYUN_SECOND_ELDER_CENTER) || { x: -126, z: -2455 };
+    const gy = world.getHeightAt(c.x, c.z);
+    const meshData = window.Entities3D.createSecondElderMesh();
+    meshData.root.position.set(c.x, gy, c.z);
+    meshData.root.rotation.y = Math.PI / 2;
+    scene.add(meshData.root);
+
+    secondElderBoss = {
+      cfg,
+      meshData,
+      home: new THREE.Vector3(c.x, gy, c.z),
+      pos: new THREE.Vector3(c.x, gy, c.z),
+      rotY: Math.PI / 2,
+      hp: cfg.maxHp,
+      maxHp: cfg.maxHp,
+      alive: true,
+      engaged: false,
+      phase2Revived: false,
+      state: 'idle',
+      stateTimer: 0,
+      skillCd: 1.2,
+      nextSkillIdx: 0,
+      subAcc: 0,
+      subCount: 0,
+      roofDisc: null,
+      hitFlash: 0,
+      hudCd: 0,
+      respawnTimer: 0
+    };
+  }
+
+  function resetSecondElderBoss() {
+    if (!secondElderBoss) return;
+    clearSecondElderEffects();
+    secondElderBoss.hp = secondElderBoss.cfg.maxHp;
+    secondElderBoss.maxHp = secondElderBoss.cfg.maxHp;
+    secondElderBoss.alive = true;
+    secondElderBoss.engaged = false;
+    secondElderBoss.phase2Revived = false;
+    secondElderBoss.state = 'idle';
+    secondElderBoss.stateTimer = 0;
+    secondElderBoss.skillCd = 1.2;
+    secondElderBoss.nextSkillIdx = 0;
+    secondElderBoss.pos.copy(secondElderBoss.home);
+    secondElderBoss.meshData.root.position.copy(secondElderBoss.pos);
+    secondElderBoss.meshData.root.visible = true;
+    updateBossHUD();
+  }
+
+  function damageSecondElderBoss(dmg, isCrit = false) {
+    if (!secondElderBoss || !secondElderBoss.alive) return;
+    if (!secondElderBoss.engaged) {
+      secondElderBoss.engaged = true;
+      secondElderBoss.state = 'chase';
+      secondElderBoss.stateTimer = 0;
+      secondElderBoss.skillCd = 0.8;
+      showToast('⚔️ 【青雲宗・二長老】現身！「擅闖二長老大殿者，領教老夫萬法劍陣！」', 'gold');
+    }
+    const finalDmg = Math.max(1, Math.round(dmg));
+    secondElderBoss.hp = Math.max(0, secondElderBoss.hp - finalDmg);
+    secondElderBoss.hitFlash = 0.14;
+    AUDIO.hit(isCrit);
+    spawnSparkBurst(new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 2.2, secondElderBoss.pos.z), isCrit ? 0xffe066 : 0x7effea, isCrit ? 10 : 6, 8);
+    addFloatingText(new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 4.4, secondElderBoss.pos.z), `${finalDmg}`, isCrit ? '#ffe066' : '#8efcff', isCrit ? 24 : 18);
+
+    if (secondElderBoss.hp <= 0) {
+      // 特殊機制：首次死亡時渾身金光大漲，復活 50,000 血！
+      if (!secondElderBoss.phase2Revived) {
+        secondElderBoss.phase2Revived = true;
+        secondElderBoss.hp = secondElderBoss.cfg.reviveHp || 50000;
+        secondElderBoss.maxHp = secondElderBoss.cfg.reviveHp || 50000;
+        secondElderBoss.state = 'chase';
+        secondElderBoss.stateTimer = 0;
+        secondElderBoss.skillCd = 1.2;
+        AUDIO.bossCharge(true);
+        AUDIO.heavenSplitExplosion(false);
+        camCtrl.shakeIntensity = 1.1;
+        spawnRingVfx(secondElderBoss.pos, 1.2, 26.0, 0xffd54f, 1.0, 0.35);
+        spawnSparkBurst(new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 2.5, secondElderBoss.pos.z), 0xffe066, 22, 16);
+        addFloatingText(new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 5.2, secondElderBoss.pos.z), '✨ 金光回魂・復活 50,000 血！', '#ffe066', 26);
+        showToast('✨ 【青雲宗・二長老】回魂飾綻放萬丈金光——原地復活 50,000 血！！', 'gold');
+        updateBossHUD();
+        return;
+      }
+
+      // 真正擊敗二長老！
+      secondElderBoss.alive = false;
+      secondElderBoss.engaged = false;
+      secondElderBoss.respawnTimer = secondElderBoss.cfg.respawnTime || 75;
+      secondElderBoss.meshData.root.visible = false;
+      clearSecondElderEffects();
+      state.secondElderDefeated = (state.secondElderDefeated || 0) + 1;
+      AUDIO.bossVictory();
+      camCtrl.shakeIntensity = 1.15;
+      spawnRingVfx(secondElderBoss.pos, 1.5, 28.0, 0xffd54f, 1.0, 0.35);
+      gainExp(secondElderBoss.cfg.exp, secondElderBoss.cfg.name);
+      gainSpiritStones(secondElderBoss.cfg.spiritStones || 20000, secondElderBoss.pos);
+      spawnLootOrb(secondElderBoss.pos, DATA.rollBossDrop());
+      const firstClear = !state.secondElderShacklesBroken;
+      markUnsaved();
+      updateBossHUD();
+      updateHUD();
+      if (firstClear) {
+        startShackleBreakCutscene('second_elder_double', () => {
+          showToast('⛓️ 連破兩道枷鎖！獲得彩色神器【回魂飾】、劍尊絕學【萬法劍陣】＆木系神通【木鎮】！', 'gold');
+          showBossRewardsModal({
+            bossName: '青雲宗・二長老',
+            subtitle: '二長老大殿劍陣崩解！連破第 16、17 道枷鎖，木系神通覺醒！',
+            items: [
+              {
+                icon: '🔮',
+                title: '彩色神器飾品：【回魂飾】（已自動裝備）',
+                tag: '能量 +115% · 瀕死復活 50% 血量（1次）',
+                desc: '二長老隨身至寶！穿戴時若遭遇致命傷倒下，將綻放金光原地復活並恢復 50% 最大血量（限觸發一次）！'
+              },
+              {
+                icon: '🗡️',
+                title: '劍尊絕學：【萬法劍陣】',
+                tag: '15劍/s × 10s · 每劍基傷 1/30 · CD28s',
+                desc: '於頭頂展開璀璨金色劍陣，連續 10 秒每秒射出 15 把追蹤飛劍，對周遭敵人展開狂風驟雨般的劍雨壓制！'
+              },
+              {
+                icon: '🪵',
+                title: '再開兩鎖（+40%全屬性）＆木系神通：【木・木鎮】',
+                tag: '10根×1000血 · 最多15s · CD25s',
+                desc: '召喚 10 根千血神木柱牢籠困住敵人，敵人必須先打斷其中一根木柱才能脫困！'
+              }
+            ]
+          });
+        });
+      } else {
+        showToast('🏆 再次擊敗【青雲宗・二長老】！', 'gold');
+      }
+    } else {
+      updateBossHUD();
+    }
+  }
+
+  const SHARED_ELDER_SWORD_GEO = new THREE.BoxGeometry(0.18, 0.18, 2.6);
+  const SHARED_ELDER_WAVE_GEO = new THREE.BoxGeometry(3.2, 0.25, 1.4);
+  const SHARED_ELDER_SEAL_GEO = new THREE.SphereGeometry(0.75, 10, 8);
+
+  function _spawnSecondElderProj(kind, pos, dir, speed, damage, colorHex, scale = 1.0) {
+    const geo = kind === 'sword' ? SHARED_ELDER_SWORD_GEO : (kind === 'seal' ? SHARED_ELDER_SEAL_GEO : SHARED_ELDER_WAVE_GEO);
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.94 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.copy(pos);
+    mesh.scale.setScalar(scale);
+    mesh.lookAt(pos.clone().add(dir));
+    scene.add(mesh);
+    secondElderProjs.push({ kind, mesh, pos: pos.clone(), dir: dir.clone().normalize(), speed, damage, hitRadius: kind === 'slash1' ? 2.8 : (kind === 'seal' ? 2.1 : 1.7), life: 4.5 });
+  }
+
+  function updateSecondElderBoss(dt, elapsed) {
+    if (!secondElderBoss) return;
+    if (!secondElderBoss.alive) {
+      secondElderBoss.respawnTimer -= dt;
+      if (secondElderBoss.respawnTimer <= 0) resetSecondElderBoss();
+      return;
+    }
+
+    const hb = (world && world.SECOND_ELDER_HALL_BOUNDS) || { minX: -158, maxX: -93, minZ: -2489, maxZ: -2421, ceilingY: 30.5 };
+
+    // 更新二長老全部飛劍／劍氣／仙氣彈道（含斬仙術一式撞牆 1000 傷爆炸！）
+    for (let i = secondElderProjs.length - 1; i >= 0; i--) {
+      const pr = secondElderProjs[i];
+      pr.life -= dt;
+      pr.pos.addScaledVector(pr.dir, pr.speed * dt);
+      pr.mesh.position.copy(pr.pos);
+
+      let removeMe = false;
+      // 命中玩家判定
+      if (!player.dead && Math.hypot(player.pos.x - pr.pos.x, player.pos.z - pr.pos.z) <= pr.hitRadius && Math.abs((player.pos.y + 1.4) - pr.pos.y) <= 3.2) {
+        if (pr.kind === 'seal') {
+          if (player.invulnTimer <= 0 && !player.dashTimer) {
+            startSecondElder108Cutscene();
+            removeMe = true;
+          }
+        } else {
+          const srcLbl = pr.kind === 'sword' ? '二長老・萬法劍陣' : (pr.kind === 'slash1' ? '二長老・斬仙術一式' : (pr.kind === 'slash2' ? '二長老・斬仙術二式' : '二長老・斬仙術三式'));
+          damagePlayer(pr.damage, srcLbl);
+          removeMe = true;
+        }
+      }
+
+      // 斬仙術一式金色劍氣碰到大殿牆壁立刻引爆二次 1000 傷大爆炸！
+      if (!removeMe && pr.kind === 'slash1') {
+        if (pr.pos.x <= hb.minX + 1.5 || pr.pos.x >= hb.maxX - 1.5 || pr.pos.z <= hb.minZ + 1.5 || pr.pos.z >= hb.maxZ - 1.5) {
+          removeMe = true;
+          const exR = secondElderBoss.cfg.skills.immortalSlash1.wallExplodeRadius || 16.0;
+          AUDIO.heavenSplitExplosion(false);
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.95);
+          spawnRingVfx(new THREE.Vector3(pr.pos.x, 10.3, pr.pos.z), 1.2, exR, 0xffd54f, 0.72, 0.3);
+          spawnSparkBurst(new THREE.Vector3(pr.pos.x, pr.pos.y, pr.pos.z), 0xffe066, 20, 16);
+          addFloatingText(new THREE.Vector3(pr.pos.x, pr.pos.y + 3.5, pr.pos.z), '💥 金色劍氣撞牆爆裂！(1000傷)', '#ffe066', 22);
+          if (!player.dead && Math.hypot(player.pos.x - pr.pos.x, player.pos.z - pr.pos.z) <= exR) {
+            damagePlayer(secondElderBoss.cfg.skills.immortalSlash1.wallExplodeDamage || 1000, '二長老・斬仙術一式撞牆爆裂');
+          }
+        }
+      }
+
+      if (removeMe || pr.life <= 0 || pr.pos.y < 9.5) {
+        scene.remove(pr.mesh);
+        if (pr.mesh.material && pr.mesh.material.dispose) pr.mesh.material.dispose();
+        secondElderProjs.splice(i, 1);
+      }
+    }
+
+    if (secondElderBoss.hitFlash > 0) {
+      secondElderBoss.hitFlash -= dt;
+      secondElderBoss.meshData.flashMaterials.forEach((m) => m.emissive && m.emissive.setHex(secondElderBoss.hitFlash > 0 ? 0xffffff : 0x0a1c30));
+    }
+
+    const dxP = player.pos.x - secondElderBoss.pos.x;
+    const dzP = player.pos.z - secondElderBoss.pos.z;
+    const distP = Math.hypot(dxP, dzP);
+    const inHall = player.pos.x <= -86 && player.pos.x >= -164 && player.pos.z <= -2414 && player.pos.z >= -2496;
+
+    if (!secondElderBoss.engaged) {
+      if (!player.dead && inHall && distP <= secondElderBoss.cfg.aggroRange) {
+        secondElderBoss.engaged = true;
+        secondElderBoss.state = 'chase';
+        secondElderBoss.stateTimer = 0;
+        secondElderBoss.skillCd = 1.0;
+        showToast('⚔️ 【青雲宗・二長老】現身！「既入二長老大殿，便試試老夫的萬法劍陣與斬仙三式！」', 'gold');
+        updateBossHUD();
+      }
+      window.Entities3D.animateSecondElder(secondElderBoss.meshData, { state: 'idle', moving: false, revived: secondElderBoss.phase2Revived }, dt, elapsed);
+      return;
+    }
+
+    if (player.dead || player.pos.x > -72 || Math.abs(player.pos.z - (-2455)) > 62) {
+      resetSecondElderBoss();
+      return;
+    }
+
+    const sk = secondElderBoss.cfg.skills;
+    const skillCycle = ['sword_array', 'slash1', 'slash2', 'slash3', 'seal108'];
+    let moving = false;
+    let chargePct = 0;
+    secondElderBoss.stateTimer += dt;
+    secondElderBoss.rotY = Math.atan2(dxP, dzP);
+
+    if (secondElderBoss.state === 'chase') {
+      if (distP > 11) {
+        secondElderBoss.pos.x += (dxP / distP) * secondElderBoss.cfg.moveSpeed * dt;
+        secondElderBoss.pos.z += (dzP / distP) * secondElderBoss.cfg.moveSpeed * dt;
+        moving = true;
+      }
+      secondElderBoss.skillCd -= dt;
+      if (secondElderBoss.skillCd <= 0) {
+        const next = skillCycle[secondElderBoss.nextSkillIdx % skillCycle.length];
+        secondElderBoss.nextSkillIdx += 1;
+        secondElderBoss.state = next;
+        secondElderBoss.stateTimer = 0;
+        secondElderBoss.subAcc = 0;
+        secondElderBoss.subCount = 0;
+        if (next === 'sword_array') {
+          if (secondElderBoss.roofDisc) scene.remove(secondElderBoss.roofDisc);
+          const rd = window.Entities3D.createSwordArrayDiscMesh(24);
+          rd.position.set(secondElderBoss.home.x, hb.ceilingY - 1.5, secondElderBoss.home.z);
+          scene.add(rd);
+          secondElderBoss.roofDisc = rd;
+          AUDIO.bossCharge(true);
+          showToast('🗡️ 二長老開啟屋頂【萬法劍陣】！10 秒內每秒射下 15 把寶劍！', 'warn');
+        } else if (next === 'slash1') {
+          // 瞬移到玩家背後＋開啟全場 0.3 倍慢動作！
+          const backX = Math.max(hb.minX + 3, Math.min(hb.maxX - 3, player.pos.x - Math.sin(player.rotY) * 4.5));
+          const backZ = Math.max(hb.minZ + 3, Math.min(hb.maxZ - 3, player.pos.z - Math.cos(player.rotY) * 4.5));
+          secondElderBoss.pos.set(backX, 10.0, backZ);
+          worldSlowMoTimer = sk.immortalSlash1.slowDuration || 1.7;
+          AUDIO.dash();
+          spawnRingVfx(secondElderBoss.pos, 0.8, 8.0, 0xffd54f, 0.45, 0.3);
+          showToast('⏱️ 二長老【斬仙術・一式】瞬移背後！時間凝滯 0.3 倍——閃開金色劍氣與撞牆爆炸！', 'warn');
+        } else if (next === 'slash2') {
+          AUDIO.bossCharge(true);
+          spawnRingVfx(secondElderBoss.pos, 1.0, 14.0, 0xffd54f, 1.2, 0.3);
+          showToast('⚔️ 二長老舉劍蓄力 3 秒——【斬仙術・二式】即將四面八方狂射劍氣（請準備衝刺閃避）！', 'warn');
+        } else if (next === 'slash3') {
+          showToast('🔥 二長老施展【斬仙術・三式】！朝你瘋狂連斬劍氣（每道 500 傷）！', 'warn');
+        } else if (next === 'seal108') {
+          AUDIO.bossCharge(false);
+          showToast('🔒 二長老凝聚仙氣——【定】！千萬別被白色仙氣擊中！', 'warn');
+        }
+        updateBossHUD();
+      }
+    } else if (secondElderBoss.state === 'sword_array') {
+      // 萬法劍陣：屋頂劍陣每秒射 15 把寶劍，共 10 秒！
+      if (secondElderBoss.roofDisc) secondElderBoss.roofDisc.rotation.y += dt * 2.5;
+      secondElderBoss.subAcc += dt * sk.swordArray.perSecond;
+      while (secondElderBoss.subAcc >= 1 && secondElderBoss.stateTimer < sk.swordArray.duration) {
+        secondElderBoss.subAcc -= 1;
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * 22;
+        const sx = secondElderBoss.home.x + Math.cos(a) * r;
+        const sy = hb.ceilingY - 2.2;
+        const sz = secondElderBoss.home.z + Math.sin(a) * r;
+        const aim = new THREE.Vector3(player.pos.x + (Math.random() - 0.5) * 3.5 - sx, (player.pos.y + 1.2) - sy, player.pos.z + (Math.random() - 0.5) * 3.5 - sz).normalize();
+        _spawnSecondElderProj('sword', new THREE.Vector3(sx, sy, sz), aim, sk.swordArray.speed, sk.swordArray.damage, 0xffe066, 1.0);
+      }
+      if (secondElderBoss.stateTimer >= sk.swordArray.duration) {
+        if (secondElderBoss.roofDisc) { scene.remove(secondElderBoss.roofDisc); secondElderBoss.roofDisc = null; }
+        secondElderBoss.state = 'chase';
+        secondElderBoss.stateTimer = 0;
+        secondElderBoss.skillCd = 1.6;
+      }
+    } else if (secondElderBoss.state === 'slash1') {
+      if (secondElderBoss.subCount === 0 && secondElderBoss.stateTimer >= sk.immortalSlash1.windup) {
+        secondElderBoss.subCount = 1;
+        const dir = new THREE.Vector3(dxP, 0, dzP).normalize();
+        AUDIO.swordWave();
+        _spawnSecondElderProj('slash1', new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 1.8, secondElderBoss.pos.z), dir, sk.immortalSlash1.speed, sk.immortalSlash1.damage, 0xffcf40, 1.65);
+      }
+      if (secondElderBoss.stateTimer >= sk.immortalSlash1.windup + 0.65) {
+        secondElderBoss.state = 'chase';
+        secondElderBoss.stateTimer = 0;
+        secondElderBoss.skillCd = 1.5;
+      }
+    } else if (secondElderBoss.state === 'slash2') {
+      // 舉劍 3 秒 → 朝四面八方極密射出 3 波 × 32 道劍氣（每道 200 傷，衝刺才閃得掉！）
+      chargePct = Math.min(1, secondElderBoss.stateTimer / sk.immortalSlash2.chargeTime);
+      if (secondElderBoss.stateTimer >= sk.immortalSlash2.chargeTime) {
+        const waveIdx = Math.floor((secondElderBoss.stateTimer - sk.immortalSlash2.chargeTime) / 0.38);
+        if (waveIdx < sk.immortalSlash2.waves && secondElderBoss.subCount <= waveIdx) {
+          secondElderBoss.subCount = waveIdx + 1;
+          AUDIO.swordWave();
+          const n = sk.immortalSlash2.bladesPerWave;
+          const off = waveIdx * (Math.PI / n);
+          for (let k = 0; k < n; k++) {
+            const ang = (k / n) * Math.PI * 2 + off;
+            _spawnSecondElderProj('slash2', new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 1.6, secondElderBoss.pos.z), new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang)), sk.immortalSlash2.speed, sk.immortalSlash2.damage, 0xffe57f, 0.85);
+          }
+        }
+        if (secondElderBoss.stateTimer >= sk.immortalSlash2.chargeTime + sk.immortalSlash2.waves * 0.38 + 0.45) {
+          secondElderBoss.state = 'chase';
+          secondElderBoss.stateTimer = 0;
+          secondElderBoss.skillCd = 1.6;
+        }
+      }
+    } else if (secondElderBoss.state === 'slash3') {
+      // 瘋狂朝玩家連斬 12 道劍氣（每道 500 傷！）
+      secondElderBoss.subAcc += dt;
+      if (secondElderBoss.subCount < sk.immortalSlash3.count && secondElderBoss.subAcc >= sk.immortalSlash3.interval) {
+        secondElderBoss.subAcc = 0;
+        secondElderBoss.subCount += 1;
+        const spread = (Math.random() - 0.5) * 0.14;
+        const baseA = Math.atan2(dxP, dzP) + spread;
+        AUDIO.swordWave();
+        _spawnSecondElderProj('slash3', new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 1.7, secondElderBoss.pos.z), new THREE.Vector3(Math.sin(baseA), 0, Math.cos(baseA)), sk.immortalSlash3.speed, sk.immortalSlash3.damage, 0xff9f38, 1.15);
+      }
+      if (secondElderBoss.subCount >= sk.immortalSlash3.count && secondElderBoss.stateTimer >= sk.immortalSlash3.count * sk.immortalSlash3.interval + 0.4) {
+        secondElderBoss.state = 'chase';
+        secondElderBoss.stateTimer = 0;
+        secondElderBoss.skillCd = 1.5;
+      }
+    } else if (secondElderBoss.state === 'seal108') {
+      if (secondElderBoss.subCount === 0 && secondElderBoss.stateTimer >= sk.seal108.windup) {
+        secondElderBoss.subCount = 1;
+        const dir = new THREE.Vector3(dxP, 0, dzP).normalize();
+        AUDIO.bossCharge(false);
+        _spawnSecondElderProj('seal', new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 1.8, secondElderBoss.pos.z), dir, sk.seal108.boltSpeed, 0, 0xe8ffff, 1.35);
+      }
+      if (secondElderBoss.stateTimer >= sk.seal108.windup + 0.85) {
+        secondElderBoss.state = 'chase';
+        secondElderBoss.stateTimer = 0;
+        secondElderBoss.skillCd = 1.6;
+      }
+    }
+
+    secondElderBoss.pos.x = Math.max(hb.minX + 2, Math.min(hb.maxX - 2, secondElderBoss.pos.x));
+    secondElderBoss.pos.z = Math.max(hb.minZ + 2, Math.min(hb.maxZ - 2, secondElderBoss.pos.z));
+    secondElderBoss.pos.y = 10.0;
+    secondElderBoss.meshData.root.position.copy(secondElderBoss.pos);
+    secondElderBoss.meshData.root.rotation.y = secondElderBoss.rotY;
+    window.Entities3D.animateSecondElder(secondElderBoss.meshData, {
+      state: secondElderBoss.state === 'slash2' ? 'charge_slash2' : (secondElderBoss.state === 'slash1' ? 'slash1_strike' : secondElderBoss.state),
+      moving,
+      chargePct,
+      revived: secondElderBoss.phase2Revived
+    }, dt, elapsed);
+    secondElderBoss.hudCd = (secondElderBoss.hudCd || 0) - dt;
+    if (secondElderBoss.hudCd <= 0) {
+      secondElderBoss.hudCd = 0.1;
       updateBossHUD();
     }
   }
@@ -12696,6 +13558,7 @@
         if (namelessSoulBoss && namelessSoulBoss.alive && inR(namelessSoulBoss.pos, 3.0)) damageNamelessSoulBoss(dmg, true);
         if (arrayElderBoss && arrayElderBoss.alive && inR(arrayElderBoss.pos, 3.0)) damageArrayElderBoss(dmg, true);
         if (gateGolemBoss && gateGolemBoss.alive && inR(gateGolemBoss.pos, 3.0)) damageGateGolemBoss(dmg, true);
+        if (secondElderBoss && secondElderBoss.alive && inR(secondElderBoss.pos, 3.0)) damageSecondElderBoss(dmg, true);
         elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 2.2)) damageElderClone(cl, dmg, true); });
       }
 
@@ -13148,6 +14011,7 @@
       if (namelessSoulBoss && namelessSoulBoss.alive) tryBeamHit(namelessSoulBoss.pos, () => damageNamelessSoulBoss(tickDmg, false), 0.65);
       if (arrayElderBoss && arrayElderBoss.alive) tryBeamHit(arrayElderBoss.pos, () => damageArrayElderBoss(tickDmg, false), 0.7);
       if (gateGolemBoss && gateGolemBoss.alive) tryBeamHit(gateGolemBoss.pos, () => damageGateGolemBoss(tickDmg, false), 0.8);
+      if (secondElderBoss && secondElderBoss.alive) tryBeamHit(secondElderBoss.pos, () => damageSecondElderBoss(tickDmg, false), 0.8);
       elderClones.forEach((cl) => { if (cl.alive) tryBeamHit(cl.pos, () => damageElderClone(cl, tickDmg, false), 0.7); });
     }
   }
@@ -13804,6 +14668,7 @@
           if (namelessSoulBoss && namelessSoulBoss.alive && hitAt(namelessSoulBoss.pos, 2.6)) damageNamelessSoulBoss(fb.damage, true);
           if (arrayElderBoss && arrayElderBoss.alive && hitAt(arrayElderBoss.pos, 2.6)) damageArrayElderBoss(fb.damage, true);
           if (gateGolemBoss && gateGolemBoss.alive && hitAt(gateGolemBoss.pos, 2.8)) damageGateGolemBoss(fb.damage, true);
+          if (secondElderBoss && secondElderBoss.alive && hitAt(secondElderBoss.pos, 2.8)) damageSecondElderBoss(fb.damage, true);
           elderClones.forEach((cl) => { if (cl.alive && hitAt(cl.pos, 2.0)) damageElderClone(cl, fb.damage, true); });
           ancientWaterSouls.forEach((as) => { if (as.alive && hitAt(as.pos, 1.3)) damageAncientWaterSoul(as, fb.damage, true); });
           summonedBloodWolves.forEach((sw) => { if (sw.alive && hitAt(sw.pos, 1.0)) damageSummonedBloodWolf(sw, fb.damage, true); });
@@ -17091,6 +17956,7 @@
             if (namelessSoulBoss && namelessSoulBoss.alive && hitR(namelessSoulBoss.pos, 2.6)) damageNamelessSoulBoss(bp.damage, true);
             if (arrayElderBoss && arrayElderBoss.alive && hitR(arrayElderBoss.pos, 2.6)) damageArrayElderBoss(bp.damage, true);
             if (gateGolemBoss && gateGolemBoss.alive && hitR(gateGolemBoss.pos, 2.8)) damageGateGolemBoss(bp.damage, true);
+            if (secondElderBoss && secondElderBoss.alive && hitR(secondElderBoss.pos, 2.8)) damageSecondElderBoss(bp.damage, true);
             elderClones.forEach((cl) => { if (cl.alive && hitR(cl.pos, 2.0)) damageElderClone(cl, bp.damage, true); });
             ancientWaterSouls.forEach((as) => { if (as.alive && hitR(as.pos, 1.3)) damageAncientWaterSoul(as, bp.damage, true); });
             summonedBloodWolves.forEach((sw) => { if (sw.alive && hitR(sw.pos, 1.0)) damageSummonedBloodWolf(sw, bp.damage, true); });
@@ -17195,6 +18061,25 @@
     );
 
     if (player.hp <= 0) {
+      const acc = state.equipped && state.equipped.accessory;
+      const hasReviveAcc = Boolean(acc && (acc.isReviveAmulet || acc.id === 'relic_revive_amulet'));
+      if (hasReviveAcc && !state.reviveAmuletUsed) {
+        state.reviveAmuletUsed = true;
+        const stRev = getComputedStats();
+        player.hp = Math.max(1, Math.round(stRev.maxHp * 0.5));
+        player.invulnTimer = 2.6;
+        if (acc) acc.desc = '【彩色神器飾品 · 已觸發復活】原具備瀕死 50% 血量復活效果（已消耗一次性復活）。';
+        AUDIO.levelUp();
+        AUDIO.bossCharge(true);
+        camCtrl.shakeIntensity = 0.85;
+        spawnRingVfx(player.pos, 0.8, 16.0, 0xffd54f, 0.85, 0.3);
+        spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.6, player.pos.z), 0xffe066, 22, 14);
+        addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.2, player.pos.z), '🔮 回魂飾發動！復活 50% 血量！', '#ffe066', 25);
+        showToast('🔮 彩色神器【回魂飾】綻放神光！你已原地復活並恢復 50% 血量（一次性效果已消耗）！', 'gold');
+        markUnsaved();
+        updateHUD();
+        return;
+      }
       player.hp = 0;
       player.dead = true;
       player.respawnTimer = 2.8;
@@ -17409,6 +18294,9 @@
     if (gateGolemBoss && gateGolemBoss.alive) {
       checkHit(gateGolemBoss.pos, 2.8, () => damageGateGolemBoss(dmg, isThirdHit));
     }
+    if (secondElderBoss && secondElderBoss.alive) {
+      checkHit(secondElderBoss.pos, 2.8, () => damageSecondElderBoss(dmg, isThirdHit));
+    }
     elderClones.forEach((cl) => {
       if (cl.alive) checkHit(cl.pos, 2.0, () => damageElderClone(cl, dmg, isThirdHit));
     });
@@ -17566,6 +18454,7 @@
     }
     hitArrayElderAndClonesInRadius(player.pos, radius + 1.8, dmg, true);
     if (gateGolemBoss && gateGolemBoss.alive && Math.hypot(gateGolemBoss.pos.x - player.pos.x, gateGolemBoss.pos.z - player.pos.z) <= radius + 2.4) damageGateGolemBoss(dmg, true);
+    if (secondElderBoss && secondElderBoss.alive && Math.hypot(secondElderBoss.pos.x - player.pos.x, secondElderBoss.pos.z - player.pos.z) <= radius + 2.4) damageSecondElderBoss(dmg, true);
     ancientWaterSouls.forEach((as) => {
       if (as.alive && Math.abs(as.pos.y - player.pos.y) <= 5.5 && Math.hypot(as.pos.x - player.pos.x, as.pos.z - player.pos.z) <= radius + 1.2) {
         damageAncientWaterSoul(as, dmg, true);
@@ -17681,6 +18570,9 @@
     }
     if (gateGolemBoss && gateGolemBoss.alive && Math.hypot(gateGolemBoss.pos.x - player.pos.x, gateGolemBoss.pos.z - player.pos.z) <= 48) {
       candidateTargets.push({ kind: 'gate_golem', ref: gateGolemBoss });
+    }
+    if (secondElderBoss && secondElderBoss.alive && Math.hypot(secondElderBoss.pos.x - player.pos.x, secondElderBoss.pos.z - player.pos.z) <= 48) {
+      candidateTargets.push({ kind: 'second_elder', ref: secondElderBoss });
     }
     elderClones.forEach((cl) => {
       if (cl.alive && Math.hypot(cl.pos.x - player.pos.x, cl.pos.z - player.pos.z) <= 40) candidateTargets.push({ kind: 'elder_clone', ref: cl });
@@ -18069,6 +18961,13 @@
             bestTarget = { kind: 'gate_golem', ref: gateGolemBoss };
           }
         }
+        if (secondElderBoss && secondElderBoss.alive && secondElderBoss.engaged) {
+          const d = Math.hypot(secondElderBoss.pos.x - z.pos.x, secondElderBoss.pos.z - z.pos.z);
+          if (d < bestDist + 8) {
+            bestDist = d;
+            bestTarget = { kind: 'second_elder', ref: secondElderBoss };
+          }
+        }
         elderClones.forEach((cl) => {
           if (!cl.alive) return;
           const d = Math.hypot(cl.pos.x - z.pos.x, cl.pos.z - z.pos.z);
@@ -18124,6 +19023,7 @@
             else if (bestTarget.kind === 'nameless_soul') damageNamelessSoulBoss(z.damage, false);
             else if (bestTarget.kind === 'array_elder') damageArrayElderBoss(z.damage, false);
             else if (bestTarget.kind === 'gate_golem') damageGateGolemBoss(z.damage, false);
+            else if (bestTarget.kind === 'second_elder') damageSecondElderBoss(z.damage, false);
             else if (bestTarget.kind === 'elder_clone') damageElderClone(bestTarget.ref, z.damage, false);
             else if (bestTarget.kind === 'ancient_soul') damageAncientWaterSoul(bestTarget.ref, z.damage, false);
           }
@@ -18483,6 +19383,8 @@
     if (player.skillHeavenSplitCooldown > 0) player.skillHeavenSplitCooldown = Math.max(0, player.skillHeavenSplitCooldown - dt);
     if (player.skillVastOceanCooldown > 0) player.skillVastOceanCooldown = Math.max(0, player.skillVastOceanCooldown - dt);
     if (player.skillPanguAxeCooldown > 0) player.skillPanguAxeCooldown = Math.max(0, player.skillPanguAxeCooldown - dt);
+    if (player.skillSwordArrayCooldown > 0) player.skillSwordArrayCooldown = Math.max(0, player.skillSwordArrayCooldown - dt);
+    if (player.skillWoodPrisonCooldown > 0) player.skillWoodPrisonCooldown = Math.max(0, player.skillWoodPrisonCooldown - dt);
     if (player.skillGiantWaterBladeCooldown > 0) player.skillGiantWaterBladeCooldown = Math.max(0, player.skillGiantWaterBladeCooldown - dt);
     if (bellStrikeCooldown > 0) bellStrikeCooldown = Math.max(0, bellStrikeCooldown - dt);
     if (player.hurtFlash > 0) player.hurtFlash -= dt;
@@ -19779,6 +20681,12 @@
           damageGateGolemBoss(p.damage, true);
         }
       }
+      if (secondElderBoss && secondElderBoss.alive && !p.hitIds.has('second_elder')) {
+        if (Math.abs((secondElderBoss.pos.y + 1.8) - p.pos.y) <= 4.0 && Math.hypot(secondElderBoss.pos.x - p.pos.x, secondElderBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 1.6) {
+          p.hitIds.add('second_elder');
+          damageSecondElderBoss(p.damage, true);
+        }
+      }
       elderClones.forEach((cl, ci) => {
         const key = 'elder_clone_' + ci;
         if (cl.alive && !p.hitIds.has(key) && Math.hypot(cl.pos.x - p.pos.x, cl.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 1.1) {
@@ -19899,6 +20807,9 @@
         hit = true;
       } else if (gateGolemBoss && gateGolemBoss.alive && Math.abs((gateGolemBoss.pos.y + 1.8) - sp.pos.y) <= 3.4 && Math.hypot(gateGolemBoss.pos.x - sp.pos.x, gateGolemBoss.pos.z - sp.pos.z) <= 2.8) {
         damageGateGolemBoss(sp.damage, true);
+        hit = true;
+      } else if (secondElderBoss && secondElderBoss.alive && Math.abs((secondElderBoss.pos.y + 1.8) - sp.pos.y) <= 3.4 && Math.hypot(secondElderBoss.pos.x - sp.pos.x, secondElderBoss.pos.z - sp.pos.z) <= 2.8) {
+        damageSecondElderBoss(sp.damage, true);
         hit = true;
       } else if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs((namelessSoulBoss.pos.y + 1.6) - sp.pos.y) <= 3.2 && Math.hypot(namelessSoulBoss.pos.x - sp.pos.x, namelessSoulBoss.pos.z - sp.pos.z) < 2.6) {
         damageNamelessSoulBoss(sp.damage, true);
@@ -20310,6 +21221,15 @@
         overlayCtx.fillText(gTxt, gp.x + 1, gp.y - 9);
         overlayCtx.fillStyle = '#5effcf';
         overlayCtx.fillText(gTxt, gp.x, gp.y - 10);
+      }
+    }
+    if (secondElderBoss && secondElderBoss.alive && Math.hypot(secondElderBoss.pos.x - player.pos.x, secondElderBoss.pos.z - player.pos.z) < 72) {
+      const sp = projectToScreen(new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 4.8, secondElderBoss.pos.z));
+      if (sp.visible) {
+        overlayCtx.font = 'bold 14px "PingFang TC", sans-serif'; overlayCtx.textAlign = 'center';
+        const sTxt = secondElderBoss.phase2Revived ? `✨ 青雲宗・二長老（回魂金身 HP ${Math.ceil(secondElderBoss.hp).toLocaleString()} / 50,000）` : `⚔️ 青雲宗・二長老（HP ${Math.ceil(secondElderBoss.hp).toLocaleString()} / 1,000,000）`;
+        overlayCtx.lineWidth = 4; overlayCtx.strokeStyle = 'rgba(0,0,0,0.85)'; overlayCtx.strokeText(sTxt, sp.x, sp.y);
+        overlayCtx.fillStyle = secondElderBoss.phase2Revived ? '#ffe066' : '#7effea'; overlayCtx.fillText(sTxt, sp.x, sp.y);
       }
     }
     if (gateGolemBoss && gateGolemBoss.alive && Math.hypot(gateGolemBoss.pos.x - player.pos.x, gateGolemBoss.pos.z - player.pos.z) < 72) {
@@ -21168,6 +22088,13 @@
       } else if (abId === 'pangu_giant_axe') {
         setSlotCd(player.skillPanguAxeCooldown, 32.0);
         if (costEl) costEl.textContent = '耗260·12倍巨斧';
+      } else if (abId === 'myriad_sword_array') {
+        setSlotCd(player.skillSwordArrayCooldown, 28.0);
+        if (costEl) costEl.textContent = playerSwordArrayState.active ? `劍陣中 ${(10 - playerSwordArrayState.timer).toFixed(1)}s` : '耗220·15劍/s';
+        if (btnEl) btnEl.classList.toggle('active-flight', playerSwordArrayState.active);
+      } else if (abId === 'wood_prison') {
+        setSlotCd(player.skillWoodPrisonCooldown, 25.0);
+        if (costEl) costEl.textContent = '耗120·10根千血木';
       } else if (abId === 'water_beam') {
         if (cdEl) cdEl.textContent = '';
         if (costEl) costEl.textContent = player.waterBeamActive ? (state.waterBeamMastered ? '大成巨柱噴射中' : '噴射中·跟鼠連爆') : (state.waterBeamMastered ? '大成·3倍巨水柱' : '長按·跟鼠連爆');
@@ -21257,7 +22184,12 @@
           extraInfo = `<div class="ab-extra">水系禁忌神通：整片大地化為深海 <strong>20 秒</strong>，大幅減速敵人並召深海巨獸突襲咬擊 <strong>3～5 次</strong> · 每次 <strong>${bDmg} 傷害（5 倍基傷）</strong>｜ 冷卻 40 秒</div>`;
         } else if (ab.id === 'pangu_giant_axe' && unlocked) {
           const aDmg = Math.round(getComputedStats().attack * 12);
-          extraInfo = `<div class="ab-extra">盤古開天斧神器絕學：九天劈落城牆級彩色巨斧 · 28m 超大爆炸範圍 · 造成 <strong>${aDmg} 傷害（12 倍基傷）</strong>｜ 冷卻 32 秒</div>`;
+          extraInfo = `<div class="ab-extra">盤古開天斧神器絕學：九天劈落城牆級巨斧引爆 5 倍大爆炸 · 造成 <strong>${aDmg} 傷害（12 倍基傷）</strong>｜ 冷卻 32 秒</div>`;
+        } else if (ab.id === 'myriad_sword_array' && unlocked) {
+          const sDmg = Math.max(1, Math.round(getComputedStats().attack / 30));
+          extraInfo = `<div class="ab-extra">劍尊絕學：頭頂展開金色劍陣 <strong>10 秒</strong>，每秒射出 <strong>15 把追蹤飛劍</strong>（每劍 <strong>${sDmg} 傷害</strong> = 基傷 1/30）｜ 冷卻 28 秒</div>`;
+        } else if (ab.id === 'wood_prison' && unlocked) {
+          extraInfo = `<div class="ab-extra">木系神通：召喚 <strong>10 根 1000 血神木柱</strong> 困住敵人，敵人須打斷一根才能破牢脫困 · 最多持續 <strong>15 秒</strong>｜ 冷卻 25 秒</div>`;
         }
 
         let actions = '';
@@ -21298,6 +22230,7 @@
     if (!barWrap) return;
 
     const showNameless = namelessSoulBoss && namelessSoulBoss.alive && namelessSoulBoss.engaged;
+    const showSecondElder = secondElderBoss && secondElderBoss.alive && secondElderBoss.engaged;
     const showGateGolem = gateGolemBoss && gateGolemBoss.alive && gateGolemBoss.engaged;
     const showArrayElder = arrayElderBoss && arrayElderBoss.alive && arrayElderBoss.engaged;
     const showZhaoWuji = zhaoWujiBoss && zhaoWujiBoss.alive && zhaoWujiBoss.engaged;
@@ -21320,7 +22253,7 @@
       }
     };
 
-    if (!showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       if (AUDIO.setBgmMode) AUDIO.setBgmMode('calm');
       syncBgmBtn('calm');
@@ -21336,6 +22269,26 @@
     const castName = document.getElementById('boss-cast-name');
     const castFill = document.getElementById('boss-cast-fill');
 
+    if (showSecondElder) {
+      if (tagEl) tagEl.textContent = secondElderBoss.phase2Revived ? '✨ 青雲二長老大殿 · 回魂金身二階段' : '⚔️ 青雲二長老大殿 · 萬法劍陣劍尊';
+      if (nameEl) nameEl.textContent = secondElderBoss.cfg.name;
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(secondElderBoss.hp).toLocaleString()} / ${secondElderBoss.maxHp.toLocaleString()}`;
+      document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (secondElderBoss.hp / secondElderBoss.maxHp) * 100)}%`;
+      if (castWrap) {
+        castWrap.classList.remove('hidden');
+        const m = {
+          sword_array: '🗡️ 【萬法劍陣】屋頂劍雨每秒 15 劍傾瀉中（10s）！',
+          slash1: '⏱️ 【斬仙術・一式】0.3 倍慢動作！閃開金色劍氣與撞牆爆裂（1000+1000）！',
+          slash2: '⚔️ 【斬仙術・二式】舉劍蓄力 3 秒 → 四面八方極密劍氣（200/道 · 衝刺閃避）！',
+          slash3: '🔥 【斬仙術・三式】瘋狂連斬劍氣（500/道）！',
+          seal108: '🔒 【定】仙氣襲來！中招將遭 108 劍碎身斬（-1500血/-500能）！'
+        };
+        const dMap = { sword_array: 10, slash1: 1.1, slash2: 3.0, slash3: 2.6, seal108: 0.85 };
+        castName.textContent = m[secondElderBoss.state] || '⚔️ 劍氣逼人，伺機出招…';
+        castFill.style.width = `${Math.min(100, (secondElderBoss.stateTimer / (dMap[secondElderBoss.state] || 1.5)) * 100)}%`;
+      }
+      return;
+    }
     if (showGateGolem) {
       if (tagEl) tagEl.textContent = '🤖 青雲核心四象廣場 · 第一隻 Boss（跑速 50 極速超人）';
       if (nameEl) nameEl.textContent = gateGolemBoss.cfg.name;
@@ -21863,9 +22816,13 @@
       `;
     } else {
       if (canBeFodder) {
+        const isPicked = synthSelectedIds.has(item.id);
         actions = `
+          <button class="mini-btn ${isPicked ? 'equip' : 'synth'}" data-action="toggle-synth-fodder" data-id="${item.id}">
+            ${isPicked ? '✅ 已多選' : '☑️ 多選加入'}
+          </button>
           <button class="mini-btn synth-confirm" data-action="confirm-synth" data-id="${item.id}">
-            ✨ 消耗此裝合成 (+2%)
+            ✨ 單件合成 +2%
           </button>
         `;
       } else {
@@ -21953,13 +22910,30 @@
     const sourceRef = synthSourceId ? findItemAnywhere(synthSourceId) : null;
     if (sourceRef) {
       const r = DATA.RARITIES[sourceRef.item.rarity];
+      const allFodders = getEligibleSynthFodders(synthSourceId);
+      const pickedCnt = allFodders.filter((i) => synthSelectedIds.has(i.id)).length;
+      const nextRKey = RARITY_UPGRADE_CHAIN[sourceRef.item.rarity];
+      const nextR = nextRKey ? DATA.RARITIES[nextRKey] : null;
+      const canTierUp5 = Boolean(nextR && allFodders.length >= 4);
       banner.classList.remove('hidden');
       banner.innerHTML = `
-        <span>✨ 合成模式：主裝備為 <strong style="color:${r.color}">【${r.name}】${sourceRef.item.name} (+${sourceRef.item.bonus}%)</strong> — 請選擇另一件<strong>同品階（${r.name}）</strong>未鎖定裝備消耗，使其加成 <strong>+2%</strong>！</span>
-        <button class="mini-btn" id="btn-cancel-synth">取消</button>
+        <div style="display:flex;flex-direction:column;gap:6px;width:100%;">
+          <span>✨ 合成主裝：<strong style="color:${r.color}">【${r.name}】${sourceRef.item.name} (+${sourceRef.item.bonus}%)</strong> ｜ 行囊同品階可用：<strong>${allFodders.length}</strong> 件（已多選 <strong>${pickedCnt}</strong> 件）</span>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <button class="mini-btn equip" id="btn-synth-selected" ${pickedCnt <= 0 ? 'disabled' : ''}>✅ 合成已選 (${pickedCnt}件 → +${pickedCnt * 2}%)</button>
+            <button class="mini-btn synth" id="btn-synth-all" ${allFodders.length <= 0 ? 'disabled' : ''}>⚡ 一鍵合成全部同階 (${allFodders.length}件 → +${allFodders.length * 2}%)</button>
+            ${nextR ? `<button class="mini-btn synth-confirm" id="btn-synth-tierup5" ${canTierUp5 ? '' : 'disabled'}>🌟 五合一進階至【${nextR.name}】(+10% · 需4材料)</button>` : ''}
+            <button class="mini-btn" id="btn-cancel-synth">取消</button>
+          </div>
+        </div>
       `;
+      document.getElementById('btn-synth-selected').onclick = () => synthesizeSelectedBatch(synthSourceId);
+      document.getElementById('btn-synth-all').onclick = () => synthesizeAllSameRarity(synthSourceId);
+      const tierBtn = document.getElementById('btn-synth-tierup5');
+      if (tierBtn) tierBtn.onclick = () => synthesizeTierUp5(synthSourceId);
       document.getElementById('btn-cancel-synth').onclick = () => {
         synthSourceId = null;
+        synthSelectedIds.clear();
         renderBagModal();
       };
     } else {
@@ -22334,7 +23308,8 @@
           { name: '🔔 青雲古鐘山頂', tag: state.bellStrikeCount > 0 ? `已敲 ${state.bellStrikeCount} 次` : '可互動', cls: state.bellStrikeCount > 0 ? 'done' : 'info', sub: '山頂古老巨鐘，揮劍或點擊按鈕即可敲響（日後將有大用）。' },
           { name: '🏮 青雲水鄉・運河古城', tag: '水鬼區', cls: 'info', sub: '600 血水鬼盤踞，會於地面製造緩速水攤。' },
           { name: '🟢 水鄉綠門・護宗陣道古師（陣法老者）', tag: (state.arrayElderDefeated || 0) > 0 ? '✅ 已破陣' : ((state.zhaoWujiDefeated || 0) > 0 ? '⭐ 必打目標' : '👹 陣法 Boss'), cls: (state.arrayElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '位於青雲水鄉東側水鬼旁綠門｜HP 100（限縮陣單次最多20傷）｜火星陣、雷劫陣、7000血分身、地刺陣、盤古一斧｜擊敗後開啟青雲宗內門！' },
-          { name: '🤖 青雲宗核心四象廣場（守門傀儡）', tag: (state.gateGolemDefeated || 0) > 0 ? '✅ 已擊敗' : '👹 核心 Boss #1', cls: (state.gateGolemDefeated || 0) > 0 ? 'done' : 'alive', sub: '穿過青雲內門廣場直走｜HP 100,000 · 跑速 50 · 700 傷｜擊敗掉【體修丹】｜左右長老大殿與正北宗主大殿暫不開放！' },
+          { name: '🤖 青雲宗核心四象廣場（守門傀儡）', tag: (state.gateGolemDefeated || 0) > 0 ? '✅ 已擊敗' : '👹 核心 Boss #1', cls: (state.gateGolemDefeated || 0) > 0 ? 'done' : 'alive', sub: '穿過青雲內門廣場直走｜HP 100,000 · 跑速 50 · 700 傷｜擊敗掉【體修丹】！' },
+          { name: '⚔️ 青雲宗・二長老大殿（二長老）', tag: (state.secondElderDefeated || 0) > 0 ? '✅ 已破陣' : '👹 核心 Boss #2', cls: (state.secondElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場西側大殿｜HP 1,000,000＋金光復活 50,000｜萬法劍陣、斬仙三式、定108碎身斬｜掉回魂飾、劍陣＆木鎮！' },
           { name: '🖐️ 漕幫大碼頭・鐵掌翻江', tag: ironPalmBoss && ironPalmBoss.alive ? '👹 存活' : '✅ 已破', cls: ironPalmBoss && ironPalmBoss.alive ? 'alive' : 'done', sub: 'HP 20000｜破十一鎖、大金塊大成 9 倍、獲翻江鎮雲劍＆如來佛掌。' },
           { name: '🏞️ 大河河岸・古渡口', tag: '輕功渡河', cls: 'info', sub: '踏入大河前須按 [H] 開啟輕功水上飄，能量歸零將直接溺死！' },
           { name: '🐢 浩瀚大河・河底巨鼋', tag: giantTurtleBoss && giantTurtleBoss.alive ? '👹 野外 Boss' : '✅ 已破', cls: giantTurtleBoss && giantTurtleBoss.alive ? 'alive' : 'done', sub: 'HP 30000（周圍伴生 1500 血回血小烏龜）｜獲水行神通、大水刃＆水線。' },
@@ -22477,6 +23452,10 @@
       state.waterElementUnlocked = true;
     } else if (abId === 'pangu_giant_axe') {
       state.panguGiantAxeUnlocked = true;
+    } else if (abId === 'myriad_sword_array') {
+      state.myriadSwordArrayUnlocked = true;
+    } else if (abId === 'wood_prison') {
+      state.woodPrisonUnlocked = true;
     } else if (abId === 'one_sword_opens_heaven') {
       state.oneSwordOpensHeavenUnlocked = true;
     } else if (abId === 'water_beam') {
@@ -23340,6 +24319,18 @@
     }
     const giveTridentBtn = document.getElementById('btn-auth-give-trident');
     if (giveTridentBtn) {
+      const giveReviveBtn = document.getElementById('btn-auth-give-revive-amulet');
+      if (giveReviveBtn) {
+        giveReviveBtn.onclick = () => {
+          state.hasReviveAmulet = true;
+          state.reviveAmuletUsed = false;
+          const am = DATA.createReviveAmulet();
+          if (state.equipped.accessory) state.inventory.push(state.equipped.accessory);
+          state.equipped.accessory = am;
+          syncPlayerEquipmentVisuals(); markUnsaved(); updateHUD(); renderAuthorModal();
+          showToast('🔮 已賜予並裝備彩色神器【回魂飾】（能量 +115% · 瀕死原地復活 50% 血量 1 次）！', 'gold');
+        };
+      }
       const givePanguAxeBtn = document.getElementById('btn-auth-give-pangu-axe');
       if (givePanguAxeBtn) {
         givePanguAxeBtn.onclick = () => {
@@ -23489,7 +24480,14 @@
           state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
           if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
           resetGateGolemBoss();
-          tx = 0; tz = -2404; rotY = Math.PI; yaw = 0; msg = '🤖 已傳送至【青雲宗・核心四象廣場】！前方正是跑速 50 的【守門傀儡】（左右長老大殿與宗主大殿暫不開放）！'; col = 0xffcf4d;
+          tx = 0; tz = -2404; rotY = Math.PI; yaw = 0; msg = '🤖 已傳送至【青雲宗・核心四象廣場】！前方正是跑速 50 的【守門傀儡】、西側【二長老大殿】已開放！'; col = 0xffcf4d;
+        } else if (dest === 'second_elder') {
+          unlockAllGates();
+          state.waterElementUnlocked = true;
+          state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
+          if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
+          resetSecondElderBoss();
+          tx = -84; tz = -2455; rotY = -Math.PI / 2; yaw = Math.PI / 2; msg = '⚔️ 已傳送至【青雲宗・二長老大殿】門前！步入大殿挑戰 100 萬血二長老！'; col = 0xffd54f;
         }
         closeModals();
         player.pos.set(tx, world.getHeightAt(tx, tz), tz);
@@ -24073,6 +25071,13 @@
       } else if (action === 'select-synth') {
         const id = btn.dataset.id;
         synthSourceId = synthSourceId === id ? null : id;
+        synthSelectedIds.clear();
+        AUDIO.uiClick();
+        renderBagModal();
+      } else if (action === 'toggle-synth-fodder') {
+        const id = btn.dataset.id;
+        if (synthSelectedIds.has(id)) synthSelectedIds.delete(id);
+        else synthSelectedIds.add(id);
         AUDIO.uiClick();
         renderBagModal();
       } else if (action === 'confirm-synth') {
@@ -24203,6 +25208,7 @@
     initNamelessSoulBoss();
     initArrayElderBoss();
     initGateGolemBoss();
+    initSecondElderBoss();
     if (world && world.setRearWallBroken) {
       world.setRearWallBroken(Boolean(state.rearWallBroken));
     }
@@ -24240,6 +25246,12 @@
         simElapsed += dt;
         world.update(dt * 0.45, simElapsed, player.pos);
         updateBossDefeatCutscene(dt, simElapsed);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
+      } else if (secondElder108Anim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.4, simElapsed, player.pos);
+        updateSecondElder108Cutscene(dt, simElapsed);
         updateProjectilesAndVfx(dt, simElapsed);
         render2DOverlay(dt);
       } else if (nameless10800Anim.active) {
@@ -24328,9 +25340,14 @@
         updateProjectilesAndVfx(dt, simElapsed);
         render2DOverlay(dt);
       } else if (!isWorldPaused()) {
-        simElapsed += dt;
-        world.update(dt, simElapsed, player.pos);
-        updatePlayer(dt, simElapsed);
+        let effDt = dt;
+        if (worldSlowMoTimer > 0) {
+          worldSlowMoTimer = Math.max(0, worldSlowMoTimer - dt);
+          effDt = dt * 0.3;
+        }
+        simElapsed += effDt;
+        world.update(effDt, simElapsed, player.pos);
+        updatePlayer(effDt, simElapsed);
         updateMobs(dt, simElapsed);
         updateBoss(dt, simElapsed);
         updateCorpseDaoistAndSummons(dt, simElapsed);
@@ -24347,16 +25364,17 @@
         updateZhaoWujiBoss(dt, simElapsed);
         updateNamelessSoulBoss(dt, simElapsed);
       updateArrayElderBoss(dt, simElapsed);
-      updateGateGolemBoss(dt, simElapsed);
+      updateGateGolemBoss(effDt, simElapsed);
+      updateSecondElderBoss(effDt, simElapsed);
       if (player.meshData && player.meshData.pAxeBladeMat && isPlayerWieldingPanguAxe()) {
         player.meshData.pAxeBladeMat.emissiveIntensity = 0.72 + Math.sin(simElapsed * 3.8) * 0.22;
       }
         updatePlayerTridentBoomerang(dt);
         updatePlayerWaterBeam(dt);
-        updateAllyZombies(dt, simElapsed);
-        updateIronPrisonsAndEnemyProjectiles(dt, simElapsed);
-        updateGoldBlockSkill(dt, simElapsed);
-        updateProjectilesAndVfx(dt, simElapsed);
+        updateAllyZombies(effDt, simElapsed);
+        updateIronPrisonsAndEnemyProjectiles(effDt, simElapsed);
+        updateGoldBlockSkill(effDt, simElapsed);
+        updateProjectilesAndVfx(effDt, simElapsed);
         updateCamera(dt);
         render2DOverlay(dt);
         hudSyncTimer += dt;

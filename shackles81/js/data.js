@@ -1153,6 +1153,27 @@ window.GAME_DATA = (() => {
       spiritStones: 5000,
       respawnTime: 60
     },
+    boss_second_elder: {
+      id: 'boss_second_elder',
+      name: '青雲宗・二長老',
+      shortName: '二長老',
+      title: '坐鎮二長老大殿的萬法劍陣劍尊 · 斬仙三式與百零八定身碎身斬',
+      maxHp: 1000000,          // 血量 100 萬
+      reviveHp: 50000,         // 死後渾身金光大漲復活 5 萬血！
+      moveSpeed: 10.5,
+      aggroRange: 42,
+      leashRange: 65,
+      exp: 8000,
+      spiritStones: 20000,
+      respawnTime: 75,
+      skills: {
+        swordArray: { name: '萬法劍陣', duration: 10.0, perSecond: 15, damage: 320, speed: 40 },
+        immortalSlash1: { name: '斬仙術・一式', slowScale: 0.3, slowDuration: 1.7, windup: 0.45, damage: 1000, wallExplodeDamage: 1000, wallExplodeRadius: 16.0, speed: 34 },
+        immortalSlash2: { name: '斬仙術・二式', chargeTime: 3.0, waves: 3, bladesPerWave: 32, damage: 200, speed: 27 },
+        immortalSlash3: { name: '斬仙術・三式', count: 12, interval: 0.22, damage: 500, speed: 36 },
+        seal108: { name: '定・百零八碎身斬', windup: 0.42, boltSpeed: 34, damage: 1500, energyDrain: 500, slashes: 108 }
+      }
+    },
     boss_zhao_wuji: {
       id: 'boss_zhao_wuji',
       name: '青雲宗外門長老・趙無極',
@@ -1454,7 +1475,23 @@ window.GAME_DATA = (() => {
       icon: '🪓',
       category: '神器絕學',
       costText: '耗260·開天巨斧·CD32s',
-      desc: '隨彩色神器【開天斧】一併獲得的毀天滅地絕學！召喚媲美城牆的彩色盤古巨斧自九天劈落，引爆超大範圍彩虹衝擊波，對範圍內所有敵人造成 12 倍基礎傷害！（冷卻 32 秒）'
+      desc: '隨神器【開天斧】一併獲得的毀天滅地絕學！召喚媲美城牆的太古盤古巨斧自九天劈落，引爆驚天大爆炸，對範圍內所有敵人造成 12 倍基礎傷害！（冷卻 32 秒）'
+    },
+    myriad_sword_array: {
+      id: 'myriad_sword_array',
+      name: '萬法劍陣',
+      icon: '🗡️',
+      category: '劍尊傳承',
+      costText: '耗220·15劍/s·10s·CD28s',
+      desc: '擊敗青雲宗【二長老】習得的絕世劍陣！於頭頂展開璀璨金色劍陣，連續 10 秒每秒射出 15 把追蹤飛劍（共 150 劍），每劍造成基礎傷害 1/30 的密集劍雨打擊！（冷卻 28 秒）'
+    },
+    wood_prison: {
+      id: 'wood_prison',
+      name: '木・木鎮',
+      icon: '🪵',
+      category: '木行神通',
+      costText: '耗120·10根1000血·15s·CD25s',
+      desc: '擊敗二長老再破兩道枷鎖覺醒的木系神通！召喚 10 根青靈神木柱圍困敵人（每根血量 1000），敵人必須打斷其中一根才能破牢脫困，最多持續 15 秒！（冷卻 25 秒）'
     }
   };
 
@@ -1479,7 +1516,20 @@ window.GAME_DATA = (() => {
       bonus: 115,
       isPanguAxe: true,
       locked: true,
-      desc: '【神器・彩色】擊敗護宗陣道古師・陣法老者獲得的太古開天神器！每砍出一擊都會釋放一道兩個人一般大的彩色開天斧氣橫掃敵陣，並賦予絕學【超大斧氣】！'
+      desc: '【神器・彩色】擊敗護宗陣道古師・陣法老者獲得的太古開天神器！每砍出一擊都會釋放一道兩個人一般大的開天斧氣橫掃敵陣，並賦予絕學【超大斧氣】！'
+    };
+  }
+
+  function createReviveAmulet() {
+    return {
+      id: 'relic_revive_amulet',
+      name: '回魂飾',
+      slot: 'accessory',
+      rarity: 'artifact',
+      bonus: 115,
+      isReviveAmulet: true,
+      locked: true,
+      desc: '【彩色神器飾品】擊敗青雲宗二長老獲得的傳奇護身寶飾（能量上限 +115%）！裝備時若遭受致命傷害倒下，將自動綻放回魂金光原地復活並恢復 50% 最大血量（限觸發一次）！'
     };
   }
 
@@ -1507,6 +1557,7 @@ window.GAME_DATA = (() => {
     createFanjiangLegendarySword,
     createLegendaryWaterTrident,
     createPanguHeavenAxe,
+    createReviveAmulet,
     rollEquipment,
     rollMobDrop,
     rollBossDrop,

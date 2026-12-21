@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261216bp" />
+  <link rel="stylesheet" href="css/style.css?v=20261216bq" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -357,7 +357,7 @@
         <div id="bag-list" class="gear-grid bag-grid"></div>
 
         <div class="modal-footer-row">
-          <span class="footer-tip">規則：兩個同品階裝備可合成使主裝加成 +2%｜不想要的裝備可分解成經驗｜Boss 掉落：95% 史詩 / 4% 傳說 / 1% 神話</span>
+          <span class="footer-tip">規則：同品階 2 件合成 +2%（支援多選批次與一鍵全合成）｜5 件同品階可進階合成下一品階（數值 +10%）｜分解換經驗</span>
         </div>
       </div>
     </div>
@@ -586,6 +586,10 @@
                 <span class="tp-title">🤖 青雲核心廣場・守門傀儡</span>
                 <span class="tp-sub">Boss 區第一隻（10 萬血 · 跑速 50 · 700 傷 · 掉體修丹）</span>
               </button>
+              <button class="auth-tp-card danger" data-auth-tp="second_elder">
+                <span class="tp-title">⚔️ 青雲核心・二長老大殿</span>
+                <span class="tp-sub">二長老（100 萬血＋5 萬復活 · 萬法劍陣／斬仙三式／定108斬 · 掉回魂飾＆木鎮）</span>
+              </button>
             </div>
           </div>
         </div>
@@ -620,6 +624,7 @@
               <button id="btn-auth-give-fanjiang" class="mini-btn synth">⚔️ 獲得翻江鎮雲劍</button>
               <button id="btn-auth-give-trident" class="mini-btn synth">🔱 獲得傳奇三叉戟</button>
               <button id="btn-auth-give-pangu-axe" class="mini-btn rarity-artifact">🪓 賜予神器開天斧</button>
+              <button id="btn-auth-give-revive-amulet" class="mini-btn rarity-artifact">🔮 賜予彩色回魂飾</button>
             </div>
           </div>
 
@@ -1033,13 +1038,13 @@
   </div>
 
   <!-- 遊戲腳本依序載入 -->
-  <script src="js/data.js?v=20261216bp"></script>
-  <script src="js/audio.js?v=20261216bp"></script>
-  <script src="js/boss_vfx_sfx.js?v=20261216bp"></script>
-  <script src="js/boss_models3d.js?v=20261216bp"></script>
-  <script src="js/storyteller.js?v=20261216bp"></script>
-  <script src="js/world3d.js?v=20261216bp"></script>
-  <script src="js/entities3d.js?v=20261216bp"></script>
-  <script src="js/main.js?v=20261216bp"></script>
+  <script src="js/data.js?v=20261216bq"></script>
+  <script src="js/audio.js?v=20261216bq"></script>
+  <script src="js/boss_vfx_sfx.js?v=20261216bq"></script>
+  <script src="js/boss_models3d.js?v=20261216bq"></script>
+  <script src="js/storyteller.js?v=20261216bq"></script>
+  <script src="js/world3d.js?v=20261216bq"></script>
+  <script src="js/entities3d.js?v=20261216bq"></script>
+  <script src="js/main.js?v=20261216bq"></script>
 </body>
 </html>

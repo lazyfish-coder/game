@@ -1158,7 +1158,7 @@ window.GAME_DATA = (() => {
       name: '青雲宗・二長老',
       shortName: '二長老',
       title: '坐鎮二長老大殿的萬法劍陣劍尊 · 斬仙三式與百零八定身碎身斬',
-      maxHp: 1000000,          // 血量 100 萬
+      maxHp: 100000,           // 血量 10 萬
       reviveHp: 50000,         // 死後渾身金光大漲復活 5 萬血！
       moveSpeed: 10.5,
       aggroRange: 68,

@@ -12180,7 +12180,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 6h. 【青雲宗・二長老】（血量 100 萬 ＋ 金光復活 5 萬血！萬法劍陣 / 斬仙三式 / 定108碎身斬！）
+  // 6h. 【青雲宗・二長老】（血量 10 萬 ＋ 金光復活 5 萬血！萬法劍陣 / 斬仙三式 / 定108碎身斬！）
   // --------------------------------------------------------------------------
   let secondElderBoss = null;
   let worldSlowMoTimer = 0; // 斬仙術一式觸發全場 0.3 倍慢動作計時器
@@ -24608,7 +24608,7 @@
           state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
           if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
           resetSecondElderBoss();
-          tx = -102; tz = -2455; rotY = -Math.PI / 2; yaw = Math.PI / 2; msg = '⚔️ 已傳送至【青雲宗・二長老大殿】宏偉大門內！向前挑戰 100 萬血二長老！'; col = 0xffd54f;
+          tx = -102; tz = -2455; rotY = -Math.PI / 2; yaw = Math.PI / 2; msg = '⚔️ 已傳送至【青雲宗・二長老大殿】宏偉大門內！向前挑戰 10 萬血二長老！'; col = 0xffd54f;
         }
         closeModals();
         player.pos.set(tx, world.getHeightAt(tx, tz), tz);

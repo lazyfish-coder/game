@@ -1237,6 +1237,43 @@ window.GAME_DATA = (() => {
         swordPrison: { name: '劍獄領域', hpThreshold: 0.4, swordDamage: 75, perSecond: 8, swordSpeed: 56 }
       }
     },
+    sand_gang_thug: {
+      id: 'sand_gang_thug',
+      name: '沙幫混混',
+      title: '無主之城混混聚集地 · 兼修沙洞與沙塵暴的荒漠幫眾',
+      maxHp: 10000,
+      damage: 500,
+      moveSpeed: 6.4,
+      aggroRange: 95,
+      leashRange: 140,
+      attackRange: 3.2,
+      attackCooldown: 1.45,
+      exp: 680,
+      respawnTime: 999999,
+      burrowCooldown: 7.2,
+      sandstormCooldown: 9.0,
+      sandstormRadius: 7.5
+    },
+    boss_berserk_ape: {
+      id: 'boss_berserk_ape',
+      name: '無主之城鬥獸場冠軍・狂戰魔猿',
+      shortName: '狂戰魔猿',
+      title: '黑市擂台連勝百場的半妖戰士 · 擊敗後成為你的情報助力',
+      maxHp: 200000,           // 血量 20 萬
+      moveSpeed: 10.8,
+      aggroRange: 62,
+      leashRange: 135,
+      exp: 22000,
+      spiritStones: 65000,
+      respawnTime: 90,
+      skills: {
+        leapSlam: { name: '大跳砸下', windup: 0.45, airTime: 0.72, damage: 1000, radius: 14.5 },
+        sandstorm: { name: '沙塵暴', windup: 0.55, duration: 5.0, dps: 600, radius: 26.0 },
+        crazySpin: { name: '瘋狂螺旋', windup: 0.5, duration: 10.0, dps: 700, hitRadius: 7.8, spinSpeed: 12.6 },
+        vajraQuake: { name: '絕技・金剛大震盪', windup: 0.65, waves: 5, waveInterval: 1.05, damage: 600, ringSpeed: 32.0, maxRadius: 54.0, ringThickness: 3.5 },
+        antiAirGrab: { name: '裂空抓下', windup: 0.32, leapTime: 0.40, slamTime: 0.30, damage: 900, triggerMinAlt: 2.6, cooldown: 7.5 }
+      }
+    },
     boss_zhao_wuji: {
       id: 'boss_zhao_wuji',
       name: '青雲宗外門長老・趙無極',
@@ -1594,7 +1631,7 @@ window.GAME_DATA = (() => {
       icon: '🌲',
       category: '木行領域',
       costText: '耗300·30s連環木刺·CD60s',
-      desc: '擊敗宗主玄機子再破兩鎖覺醒的木系終極領域！將周遭所有敵人拖入太古神木【森林領域】30 秒，林海地底不斷破土刺出參天巨木尖刺，每根造成 1 倍基礎傷害！（冷卻 60 秒）'
+      desc: '擊敗宗主玄機子再破兩鎖覺醒的木系終極領域！將周遭所有敵人拖入太古神木【森林領域】30 秒，林海地底不斷破土刺出參天巨木尖刺，每根造成 1 倍基礎傷害！（擊敗狂戰魔猿達【大圓滿】後召喚木刺速度提升至 1.5 倍！冷卻 60 秒）'
     },
     sand_tornado: {
       id: 'sand_tornado',
@@ -1658,7 +1695,9 @@ window.GAME_DATA = (() => {
     { id: 'qingyun_core', region: '第三域・青雲核心', name: '青雲核心廣場（守門傀儡／雙長老）', desc: '四象核心廣場與三大殿', x: 0, z: -2455, radius: 95 },
     { id: 'sect_master', region: '第三域・青雲核心', name: '青雲宗・宗主大殿（玄機子）', desc: '至高宗主大殿', x: 0, z: -2618, radius: 68 },
     { id: 'endless_desert', region: '第四域・西漠罪土', name: '無盡沙海', desc: '青雲宗後方沙海・10隻毒巨蠍棲地', x: 0, z: -2765, radius: 130 },
-    { id: 'lawless_city', region: '第四域・西漠罪土', name: '無主之城（5倍荒漠大城）', desc: '流放罪修聚集之城・商鋪可購沙龍捲＆沙洞', x: 0, z: -3645, radius: 160 }
+    { id: 'lawless_city', region: '第四域・西漠罪土', name: '無主之城（超巨型荒漠大城）', desc: '流放罪修聚集之城・黑市商鋪／混混聚集地／鬥獸場', x: 0, z: -3645, radius: 260 },
+    { id: 'sand_gang_turf', region: '第四域・西漠罪土', name: '無主之城・混混聚集地', desc: '120人4波沙幫混混（沙洞＆沙塵暴）', x: -155, z: -3855, radius: 140 },
+    { id: 'colosseum', region: '第四域・西漠罪土', name: '無主之城・黑市鬥獸場', desc: '百勝冠軍・狂戰魔猿（20萬血）擂台下', x: 0, z: -4055, radius: 140 }
   ];
 
   function createWanHuoSword() {

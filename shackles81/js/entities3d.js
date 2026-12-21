@@ -10387,6 +10387,317 @@ window.Entities3D = (() => {
     return grp;
   }
 
+  // ============================================================================
+  // 無主之城・沙幫混混（共用幾何／材質快取，30人同場滿幀流暢！）
+  // ============================================================================
+  let _sandGangShared = null;
+  function _getSandGangShared() {
+    if (_sandGangShared) return _sandGangShared;
+    _sandGangShared = {
+      bodyGeo: new THREE.CylinderGeometry(0.38, 0.5, 1.25, 8),
+      headGeo: new THREE.SphereGeometry(0.31, 8, 7),
+      turbanGeo: new THREE.TorusGeometry(0.28, 0.12, 6, 10),
+      veilGeo: new THREE.BoxGeometry(0.46, 0.24, 0.26),
+      eyeGeo: new THREE.SphereGeometry(0.045, 5, 5),
+      armGeo: new THREE.CylinderGeometry(0.11, 0.09, 0.78, 6),
+      legGeo: new THREE.CylinderGeometry(0.13, 0.11, 0.78, 6),
+      bladeGeo: new THREE.BoxGeometry(0.08, 1.05, 0.22),
+      sashGeo: new THREE.TorusGeometry(0.44, 0.08, 5, 10),
+      robeMat: new THREE.MeshLambertMaterial({ color: 0x7c4a24 }),
+      crimsonMat: new THREE.MeshLambertMaterial({ color: 0x9e251e }),
+      darkMat: new THREE.MeshLambertMaterial({ color: 0x2a1b14 }),
+      skinMat: new THREE.MeshLambertMaterial({ color: 0xc29368 }),
+      bladeMat: new THREE.MeshLambertMaterial({ color: 0xd9c28c, emissive: 0x5c3a0e, emissiveIntensity: 0.35 }),
+      eyeMat: new THREE.MeshBasicMaterial({ color: 0xffc84a })
+    };
+    return _sandGangShared;
+  }
+
+  function createSandGangThugMesh() {
+    const sh = _getSandGangShared();
+    const root = new THREE.Group();
+    const bodyGrp = new THREE.Group();
+    root.add(bodyGrp);
+
+    const torso = new THREE.Mesh(sh.bodyGeo, sh.robeMat); torso.position.y = 1.22;
+    const sash = new THREE.Mesh(sh.sashGeo, sh.crimsonMat); sash.rotation.x = Math.PI * 0.5; sash.position.y = 0.88;
+    const head = new THREE.Mesh(sh.headGeo, sh.skinMat); head.position.y = 2.08;
+    const turban = new THREE.Mesh(sh.turbanGeo, sh.crimsonMat); turban.rotation.x = Math.PI * 0.5; turban.position.y = 2.3;
+    const veil = new THREE.Mesh(sh.veilGeo, sh.darkMat); veil.position.set(0, 1.98, 0.2);
+    const eyeL = new THREE.Mesh(sh.eyeGeo, sh.eyeMat); eyeL.position.set(-0.11, 2.13, 0.27);
+    const eyeR = new THREE.Mesh(sh.eyeGeo, sh.eyeMat); eyeR.position.set(0.11, 2.13, 0.27);
+
+    const armL = new THREE.Group(); armL.position.set(-0.46, 1.66, 0);
+    const armLM = new THREE.Mesh(sh.armGeo, sh.robeMat); armLM.position.y = -0.34; armL.add(armLM);
+    const armR = new THREE.Group(); armR.position.set(0.46, 1.66, 0);
+    const armRM = new THREE.Mesh(sh.armGeo, sh.robeMat); armRM.position.y = -0.34;
+    const blade = new THREE.Mesh(sh.bladeGeo, sh.bladeMat);
+    blade.position.set(0, -0.78, 0.34); blade.rotation.x = 0.72;
+    armR.add(armRM, blade);
+
+    const legL = new THREE.Group(); legL.position.set(-0.19, 0.76, 0);
+    const legLM = new THREE.Mesh(sh.legGeo, sh.darkMat); legLM.position.y = -0.38; legL.add(legLM);
+    const legR = new THREE.Group(); legR.position.set(0.19, 0.76, 0);
+    const legRM = new THREE.Mesh(sh.legGeo, sh.darkMat); legRM.position.y = -0.38; legR.add(legRM);
+
+    bodyGrp.add(torso, sash, head, turban, veil, eyeL, eyeR, armL, armR, legL, legR);
+    return { root, bodyGrp, armL, armR, legL, legR, torso, flashMaterials: [] };
+  }
+
+  function animateSandGangThug(md, moving, attackAnim, elapsed, phase = 0) {
+    if (!md) return;
+    const spd = moving ? 10.5 : 2.2;
+    const sw = Math.sin(elapsed * spd + phase);
+    md.legL.rotation.x = moving ? sw * 0.65 : 0;
+    md.legR.rotation.x = moving ? -sw * 0.65 : 0;
+    md.armL.rotation.x = moving ? -sw * 0.55 : -0.15;
+    if (attackAnim > 0) {
+      md.armR.rotation.x = -2.1 + (1 - attackAnim / 0.35) * 2.4;
+    } else {
+      md.armR.rotation.x = moving ? sw * 0.55 - 0.35 : -0.25;
+    }
+    md.bodyGrp.position.y = moving ? Math.abs(sw) * 0.09 : Math.sin(elapsed * 2.6 + phase) * 0.03;
+  }
+
+  // ============================================================================
+  // 無主之城鬥獸場冠軍・狂戰魔猿（高大威猛半妖魔猿＋角鬥重甲鐵鍊＋陀螺狂風氣流！）
+  // ============================================================================
+  function createBerserkApeMesh() {
+    const root = new THREE.Group();
+    const spinPivot = new THREE.Group();
+    root.add(spinPivot);
+
+    const furMat = new THREE.MeshStandardMaterial({ color: 0x2d1c16, roughness: 0.85, metalness: 0.12 });
+    const darkFurMat = new THREE.MeshStandardMaterial({ color: 0x1a0e0b, roughness: 0.9 });
+    const chestSkinMat = new THREE.MeshStandardMaterial({ color: 0x5c3626, roughness: 0.72 });
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x7c5426, roughness: 0.38, metalness: 0.78 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x3b3c44, roughness: 0.35, metalness: 0.85 });
+    const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xb81f18, emissive: 0x4f0a06, emissiveIntensity: 0.45, roughness: 0.5 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2a1f });
+    const fangMat = new THREE.MeshBasicMaterial({ color: 0xfff5e0 });
+
+    const bodyGrp = new THREE.Group();
+    spinPivot.add(bodyGrp);
+
+    // 壯碩巨猿倒三角軀幹與胸肌、背鬃毛
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.02, 2.35, 10), furMat);
+    torso.position.set(0, 2.85, 0.08);
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(1.36, 12, 10), chestSkinMat);
+    chest.scale.set(1.06, 0.92, 0.82); chest.position.set(0, 3.15, 0.45);
+    const hump = new THREE.Mesh(new THREE.SphereGeometry(1.25, 10, 8), darkFurMat);
+    hump.scale.set(1.15, 0.85, 0.9); hump.position.set(0, 3.85, -0.35);
+
+    // 角鬥士冠軍青銅戰帶與血紅腰布
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.16, 0.52, 10), armorMat);
+    belt.position.set(0, 1.85, 0.04);
+    const beltBuckle = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), crimsonMat);
+    beltBuckle.position.set(0, 1.85, 1.18);
+    const loincloth = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 0.16), crimsonMat);
+    loincloth.position.set(0, 1.25, 0.96);
+
+    // 雙肩尖刺角鬥肩甲
+    [-1, 1].forEach((side) => {
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.78, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), armorMat);
+      pauldron.position.set(side * 1.62, 3.92, 0.05);
+      pauldron.rotation.z = -side * 0.35;
+      bodyGrp.add(pauldron);
+      for (let k = -1; k <= 1; k++) {
+        const sp = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.62, 6), ironMat);
+        sp.position.set(side * (1.78 + Math.abs(k) * 0.08), 4.42, k * 0.36);
+        sp.rotation.z = -side * 0.45;
+        bodyGrp.add(sp);
+      }
+    });
+
+    // 猙獰狂戰魔猿頭顱（赤眼、獠牙、怒吼血口、狂暴鬃冠）
+    const headGrp = new THREE.Group();
+    headGrp.position.set(0, 4.48, 0.42);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.76, 10, 9), furMat);
+    skull.scale.set(1.04, 1.0, 1.05);
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.58, 0.72), chestSkinMat);
+    snout.position.set(0, -0.22, 0.52);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.24, 0.42), darkFurMat);
+    brow.position.set(0, 0.24, 0.62);
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 6), eyeMat); eyeL.position.set(-0.28, 0.12, 0.68);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 6), eyeMat); eyeR.position.set(0.28, 0.12, 0.68);
+    const fangL = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.32, 5), fangMat); fangL.position.set(-0.24, -0.34, 0.84); fangL.rotation.x = Math.PI;
+    const fangR = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.32, 5), fangMat); fangR.position.set(0.24, -0.34, 0.84); fangR.rotation.x = Math.PI;
+    const crownBand = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.11, 6, 12), armorMat);
+    crownBand.rotation.x = Math.PI * 0.5; crownBand.position.y = 0.38;
+    headGrp.add(skull, snout, brow, eyeL, eyeR, fangL, fangR, crownBand);
+    for (let m = 0; m < 6; m++) {
+      const a = (m / 6) * Math.PI * 2;
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.65, 5), darkFurMat);
+      tuft.position.set(Math.cos(a) * 0.55, 0.58, Math.sin(a) * 0.48 - 0.15);
+      tuft.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55);
+      headGrp.add(tuft);
+    }
+
+    // 超粗巨猿長臂＋角鬥鐵拳套＋斷裂鎖鏈
+    function buildApeArm(side) {
+      const ag = new THREE.Group();
+      ag.position.set(side * 1.68, 3.72, 0.1);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.42, 1.55, 8), furMat);
+      upper.position.set(side * 0.18, -0.68, 0); upper.rotation.z = side * 0.16;
+      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.48, 1.55, 8), armorMat);
+      forearm.position.set(side * 0.34, -1.92, 0.18); forearm.rotation.x = -0.18;
+      const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68, 0), ironMat);
+      fist.position.set(side * 0.36, -2.75, 0.34);
+      const knuckleGlow = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.25, 0.35), crimsonMat);
+      knuckleGlow.position.set(side * 0.36, -2.75, 0.88);
+      // 斷裂角鬥鎖鏈
+      for (let c = 0; c < 3; c++) {
+        const lnk = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.055, 5, 8), ironMat);
+        lnk.position.set(side * (0.68 + c * 0.12), -2.2 - c * 0.24, -0.18);
+        lnk.rotation.y = c * 1.1;
+        ag.add(lnk);
+      }
+      ag.add(upper, forearm, fist, knuckleGlow);
+      return ag;
+    }
+    const armL = buildApeArm(-1);
+    const armR = buildApeArm(1);
+
+    // 粗壯魔猿雙腿與鐵護脛
+    function buildApeLeg(side) {
+      const lg = new THREE.Group();
+      lg.position.set(side * 0.72, 1.72, 0);
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.38, 1.05, 8), furMat); thigh.position.y = -0.45;
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.92, 8), armorMat); shin.position.y = -1.25;
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.34, 1.15), darkFurMat); foot.position.set(0, -1.62, 0.22);
+      lg.add(thigh, shin, foot);
+      return lg;
+    }
+    const legL = buildApeLeg(-1);
+    const legR = buildApeLeg(1);
+
+    bodyGrp.add(torso, chest, hump, belt, beltBuckle, loincloth, headGrp, armL, armR, legL, legR);
+
+    // 【瘋狂螺旋】專屬：旋轉陀螺氣流光環與 10 道飛馳狂風氣刃！
+    const spinAuraGrp = new THREE.Group();
+    spinAuraGrp.visible = false;
+    const spinMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const windMat = new THREE.MeshBasicMaterial({ color: 0xffeeb0, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const spinRings = [];
+    for (let i = 0; i < 4; i++) {
+      const r = 3.2 + i * 1.45;
+      const tor = new THREE.Mesh(new THREE.TorusGeometry(r, 0.24 + i * 0.05, 6, 28), i % 2 === 0 ? spinMat : windMat);
+      tor.rotation.x = Math.PI * 0.5 + (i % 2 === 0 ? 0.16 : -0.16);
+      tor.position.y = 1.2 + i * 1.35;
+      spinAuraGrp.add(tor);
+      spinRings.push(tor);
+    }
+    const windBlades = [];
+    const wbGeo = new THREE.PlaneGeometry(4.6, 0.85);
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2;
+      const rr = 4.6 + (k % 3) * 1.5;
+      const wb = new THREE.Mesh(wbGeo, k % 2 === 0 ? spinMat : windMat);
+      wb.position.set(Math.cos(a) * rr, 1.0 + (k % 4) * 1.25, Math.sin(a) * rr);
+      wb.rotation.y = -a;
+      spinAuraGrp.add(wb);
+      windBlades.push(wb);
+    }
+    root.add(spinAuraGrp);
+
+    return { root, spinPivot, bodyGrp, headGrp, armL, armR, legL, legR, spinAuraGrp, spinRings, windBlades, crimsonMat };
+  }
+
+  function animateBerserkApe(md, animState, elapsed, dt = 0.016) {
+    if (!md) return;
+    const isSpin = animState === 'crazy_spin';
+    if (md.spinAuraGrp) {
+      md.spinAuraGrp.visible = isSpin;
+      if (isSpin) {
+        md.spinAuraGrp.rotation.y += dt * 16.0;
+        for (let i = 0; i < md.spinRings.length; i++) {
+          md.spinRings[i].rotation.z += dt * (10 + i * 3);
+        }
+      }
+    }
+    if (isSpin) {
+      md.spinPivot.rotation.y += dt * 26.0;
+      md.armL.rotation.set(0, 0, -1.42);
+      md.armR.rotation.set(0, 0, 1.42);
+      md.bodyGrp.position.y = 0.35 + Math.sin(elapsed * 22) * 0.12;
+      return;
+    }
+    md.spinPivot.rotation.y = 0;
+    if (animState === 'leap_windup') {
+      md.bodyGrp.position.y = -0.55;
+      md.armL.rotation.set(-0.85, 0, -0.35);
+      md.armR.rotation.set(-0.85, 0, 0.35);
+      md.legL.rotation.x = -0.45; md.legR.rotation.x = -0.45;
+    } else if (animState === 'leap_air') {
+      md.bodyGrp.position.y = 0.35;
+      md.armL.rotation.set(-2.6, 0, -0.2);
+      md.armR.rotation.set(-2.6, 0, 0.2);
+      md.legL.rotation.x = 0.35; md.legR.rotation.x = -0.25;
+    } else if (animState === 'leap_slam') {
+      md.bodyGrp.position.y = -0.42;
+      md.armL.rotation.set(0.75, 0, -0.25);
+      md.armR.rotation.set(0.75, 0, 0.25);
+    } else if (animState === 'vajra_quake') {
+      const p = Math.sin(elapsed * 24);
+      md.bodyGrp.position.y = -0.3 + Math.abs(p) * 0.25;
+      md.armL.rotation.set(-1.35 + p * 1.45, 0, -0.2);
+      md.armR.rotation.set(-1.35 - p * 1.45, 0, 0.2);
+    } else if (animState === 'sandstorm') {
+      md.bodyGrp.position.y = 0.12 + Math.sin(elapsed * 12) * 0.1;
+      md.armL.rotation.set(-2.2, 0, -0.85);
+      md.armR.rotation.set(-2.2, 0, 0.85);
+    } else if (animState === 'anti_air_grab') {
+      md.bodyGrp.position.y = 0.25;
+      md.armL.rotation.set(-2.45, 0, 0.35);
+      md.armR.rotation.set(-2.45, 0, -0.35);
+    } else if (animState === 'chase') {
+      const sw = Math.sin(elapsed * 9.5);
+      md.bodyGrp.position.y = Math.abs(sw) * 0.24;
+      md.legL.rotation.x = sw * 0.62; md.legR.rotation.x = -sw * 0.62;
+      md.armL.rotation.set(-sw * 0.72, 0, -0.18);
+      md.armR.rotation.set(sw * 0.72, 0, 0.18);
+    } else {
+      const br = Math.sin(elapsed * 2.8);
+      md.bodyGrp.position.y = br * 0.12;
+      md.legL.rotation.x = 0; md.legR.rotation.x = 0;
+      md.armL.rotation.set(-0.2 + br * 0.1, 0, -0.14);
+      md.armR.rotation.set(-0.2 - br * 0.1, 0, 0.14);
+    }
+  }
+
+  // 【金剛大震盪】清晰高辨識度擴散氣流衝擊圈（提示玩家按 Shift 衝刺穿透！）
+  function createVajraQuakeRingMesh() {
+    const grp = new THREE.Group();
+    const outerMat = new THREE.MeshBasicMaterial({ color: 0xff9a2e, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const innerMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const wallMat = new THREE.MeshBasicMaterial({ color: 0xff5a26, transparent: true, opacity: 0.56, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const tor = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.16, 8, 40), outerMat);
+    tor.rotation.x = Math.PI * 0.5; tor.position.y = 0.85;
+    const floorRing = new THREE.Mesh(new THREE.RingGeometry(0.76, 1.06, 40), innerMat);
+    floorRing.rotation.x = -Math.PI * 0.5; floorRing.position.y = 0.22;
+    const airWall = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 2.5, 36, 1, true), wallMat);
+    airWall.position.y = 1.25;
+    grp.add(tor, floorRing, airWall);
+    grp.userData = { outerMat, innerMat, wallMat };
+    return grp;
+  }
+
+  // 【沙塵暴】大型旋轉荒漠風沙領域特效（狂戰魔猿＆沙幫混混共用！）
+  function createApeSandstormVfxMesh(radius = 26.0) {
+    const grp = new THREE.Group();
+    const wallMat = new THREE.MeshBasicMaterial({ color: 0xd99b44, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false });
+    const streakMat = new THREE.MeshBasicMaterial({ color: 0xffe094, transparent: true, opacity: 0.58, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.05, radius * 0.96, 16, 24, 1, true), wallMat);
+    wall.position.y = 8.0;
+    const innerWall = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.65, radius * 0.55, 13, 18, 1, true), streakMat);
+    innerWall.position.y = 6.5;
+    const floorDisk = new THREE.Mesh(new THREE.RingGeometry(radius * 0.88, radius * 1.02, 32), streakMat);
+    floorDisk.rotation.x = -Math.PI * 0.5; floorDisk.position.y = 0.18;
+    grp.add(wall, innerWall, floorDisk);
+    grp.userData = { wall, innerWall, wallMat, streakMat };
+    return grp;
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -10475,6 +10786,12 @@ window.Entities3D = (() => {
     animateDesertOutlawNpc,
     createSandTornadoMesh,
     createSandHoleMesh,
+    createSandGangThugMesh,
+    animateSandGangThug,
+    createBerserkApeMesh,
+    animateBerserkApe,
+    createVajraQuakeRingMesh,
+    createApeSandstormVfxMesh,
     createLootOrbMesh
   };
 })();

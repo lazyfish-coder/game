@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -380, maxX: 380, minZ: -5220, maxZ: 122 };
+  const WORLD_BOUNDS = { minX: -430, maxX: 430, minZ: -5820, maxZ: 122 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -45,14 +45,17 @@ window.World3D = (() => {
   const QINGYUN_SECT_MASTER_HALL = { x: 0, z: -2636 };
   const QINGYUN_SECT_MASTER_CENTER = { x: 0, z: -2636 };
   const SECT_MASTER_HALL_BOUNDS = { minX: -76, maxX: 76, minZ: -2686, maxZ: -2586, ceilingY: 62.5 };
-  // 第四域・西漠罪土（青雲宗後方純淨無盡沙海 ＋ 放大 5 倍面積的精細「無主之城」＆黑市商鋪！）
+  // 第四域・西漠罪土（青雲宗後方純淨無盡沙海 ＋ 再擴 5 倍面積的超巨型「無主之城」750m×650m：含黑市商鋪、混混聚集地、黑市鬥獸場！）
   const ENDLESS_DESERT_ENTRY = { x: 0, z: -2765 };
-  const LAWLESS_CITY_CENTER = { x: 0, z: -3760 }; // 寬 336m × 深 290m（約原本 5 倍面積！）
-  const LAWLESS_SHOP_POS = { x: 0, z: -3685 };    // 無主之城中央大道北側【無主商鋪】
-  // 三大獨立領域空間戰場（移至最深處 z = -5100，與超長無盡沙海完全隔離、零建築穿模！）
-  const FIRE_PRISON_ARENA = { x: 0, z: -5100, y: 10.0, radius: 74 };
-  const SWORD_PRISON_ARENA = { x: -220, z: -5100, y: 10.0, radius: 74 };
-  const FOREST_DOMAIN_ARENA = { x: 220, z: -5100, y: 10.0, radius: 74 };
+  const LAWLESS_CITY_CENTER = { x: 0, z: -3940 };     // 總寬 750m × 總深 650m (x: -375..+375, z: -4265..-3615)
+  const LAWLESS_SHOP_POS = { x: 0, z: -3685 };        // 無主之城中央大道南段【無主商鋪】
+  const SAND_GANG_TURF_CENTER = { x: -215, z: -3855 }; // 西區【混混聚集地】（120人4波沙幫老巢）
+  const COLOSSEUM_CENTER = { x: 0, z: -4140 };        // 北區【無主之城黑市鬥獸場】（約原無主之城大小 152m×136m，狂戰魔猿坐鎮擂台下！）
+  const COLOSSEUM_PIT_RADIUS = 50;
+  // 三大獨立領域空間戰場（移至最深處 z = -5650，與超巨型無主之城完全隔離、零建築穿模！）
+  const FIRE_PRISON_ARENA = { x: 0, z: -5650, y: 10.0, radius: 74 };
+  const SWORD_PRISON_ARENA = { x: -220, z: -5650, y: 10.0, radius: 74 };
+  const FOREST_DOMAIN_ARENA = { x: 220, z: -5650, y: 10.0, radius: 74 };
   const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
   const RIVERBANK_CENTER = { x: 0, z: -1288 };
   const GREAT_RIVER_CENTER = { x: 0, z: -1450 };
@@ -111,8 +114,8 @@ window.World3D = (() => {
       }
     }
 
-    // -13. 三大獨立領域空間戰場 (z <= -4900)：平坦領域地坪 y = 10.0m
-    if (z <= -4900) {
+    // -13. 三大獨立領域空間戰場 (z <= -5450)：平坦領域地坪 y = 10.0m
+    if (z <= -5450) {
       return 10.0;
     }
     // -12. 第四域・西漠罪土（無盡沙海、地下古國遺跡、風蝕魔窟、無主之城, z <= -2745）：金色大漠地坪 y = 6.0m
@@ -4321,10 +4324,10 @@ window.World3D = (() => {
       const desertClothTealMat = new THREE.MeshLambertMaterial({ color: 0x206a6c, side: THREE.DoubleSide });
       const desertGlowMat = new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.88 });
 
-      // 廣袤無盡沙海平地 (760m × 1540m, z: -2680 .. -4220, y = 6.0m)
-      const desertFloor = new THREE.Mesh(new THREE.PlaneGeometry(760, 1540), desertSandMat);
+      // 廣袤無盡沙海平地 (1100m × 1900m, z: -2660 .. -4560, y = 6.0m)
+      const desertFloor = new THREE.Mesh(new THREE.PlaneGeometry(1100, 1900), desertSandMat);
       desertFloor.rotation.x = -Math.PI / 2;
-      desertFloor.position.set(0, 6.0, -3450);
+      desertFloor.position.set(0, 6.0, -3610);
       desertRegionGroup.add(desertFloor);
 
       // 宗主大殿後門 → 無盡沙海斜坡石沙古道 (z: -2688 .. -2745, y: 10.0 -> 6.0)
@@ -4378,116 +4381,122 @@ window.World3D = (() => {
         obstacles.push({ x: px, z: pz, r: 3.1 * sc });
       });
 
-      // ② 【流放罪修聚集的「無主之城」—— 放大 5 倍面積（336m × 290m）＋精細荒漠屋舍、街市、商鋪！】
+      // ② 【流放罪修聚集的「無主之城」—— 再放大 5 倍面積（750m × 650m）！含黑市商鋪、西區混混聚集地、北區黑市鬥獸場！】
       const cityG = new THREE.Group();
       cityG.position.set(LAWLESS_CITY_CENTER.x, 6.0, LAWLESS_CITY_CENTER.z);
-      const cHalfW = 168; // 總寬 336m
-      const cHalfD = 145; // 總深 290m (z: -3905 .. -3615)
-      const cwH = 26;
+      const cHalfW = 375; // 總寬 750m (x: -375 .. +375)
+      const cHalfD = 325; // 總深 650m (z: -4265 .. -3615)
+      const cwH = 30;
 
-      // 城內精細砂岩鋪磚大道與中央罪修廣場
+      // 城內精細砂岩鋪磚主幹道、東西橫街與中央罪修大廣場
       const cityPaveMat = new THREE.MeshLambertMaterial({ color: 0xa68254, emissive: 0x22160a, emissiveIntensity: 0.18 });
-      const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(46, cHalfD * 2 - 10), cityPaveMat);
+      const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(54, cHalfD * 2 - 14), cityPaveMat);
       mainRoad.rotation.x = -Math.PI / 2; mainRoad.position.set(0, 0.06, 0);
-      const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(cHalfW * 2 - 20, 36), cityPaveMat);
-      crossRoad.rotation.x = -Math.PI / 2; crossRoad.position.set(0, 0.07, 0);
-      const plazaDisk = new THREE.Mesh(new THREE.CircleGeometry(44, 32), desertSandstoneMat);
-      plazaDisk.rotation.x = -Math.PI / 2; plazaDisk.position.set(0, 0.09, 0);
-      const plazaRing = new THREE.Mesh(new THREE.RingGeometry(36, 42, 32), desertRockMat);
-      plazaRing.rotation.x = -Math.PI / 2; plazaRing.position.set(0, 0.12, 0);
-      cityG.add(mainRoad, crossRoad, plazaDisk, plazaRing);
+      const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(cHalfW * 2 - 26, 44), cityPaveMat);
+      crossRoad.rotation.x = -Math.PI / 2; crossRoad.position.set(0, 0.07, 85); // 橫貫西區混混聚集地 (z = -3855) 與東區市井
+      const crossRoadNorth = new THREE.Mesh(new THREE.PlaneGeometry(cHalfW * 2 - 26, 34), cityPaveMat);
+      crossRoadNorth.rotation.x = -Math.PI / 2; crossRoadNorth.position.set(0, 0.07, -75);
+      const plazaDisk = new THREE.Mesh(new THREE.CircleGeometry(52, 32), desertSandstoneMat);
+      plazaDisk.rotation.x = -Math.PI / 2; plazaDisk.position.set(0, 0.09, 85);
+      const plazaRing = new THREE.Mesh(new THREE.RingGeometry(43, 50, 32), desertRockMat);
+      plazaRing.rotation.x = -Math.PI / 2; plazaRing.position.set(0, 0.12, 85);
+      cityG.add(mainRoad, crossRoad, crossRoadNorth, plazaDisk, plazaRing);
 
-      // 宏偉高聳城牆＋頂部城垛（垛口）＋宏偉南門樓（南門寬 46m 完全敞開！）
-      const cityNorthW = new THREE.Mesh(new THREE.BoxGeometry(cHalfW * 2 + 8, cwH, 7), desertRockMat);
+      // 宏偉高聳城牆＋頂部城垛（垛口）＋宏偉南門樓（南門寬 54m 完全敞開！）
+      const cityNorthW = new THREE.Mesh(new THREE.BoxGeometry(cHalfW * 2 + 10, cwH, 8), desertRockMat);
       cityNorthW.position.set(0, cwH * 0.5, -cHalfD);
-      const citySideGeo = new THREE.BoxGeometry(7, cwH, cHalfD * 2 + 8);
+      const citySideGeo = new THREE.BoxGeometry(8, cwH, cHalfD * 2 + 10);
       const cityWestW = new THREE.Mesh(citySideGeo, desertRockMat); cityWestW.position.set(-cHalfW, cwH * 0.5, 0);
       const cityEastW = new THREE.Mesh(citySideGeo, desertRockMat); cityEastW.position.set(cHalfW, cwH * 0.5, 0);
-      const southWingW = cHalfW - 23; // 145m 每側
-      const citySouthWingGeo = new THREE.BoxGeometry(southWingW, cwH, 7);
-      const citySouthW = new THREE.Mesh(citySouthWingGeo, desertRockMat); citySouthW.position.set(-(23 + southWingW * 0.5), cwH * 0.5, cHalfD);
-      const citySouthE = new THREE.Mesh(citySouthWingGeo, desertRockMat); citySouthE.position.set(23 + southWingW * 0.5, cwH * 0.5, cHalfD);
-      const cityGateBridge = new THREE.Mesh(new THREE.BoxGeometry(54, 9.5, 10), desertDarkRockMat);
+      const southWingW = cHalfW - 27;
+      const citySouthWingGeo = new THREE.BoxGeometry(southWingW, cwH, 8);
+      const citySouthW = new THREE.Mesh(citySouthWingGeo, desertRockMat); citySouthW.position.set(-(27 + southWingW * 0.5), cwH * 0.5, cHalfD);
+      const citySouthE = new THREE.Mesh(citySouthWingGeo, desertRockMat); citySouthE.position.set(27 + southWingW * 0.5, cwH * 0.5, cHalfD);
+      const cityGateBridge = new THREE.Mesh(new THREE.BoxGeometry(62, 10.5, 11), desertDarkRockMat);
       cityGateBridge.position.set(0, cwH - 1.5, cHalfD);
-      const cityGateRoof = new THREE.Mesh(new THREE.BoxGeometry(58, 3.0, 13), desertSandstoneMat);
-      cityGateRoof.position.set(0, cwH + 4.5, cHalfD);
-      const citySign = makeHallSignBoard('無 主 之 城', '☠️ 西漠流放罪修之城 · 內設黑市商鋪（沙龍捲／沙洞）', 48, 9.2, '#ffd87a');
-      citySign.position.set(0, cwH + 11.5, cHalfD + 5.6);
+      const cityGateRoof = new THREE.Mesh(new THREE.BoxGeometry(66, 3.2, 14), desertSandstoneMat);
+      cityGateRoof.position.set(0, cwH + 5.0, cHalfD);
+      const citySign = makeHallSignBoard('無 主 之 城', '☠️ 西漠流放罪修巨城 · 商鋪／西區混混聚集地／北區黑市鬥獸場', 56, 10.0, '#ffd87a');
+      citySign.position.set(0, cwH + 12.5, cHalfD + 6.0);
       cityG.add(cityNorthW, cityWestW, cityEastW, citySouthW, citySouthE, cityGateBridge, cityGateRoof, citySign);
 
-      // 南城牆＆北城牆垛口裝飾
-      const merlonGeo = new THREE.BoxGeometry(7.5, 4.2, 8.2);
-      for (let mx = -cHalfW + 14; mx <= cHalfW - 14; mx += 18) {
-        if (Math.abs(mx) > 28) {
-          const ms = new THREE.Mesh(merlonGeo, desertSandstoneMat); ms.position.set(mx, cwH + 2.1, cHalfD); cityG.add(ms);
+      // 南城牆＆北城牆垛口裝飾（較寬間距兼顧視覺與極致幀率）
+      const merlonGeo = new THREE.BoxGeometry(9.5, 4.6, 9.2);
+      for (let mx = -cHalfW + 24; mx <= cHalfW - 24; mx += 34) {
+        if (Math.abs(mx) > 36) {
+          const ms = new THREE.Mesh(merlonGeo, desertSandstoneMat); ms.position.set(mx, cwH + 2.3, cHalfD); cityG.add(ms);
         }
-        const mn = new THREE.Mesh(merlonGeo, desertSandstoneMat); mn.position.set(mx, cwH + 2.1, -cHalfD); cityG.add(mn);
+        const mn = new THREE.Mesh(merlonGeo, desertSandstoneMat); mn.position.set(mx, cwH + 2.3, -cHalfD); cityG.add(mn);
       }
 
-      // 6 座巨型烽火角樓與南門雙守樓（含燃燒烽火＋大型赤旗）
-      const dTowerGeo = new THREE.BoxGeometry(20, 38, 20);
-      const dTowerCapGeo = new THREE.BoxGeometry(23, 3.5, 23);
-      const dBannerGeo = new THREE.PlaneGeometry(7.0, 16.5);
-      [[-cHalfW, -cHalfD], [cHalfW, -cHalfD], [-cHalfW, cHalfD], [cHalfW, cHalfD], [-30, cHalfD], [30, cHalfD]].forEach(([tx, tz]) => {
-        const tw = new THREE.Mesh(dTowerGeo, desertDarkRockMat); tw.position.set(tx, 19, tz);
-        const cap = new THREE.Mesh(dTowerCapGeo, desertSandstoneMat); cap.position.set(tx, 39.2, tz);
-        const braz = new THREE.Mesh(new THREE.SphereGeometry(3.2, 8, 6), desertGlowMat); braz.position.set(tx, 43.2, tz);
-        const ban = new THREE.Mesh(dBannerGeo, desertBannerMat); ban.position.set(tx, 25, tz + (tz > 0 ? 10.6 : -10.6));
+      // 8 座巨型烽火角樓與南門雙守樓
+      const dTowerGeo = new THREE.BoxGeometry(24, 44, 24);
+      const dTowerCapGeo = new THREE.BoxGeometry(27, 4.0, 27);
+      const dBannerGeo = new THREE.PlaneGeometry(8.2, 19.0);
+      [
+        [-cHalfW, -cHalfD], [cHalfW, -cHalfD], [-cHalfW, cHalfD], [cHalfW, cHalfD],
+        [-34, cHalfD], [34, cHalfD], [-cHalfW, 0], [cHalfW, 0]
+      ].forEach(([tx, tz]) => {
+        const tw = new THREE.Mesh(dTowerGeo, desertDarkRockMat); tw.position.set(tx, 22, tz);
+        const cap = new THREE.Mesh(dTowerCapGeo, desertSandstoneMat); cap.position.set(tx, 45.2, tz);
+        const braz = new THREE.Mesh(new THREE.SphereGeometry(3.6, 8, 6), desertGlowMat); braz.position.set(tx, 49.5, tz);
+        const ban = new THREE.Mesh(dBannerGeo, desertBannerMat);
+        ban.position.set(tx, 28, tz + (tz >= 0 ? 12.6 : -12.6));
         cityG.add(tw, cap, braz, ban);
       });
 
-      // 精細多層荒漠沙屋建築工廠（台基＋雙層土坯砂岩主體＋屋頂女兒牆＋突出的木椽橫樑＋拱門＋發光暖黃木窗＋遮陽布棚＋貨箱陶罐！）
-      const winGeo = new THREE.BoxGeometry(2.6, 3.2, 0.5);
-      const winFrameGeo = new THREE.BoxGeometry(3.2, 3.8, 0.3);
-      const crateGeo = new THREE.BoxGeometry(2.4, 2.2, 2.4);
-      const jarGeo = new THREE.CylinderGeometry(0.65, 0.9, 1.8, 8);
-      const beamGeo = new THREE.BoxGeometry(0.65, 0.65, 2.6);
+      // 精細多層荒漠沙屋建築工廠（台基＋雙層土坯砂岩主體＋屋頂女兒牆＋拱門＋發光暖黃木窗＋遮陽布棚＋貨箱陶罐！）
+      const winGeo = new THREE.BoxGeometry(2.8, 3.4, 0.5);
+      const winFrameGeo = new THREE.BoxGeometry(3.4, 4.0, 0.3);
+      const crateGeo = new THREE.BoxGeometry(2.6, 2.4, 2.6);
+      const jarGeo = new THREE.CylinderGeometry(0.7, 0.95, 1.9, 7);
+      const beamGeo = new THREE.BoxGeometry(0.7, 0.7, 2.8);
       const canopyMats = [desertBannerMat, desertClothOchreMat, desertClothTealMat];
 
-      function buildDetailedDesertBuilding(bx, bz, w, h, d, faceDirX, styleIdx) {
+      // 依空間分區建立建築子群組，遠區自動剔除維持 60 FPS！
+      const cityBuildingsSouth = new THREE.Group();
+      const cityBuildingsEast = new THREE.Group();
+      const cityBuildingsNW = new THREE.Group();
+      cityG.add(cityBuildingsSouth, cityBuildingsEast, cityBuildingsNW);
+
+      function buildDetailedDesertBuilding(parentGrp, bx, bz, w, h, d, faceDirX, styleIdx) {
         const bg = new THREE.Group();
         bg.position.set(bx, 0, bz);
         const base = new THREE.Mesh(new THREE.BoxGeometry(w + 2.4, 1.8, d + 2.4), desertRockMat);
         base.position.y = 0.9;
         const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), styleIdx % 2 === 0 ? desertPlasterMat : desertSandstoneMat);
         body.position.y = 1.8 + h * 0.5;
-        // 屋頂女兒牆護欄
-        const para1 = new THREE.Mesh(new THREE.BoxGeometry(w + 1.0, 2.0, 1.2), desertSandstoneMat); para1.position.set(0, 1.8 + h + 1.0, d * 0.5);
-        const para2 = new THREE.Mesh(new THREE.BoxGeometry(w + 1.0, 2.0, 1.2), desertSandstoneMat); para2.position.set(0, 1.8 + h + 1.0, -d * 0.5);
-        const para3 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.0, d + 1.0), desertSandstoneMat); para3.position.set(w * 0.5, 1.8 + h + 1.0, 0);
-        const para4 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.0, d + 1.0), desertSandstoneMat); para4.position.set(-w * 0.5, 1.8 + h + 1.0, 0);
-        bg.add(base, body, para1, para2, para3, para4);
+        const roofRim = new THREE.Mesh(new THREE.BoxGeometry(w + 1.4, 1.8, d + 1.4), desertSandstoneMat);
+        roofRim.position.y = 1.8 + h + 0.9;
+        bg.add(base, body, roofRim);
 
-        // 較大建築加建二層錯落閣樓＋圓頂／木質陽台
         if (styleIdx % 3 !== 2) {
-          const uw = w * 0.64, uh = h * 0.58, ud = d * 0.62;
+          const uw = w * 0.64, uh = h * 0.56, ud = d * 0.62;
           const upper = new THREE.Mesh(new THREE.BoxGeometry(uw, uh, ud), desertSandstoneMat);
           upper.position.set(-faceDirX * w * 0.12, 1.8 + h + uh * 0.5, (styleIdx % 2 === 0 ? -1 : 1) * d * 0.1);
           const uTrim = new THREE.Mesh(new THREE.BoxGeometry(uw + 1.2, 1.0, ud + 1.2), desertRockMat);
           uTrim.position.set(upper.position.x, 1.8 + h + uh + 0.5, upper.position.z);
           bg.add(upper, uTrim);
           if (styleIdx % 3 === 0) {
-            const dome = new THREE.Mesh(new THREE.SphereGeometry(Math.min(uw, ud) * 0.42, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), desertPlasterMat);
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(Math.min(uw, ud) * 0.42, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.5), desertPlasterMat);
             dome.position.set(upper.position.x, 1.8 + h + uh + 0.8, upper.position.z);
             bg.add(dome);
           }
         }
 
-        // 面向街道立面：門洞、木椽橫樑、發光暖黃窗戶、彩色布棚、木箱與陶罐
         const fx = faceDirX * (w * 0.5 + 0.15);
-        const door = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6.2, 4.6), desertDoorMat);
-        door.position.set(fx, 4.9, 0);
-        const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.9, 7.0, 5.8), desertWoodMat);
-        doorFrame.position.set(fx - faceDirX * 0.2, 5.2, 0);
-        const canopy = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.45, d * 0.72), canopyMats[styleIdx % canopyMats.length]);
-        canopy.position.set(faceDirX * (w * 0.5 + 3.2), 8.6, 0);
+        const door = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6.4, 4.8), desertDoorMat);
+        door.position.set(fx, 5.0, 0);
+        const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.9, 7.2, 6.0), desertWoodMat);
+        doorFrame.position.set(fx - faceDirX * 0.2, 5.3, 0);
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.48, d * 0.72), canopyMats[styleIdx % canopyMats.length]);
+        canopy.position.set(faceDirX * (w * 0.5 + 3.4), 8.8, 0);
         canopy.rotation.z = faceDirX * -0.18;
         bg.add(doorFrame, door, canopy);
 
-        // 布棚支架與兩側發光窗
         [-d * 0.3, d * 0.3].forEach((wz) => {
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 8.2, 6), desertWoodMat);
-          post.position.set(faceDirX * (w * 0.5 + 6.0), 4.1, wz);
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 8.4, 6), desertWoodMat);
+          post.position.set(faceDirX * (w * 0.5 + 6.2), 4.2, wz);
           const wf = new THREE.Mesh(winFrameGeo, desertWoodMat);
           wf.rotation.y = Math.PI * 0.5; wf.position.set(fx, h * 0.72 + 1.8, wz);
           const wn = new THREE.Mesh(winGeo, desertWinGlowMat);
@@ -4496,61 +4505,74 @@ window.World3D = (() => {
           beam.rotation.y = Math.PI * 0.5; beam.position.set(fx + faceDirX * 0.8, h + 1.2, wz * 0.65);
           bg.add(post, wf, wn, beam);
         });
-        // 門口貨箱與陶罐生活細節
         const crate = new THREE.Mesh(crateGeo, desertWoodMat);
-        crate.position.set(faceDirX * (w * 0.5 + 3.2), 1.1, d * 0.28);
+        crate.position.set(faceDirX * (w * 0.5 + 3.4), 1.2, d * 0.28);
         const jar = new THREE.Mesh(jarGeo, desertRockMat);
-        jar.position.set(faceDirX * (w * 0.5 + 3.4), 0.9, -d * 0.26);
+        jar.position.set(faceDirX * (w * 0.5 + 3.6), 0.95, -d * 0.26);
         bg.add(crate, jar);
 
-        cityG.add(bg);
+        parentGrp.add(bg);
         obstacles.push({ x: LAWLESS_CITY_CENTER.x + bx, z: LAWLESS_CITY_CENTER.z + bz, r: Math.max(w, d) * 0.52 });
       }
 
-      // 沿寬闊南北中央大道＆東西四個街區佈置 20 棟精細荒漠屋舍（5 倍大城氣勢！）
-      const cityBuildings = [
-        // 南區大道兩側
-        [-52, 98, 28, 13, 24, 1, 0], [52, 98, 28, 14, 24, -1, 1],
-        [-54, 52, 30, 15, 26, 1, 2], [54, 52, 30, 13, 26, -1, 0],
-        // 北區大道兩側
-        [-54, -56, 30, 16, 26, 1, 1], [54, -56, 30, 15, 26, -1, 0],
-        [-52, -104, 28, 14, 24, 1, 2], [52, -104, 28, 16, 24, -1, 1],
-        // 西區外街（豐富街廓層次）
-        [-112, 96, 32, 16, 26, 1, 1], [-112, 48, 30, 14, 24, 1, 0],
-        [-112, -52, 32, 17, 26, 1, 2], [-112, -102, 30, 15, 24, 1, 0],
-        [-118, 0, 26, 18, 26, 1, 0],
-        // 東區外街
-        [112, 96, 32, 15, 26, -1, 0], [112, 48, 30, 16, 24, -1, 2],
-        [112, -52, 32, 14, 26, -1, 1], [112, -102, 30, 17, 24, -1, 0],
-        [118, 0, 26, 18, 26, -1, 1],
-        // 北城腳大殿式罪修客棧
-        [-18, -118, 26, 17, 20, 1, 0], [18, -118, 26, 17, 20, -1, 1]
-      ];
-      cityBuildings.forEach((b) => buildDetailedDesertBuilding(...b));
+      // 南區主大道兩側商賈沙屋 (relZ: +155 .. +280)
+      [
+        [-66, 265, 34, 15, 28, 1, 0], [66, 265, 34, 16, 28, -1, 1],
+        [-66, 210, 36, 17, 30, 1, 2], [66, 210, 36, 15, 30, -1, 0],
+        [-68, 155, 34, 16, 28, 1, 1], [68, 155, 34, 17, 28, -1, 2],
+        [-145, 255, 38, 18, 30, 1, 0], [-235, 255, 38, 16, 30, 1, 1],
+        [-145, 195, 36, 15, 28, 1, 2], [-300, 215, 34, 18, 30, 1, 0]
+      ].forEach((b) => buildDetailedDesertBuilding(cityBuildingsSouth, ...b));
 
-      // 中央大道兩側暖光荒漠燈柱
-      const lampPostGeo = new THREE.CylinderGeometry(0.32, 0.44, 10.5, 6);
-      const lampHeadGeo = new THREE.OctahedronGeometry(0.95, 0);
-      [-115, -75, -35, 35, 75, 115].forEach((lz) => {
-        [-24, 24].forEach((lx) => {
-          const lp = new THREE.Mesh(lampPostGeo, desertDarkRockMat); lp.position.set(lx, 5.25, lz);
-          const lh = new THREE.Mesh(lampHeadGeo, desertGlowMat); lh.position.set(lx, 11.0, lz);
+      // 東區繁華黑市住宅／酒館／客棧區 (relX: +68 .. +320)
+      [
+        [145, 255, 38, 17, 30, -1, 1], [235, 255, 38, 18, 30, -1, 0],
+        [145, 190, 36, 16, 28, -1, 2], [235, 185, 38, 19, 30, -1, 1],
+        [305, 190, 34, 17, 28, -1, 0],
+        [115, 20, 38, 17, 30, -1, 0], [205, 20, 38, 19, 32, -1, 1], [295, 20, 36, 18, 30, -1, 2],
+        [115, -35, 36, 16, 28, -1, 1], [205, -35, 38, 18, 30, -1, 0], [295, -35, 34, 17, 28, -1, 2],
+        [160, -145, 40, 19, 32, -1, 0], [260, -145, 40, 21, 32, -1, 1],
+        [170, -230, 38, 18, 30, -1, 2], [275, -230, 38, 20, 30, -1, 0]
+      ].forEach((b) => buildDetailedDesertBuilding(cityBuildingsEast, ...b));
+
+      // 西北區荒漠塔樓與罪修屋舍（繞開西區混混聚集地 & 北中鬥獸場）
+      [
+        [-68, -25, 34, 17, 28, 1, 0], [68, -25, 34, 16, 28, -1, 1],
+        [-165, -145, 38, 19, 30, 1, 1], [-265, -145, 40, 20, 32, 1, 0],
+        [-175, -235, 38, 18, 30, 1, 2], [-280, -235, 38, 21, 30, 1, 1]
+      ].forEach((b) => buildDetailedDesertBuilding(cityBuildingsNW, ...b));
+
+      if (!scene.userData.extraCullables) scene.userData.extraCullables = [];
+      scene.userData.extraCullables.push({ obj: cityBuildingsSouth, x: 0, z: LAWLESS_CITY_CENTER.z + 215, halfX: 340, halfZ: 145 });
+      scene.userData.extraCullables.push({ obj: cityBuildingsEast, x: 205, z: LAWLESS_CITY_CENTER.z + 10, halfX: 190, halfZ: 310 });
+      scene.userData.extraCullables.push({ obj: cityBuildingsNW, x: -175, z: LAWLESS_CITY_CENTER.z - 145, halfX: 200, halfZ: 180 });
+
+      // 中央大道兩側暖光荒漠燈柱與路標指引牌（西往混混聚集地、北往鬥獸場！）
+      const lampPostGeo = new THREE.CylinderGeometry(0.34, 0.46, 11.0, 6);
+      const lampHeadGeo = new THREE.OctahedronGeometry(1.0, 0);
+      [-105, -45, 15, 145, 205, 265].forEach((lz) => {
+        [-28, 28].forEach((lx) => {
+          const lp = new THREE.Mesh(lampPostGeo, desertDarkRockMat); lp.position.set(lx, 5.5, lz);
+          const lh = new THREE.Mesh(lampHeadGeo, desertGlowMat); lh.position.set(lx, 11.5, lz);
           cityG.add(lp, lh);
         });
       });
+      const guideSign = makeHallSignBoard('🧭 無主之城・城區路標', '⬅️ 西行：混混聚集地（120人沙幫） ｜ ⬆️ 直行北上：黑市鬥獸場（狂戰魔猿）', 42, 7.6, '#ffe066');
+      guideSign.position.set(0, 12.5, 128);
+      cityG.add(guideSign);
 
-      // 中央廣場：宏偉【無主孤城暗鐵方尖碑】
-      const cityObelisk = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 5.4, 34, 6), desertDarkRockMat);
-      cityObelisk.position.set(0, 17, 0);
-      const cityObBase = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 11.5, 3.0, 8), desertSandstoneMat);
-      cityObBase.position.set(0, 1.5, 0);
-      const cityCrown = new THREE.Mesh(new THREE.OctahedronGeometry(4.4, 0), desertGlowMat);
-      cityCrown.position.set(0, 37.5, 0);
+      // 中央十字廣場：宏偉【無主孤城暗鐵方尖碑】(位於 relZ = +85 十字路口)
+      const cityObelisk = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 5.8, 38, 6), desertDarkRockMat);
+      cityObelisk.position.set(0, 19, 85);
+      const cityObBase = new THREE.Mesh(new THREE.CylinderGeometry(10.0, 12.0, 3.2, 8), desertSandstoneMat);
+      cityObBase.position.set(0, 1.6, 85);
+      const cityCrown = new THREE.Mesh(new THREE.OctahedronGeometry(4.8, 0), desertGlowMat);
+      cityCrown.position.set(0, 41.5, 85);
       cityG.add(cityObBase, cityObelisk, cityCrown);
-      obstacles.push({ x: LAWLESS_CITY_CENTER.x, z: LAWLESS_CITY_CENTER.z, r: 9.8 });
+      obstacles.push({ x: LAWLESS_CITY_CENTER.x, z: LAWLESS_CITY_CENTER.z + 85, r: 10.2 });
 
-      // 【無主之城・黑市商鋪】專屬華麗交易亭（位於中央大道南段 z = -3685，進城直走即達！）
-      const shopRelZ = LAWLESS_SHOP_POS.z - LAWLESS_CITY_CENTER.z; // +75
+      // 【無主之城・黑市商鋪】專屬華麗交易亭（位於中央大道南段 z = -3685，進南門直走即達！）
+      const shopRelZ = LAWLESS_SHOP_POS.z - LAWLESS_CITY_CENTER.z; // +255
       const shopG = new THREE.Group();
       shopG.position.set(0, 0, shopRelZ);
       const shopFloor = new THREE.Mesh(new THREE.BoxGeometry(22, 1.2, 14), desertSandstoneMat); shopFloor.position.y = 0.6;
@@ -4563,7 +4585,6 @@ window.World3D = (() => {
         sp.position.set(px, 4.6, pz);
         shopG.add(sp);
       }));
-      // 商鋪掌櫃（包頭巾的沙漠黑市老商）
       const keeperBody = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 1.9, 8), desertClothTealMat); keeperBody.position.set(0, 2.4, 1.6);
       const keeperHead = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), desertPlasterMat); keeperHead.position.set(0, 3.7, 1.6);
       const keeperTurban = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.18, 6, 12), bossGoldMat); keeperTurban.rotation.x = Math.PI * 0.5; keeperTurban.position.set(0, 4.02, 1.6);
@@ -4578,23 +4599,136 @@ window.World3D = (() => {
       cityG.add(shopG);
       obstacles.push({ x: LAWLESS_SHOP_POS.x, z: LAWLESS_SHOP_POS.z, r: 5.5 });
 
+      // ③ 【西區：混混聚集地（沙幫老巢）】(SAND_GANG_TURF_CENTER: x = -215, z = -3855, rel: -215, +85)
+      const gangTurfG = new THREE.Group();
+      const gtRelX = SAND_GANG_TURF_CENTER.x - LAWLESS_CITY_CENTER.x;
+      const gtRelZ = SAND_GANG_TURF_CENTER.z - LAWLESS_CITY_CENTER.z;
+      gangTurfG.position.set(gtRelX, 0, gtRelZ);
+      const gtGround = new THREE.Mesh(new THREE.CircleGeometry(64, 28), new THREE.MeshLambertMaterial({ color: 0xb07c44 }));
+      gtGround.rotation.x = -Math.PI / 2; gtGround.position.y = 0.09;
+      const gtRing = new THREE.Mesh(new THREE.RingGeometry(56, 62, 28), desertDarkRockMat);
+      gtRing.rotation.x = -Math.PI / 2; gtRing.position.y = 0.12;
+      gangTurfG.add(gtGround, gtRing);
+      // 聚集地三面木刺沙壘（東側寬闊入口敞開！）
+      const barriWallGeo = new THREE.BoxGeometry(118, 6.5, 4.2);
+      const barriN = new THREE.Mesh(barriWallGeo, desertRockMat); barriN.position.set(0, 3.25, -60);
+      const barriS = new THREE.Mesh(barriWallGeo, desertRockMat); barriS.position.set(0, 3.25, 60);
+      const barriW = new THREE.Mesh(new THREE.BoxGeometry(4.2, 6.5, 120), desertRockMat); barriW.position.set(-60, 3.25, 0);
+      gangTurfG.add(barriN, barriS, barriW);
+      // 沙幫營地帳篷、戰旗、火堆與休眠沙洞痕跡
+      const tentGeo = new THREE.ConeGeometry(9.0, 9.5, 5);
+      [[-42, -38], [-44, 38], [22, -44], [22, 44]].forEach(([tx, tz], idx) => {
+        const tn = new THREE.Mesh(tentGeo, idx % 2 === 0 ? desertBannerMat : desertClothOchreMat);
+        tn.position.set(tx, 4.75, tz);
+        gangTurfG.add(tn);
+        obstacles.push({ x: SAND_GANG_TURF_CENTER.x + tx, z: SAND_GANG_TURF_CENTER.z + tz, r: 7.2 });
+      });
+      // 沙幫戰旗與東口門樓牌匾
+      const gangPoleGeo = new THREE.CylinderGeometry(0.32, 0.42, 16, 6);
+      const gangFlagGeo = new THREE.PlaneGeometry(5.8, 10.5);
+      [[56, -24], [56, 24], [-54, -52], [-54, 52]].forEach(([fx, fz]) => {
+        const pole = new THREE.Mesh(gangPoleGeo, desertWoodMat); pole.position.set(fx, 8.0, fz);
+        const flag = new THREE.Mesh(gangFlagGeo, desertBannerMat); flag.position.set(fx, 12.2, fz + 0.5);
+        gangTurfG.add(pole, flag);
+      });
+      const gangSign = makeHallSignBoard('☠️ 混混聚集地・沙幫老巢', '🌪️ 120名沙幫混混（每波30人・沙洞＆沙塵暴）', 40, 7.6, '#ff9452');
+      gangSign.rotation.y = Math.PI * 0.5;
+      gangSign.position.set(58, 15.5, 0);
+      gangTurfG.add(gangSign);
+      cityG.add(gangTurfG);
+      scene.userData.extraCullables.push({ obj: gangTurfG, x: SAND_GANG_TURF_CENTER.x, z: SAND_GANG_TURF_CENTER.z, halfX: 90, halfZ: 90 });
+
+      // 混混聚集地圍牆碰撞（東側開放）
+      const gcx = SAND_GANG_TURF_CENTER.x, gcz = SAND_GANG_TURF_CENTER.z;
+      boxWalls.push({ minX: gcx - 61, maxX: gcx + 58, minZ: gcz - 62.5, maxZ: gcz - 57.5, minY: 5.0, maxY: 16.0 });
+      boxWalls.push({ minX: gcx - 61, maxX: gcx + 58, minZ: gcz + 57.5, maxZ: gcz + 62.5, minY: 5.0, maxY: 16.0 });
+      boxWalls.push({ minX: gcx - 62.5, maxX: gcx - 57.5, minZ: gcz - 62, maxZ: gcz + 62, minY: 5.0, maxY: 16.0 });
+
+      // ④ 【北區：無主之城黑市鬥獸場（狂戰魔猿擂台下）】
+      //    外徑 152m × 136m（約還沒放大的原無主之城大小！），中央 100m 直徑擂台坑＋三層階梯觀眾看台＋16根羅馬大漠巨柱！
+      const colosseumG = new THREE.Group();
+      const colRelX = COLOSSEUM_CENTER.x - LAWLESS_CITY_CENTER.x;
+      const colRelZ = COLOSSEUM_CENTER.z - LAWLESS_CITY_CENTER.z; // -200
+      colosseumG.position.set(colRelX, 0, colRelZ);
+
+      // 中央擂台下黃沙決鬥地板（半徑 52m，赤紅戰紋圓環）
+      const pitFloorMat = new THREE.MeshLambertMaterial({ color: 0xc48b48, emissive: 0x261206, emissiveIntensity: 0.22 });
+      const pitFloor = new THREE.Mesh(new THREE.CircleGeometry(52, 36), pitFloorMat);
+      pitFloor.rotation.x = -Math.PI / 2; pitFloor.position.y = 0.11;
+      const pitInnerRing = new THREE.Mesh(new THREE.RingGeometry(18, 20.5, 36), desertBannerMat);
+      pitInnerRing.rotation.x = -Math.PI / 2; pitInnerRing.position.y = 0.15;
+      const pitOuterRing = new THREE.Mesh(new THREE.RingGeometry(47, 51, 36), desertDarkRockMat);
+      pitOuterRing.rotation.x = -Math.PI / 2; pitOuterRing.position.y = 0.15;
+      colosseumG.add(pitFloor, pitInnerRing, pitOuterRing);
+
+      // 環形三層觀眾看台＋擂台下圍牆（南側入口處 -16..+16 敞開直通擂台下！）
+      const colSegs = 24;
+      const tierSpecs = [
+        { r: 53.5, w: 14.5, h: 4.6, y: 2.3, mat: desertDarkRockMat },   // 擂台內牆（玩家從南門步入擂台下！）
+        { r: 60.5, w: 16.5, h: 9.2, y: 4.6, mat: desertRockMat },       // 第一層觀眾階梯看台
+        { r: 68.5, w: 18.8, h: 14.5, y: 7.25, mat: desertSandstoneMat },// 第二層觀眾看台
+        { r: 75.5, w: 20.8, h: 21.0, y: 10.5, mat: desertRockMat }      // 第三層外環巨牆
+      ];
+      tierSpecs.forEach((ts) => {
+        const segGeo = new THREE.BoxGeometry(ts.w, ts.h, 6.2);
+        for (let i = 0; i < colSegs; i++) {
+          const ang = (i / colSegs) * Math.PI * 2;
+          // 南側入口開口：ang 靠近 Math.PI * 0.5（sin > 0.92, 即南側 z > 0 處留 26m 寬大通道！）
+          const sx = Math.cos(ang) * ts.r;
+          const sz = Math.sin(ang) * ts.r;
+          if (sz > 0 && Math.abs(sx) < 16.5) continue;
+          const seg = new THREE.Mesh(segGeo, ts.mat);
+          seg.position.set(sx, ts.y, sz);
+          seg.rotation.y = -ang + Math.PI * 0.5;
+          colosseumG.add(seg);
+        }
+      });
+
+      // 16 根高聳鬥獸場外環拱柱、赤紅戰旗與頂部熾熱烽火盆
+      const colPillarGeo = new THREE.CylinderGeometry(2.2, 2.7, 29, 8);
+      const colCapGeo = new THREE.BoxGeometry(6.8, 2.8, 6.8);
+      const colFlagGeo = new THREE.PlaneGeometry(6.2, 14.0);
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2;
+        const px = Math.cos(ang) * 76.5;
+        const pz = Math.sin(ang) * 76.5;
+        if (pz > 50 && Math.abs(px) < 15) continue;
+        const pil = new THREE.Mesh(colPillarGeo, desertSandstoneMat); pil.position.set(px, 14.5, pz);
+        const cap = new THREE.Mesh(colCapGeo, desertDarkRockMat); cap.position.set(px, 29.8, pz);
+        const fire = new THREE.Mesh(new THREE.SphereGeometry(2.6, 8, 6), desertGlowMat); fire.position.set(px, 33.0, pz);
+        const flg = new THREE.Mesh(colFlagGeo, desertBannerMat);
+        flg.position.set(Math.cos(ang) * 71.5, 20.5, Math.sin(ang) * 71.5);
+        flg.rotation.y = -ang + Math.PI * 0.5;
+        colosseumG.add(pil, cap, fire, flg);
+      }
+
+      // 鬥獸場南側巨型拱門與冠軍牌匾
+      const colArchL = new THREE.Mesh(new THREE.BoxGeometry(10, 26, 26), desertDarkRockMat); colArchL.position.set(-19, 13, 64);
+      const colArchR = new THREE.Mesh(new THREE.BoxGeometry(10, 26, 26), desertDarkRockMat); colArchR.position.set(19, 13, 64);
+      const colArchTop = new THREE.Mesh(new THREE.BoxGeometry(48, 8.5, 26), desertRockMat); colArchTop.position.set(0, 25.5, 64);
+      const colSign = makeHallSignBoard('🏟️ 無主之城・黑市鬥獸場', '🦍 百勝冠軍【狂戰魔猿】坐鎮擂台下（20萬血・破鎖大圓滿）', 52, 9.6, '#ff6a42');
+      colSign.position.set(0, 35.0, 77.5);
+      colosseumG.add(colArchL, colArchR, colArchTop, colSign);
+      cityG.add(colosseumG);
+      scene.userData.extraCullables.push({ obj: colosseumG, x: COLOSSEUM_CENTER.x, z: COLOSSEUM_CENTER.z, halfX: 110, halfZ: 110 });
+
       desertRegionGroup.add(cityG);
 
-      // 無主之城（5倍大城）城牆碰撞（南門 x: -23..+23 完全敞開！）
+      // 無主之城（750m×650m 超巨城）城牆碰撞（南門 x: -27..+27 完全敞開！）
       const lcz = LAWLESS_CITY_CENTER.z;
-      boxWalls.push({ minX: -cHalfW - 4, maxX: cHalfW + 4, minZ: lcz - cHalfD - 4, maxZ: lcz - cHalfD + 4, minY: 5.0, maxY: 36.0 });
-      boxWalls.push({ minX: -cHalfW - 4, maxX: -cHalfW + 4, minZ: lcz - cHalfD - 4, maxZ: lcz + cHalfD + 4, minY: 5.0, maxY: 36.0 });
-      boxWalls.push({ minX: cHalfW - 4, maxX: cHalfW + 4, minZ: lcz - cHalfD - 4, maxZ: lcz + cHalfD + 4, minY: 5.0, maxY: 36.0 });
-      boxWalls.push({ minX: -cHalfW - 4, maxX: -23.5, minZ: lcz + cHalfD - 4, maxZ: lcz + cHalfD + 4, minY: 5.0, maxY: 36.0 });
-      boxWalls.push({ minX: 23.5, maxX: cHalfW + 4, minZ: lcz + cHalfD - 4, maxZ: lcz + cHalfD + 4, minY: 5.0, maxY: 36.0 });
+      boxWalls.push({ minX: -cHalfW - 5, maxX: cHalfW + 5, minZ: lcz - cHalfD - 5, maxZ: lcz - cHalfD + 5, minY: 5.0, maxY: 42.0 });
+      boxWalls.push({ minX: -cHalfW - 5, maxX: -cHalfW + 5, minZ: lcz - cHalfD - 5, maxZ: lcz + cHalfD + 5, minY: 5.0, maxY: 42.0 });
+      boxWalls.push({ minX: cHalfW - 5, maxX: cHalfW + 5, minZ: lcz - cHalfD - 5, maxZ: lcz + cHalfD + 5, minY: 5.0, maxY: 42.0 });
+      boxWalls.push({ minX: -cHalfW - 5, maxX: -27.5, minZ: lcz + cHalfD - 5, maxZ: lcz + cHalfD + 5, minY: 5.0, maxY: 42.0 });
+      boxWalls.push({ minX: 27.5, maxX: cHalfW + 5, minZ: lcz + cHalfD - 5, maxZ: lcz + cHalfD + 5, minY: 5.0, maxY: 42.0 });
 
-      // 沙海飄散黃沙微塵（240 粒，覆蓋 1.4 公里沙海，離開即停零開銷！）
+      // 沙海與無主之城飄散黃沙微塵（240 粒，離開即停零開銷！）
       const dsCount = 240;
       const dsPos = new Float32Array(dsCount * 3);
       for (let i = 0; i < dsCount; i++) {
-        dsPos[i * 3] = (Math.random() - 0.5) * 380;
-        dsPos[i * 3 + 1] = 7.0 + Math.random() * 24;
-        dsPos[i * 3 + 2] = -2720 - Math.random() * 1340;
+        dsPos[i * 3] = (Math.random() - 0.5) * 740;
+        dsPos[i * 3 + 1] = 7.0 + Math.random() * 26;
+        dsPos[i * 3 + 2] = -2720 - Math.random() * 1540;
       }
       const dsGeo = new THREE.BufferGeometry();
       dsGeo.setAttribute('position', new THREE.BufferAttribute(dsPos, 3));
@@ -5462,6 +5596,9 @@ window.World3D = (() => {
     pooledLights.forEach((l) => excludedFromCull.add(l));
 
     const cullables = [];
+    if (Array.isArray(scene.userData.extraCullables)) {
+      scene.userData.extraCullables.forEach((ec) => cullables.push(ec));
+    }
     const tmpBox = new THREE.Box3();
     scene.children.forEach((child) => {
       if (excludedFromCull.has(child) || child.isLight) return;
@@ -5630,7 +5767,7 @@ window.World3D = (() => {
       }
 
       // 三大領域空間圓形邊界碰撞（火獄 / 劍獄 / 森林，r = 71m，絕不掉出領域！）
-      if (posObj.z <= -4980) {
+      if (posObj.z <= -5520) {
         const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA];
         for (let i = 0; i < arenas.length; i++) {
           const ar = arenas[i];
@@ -5644,6 +5781,24 @@ window.World3D = (() => {
               posObj.z = ar.z + (cdz / d) * maxR;
             }
             break;
+          }
+        }
+      }
+
+      // 無主之城黑市鬥獸場環形看台碰撞（南側拱門 x: -13.5..+13.5 敞開直通擂台下！）
+      if (Math.abs(posObj.x - COLOSSEUM_CENTER.x) <= 84 && Math.abs(posObj.z - COLOSSEUM_CENTER.z) <= 84) {
+        const cdx = posObj.x - COLOSSEUM_CENTER.x;
+        const cdz = posObj.z - COLOSSEUM_CENTER.z;
+        const inSouthArch = cdz > 32 && Math.abs(cdx) < 13.5;
+        if (!inSouthArch) {
+          const dist = Math.hypot(cdx, cdz);
+          const innerR = COLOSSEUM_PIT_RADIUS - radius;
+          const outerR = 78.5 + radius;
+          if (dist > innerR && dist < outerR && dist > 0.001) {
+            const midR = (innerR + outerR) * 0.5;
+            const targetR = dist < midR ? innerR : outerR;
+            posObj.x = COLOSSEUM_CENTER.x + (cdx / dist) * targetR;
+            posObj.z = COLOSSEUM_CENTER.z + (cdz / dist) * targetR;
           }
         }
       }
@@ -5742,13 +5897,7 @@ window.World3D = (() => {
       const dz = desiredPos.z - oz;
       const rayLen = Math.hypot(dx, dy, dz);
       if (rayLen < 0.05) {
-        function refreshVisibility(focusPos) {
-      cullTimer = 99;
-      if (focusPos) update(0.016, 0, focusPos);
-    }
-
-    return {
-      refreshVisibility, x: desiredPos.x, y: desiredPos.y, z: desiredPos.z, occluded: false, groundLift: 0 };
+        return { x: desiredPos.x, y: desiredPos.y, z: desiredPos.z, occluded: false, groundLift: 0 };
       }
 
       const minT = Math.min(1.0, 2.0 / rayLen);
@@ -5919,14 +6068,14 @@ window.World3D = (() => {
       moon.position.z = fz - 220;
       moonHalo.position.z = fz - 220;
 
-      // 身處【西漠無盡沙海】時驅動漫天飄散風沙（離開即停、零開銷）
-      if (fz < -2680 && fz > -4180 && scene.userData.desertSandGeo) {
+      // 身處【西漠無盡沙海／無主之城】時驅動漫天飄散風沙（離開即停、零開銷）
+      if (fz < -2680 && fz > -4350 && scene.userData.desertSandGeo) {
         const dpAttr = scene.userData.desertSandGeo.attributes.position;
         if (dpAttr && dpAttr.array) {
           const arr = dpAttr.array;
           for (let i = 0; i < 240; i++) {
             arr[i * 3] += (10.5 + (i % 4) * 2.5) * dt;
-            if (arr[i * 3] > 170) arr[i * 3] = -170;
+            if (arr[i * 3] > 370) arr[i * 3] = -370;
           }
           dpAttr.needsUpdate = true;
         }
@@ -6140,6 +6289,9 @@ window.World3D = (() => {
       ENDLESS_DESERT_ENTRY,
       LAWLESS_CITY_CENTER,
       LAWLESS_SHOP_POS,
+      SAND_GANG_TURF_CENTER,
+      COLOSSEUM_CENTER,
+      COLOSSEUM_PIT_RADIUS,
       FIRE_PRISON_ARENA,
       SWORD_PRISON_ARENA,
       FOREST_DOMAIN_ARENA,

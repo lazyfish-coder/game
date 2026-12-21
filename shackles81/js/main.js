@@ -81,6 +81,10 @@
     firePrisonDomainUnlocked: false,  // 領域展開【火獄】
     swordPrisonDomainUnlocked: false, // 領域展開【劍獄】
     forestDomainUnlocked: false,  // 木行終極領域【森林】
+    forestDomainMastered: false,  // 擊敗狂戰魔猿【森林領域大圓滿】：木刺召喚速度 1.5 倍！
+    sandGangWavesCleared: false,  // 是否已全殲無主之城混混聚集地 120 人（4 波×30 人）
+    berserkApeDefeated: 0,        // 擊敗無主之城鬥獸場冠軍【狂戰魔猿】次數
+    berserkApeShacklesBroken: false, // 擊敗狂戰魔猿連破兩鎖（第 22、23 道）
     bodyPills: 0,                 // 持有【體修丹】數量（可賣千面鬼 10 萬靈石或服用全屬性 +10%）
     bodyPillsEaten: 0,            // 累計已服用【體修丹】數量（每顆全數據永久 +10%）
     hpPills: 0,                   // 持有【氣血丹】數量（按 7 或行囊服用：回滿血量）
@@ -550,12 +554,18 @@
     if (!world) return '青石鎮廢墟';
     if (world.isInSwordTomb && world.isInSwordTomb(player.pos.x, player.pos.z)) return '青雲宗秘境・萬古劍冢';
     if (player.pos.x <= -54 && player.pos.z <= -2016 && player.pos.z >= -2054) return '青雲禁地小徑（通往萬古劍冢）';
-    if (player.pos.z <= -4900) {
+    if (player.pos.z <= -5450) {
       if (player.pos.x < -110) return '領域展開・劍獄煉獄';
       if (player.pos.x > 110) return '領域展開・太古森林';
       return '領域展開・焦炎火獄';
     }
-    if (player.pos.z <= -3610 && Math.abs(player.pos.x) <= 172) return '西漠罪土・無主之城';
+    if (world.COLOSSEUM_CENTER && Math.hypot(player.pos.x - world.COLOSSEUM_CENTER.x, player.pos.z - world.COLOSSEUM_CENTER.z) <= 82) {
+      return '無主之城・黑市鬥獸場（擂台下）';
+    }
+    if (world.SAND_GANG_TURF_CENTER && Math.hypot(player.pos.x - world.SAND_GANG_TURF_CENTER.x, player.pos.z - world.SAND_GANG_TURF_CENTER.z) <= 72) {
+      return '無主之城・混混聚集地（沙幫老巢）';
+    }
+    if (player.pos.z <= -3610 && player.pos.z >= -4270 && Math.abs(player.pos.x) <= 380) return '西漠罪土・無主之城';
     if (player.pos.z <= -2690) return '西漠罪土・無盡沙海';
     if (player.pos.z <= -2580) return '青雲宗・宗主大殿';
     if (player.pos.z <= -2370) return '青雲宗・核心四象廣場';
@@ -1415,7 +1425,7 @@
 
   function isPlayerInLawlessCityShop() {
     if (!world || !world.LAWLESS_CITY_CENTER) return false;
-    return player.pos.z <= -3612 && player.pos.z >= -3910 && Math.abs(player.pos.x) <= 172;
+    return player.pos.z <= -3612 && player.pos.z >= -4270 && Math.abs(player.pos.x) <= 380;
   }
 
   function isPlayerInAnyShop() {
@@ -2809,6 +2819,8 @@
         ? window.Entities3D.createWatermanMesh()
         : enemyKey === 'desert_scorpion'
         ? window.Entities3D.createGiantScorpionMesh()
+        : enemyKey === 'sand_gang_thug'
+        ? window.Entities3D.createSandGangThugMesh()
         : enemyKey === 'qingyun_disciple' || enemyKey === 'qingyun_captain'
         ? window.Entities3D.createQingyunDiscipleMesh()
         : enemyKey === 'black_market_thug'
@@ -2854,6 +2866,11 @@
       swordQiCd: 2.4 + Math.random() * 1.4,
       isInnerPlazaSquad: Boolean(spawnCfg.isInnerPlazaSquad),
       squadPassive: Boolean(spawnCfg.squadPassive),
+      isSandGangWave: Boolean(spawnCfg.isSandGangWave),
+      sandBurrowCd: 1.2 + Math.random() * 2.8,
+      sandStormCd: 1.6 + Math.random() * 3.2,
+      sandEmergeTimer: 0,
+      sandBurrowPhase: 0,
       hitsTakenSinceLeap: 0,
       leapTimer: 0,
       leapDur: 0.36,
@@ -2911,8 +2928,11 @@
       mob.isFlyingSword = false;
       mob.flyAlt = 0;
       mob.hitsTakenSinceLeap = 0;
-      mob.respawnTimer = (mob.isInnerPlazaSquad && !state.innerPlazaCleared) ? 999999 : (mob.cfg.respawnTime || 14);
+      mob.respawnTimer = ((mob.isInnerPlazaSquad && !state.innerPlazaCleared) || (mob.isSandGangWave && !state.sandGangWavesCleared)) ? 999999 : (mob.cfg.respawnTime || 14);
       mob.meshData.root.visible = false;
+      if (mob.isSandGangWave && !state.sandGangWavesCleared) {
+        onSandGangThugKilled(mob);
+      }
       if (mob.isInnerPlazaSquad && !state.innerPlazaCleared) {
         const remain = mobs.filter((x) => x.isInnerPlazaSquad && x.alive).length;
         if (remain <= 0) {
@@ -3302,6 +3322,7 @@
     closeModals();
     cleanupShackleAnimMeshes();
 
+    const isBerserkApeDouble = mode === 'berserk_ape_double';
     const isSectMasterDouble = mode === 'sect_master_double';
     const isFirstElderDouble = mode === 'first_elder_double';
     const isSecondElderDouble = mode === 'second_elder_double';
@@ -3311,7 +3332,7 @@
     const isWidowDouble = mode === 'widow_double';
     const isGhostDouble = mode === 'ghost_double';
     const isWolfDouble = mode === 'wolf_double';
-    const isDouble = mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble || isSecondElderDouble || isFirstElderDouble || isSectMasterDouble;
+    const isDouble = mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble || isSecondElderDouble || isFirstElderDouble || isSectMasterDouble || isBerserkApeDouble;
     shackleAnim.active = true;
     shackleAnim.mode = mode;
     shackleAnim.timer = 0;
@@ -3492,6 +3513,7 @@
         shackleAnim.spiralRings.forEach((r) => (r.visible = true));
 
         // 永久套用枷鎖打破加成（1/3/5/7/9/11 道，每道全屬性 +20%！）
+        const isBerserkApeDouble = shackleAnim.mode === 'berserk_ape_double';
         const isSectMasterDouble = shackleAnim.mode === 'sect_master_double';
         const isFirstElderDouble = shackleAnim.mode === 'first_elder_double';
         const isSecondElderDouble = shackleAnim.mode === 'second_elder_double';
@@ -3501,12 +3523,19 @@
         const isWidowDouble = shackleAnim.mode === 'widow_double';
         const isGhostDouble = shackleAnim.mode === 'ghost_double';
         const isWolfDouble = shackleAnim.mode === 'wolf_double';
-        const isDouble = shackleAnim.mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble || isSecondElderDouble || isFirstElderDouble || isSectMasterDouble;
+        const isDouble = shackleAnim.mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble || isSecondElderDouble || isFirstElderDouble || isSectMasterDouble || isBerserkApeDouble;
         state.firstShackleBroken = true;
         state.metalAbilityUnlocked = true;
         unlockAbility('metal_spikes', true);
 
-        if (isSectMasterDouble) {
+        if (isBerserkApeDouble) {
+          state.berserkApeShacklesBroken = true;
+          state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 23);
+          state.forestDomainUnlocked = true;
+          state.forestDomainMastered = true;
+          unlockAbility('forest_domain', true);
+          if (!state._hiddenShackles.unlockedElements.includes('wood')) state._hiddenShackles.unlockedElements.push('wood');
+        } else if (isSectMasterDouble) {
           state.sectMasterShacklesBroken = true;
           state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 21);
           state.woodSpikeMastered = true;
@@ -6145,6 +6174,7 @@
       if (secondElderBoss && secondElderBoss.alive && inR(secondElderBoss.pos, 2.6)) damageSecondElderBoss(d, true);
       if (firstElderBoss && firstElderBoss.alive && inR(firstElderBoss.pos, 2.6)) damageFirstElderBoss(d, true);
       if (sectMasterBoss && sectMasterBoss.alive && inR(sectMasterBoss.pos, 2.8)) damageSectMasterBoss(d, true);
+      if (berserkApeBoss && berserkApeBoss.alive && inR(berserkApeBoss.pos, 3.4)) damageBerserkApeBoss(d, true);
       elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 1.8)) damageElderClone(cl, d, true); });
       ancientWaterSouls.forEach((as) => { if (as.alive && inR(as.pos, 1.2)) damageAncientWaterSoul(as, d, true); });
     }
@@ -9589,6 +9619,7 @@
     hitSingleBoss(secondElderBoss, damageSecondElderBoss, 2.8);
     hitSingleBoss(firstElderBoss, damageFirstElderBoss, 2.8);
     hitSingleBoss(sectMasterBoss, damageSectMasterBoss, 3.0);
+    hitSingleBoss(berserkApeBoss, damageBerserkApeBoss, 3.6);
     elderClones.forEach((cl) => {
       if (cl.alive && Math.hypot(cl.pos.x - centerPos.x, cl.pos.z - centerPos.z) <= radius + 1.4) {
         if (dmg > 0) damageElderClone(cl, dmg, isCrit);
@@ -9782,7 +9813,7 @@
         const candidates = [];
         mobs.forEach((m) => { if (m.alive && Math.hypot(m.pos.x - vastOceanState.center.x, m.pos.z - vastOceanState.center.z) <= vastOceanState.radius) candidates.push(m.pos); });
         elderClones.forEach((cl) => { if (cl.alive && Math.hypot(cl.pos.x - vastOceanState.center.x, cl.pos.z - vastOceanState.center.z) <= vastOceanState.radius) candidates.push(cl.pos); });
-        [boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces, poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss, zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss, sectMasterBoss].forEach((b) => {
+        [boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces, poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss, zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss, sectMasterBoss, berserkApeBoss].forEach((b) => {
           if (b && b.alive && Math.hypot(b.pos.x - vastOceanState.center.x, b.pos.z - vastOceanState.center.z) <= vastOceanState.radius + 4) candidates.push(b.pos);
         });
         let bitePos;
@@ -9968,7 +9999,7 @@
       [bloodWolfGod, damageBloodWolfGod, 250], [thousandFaces, damageThousandFaces, 100], [poisonWidow, damagePoisonWidow, 120],
       [ironPalmBoss, damageIronPalmBoss, 180], [giantTurtleBoss, damageGiantTurtleBoss, 260], [waterKingBoss, damageWaterKingBoss, 300],
       [zhaoWujiBoss, damageZhaoWujiBoss, 500], [namelessSoulBoss, damageNamelessSoulBoss, 600], [arrayElderBoss, damageArrayElderBoss, 450],
-      [gateGolemBoss, damageGateGolemBoss, 700], [secondElderBoss, damageSecondElderBoss, 550], [firstElderBoss, damageFirstElderBoss, 650], [sectMasterBoss, damageSectMasterBoss, 750]
+      [gateGolemBoss, damageGateGolemBoss, 700], [secondElderBoss, damageSecondElderBoss, 550], [firstElderBoss, damageFirstElderBoss, 650], [sectMasterBoss, damageSectMasterBoss, 750], [berserkApeBoss, damageBerserkApeBoss, 850]
     ];
     bosses.forEach(([b, fn, atk]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, hit: (d) => fn(d, true), atk }); });
     return list;
@@ -11170,10 +11201,12 @@
     if (!world || !world.LAWLESS_CITY_CENTER) return;
     const cz = world.LAWLESS_CITY_CENTER.z;
     const spots = [
-      [-14, cz + 115], [16, cz + 108], [-12, cz + 65], [14, cz + 58],
-      [-28, cz + 22], [28, cz + 18], [-18, cz - 26], [22, cz - 32],
-      [-14, cz - 78], [16, cz - 84], [-78, cz + 72], [78, cz + 68],
-      [-82, cz + 8], [82, cz - 6], [-76, cz - 74], [76, cz - 72]
+      [-18, cz + 285], [18, cz + 275], [-16, cz + 220], [18, cz + 210],
+      [-24, cz + 155], [24, cz + 145], [-36, cz + 92], [38, cz + 88],
+      [-18, cz + 20], [22, cz + 12], [-18, cz - 55], [20, cz - 65],
+      [98, cz + 225], [175, cz + 220], [250, cz + 140], [155, cz + 75],
+      [235, cz + 60], [160, cz - 55], [240, cz - 85], [-108, cz + 225],
+      [-185, cz + 215], [-115, cz - 65], [-210, cz - 85], [95, cz - 165]
     ];
     spots.forEach(([nx, nz], idx) => {
       const md = window.Entities3D.createDesertOutlawNpcMesh(idx);
@@ -11196,10 +11229,10 @@
 
   function updateLawlessCityNpcs(dt, elapsed) {
     if (lawlessCityNpcs.length === 0) return;
-    const nearCity = player.pos.z <= -3440 && player.pos.z >= -4100;
+    const nearCity = player.pos.z <= -3480 && player.pos.z >= -4380;
     for (let i = 0; i < lawlessCityNpcs.length; i++) {
       const n = lawlessCityNpcs[i];
-      if (!nearCity) {
+      if (!nearCity || Math.abs(n.pos.x - player.pos.x) > 185 || Math.abs(n.pos.z - player.pos.z) > 185) {
         if (n.meshData.root.visible) n.meshData.root.visible = false;
         continue;
       }
@@ -11221,9 +11254,9 @@
           const a = Math.random() * Math.PI * 2;
           const r = 8 + Math.random() * 24;
           n.target.set(
-            Math.max(-148, Math.min(148, n.home.x + Math.cos(a) * r)),
+            Math.max(-345, Math.min(345, n.home.x + Math.cos(a) * r)),
             6.0,
-            Math.max(world.LAWLESS_CITY_CENTER.z - 128, Math.min(world.LAWLESS_CITY_CENTER.z + 128, n.home.z + Math.sin(a) * r))
+            Math.max(world.LAWLESS_CITY_CENTER.z - 295, Math.min(world.LAWLESS_CITY_CENTER.z + 295, n.home.z + Math.sin(a) * r))
           );
         }
       }
@@ -11295,9 +11328,10 @@
         }
       }
     } else if (playerDomainState.kind === 'forest') {
-      // 【森林領域】：不斷從地底破土刺出木刺攻擊敵人，每根傷害 = 玩家基傷！
+      // 【森林領域】：不斷從地底破土刺出木刺攻擊敵人，每根傷害 = 玩家基傷！（大圓滿召喚速度 1.5 倍！）
       playerDomainState.tickAcc += dt;
-      if (playerDomainState.tickAcc >= 0.55) {
+      const forestSpikeInterval = state.forestDomainMastered ? (0.55 / 1.5) : 0.55;
+      if (playerDomainState.tickAcc >= forestSpikeInterval) {
         playerDomainState.tickAcc = 0;
         const target = aliveList.length > 0 ? aliveList[Math.floor(Math.random() * aliveList.length)] : null;
         const a = Math.random() * Math.PI * 2;
@@ -11524,6 +11558,7 @@
     if (secondElderBoss && secondElderBoss.alive) hitTarget('second_elder', secondElderBoss.pos, 2.8, () => damageSecondElderBoss(dmg, true));
     if (firstElderBoss && firstElderBoss.alive) hitTarget('first_elder', firstElderBoss.pos, 2.8, () => damageFirstElderBoss(dmg, true));
     if (sectMasterBoss && sectMasterBoss.alive) hitTarget('sect_master', sectMasterBoss.pos, 3.0, () => damageSectMasterBoss(dmg, true));
+    if (berserkApeBoss && berserkApeBoss.alive) hitTarget('berserk_ape', berserkApeBoss.pos, 3.6, () => damageBerserkApeBoss(dmg, true));
     elderClones.forEach((cl, ci) => { if (cl.alive) hitTarget('elder_clone_' + ci, cl.pos, 2.2, () => damageElderClone(cl, dmg, true)); });
   }
 
@@ -14966,6 +15001,736 @@
   // --------------------------------------------------------------------------
   // 6j. 【區域守關・青雲宗宗主・玄機子】（血量 20 萬！神劍700 / 萬火陣220+火 / 劍柱陣550/s / 劍炮2100 / 斬仙三式 / 80%火獄領域 / 40%劍獄領域！）
   // --------------------------------------------------------------------------
+
+  // ============================================================================
+  // 無主之城・西區【混混聚集地】120 人四波沙幫混混（每波 30 人・沙洞＆沙塵暴！）
+  // ============================================================================
+  const sandGangState = {
+    wave: 1,
+    totalWaves: 4,
+    perWave: 30,
+    killedTotal: 0,
+    waveWaiting: false,
+    nextWaveTimer: 0,
+    pool: [],
+    holes: [],
+    sandstorms: [],
+    globalBurrowCd: 0,
+    globalStormCd: 0
+  };
+
+  function _pickSandGangSpot(idx) {
+    const gc = world.SAND_GANG_TURF_CENTER || { x: -215, z: -3855 };
+    const ring = idx < 10 ? 15 : (idx < 20 ? 28 : 42);
+    const ang = (idx % 10) * (Math.PI * 2 / 10) + (idx >= 10 ? 0.31 : 0) + (Math.random() - 0.5) * 0.25;
+    return {
+      x: gc.x + Math.cos(ang) * (ring + (Math.random() - 0.5) * 6),
+      z: gc.z + Math.sin(ang) * (ring + (Math.random() - 0.5) * 6)
+    };
+  }
+
+  function _spawnSandGangHole(x, z, life = 1.4, radius = 2.6) {
+    if (sandGangState.holes.length >= 16) {
+      const old = sandGangState.holes.shift();
+      if (old && old.mesh) scene.remove(old.mesh);
+    }
+    const hm = window.Entities3D.createSandHoleMesh(radius);
+    hm.position.set(x, world.getHeightAt(x, z) + 0.05, z);
+    scene.add(hm);
+    sandGangState.holes.push({ mesh: hm, age: 0, life });
+  }
+
+  function _spawnSandGangStorm(x, z, damage = 500) {
+    if (sandGangState.sandstorms.length >= 6) return;
+    const r = (DATA.ENEMIES.sand_gang_thug && DATA.ENEMIES.sand_gang_thug.sandstormRadius) || 7.5;
+    const sm = window.Entities3D.createSandTornadoMesh(r * 0.72, 13.5);
+    sm.position.set(x, world.getHeightAt(x, z), z);
+    scene.add(sm);
+    sandGangState.sandstorms.push({
+      mesh: sm,
+      pos: new THREE.Vector3(x, world.getHeightAt(x, z), z),
+      radius: r,
+      damage,
+      age: 0,
+      duration: 3.4,
+      hitTick: 0.22
+    });
+  }
+
+  function initSandGangWavePool() {
+    if (!world || !world.SAND_GANG_TURF_CENTER) return;
+    sandGangState.pool.length = 0;
+    sandGangState.wave = 1;
+    sandGangState.killedTotal = state.sandGangWavesCleared ? 120 : 0;
+    sandGangState.waveWaiting = false;
+    sandGangState.nextWaveTimer = 0;
+    const initialCount = state.sandGangWavesCleared ? 6 : sandGangState.perWave;
+    for (let i = 0; i < sandGangState.perWave; i++) {
+      const sp = _pickSandGangSpot(i);
+      const mob = createMob({ x: sp.x, z: sp.z, isSandGangWave: true }, 'sand_gang_thug');
+      if (i >= initialCount) {
+        mob.alive = false;
+        mob.hp = 0;
+        mob.respawnTimer = 999999;
+        mob.meshData.root.visible = false;
+      } else if (state.sandGangWavesCleared) {
+        mob.respawnTimer = 22;
+      }
+      mobs.push(mob);
+      sandGangState.pool.push(mob);
+    }
+  }
+
+  function spawnNextSandGangWaveFromHoles() {
+    const gc = world.SAND_GANG_TURF_CENTER || { x: -215, z: -3855 };
+    const holeSpots = [];
+    for (let h = 0; h < 10; h++) {
+      const a = (h / 10) * Math.PI * 2 + Math.random() * 0.25;
+      const dist = 12 + (h % 3) * 14;
+      const hx = gc.x + Math.cos(a) * dist;
+      const hz = gc.z + Math.sin(a) * dist;
+      holeSpots.push({ x: hx, z: hz });
+      _spawnSandGangHole(hx, hz, 1.85, 3.4);
+    }
+    AUDIO.bossCharge(true);
+    camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.55);
+    sandGangState.pool.forEach((m, idx) => {
+      const hs = holeSpots[idx % holeSpots.length];
+      const ox = hs.x + (Math.random() - 0.5) * 4.0;
+      const oz = hs.z + (Math.random() - 0.5) * 4.0;
+      const gy = world.getHeightAt(ox, oz);
+      m.hp = m.maxHp;
+      m.alive = true;
+      m.respawnTimer = 999999;
+      m.rootedTimer = 0;
+      m.slowTimer = 0;
+      m.attackCd = 0.7 + Math.random() * 0.6;
+      m.sandBurrowCd = 4.0 + Math.random() * 5.0;
+      m.sandStormCd = 5.0 + Math.random() * 6.0;
+      m.sandEmergeTimer = 0.75;
+      m.home.set(ox, gy, oz);
+      m.pos.set(ox, gy - 2.6, oz);
+      m.meshData.root.position.copy(m.pos);
+      m.meshData.root.visible = true;
+    });
+    showToast(`🕳️ 第 ${sandGangState.wave}/${sandGangState.totalWaves} 波沙幫混混開啟【沙洞】破土而出！（30 人集結 · 已擊殺 ${sandGangState.killedTotal}/120）`, 'warn');
+  }
+
+  function onSandGangThugKilled() {
+    sandGangState.killedTotal = Math.min(120, sandGangState.killedTotal + 1);
+    const remainAlive = sandGangState.pool.reduce((acc, m) => acc + (m.alive ? 1 : 0), 0);
+    if (remainAlive > 0) return;
+
+    if (sandGangState.wave < sandGangState.totalWaves) {
+      sandGangState.wave += 1;
+      sandGangState.waveWaiting = true;
+      sandGangState.nextWaveTimer = 1.35;
+      showToast(`🌪️ 第 ${sandGangState.wave - 1} 波 30 名沙幫混混全滅！地面流沙翻湧，第 ${sandGangState.wave} 波即將從沙洞湧出！`, 'gold');
+    } else {
+      state.sandGangWavesCleared = true;
+      sandGangState.killedTotal = 120;
+      sandGangState.waveWaiting = false;
+      sandGangState.pool.forEach((m, i) => {
+        m.respawnTimer = i < 6 ? (24 + Math.random() * 10) : 999999;
+      });
+      AUDIO.bossVictory();
+      camCtrl.shakeIntensity = 0.85;
+      markUnsaved();
+      updateHUD();
+      showToast('🏆 你已全滅混混聚集地 120 名沙幫混混！倖存小弟嚇破膽吐露了【黑市鬥獸場・狂戰魔猿】的情報！', 'gold');
+      showBossRewardsModal({
+        bossName: '☠️ 混混聚集地・120 人沙幫全滅（情報揭密）',
+        subtitle: '最後一名渾身發抖的沙幫小弟撲通跪地求饒：「大俠饒命！我們一百二十號人之所以聚眾合練沙洞與沙塵暴，全是因為背後撐腰的是北邊鬥獸場的【無主之城鬥獸場冠軍・狂戰魔猿】！他在黑市擂台連勝百場，是無主之城消息最靈通的半妖戰士——您去北邊鬥獸場擂台下擊敗他，他必會成為您的情報助力！」',
+        items: [
+          '🧭 新主線指引：沿中央大道一路向北，進入【無主之城・黑市鬥獸場】擂台下！',
+          '🦍 目標強敵：【無主之城鬥獸場冠軍・狂戰魔猿】（血量 200,000）',
+          '⚠️ 情報警告：魔猿擅長大跳砸下、沙塵暴、10 秒瘋狂螺旋、5 波需衝刺閃避的【金剛大震盪】，還會把御劍飛天的對手直接抓下來！'
+        ]
+      });
+    }
+  }
+
+  function updateSandGangEffects(dt) {
+    if (sandGangState.globalBurrowCd > 0) sandGangState.globalBurrowCd = Math.max(0, sandGangState.globalBurrowCd - dt);
+    if (sandGangState.globalStormCd > 0) sandGangState.globalStormCd = Math.max(0, sandGangState.globalStormCd - dt);
+
+    if (sandGangState.waveWaiting) {
+      sandGangState.nextWaveTimer -= dt;
+      if (sandGangState.nextWaveTimer <= 0) {
+        sandGangState.waveWaiting = false;
+        spawnNextSandGangWaveFromHoles();
+      }
+    }
+
+    for (let i = sandGangState.holes.length - 1; i >= 0; i--) {
+      const h = sandGangState.holes[i];
+      h.age += dt;
+      if (h.mesh && h.mesh.userData && h.mesh.userData.swirl) {
+        h.mesh.userData.swirl.rotation.z += dt * 5.2;
+      }
+      const fade = h.age > h.life - 0.35 ? Math.max(0, (h.life - h.age) / 0.35) : 1;
+      if (h.mesh) h.mesh.scale.setScalar(0.35 + fade * 0.65);
+      if (h.age >= h.life) {
+        if (h.mesh) scene.remove(h.mesh);
+        sandGangState.holes.splice(i, 1);
+      }
+    }
+
+    for (let i = sandGangState.sandstorms.length - 1; i >= 0; i--) {
+      const st = sandGangState.sandstorms[i];
+      st.age += dt;
+      if (st.mesh) {
+        st.mesh.rotation.y += dt * 7.2;
+        if (st.mesh.userData && st.mesh.userData.shardGrp) st.mesh.userData.shardGrp.rotation.y -= dt * 11.0;
+      }
+      st.hitTick -= dt;
+      if (st.hitTick <= 0 && !player.dead) {
+        st.hitTick = 0.85;
+        const d = Math.hypot(player.pos.x - st.pos.x, player.pos.z - st.pos.z);
+        if (d <= st.radius && Math.abs(player.pos.y - st.pos.y) <= 12.0) {
+          damagePlayer(st.damage, '沙幫混混・沙塵暴');
+        }
+      }
+      if (st.age >= st.duration) {
+        if (st.mesh) scene.remove(st.mesh);
+        sandGangState.sandstorms.splice(i, 1);
+      }
+    }
+  }
+
+  // ============================================================================
+  // 無主之城鬥獸場冠軍・狂戰魔猿（20 萬血 · 坐鎮鬥獸場擂台下！）
+  // 技能：大跳砸下(1000) / 沙塵暴(5s·600/s) / 瘋狂螺旋(10s·700/s·氣流飛過) /
+  //       絕技・金剛大震盪(5波氣流圈·600/波·需按衝刺閃避) / 抓下(御劍直接抓下來)
+  // ============================================================================
+  let berserkApeBoss = null;
+  const berserkApeQuakeRings = [];
+  const berserkApeWindStreams = [];
+
+  function clearBerserkApeEffects() {
+    for (let i = berserkApeQuakeRings.length - 1; i >= 0; i--) {
+      if (berserkApeQuakeRings[i].mesh) scene.remove(berserkApeQuakeRings[i].mesh);
+    }
+    berserkApeQuakeRings.length = 0;
+    for (let i = berserkApeWindStreams.length - 1; i >= 0; i--) {
+      if (berserkApeWindStreams[i].mesh) scene.remove(berserkApeWindStreams[i].mesh);
+    }
+    berserkApeWindStreams.length = 0;
+    if (berserkApeBoss && berserkApeBoss.sandstormMesh) {
+      scene.remove(berserkApeBoss.sandstormMesh);
+      berserkApeBoss.sandstormMesh = null;
+    }
+    if (berserkApeBoss && berserkApeBoss.leapWarnRing) {
+      scene.remove(berserkApeBoss.leapWarnRing);
+      berserkApeBoss.leapWarnRing = null;
+    }
+  }
+
+  function initBerserkApeBoss() {
+    if (!world || !world.COLOSSEUM_CENTER) return;
+    const cfg = DATA.ENEMIES.boss_berserk_ape;
+    const md = window.Entities3D.createBerserkApeMesh();
+    const cx = world.COLOSSEUM_CENTER.x;
+    const cz = world.COLOSSEUM_CENTER.z;
+    const cy = world.getHeightAt(cx, cz);
+    md.root.position.set(cx, cy, cz);
+    md.root.visible = false;
+    scene.add(md.root);
+
+    berserkApeBoss = {
+      cfg,
+      meshData: md,
+      home: new THREE.Vector3(cx, cy, cz),
+      pos: new THREE.Vector3(cx, cy, cz),
+      rotY: 0,
+      hp: cfg.maxHp,
+      maxHp: cfg.maxHp,
+      alive: true,
+      engaged: false,
+      respawnTimer: 0,
+      state: 'idle',
+      stateTimer: 0,
+      skillGapTimer: 1.0,
+      skillIdx: 0,
+      hitFlash: 0,
+      rootedTimer: 0,
+      slowTimer: 0,
+      antiAirGrabCd: 0,
+      leapStart: new THREE.Vector3(cx, cy, cz),
+      leapTarget: new THREE.Vector3(cx, cy, cz),
+      leapSlamDone: false,
+      leapWarnRing: null,
+      sandstormMesh: null,
+      sandstormTick: 0,
+      spinHitTick: 0,
+      spinStreamTick: 0,
+      quakeWavesFired: 0,
+      quakeNextWaveTime: 0,
+      grabStartPos: new THREE.Vector3(cx, cy, cz),
+      grabCatchPos: new THREE.Vector3(cx, cy, cz),
+      grabCaughtPlayer: false,
+      grabSlamDone: false
+    };
+  }
+
+  function resetBerserkApeBoss() {
+    if (!berserkApeBoss) return;
+    clearBerserkApeEffects();
+    berserkApeBoss.hp = berserkApeBoss.maxHp;
+    berserkApeBoss.alive = true;
+    berserkApeBoss.engaged = false;
+    berserkApeBoss.state = 'idle';
+    berserkApeBoss.stateTimer = 0;
+    berserkApeBoss.skillGapTimer = 1.0;
+    berserkApeBoss.skillIdx = 0;
+    berserkApeBoss.rootedTimer = 0;
+    berserkApeBoss.slowTimer = 0;
+    berserkApeBoss.antiAirGrabCd = 0;
+    berserkApeBoss.pos.copy(berserkApeBoss.home);
+    berserkApeBoss.rotY = 0;
+    berserkApeBoss.meshData.root.position.copy(berserkApeBoss.home);
+    berserkApeBoss.meshData.root.rotation.y = 0;
+    berserkApeBoss.meshData.root.visible = true;
+    if (berserkApeBoss.meshData.spinAuraGrp) berserkApeBoss.meshData.spinAuraGrp.visible = false;
+    updateBossHUD();
+  }
+
+  function damageBerserkApeBoss(dmg, isCrit = false) {
+    if (!berserkApeBoss || !berserkApeBoss.alive) return;
+    berserkApeBoss.engaged = true;
+    berserkApeBoss.hp -= dmg;
+    berserkApeBoss.hitFlash = 0.14;
+    AUDIO.hit(isCrit);
+    spawnSparkBurst(new THREE.Vector3(berserkApeBoss.pos.x, berserkApeBoss.pos.y + 3.0, berserkApeBoss.pos.z), isCrit ? 0xffd25a : 0xff6b3d, isCrit ? 12 : 7, 6.5);
+    addFloatingText(
+      new THREE.Vector3(berserkApeBoss.pos.x, berserkApeBoss.pos.y + 5.8, berserkApeBoss.pos.z),
+      `${dmg}`,
+      isCrit ? '#ffd859' : '#fff5d6',
+      isCrit ? 24 : 18
+    );
+
+    if (berserkApeBoss.hp <= 0) {
+      berserkApeBoss.hp = 0;
+      berserkApeBoss.alive = false;
+      berserkApeBoss.engaged = false;
+      berserkApeBoss.respawnTimer = berserkApeBoss.cfg.respawnTime || 90;
+      berserkApeBoss.meshData.root.visible = false;
+      clearBerserkApeEffects();
+
+      state.berserkApeDefeated = (state.berserkApeDefeated || 0) + 1;
+      const firstClear = !state.berserkApeShacklesBroken;
+      AUDIO.bossVictory();
+      camCtrl.shakeIntensity = 1.35;
+      spawnRingVfx(berserkApeBoss.pos, 1.5, 28.0, 0x62ff90, 0.95, 0.35);
+      gainExp(berserkApeBoss.cfg.exp, berserkApeBoss.cfg.name);
+      gainSpiritStones(berserkApeBoss.cfg.spiritStones || 65000, berserkApeBoss.pos);
+      spawnLootOrb(new THREE.Vector3(berserkApeBoss.pos.x, berserkApeBoss.pos.y + 0.5, berserkApeBoss.pos.z), DATA.rollBossDrop());
+      markUnsaved();
+      updateBossHUD();
+      updateHUD();
+
+      const showIntelModal = () => {
+        showBossRewardsModal({
+          bossName: '🦍 無主之城鬥獸場冠軍・狂戰魔猿（結為情報助力）',
+          subtitle: '狂戰魔猿轟然單膝跪地，抹去嘴角鮮血放聲大笑：「哈哈哈哈！百戰連勝今日終於遇見真正的狠角色！你這股破鎖之威絕非凡俗——從今往後，無主之城與整個西漠罪土的地下情報，老猿替你全盤打聽！」',
+          items: [
+            '⛓️ 連破兩道靈根枷鎖（第 22、23 道枷鎖崩碎，全屬性大幅暴漲！）',
+            '🌲 【木・森林領域大圓滿】：森林領域內召喚巨木刺的速度永久提升至 1.5 倍！',
+            '🤝 情報助力解鎖：狂戰魔猿已成為你的無主之城情報夥伴，為後續西漠深處主線鋪路！'
+          ]
+        });
+      };
+
+      if (firstClear) {
+        startShackleBreakCutscene('berserk_ape_double', () => {
+          showToast('🦍 擊敗鬥獸場百勝冠軍【狂戰魔猿】！連破兩鎖並解鎖【森林領域大圓滿】（木刺速度 1.5 倍）！', 'gold');
+          showIntelModal();
+        });
+      } else {
+        showToast('🦍 再次擊敗【狂戰魔猿】！獲得豐厚修為、靈石與神裝掉落！', 'gold');
+      }
+      return;
+    }
+    updateBossHUD();
+  }
+
+  function _spawnBerserkApeWindStream(origin) {
+    if (berserkApeWindStreams.length >= 24) return;
+    const ang = Math.random() * Math.PI * 2;
+    const h = 1.0 + Math.random() * 4.5;
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.8, 0.55),
+      new THREE.MeshBasicMaterial({ color: Math.random() > 0.4 ? 0xffe494 : 0xff9f40, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    m.position.set(origin.x + Math.cos(ang) * 3.8, origin.y + h, origin.z + Math.sin(ang) * 3.8);
+    m.rotation.y = -ang + Math.PI * 0.5;
+    scene.add(m);
+    berserkApeWindStreams.push({
+      mesh: m,
+      vx: Math.cos(ang) * (24 + Math.random() * 14),
+      vz: Math.sin(ang) * (24 + Math.random() * 14),
+      age: 0,
+      life: 0.55
+    });
+  }
+
+  function updateBerserkApeEffects(dt) {
+    for (let i = berserkApeWindStreams.length - 1; i >= 0; i--) {
+      const ws = berserkApeWindStreams[i];
+      ws.age += dt;
+      ws.mesh.position.x += ws.vx * dt;
+      ws.mesh.position.z += ws.vz * dt;
+      ws.mesh.rotation.z += dt * 10;
+      const fade = Math.max(0, 1 - ws.age / ws.life);
+      if (ws.mesh.material) ws.mesh.material.opacity = fade * 0.78;
+      if (ws.age >= ws.life) {
+        scene.remove(ws.mesh);
+        berserkApeWindStreams.splice(i, 1);
+      }
+    }
+
+    for (let i = berserkApeQuakeRings.length - 1; i >= 0; i--) {
+      const qr = berserkApeQuakeRings[i];
+      qr.radius += qr.speed * dt;
+      qr.mesh.scale.set(qr.radius, 1.0, qr.radius);
+      const fade = Math.max(0, 1 - qr.radius / qr.maxRadius);
+      if (qr.mesh.userData) {
+        if (qr.mesh.userData.outerMat) qr.mesh.userData.outerMat.opacity = fade * 0.94;
+        if (qr.mesh.userData.innerMat) qr.mesh.userData.innerMat.opacity = fade * 0.85;
+        if (qr.mesh.userData.wallMat) qr.mesh.userData.wallMat.opacity = fade * 0.58;
+      }
+
+      if (!qr.resolved && !player.dead) {
+        const pd = Math.hypot(player.pos.x - qr.origin.x, player.pos.z - qr.origin.z);
+        if (Math.abs(pd - qr.radius) <= qr.thickness && Math.abs(player.pos.y - qr.origin.y) <= 7.5) {
+          qr.resolved = true;
+          if (player.dashTimer > 0) {
+            AUDIO.dash();
+            addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.1, player.pos.z), '💨 衝刺穿透氣流圈！', '#7ef7ff', 22);
+          } else {
+            damagePlayer(qr.damage, '狂戰魔猿・金剛大震盪');
+            const kd = new THREE.Vector3(player.pos.x - qr.origin.x, 0, player.pos.z - qr.origin.z).normalize();
+            player.knockbackVel.set(kd.x * 16, 0, kd.z * 16);
+            player.knockbackTimer = 0.22;
+            camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.52);
+          }
+        }
+      }
+
+      if (qr.radius >= qr.maxRadius) {
+        scene.remove(qr.mesh);
+        berserkApeQuakeRings.splice(i, 1);
+      }
+    }
+  }
+
+  function updateBerserkApeBoss(dt, elapsed) {
+    updateBerserkApeEffects(dt);
+    if (!berserkApeBoss) return;
+    if (!berserkApeBoss.alive) {
+      berserkApeBoss.respawnTimer -= dt;
+      if (berserkApeBoss.respawnTimer <= 0) resetBerserkApeBoss();
+      return;
+    }
+
+    if (berserkApeBoss.hitFlash > 0) berserkApeBoss.hitFlash = Math.max(0, berserkApeBoss.hitFlash - dt);
+    if (berserkApeBoss.rootedTimer > 0) berserkApeBoss.rootedTimer = Math.max(0, berserkApeBoss.rootedTimer - dt);
+    if (berserkApeBoss.slowTimer > 0) berserkApeBoss.slowTimer = Math.max(0, berserkApeBoss.slowTimer - dt);
+    if (berserkApeBoss.antiAirGrabCd > 0) berserkApeBoss.antiAirGrabCd = Math.max(0, berserkApeBoss.antiAirGrabCd - dt);
+
+    const b = berserkApeBoss;
+    const sk = b.cfg.skills;
+    const inDomain = isDraggedInPlayerDomain(b);
+    const distP = Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z);
+    const distHome = Math.hypot(player.pos.x - b.home.x, player.pos.z - b.home.z);
+
+    if (!b.engaged) {
+      if (!player.dead && (inDomain || distP <= b.cfg.aggroRange)) {
+        b.engaged = true;
+        b.state = 'chase';
+        b.stateTimer = 0;
+        b.skillGapTimer = 0.85;
+        AUDIO.wolfHowl();
+        showToast('🦍 【無主之城鬥獸場冠軍・狂戰魔猿】捶胸怒吼：「踏入擂台下，就拿命來戰！」', 'warn');
+        updateBossHUD();
+      } else {
+        b.meshData.root.position.copy(b.pos);
+        window.Entities3D.animateBerserkApe(b.meshData, 'idle', elapsed, dt);
+        return;
+      }
+    }
+
+    if (player.dead || (!inDomain && distHome > b.cfg.leashRange)) {
+      resetBerserkApeBoss();
+      return;
+    }
+
+    const dx = player.pos.x - b.pos.x;
+    const dz = player.pos.z - b.pos.z;
+    const spdMult = b.slowTimer > 0 ? 0.55 : 1.0;
+    const groundY = world.getHeightAt(b.pos.x, b.pos.z);
+    let animState = 'chase';
+
+    const playerGroundY = world.getHeightAt(player.pos.x, player.pos.z);
+    const playerAlt = player.pos.y - playerGroundY;
+    if (b.state === 'chase' && !player.dead && (player.swordFlight || playerAlt >= sk.antiAirGrab.triggerMinAlt) && b.antiAirGrabCd <= 0 && distP <= 46) {
+      b.state = 'anti_air_grab';
+      b.stateTimer = 0;
+      b.antiAirGrabCd = sk.antiAirGrab.cooldown || 7.5;
+      b.grabStartPos.copy(b.pos);
+      b.grabCatchPos.copy(player.pos);
+      b.grabCaughtPlayer = false;
+      b.grabSlamDone = false;
+      AUDIO.wolfHowl();
+      showToast('🦍 狂戰魔猿怒吼【抓下】：「想御劍逃跑？給老子滾下來！」', 'warn');
+    }
+
+    if (b.state === 'chase') {
+      b.rotY = Math.atan2(dx, dz);
+      if (b.rootedTimer <= 0 && distP > 4.2) {
+        const inv = 1 / Math.max(0.001, distP);
+        b.pos.x += dx * inv * b.cfg.moveSpeed * spdMult * dt;
+        b.pos.z += dz * inv * b.cfg.moveSpeed * spdMult * dt;
+        world.resolveCollision(b.pos, 2.2);
+      }
+      b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
+      b.skillGapTimer -= dt;
+      if (b.skillGapTimer <= 0) {
+        const order = ['leap_slam', 'sandstorm', 'crazy_spin', 'vajra_quake'];
+        const chosen = order[b.skillIdx % order.length];
+        b.skillIdx += 1;
+        b.state = chosen;
+        b.stateTimer = 0;
+
+        if (chosen === 'leap_slam') {
+          b.leapStart.copy(b.pos);
+          b.leapTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
+          b.leapSlamDone = false;
+          const wr = new THREE.Mesh(
+            new THREE.RingGeometry(sk.leapSlam.radius - 1.2, sk.leapSlam.radius, 36),
+            new THREE.MeshBasicMaterial({ color: 0xff4726, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+          );
+          wr.rotation.x = -Math.PI * 0.5;
+          wr.position.set(b.leapTarget.x, b.leapTarget.y + 0.22, b.leapTarget.z);
+          scene.add(wr);
+          b.leapWarnRing = wr;
+          AUDIO.bossCharge(true);
+          showToast('🦍 狂戰魔猿發動【大跳砸下】！（1000 傷 · 快閃離紅圈！）', 'warn');
+        } else if (chosen === 'sandstorm') {
+          b.sandstormTick = 0.25;
+          AUDIO.wolfHowl();
+          showToast('🌪️ 狂戰魔猿捲起【沙塵暴】！（持續 5 秒 · 每秒 600 傷！）', 'warn');
+        } else if (chosen === 'crazy_spin') {
+          b.spinHitTick = 0.15;
+          b.spinStreamTick = 0;
+          AUDIO.wolfHowl();
+          showToast('🌀 狂戰魔猿化身陀螺【瘋狂螺旋】！氣流狂飛持續 10 秒（碰觸每秒 700 傷）！', 'warn');
+        } else if (chosen === 'vajra_quake') {
+          b.quakeWavesFired = 0;
+          b.quakeNextWaveTime = sk.vajraQuake.windup;
+          AUDIO.wolfHowl();
+          showToast('💥 狂戰魔猿絕技【金剛大震盪】！連發 5 波氣流圈（600/波），請抓準時機按 [Shift] 衝刺閃避！', 'warn');
+        }
+        updateBossHUD();
+      }
+    } else if (b.state === 'leap_slam') {
+      b.stateTimer += dt;
+      const wT = sk.leapSlam.windup;
+      const aT = sk.leapSlam.airTime;
+      if (b.stateTimer < wT) {
+        animState = 'leap_windup';
+        b.rotY = Math.atan2(player.pos.x - b.pos.x, player.pos.z - b.pos.z);
+        b.leapTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
+        if (b.leapWarnRing) b.leapWarnRing.position.set(b.leapTarget.x, b.leapTarget.y + 0.22, b.leapTarget.z);
+      } else if (b.stateTimer < wT + aT) {
+        animState = 'leap_air';
+        const p = (b.stateTimer - wT) / aT;
+        b.pos.x = b.leapStart.x + (b.leapTarget.x - b.leapStart.x) * p;
+        b.pos.z = b.leapStart.z + (b.leapTarget.z - b.leapStart.z) * p;
+        const baseGy = world.getHeightAt(b.pos.x, b.pos.z);
+        b.pos.y = baseGy + Math.sin(p * Math.PI) * 21.0;
+      } else {
+        animState = 'leap_slam';
+        if (!b.leapSlamDone) {
+          b.leapSlamDone = true;
+          b.pos.set(b.leapTarget.x, world.getHeightAt(b.leapTarget.x, b.leapTarget.z), b.leapTarget.z);
+          if (b.leapWarnRing) { scene.remove(b.leapWarnRing); b.leapWarnRing = null; }
+          AUDIO.bossHeavySlam();
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.05);
+          spawnRingVfx(b.pos, 1.2, sk.leapSlam.radius, 0xff7a2e, 0.72, 0.34);
+          spawnSparkBurst(b.pos, 0xffb84d, 26, 12.0);
+          const dHit = Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z);
+          if (!player.dead && dHit <= sk.leapSlam.radius && Math.abs(player.pos.y - b.pos.y) <= 5.5) {
+            damagePlayer(sk.leapSlam.damage, '狂戰魔猿・大跳砸下');
+          }
+        }
+        if (b.stateTimer >= wT + aT + 0.55) {
+          b.state = 'chase';
+          b.stateTimer = 0;
+          b.skillGapTimer = 1.35;
+        }
+      }
+    } else if (b.state === 'sandstorm') {
+      b.stateTimer += dt;
+      animState = 'sandstorm';
+      b.rotY = Math.atan2(dx, dz);
+      b.pos.y = groundY;
+      if (b.stateTimer >= sk.sandstorm.windup) {
+        if (!b.sandstormMesh) {
+          b.sandstormMesh = window.Entities3D.createApeSandstormVfxMesh(sk.sandstorm.radius);
+          b.sandstormMesh.position.copy(b.pos);
+          scene.add(b.sandstormMesh);
+        }
+        b.sandstormMesh.position.copy(b.pos);
+        b.sandstormMesh.rotation.y += dt * 4.8;
+        if (b.sandstormMesh.userData && b.sandstormMesh.userData.innerWall) {
+          b.sandstormMesh.userData.innerWall.rotation.y -= dt * 8.2;
+        }
+        b.sandstormTick -= dt;
+        if (b.sandstormTick <= 0 && !player.dead) {
+          b.sandstormTick = 0.5;
+          if (distP <= sk.sandstorm.radius && Math.abs(player.pos.y - b.pos.y) <= 16.0) {
+            damagePlayer(Math.round(sk.sandstorm.dps * 0.5), '狂戰魔猿・沙塵暴');
+          }
+        }
+      }
+      if (b.stateTimer >= sk.sandstorm.windup + sk.sandstorm.duration) {
+        if (b.sandstormMesh) { scene.remove(b.sandstormMesh); b.sandstormMesh = null; }
+        b.state = 'chase';
+        b.stateTimer = 0;
+        b.skillGapTimer = 1.45;
+      }
+    } else if (b.state === 'crazy_spin') {
+      b.stateTimer += dt;
+      if (b.stateTimer < sk.crazySpin.windup) {
+        animState = 'leap_windup';
+      } else {
+        animState = 'crazy_spin';
+        if (b.rootedTimer <= 0 && distP > 1.2) {
+          const inv = 1 / Math.max(0.001, distP);
+          b.pos.x += dx * inv * sk.crazySpin.spinSpeed * spdMult * dt;
+          b.pos.z += dz * inv * sk.crazySpin.spinSpeed * spdMult * dt;
+          world.resolveCollision(b.pos, 2.2);
+        }
+        b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
+        b.spinStreamTick -= dt;
+        if (b.spinStreamTick <= 0) {
+          b.spinStreamTick = 0.07;
+          _spawnBerserkApeWindStream(b.pos);
+        }
+        b.spinHitTick -= dt;
+        if (b.spinHitTick <= 0 && !player.dead) {
+          b.spinHitTick = 0.25;
+          if (distP <= sk.crazySpin.hitRadius && Math.abs(player.pos.y - b.pos.y) <= 6.2) {
+            damagePlayer(Math.round(sk.crazySpin.dps * 0.25), '狂戰魔猿・瘋狂螺旋');
+          }
+        }
+      }
+      if (b.stateTimer >= sk.crazySpin.windup + sk.crazySpin.duration) {
+        b.state = 'chase';
+        b.stateTimer = 0;
+        b.skillGapTimer = 1.55;
+      }
+    } else if (b.state === 'vajra_quake') {
+      b.stateTimer += dt;
+      animState = 'vajra_quake';
+      b.rotY = Math.atan2(dx, dz);
+      b.pos.y = groundY;
+      if (b.quakeWavesFired < sk.vajraQuake.waves && b.stateTimer >= b.quakeNextWaveTime) {
+        b.quakeWavesFired += 1;
+        b.quakeNextWaveTime += sk.vajraQuake.waveInterval;
+        AUDIO.bossHeavySlam();
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.72);
+        const qm = window.Entities3D.createVajraQuakeRingMesh();
+        qm.position.set(b.pos.x, groundY + 0.08, b.pos.z);
+        qm.scale.set(2.0, 1.0, 2.0);
+        scene.add(qm);
+        berserkApeQuakeRings.push({
+          mesh: qm,
+          origin: new THREE.Vector3(b.pos.x, groundY, b.pos.z),
+          radius: 2.0,
+          speed: sk.vajraQuake.ringSpeed,
+          maxRadius: sk.vajraQuake.maxRadius,
+          thickness: sk.vajraQuake.ringThickness,
+          damage: sk.vajraQuake.damage,
+          resolved: false
+        });
+        addFloatingText(new THREE.Vector3(b.pos.x, b.pos.y + 6.2, b.pos.z), `💥 金剛大震盪 第 ${b.quakeWavesFired}/5 波！`, '#ff9a2e', 21);
+      }
+      if (b.quakeWavesFired >= sk.vajraQuake.waves && b.stateTimer >= b.quakeNextWaveTime + 0.35) {
+        b.state = 'chase';
+        b.stateTimer = 0;
+        b.skillGapTimer = 1.65;
+      }
+    } else if (b.state === 'anti_air_grab') {
+      b.stateTimer += dt;
+      animState = 'anti_air_grab';
+      const wT = sk.antiAirGrab.windup;
+      const lT = sk.antiAirGrab.leapTime;
+      const sT = sk.antiAirGrab.slamTime;
+      if (b.stateTimer < wT) {
+        b.rotY = Math.atan2(dx, dz);
+        b.grabCatchPos.copy(player.pos);
+      } else if (b.stateTimer < wT + lT) {
+        const p = (b.stateTimer - wT) / lT;
+        b.grabCatchPos.lerp(player.pos, Math.min(1, dt * 8));
+        b.pos.lerpVectors(b.grabStartPos, b.grabCatchPos, p);
+      } else if (b.stateTimer < wT + lT + sT) {
+        if (!b.grabCaughtPlayer) {
+          b.grabCaughtPlayer = true;
+          if (!player.dead && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= 14.0) {
+            player.swordFlight = false;
+            player.swordFlightAlt = 0;
+            AUDIO.hit(true);
+            addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '🦍 被魔猿凌空抓下！', '#ff5238', 24);
+          }
+        }
+        const sp = (b.stateTimer - (wT + lT)) / sT;
+        const slamGy = world.getHeightAt(b.pos.x, b.pos.z);
+        b.pos.y = b.grabCatchPos.y + (slamGy - b.grabCatchPos.y) * sp;
+        if (!player.dead && b.grabCaughtPlayer) {
+          player.swordFlight = false;
+          player.swordFlightAlt = 0;
+          player.pos.set(b.pos.x + Math.sin(b.rotY) * 2.2, Math.max(slamGy, b.pos.y), b.pos.z + Math.cos(b.rotY) * 2.2);
+        }
+      } else {
+        if (!b.grabSlamDone) {
+          b.grabSlamDone = true;
+          const slamGy = world.getHeightAt(b.pos.x, b.pos.z);
+          b.pos.y = slamGy;
+          AUDIO.bossHeavySlam();
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.0);
+          spawnRingVfx(b.pos, 1.0, 12.5, 0xff5238, 0.72, 0.3);
+          if (!player.dead && b.grabCaughtPlayer) {
+            player.pos.y = world.getHeightAt(player.pos.x, player.pos.z);
+            damagePlayer(sk.antiAirGrab.damage, '狂戰魔猿・裂空抓下');
+          }
+        }
+        if (b.stateTimer >= wT + lT + sT + 0.45) {
+          b.state = 'chase';
+          b.stateTimer = 0;
+          b.skillGapTimer = 1.25;
+        }
+      }
+    }
+
+    if (!inDomain) {
+      const cdx = b.pos.x - b.home.x;
+      const cdz = b.pos.z - b.home.z;
+      const dC = Math.hypot(cdx, cdz);
+      const maxPit = (world.COLOSSEUM_PIT_RADIUS || 50) - 3.5;
+      if (dC > maxPit && dC > 0.01) {
+        b.pos.x = b.home.x + (cdx / dC) * maxPit;
+        b.pos.z = b.home.z + (cdz / dC) * maxPit;
+      }
+    }
+
+    b.meshData.root.position.copy(b.pos);
+    b.meshData.root.rotation.y = b.rotY;
+    window.Entities3D.animateBerserkApe(b.meshData, animState, elapsed, dt);
+    updateBossHUD();
+  }
+
   let sectMasterBoss = null;
   const sectMasterProjs = [];
   const sectMasterFirePatches = [];
@@ -15141,8 +15906,8 @@
     clearSectMasterEffects();
     sectMasterBoss.domainPhase = phase;
     const ar = phase === 'fire'
-      ? ((world && world.FIRE_PRISON_ARENA) || { x: 0, z: -5100, y: 10.0 })
-      : ((world && world.SWORD_PRISON_ARENA) || { x: -220, z: -5100, y: 10.0 });
+      ? ((world && world.FIRE_PRISON_ARENA) || { x: 0, z: -5650, y: 10.0 })
+      : ((world && world.SWORD_PRISON_ARENA) || { x: -220, z: -5650, y: 10.0 });
     if (player.swordFlight) player.swordFlightAlt = 0;
     player.pos.set(ar.x, ar.y, ar.z + 24);
     if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
@@ -16867,6 +17632,7 @@
         if (secondElderBoss && secondElderBoss.alive && inR(secondElderBoss.pos, 3.0)) damageSecondElderBoss(dmg, true);
         if (firstElderBoss && firstElderBoss.alive && inR(firstElderBoss.pos, 3.0)) damageFirstElderBoss(dmg, true);
         if (sectMasterBoss && sectMasterBoss.alive && inR(sectMasterBoss.pos, 3.2)) damageSectMasterBoss(dmg, true);
+        if (berserkApeBoss && berserkApeBoss.alive && inR(berserkApeBoss.pos, 3.6)) damageBerserkApeBoss(dmg, true);
         elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 2.2)) damageElderClone(cl, dmg, true); });
       }
 
@@ -17322,6 +18088,7 @@
       if (secondElderBoss && secondElderBoss.alive) tryBeamHit(secondElderBoss.pos, () => damageSecondElderBoss(tickDmg, false), 0.8);
       if (firstElderBoss && firstElderBoss.alive) tryBeamHit(firstElderBoss.pos, () => damageFirstElderBoss(tickDmg, false), 0.8);
       if (sectMasterBoss && sectMasterBoss.alive) tryBeamHit(sectMasterBoss.pos, () => damageSectMasterBoss(tickDmg, false), 0.8);
+      if (berserkApeBoss && berserkApeBoss.alive) tryBeamHit(berserkApeBoss.pos, () => damageBerserkApeBoss(tickDmg, false), 1.1);
       elderClones.forEach((cl) => { if (cl.alive) tryBeamHit(cl.pos, () => damageElderClone(cl, tickDmg, false), 0.7); });
     }
   }
@@ -17981,6 +18748,7 @@
           if (secondElderBoss && secondElderBoss.alive && hitAt(secondElderBoss.pos, 2.8)) damageSecondElderBoss(fb.damage, true);
           if (firstElderBoss && firstElderBoss.alive && hitAt(firstElderBoss.pos, 2.8)) damageFirstElderBoss(fb.damage, true);
           if (sectMasterBoss && sectMasterBoss.alive && hitAt(sectMasterBoss.pos, 3.0)) damageSectMasterBoss(fb.damage, true);
+          if (berserkApeBoss && berserkApeBoss.alive && hitAt(berserkApeBoss.pos, 3.6)) damageBerserkApeBoss(fb.damage, true);
           elderClones.forEach((cl) => { if (cl.alive && hitAt(cl.pos, 2.0)) damageElderClone(cl, fb.damage, true); });
           ancientWaterSouls.forEach((as) => { if (as.alive && hitAt(as.pos, 1.3)) damageAncientWaterSoul(as, fb.damage, true); });
           summonedBloodWolves.forEach((sw) => { if (sw.alive && hitAt(sw.pos, 1.0)) damageSummonedBloodWolf(sw, fb.damage, true); });
@@ -21287,6 +22055,7 @@
             if (secondElderBoss && secondElderBoss.alive && hitR(secondElderBoss.pos, 2.8)) damageSecondElderBoss(bp.damage, true);
             if (firstElderBoss && firstElderBoss.alive && hitR(firstElderBoss.pos, 2.8)) damageFirstElderBoss(bp.damage, true);
             if (sectMasterBoss && sectMasterBoss.alive && hitR(sectMasterBoss.pos, 3.0)) damageSectMasterBoss(bp.damage, true);
+            if (berserkApeBoss && berserkApeBoss.alive && hitR(berserkApeBoss.pos, 3.6)) damageBerserkApeBoss(bp.damage, true);
             elderClones.forEach((cl) => { if (cl.alive && hitR(cl.pos, 2.0)) damageElderClone(cl, bp.damage, true); });
             ancientWaterSouls.forEach((as) => { if (as.alive && hitR(as.pos, 1.3)) damageAncientWaterSoul(as, bp.damage, true); });
             summonedBloodWolves.forEach((sw) => { if (sw.alive && hitR(sw.pos, 1.0)) damageSummonedBloodWolf(sw, bp.damage, true); });
@@ -21504,6 +22273,9 @@
     if (sectMasterBoss && sectMasterBoss.alive && sectMasterBoss.engaged) {
       resetSectMasterBoss();
     }
+    if (berserkApeBoss && berserkApeBoss.alive && berserkApeBoss.engaged) {
+      resetBerserkApeBoss();
+    }
     clearEnemyProjectilesAndPrisons();
 
     const overlay = document.getElementById('death-overlay');
@@ -21656,6 +22428,9 @@
     }
     if (sectMasterBoss && sectMasterBoss.alive) {
       checkHit(sectMasterBoss.pos, 3.0, () => damageSectMasterBoss(dmg, isThirdHit));
+    }
+    if (berserkApeBoss && berserkApeBoss.alive) {
+      checkHit(berserkApeBoss.pos, 3.8, () => damageBerserkApeBoss(dmg, isThirdHit));
     }
     elderClones.forEach((cl) => {
       if (cl.alive) checkHit(cl.pos, 2.0, () => damageElderClone(cl, dmg, isThirdHit));
@@ -21817,6 +22592,7 @@
     if (secondElderBoss && secondElderBoss.alive && Math.hypot(secondElderBoss.pos.x - player.pos.x, secondElderBoss.pos.z - player.pos.z) <= radius + 2.4) damageSecondElderBoss(dmg, true);
     if (firstElderBoss && firstElderBoss.alive && Math.hypot(firstElderBoss.pos.x - player.pos.x, firstElderBoss.pos.z - player.pos.z) <= radius + 2.4) damageFirstElderBoss(dmg, true);
     if (sectMasterBoss && sectMasterBoss.alive && Math.hypot(sectMasterBoss.pos.x - player.pos.x, sectMasterBoss.pos.z - player.pos.z) <= radius + 2.6) damageSectMasterBoss(dmg, true);
+    if (berserkApeBoss && berserkApeBoss.alive && Math.hypot(berserkApeBoss.pos.x - player.pos.x, berserkApeBoss.pos.z - player.pos.z) <= radius + 3.2) damageBerserkApeBoss(dmg, true);
     ancientWaterSouls.forEach((as) => {
       if (as.alive && Math.abs(as.pos.y - player.pos.y) <= 5.5 && Math.hypot(as.pos.x - player.pos.x, as.pos.z - player.pos.z) <= radius + 1.2) {
         damageAncientWaterSoul(as, dmg, true);
@@ -22365,6 +23141,13 @@
             bestTarget = { kind: 'iron_palm', ref: ironPalmBoss };
           }
         }
+        if (berserkApeBoss && berserkApeBoss.alive && (berserkApeBoss.engaged || Math.hypot(berserkApeBoss.pos.x - player.pos.x, berserkApeBoss.pos.z - player.pos.z) < 58)) {
+          const d = Math.hypot(berserkApeBoss.pos.x - z.pos.x, berserkApeBoss.pos.z - z.pos.z);
+          if (d < bestDist + 14) {
+            bestDist = d;
+            bestTarget = { kind: 'berserk_ape', ref: berserkApeBoss };
+          }
+        }
 
         if (bestTarget) {
           const tx = bestTarget.ref.pos.x;
@@ -22408,6 +23191,7 @@
             else if (bestTarget.kind === 'second_elder') damageSecondElderBoss(z.damage, false);
             else if (bestTarget.kind === 'first_elder') damageFirstElderBoss(z.damage, false);
             else if (bestTarget.kind === 'sect_master') damageSectMasterBoss(z.damage, false);
+            else if (bestTarget.kind === 'berserk_ape') damageBerserkApeBoss(z.damage, false);
             else if (bestTarget.kind === 'elder_clone') damageElderClone(bestTarget.ref, z.damage, false);
             else if (bestTarget.kind === 'ancient_soul') damageAncientWaterSoul(bestTarget.ref, z.damage, false);
           }
@@ -23288,7 +24072,7 @@
       }
 
       // 遠距小怪（距離玩家 > 95m，或步入核心 Boss 廣場時隱藏內門演武隊列）直接跳過骨架動畫與碰撞！
-      if (Math.abs(m.pos.z - player.pos.z) > 95 || (m.isInnerPlazaSquad && !innerPlazaBattleActive && player.pos.z < -2365)) {
+      if (Math.abs(m.pos.z - player.pos.z) > 95 || Math.abs(m.pos.x - player.pos.x) > 135 || (m.isInnerPlazaSquad && !innerPlazaBattleActive && player.pos.z < -2365)) {
         if (m.meshData.root.visible) m.meshData.root.visible = false;
         if (m.beamMesh && m.beamMesh.visible) m.beamMesh.visible = false;
         continue;
@@ -23304,7 +24088,7 @@
       if (m.diveCd > 0) m.diveCd -= dt;
       if (m.hitFlash > 0) {
         m.hitFlash -= dt;
-        m.meshData.flashMaterials.forEach((mat) => mat.emissive.setHex(m.hitFlash > 0 ? 0xaa2211 : 0x000000));
+        if (m.meshData.flashMaterials) m.meshData.flashMaterials.forEach((mat) => mat.emissive.setHex(m.hitFlash > 0 ? 0xaa2211 : 0x000000));
       }
 
       const isWolf = m.enemyKey === 'mountain_wolf' || m.enemyKey === 'mountain_wolf_ch2';
@@ -23315,7 +24099,41 @@
       const isCaptain = m.enemyKey === 'qingyun_captain';
       const isDisciple = m.enemyKey === 'qingyun_disciple' || isCaptain;
       const isScorpion = m.enemyKey === 'desert_scorpion';
+      const isSandGang = m.enemyKey === 'sand_gang_thug';
       if (m.swordQiCd > 0) m.swordQiCd -= dt;
+      if (isSandGang) {
+        if ((m.sandEmergeTimer || 0) > 0) {
+          m.sandEmergeTimer = Math.max(0, m.sandEmergeTimer - dt);
+          const gy = world.getHeightAt(m.pos.x, m.pos.z);
+          m.pos.y = gy - (m.sandEmergeTimer / 0.75) * 2.6;
+          m.meshData.root.position.copy(m.pos);
+          m.meshData.root.rotation.y = m.rotY;
+          window.Entities3D.animateSandGangThug(m.meshData, true, 0, elapsed, m.home.x * 0.2);
+          continue;
+        }
+        if (m.sandBurrowCd > 0) m.sandBurrowCd -= dt;
+        if (m.sandStormCd > 0) m.sandStormCd -= dt;
+        if (!player.dead && (m.rootedTimer || 0) <= 0) {
+          const pdSG = Math.hypot(player.pos.x - m.pos.x, player.pos.z - m.pos.z);
+          if (pdSG > 8.5 && pdSG <= 38.0 && m.sandBurrowCd <= 0 && sandGangState.globalBurrowCd <= 0) {
+            m.sandBurrowCd = (m.cfg.burrowCooldown || 7.2) + Math.random() * 3.0;
+            sandGangState.globalBurrowCd = 0.85;
+            _spawnSandGangHole(m.pos.x, m.pos.z, 1.1, 2.2);
+            const ang = Math.random() * Math.PI * 2;
+            const nx = player.pos.x + Math.cos(ang) * (3.5 + Math.random() * 2.5);
+            const nz = player.pos.z + Math.sin(ang) * (3.5 + Math.random() * 2.5);
+            const ny = world.getHeightAt(nx, nz);
+            m.pos.set(nx, ny, nz);
+            world.resolveCollision(m.pos, 0.7);
+            _spawnSandGangHole(m.pos.x, m.pos.z, 1.25, 2.5);
+            m.sandEmergeTimer = 0.35;
+          } else if (pdSG <= 22.0 && m.sandStormCd <= 0 && sandGangState.globalStormCd <= 0) {
+            m.sandStormCd = (m.cfg.sandstormCooldown || 9.0) + Math.random() * 4.0;
+            sandGangState.globalStormCd = 1.45;
+            _spawnSandGangStorm(player.pos.x + (Math.random() - 0.5) * 4, player.pos.z + (Math.random() - 0.5) * 4, m.cfg.damage || 500);
+          }
+        }
+      }
 
       // 內門演武廣場開戰前：小隊長教導 20 名青雲弟子齊練劍法，互不主動攻擊，直到玩家出手！
       const inPlayerDom = isDraggedInPlayerDomain(m);
@@ -23733,6 +24551,8 @@
         window.Entities3D.animateWaterman(md, { moving, casting: false }, dt, elapsed);
       } else if (isScorpion) {
         window.Entities3D.animateGiantScorpion(md, { moving, tailExtend: 0 }, dt, elapsed);
+      } else if (isSandGang) {
+        window.Entities3D.animateSandGangThug(md, moving, m.attackAnim, elapsed, m.home.x * 0.25);
       } else if (isDisciple) {
         window.Entities3D.animateQingyunDisciple(md, { moving, flying: false, attackAnim: m.attackAnim }, dt, elapsed);
       } else {
@@ -24179,6 +24999,12 @@
           damageSectMasterBoss(p.damage, true);
         }
       }
+      if (berserkApeBoss && berserkApeBoss.alive && !p.hitIds.has('berserk_ape')) {
+        if (Math.abs((berserkApeBoss.pos.y + 2.2) - p.pos.y) <= 5.2 && Math.hypot(berserkApeBoss.pos.x - p.pos.x, berserkApeBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 2.6) {
+          p.hitIds.add('berserk_ape');
+          damageBerserkApeBoss(p.damage, true);
+        }
+      }
       elderClones.forEach((cl, ci) => {
         const key = 'elder_clone_' + ci;
         if (cl.alive && !p.hitIds.has(key) && Math.hypot(cl.pos.x - p.pos.x, cl.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 1.1) {
@@ -24308,6 +25134,9 @@
         hit = true;
       } else if (sectMasterBoss && sectMasterBoss.alive && Math.abs((sectMasterBoss.pos.y + 1.8) - sp.pos.y) <= 3.6 && Math.hypot(sectMasterBoss.pos.x - sp.pos.x, sectMasterBoss.pos.z - sp.pos.z) <= 3.0) {
         damageSectMasterBoss(sp.damage, true);
+        hit = true;
+      } else if (berserkApeBoss && berserkApeBoss.alive && Math.abs((berserkApeBoss.pos.y + 2.2) - sp.pos.y) <= 4.4 && Math.hypot(berserkApeBoss.pos.x - sp.pos.x, berserkApeBoss.pos.z - sp.pos.z) <= 3.6) {
+        damageBerserkApeBoss(sp.damage, true);
         hit = true;
       } else if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs((namelessSoulBoss.pos.y + 1.6) - sp.pos.y) <= 3.2 && Math.hypot(namelessSoulBoss.pos.x - sp.pos.x, namelessSoulBoss.pos.z - sp.pos.z) < 2.6) {
         damageNamelessSoulBoss(sp.damage, true);
@@ -24754,6 +25583,33 @@
         const fTxt = `🔥 青雲宗・大長老（HP ${Math.ceil(firstElderBoss.hp).toLocaleString()} / 160,000）`;
         overlayCtx.fillStyle = 'rgba(0,0,0,0.85)'; overlayCtx.fillText(fTxt, fp.x + 1, fp.y + 1);
         overlayCtx.fillStyle = '#ff9944'; overlayCtx.fillText(fTxt, fp.x, fp.y);
+      }
+    }
+    if (world && world.SAND_GANG_TURF_CENTER && !state.sandGangWavesCleared && Math.hypot(player.pos.x - world.SAND_GANG_TURF_CENTER.x, player.pos.z - world.SAND_GANG_TURF_CENTER.z) <= 95) {
+      const aliveWave = sandGangState.pool.reduce((a, m) => a + (m.alive ? 1 : 0), 0);
+      const bannerTxt = `☠️ 混混聚集地・沙幫第 ${sandGangState.wave}/${sandGangState.totalWaves} 波｜本波剩餘 ${aliveWave}/30 人｜總擊殺 ${sandGangState.killedTotal}/120`;
+      overlayCtx.save();
+      overlayCtx.font = 'bold 16px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      overlayCtx.textAlign = 'center';
+      const bx = overlayCanvas.width * 0.5;
+      const by = 112;
+      overlayCtx.fillStyle = 'rgba(28, 14, 6, 0.78)';
+      overlayCtx.fillRect(bx - 270, by - 22, 540, 32);
+      overlayCtx.strokeStyle = '#ff9a3d';
+      overlayCtx.lineWidth = 1.6;
+      overlayCtx.strokeRect(bx - 270, by - 22, 540, 32);
+      overlayCtx.fillStyle = '#ffd87a';
+      overlayCtx.fillText(bannerTxt, bx, by);
+      overlayCtx.restore();
+    }
+    if (berserkApeBoss && berserkApeBoss.alive && Math.hypot(berserkApeBoss.pos.x - player.pos.x, berserkApeBoss.pos.z - player.pos.z) < 125) {
+      const ap = projectToScreen(new THREE.Vector3(berserkApeBoss.pos.x, berserkApeBoss.pos.y + 6.4, berserkApeBoss.pos.z));
+      if (ap) {
+        overlayCtx.font = 'bold 15px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        overlayCtx.textAlign = 'center';
+        const aTxt = `🦍 鬥獸場冠軍・狂戰魔猿（HP ${Math.ceil(berserkApeBoss.hp).toLocaleString()} / 200,000）`;
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.85)'; overlayCtx.fillText(aTxt, ap.x + 1, ap.y + 1);
+        overlayCtx.fillStyle = '#ff8b42'; overlayCtx.fillText(aTxt, ap.x, ap.y);
       }
     }
     if (sectMasterBoss && sectMasterBoss.alive && Math.hypot(sectMasterBoss.pos.x - player.pos.x, sectMasterBoss.pos.z - player.pos.z) < 120) {
@@ -25656,7 +26512,7 @@
         if (btnEl) btnEl.classList.toggle('active-flight', playerDomainState.active && playerDomainState.kind === 'sword');
       } else if (abId === 'forest_domain') {
         setSlotCd(player.skillForestDomainCooldown, 60.0);
-        if (costEl) costEl.textContent = (playerDomainState.active && playerDomainState.kind === 'forest') ? `森林中 ${(30 - playerDomainState.timer).toFixed(0)}s` : '30s連環木刺·CD60s';
+        if (costEl) costEl.textContent = (playerDomainState.active && playerDomainState.kind === 'forest') ? `森林中 ${(30 - playerDomainState.timer).toFixed(0)}s` : (state.forestDomainMastered ? '大圓滿·1.5倍刺速' : '30s連環木刺·CD60s');
         if (btnEl) btnEl.classList.toggle('active-flight', playerDomainState.active && playerDomainState.kind === 'forest');
       } else if (abId === 'sand_tornado') {
         setSlotCd(player.skillSandTornadoCooldown, 20.0);
@@ -25774,7 +26630,7 @@
           extraInfo = `<div class="ab-extra">劍道領域：拖入劍獄 <strong>30 秒</strong>，領域內神劍不斷橫空飛斬，每劍造成 <strong>${swD} 傷害（1 倍基傷）</strong>｜ 冷卻 60 秒</div>`;
         } else if (ab.id === 'forest_domain' && unlocked) {
           const fsD = Math.round(getComputedStats().attack);
-          extraInfo = `<div class="ab-extra">木行領域：拖入太古森林 <strong>30 秒</strong>，地底不斷破土刺出巨木刺，每根造成 <strong>${fsD} 傷害（1 倍基傷）</strong>｜ 冷卻 60 秒</div>`;
+          extraInfo = `<div class="ab-extra">木行領域${state.forestDomainMastered ? '【大圓滿 · 1.5 倍召刺速度】' : ''}：拖入太古森林 <strong>30 秒</strong>，地底不斷破土刺出巨木刺，每根造成 <strong>${fsD} 傷害（1 倍基傷）</strong>｜ 冷卻 60 秒</div>`;
         }
 
         let actions = '';
@@ -25814,6 +26670,7 @@
     const barWrap = document.getElementById('boss-hud');
     if (!barWrap) return;
 
+    const showBerserkApe = berserkApeBoss && berserkApeBoss.alive && berserkApeBoss.engaged;
     const showNameless = namelessSoulBoss && namelessSoulBoss.alive && namelessSoulBoss.engaged;
     const showSectMaster = sectMasterBoss && sectMasterBoss.alive && sectMasterBoss.engaged;
     const showFirstElder = firstElderBoss && firstElderBoss.alive && firstElderBoss.engaged;
@@ -25840,7 +26697,7 @@
       }
     };
 
-    if (!showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       if (AUDIO.setBgmMode) AUDIO.setBgmMode('calm');
       syncBgmBtn('calm');
@@ -25855,6 +26712,27 @@
     const castWrap = document.getElementById('boss-cast-wrap');
     const castName = document.getElementById('boss-cast-name');
     const castFill = document.getElementById('boss-cast-fill');
+
+    if (showBerserkApe) {
+      if (tagEl) tagEl.textContent = '🏟️ 無主之城・黑市鬥獸場擂台下 · 百勝半妖冠軍';
+      if (nameEl) nameEl.textContent = berserkApeBoss.cfg.name;
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(berserkApeBoss.hp).toLocaleString()} / ${berserkApeBoss.maxHp.toLocaleString()}`;
+      document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (berserkApeBoss.hp / berserkApeBoss.maxHp) * 100)}%`;
+      if (castWrap) {
+        castWrap.classList.remove('hidden');
+        const am = {
+          leap_slam: '🦍 【大跳砸下】高躍重砸地面（1000 傷 · 快閃開紅圈）！',
+          sandstorm: '🌪️ 【沙塵暴】狂暴流沙席捲 5 秒（每秒 600 傷）！',
+          crazy_spin: '🌀 【瘋狂螺旋】化身巨型陀螺氣流飛斬 10 秒（碰觸每秒 700 傷）！',
+          vajra_quake: '💥 【絕技・金剛大震盪】5 波氣流圈擴散（600/波 · 按 [Shift] 衝刺閃避！）',
+          anti_air_grab: '🖐️ 【裂空抓下】魔猿躍空把御劍玩家直接抓回地面重摔！'
+        };
+        const ad = { leap_slam: 1.2, sandstorm: 5.55, crazy_spin: 10.5, vajra_quake: 5.9, anti_air_grab: 1.1 };
+        castName.textContent = am[berserkApeBoss.state] || '🦍 狂戰魔猿捶胸蓄勢待發…（御劍將觸發【抓下】！）';
+        castFill.style.width = `${Math.min(100, (berserkApeBoss.stateTimer / (ad[berserkApeBoss.state] || 1.5)) * 100)}%`;
+      }
+      return;
+    }
 
     if (showSectMaster) {
       const pLbl = sectMasterBoss.domainPhase === 'fire' ? ' · 🔥 火獄領域展開中' : (sectMasterBoss.domainPhase === 'sword' ? ' · ⚔️ 劍獄領域展開中' : ' · 區域守關');
@@ -27002,6 +27880,7 @@
     closeModals();
     if (playerDomainState.active) endPlayerDomainExpansion(true);
     if (sectMasterBoss && sectMasterBoss.alive && sectMasterBoss.engaged) resetSectMasterBoss();
+    if (berserkApeBoss && berserkApeBoss.alive && berserkApeBoss.engaged) resetBerserkApeBoss();
     spiritBoatSailAnim.active = true;
     spiritBoatSailAnim.timer = 0;
     spiritBoatSailAnim.duration = 1.55;
@@ -27038,7 +27917,7 @@
         camCtrl.yaw = 0;
         if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
         if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
-        if (wp.id === 'endless_desert' || wp.id === 'demon_cave' || wp.id === 'lawless_city') {
+        if (wp.id === 'endless_desert' || wp.id === 'demon_cave' || wp.id === 'lawless_city' || wp.id === 'sand_gang_turf' || wp.id === 'colosseum') {
           if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
         }
         updateHUD();
@@ -27224,6 +28103,7 @@
       state.swordPrisonDomainUnlocked = true;
     } else if (abId === 'forest_domain') {
       state.forestDomainUnlocked = true;
+      if (master) state.forestDomainMastered = true;
     } else if (abId === 'sand_tornado') {
       state.sandTornadoUnlocked = true;
     } else if (abId === 'sand_burrow') {
@@ -28352,7 +29232,27 @@
           if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
           if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
           if (playerDomainState.active) endPlayerDomainExpansion(true);
-          tx = 0; tz = -3645; rotY = Math.PI; yaw = 0; msg = '☠️ 已傳送至 5 倍荒漠大城【無主之城】南門！正前方即為【黑市商鋪】（按 O 可買沙龍捲＆沙洞）！'; col = 0xffd87a;
+          tx = 0; tz = -3645; rotY = Math.PI; yaw = 0; msg = '☠️ 已傳送至再擴 5 倍的超巨型【無主之城】南門！正前方即為【黑市商鋪】，西行至【混混聚集地】，直行北上至【黑市鬥獸場】！'; col = 0xffd87a;
+        } else if (dest === 'sand_gang_turf') {
+          unlockAllGates();
+          state.waterElementUnlocked = true;
+          state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
+          state.sectMasterDefeated = Math.max(1, state.sectMasterDefeated || 0);
+          state.spiritBoatUnlocked = true;
+          if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
+          if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
+          if (playerDomainState.active) endPlayerDomainExpansion(true);
+          tx = -178; tz = -3855; rotY = -Math.PI * 0.5; yaw = Math.PI * 0.5; msg = '🌪️ 已傳送至【無主之城・混混聚集地】入口！共 120 名沙幫混混（每波 30 人，全清後沙洞湧出下一波）！'; col = 0xff9a3d;
+        } else if (dest === 'colosseum_ape') {
+          unlockAllGates();
+          state.waterElementUnlocked = true;
+          state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
+          state.sectMasterDefeated = Math.max(1, state.sectMasterDefeated || 0);
+          state.spiritBoatUnlocked = true;
+          if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
+          if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
+          if (playerDomainState.active) endPlayerDomainExpansion(true);
+          tx = 0; tz = -4102; rotY = Math.PI; yaw = 0; msg = '🦍 已傳送至【無主之城・黑市鬥獸場】南門！步入擂台下即可挑戰 20 萬血【狂戰魔猿】！'; col = 0xff5a36;
         }
         closeModals();
         player.pos.set(tx, world.getHeightAt(tx, tz), tz);
@@ -29086,6 +29986,8 @@
     initSecondElderBoss();
     initFirstElderBoss();
     initSectMasterBoss();
+    initSandGangWavePool();
+    initBerserkApeBoss();
     if (world && world.setRearWallBroken) {
       world.setRearWallBroken(Boolean(state.rearWallBroken));
     }
@@ -29124,7 +30026,7 @@
     const allBosses = [
       boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces,
       poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss,
-      zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss, sectMasterBoss
+      zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss, sectMasterBoss, berserkApeBoss
     ];
     for (let i = 0; i < allBosses.length; i++) {
       const b = allBosses[i];
@@ -29290,6 +30192,8 @@
         if (_bossShouldTick(secondElderBoss, 210) || secondElderProjs.length > 0) updateSecondElderBoss(effDt, simElapsed);
         if (_bossShouldTick(firstElderBoss, 210) || firstElderProjs.length > 0 || firstElderFirePatches.length > 0 || firstElderFirePillars.length > 0 || firstElderMeteors.length > 0 || firstElderHellHand.active) updateFirstElderBoss(effDt, simElapsed);
         if (_bossShouldTick(sectMasterBoss, 210) || sectMasterProjs.length > 0 || sectMasterFirePatches.length > 0 || sectMasterSwordPillars.length > 0 || sectMasterDomainSwords.length > 0 || sectMasterMeteors.length > 0) updateSectMasterBoss(effDt, simElapsed);
+        updateSandGangEffects(effDt);
+        if (_bossShouldTick(berserkApeBoss, 220) || berserkApeQuakeRings.length > 0 || berserkApeWindStreams.length > 0) updateBerserkApeBoss(effDt, simElapsed);
       if (player.meshData && player.meshData.pAxeBladeMat && isPlayerWieldingPanguAxe()) {
         player.meshData.pAxeBladeMat.emissiveIntensity = 0.72 + Math.sin(simElapsed * 3.8) * 0.22;
       }

@@ -4154,14 +4154,48 @@ window.World3D = (() => {
         const fl = new THREE.Mesh(seFlameGeo, brazierFlameMat); fl.position.set(bx, 4.8, bz);
         smG.add(bowl, fl);
       });
-      // 雙層帝王金頂（總高達 106m！）
+      // 雙層帝王金頂（總高達 106m！支援【地火流星】砸破金頂 → 靈力修復！）
+      const smCeilingIntact = new THREE.Group();
       const smRoofEave = new THREE.Mesh(new THREE.BoxGeometry(170, 4.0, 118), smRoofMat);
       smRoofEave.position.y = smWallH + 2.0;
       const smRoof1 = new THREE.Mesh(new THREE.ConeGeometry(116, 28, 4), smRoofMat);
       smRoof1.rotation.y = Math.PI / 4; smRoof1.position.y = smWallH + 17.5;
       const smRoof2 = new THREE.Mesh(new THREE.ConeGeometry(72, 22, 4), bossGoldMat);
       smRoof2.rotation.y = Math.PI / 4; smRoof2.position.y = smWallH + 36.5;
-      smG.add(smRoofEave, smRoof1, smRoof2);
+      smCeilingIntact.add(smRoofEave, smRoof1, smRoof2);
+      smG.add(smCeilingIntact);
+
+      const smCeilingBroken = new THREE.Group();
+      const smBrokenRim1 = new THREE.Mesh(new THREE.BoxGeometry(170, 4.0, 32), smRoofMat);
+      smBrokenRim1.position.set(0, smWallH + 2.0, -43);
+      const smBrokenRim2 = new THREE.Mesh(new THREE.BoxGeometry(170, 4.0, 32), smRoofMat);
+      smBrokenRim2.position.set(0, smWallH + 2.0, 43);
+      const smBrokenRim3 = new THREE.Mesh(new THREE.BoxGeometry(46, 4.0, 56), smRoofMat);
+      smBrokenRim3.position.set(-62, smWallH + 2.0, 0);
+      const smBrokenRim4 = new THREE.Mesh(new THREE.BoxGeometry(46, 4.0, 56), smRoofMat);
+      smBrokenRim4.position.set(62, smWallH + 2.0, 0);
+      const smHoleGlow = new THREE.Mesh(
+        new THREE.RingGeometry(24, 34, 24),
+        new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+      );
+      smHoleGlow.rotation.x = -Math.PI / 2;
+      smHoleGlow.position.y = smWallH + 0.5;
+      smCeilingBroken.add(smBrokenRim1, smBrokenRim2, smBrokenRim3, smBrokenRim4, smHoleGlow);
+      smCeilingBroken.visible = false;
+      smG.add(smCeilingBroken);
+
+      const smRepairSeal = new THREE.Mesh(
+        new THREE.RingGeometry(8, 36, 32),
+        new THREE.MeshBasicMaterial({ color: 0x6effdf, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+      );
+      smRepairSeal.rotation.x = -Math.PI / 2;
+      smRepairSeal.position.y = smWallH + 1.0;
+      smRepairSeal.visible = false;
+      smG.add(smRepairSeal);
+
+      scene.userData.smCeilingIntact = smCeilingIntact;
+      scene.userData.smCeilingBroken = smCeilingBroken;
+      scene.userData.smRepairSeal = smRepairSeal;
 
       const smSign = makeHallSignBoard('青雲宗・宗主大殿', '👑 區域守關・宗主玄機子（劍火雙絕）', 44, 9.2, '#ffe066');
       smSign.position.set(0, 36.0, 54.4);
@@ -4943,6 +4977,12 @@ window.World3D = (() => {
       if (scene.userData.feRepairSeal) scene.userData.feRepairSeal.visible = (mode === 'repairing');
     }
 
+    function setSectMasterCeilingState(mode = 'intact') {
+      if (scene.userData.smCeilingIntact) scene.userData.smCeilingIntact.visible = (mode === 'intact');
+      if (scene.userData.smCeilingBroken) scene.userData.smCeilingBroken.visible = (mode !== 'intact');
+      if (scene.userData.smRepairSeal) scene.userData.smRepairSeal.visible = (mode === 'repairing');
+    }
+
     function setGreenGateAwakened(awakened) {
       if (scene.userData.greenGatePortalVeil) {
         scene.userData.greenGatePortalVeil.visible = !!awakened;
@@ -5498,6 +5538,7 @@ window.World3D = (() => {
       setInnerGateOpened,
       setGreenGateAwakened,
       setFirstElderCeilingState,
+      setSectMasterCeilingState,
       triggerBellStrike,
       resolveCollision,
       resolveCameraPosition,

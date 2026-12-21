@@ -14066,6 +14066,7 @@
   const sectMasterFirePatches = [];
   const sectMasterSwordPillars = [];
   const sectMasterDomainSwords = [];
+  const sectMasterMeteors = [];
 
   function clearSectMasterEffects() {
     for (let i = sectMasterProjs.length - 1; i >= 0; i--) {
@@ -14085,6 +14086,15 @@
       scene.remove(sectMasterDomainSwords[i].mesh);
     }
     sectMasterDomainSwords.length = 0;
+    for (let i = sectMasterMeteors.length - 1; i >= 0; i--) {
+      scene.remove(sectMasterMeteors[i].mesh);
+      if (sectMasterMeteors[i].ring) {
+        scene.remove(sectMasterMeteors[i].ring);
+        if (sectMasterMeteors[i].ring.geometry) sectMasterMeteors[i].ring.geometry.dispose();
+        if (sectMasterMeteors[i].ring.material) sectMasterMeteors[i].ring.material.dispose();
+      }
+    }
+    sectMasterMeteors.length = 0;
     if (sectMasterBoss && sectMasterBoss.roofDisc) {
       scene.remove(sectMasterBoss.roofDisc);
       sectMasterBoss.roofDisc = null;
@@ -14198,6 +14208,7 @@
   function resetSectMasterBoss() {
     if (!sectMasterBoss) return;
     clearSectMasterEffects();
+    if (world && world.setSectMasterCeilingState) world.setSectMasterCeilingState('intact');
     worldSlowMoTimer = 0;
     sectMasterBoss.hp = sectMasterBoss.cfg.maxHp;
     sectMasterBoss.maxHp = sectMasterBoss.cfg.maxHp;
@@ -14448,6 +14459,62 @@
       }
     }
 
+    // 2b. 更新宗主【地火流星】5 倍超巨型末日熔岩流星（大殿內砸破金頂→靈力修復；領域內自蒼穹降臨！）
+    for (let i = sectMasterMeteors.length - 1; i >= 0; i--) {
+      const mt = sectMasterMeteors[i];
+      mt.age += dt;
+      mt.ring.rotation.z += dt * 4.5;
+      if (mt.age < mt.windup) {
+        mt.mesh.position.set(mt.targetPos.x, 148, mt.targetPos.z);
+        if (mt.mesh.userData && mt.mesh.userData.coreGroup) {
+          mt.mesh.userData.coreGroup.rotation.y += dt * 1.2;
+          mt.mesh.userData.tailGroup.rotation.y -= dt * 2.2;
+        }
+      } else {
+        const fp = Math.min(1, (mt.age - mt.windup) / mt.fallTime);
+        const easeFall = 0.42 * fp + 0.58 * (fp * fp);
+        const curY = 148 - (148 - 28) * easeFall;
+        mt.mesh.position.set(mt.targetPos.x, curY, mt.targetPos.z);
+        if (mt.mesh.userData && mt.mesh.userData.coreGroup) {
+          mt.mesh.userData.coreGroup.rotation.x += dt * 1.35;
+          mt.mesh.userData.coreGroup.rotation.y += dt * 1.85;
+          mt.mesh.userData.tailGroup.rotation.y -= dt * 3.8;
+          mt.mesh.userData.ring1.scale.setScalar(1.0 + Math.sin(elapsed * 16) * 0.12);
+          mt.mesh.userData.ring2.scale.setScalar(0.84 + Math.cos(elapsed * 14) * 0.1);
+        }
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.16 + fp * 0.34);
+        if (!mt.roofSmashed && !mt.inDomain && curY <= 84) {
+          mt.roofSmashed = true;
+          if (world && world.setSectMasterCeilingState) world.setSectMasterCeilingState('broken');
+          AUDIO.floorSmash();
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.1);
+          spawnSparkBurst(new THREE.Vector3(sectMasterBoss.home.x, 62, sectMasterBoss.home.z), 0xff8c2b, 20, 22);
+          showToast('💥 宗主【地火流星】砸穿帝王金頂緩緩壓下！！快衝出 52m 赤紅爆區！', 'warn');
+        }
+        if (fp >= 1) {
+          AUDIO.heavenSplitExplosion(false);
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.0);
+          spawnEarthfireMeteorExplosion(mt.targetPos.x, 10.1, mt.targetPos.z, sk.earthfireMeteor.radius);
+          spawnSparkBurst(new THREE.Vector3(mt.targetPos.x, 18.0, mt.targetPos.z), 0xffe066, 24, 26);
+          addFloatingText(new THREE.Vector3(mt.targetPos.x, 22.0, mt.targetPos.z), '☄️ 宗主・地火流星轟爆！(2500傷)', '#ff5a18', 28);
+          if (!player.dead && Math.hypot(player.pos.x - mt.targetPos.x, player.pos.z - mt.targetPos.z) <= sk.earthfireMeteor.radius) {
+            damagePlayer(sk.earthfireMeteor.damage, '玄機子・地火流星');
+          }
+          const fCnt = sk.earthfireMeteor.fireCount || 16;
+          for (let k = 0; k < fCnt; k++) {
+            const a = (k / fCnt) * Math.PI * 2 + Math.random() * 0.35;
+            const r = k === 0 ? 0 : (10 + Math.random() * 36);
+            _spawnSectMasterFirePatch(mt.targetPos.x + Math.cos(a) * r, mt.targetPos.z + Math.sin(a) * r, sk.earthfireMeteor.fireRadius || 6.2, sk.earthfireMeteor.fireDuration || 10.0, sk.earthfireMeteor.fireDps || 200);
+          }
+          scene.remove(mt.mesh);
+          scene.remove(mt.ring);
+          if (mt.ring.geometry) mt.ring.geometry.dispose();
+          if (mt.ring.material) mt.ring.material.dispose();
+          sectMasterMeteors.splice(i, 1);
+        }
+      }
+    }
+
     // 3. 更新【劍柱陣】10 道移動青金劍氣柱（每秒 550 傷！）
     for (let i = sectMasterSwordPillars.length - 1; i >= 0; i--) {
       const pl = sectMasterSwordPillars[i];
@@ -14562,7 +14629,7 @@
       return;
     }
 
-    const skillCycle = ['divine_sword', 'sword_cannon', 'myriad_fire_array', 'slash1', 'sword_pillar_array', 'slash2', 'slash3'];
+    const skillCycle = ['divine_sword', 'sword_cannon', 'myriad_fire_array', 'earthfire_meteor', 'slash1', 'sword_pillar_array', 'slash2', 'slash3'];
     let moving = false;
     sectMasterBoss.stateTimer += dt;
     sectMasterBoss.rotY = Math.atan2(dxP, dzP);
@@ -14639,6 +14706,22 @@
           scene.add(cg);
           sectMasterBoss.chargeVfx = cg;
           showToast('⚔️ 玄機子舉劍蓄力 3 秒——【斬仙術・二式】即將四面八方狂射劍氣（衝刺閃避）！', 'warn');
+        } else if (next === 'earthfire_meteor') {
+          const tx = ar.isDomain ? player.pos.x : Math.max(ar.minX + 18, Math.min(ar.maxX - 18, player.pos.x));
+          const tz = ar.isDomain ? player.pos.z : Math.max(ar.minZ + 18, Math.min(ar.maxZ - 18, player.pos.z));
+          const mm = window.Entities3D.createEarthfireMeteorMesh(25.5);
+          mm.position.set(tx, 148, tz);
+          scene.add(mm);
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(sk.earthfireMeteor.radius - 3.6, sk.earthfireMeteor.radius, 48),
+            new THREE.MeshBasicMaterial({ color: 0xff4512, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.set(tx, 10.22, tz);
+          scene.add(ring);
+          sectMasterMeteors.push({ mesh: mm, ring, targetPos: new THREE.Vector3(tx, 10.0, tz), age: 0, windup: sk.earthfireMeteor.windup, fallTime: sk.earthfireMeteor.fallTime, roofSmashed: false, inDomain: ar.isDomain });
+          AUDIO.bossCharge(true);
+          showToast('☄️ 宗主玄機子召喚末日級【地火流星】！超巨型炎星壓頂緩降，快衝出 52m 爆區（2500 傷）！', 'warn');
         } else if (next === 'slash3') {
           showToast('🔥 玄機子施展【斬仙術・三式】！瘋狂連斬 12 道劍氣（500 傷/道）！', 'warn');
         }
@@ -14727,6 +14810,23 @@
         _spawnSectMasterProj('slash3', new THREE.Vector3(sectMasterBoss.pos.x, sectMasterBoss.pos.y + 1.8, sectMasterBoss.pos.z), new THREE.Vector3(Math.sin(baseA), 0, Math.cos(baseA)), sk.immortalSlash3.speed, sk.immortalSlash3.damage, sectMasterBoss.subCount % 2 === 0 ? 0x6effdf : 0xffcf40, tilts[sectMasterBoss.subCount % tilts.length]);
       }
       if (sectMasterBoss.subCount >= sk.immortalSlash3.count && sectMasterBoss.stateTimer >= sk.immortalSlash3.count * sk.immortalSlash3.interval + 0.4) {
+        sectMasterBoss.state = 'chase'; sectMasterBoss.stateTimer = 0; sectMasterBoss.skillCd = 1.5;
+      }
+    } else if (sectMasterBoss.state === 'earthfire_meteor') {
+      if (sectMasterBoss.stateTimer >= sk.earthfireMeteor.windup + sk.earthfireMeteor.fallTime + 0.35) {
+        if (!ar.isDomain) {
+          sectMasterBoss.state = 'meteor_repair';
+          sectMasterBoss.stateTimer = 0;
+          if (world && world.setSectMasterCeilingState) world.setSectMasterCeilingState('repairing');
+          showToast('✨ 玄機子運轉青雲仙靈力修復破損的宗主大殿金頂…', 'info');
+          updateBossHUD();
+        } else {
+          sectMasterBoss.state = 'chase'; sectMasterBoss.stateTimer = 0; sectMasterBoss.skillCd = 1.5;
+        }
+      }
+    } else if (sectMasterBoss.state === 'meteor_repair') {
+      if (sectMasterBoss.stateTimer >= sk.earthfireMeteor.repairTime) {
+        if (world && world.setSectMasterCeilingState) world.setSectMasterCeilingState('intact');
         sectMasterBoss.state = 'chase'; sectMasterBoss.stateTimer = 0; sectMasterBoss.skillCd = 1.5;
       }
     }
@@ -24509,12 +24609,14 @@
           divine_sword: '⚔️ 【神劍】單手狂射 14 道神劍（700/劍）！',
           sword_cannon: '💠 【劍炮】青金能量巨劍炮射出（撞壁／命中爆 2100 傷）！',
           myriad_fire_array: '🔥 【萬火陣】穹頂 15 箭/秒火雨傾瀉（220 傷＋灼燒地板）！',
+          earthfire_meteor: '☄️ 【地火流星】末日巨星緩慢壓頂！快逃出 52m 赤紅爆區（2500 傷）！',
+          meteor_repair: '✨ 【靈力修復】玄機子正以至高仙元重鑄宗主大殿金頂…',
           sword_pillar_array: '🌪️ 【劍柱陣】10 道移動青金劍柱席捲全場（550 傷/秒）！',
           slash1: '⏱️ 【斬仙術・一式】0.3 倍慢動作！閃開金色劍氣與撞壁爆裂！',
           slash2: '⚔️ 【斬仙術・二式】舉劍蓄力 3 秒 → 四面八方極密劍氣！',
           slash3: '🔥 【斬仙術・三式】瘋狂連斬 12 道劍氣（500/道）！'
         };
-        const smd = { divine_sword: 3.3, sword_cannon: 0.85, myriad_fire_array: 10.0, sword_pillar_array: 10.0, slash1: 1.1, slash2: 3.0, slash3: 2.6 };
+        const smd = { divine_sword: 3.3, sword_cannon: 0.85, myriad_fire_array: 10.0, earthfire_meteor: 4.8, meteor_repair: 1.6, sword_pillar_array: 10.0, slash1: 1.1, slash2: 3.0, slash3: 2.6 };
         castName.textContent = smm[sectMasterBoss.state] || '👑 宗主玄機子劍火雙絕蓄勢待發…（80%開火獄 · 40%開劍獄）';
         castFill.style.width = `${Math.min(100, (sectMasterBoss.stateTimer / (smd[sectMasterBoss.state] || 1.5)) * 100)}%`;
       }
@@ -25583,7 +25685,7 @@
           { name: '🤖 青雲宗核心四象廣場（守門傀儡）', tag: (state.gateGolemDefeated || 0) > 0 ? '✅ 已擊敗' : '👹 核心 Boss #1', cls: (state.gateGolemDefeated || 0) > 0 ? 'done' : 'alive', sub: '穿過青雲內門廣場直走｜HP 100,000 · 跑速 50 · 700 傷｜擊敗掉【體修丹】！' },
           { name: '⚔️ 青雲宗・二長老大殿（二長老）', tag: (state.secondElderDefeated || 0) > 0 ? '✅ 已破陣' : '👹 核心 Boss #2', cls: (state.secondElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場西側大殿｜HP 100,000＋金光復活 50,000｜萬法劍陣、斬仙三式、定108碎身斬｜掉回魂飾、劍陣＆木鎮！' },
           { name: '🔥 青雲宗・大長老大殿（大長老）', tag: (state.firstElderDefeated || 0) > 0 ? '✅ 已破陣' : '👹 核心 Boss #3', cls: (state.firstElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場東側大殿｜HP 160,000｜預判未來10%閃避反擊、火砲、神火、移動火陣、地火流星砸穿屋頂、地獄手｜掉地火流星、木刺＆木鎮大成！' },
-          { name: '👑 青雲宗・宗主大殿（區域守關・玄機子）', tag: (state.sectMasterDefeated || 0) > 0 ? '✅ 已揭真相' : '👑 區域守關', cls: (state.sectMasterDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場正北至高大殿｜HP 200,000｜神劍、萬火陣、劍柱陣、劍炮、斬仙三式、80%火獄、40%劍獄｜掉火獄、劍獄、森林領域＆木刺大成！' },
+          { name: '👑 青雲宗・宗主大殿（區域守關・玄機子）', tag: (state.sectMasterDefeated || 0) > 0 ? '✅ 已揭真相' : '👑 區域守關', cls: (state.sectMasterDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場正北至高大殿｜HP 200,000｜神劍、萬火陣、地火流星、劍柱陣、劍炮、斬仙三式、80%火獄、40%劍獄｜掉火獄、劍獄、森林領域＆木刺大成！' },
           { name: '🖐️ 漕幫大碼頭・鐵掌翻江', tag: ironPalmBoss && ironPalmBoss.alive ? '👹 存活' : '✅ 已破', cls: ironPalmBoss && ironPalmBoss.alive ? 'alive' : 'done', sub: 'HP 20000｜破十一鎖、大金塊大成 9 倍、獲翻江鎮雲劍＆如來佛掌。' },
           { name: '🏞️ 大河河岸・古渡口', tag: '輕功渡河', cls: 'info', sub: '踏入大河前須按 [H] 開啟輕功水上飄，能量歸零將直接溺死！' },
           { name: '🐢 浩瀚大河・河底巨鼋', tag: giantTurtleBoss && giantTurtleBoss.alive ? '👹 野外 Boss' : '✅ 已破', cls: giantTurtleBoss && giantTurtleBoss.alive ? 'alive' : 'done', sub: 'HP 30000（周圍伴生 1500 血回血小烏龜）｜獲水行神通、大水刃＆水線。' },

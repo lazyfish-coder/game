@@ -1199,7 +1199,7 @@ window.GAME_DATA = (() => {
       id: 'boss_sect_master',
       name: '青雲宗宗主・玄機子',
       shortName: '宗主玄機子',
-      title: '青雲宗至高宗主 · 劍火雙絕／斬仙三式／火獄與劍獄雙領域（區域守關）',
+      title: '青雲宗至高宗主 · 劍火雙絕／地火流星／斬仙三式／火獄與劍獄雙領域（區域守關）',
       maxHp: 200000,           // 血量 20 萬
       moveSpeed: 11.8,
       aggroRange: 72,
@@ -1212,6 +1212,7 @@ window.GAME_DATA = (() => {
         myriadFireArray: { name: '萬火陣', duration: 10.0, perSecond: 15, damage: 220, speed: 54, fireDuration: 10.0, fireDps: 200, fireRadius: 4.5 }, // 劍陣火版：傷-100=220，附灼燒地板
         swordPillarArray: { name: '劍柱陣', duration: 10.0, pillarCount: 10, dps: 550, pillarRadius: 3.1, moveSpeed: 12.0 }, // 火柱陣劍版：每秒+50=550
         swordCannon: { name: '劍炮', damage: 2100, speed: 40, explodeRadius: 14.0 }, // 火砲劍版：無灼燒，傷+100=2100
+        earthfireMeteor: { name: '地火流星', damage: 2500, radius: 52.0, windup: 1.5, fallTime: 3.2, repairTime: 1.6, fireCount: 16, fireRadius: 6.2, fireDuration: 10.0, fireDps: 200 }, // 5倍超巨型末日流星（砸破金頂再以靈力修復）
         immortalSlash1: { name: '斬仙術・一式', slowScale: 0.3, slowDuration: 1.7, windup: 0.45, damage: 1000, wallExplodeDamage: 1000, wallExplodeRadius: 16.0, speed: 34 },
         immortalSlash2: { name: '斬仙術・二式', chargeTime: 3.0, waves: 3, bladesPerWave: 32, damage: 200, speed: 27 },
         immortalSlash3: { name: '斬仙術・三式', count: 12, interval: 0.22, damage: 500, speed: 36 },

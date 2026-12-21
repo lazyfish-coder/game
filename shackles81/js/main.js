@@ -9895,6 +9895,81 @@
   const playerEarthfireMeteors = [];
   const playerFirePatches = [];
   const playerWoodSpikes = [];
+  const earthfireExplosions = [];
+  let _efExpGeos = null;
+
+  // 超華麗末日【地火流星】五重立體大爆炸特效（熾白爆心＋烈焰穹頂＋貫天蘑菇火柱＋雙衝擊波＋18 塊熔岩飛石！）
+  function spawnEarthfireMeteorExplosion(tx, gy, tz, radius = 52.0) {
+    if (!_efExpGeos) {
+      _efExpGeos = {
+        sphere: new THREE.SphereGeometry(1.0, 16, 12),
+        pillar: new THREE.CylinderGeometry(0.22, 0.44, 1.0, 14, 1, true),
+        crown: new THREE.TorusGeometry(0.55, 0.22, 8, 20),
+        ring: new THREE.RingGeometry(0.72, 1.0, 32),
+        shard: new THREE.DodecahedronGeometry(1.0, 0)
+      };
+    }
+    const grp = new THREE.Group();
+    grp.position.set(tx, gy, tz);
+
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfffce0, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
+    const core = new THREE.Mesh(_efExpGeos.sphere, coreMat);
+    core.position.y = 6.0;
+    grp.add(core);
+
+    const domeMat = new THREE.MeshBasicMaterial({ color: 0xff4512, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false });
+    const dome = new THREE.Mesh(_efExpGeos.sphere, domeMat);
+    dome.position.y = 4.0;
+    grp.add(dome);
+
+    const pillarMat = new THREE.MeshBasicMaterial({ color: 0xff7b1f, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const pillar = new THREE.Mesh(_efExpGeos.pillar, pillarMat);
+    pillar.position.y = 72;
+    pillar.scale.set(radius * 0.65, 144, radius * 0.65);
+    grp.add(pillar);
+
+    const crownMat = new THREE.MeshBasicMaterial({ color: 0xffcf40, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false });
+    const crown = new THREE.Mesh(_efExpGeos.crown, crownMat);
+    crown.rotation.x = Math.PI / 2;
+    crown.position.y = 46;
+    grp.add(crown);
+
+    const wave1Mat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const wave1 = new THREE.Mesh(_efExpGeos.ring, wave1Mat);
+    wave1.rotation.x = -Math.PI / 2; wave1.position.y = 0.45;
+    grp.add(wave1);
+
+    const wave2Mat = new THREE.MeshBasicMaterial({ color: 0xff3b0f, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const wave2 = new THREE.Mesh(_efExpGeos.ring, wave2Mat);
+    wave2.rotation.x = -Math.PI / 2; wave2.position.y = 1.6;
+    grp.add(wave2);
+
+    const shardMat = new THREE.MeshBasicMaterial({ color: 0xff6218, transparent: true, opacity: 0.96 });
+    const shards = [];
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + (Math.random() - 0.5) * 0.28;
+      const spd = radius * (0.62 + Math.random() * 0.68);
+      const sm = new THREE.Mesh(_efExpGeos.shard, shardMat);
+      sm.scale.setScalar(1.3 + Math.random() * 1.9);
+      sm.position.set(Math.cos(a) * 4, 3.0 + Math.random() * 6, Math.sin(a) * 4);
+      grp.add(sm);
+      shards.push({
+        mesh: sm,
+        vx: Math.cos(a) * spd,
+        vy: 24 + Math.random() * 34,
+        vz: Math.sin(a) * spd,
+        rx: (Math.random() - 0.5) * 8,
+        ry: (Math.random() - 0.5) * 8
+      });
+    }
+
+    scene.add(grp);
+    earthfireExplosions.push({
+      grp, core, coreMat, dome, domeMat, pillar, pillarMat, crown, crownMat,
+      wave1, wave1Mat, wave2, wave2Mat, shardMat, shards,
+      radius, age: 0, dur: 1.95
+    });
+  }
 
   function performEarthfireMeteor() {
     if (!state.earthfireMeteorUnlocked && !state.unlockedAbilities.includes('earthfire_meteor')) {
@@ -9924,8 +9999,8 @@
     const tx = best ? best.pos.x : player.pos.x + dir.x * 16;
     const tz = best ? best.pos.z : player.pos.z + dir.z * 16;
     const gy = world.getHeightAt(tx, tz);
-    const mesh = window.Entities3D.createEarthfireMeteorMesh(8.5);
-    mesh.position.set(tx, gy + 54, tz);
+    const mesh = window.Entities3D.createEarthfireMeteorMesh(14.5);
+    mesh.position.set(tx, gy + 82, tz);
     scene.add(mesh);
 
     const ring = new THREE.Mesh(
@@ -9941,7 +10016,7 @@
       mesh, ring,
       targetPos: new THREE.Vector3(tx, gy, tz),
       age: 0,
-      fallTime: 0.62,
+      fallTime: 1.45,
       dmg: Math.round(stats.attack * 9.0),
       fireDps: Math.max(60, Math.round(stats.attack * 0.65))
     });
@@ -9992,20 +10067,57 @@
   }
 
   function updatePlayerEarthfireAndWoodSpikes(dt, elapsed) {
+    // 0. 更新五重末日【地火流星】華麗大爆炸特效（大長老與玩家共用！）
+    for (let i = earthfireExplosions.length - 1; i >= 0; i--) {
+      const ex = earthfireExplosions[i];
+      ex.age += dt;
+      const p = Math.min(1, ex.age / ex.dur);
+      const burst = 1 - Math.pow(1 - Math.min(1, p * 2.6), 3);
+      const fade = p < 0.25 ? 1.0 : Math.max(0, 1 - (p - 0.25) / 0.75);
+      ex.core.scale.setScalar(2.0 + burst * ex.radius * 0.72);
+      ex.coreMat.opacity = fade * 0.96;
+      ex.dome.scale.setScalar(3.0 + burst * ex.radius * 1.12);
+      ex.domeMat.opacity = fade * 0.74;
+      ex.pillar.scale.set(ex.radius * (0.45 + p * 0.45), 144, ex.radius * (0.45 + p * 0.45));
+      ex.pillar.rotation.y += dt * 3.5;
+      ex.pillarMat.opacity = fade * 0.68;
+      ex.crown.position.y = 32 + p * 54;
+      ex.crown.scale.setScalar(ex.radius * (0.35 + burst * 1.15));
+      ex.crownMat.opacity = fade * 0.8;
+      ex.wave1.scale.setScalar(3.0 + Math.pow(p, 0.55) * ex.radius * 1.55);
+      ex.wave1Mat.opacity = fade * 0.92;
+      ex.wave2.scale.setScalar(2.0 + Math.pow(p, 0.72) * ex.radius * 1.25);
+      ex.wave2Mat.opacity = fade * 0.85;
+      ex.shardMat.opacity = fade;
+      for (let s = 0; s < ex.shards.length; s++) {
+        const sh = ex.shards[s];
+        sh.vy -= 42 * dt;
+        sh.mesh.position.x += sh.vx * dt;
+        sh.mesh.position.y = Math.max(0.6, sh.mesh.position.y + sh.vy * dt);
+        sh.mesh.position.z += sh.vz * dt;
+        sh.mesh.rotation.x += sh.rx * dt;
+        sh.mesh.rotation.y += sh.ry * dt;
+      }
+      if (ex.age >= ex.dur) {
+        scene.remove(ex.grp);
+        [ex.coreMat, ex.domeMat, ex.pillarMat, ex.crownMat, ex.wave1Mat, ex.wave2Mat, ex.shardMat].forEach((m) => m && m.dispose());
+        earthfireExplosions.splice(i, 1);
+      }
+    }
+
     for (let i = playerEarthfireMeteors.length - 1; i >= 0; i--) {
       const m = playerEarthfireMeteors[i];
       m.age += dt;
       const p = Math.min(1, m.age / m.fallTime);
-      m.mesh.position.y = m.targetPos.y + 54 * (1 - p * p) + 4.5;
-      m.mesh.rotation.y += dt * 4.5;
-      m.ring.rotation.z += dt * 5.5;
+      m.mesh.position.y = m.targetPos.y + 82 * (1 - p * p) + 9.0;
+      m.mesh.rotation.y += dt * 3.2;
+      m.ring.rotation.z += dt * 4.5;
       if (m.age >= m.fallTime) {
         AUDIO.heavenSplitExplosion(false);
-        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.35);
-        spawnRingVfx(m.targetPos, 1.5, 25.0, 0xff5a18, 0.9, 0.35);
-        spawnRingVfx(m.targetPos, 1.0, 18.0, 0xffdf66, 0.72, 0.4);
-        spawnSparkBurst(new THREE.Vector3(m.targetPos.x, m.targetPos.y + 3.0, m.targetPos.z), 0xff6e2b, 22, 18);
-        damageAllEnemiesInRadius(m.targetPos, 22.0, m.dmg, true, false);
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.55);
+        spawnEarthfireMeteorExplosion(m.targetPos.x, m.targetPos.y, m.targetPos.z, 34.0);
+        spawnSparkBurst(new THREE.Vector3(m.targetPos.x, m.targetPos.y + 4.0, m.targetPos.z), 0xff6e2b, 22, 20);
+        damageAllEnemiesInRadius(m.targetPos, 26.0, m.dmg, true, false);
         addFloatingText(new THREE.Vector3(m.targetPos.x, m.targetPos.y + 5.5, m.targetPos.z), '☄️ 地火流星爆裂！', '#ff8c3a', 26);
 
         for (let k = 0; k < 8; k++) {
@@ -13045,7 +13157,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 6i. 【青雲宗・大長老】（血量 16 萬！預判未來50%閃避反擊火砲 / 火砲2000+10s火 / 神火600+火 / 火陣10移動火柱500/s / 地火流星2500砸破修復天花板 / 地獄手500連御劍都能抓摔！）
+  // 6i. 【青雲宗・大長老】（血量 16 萬！預判未來10%閃避反擊火砲 / 火砲2000+10s火 / 神火600+火 / 火陣10移動火柱500/s / 地火流星2500砸破修復天花板 / 地獄手500連御劍都能抓摔！）
   // --------------------------------------------------------------------------
   let firstElderBoss = null;
   const firstElderProjs = [];
@@ -13196,14 +13308,14 @@
       showToast('🔥 【青雲宗・大長老】現身！「老夫已窺見你的未來——接我焚天神火與地火流星吧！」', 'gold');
     }
 
-    // 【預判未來】：50% 機率閃掉本次攻擊，並瞬移至玩家背後射出一發【火砲】！
+    // 【預判未來】：10% 機率閃掉本次攻擊，並瞬移至玩家背後射出一發【火砲】！
     const sk = firstElderBoss.cfg.skills;
     if (
       firstElderBoss.foresightCd <= 0 &&
       !firstElderHellHand.active &&
       firstElderBoss.state !== 'meteor_repair' &&
       !player.dead &&
-      Math.random() < (sk.foresight.chance || 0.5)
+      Math.random() < (sk.foresight.chance || 0.1)
     ) {
       firstElderBoss.foresightCd = sk.foresight.cooldown || 2.0;
       const hb = (world && world.FIRST_ELDER_HALL_BOUNDS) || { minX: 94, maxX: 230, minZ: -2527, maxZ: -2383 };
@@ -13400,36 +13512,39 @@
       mt.age += dt;
       mt.ring.rotation.z += dt * 4.5;
       if (mt.age < mt.windup) {
-        mt.mesh.position.set(mt.targetPos.x, 118, mt.targetPos.z);
-        mt.mesh.rotation.y += dt * 2.5;
+        mt.mesh.position.set(mt.targetPos.x, 148, mt.targetPos.z);
+        mt.mesh.rotation.y += dt * 1.2;
       } else {
         const fp = Math.min(1, (mt.age - mt.windup) / mt.fallTime);
-        const curY = 118 - (118 - 16) * (fp * fp);
+        // 沉重壓迫感的緩慢降落曲線（如落日壓頂，清晰看見 51m 巨型火球砸破天花板緩緩逼近！）
+        const easeFall = 0.42 * fp + 0.58 * (fp * fp);
+        const curY = 148 - (148 - 28) * easeFall;
         mt.mesh.position.set(mt.targetPos.x, curY, mt.targetPos.z);
-        mt.mesh.rotation.x += dt * 5;
-        mt.mesh.rotation.y += dt * 6;
-        if (!mt.roofSmashed && curY <= 58) {
+        mt.mesh.rotation.x += dt * 1.3;
+        mt.mesh.rotation.y += dt * 1.8;
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.16 + fp * 0.32);
+        if (!mt.roofSmashed && curY <= 78) {
           mt.roofSmashed = true;
           if (world && world.setFirstElderCeilingState) world.setFirstElderCeilingState('broken');
           AUDIO.floorSmash();
-          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.9);
-          spawnSparkBurst(new THREE.Vector3(firstElderBoss.home.x, 54, firstElderBoss.home.z), 0xff8c2b, 16, 18);
-          showToast('💥 地火流星直接砸穿大殿天花板！！快閃出赤紅落點！', 'warn');
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.05);
+          spawnSparkBurst(new THREE.Vector3(firstElderBoss.home.x, 54, firstElderBoss.home.z), 0xff8c2b, 20, 22);
+          showToast('💥 末日級【地火流星】砸穿大殿穹頂緩緩壓下！！快衝出 52m 赤紅爆區！', 'warn');
         }
         if (fp >= 1) {
           AUDIO.heavenSplitExplosion(false);
-          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.55);
-          spawnRingVfx(new THREE.Vector3(mt.targetPos.x, 10.35, mt.targetPos.z), 1.5, sk.earthfireMeteor.radius * 1.2, 0xff3b0f, 1.0, 0.35);
-          spawnRingVfx(new THREE.Vector3(mt.targetPos.x, 11.2, mt.targetPos.z), 1.0, sk.earthfireMeteor.radius * 0.8, 0xffe066, 0.8, 0.35);
-          spawnSparkBurst(new THREE.Vector3(mt.targetPos.x, 14.0, mt.targetPos.z), 0xff6e2b, 24, 22);
-          addFloatingText(new THREE.Vector3(mt.targetPos.x, 16.0, mt.targetPos.z), '☄️ 地火流星墜落！(2500傷)', '#ff5a18', 26);
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.0);
+          spawnEarthfireMeteorExplosion(mt.targetPos.x, 10.1, mt.targetPos.z, sk.earthfireMeteor.radius);
+          spawnSparkBurst(new THREE.Vector3(mt.targetPos.x, 18.0, mt.targetPos.z), 0xffe066, 24, 26);
+          addFloatingText(new THREE.Vector3(mt.targetPos.x, 22.0, mt.targetPos.z), '☄️ 末日地火流星轟爆！(2500傷)', '#ff5a18', 28);
           if (!player.dead && Math.hypot(player.pos.x - mt.targetPos.x, player.pos.z - mt.targetPos.z) <= sk.earthfireMeteor.radius) {
             damagePlayer(sk.earthfireMeteor.damage, '大長老・地火流星');
           }
-          for (let k = 0; k < (sk.earthfireMeteor.fireCount || 10); k++) {
-            const a = (k / 10) * Math.PI * 2 + Math.random() * 0.35;
-            const r = k === 0 ? 0 : (6 + Math.random() * 20);
-            _spawnFirstElderFirePatch(mt.targetPos.x + Math.cos(a) * r, mt.targetPos.z + Math.sin(a) * r, sk.earthfireMeteor.fireRadius || 5.5, sk.earthfireMeteor.fireDuration || 10.0, sk.earthfireMeteor.fireDps || 200);
+          const fCnt = sk.earthfireMeteor.fireCount || 16;
+          for (let k = 0; k < fCnt; k++) {
+            const a = (k / fCnt) * Math.PI * 2 + Math.random() * 0.35;
+            const r = k === 0 ? 0 : (10 + Math.random() * 36);
+            _spawnFirstElderFirePatch(mt.targetPos.x + Math.cos(a) * r, mt.targetPos.z + Math.sin(a) * r, sk.earthfireMeteor.fireRadius || 6.2, sk.earthfireMeteor.fireDuration || 10.0, sk.earthfireMeteor.fireDps || 200);
           }
           scene.remove(mt.mesh);
           scene.remove(mt.ring);
@@ -13597,21 +13712,22 @@
           AUDIO.bossCharge(false);
           showToast('🖐️ 大長老召喚【地獄手】！快按 Shift 閃避（連御劍飛行也會被抓下來重摔 500 傷）！', 'warn');
         } else if (next === 'earthfire_meteor') {
-          const tx = Math.max(hb.minX + 18, Math.min(hb.maxX - 18, player.pos.x));
-          const tz = Math.max(hb.minZ + 18, Math.min(hb.maxZ - 18, player.pos.z));
-          const mm = window.Entities3D.createEarthfireMeteorMesh(11.5);
-          mm.position.set(tx, 118, tz);
+          const tx = Math.max(hb.minX + 36, Math.min(hb.maxX - 36, player.pos.x));
+          const tz = Math.max(hb.minZ + 36, Math.min(hb.maxZ - 36, player.pos.z));
+          // 面積 5 倍巨型火球（半徑 25.5m = 直徑 51m 宛如落日壓頂！）
+          const mm = window.Entities3D.createEarthfireMeteorMesh(25.5);
+          mm.position.set(tx, 148, tz);
           scene.add(mm);
           const ring = new THREE.Mesh(
-            new THREE.RingGeometry(sk.earthfireMeteor.radius - 2.4, sk.earthfireMeteor.radius, 40),
-            new THREE.MeshBasicMaterial({ color: 0xff3b0f, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+            new THREE.RingGeometry(sk.earthfireMeteor.radius - 3.6, sk.earthfireMeteor.radius, 48),
+            new THREE.MeshBasicMaterial({ color: 0xff3b0f, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
           );
           ring.rotation.x = -Math.PI / 2;
           ring.position.set(tx, 10.25, tz);
           scene.add(ring);
           firstElderMeteors.push({ mesh: mm, ring, targetPos: new THREE.Vector3(tx, 10.0, tz), age: 0, windup: sk.earthfireMeteor.windup, fallTime: sk.earthfireMeteor.fallTime, roofSmashed: false });
           AUDIO.bossCharge(true);
-          showToast('☄️ 大長老施展大招【地火流星】！超大赤焰隕石即將砸穿大殿（2500 傷＋滿地火海）！', 'warn');
+          showToast('☄️ 大長老施展末日大招【地火流星】！5 倍巨型烈日火球自蒼穹緩緩壓頂（2500 傷＋52m 巨爆）！', 'warn');
         }
         updateBossHUD();
       }
@@ -23333,7 +23449,7 @@
     const castFill = document.getElementById('boss-cast-fill');
 
     if (showFirstElder) {
-      if (tagEl) tagEl.textContent = '🔥 青雲大長老大殿 · 預知未來炎尊（50% 閃避反擊火砲）';
+      if (tagEl) tagEl.textContent = '🔥 青雲大長老大殿 · 預知未來炎尊（10% 閃避反擊火砲）';
       if (nameEl) nameEl.textContent = firstElderBoss.cfg.name;
       document.getElementById('boss-hp-text').textContent = `${Math.ceil(firstElderBoss.hp).toLocaleString()} / ${firstElderBoss.maxHp.toLocaleString()}`;
       document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (firstElderBoss.hp / firstElderBoss.maxHp) * 100)}%`;
@@ -23347,8 +23463,8 @@
           earthfire_meteor: '☄️ 【地火流星】超大隕石砸穿天花板（2500 傷＋滿地火海）！',
           meteor_repair: '✨ 【靈力修復】大長老正以靈力修復破洞天花板…'
         };
-        const fd = { fire_cannon: 0.9, divine_fire: 3.4, fire_array: 10.0, hell_hand: 1.5, earthfire_meteor: 2.5, meteor_repair: 1.9 };
-        castName.textContent = fm[firstElderBoss.state] || '👁️ 預判未來窺視中（50% 閃避並閃現背後開火砲）…';
+        const fd = { fire_cannon: 0.9, divine_fire: 3.4, fire_array: 10.0, hell_hand: 1.5, earthfire_meteor: 4.3, meteor_repair: 2.0 };
+        castName.textContent = fm[firstElderBoss.state] || '👁️ 預判未來窺視中（10% 閃避並閃現背後開火砲）…';
         castFill.style.width = `${Math.min(100, (firstElderBoss.stateTimer / (fd[firstElderBoss.state] || 1.5)) * 100)}%`;
       }
       return;
@@ -24394,7 +24510,7 @@
           { name: '🟢 水鄉綠門・護宗陣道古師（陣法老者）', tag: (state.arrayElderDefeated || 0) > 0 ? '✅ 已破陣' : ((state.zhaoWujiDefeated || 0) > 0 ? '⭐ 必打目標' : '👹 陣法 Boss'), cls: (state.arrayElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '位於青雲水鄉東側水鬼旁綠門｜HP 100（限縮陣單次最多20傷）｜火星陣、雷劫陣、7000血分身、地刺陣、盤古一斧｜擊敗後開啟青雲宗內門！' },
           { name: '🤖 青雲宗核心四象廣場（守門傀儡）', tag: (state.gateGolemDefeated || 0) > 0 ? '✅ 已擊敗' : '👹 核心 Boss #1', cls: (state.gateGolemDefeated || 0) > 0 ? 'done' : 'alive', sub: '穿過青雲內門廣場直走｜HP 100,000 · 跑速 50 · 700 傷｜擊敗掉【體修丹】！' },
           { name: '⚔️ 青雲宗・二長老大殿（二長老）', tag: (state.secondElderDefeated || 0) > 0 ? '✅ 已破陣' : '👹 核心 Boss #2', cls: (state.secondElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場西側大殿｜HP 100,000＋金光復活 50,000｜萬法劍陣、斬仙三式、定108碎身斬｜掉回魂飾、劍陣＆木鎮！' },
-          { name: '🔥 青雲宗・大長老大殿（大長老）', tag: (state.firstElderDefeated || 0) > 0 ? '✅ 已破陣' : '👹 核心 Boss #3', cls: (state.firstElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場東側大殿｜HP 160,000｜預判未來50%閃避反擊、火砲、神火、移動火陣、地火流星砸穿屋頂、地獄手｜掉地火流星、木刺＆木鎮大成！' },
+          { name: '🔥 青雲宗・大長老大殿（大長老）', tag: (state.firstElderDefeated || 0) > 0 ? '✅ 已破陣' : '👹 核心 Boss #3', cls: (state.firstElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場東側大殿｜HP 160,000｜預判未來10%閃避反擊、火砲、神火、移動火陣、地火流星砸穿屋頂、地獄手｜掉地火流星、木刺＆木鎮大成！' },
           { name: '🖐️ 漕幫大碼頭・鐵掌翻江', tag: ironPalmBoss && ironPalmBoss.alive ? '👹 存活' : '✅ 已破', cls: ironPalmBoss && ironPalmBoss.alive ? 'alive' : 'done', sub: 'HP 20000｜破十一鎖、大金塊大成 9 倍、獲翻江鎮雲劍＆如來佛掌。' },
           { name: '🏞️ 大河河岸・古渡口', tag: '輕功渡河', cls: 'info', sub: '踏入大河前須按 [H] 開啟輕功水上飄，能量歸零將直接溺死！' },
           { name: '🐢 浩瀚大河・河底巨鼋', tag: giantTurtleBoss && giantTurtleBoss.alive ? '👹 野外 Boss' : '✅ 已破', cls: giantTurtleBoss && giantTurtleBoss.alive ? 'alive' : 'done', sub: 'HP 30000（周圍伴生 1500 血回血小烏龜）｜獲水行神通、大水刃＆水線。' },

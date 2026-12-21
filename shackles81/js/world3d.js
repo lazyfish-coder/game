@@ -4030,13 +4030,13 @@ window.World3D = (() => {
       feG.add(feCeilingIntact);
 
       const feCeilingBroken = new THREE.Group();
-      // 四塊殘留屋頂邊緣（中央空出 46m×46m 巨大焦黑破口，直通星空！）
-      const feBrokenN = new THREE.Mesh(new THREE.BoxGeometry(154, 3.6, 54), feRoofMat); feBrokenN.position.set(0, seWallH + 1.8, -54);
-      const feBrokenS = new THREE.Mesh(new THREE.BoxGeometry(154, 3.6, 54), feRoofMat); feBrokenS.position.set(0, seWallH + 1.8, 54);
-      const feBrokenW = new THREE.Mesh(new THREE.BoxGeometry(50, 3.6, 58), feRoofMat); feBrokenW.position.set(-52, seWallH + 1.8, 0);
-      const feBrokenE = new THREE.Mesh(new THREE.BoxGeometry(50, 3.6, 58), feRoofMat); feBrokenE.position.set(52, seWallH + 1.8, 0);
+      // 四塊殘留屋頂邊緣（中央空出 72m×72m 超巨大焦黑破口，迎接 5 倍面積末日地火流星直穿穹頂！）
+      const feBrokenN = new THREE.Mesh(new THREE.BoxGeometry(154, 3.6, 42), feRoofMat); feBrokenN.position.set(0, seWallH + 1.8, -60);
+      const feBrokenS = new THREE.Mesh(new THREE.BoxGeometry(154, 3.6, 42), feRoofMat); feBrokenS.position.set(0, seWallH + 1.8, 60);
+      const feBrokenW = new THREE.Mesh(new THREE.BoxGeometry(38, 3.6, 78), feRoofMat); feBrokenW.position.set(-58, seWallH + 1.8, 0);
+      const feBrokenE = new THREE.Mesh(new THREE.BoxGeometry(38, 3.6, 78), feRoofMat); feBrokenE.position.set(58, seWallH + 1.8, 0);
       const feHoleRim = new THREE.Mesh(
-        new THREE.TorusGeometry(25.5, 1.8, 6, 20),
+        new THREE.TorusGeometry(37.5, 2.4, 6, 24),
         new THREE.MeshBasicMaterial({ color: 0xff5a18 })
       );
       feHoleRim.rotation.x = Math.PI / 2;
@@ -4047,8 +4047,8 @@ window.World3D = (() => {
 
       // 靈力修復天花板法陣光幕（修復中亮起青金法印收攏癒合！）
       const feRepairSeal = new THREE.Mesh(
-        new THREE.CircleGeometry(28, 32),
-        new THREE.MeshBasicMaterial({ color: 0x58ffd2, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+        new THREE.CircleGeometry(40, 36),
+        new THREE.MeshBasicMaterial({ color: 0x58ffd2, transparent: true, opacity: 0.76, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
       );
       feRepairSeal.rotation.x = Math.PI / 2;
       feRepairSeal.position.set(0, seWallH + 0.4, 0);

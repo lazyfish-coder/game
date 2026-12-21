@@ -1187,11 +1187,11 @@ window.GAME_DATA = (() => {
       spiritStones: 30000,
       respawnTime: 80,
       skills: {
-        foresight: { name: '預判未來', chance: 0.5, cooldown: 2.0 },
+        foresight: { name: '預判未來', chance: 0.1, cooldown: 2.0 },
         fireCannon: { name: '火砲', damage: 2000, speed: 38, explodeRadius: 13.5, fireDuration: 10.0, fireDps: 200, fireRadius: 6.2 },
         divineFire: { name: '神火', count: 14, interval: 0.21, damage: 600, speed: 36, fireDuration: 10.0, fireDps: 200, fireRadius: 4.4 },
         fireArray: { name: '火陣', duration: 10.0, pillarCount: 10, dps: 500, pillarRadius: 3.1, moveSpeed: 11.5 },
-        earthfireMeteor: { name: '地火流星', windup: 1.5, fallTime: 0.65, repairTime: 1.9, damage: 2500, radius: 24.0, fireCount: 10, fireDuration: 10.0, fireDps: 200, fireRadius: 5.5 },
+        earthfireMeteor: { name: '地火流星', windup: 0.75, fallTime: 3.2, repairTime: 2.0, damage: 2500, radius: 52.0, fireCount: 16, fireDuration: 10.0, fireDps: 200, fireRadius: 6.2 },
         hellHand: { name: '地獄手', windup: 0.55, grabRange: 54.0, liftTime: 0.65, slamTime: 0.28, damage: 500 }
       }
     },

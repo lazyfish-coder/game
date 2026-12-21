@@ -9391,91 +9391,331 @@ window.Entities3D = (() => {
     return g;
   }
 
-  // 共用零分配火砲／神火球、地板持續火海、移動火柱、地火流星、地獄手、木刺 3D 模型！
-  const _FB_CORE_GEO = new THREE.SphereGeometry(0.65, 10, 8);
-  const _FB_SHELL_GEO = new THREE.SphereGeometry(1.05, 10, 8);
-  const _FB_MATS = {
-    core: new THREE.MeshBasicMaterial({ color: 0xfff8cc }),
-    cannon: new THREE.MeshBasicMaterial({ color: 0xff4512, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false }),
-    divine: new THREE.MeshBasicMaterial({ color: 0xff7b1f, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending, depthWrite: false })
-  };
+  // --------------------------------------------------------------------------
+  // 程式化高精細【熔岩裂紋 / 動態流火 / 焦黑熔岩坑】共用貼圖與全面升級版 3D 火焰模型池！
+  // --------------------------------------------------------------------------
+  let _fireTexBundle = null;
+  function _getFireTexBundle() {
+    if (_fireTexBundle) return _fireTexBundle;
 
+    // 1. 512×512 熔岩隕石表殼貼圖（焦黑玄武岩龜裂＋熾白金黃熔漿脈絡！）
+    const mc = document.createElement('canvas'); mc.width = mc.height = 512;
+    const mg = mc.getContext('2d');
+    mg.fillStyle = '#1b0907';
+    mg.fillRect(0, 0, 512, 512);
+    // 焦黑火山岩塊底紋
+    for (let i = 0; i < 420; i++) {
+      const x = (i * 97) % 512, y = (i * 173) % 512;
+      const r = 10 + (i % 24);
+      mg.fillStyle = i % 3 === 0 ? 'rgba(48, 16, 10, 0.72)' : 'rgba(14, 5, 4, 0.78)';
+      mg.beginPath(); mg.arc(x, y, r, 0, Math.PI * 2); mg.fill();
+    }
+    // 熾熱熔岩龜裂網路（外暈赤紅 → 中層金橘 → 內核熾白！）
+    const crackPaths = [];
+    for (let c = 0; c < 26; c++) {
+      const pts = [];
+      let cx = (c * 79) % 512, cy = (c * 131) % 512;
+      let ang = (c * 1.7) % (Math.PI * 2);
+      pts.push([cx, cy]);
+      for (let s = 0; s < 9; s++) {
+        ang += Math.sin(c * 3.1 + s * 2.3) * 0.9;
+        cx += Math.cos(ang) * (24 + (s % 3) * 14);
+        cy += Math.sin(ang) * (24 + (s % 2) * 16);
+        pts.push([cx, cy]);
+      }
+      crackPaths.push(pts);
+    }
+    [
+      { w: 18, col: 'rgba(255, 58, 12, 0.55)' },
+      { w: 9, col: 'rgba(255, 136, 26, 0.88)' },
+      { w: 3.5, col: 'rgba(255, 246, 175, 0.98)' }
+    ].forEach((st) => {
+      mg.strokeStyle = st.col;
+      mg.lineWidth = st.w;
+      mg.lineCap = 'round';
+      mg.lineJoin = 'round';
+      crackPaths.forEach((pts) => {
+        mg.beginPath();
+        pts.forEach((p, idx) => idx === 0 ? mg.moveTo(p[0], p[1]) : mg.lineTo(p[0], p[1]));
+        mg.stroke();
+      });
+    });
+    const magmaTex = new THREE.CanvasTexture(mc);
+    magmaTex.wrapS = magmaTex.wrapT = THREE.RepeatWrapping;
+
+    // 2. 256×512 動態奔騰烈焰紋理（可供火柱、流星焰尾、火球拖尾、地面火舌每幀流動捲動！）
+    const fc = document.createElement('canvas'); fc.width = 256; fc.height = 512;
+    const fg = fc.getContext('2d');
+    fg.clearRect(0, 0, 256, 512);
+    for (let t = 0; t < 18; t++) {
+      const bx = (t / 18) * 256 + ((t % 3) - 1) * 7;
+      const bw = 22 + (t % 4) * 10;
+      const bh = 300 + (t % 5) * 44;
+      const gr = fg.createLinearGradient(bx, 512, bx, 512 - bh);
+      gr.addColorStop(0.0, 'rgba(255, 252, 210, 0.95)');
+      gr.addColorStop(0.22, 'rgba(255, 188, 48, 0.9)');
+      gr.addColorStop(0.58, 'rgba(255, 68, 14, 0.72)');
+      gr.addColorStop(0.86, 'rgba(170, 18, 6, 0.3)');
+      gr.addColorStop(1.0, 'rgba(120, 10, 0, 0)');
+      fg.fillStyle = gr;
+      fg.beginPath();
+      fg.moveTo(bx - bw * 0.5, 512);
+      fg.quadraticCurveTo(bx - bw * 0.65, 512 - bh * 0.45, bx + Math.sin(t * 2.1) * 14, 512 - bh);
+      fg.quadraticCurveTo(bx + bw * 0.65, 512 - bh * 0.45, bx + bw * 0.5, 512);
+      fg.closePath();
+      fg.fill();
+    }
+    // 向上飛舞火星亮點
+    for (let s = 0; s < 48; s++) {
+      const sx = (s * 53) % 256, sy = (s * 89) % 440;
+      fg.fillStyle = s % 2 === 0 ? 'rgba(255, 245, 175, 0.92)' : 'rgba(255, 140, 32, 0.85)';
+      fg.beginPath(); fg.arc(sx, sy, 2 + (s % 3), 0, Math.PI * 2); fg.fill();
+    }
+    const flameTex = new THREE.CanvasTexture(fc);
+    flameTex.wrapS = flameTex.wrapT = THREE.RepeatWrapping;
+
+    // 3. 256×256 地面熔岩焦坑貼圖（熾熱裂縫核心漸層過渡至焦黑邊緣）
+    const sc = document.createElement('canvas'); sc.width = sc.height = 256;
+    const sg = sc.getContext('2d');
+    sg.translate(128, 128);
+    const sRad = sg.createRadialGradient(0, 0, 8, 0, 0, 124);
+    sRad.addColorStop(0.0, 'rgba(255, 246, 175, 0.95)');
+    sRad.addColorStop(0.28, 'rgba(255, 120, 22, 0.85)');
+    sRad.addColorStop(0.62, 'rgba(195, 32, 10, 0.58)');
+    sRad.addColorStop(0.86, 'rgba(32, 10, 8, 0.35)');
+    sRad.addColorStop(1.0, 'rgba(16, 4, 4, 0)');
+    sg.fillStyle = sRad;
+    sg.beginPath(); sg.arc(0, 0, 124, 0, Math.PI * 2); sg.fill();
+    for (let r = 0; r < 14; r++) {
+      const a = (r / 14) * Math.PI * 2;
+      sg.strokeStyle = r % 2 === 0 ? 'rgba(255, 232, 128, 0.82)' : 'rgba(255, 86, 18, 0.72)';
+      sg.lineWidth = r % 2 === 0 ? 3.2 : 2.0;
+      sg.beginPath();
+      sg.moveTo(0, 0);
+      sg.lineTo(Math.cos(a + 0.14) * 52, Math.sin(a + 0.14) * 52);
+      sg.lineTo(Math.cos(a - 0.08) * 104, Math.sin(a - 0.08) * 104);
+      sg.stroke();
+    }
+    const scorchTex = new THREE.CanvasTexture(sc);
+
+    _fireTexBundle = { magmaTex, flameTex, scorchTex };
+    return _fireTexBundle;
+  }
+
+  function updateFireTextures(dt) {
+    if (!_fireTexBundle) return;
+    if (_fireTexBundle.flameTex && _fireTexBundle.flameTex.offset) {
+      _fireTexBundle.flameTex.offset.y = (_fireTexBundle.flameTex.offset.y - dt * 1.85) % 1;
+    }
+    if (_fireTexBundle.magmaTex && _fireTexBundle.magmaTex.offset) {
+      _fireTexBundle.magmaTex.offset.x = (_fireTexBundle.magmaTex.offset.x + dt * 0.08) % 1;
+    }
+  }
+
+  // 雕塑崎嶇火山隕石幾何體（確定性位移造出真實岩稜與隕石坑，告別光滑多面體！）
+  function _buildSculptedAsteroidGeo(detail = 2) {
+    const geo = new THREE.IcosahedronGeometry(1.0, detail);
+    const pos = geo.attributes && geo.attributes.position;
+    if (pos) {
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+        const ridge = Math.sin(vx * 5.2 + vy * 3.7) * 0.11 + Math.cos(vy * 6.4 - vz * 4.8) * 0.09 + Math.sin(vz * 7.5 + vx * 4.1) * 0.06;
+        const crater = Math.max(0, Math.sin(vx * 3.1) * Math.cos(vz * 3.3)) * -0.14;
+        const s = 0.96 + ridge + crater;
+        pos.setXYZ(i, vx * s, vy * s, vz * s);
+      }
+      if (geo.computeVertexNormals) geo.computeVertexNormals();
+    }
+    return geo;
+  }
+
+  // 1. 升級版【火砲／神火】彗星炎球模型（熔岩核＋流動焰尾＋旋轉火環！）
+  let _fbCache = null;
   function createFireballProjMesh(isCannon = false) {
+    if (!_fbCache) {
+      const tb = _getFireTexBundle();
+      const tailGeo = new THREE.ConeGeometry(0.95, 3.6, 10, 1, true);
+      tailGeo.rotateX(-Math.PI / 2); // 焰尾朝 -Z 拖曳在飛行後方！
+      const innerTailGeo = new THREE.ConeGeometry(0.55, 2.5, 8, 1, true);
+      innerTailGeo.rotateX(-Math.PI / 2);
+      _fbCache = {
+        coreGeo: _buildSculptedAsteroidGeo(1),
+        auraGeo: new THREE.SphereGeometry(1.02, 12, 10),
+        tailGeo,
+        innerTailGeo,
+        ringGeo: new THREE.TorusGeometry(1.12, 0.1, 6, 18),
+        coreMat: new THREE.MeshBasicMaterial({ map: tb.magmaTex, color: 0xffd28a }),
+        cannonAuraMat: new THREE.MeshBasicMaterial({ map: tb.flameTex, color: 0xff5218, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }),
+        divineAuraMat: new THREE.MeshBasicMaterial({ map: tb.flameTex, color: 0xff9428, transparent: true, opacity: 0.84, blending: THREE.AdditiveBlending, depthWrite: false }),
+        tailOuterMat: new THREE.MeshBasicMaterial({ map: tb.flameTex, color: 0xff4a12, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+        tailInnerMat: new THREE.MeshBasicMaterial({ color: 0xfff0a8, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+        ringMat: new THREE.MeshBasicMaterial({ color: 0xffcf40, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+      };
+    }
     const g = new THREE.Group();
-    const core = new THREE.Mesh(_FB_CORE_GEO, _FB_MATS.core);
-    const shell = new THREE.Mesh(_FB_SHELL_GEO, isCannon ? _FB_MATS.cannon : _FB_MATS.divine);
-    g.add(core, shell);
-    g.scale.setScalar(isCannon ? 2.1 : 1.05);
+    const core = new THREE.Mesh(_fbCache.coreGeo, _fbCache.coreMat);
+    core.scale.setScalar(0.72);
+    const aura = new THREE.Mesh(_fbCache.auraGeo, isCannon ? _fbCache.cannonAuraMat : _fbCache.divineAuraMat);
+    const tailOuter = new THREE.Mesh(_fbCache.tailGeo, _fbCache.tailOuterMat);
+    tailOuter.position.z = -1.85;
+    const tailInner = new THREE.Mesh(_fbCache.innerTailGeo, _fbCache.tailInnerMat);
+    tailInner.position.z = -1.35;
+    g.add(core, aura, tailOuter, tailInner);
+    if (isCannon) {
+      const r1 = new THREE.Mesh(_fbCache.ringGeo, _fbCache.ringMat);
+      const r2 = new THREE.Mesh(_fbCache.ringGeo, _fbCache.ringMat);
+      r1.rotation.set(0.6, 0.4, 0);
+      r2.rotation.set(-0.6, -0.4, Math.PI / 2);
+      g.add(r1, r2);
+      g.userData.spinRings = [r1, r2];
+    }
+    g.userData.core = core;
+    g.scale.setScalar(isCannon ? 2.25 : 1.08);
     g.userData.sharedMats = true;
     return g;
   }
 
-  const _FIRE_PATCH_RING_GEO = new THREE.RingGeometry(0.2, 1.0, 18);
-  const _FIRE_PATCH_CONE_GEO = new THREE.ConeGeometry(0.32, 1.55, 5);
-  const _FIRE_PATCH_MATS = [
-    new THREE.MeshBasicMaterial({ color: 0xff3b0f, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
-    new THREE.MeshBasicMaterial({ color: 0xff9a26, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending, depthWrite: false })
-  ];
-
+  // 2. 升級版【地面持續烈火】熔岩焦坑＋立體交錯流火舌（完全取代生硬圓錐！）
+  let _fpCache = null;
   function createGroundFirePatchMesh(radius = 5.0) {
+    if (!_fpCache) {
+      const tb = _getFireTexBundle();
+      _fpCache = {
+        craterGeo: new THREE.CircleGeometry(1.0, 22),
+        plumeGeo: new THREE.PlaneGeometry(1.0, 1.0),
+        craterMat: new THREE.MeshBasicMaterial({ map: tb.scorchTex, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+        flameOuterMat: new THREE.MeshBasicMaterial({ map: tb.flameTex, color: 0xff6e20, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+        flameCoreMat: new THREE.MeshBasicMaterial({ map: tb.flameTex, color: 0xffe896, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      };
+    }
     const g = new THREE.Group();
-    const disc = new THREE.Mesh(_FIRE_PATCH_RING_GEO, _FIRE_PATCH_MATS[0]);
-    disc.rotation.x = -Math.PI / 2;
-    disc.scale.setScalar(radius);
-    disc.position.y = 0.12;
-    g.add(disc);
-    const fl1 = new THREE.Mesh(_FIRE_PATCH_CONE_GEO, _FIRE_PATCH_MATS[1]);
-    fl1.position.set(0, 1.1, 0); fl1.scale.set(radius * 0.45, 1.5, radius * 0.45);
-    const fl2 = new THREE.Mesh(_FIRE_PATCH_CONE_GEO, _FIRE_PATCH_MATS[1]);
-    fl2.position.set(radius * 0.35, 0.85, radius * 0.22); fl2.scale.set(radius * 0.3, 1.15, radius * 0.3);
-    const fl3 = new THREE.Mesh(_FIRE_PATCH_CONE_GEO, _FIRE_PATCH_MATS[1]);
-    fl3.position.set(-radius * 0.32, 0.9, -radius * 0.25); fl3.scale.set(radius * 0.32, 1.2, radius * 0.32);
-    g.add(fl1, fl2, fl3);
-    g.userData.flames = [fl1, fl2, fl3];
+    const crater = new THREE.Mesh(_fpCache.craterGeo, _fpCache.craterMat);
+    crater.rotation.x = -Math.PI / 2;
+    crater.scale.setScalar(radius * 1.08);
+    crater.position.y = 0.14;
+    g.add(crater);
+
+    const flames = [];
+    // 中央三片交錯 60° 立體熾熱主火舌（任何視角都飽滿如真火！）
+    for (let k = 0; k < 3; k++) {
+      const fm = new THREE.Mesh(_fpCache.plumeGeo, k === 0 ? _fpCache.flameCoreMat : _fpCache.flameOuterMat);
+      const h = radius * (k === 0 ? 0.92 : 1.08);
+      fm.scale.set(radius * 1.15, h, 1);
+      fm.position.y = h * 0.45;
+      fm.rotation.y = (k * Math.PI) / 3;
+      g.add(fm);
+      flames.push(fm);
+    }
+    // 外圍 2 簇跳動側火舌增加層次感
+    [0.8, 3.9].forEach((a) => {
+      const sf = new THREE.Mesh(_fpCache.plumeGeo, _fpCache.flameOuterMat);
+      const h = radius * 0.68;
+      sf.scale.set(radius * 0.72, h, 1);
+      sf.position.set(Math.cos(a) * radius * 0.42, h * 0.42, Math.sin(a) * radius * 0.42);
+      sf.rotation.y = a + 0.5;
+      g.add(sf);
+      flames.push(sf);
+    });
+    g.userData.flames = flames;
+    g.userData.baseH = radius * 0.92;
     g.userData.sharedMats = true;
     return g;
   }
 
-  const _FIRE_PILLAR_OUTER_GEO = new THREE.CylinderGeometry(1.0, 1.15, 48, 10, 1, true);
-  const _FIRE_PILLAR_CORE_GEO = new THREE.CylinderGeometry(0.45, 0.52, 48, 8, 1, true);
-  const _FIRE_PILLAR_RING_GEO = new THREE.RingGeometry(0.75, 1.18, 20);
-  const _FIRE_PILLAR_MATS = [
-    new THREE.MeshBasicMaterial({ color: 0xff4512, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
-    new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
-    new THREE.MeshBasicMaterial({ color: 0xff7b1f, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-  ];
-
+  // 3. 升級版【火陣移動火柱】螺旋流焰龍捲柱＋3 道傾斜旋炎環＋焦黑熔岩底座！
+  let _pillarCache = null;
   function createMovingFirePillarMesh(radius = 3.1) {
+    if (!_pillarCache) {
+      const tb = _getFireTexBundle();
+      _pillarCache = {
+        outerGeo: new THREE.CylinderGeometry(1.05, 1.28, 48, 14, 1, true),
+        coreGeo: new THREE.CylinderGeometry(0.46, 0.58, 48, 10, 1, true),
+        helixGeo: new THREE.TorusGeometry(1.38, 0.16, 6, 20),
+        baseGeo: new THREE.CircleGeometry(1.65, 22),
+        outerMat: new THREE.MeshBasicMaterial({ map: tb.flameTex, color: 0xff5a18, transparent: true, opacity: 0.86, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+        coreMat: new THREE.MeshBasicMaterial({ color: 0xfff5c0, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+        helixMat: new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.84, blending: THREE.AdditiveBlending, depthWrite: false }),
+        baseMat: new THREE.MeshBasicMaterial({ map: tb.scorchTex, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      };
+    }
     const g = new THREE.Group();
-    const outer = new THREE.Mesh(_FIRE_PILLAR_OUTER_GEO, _FIRE_PILLAR_MATS[0]);
+    const outer = new THREE.Mesh(_pillarCache.outerGeo, _pillarCache.outerMat);
     outer.position.y = 24; outer.scale.set(radius, 1, radius);
-    const core = new THREE.Mesh(_FIRE_PILLAR_CORE_GEO, _FIRE_PILLAR_MATS[1]);
+    const core = new THREE.Mesh(_pillarCache.coreGeo, _pillarCache.coreMat);
     core.position.y = 24; core.scale.set(radius, 1, radius);
-    const ring = new THREE.Mesh(_FIRE_PILLAR_RING_GEO, _FIRE_PILLAR_MATS[2]);
-    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2; ring.scale.setScalar(radius);
-    g.add(outer, core, ring);
+    const base = new THREE.Mesh(_pillarCache.baseGeo, _pillarCache.baseMat);
+    base.rotation.x = -Math.PI / 2; base.position.y = 0.22; base.scale.setScalar(radius);
+    g.add(outer, core, base);
+    const rings = [];
+    [7, 20, 34].forEach((ry, idx) => {
+      const hr = new THREE.Mesh(_pillarCache.helixGeo, _pillarCache.helixMat);
+      hr.position.y = ry;
+      hr.scale.setScalar(radius);
+      hr.rotation.set(Math.PI / 2 + (idx % 2 === 0 ? 0.34 : -0.34), idx * 0.9, 0.25);
+      g.add(hr);
+      rings.push(hr);
+    });
+    g.userData.rings = rings;
     g.userData.sharedMats = true;
     return g;
   }
 
-  const _METEOR_ROCK_GEO = new THREE.DodecahedronGeometry(1.0, 1);
-  const _METEOR_GLOW_GEO = new THREE.SphereGeometry(1.22, 12, 10);
-  const _METEOR_TAIL_GEO = new THREE.ConeGeometry(1.18, 3.2, 10, 1, true);
-  const _METEOR_MATS = [
-    new THREE.MeshLambertMaterial({ color: 0x2b0b08, emissive: 0xff4210, emissiveIntensity: 0.95 }),
-    new THREE.MeshBasicMaterial({ color: 0xff7b1f, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }),
-    new THREE.MeshBasicMaterial({ color: 0xffcf40, transparent: true, opacity: 0.52, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-  ];
-
+  // 4. 史詩升級版【地火流星】末日熔岩星體（雕塑龜裂隕石核＋底部大氣燒蝕激波罩＋雙層咆哮流火彗尾＋雙衝擊火環＋6 塊伴隨飛石！）
+  let _meteorCache = null;
   function createEarthfireMeteorMesh(radius = 10.5) {
+    if (!_meteorCache) {
+      const tb = _getFireTexBundle();
+      _meteorCache = {
+        rockGeo: _buildSculptedAsteroidGeo(2),
+        magmaCoreGeo: new THREE.DodecahedronGeometry(0.86, 1),
+        bowShockGeo: new THREE.SphereGeometry(1.16, 18, 12, 0, Math.PI * 2, Math.PI * 0.48, Math.PI * 0.52),
+        tailOuterGeo: new THREE.ConeGeometry(1.38, 4.2, 16, 1, true),
+        tailInnerGeo: new THREE.ConeGeometry(0.82, 3.1, 12, 1, true),
+        shockRingGeo: new THREE.TorusGeometry(1.32, 0.085, 6, 24),
+        debrisGeo: _buildSculptedAsteroidGeo(0),
+        rockMat: new THREE.MeshLambertMaterial({ map: tb.magmaTex, emissive: 0xd93808, emissiveIntensity: 0.72 }),
+        magmaCoreMat: new THREE.MeshBasicMaterial({ color: 0xfff0a0 }),
+        bowShockMat: new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+        tailOuterMat: new THREE.MeshBasicMaterial({ map: tb.flameTex, color: 0xff5a18, transparent: true, opacity: 0.86, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+        tailInnerMat: new THREE.MeshBasicMaterial({ map: tb.flameTex, color: 0xffe484, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+        shockRingMat: new THREE.MeshBasicMaterial({ color: 0xff9a26, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false }),
+        debrisMat: new THREE.MeshBasicMaterial({ map: tb.magmaTex, color: 0xff9e5e })
+      };
+    }
     const g = new THREE.Group();
-    const rock = new THREE.Mesh(_METEOR_ROCK_GEO, _METEOR_MATS[0]);
-    const glow = new THREE.Mesh(_METEOR_GLOW_GEO, _METEOR_MATS[1]);
-    const tail = new THREE.Mesh(_METEOR_TAIL_GEO, _METEOR_MATS[2]);
-    tail.position.y = 1.9;
-    g.add(rock, glow, tail);
+
+    // 獨立翻滾的核心隕石星體＋伴隨熔岩衛星碎石
+    const coreGroup = new THREE.Group();
+    const rock = new THREE.Mesh(_meteorCache.rockGeo, _meteorCache.rockMat);
+    const innerCore = new THREE.Mesh(_meteorCache.magmaCoreGeo, _meteorCache.magmaCoreMat);
+    coreGroup.add(rock, innerCore);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const d = new THREE.Mesh(_meteorCache.debrisGeo, _meteorCache.debrisMat);
+      d.scale.setScalar(0.14 + (i % 3) * 0.06);
+      d.position.set(Math.cos(a) * (1.28 + (i % 2) * 0.22), 0.35 + (i % 3) * 0.45, Math.sin(a) * (1.28 + (i % 2) * 0.22));
+      d.rotation.set(i, i * 1.4, i * 0.7);
+      coreGroup.add(d);
+    }
+    g.add(coreGroup);
+
+    // 永遠筆直朝天拖曳的大氣燒蝕激波罩＋雙層咆哮彗尾＋雙火環（絕不跟著隕石倒轉！）
+    const tailGroup = new THREE.Group();
+    const bowShock = new THREE.Mesh(_meteorCache.bowShockGeo, _meteorCache.bowShockMat);
+    bowShock.position.y = -0.06;
+    const tailOuter = new THREE.Mesh(_meteorCache.tailOuterGeo, _meteorCache.tailOuterMat);
+    tailOuter.position.y = 2.05;
+    const tailInner = new THREE.Mesh(_meteorCache.tailInnerGeo, _meteorCache.tailInnerMat);
+    tailInner.position.y = 1.55;
+    const ring1 = new THREE.Mesh(_meteorCache.shockRingGeo, _meteorCache.shockRingMat);
+    ring1.rotation.x = Math.PI / 2; ring1.position.y = 0.25;
+    const ring2 = new THREE.Mesh(_meteorCache.shockRingGeo, _meteorCache.shockRingMat);
+    ring2.rotation.x = Math.PI / 2; ring2.position.y = 1.35; ring2.scale.setScalar(0.84);
+    tailGroup.add(bowShock, tailOuter, tailInner, ring1, ring2);
+    g.add(tailGroup);
+
     g.scale.setScalar(radius);
-    g.userData.sharedMats = true;
+    g.userData = { coreGroup, tailGroup, ring1, ring2, sharedMats: true };
     return g;
   }
 
@@ -9615,6 +9855,7 @@ window.Entities3D = (() => {
     createGroundFirePatchMesh,
     createMovingFirePillarMesh,
     createEarthfireMeteorMesh,
+    updateFireTextures,
     createHellHandMesh,
     createWoodSpikeMesh,
     createSwordArrayDiscMesh,

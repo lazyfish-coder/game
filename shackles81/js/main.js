@@ -10067,6 +10067,7 @@
   }
 
   function updatePlayerEarthfireAndWoodSpikes(dt, elapsed) {
+    if (window.Entities3D && window.Entities3D.updateFireTextures) window.Entities3D.updateFireTextures(dt);
     // 0. 更新五重末日【地火流星】華麗大爆炸特效（大長老與玩家共用！）
     for (let i = earthfireExplosions.length - 1; i >= 0; i--) {
       const ex = earthfireExplosions[i];
@@ -10110,7 +10111,11 @@
       m.age += dt;
       const p = Math.min(1, m.age / m.fallTime);
       m.mesh.position.y = m.targetPos.y + 82 * (1 - p * p) + 9.0;
-      m.mesh.rotation.y += dt * 3.2;
+      if (m.mesh.userData && m.mesh.userData.coreGroup) {
+        m.mesh.userData.coreGroup.rotation.x += dt * 2.2;
+        m.mesh.userData.coreGroup.rotation.y += dt * 2.8;
+        m.mesh.userData.tailGroup.rotation.y -= dt * 3.5;
+      }
       m.ring.rotation.z += dt * 4.5;
       if (m.age >= m.fallTime) {
         AUDIO.heavenSplitExplosion(false);
@@ -10150,7 +10155,8 @@
       fp.tickAcc += dt;
       if (fp.mesh.userData && fp.mesh.userData.flames) {
         const sc = 0.88 + Math.sin(elapsed * 14 + i) * 0.22;
-        fp.mesh.userData.flames[0].scale.y = 1.5 * sc;
+        const bh = fp.mesh.userData.baseH || 4.2;
+        fp.mesh.userData.flames[0].scale.y = bh * sc;
       }
       if (fp.tickAcc >= 0.5) {
         fp.tickAcc = 0;
@@ -13232,6 +13238,7 @@
     const isCannon = kind === 'cannon';
     const mesh = window.Entities3D.createFireballProjMesh(isCannon);
     mesh.position.copy(pos);
+    mesh.lookAt(pos.clone().add(dir));
     scene.add(mesh);
     firstElderProjs.push({
       kind, mesh,
@@ -13419,7 +13426,14 @@
       pr.life -= dt;
       pr.pos.addScaledVector(pr.dir, pr.speed * dt);
       pr.mesh.position.copy(pr.pos);
-      pr.mesh.rotation.y += dt * 6;
+      if (pr.mesh.userData && pr.mesh.userData.core) {
+        pr.mesh.userData.core.rotation.x += dt * 6;
+        pr.mesh.userData.core.rotation.y += dt * 5;
+      }
+      if (pr.mesh.userData && pr.mesh.userData.spinRings) {
+        pr.mesh.userData.spinRings[0].rotation.z += dt * 7;
+        pr.mesh.userData.spinRings[1].rotation.z -= dt * 6;
+      }
 
       const hitPlayer = !player.dead && Math.hypot(player.pos.x - pr.pos.x, player.pos.z - pr.pos.z) <= pr.hitRadius && Math.abs((player.pos.y + 1.4) - pr.pos.y) <= 3.6;
       const hitWall = pr.pos.x <= hb.minX + 1.5 || pr.pos.x >= hb.maxX - 1.5 || pr.pos.z <= hb.minZ + 1.5 || pr.pos.z >= hb.maxZ - 1.5 || pr.pos.y <= 10.5;
@@ -13455,7 +13469,8 @@
       fp.tickAcc += dt;
       if (fp.mesh.userData && fp.mesh.userData.flames) {
         const sc = 0.85 + Math.sin(elapsed * 14 + i) * 0.22;
-        fp.mesh.userData.flames[0].scale.y = 1.5 * sc;
+        const bh = fp.mesh.userData.baseH || 4.8;
+        fp.mesh.userData.flames[0].scale.y = bh * sc;
       }
       if (fp.tickAcc >= 0.5) {
         fp.tickAcc = 0;
@@ -13513,15 +13528,23 @@
       mt.ring.rotation.z += dt * 4.5;
       if (mt.age < mt.windup) {
         mt.mesh.position.set(mt.targetPos.x, 148, mt.targetPos.z);
-        mt.mesh.rotation.y += dt * 1.2;
+        if (mt.mesh.userData && mt.mesh.userData.coreGroup) {
+          mt.mesh.userData.coreGroup.rotation.y += dt * 1.2;
+          mt.mesh.userData.tailGroup.rotation.y -= dt * 2.2;
+        }
       } else {
         const fp = Math.min(1, (mt.age - mt.windup) / mt.fallTime);
-        // 沉重壓迫感的緩慢降落曲線（如落日壓頂，清晰看見 51m 巨型火球砸破天花板緩緩逼近！）
+        // 沉重壓迫感的緩慢降落曲線（如落日壓頂，清晰看見 51m 龜裂熔岩星體拖曳咆哮火尾砸破天花板緩緩逼近！）
         const easeFall = 0.42 * fp + 0.58 * (fp * fp);
         const curY = 148 - (148 - 28) * easeFall;
         mt.mesh.position.set(mt.targetPos.x, curY, mt.targetPos.z);
-        mt.mesh.rotation.x += dt * 1.3;
-        mt.mesh.rotation.y += dt * 1.8;
+        if (mt.mesh.userData && mt.mesh.userData.coreGroup) {
+          mt.mesh.userData.coreGroup.rotation.x += dt * 1.35;
+          mt.mesh.userData.coreGroup.rotation.y += dt * 1.85;
+          mt.mesh.userData.tailGroup.rotation.y -= dt * 3.8;
+          mt.mesh.userData.ring1.scale.setScalar(1.0 + Math.sin(elapsed * 16) * 0.12);
+          mt.mesh.userData.ring2.scale.setScalar(0.84 + Math.cos(elapsed * 14) * 0.1);
+        }
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.16 + fp * 0.32);
         if (!mt.roofSmashed && curY <= 78) {
           mt.roofSmashed = true;

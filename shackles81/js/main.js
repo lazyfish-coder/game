@@ -4412,8 +4412,10 @@
     }
 
     // 限制腐屍道人在荒村村口與亂葬崗範圍內活動
-    corpseDaoist.pos.x = Math.max(-62, Math.min(62, corpseDaoist.pos.x));
-    corpseDaoist.pos.z = Math.max(-256, Math.min(-140, corpseDaoist.pos.z));
+    if (!isDraggedInPlayerDomain(corpseDaoist)) {
+      corpseDaoist.pos.x = Math.max(-62, Math.min(62, corpseDaoist.pos.x));
+      corpseDaoist.pos.z = Math.max(-256, Math.min(-140, corpseDaoist.pos.z));
+    }
     if (corpseDaoist.state !== 'retreat') {
       world.resolveCollision(corpseDaoist.pos, 0.9);
       corpseDaoist.pos.y = world.getHeightAt(corpseDaoist.pos.x, corpseDaoist.pos.z);
@@ -4910,8 +4912,13 @@
             const tRot = prioZ ? prioZ.rotY : player.rotY;
             const bx = targetPos.x - Math.sin(tRot) * 2.8;
             const bz = targetPos.z - Math.cos(tRot) * 2.8;
-            bloodWolfKing.pos.x = Math.max(-42, Math.min(42, bx));
-            bloodWolfKing.pos.z = Math.max(-412, Math.min(-348, bz));
+            if (isDraggedInPlayerDomain(bloodWolfKing)) {
+              bloodWolfKing.pos.x = bx;
+              bloodWolfKing.pos.z = bz;
+            } else {
+              bloodWolfKing.pos.x = Math.max(-42, Math.min(42, bx));
+              bloodWolfKing.pos.z = Math.max(-412, Math.min(-348, bz));
+            }
             bloodWolfKing.pos.y = world.getHeightAt(bloodWolfKing.pos.x, bloodWolfKing.pos.z);
             bloodWolfKing.rotY = Math.atan2(targetPos.x - bloodWolfKing.pos.x, targetPos.z - bloodWolfKing.pos.z);
             bloodWolfKing.state = 'blink_wait';
@@ -5093,8 +5100,10 @@
     }
 
     // 限制血狼王於黑風山頂區域內活動
-    bloodWolfKing.pos.x = Math.max(-44, Math.min(44, bloodWolfKing.pos.x));
-    bloodWolfKing.pos.z = Math.max(-414, Math.min(-346, bloodWolfKing.pos.z));
+    if (!isDraggedInPlayerDomain(bloodWolfKing)) {
+      bloodWolfKing.pos.x = Math.max(-44, Math.min(44, bloodWolfKing.pos.x));
+      bloodWolfKing.pos.z = Math.max(-414, Math.min(-346, bloodWolfKing.pos.z));
+    }
     if (bloodWolfKing.state !== 'exec_sky') {
       world.resolveCollision(bloodWolfKing.pos, 1.35);
       bloodWolfKing.pos.y = world.getHeightAt(bloodWolfKing.pos.x, bloodWolfKing.pos.z);
@@ -5881,8 +5890,10 @@
     }
 
     if (bloodWolfGod.state !== 'retreat' && bloodWolfGod.state !== 'sky_rend_leap' && bloodWolfGod.state !== 'sky_rend_drop') {
-      bloodWolfGod.pos.x = Math.max(-260, Math.min(-170, bloodWolfGod.pos.x));
-      bloodWolfGod.pos.z = Math.max(-424, Math.min(-336, bloodWolfGod.pos.z));
+      if (!isDraggedInPlayerDomain(bloodWolfGod)) {
+        bloodWolfGod.pos.x = Math.max(-260, Math.min(-170, bloodWolfGod.pos.x));
+        bloodWolfGod.pos.z = Math.max(-424, Math.min(-336, bloodWolfGod.pos.z));
+      }
       bloodWolfGod.pos.y = world.getHeightAt(bloodWolfGod.pos.x, bloodWolfGod.pos.z);
     }
     md.root.position.copy(bloodWolfGod.pos);
@@ -7051,8 +7062,10 @@
       }
     }
 
-    giantTurtleBoss.pos.x = Math.max(-72, Math.min(72, giantTurtleBoss.pos.x));
-    giantTurtleBoss.pos.z = Math.max(-1556, Math.min(-1452, giantTurtleBoss.pos.z));
+    if (!isDraggedInPlayerDomain(giantTurtleBoss)) {
+      giantTurtleBoss.pos.x = Math.max(-72, Math.min(72, giantTurtleBoss.pos.x));
+      giantTurtleBoss.pos.z = Math.max(-1556, Math.min(-1452, giantTurtleBoss.pos.z));
+    }
     giantTurtleBoss.pos.y = world.getHeightAt(giantTurtleBoss.pos.x, giantTurtleBoss.pos.z);
     md.root.position.copy(giantTurtleBoss.pos);
     md.root.rotation.y = giantTurtleBoss.rotY;
@@ -8043,8 +8056,10 @@
       }
     }
 
-    waterKingBoss.pos.x = Math.max(-44, Math.min(44, waterKingBoss.pos.x));
-    waterKingBoss.pos.z = Math.max(-1878, Math.min(-1798, waterKingBoss.pos.z));
+    if (!isDraggedInPlayerDomain(waterKingBoss)) {
+      waterKingBoss.pos.x = Math.max(-44, Math.min(44, waterKingBoss.pos.x));
+      waterKingBoss.pos.z = Math.max(-1878, Math.min(-1798, waterKingBoss.pos.z));
+    }
     waterKingBoss.pos.y = world.getHeightAt(waterKingBoss.pos.x, waterKingBoss.pos.z);
     md.root.position.copy(waterKingBoss.pos);
     md.root.rotation.y = waterKingBoss.rotY;
@@ -9108,8 +9123,10 @@
       }
     }
 
-    zhaoWujiBoss.pos.x = Math.max(-58, Math.min(58, zhaoWujiBoss.pos.x));
-    zhaoWujiBoss.pos.z = Math.max(-2105, Math.min(-2050, zhaoWujiBoss.pos.z));
+    if (!isDraggedInPlayerDomain(zhaoWujiBoss)) {
+      zhaoWujiBoss.pos.x = Math.max(-58, Math.min(58, zhaoWujiBoss.pos.x));
+      zhaoWujiBoss.pos.z = Math.max(-2105, Math.min(-2050, zhaoWujiBoss.pos.z));
+    }
     const groundY = world.getHeightAt(zhaoWujiBoss.pos.x, zhaoWujiBoss.pos.z);
     if (zhaoWujiBoss.isFlyingSword && !wantGroundForSkill) {
       const defaultFlyAlt = zhaoWujiBoss.cfg.flyAltitude || 7.6;
@@ -10681,6 +10698,17 @@
         const a = (idx * 0.9) % (Math.PI * 2);
         const rad = idx === 0 ? 0 : (10 + (idx % 4) * 6);
         t.pos.set(ar.x + Math.cos(a) * rad, ar.y, ar.z - 14 + Math.sin(a) * rad);
+        if ('engaged' in t.ref && !t.ref.engaged) {
+          t.ref.engaged = true;
+          if (t.ref === arrayElderBoss) {
+            t.ref.state = 'opening_buff';
+            t.ref.buffsCount = 0;
+            t.ref.buffsDone = false;
+          } else if (!t.ref.state || t.ref.state === 'idle') {
+            t.ref.state = 'chase';
+          }
+          t.ref.stateTimer = 0;
+        }
         if (t.ref.meshData && t.ref.meshData.root) {
           t.ref.meshData.root.position.copy(t.pos);
           t.ref.meshData.root.visible = true;
@@ -13133,8 +13161,10 @@
         const step = Math.min(distP - cfg.attackRange * 0.65, spd * dt);
         gateGolemBoss.pos.x += (dxP / distP) * step;
         gateGolemBoss.pos.z += (dzP / distP) * step;
-        gateGolemBoss.pos.x = Math.max(-104, Math.min(104, gateGolemBoss.pos.x));
-        gateGolemBoss.pos.z = Math.max(-2546, Math.min(-2372, gateGolemBoss.pos.z));
+        if (!isDraggedInPlayerDomain(gateGolemBoss)) {
+          gateGolemBoss.pos.x = Math.max(-104, Math.min(104, gateGolemBoss.pos.x));
+          gateGolemBoss.pos.z = Math.max(-2546, Math.min(-2372, gateGolemBoss.pos.z));
+        }
         moving = true;
         if (gateGolemBoss.speedTrailCd <= 0) {
           gateGolemBoss.speedTrailCd = 0.24;
@@ -13545,7 +13575,8 @@
       return;
     }
 
-    const hb = (world && world.SECOND_ELDER_HALL_BOUNDS) || { minX: -230, maxX: -94, minZ: -2527, maxZ: -2383, ceilingY: 56.5 };
+    const _domAr = isDraggedInPlayerDomain(secondElderBoss) && playerDomainState.arena;
+    const hb = _domAr ? { minX: _domAr.x - 70, maxX: _domAr.x + 70, minZ: _domAr.z - 70, maxZ: _domAr.z + 70, ceilingY: 56.5 } : ((world && world.SECOND_ELDER_HALL_BOUNDS) || { minX: -230, maxX: -94, minZ: -2527, maxZ: -2383, ceilingY: 56.5 });
 
     // 更新二長老全部飛劍／劍氣／仙氣彈道（含斬仙術一式撞牆 1000 傷爆炸！）
     for (let i = secondElderProjs.length - 1; i >= 0; i--) {
@@ -14066,7 +14097,8 @@
       return;
     }
 
-    const hb = (world && world.FIRST_ELDER_HALL_BOUNDS) || { minX: 94, maxX: 230, minZ: -2527, maxZ: -2383, ceilingY: 56.5 };
+    const _domAr = isDraggedInPlayerDomain(firstElderBoss) && playerDomainState.arena;
+    const hb = _domAr ? { minX: _domAr.x - 70, maxX: _domAr.x + 70, minZ: _domAr.z - 70, maxZ: _domAr.z + 70, ceilingY: 56.5 } : ((world && world.FIRST_ELDER_HALL_BOUNDS) || { minX: 94, maxX: 230, minZ: -2527, maxZ: -2383, ceilingY: 56.5 });
     const sk = firstElderBoss.cfg.skills;
     if (firstElderBoss.foresightCd > 0) firstElderBoss.foresightCd = Math.max(0, firstElderBoss.foresightCd - dt);
     if (firstElderBoss.slowTimer > 0) firstElderBoss.slowTimer = Math.max(0, firstElderBoss.slowTimer - dt);
@@ -17997,8 +18029,13 @@
           }
           // 瞬移混入逃跑民眾的側翼
           const side = Math.random() < 0.5 ? -1 : 1;
-          thousandFaces.pos.x = Math.max(-34, Math.min(34, targetPos.x + side * (11 + Math.random() * 5)));
-          thousandFaces.pos.z = Math.max(-582, Math.min(-476, targetPos.z + (Math.random() - 0.5) * 16));
+          if (isDraggedInPlayerDomain(thousandFaces)) {
+            thousandFaces.pos.x = targetPos.x + side * (11 + Math.random() * 5);
+            thousandFaces.pos.z = targetPos.z + (Math.random() - 0.5) * 16;
+          } else {
+            thousandFaces.pos.x = Math.max(-34, Math.min(34, targetPos.x + side * (11 + Math.random() * 5)));
+            thousandFaces.pos.z = Math.max(-582, Math.min(-476, targetPos.z + (Math.random() - 0.5) * 16));
+          }
           thousandFaces.disguiseWaypoint.set(
             Math.max(-34, Math.min(34, thousandFaces.pos.x - side * 14)),
             4.0,
@@ -18119,8 +18156,13 @@
         thousandFaces.vanished = false;
         md.root.visible = true;
         const tRot = prioZ ? prioZ.rotY : player.rotY;
-        thousandFaces.pos.x = Math.max(-34, Math.min(34, targetPos.x - Math.sin(tRot) * 2.5));
-        thousandFaces.pos.z = Math.max(-582, Math.min(-476, targetPos.z - Math.cos(tRot) * 2.5));
+        if (isDraggedInPlayerDomain(thousandFaces)) {
+          thousandFaces.pos.x = targetPos.x - Math.sin(tRot) * 2.5;
+          thousandFaces.pos.z = targetPos.z - Math.cos(tRot) * 2.5;
+        } else {
+          thousandFaces.pos.x = Math.max(-34, Math.min(34, targetPos.x - Math.sin(tRot) * 2.5));
+          thousandFaces.pos.z = Math.max(-582, Math.min(-476, targetPos.z - Math.cos(tRot) * 2.5));
+        }
         thousandFaces.pos.y = world.getHeightAt(thousandFaces.pos.x, thousandFaces.pos.z);
         thousandFaces.rotY = Math.atan2(targetPos.x - thousandFaces.pos.x, targetPos.z - thousandFaces.pos.z);
         thousandFaces.state = 'vanish_appear';
@@ -18204,8 +18246,10 @@
       }
     }
 
-    thousandFaces.pos.x = Math.max(-36, Math.min(36, thousandFaces.pos.x));
-    thousandFaces.pos.z = Math.max(-584, Math.min(-474, thousandFaces.pos.z));
+    if (!isDraggedInPlayerDomain(thousandFaces)) {
+      thousandFaces.pos.x = Math.max(-36, Math.min(36, thousandFaces.pos.x));
+      thousandFaces.pos.z = Math.max(-584, Math.min(-474, thousandFaces.pos.z));
+    }
     if (thousandFaces.state !== 'double_retreat') {
       world.resolveCollision(thousandFaces.pos, 0.9);
       thousandFaces.pos.y = world.getHeightAt(thousandFaces.pos.x, thousandFaces.pos.z);
@@ -18935,8 +18979,10 @@
       }
     }
 
-    poisonWidow.pos.x = Math.max(-44, Math.min(44, poisonWidow.pos.x));
-    poisonWidow.pos.z = Math.max(-810, Math.min(-722, poisonWidow.pos.z));
+    if (!isDraggedInPlayerDomain(poisonWidow)) {
+      poisonWidow.pos.x = Math.max(-44, Math.min(44, poisonWidow.pos.x));
+      poisonWidow.pos.z = Math.max(-810, Math.min(-722, poisonWidow.pos.z));
+    }
     if (poisonWidow.state !== 'retreat') {
       world.resolveCollision(poisonWidow.pos, 0.9);
       poisonWidow.pos.y = world.getHeightAt(poisonWidow.pos.x, poisonWidow.pos.z);
@@ -20258,8 +20304,10 @@
     }
 
     if (ironPalmBoss.state !== 'buddha_leap' && ironPalmBoss.state !== 'retreat') {
-      ironPalmBoss.pos.x = Math.max(-48, Math.min(48, ironPalmBoss.pos.x));
-      ironPalmBoss.pos.z = Math.max(-1246, Math.min(-1174, ironPalmBoss.pos.z));
+      if (!isDraggedInPlayerDomain(ironPalmBoss)) {
+        ironPalmBoss.pos.x = Math.max(-48, Math.min(48, ironPalmBoss.pos.x));
+        ironPalmBoss.pos.z = Math.max(-1246, Math.min(-1174, ironPalmBoss.pos.z));
+      }
       world.resolveCollision(ironPalmBoss.pos, 1.1);
       ironPalmBoss.pos.y = world.getHeightAt(ironPalmBoss.pos.x, ironPalmBoss.pos.z);
     }
@@ -23251,8 +23299,10 @@
 
     // 限制刀疤劉在大殿內部範圍內活動，大跳騰空時保留拋物線高度
     const hb = world.HALL_BOUNDS;
-    boss.pos.x = Math.max(hb.centerX - hb.halfW + 3.2, Math.min(hb.centerX + hb.halfW - 3.2, boss.pos.x));
-    boss.pos.z = Math.max(hb.centerZ - hb.halfD + 6.5, Math.min(hb.centerZ + hb.halfD - 2.6, boss.pos.z));
+    if (!isDraggedInPlayerDomain(boss)) {
+      boss.pos.x = Math.max(hb.centerX - hb.halfW + 3.2, Math.min(hb.centerX + hb.halfW - 3.2, boss.pos.x));
+      boss.pos.z = Math.max(hb.centerZ - hb.halfD + 6.5, Math.min(hb.centerZ + hb.halfD - 2.6, boss.pos.z));
+    }
     if (boss.state !== 'exec_leap') {
       world.resolveCollision(boss.pos, 1.25);
       boss.pos.y = world.getHeightAt(boss.pos.x, boss.pos.z);

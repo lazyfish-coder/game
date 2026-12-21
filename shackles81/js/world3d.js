@@ -5188,10 +5188,11 @@ window.World3D = (() => {
       const a = (i / 96) * Math.PI * 2;
       const mx = Math.cos(a) * (310 + (i % 3) * 18);
       const mz = -1310 + Math.sin(a) * (1560 + (i % 3) * 18);
-      // 避開西側血狼秘徑與血狼神洞府、青雲西側萬古劍冢墳場、東側綠門陣道台、以及整個青雲內門＆4倍巨型三殿核心廣場！
+      // 避開西側血狼秘徑與血狼神洞府、青雲西側萬古劍冢墳場、東側綠門陣道台、整個青雲核心廣場，以及北側西漠無盡沙海大陸 (mz < -2640)！
       if (mx < -105 && mz <= -300 && mz >= -460) continue;
       if (mx < -40 && mz <= -1920 && mz >= -2160) continue;
       if (mx > 40 && mz <= -1040 && mz >= -1210) continue;
+      if (mz < -2640) continue;
       if (Math.abs(mx) < 310 && mz < -1230 && mz > -2820) continue;
       const mh = 56 + (i % 5) * 18;
       const mr = 22 + (i % 4) * 7;

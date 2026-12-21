@@ -73,6 +73,7 @@
     woodSpikeMastered: false,     // 擊敗宗主【木刺大成】：一次刺出 3 根巨木刺！
     sectMasterDefeated: 0,        // 擊敗區域守關【青雲宗宗主・玄機子】次數
     spiritBoatUnlocked: false,    // 擊敗宗主玄機子獲得【青雲神舟】（可傳送至去過的任何地方！）
+    sectMasterBackGateSmashed: false, // 是否已播放過「一拳轟爛宗主後門」過場動畫
     visitedWaypoints: ['village'], // 曾踏足過的神舟航點 ID 清單
     sectMasterShacklesBroken: false, // 擊敗宗主連破兩鎖（第 20、21 道）
     firePrisonDomainUnlocked: false,  // 領域展開【火獄】
@@ -14861,6 +14862,8 @@
       // 階段 3 (1.12s)：一拳轟爛整座宗主大殿後門！！34 塊巨石金塊漫天炸飛，露出 1.4 公里無盡沙海！
       if (!sectMasterGateSmashAnim.smashed) {
         sectMasterGateSmashAnim.smashed = true;
+        state.sectMasterBackGateSmashed = true;
+        markUnsaved();
         if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
         if (sectMasterGateSmashAnim.fistGlow) sectMasterGateSmashAnim.fistGlow.visible = false;
         AUDIO.floorSmash();
@@ -15058,6 +15061,10 @@
             ]
             });
           });
+        });
+      } else if (!state.sectMasterBackGateSmashed) {
+        startSectMasterBackGateSmashCutscene(() => {
+          showToast('🏆 擊敗玄機子並一拳轟碎宗主後門！前方直通 1.4 公里【無盡沙海】！', 'gold');
         });
       } else {
         showToast('🏆 再次擊敗【青雲宗宗主・玄機子】！', 'gold');
@@ -27719,6 +27726,14 @@
           markUnsaved();
           updateHUD();
           showToast('⛵ 已賜予【青雲神舟】並解鎖全部 19 個星圖航點！（按 V 開啟神舟傳送）', 'gold');
+        };
+      }
+      const replayGateSmashBtn = document.getElementById('btn-auth-replay-gate-smash');
+      if (replayGateSmashBtn) {
+        replayGateSmashBtn.onclick = () => {
+          startSectMasterBackGateSmashCutscene(() => {
+            showToast('💥 宗主大殿後門已一拳轟碎！向前走即可直通【無盡沙海・無主之城】！', 'gold');
+          });
         };
       }
       giveTridentBtn.onclick = () => {

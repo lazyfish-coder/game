@@ -4276,29 +4276,195 @@ window.World3D = (() => {
         return new THREE.CanvasTexture(c);
       }
 
-      // ① 【火獄領域・焦炎煉獄】(0, -3120, r = 74m)
+      // ① 【火獄領域・焦炎煉獄】(0, -3120, r = 74m) —— 真實流動烈焰火海＋32處地板躍動火簇＋34m烈焰火牆＋220道上升火星！
       const firePrisonArenaGroup = new THREE.Group();
       firePrisonArenaGroup.position.set(FIRE_PRISON_ARENA.x, FIRE_PRISON_ARENA.y, FIRE_PRISON_ARENA.z);
+
+      // 程序化流動火焰貼圖（白金焰心→熾橙火舌→深紅飛焰→頂部透明，支援 UV 垂直捲動！）
+      function _makeRealFlameTex(tongues = 6) {
+        const fc = document.createElement('canvas');
+        fc.width = 256; fc.height = 512;
+        const fg = fc.getContext('2d');
+        fg.clearRect(0, 0, 256, 512);
+        // 底層熾熱白金→橙紅熱焰漸層
+        const baseG = fg.createLinearGradient(0, 512, 0, 60);
+        baseG.addColorStop(0.0, 'rgba(255, 252, 215, 0.96)');
+        baseG.addColorStop(0.22, 'rgba(255, 175, 42, 0.92)');
+        baseG.addColorStop(0.55, 'rgba(255, 68, 12, 0.72)');
+        baseG.addColorStop(0.84, 'rgba(180, 20, 4, 0.28)');
+        baseG.addColorStop(1.0, 'rgba(80, 4, 0, 0)');
+        for (let i = 0; i < tongues; i++) {
+          const cx = ((i + 0.5) / tongues) * 256 + Math.sin(i * 2.7) * 14;
+          const bw = (256 / tongues) * (0.78 + (i % 2) * 0.24);
+          const topY = 26 + ((i * 73) % 130);
+          fg.save();
+          fg.fillStyle = baseG;
+          fg.beginPath();
+          fg.moveTo(cx - bw * 0.65, 512);
+          fg.bezierCurveTo(cx - bw * 0.72, 360, cx - bw * 0.28 + Math.sin(i) * 18, 220, cx + Math.cos(i * 1.9) * 14, topY);
+          fg.bezierCurveTo(cx + bw * 0.34, 210, cx + bw * 0.72, 355, cx + bw * 0.65, 512);
+          fg.closePath();
+          fg.fill();
+          // 內層亮黃白核心焰舌
+          const coreG = fg.createLinearGradient(0, 512, 0, topY + 120);
+          coreG.addColorStop(0, 'rgba(255, 255, 235, 0.95)');
+          coreG.addColorStop(0.45, 'rgba(255, 215, 85, 0.78)');
+          coreG.addColorStop(1, 'rgba(255, 95, 18, 0)');
+          fg.fillStyle = coreG;
+          fg.beginPath();
+          fg.moveTo(cx - bw * 0.34, 512);
+          fg.quadraticCurveTo(cx - bw * 0.14, 340, cx, topY + 115);
+          fg.quadraticCurveTo(cx + bw * 0.16, 340, cx + bw * 0.34, 512);
+          fg.closePath();
+          fg.fill();
+          fg.restore();
+        }
+        // 散落火苗點綴
+        for (let s = 0; s < 36; s++) {
+          const sx = (s * 67 + 19) % 244 + 6;
+          const sy = 40 + ((s * 97) % 380);
+          const sr = 2.5 + (s % 4) * 1.6;
+          const sg = fg.createRadialGradient(sx, sy, 0, sx, sy, sr * 2.2);
+          sg.addColorStop(0, 'rgba(255, 245, 180, 0.92)');
+          sg.addColorStop(0.5, 'rgba(255, 120, 24, 0.55)');
+          sg.addColorStop(1, 'rgba(255, 40, 0, 0)');
+          fg.fillStyle = sg;
+          fg.beginPath(); fg.arc(sx, sy, sr * 2.2, 0, Math.PI * 2); fg.fill();
+        }
+        const tex = new THREE.CanvasTexture(fc);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      const fpFloorFlameTex = _makeRealFlameTex(5);
+      const fpWallFlameTex = _makeRealFlameTex(8);
+      fpWallFlameTex.repeat.set(14, 1);
+
       const fpFloor = new THREE.Mesh(new THREE.CircleGeometry(76, 40), new THREE.MeshBasicMaterial({ map: _makeDomainFloorTex('fire'), side: THREE.DoubleSide }));
       fpFloor.rotation.x = -Math.PI / 2; fpFloor.position.y = 0.0;
       const fpBase = new THREE.Mesh(new THREE.CylinderGeometry(77, 79, 4.0, 28), new THREE.MeshLambertMaterial({ color: 0x160504 }));
       fpBase.position.y = -2.06;
-      const fpWallRing = new THREE.Mesh(new THREE.CylinderGeometry(75, 78, 34, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0xff4512, transparent: true, opacity: 0.28, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-      fpWallRing.position.y = 17;
+      const fpWallRing = new THREE.Mesh(
+        new THREE.CylinderGeometry(74.5, 76.5, 36, 32, 1, true),
+        new THREE.MeshBasicMaterial({ map: fpWallFlameTex, color: 0xff9a44, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      fpWallRing.position.y = 17.5;
       firePrisonArenaGroup.add(fpFloor, fpBase, fpWallRing);
+
       const fpSpireGeo = new THREE.ConeGeometry(8.5, 42, 6);
       const fpSpireMat = new THREE.MeshLambertMaterial({ color: 0x260908, emissive: 0x7a1a08, emissiveIntensity: 0.55 });
-      const fpFlameGeo = new THREE.ConeGeometry(4.5, 18, 6);
-      const fpFlameMat = new THREE.MeshBasicMaterial({ color: 0xff7b1f, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false });
+      const fpFlameSheetMat = new THREE.MeshBasicMaterial({
+        map: fpFloorFlameTex,
+        color: 0xffb35c,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const fpCoreSheetMat = new THREE.MeshBasicMaterial({
+        map: fpFloorFlameTex,
+        color: 0xffe896,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const fpScorchRingGeo = new THREE.RingGeometry(1.4, 4.2, 16);
+      const fpScorchRingMat = new THREE.MeshBasicMaterial({ color: 0xff5a12, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+      const fpAnimatedFlames = [];
+
+      // 外圍 16 座焦炎石峰＋16 道 24m 烈焰火柱（十字交叉真實火幕）
+      const fpEdgeSheetGeo = new THREE.PlaneGeometry(11.5, 24.0);
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * Math.PI * 2;
         const sp = new THREE.Mesh(fpSpireGeo, fpSpireMat);
         sp.position.set(Math.cos(a) * 76, 18 + (i % 3) * 5, Math.sin(a) * 76);
         sp.rotation.set((i % 2 ? 0.14 : -0.14), a, 0.1);
-        const fl = new THREE.Mesh(fpFlameGeo, fpFlameMat);
-        fl.position.set(Math.cos(a) * 68, 8.5, Math.sin(a) * 68);
-        firePrisonArenaGroup.add(sp, fl);
+        firePrisonArenaGroup.add(sp);
+
+        const fg = new THREE.Group();
+        fg.position.set(Math.cos(a) * 67, 0.0, Math.sin(a) * 67);
+        const p1 = new THREE.Mesh(fpEdgeSheetGeo, fpFlameSheetMat); p1.position.y = 11.5; p1.rotation.y = a;
+        const p2 = new THREE.Mesh(fpEdgeSheetGeo, fpCoreSheetMat); p2.position.y = 11.5; p2.rotation.y = a + Math.PI * 0.5;
+        fg.add(p1, p2);
+        firePrisonArenaGroup.add(fg);
+        fpAnimatedFlames.push({ grp: fg, baseY: 1.0, phase: i * 0.75, amp: 0.18 });
       }
+
+      // 全場地板 32 處真實燃燒火海（內／中／外三環均勻分佈，雙層十字火舌＋發光熔岩環！）
+      const fpFloorSheetGeo = new THREE.PlaneGeometry(6.8, 7.6);
+      const fpRingsSpec = [
+        { count: 6, rMin: 9, rVar: 5, scale: 0.85 },
+        { count: 12, rMin: 24, rVar: 9, scale: 1.08 },
+        { count: 14, rMin: 44, rVar: 11, scale: 1.28 }
+      ];
+      let fpIdx = 0;
+      fpRingsSpec.forEach((spec, rIdx) => {
+        for (let i = 0; i < spec.count; i++) {
+          const a = (i / spec.count) * Math.PI * 2 + rIdx * 0.42 + ((i % 3) - 1) * 0.08;
+          const r = spec.rMin + ((i * 37) % 10) * (spec.rVar / 10);
+          const fx0 = Math.cos(a) * r;
+          const fz0 = Math.sin(a) * r;
+          const sc = spec.scale * (0.85 + (fpIdx % 4) * 0.12);
+          const cl = new THREE.Group();
+          cl.position.set(fx0, 0.0, fz0);
+          const s1 = new THREE.Mesh(fpFloorSheetGeo, fpFlameSheetMat);
+          s1.position.y = 3.55 * sc; s1.scale.set(sc, sc, sc); s1.rotation.y = a;
+          const s2 = new THREE.Mesh(fpFloorSheetGeo, fpCoreSheetMat);
+          s2.position.y = 3.25 * sc; s2.scale.set(sc * 0.84, sc * 0.92, sc * 0.84); s2.rotation.y = a + Math.PI * 0.5;
+          const s3 = new THREE.Mesh(fpFloorSheetGeo, fpFlameSheetMat);
+          s3.position.y = 2.6 * sc; s3.scale.set(sc * 0.65, sc * 0.72, sc * 0.65); s3.rotation.y = a + Math.PI * 0.25;
+          cl.add(s1, s2, s3);
+          firePrisonArenaGroup.add(cl);
+          fpAnimatedFlames.push({ grp: cl, baseY: 1.0, phase: fpIdx * 1.13, amp: 0.22 });
+
+          const glowRing = new THREE.Mesh(fpScorchRingGeo, fpScorchRingMat);
+          glowRing.rotation.x = -Math.PI / 2;
+          glowRing.position.set(fx0, 0.08, fz0);
+          glowRing.scale.setScalar(sc * 0.9);
+          firePrisonArenaGroup.add(glowRing);
+          fpIdx++;
+        }
+      });
+
+      // 火獄全場 220 顆熾熱上升飛焰火星
+      const fpEmberCount = 220;
+      const fpEmberPos = new Float32Array(fpEmberCount * 3);
+      const fpEmberCol = new Float32Array(fpEmberCount * 3);
+      const fpEmberMeta = [];
+      for (let i = 0; i < fpEmberCount; i++) {
+        const ea = Math.random() * Math.PI * 2;
+        const er = Math.sqrt(Math.random()) * 70;
+        const ey = Math.random() * 34;
+        fpEmberPos[i * 3] = Math.cos(ea) * er;
+        fpEmberPos[i * 3 + 1] = ey;
+        fpEmberPos[i * 3 + 2] = Math.sin(ea) * er;
+        const hot = i % 3 === 0;
+        fpEmberCol[i * 3] = 1.0;
+        fpEmberCol[i * 3 + 1] = hot ? 0.92 : (0.38 + Math.random() * 0.35);
+        fpEmberCol[i * 3 + 2] = hot ? 0.45 : 0.08;
+        fpEmberMeta.push({ spd: 4.5 + Math.random() * 7.5, drift: (Math.random() - 0.5) * 2.4, phase: Math.random() * 6.28 });
+      }
+      const fpEmberGeo = new THREE.BufferGeometry();
+      fpEmberGeo.setAttribute('position', new THREE.BufferAttribute(fpEmberPos, 3));
+      fpEmberGeo.setAttribute('color', new THREE.BufferAttribute(fpEmberCol, 3));
+      const fpEmberPoints = new THREE.Points(
+        fpEmberGeo,
+        new THREE.PointsMaterial({ size: 0.85, vertexColors: true, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      firePrisonArenaGroup.add(fpEmberPoints);
+      scene.userData.firePrisonAnim = {
+        fpFloorFlameTex,
+        fpWallFlameTex,
+        fpWallRing,
+        fpAnimatedFlames,
+        fpEmberGeo,
+        fpEmberMeta,
+        fpEmberCount
+      };
       scene.add(firePrisonArenaGroup);
 
       // ② 【劍獄領域・萬劍煉獄】(-220, -3120, r = 74m)
@@ -5318,13 +5484,12 @@ window.World3D = (() => {
         outY = Math.min(2.6, outY);
       }
 
-      function refreshVisibility(focusPos) {
-      cullTimer = 99;
-      if (focusPos) update(0.016, 0, focusPos);
+      return { x: outX, y: outY, z: outZ, occluded, groundLift };
     }
 
-    return {
-      refreshVisibility, x: outX, y: outY, z: outZ, occluded, groundLift };
+    function refreshVisibility(focusPos) {
+      cullTimer = 99;
+      if (focusPos) update(0.016, 0, focusPos);
     }
 
     // 青雲古鐘物理鐘擺晃動與篆紋發光狀態（可被玩家揮劍或按鈕敲響，供後續大劇情使用！）
@@ -5347,6 +5512,31 @@ window.World3D = (() => {
       skyMesh.position.z = fz;
       moon.position.z = fz - 220;
       moonHalo.position.z = fz - 220;
+
+      // 身處【火獄領域】內時，即時驅動真實烈焰火海、34m 旋轉火牆與 220 顆熾熱上升火星（離開後零開銷！）
+      const fpa = scene.userData.firePrisonAnim;
+      if (fpa && Math.abs(fz - FIRE_PRISON_ARENA.z) < 115 && Math.abs(fx - FIRE_PRISON_ARENA.x) < 115) {
+        fpa.fpFloorFlameTex.offset.y = (fpa.fpFloorFlameTex.offset.y - dt * 1.15) % 1;
+        fpa.fpWallFlameTex.offset.y = (fpa.fpWallFlameTex.offset.y - dt * 0.95) % 1;
+        fpa.fpWallRing.rotation.y += dt * 0.14;
+        for (let i = 0; i < fpa.fpAnimatedFlames.length; i++) {
+          const af = fpa.fpAnimatedFlames[i];
+          const flick = af.baseY + Math.sin(elapsed * 9.5 + af.phase) * af.amp + Math.cos(elapsed * 15.2 + af.phase * 1.7) * (af.amp * 0.45);
+          af.grp.scale.set(1.0 + Math.sin(elapsed * 6.0 + af.phase) * 0.08, Math.max(0.62, flick), 1.0 + Math.cos(elapsed * 6.0 + af.phase) * 0.08);
+        }
+        const epAttr = fpa.fpEmberGeo.attributes.position;
+        if (epAttr && epAttr.array) {
+          const arr = epAttr.array;
+          for (let i = 0; i < fpa.fpEmberCount; i++) {
+            const em = fpa.fpEmberMeta[i];
+            let ny = arr[i * 3 + 1] + em.spd * dt;
+            if (ny > 34) ny = 0.4;
+            arr[i * 3 + 1] = ny;
+            arr[i * 3] += Math.sin(elapsed * 2.4 + em.phase) * em.drift * dt;
+          }
+          epAttr.needsUpdate = true;
+        }
+      }
 
       // 方向光陰影視錐對齊 4m 三維網格（含 Y 軸量化，徹底避免爬山斜坡時每幀重算陰影貼圖造成卡頓！）
       const sx = Math.round(fx / 4) * 4;
@@ -5563,6 +5753,7 @@ window.World3D = (() => {
       setGreenGateAwakened,
       setFirstElderCeilingState,
       setSectMasterCeilingState,
+      refreshVisibility,
       triggerBellStrike,
       resolveCollision,
       resolveCameraPosition,

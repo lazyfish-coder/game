@@ -527,6 +527,68 @@ window.Entities3D = (() => {
     playerPanguAxeGroup.add(pAxeCore, pAxeHalo);
     armR.elbow.add(playerPanguAxeGroup);
 
+    // 至高彩色神器【萬火劍】（擊敗宗主玄機子獲得！炎金神劍＋背後懸浮旋轉灼炎法陣！）
+    const playerWanHuoSwordGroup = new THREE.Group();
+    playerWanHuoSwordGroup.position.set(0.02, -0.34, 0.06);
+    playerWanHuoSwordGroup.rotation.set(Math.PI * 0.48, 0, 0);
+    playerWanHuoSwordGroup.visible = false;
+    const whGoldMat = new THREE.MeshStandardMaterial({ color: 0xffd258, emissive: 0xc26a0c, emissiveIntensity: 0.72, metalness: 0.88, roughness: 0.2 });
+    const whBladeMat = new THREE.MeshStandardMaterial({ color: 0xff922b, emissive: 0xff3b08, emissiveIntensity: 1.05, metalness: 0.72, roughness: 0.18 });
+    const whCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff3b8, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+    const whAuraMat = new THREE.MeshBasicMaterial({ color: 0xff5512, transparent: true, opacity: 0.42, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const whGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.32, 8), whGoldMat);
+    whGrip.position.y = -0.06;
+    const whPommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), whCoreMat);
+    whPommel.position.y = -0.24;
+    const whGuardL = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.34, 5), whGoldMat);
+    whGuardL.position.set(-0.15, 0.16, 0); whGuardL.rotation.z = 1.25;
+    const whGuardR = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.34, 5), whGoldMat);
+    whGuardR.position.set(0.15, 0.16, 0); whGuardR.rotation.z = -1.25;
+    const whGuardGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), whCoreMat);
+    whGuardGem.position.set(0, 0.14, 0);
+    const whBlade = new THREE.Mesh(new THREE.BoxGeometry(0.13, 1.56, 0.038), whBladeMat);
+    whBlade.position.y = 0.96;
+    const whTip = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.36, 4), whBladeMat);
+    whTip.position.y = 1.92; whTip.rotation.y = Math.PI * 0.25;
+    const whSpine = new THREE.Mesh(new THREE.BoxGeometry(0.042, 1.48, 0.052), whCoreMat);
+    whSpine.position.y = 0.96;
+    const whAura = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.82, 8, 1, true), whAuraMat);
+    whAura.position.y = 1.02;
+    playerWanHuoSwordGroup.add(whGrip, whPommel, whGuardL, whGuardR, whGuardGem, whBlade, whTip, whSpine, whAura);
+    armR.elbow.add(playerWanHuoSwordGroup);
+
+    // 背後旋轉【萬火法陣】（裝備萬火劍時常駐背後，揮劍時從三處火球節點發射追蹤火球！）
+    const playerWanHuoBackArray = new THREE.Group();
+    playerWanHuoBackArray.position.set(0, 0.44, -0.44);
+    playerWanHuoBackArray.visible = false;
+    const whArrOuter = new THREE.Mesh(
+      new THREE.TorusGeometry(0.92, 0.032, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xff6218, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const whArrInner = new THREE.Mesh(
+      new THREE.RingGeometry(0.56, 0.68, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffd258, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const whArrSpin = new THREE.Group();
+    const whSpokeGeo = new THREE.BoxGeometry(1.76, 0.032, 0.02);
+    const whSpokeMat = new THREE.MeshBasicMaterial({ color: 0xff9e32, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (let k = 0; k < 3; k++) {
+      const sp = new THREE.Mesh(whSpokeGeo, whSpokeMat);
+      sp.rotation.z = (k / 3) * Math.PI;
+      whArrSpin.add(sp);
+    }
+    const whNodeGeo = new THREE.SphereGeometry(0.11, 10, 8);
+    const whNodeMat = new THREE.MeshBasicMaterial({ color: 0xfff0a8, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2 + Math.PI * 0.5;
+      const nd = new THREE.Mesh(whNodeGeo, whNodeMat);
+      nd.position.set(Math.cos(a) * 0.92, Math.sin(a) * 0.92, 0.02);
+      whArrSpin.add(nd);
+    }
+    playerWanHuoBackArray.add(whArrOuter, whArrInner, whArrSpin);
+    playerWanHuoBackArray.userData = { spinGrp: whArrSpin, outerRing: whArrOuter };
+    spine.add(playerWanHuoBackArray);
+
     // ========================================================================
     // 玩家身上實體顯現的四部位裝備視覺模組（純外觀美化，零數值增減！）
     // ========================================================================
@@ -974,6 +1036,8 @@ window.Entities3D = (() => {
       swordGroup,
       playerTridentGroup,
       playerPanguAxeGroup,
+      playerWanHuoSwordGroup,
+      playerWanHuoBackArray,
       pAxeBladeMat,
       bladeMat,
       flyBladeMat,
@@ -1113,13 +1177,20 @@ window.Entities3D = (() => {
     const wp = equipped.weapon;
     const isTrident = Boolean(wp && (wp.isTrident || wp.id === 'relic_water_trident' || (wp.name && wp.name.includes('三叉戟'))));
     const isPanguAxe = Boolean(wp && (wp.isPanguAxe || wp.id === 'relic_pangu_axe' || (wp.name && wp.name.includes('開天斧'))));
+    const isWanHuoSword = Boolean(wp && (wp.isWanHuoSword || wp.id === 'relic_wan_huo_sword' || (wp.name && wp.name.includes('萬火劍'))));
     if (md.playerTridentGroup) {
       md.playerTridentGroup.visible = isTrident;
     }
     if (md.playerPanguAxeGroup) {
       md.playerPanguAxeGroup.visible = isPanguAxe;
     }
-    md.swordGroup.visible = !isTrident && !isPanguAxe;
+    if (md.playerWanHuoSwordGroup) {
+      md.playerWanHuoSwordGroup.visible = isWanHuoSword;
+    }
+    if (md.playerWanHuoBackArray) {
+      md.playerWanHuoBackArray.visible = isWanHuoSword;
+    }
+    md.swordGroup.visible = !isTrident && !isPanguAxe && !isWanHuoSword;
     if (!wp) {
       md.swordGroup.scale.set(1, 1, 1);
       md.bladeMat.color.setHex(0xeff7ff);
@@ -1147,6 +1218,9 @@ window.Entities3D = (() => {
       if (isTrident) {
         md.weaponSlashColor = 0x4ef5ff;
         md.weaponSlashInnerColor = 0xffeb99;
+      } else if (isWanHuoSword) {
+        md.weaponSlashColor = 0xff5a18;
+        md.weaponSlashInnerColor = 0xfff0a8;
       }
       if (isFanjiang) {
         md.bladeMat.color.setHex(0xd4fff7);

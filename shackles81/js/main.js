@@ -9159,6 +9159,143 @@
     return Boolean(wp && (wp.isPanguAxe || wp.id === 'relic_pangu_axe' || (wp.name && wp.name.includes('開天斧'))));
   }
 
+  function isPlayerWieldingWanHuoSword() {
+    const wp = state.equipped && state.equipped.weapon;
+    return Boolean(wp && (wp.isWanHuoSword || wp.id === 'relic_wan_huo_sword' || (wp.name && wp.name.includes('萬火劍'))));
+  }
+
+  const wanHuoFireballs = [];
+  let wanHuoArrayPulse = 0;
+
+  function spawnWanHuoBackArrayFireballs(stats) {
+    wanHuoArrayPulse = 0.42;
+    const baseAtk = (stats && stats.attack) || getComputedStats().attack;
+    // 3 顆火球總計造成 1.5 倍基礎傷害（每顆 0.5 倍基傷！）
+    const perBallDmg = Math.max(1, Math.round(baseAtk * 0.5));
+    const fwdX = Math.sin(player.rotY);
+    const fwdZ = Math.cos(player.rotY);
+    const rightX = Math.cos(player.rotY);
+    const rightZ = -Math.sin(player.rotY);
+
+    // 找出周遭 48m 內最近的可攻擊目標，若有多敵可鎖定最近目標讓 3 顆火球劃出弧線轟擊！
+    const targets = _getAllAliveCombatTargets();
+    let bestTarget = null;
+    let bestDist = 48.0;
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      if (!t || !t.ref || !t.ref.alive) continue;
+      if (t.ref === thousandFaces && !thousandFaces.engaged) continue;
+      const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
+      if (d < bestDist) {
+        bestDist = d;
+        bestTarget = t;
+      }
+    }
+
+    // 背後法陣中心閃現灼炎光環
+    const arrCenter = new THREE.Vector3(player.pos.x - fwdX * 0.72, player.pos.y + 1.85, player.pos.z - fwdZ * 0.72);
+    spawnRingVfx(arrCenter, 0.5, 3.2, 0xff6a1a, 0.32, 0.16);
+    AUDIO.swordWave();
+
+    // 從背後法陣三個節點（頂端／左肩／右肩）同時射出 3 顆灼炎追蹤火球！
+    const nodeOffsets = [
+      { side: 0, up: 1.05, spread: 0 },
+      { side: -1.02, up: 0.22, spread: -0.26 },
+      { side: 1.02, up: 0.22, spread: 0.26 }
+    ];
+    for (let k = 0; k < 3; k++) {
+      if (wanHuoFireballs.length >= 24) {
+        const old = wanHuoFireballs.shift();
+        if (old && old.mesh) scene.remove(old.mesh);
+      }
+      const n = nodeOffsets[k];
+      const sx = arrCenter.x + rightX * n.side;
+      const sy = arrCenter.y + n.up;
+      const sz = arrCenter.z + rightZ * n.side;
+
+      const sinS = Math.sin(n.spread), cosS = Math.cos(n.spread);
+      const dx = fwdX * cosS - fwdZ * sinS;
+      const dz = fwdX * sinS + fwdZ * cosS;
+      const dir = new THREE.Vector3(dx, 0.08, dz).normalize();
+
+      const mesh = window.Entities3D.createFireballProjMesh(false);
+      mesh.scale.setScalar(0.85);
+      mesh.position.set(sx, sy, sz);
+      mesh.lookAt(sx + dir.x * 10, sy + dir.y * 10, sz + dir.z * 10);
+      scene.add(mesh);
+
+      wanHuoFireballs.push({
+        mesh,
+        pos: new THREE.Vector3(sx, sy, sz),
+        dir,
+        speed: 44.0,
+        dmg: perBallDmg,
+        target: bestTarget,
+        age: 0,
+        life: 1.85
+      });
+    }
+  }
+
+  function updateWanHuoFireballs(dt, elapsed) {
+    if (wanHuoArrayPulse > 0) wanHuoArrayPulse = Math.max(0, wanHuoArrayPulse - dt);
+    if (wanHuoFireballs.length === 0) return;
+
+    const allTargets = _getAllAliveCombatTargets();
+    for (let i = wanHuoFireballs.length - 1; i >= 0; i--) {
+      const fb = wanHuoFireballs[i];
+      fb.age += dt;
+      fb.life -= dt;
+
+      // 經過前 0.08s 弧線散開後，自動溫和追蹤鎖定目標（或周遭最近敵人）
+      if (fb.age >= 0.08) {
+        let tgt = fb.target;
+        if (!tgt || !tgt.ref || !tgt.ref.alive) {
+          let bd = 42.0;
+          tgt = null;
+          for (let j = 0; j < allTargets.length; j++) {
+            const c = allTargets[j];
+            if (!c || !c.ref || !c.ref.alive) continue;
+            if (c.ref === thousandFaces && !thousandFaces.engaged) continue;
+            const d = Math.hypot(c.pos.x - fb.pos.x, c.pos.z - fb.pos.z);
+            if (d < bd) { bd = d; tgt = c; }
+          }
+          fb.target = tgt;
+        }
+        if (tgt && tgt.ref && tgt.ref.alive) {
+          const desired = new THREE.Vector3(tgt.pos.x - fb.pos.x, (tgt.pos.y + 1.7) - fb.pos.y, tgt.pos.z - fb.pos.z).normalize();
+          fb.dir.lerp(desired, Math.min(1, dt * 8.5)).normalize();
+        }
+      }
+
+      fb.pos.addScaledVector(fb.dir, fb.speed * dt);
+      fb.mesh.position.copy(fb.pos);
+      fb.mesh.lookAt(fb.pos.x + fb.dir.x * 8, fb.pos.y + fb.dir.y * 8, fb.pos.z + fb.dir.z * 8);
+      if (fb.mesh.userData && fb.mesh.userData.core) {
+        fb.mesh.userData.core.rotation.z += dt * 10;
+      }
+
+      let hit = false;
+      for (let j = 0; j < allTargets.length; j++) {
+        const c = allTargets[j];
+        if (!c || !c.ref || !c.ref.alive) continue;
+        if (c.ref === thousandFaces && !thousandFaces.engaged) continue;
+        if (Math.hypot(c.pos.x - fb.pos.x, c.pos.z - fb.pos.z) <= 2.6 && Math.abs((c.pos.y + 1.6) - fb.pos.y) <= 4.2) {
+          c.hit(fb.dmg);
+          spawnSparkBurst(fb.pos, 0xff7b1f, 8, 9);
+          spawnRingVfx(new THREE.Vector3(fb.pos.x, Math.max(c.pos.y + 0.3, fb.pos.y - 0.6), fb.pos.z), 0.4, 3.2, 0xff5a18, 0.35, 0.16);
+          hit = true;
+          break;
+        }
+      }
+
+      if (hit || fb.life <= 0) {
+        scene.remove(fb.mesh);
+        wanHuoFireballs.splice(i, 1);
+      }
+    }
+  }
+
   // 神器【盤古・開天斧】普攻專屬：每砍出一擊都飛出一道「兩個人一般大（寬約 4.4m）」的開天斧氣（零分配共享幾何與材質！）
   let _panguWaveCache = null;
   function spawnPanguSwingAxeWave(stats, isThirdHit, comboStep) {
@@ -14604,6 +14741,15 @@
       gainExp(sectMasterBoss.cfg.exp, sectMasterBoss.cfg.name);
       gainSpiritStones(sectMasterBoss.cfg.spiritStones || 50000, player.pos);
       spawnLootOrb(new THREE.Vector3(player.pos.x, 10.0, player.pos.z - 4), DATA.rollBossDrop());
+      // 擊敗青雲宗宗主・玄機子必得彩色神器武器【萬火劍】！
+      if (DATA.createWanHuoSword) {
+        const whs = DATA.createWanHuoSword();
+        const hasWhs = state.inventory.some((it) => it && it.id === whs.id) || (state.equipped.weapon && state.equipped.weapon.id === whs.id);
+        if (!hasWhs) {
+          state.inventory.push(whs);
+          showToast('🔥 獲得彩色神器武器【萬火劍】（攻擊 +135% · 每擊從背後法陣召喚 3 顆火球合計 1.5 倍基傷）！', 'gold');
+        }
+      }
       const firstClear = !state.sectMasterShacklesBroken;
       markUnsaved();
       updateBossHUD();
@@ -14616,6 +14762,12 @@
             bossName: '【區域守關】青雲宗宗主・玄機子',
             subtitle: '交戰後玄機子吐血倒地，你才發現青雲宗竟也是被推到台前的替死鬼——青石鎮屠村當晚，連他自己也被神秘強者重傷，真正的黑手直指更上層的「中州聖地」！',
             items: [
+              {
+                icon: '🗡️',
+                title: '彩色神器武器：【萬火劍】',
+                tag: '彩色神器 · 攻擊 +135% · 背後法陣三火球（1.5倍基傷）',
+                desc: '已存入裝備背包（按 B 裝備）！每揮砍一擊皆從背後旋轉灼炎法陣召喚 3 顆追蹤火球轟擊敵人，3 顆合計造成 1.5 倍基礎傷害！'
+              },
               {
                 icon: '🔥',
                 title: '領域展開：【領域・火獄】',
@@ -20711,9 +20863,11 @@
       } else {
         md.slashGroup.rotation.set(-0.42, 0, Math.PI * 0.44);
       }
-      // 神話級長劍專屬技能：每一劍皆順勢斬出一道貫穿赤金神話劍氣！
+      // 神話級長劍／神器武器專屬技能：開天斧斬斧氣、萬火劍背後法陣喚三火球、神話劍斬劍氣！
       if (isPlayerWieldingPanguAxe()) {
         spawnPanguSwingAxeWave(stats, isThirdHit, player.comboStep);
+      } else if (isPlayerWieldingWanHuoSword()) {
+        spawnWanHuoBackArrayFireballs(stats);
       } else if (isPlayerWieldingMythicSword()) {
         spawnMythicSwingSwordWave(stats, isThirdHit, player.comboStep);
       }
@@ -25974,7 +26128,7 @@
           { name: '🤖 青雲宗核心四象廣場（守門傀儡）', tag: (state.gateGolemDefeated || 0) > 0 ? '✅ 已擊敗' : '👹 核心 Boss #1', cls: (state.gateGolemDefeated || 0) > 0 ? 'done' : 'alive', sub: '穿過青雲內門廣場直走｜HP 100,000 · 跑速 50 · 700 傷｜擊敗掉【體修丹】！' },
           { name: '⚔️ 青雲宗・二長老大殿（二長老）', tag: (state.secondElderDefeated || 0) > 0 ? '✅ 已破陣' : '👹 核心 Boss #2', cls: (state.secondElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場西側大殿｜HP 100,000＋金光復活 50,000｜萬法劍陣、斬仙三式、定108碎身斬｜掉回魂飾、劍陣＆木鎮！' },
           { name: '🔥 青雲宗・大長老大殿（大長老）', tag: (state.firstElderDefeated || 0) > 0 ? '✅ 已破陣' : '👹 核心 Boss #3', cls: (state.firstElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場東側大殿｜HP 160,000｜預判未來10%閃避反擊、火砲、神火、移動火陣、地火流星砸穿屋頂、地獄手｜掉地火流星、木刺＆木鎮大成！' },
-          { name: '👑 青雲宗・宗主大殿（區域守關・玄機子）', tag: (state.sectMasterDefeated || 0) > 0 ? '✅ 已揭真相' : '👑 區域守關', cls: (state.sectMasterDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場正北至高大殿｜HP 200,000｜神劍、萬火陣、地火流星、劍柱陣、劍炮、斬仙三式、80%火獄、40%劍獄｜掉火獄、劍獄、森林領域＆木刺大成！' },
+          { name: '👑 青雲宗・宗主大殿（區域守關・玄機子）', tag: (state.sectMasterDefeated || 0) > 0 ? '✅ 已揭真相' : '👑 區域守關', cls: (state.sectMasterDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場正北至高大殿｜HP 200,000｜神劍、萬火陣、地火流星、劍柱陣、劍炮、斬仙三式、80%火獄、40%劍獄｜掉彩色神器【萬火劍】、火獄、劍獄、森林領域＆木刺大成！' },
           { name: '🖐️ 漕幫大碼頭・鐵掌翻江', tag: ironPalmBoss && ironPalmBoss.alive ? '👹 存活' : '✅ 已破', cls: ironPalmBoss && ironPalmBoss.alive ? 'alive' : 'done', sub: 'HP 20000｜破十一鎖、大金塊大成 9 倍、獲翻江鎮雲劍＆如來佛掌。' },
           { name: '🏞️ 大河河岸・古渡口', tag: '輕功渡河', cls: 'info', sub: '踏入大河前須按 [H] 開啟輕功水上飄，能量歸零將直接溺死！' },
           { name: '🐢 浩瀚大河・河底巨鼋', tag: giantTurtleBoss && giantTurtleBoss.alive ? '👹 野外 Boss' : '✅ 已破', cls: giantTurtleBoss && giantTurtleBoss.alive ? 'alive' : 'done', sub: 'HP 30000（周圍伴生 1500 血回血小烏龜）｜獲水行神通、大水刃＆水線。' },
@@ -27022,6 +27176,21 @@
           updateHUD();
           renderAuthorModal();
           showToast('🪓 已賜予並裝備彩色神器【盤古・開天斧】（攻擊 +115% · 每揮砍帶雙人寬彩色斧氣）！', 'gold');
+        };
+      }
+      const giveWanHuoBtn = document.getElementById('btn-auth-give-wan-huo-sword');
+      if (giveWanHuoBtn) {
+        giveWanHuoBtn.onclick = () => {
+          const whs = DATA.createWanHuoSword();
+          const exists = state.inventory.some((i) => i && i.id === whs.id) || (state.equipped.weapon && state.equipped.weapon.id === whs.id);
+          if (!exists) state.inventory.push(whs);
+          state.equipped.weapon = whs;
+          syncPlayerEquipmentVisuals();
+          AUDIO.loot(5);
+          markUnsaved();
+          updateHUD();
+          renderAuthorModal();
+          showToast('🔥 已賜予並裝備彩色神器【萬火劍】（攻擊 +135% · 每擊從背後法陣召喚 3 顆追蹤火球合計 1.5 倍基傷）！', 'gold');
         };
       }
       giveTridentBtn.onclick = () => {
@@ -28096,10 +28265,18 @@
         if (_bossShouldTick(gateGolemBoss, 210)) updateGateGolemBoss(effDt, simElapsed);
         if (_bossShouldTick(secondElderBoss, 210) || secondElderProjs.length > 0) updateSecondElderBoss(effDt, simElapsed);
         if (_bossShouldTick(firstElderBoss, 210) || firstElderProjs.length > 0 || firstElderFirePatches.length > 0 || firstElderFirePillars.length > 0 || firstElderMeteors.length > 0 || firstElderHellHand.active) updateFirstElderBoss(effDt, simElapsed);
-        if (_bossShouldTick(sectMasterBoss, 210) || sectMasterProjs.length > 0 || sectMasterFirePatches.length > 0 || sectMasterSwordPillars.length > 0 || sectMasterDomainSwords.length > 0) updateSectMasterBoss(effDt, simElapsed);
+        if (_bossShouldTick(sectMasterBoss, 210) || sectMasterProjs.length > 0 || sectMasterFirePatches.length > 0 || sectMasterSwordPillars.length > 0 || sectMasterDomainSwords.length > 0 || sectMasterMeteors.length > 0) updateSectMasterBoss(effDt, simElapsed);
       if (player.meshData && player.meshData.pAxeBladeMat && isPlayerWieldingPanguAxe()) {
         player.meshData.pAxeBladeMat.emissiveIntensity = 0.72 + Math.sin(simElapsed * 3.8) * 0.22;
       }
+      if (player.meshData && player.meshData.playerWanHuoBackArray && isPlayerWieldingWanHuoSword()) {
+        const arr = player.meshData.playerWanHuoBackArray;
+        const spinSpd = wanHuoArrayPulse > 0 ? 7.5 : 1.65;
+        if (arr.userData && arr.userData.spinGrp) arr.userData.spinGrp.rotation.z += dt * spinSpd;
+        const sc = 1.0 + (wanHuoArrayPulse > 0 ? wanHuoArrayPulse * 0.55 : Math.sin(simElapsed * 3.5) * 0.05);
+        arr.scale.setScalar(sc);
+      }
+        updateWanHuoFireballs(dt, simElapsed);
         updatePlayerTridentBoomerang(dt);
         updatePlayerWaterBeam(dt);
         updateAllyZombies(effDt, simElapsed);

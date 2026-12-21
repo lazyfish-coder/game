@@ -1606,6 +1606,19 @@ window.GAME_DATA = (() => {
     };
   }
 
+  function createWanHuoSword() {
+    return {
+      id: 'relic_wan_huo_sword',
+      name: '萬火劍',
+      slot: 'weapon',
+      rarity: 'artifact',
+      bonus: 135,
+      isWanHuoSword: true,
+      locked: true,
+      desc: '【神器・彩色】擊敗青雲宗宗主・玄機子獲得的至高火道神劍（攻擊 +135%）！每一擊都能從背後旋轉的灼炎法陣召喚 3 顆追蹤火球轟擊敵人（合計造成 1.5 倍基礎傷害）！'
+    };
+  }
+
   function createReviveAmulet() {
     return {
       id: 'relic_revive_amulet',
@@ -1643,6 +1656,7 @@ window.GAME_DATA = (() => {
     createFanjiangLegendarySword,
     createLegendaryWaterTrident,
     createPanguHeavenAxe,
+    createWanHuoSword,
     createReviveAmulet,
     rollEquipment,
     rollMobDrop,

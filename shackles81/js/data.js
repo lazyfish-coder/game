@@ -1161,8 +1161,8 @@ window.GAME_DATA = (() => {
       maxHp: 1000000,          // 血量 100 萬
       reviveHp: 50000,         // 死後渾身金光大漲復活 5 萬血！
       moveSpeed: 10.5,
-      aggroRange: 42,
-      leashRange: 65,
+      aggroRange: 68,
+      leashRange: 135,
       exp: 8000,
       spiritStones: 20000,
       respawnTime: 75,

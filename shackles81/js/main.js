@@ -12063,10 +12063,10 @@
     if (!gateGolemBoss) return;
     if (sealedHallToastCd > 0) sealedHallToastCd -= dt;
     if (player.pos.z <= -2380 && sealedHallToastCd <= 0) {
-      if (player.pos.x >= 84 && Math.abs(player.pos.z - (-2455)) <= 28) {
+      if (player.pos.x >= 84 && Math.abs(player.pos.z - (-2455)) <= 68) {
         sealedHallToastCd = 3.2;
         showToast('🔒 【青雲宗・大長老大殿】大陣封閉中，暫不開放！', 'info');
-      } else if (player.pos.z <= -2560 && Math.abs(player.pos.x) <= 44) {
+      } else if (player.pos.z <= -2576 && Math.abs(player.pos.x) <= 78) {
         sealedHallToastCd = 3.2;
         showToast('🔒 【青雲宗・宗主大殿】至高封印籠罩中，暫不開放！', 'info');
       }
@@ -12352,7 +12352,7 @@
 
   function initSecondElderBoss() {
     const cfg = DATA.ENEMIES.boss_second_elder;
-    const c = (world && world.QINGYUN_SECOND_ELDER_CENTER) || { x: -126, z: -2455 };
+    const c = (world && world.QINGYUN_SECOND_ELDER_CENTER) || { x: -162, z: -2455 };
     const gy = world.getHeightAt(c.x, c.z);
     const meshData = window.Entities3D.createSecondElderMesh();
     meshData.root.position.set(c.x, gy, c.z);
@@ -12510,7 +12510,7 @@
     secondElderProjs.push({
       kind, mesh, pos: pos.clone(), dir: dir.clone().normalize(), speed, damage,
       hitRadius: kind === 'slash1' ? 3.8 : (kind === 'seal' ? 2.2 : (kind === 'slash3' ? 2.4 : 1.7)),
-      life: 4.5
+      life: (kind === 'slash1' || kind === 'sword') ? 6.5 : 5.2
     });
   }
 
@@ -12522,7 +12522,7 @@
       return;
     }
 
-    const hb = (world && world.SECOND_ELDER_HALL_BOUNDS) || { minX: -158, maxX: -93, minZ: -2489, maxZ: -2421, ceilingY: 30.5 };
+    const hb = (world && world.SECOND_ELDER_HALL_BOUNDS) || { minX: -230, maxX: -94, minZ: -2527, maxZ: -2383, ceilingY: 56.5 };
 
     // 更新二長老全部飛劍／劍氣／仙氣彈道（含斬仙術一式撞牆 1000 傷爆炸！）
     for (let i = secondElderProjs.length - 1; i >= 0; i--) {
@@ -12587,7 +12587,7 @@
     const dxP = player.pos.x - secondElderBoss.pos.x;
     const dzP = player.pos.z - secondElderBoss.pos.z;
     const distP = Math.hypot(dxP, dzP);
-    const inHall = player.pos.x <= -86 && player.pos.x >= -164 && player.pos.z <= -2414 && player.pos.z >= -2496;
+    const inHall = player.pos.x <= -86 && player.pos.x >= -234 && player.pos.z <= -2380 && player.pos.z >= -2530;
 
     if (!secondElderBoss.engaged) {
       if (!player.dead && inHall && distP <= secondElderBoss.cfg.aggroRange) {
@@ -12602,7 +12602,7 @@
       return;
     }
 
-    if (player.dead || player.pos.x > -72 || Math.abs(player.pos.z - (-2455)) > 62) {
+    if (player.dead || player.pos.x > -72 || Math.abs(player.pos.z - (-2455)) > 96) {
       resetSecondElderBoss();
       return;
     }
@@ -12630,21 +12630,20 @@
         secondElderBoss.subCount = 0;
         if (next === 'sword_array') {
           if (secondElderBoss.roofDisc) scene.remove(secondElderBoss.roofDisc);
-          const rd = window.Entities3D.createSwordArrayDiscMesh(24);
+          const rd = window.Entities3D.createSwordArrayDiscMesh(46);
           rd.position.set(secondElderBoss.home.x, hb.ceilingY - 1.5, secondElderBoss.home.z);
           scene.add(rd);
           secondElderBoss.roofDisc = rd;
           AUDIO.bossCharge(true);
-          showToast('🗡️ 二長老開啟屋頂【萬法劍陣】！10 秒內每秒射下 15 把寶劍！', 'warn');
+          showToast('🗡️ 二長老開啟穹頂【萬法劍陣】！10 秒內每秒自 56m 蒼穹射下 15 把寶劍！', 'warn');
         } else if (next === 'slash1') {
-          // 瞬移到玩家背後＋開啟全場 0.3 倍慢動作！
+          // 瞬移至玩家背後蓄劍（正常流速），待斬落瞬間才觸發全場 0.3 倍慢動作！
           const backX = Math.max(hb.minX + 3, Math.min(hb.maxX - 3, player.pos.x - Math.sin(player.rotY) * 4.5));
           const backZ = Math.max(hb.minZ + 3, Math.min(hb.maxZ - 3, player.pos.z - Math.cos(player.rotY) * 4.5));
           secondElderBoss.pos.set(backX, 10.0, backZ);
-          worldSlowMoTimer = sk.immortalSlash1.slowDuration || 1.7;
           AUDIO.dash();
           spawnRingVfx(secondElderBoss.pos, 0.8, 8.0, 0xffd54f, 0.45, 0.3);
-          showToast('⏱️ 二長老【斬仙術・一式】瞬移背後！時間凝滯 0.3 倍——閃開金色劍氣與撞牆爆炸！', 'warn');
+          showToast('⚡ 二長老【斬仙術・一式】瞬移至背後蓄劍欲斬！', 'warn');
         } else if (next === 'slash2') {
           AUDIO.bossCharge(true);
           if (secondElderBoss.chargeVfx) scene.remove(secondElderBoss.chargeVfx);
@@ -12680,12 +12679,12 @@
       while (secondElderBoss.subAcc >= 1 && secondElderBoss.stateTimer < sk.swordArray.duration) {
         secondElderBoss.subAcc -= 1;
         const a = Math.random() * Math.PI * 2;
-        const r = Math.random() * 22;
+        const r = Math.random() * 44;
         const sx = secondElderBoss.home.x + Math.cos(a) * r;
-        const sy = hb.ceilingY - 2.2;
+        const sy = hb.ceilingY - 2.5;
         const sz = secondElderBoss.home.z + Math.sin(a) * r;
         const aim = new THREE.Vector3(player.pos.x + (Math.random() - 0.5) * 3.5 - sx, (player.pos.y + 1.2) - sy, player.pos.z + (Math.random() - 0.5) * 3.5 - sz).normalize();
-        _spawnSecondElderProj('sword', new THREE.Vector3(sx, sy, sz), aim, sk.swordArray.speed, sk.swordArray.damage, 0xffe066, 1.0);
+        _spawnSecondElderProj('sword', new THREE.Vector3(sx, sy, sz), aim, Math.max(56, sk.swordArray.speed), sk.swordArray.damage, 0xffe066, 1.12);
       }
       if (secondElderBoss.stateTimer >= sk.swordArray.duration) {
         if (secondElderBoss.roofDisc) { scene.remove(secondElderBoss.roofDisc); secondElderBoss.roofDisc = null; }
@@ -12696,8 +12695,12 @@
     } else if (secondElderBoss.state === 'slash1') {
       if (secondElderBoss.subCount === 0 && secondElderBoss.stateTimer >= sk.immortalSlash1.windup) {
         secondElderBoss.subCount = 1;
+        worldSlowMoTimer = sk.immortalSlash1.slowDuration || 1.7;
         const dir = new THREE.Vector3(dxP, 0, dzP).normalize();
         AUDIO.swordWave();
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.58);
+        spawnRingVfx(secondElderBoss.pos, 1.0, 12.0, 0xffd54f, 0.55, 0.3);
+        showToast('⏱️ 【斬仙術・一式】斬落瞬間——時間凝滯 0.3 倍！閃開金色劍氣與撞牆爆炸！', 'warn');
         _spawnSecondElderProj('slash1', new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 1.8, secondElderBoss.pos.z), dir, sk.immortalSlash1.speed, sk.immortalSlash1.damage, 0xffcf40, 1.65);
       }
       if (secondElderBoss.stateTimer >= sk.immortalSlash1.windup + 0.65) {
@@ -12769,7 +12772,7 @@
     secondElderBoss.meshData.root.position.copy(secondElderBoss.pos);
     secondElderBoss.meshData.root.rotation.y = secondElderBoss.rotY;
     window.Entities3D.animateSecondElder(secondElderBoss.meshData, {
-      state: secondElderBoss.state === 'slash2' ? 'charge_slash2' : (secondElderBoss.state === 'slash1' ? 'slash1_strike' : secondElderBoss.state),
+      state: secondElderBoss.state === 'slash2' ? 'charge_slash2' : (secondElderBoss.state === 'slash1' ? (secondElderBoss.subCount > 0 ? 'slash1_strike' : 'charge_slash2') : secondElderBoss.state),
       moving,
       chargePct,
       revived: secondElderBoss.phase2Revived
@@ -21338,7 +21341,7 @@
         overlayCtx.fillText(gTxt, gp.x, gp.y - 10);
       }
     }
-    if (secondElderBoss && secondElderBoss.alive && Math.hypot(secondElderBoss.pos.x - player.pos.x, secondElderBoss.pos.z - player.pos.z) < 72) {
+    if (secondElderBoss && secondElderBoss.alive && Math.hypot(secondElderBoss.pos.x - player.pos.x, secondElderBoss.pos.z - player.pos.z) < 120) {
       const sp = projectToScreen(new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 4.8, secondElderBoss.pos.z));
       if (sp.visible) {
         overlayCtx.font = 'bold 14px "PingFang TC", sans-serif'; overlayCtx.textAlign = 'center';
@@ -24602,7 +24605,7 @@
           state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
           if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
           resetSecondElderBoss();
-          tx = -84; tz = -2455; rotY = -Math.PI / 2; yaw = Math.PI / 2; msg = '⚔️ 已傳送至【青雲宗・二長老大殿】門前！步入大殿挑戰 100 萬血二長老！'; col = 0xffd54f;
+          tx = -102; tz = -2455; rotY = -Math.PI / 2; yaw = Math.PI / 2; msg = '⚔️ 已傳送至【青雲宗・二長老大殿】宏偉大門內！向前挑戰 100 萬血二長老！'; col = 0xffd54f;
         }
         closeModals();
         player.pos.set(tx, world.getHeightAt(tx, tz), tz);

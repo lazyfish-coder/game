@@ -5057,10 +5057,25 @@
     dmgPerWave: 0
   };
 
+  let _spaceSlashGeos = null;
   function spawnSpaceSlashBurst(centerPos, radius, count = 7, isPlayer = false, customColors = null) {
+    if (!_spaceSlashGeos) {
+      _spaceSlashGeos = {
+        outer: new THREE.BoxGeometry(1.0, 0.26, 0.08),
+        core: new THREE.BoxGeometry(0.92, 0.09, 0.1)
+      };
+    }
     const colMain = customColors && customColors.main ? customColors.main : (isPlayer ? 0xff3b58 : 0xff162e);
     const colCore = customColors && customColors.core ? customColors.core : (isPlayer ? 0xffe49c : 0xffd0d6);
     for (let i = 0; i < count; i++) {
+      if (spaceSlashVfx.length >= 48) {
+        const old = spaceSlashVfx.shift();
+        if (old) {
+          scene.remove(old.group);
+          if (old.outer && old.outer.material) old.outer.material.dispose();
+          if (old.core && old.core.material) old.core.material.dispose();
+        }
+      }
       const a = Math.random() * Math.PI * 2;
       const dist = Math.random() * radius * 0.86;
       const len = 7.5 + Math.random() * 11.0;
@@ -5070,22 +5085,23 @@
 
       const grp = new THREE.Group();
       grp.position.set(sx, sy, sz);
+      grp.scale.set(len, 1, 1);
       grp.rotation.set(
         (Math.random() - 0.5) * 1.4,
         Math.random() * Math.PI,
         (Math.random() - 0.5) * 1.4
       );
       const outer = new THREE.Mesh(
-        new THREE.BoxGeometry(len, 0.26, 0.08),
+        _spaceSlashGeos.outer,
         new THREE.MeshBasicMaterial({ color: colMain, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
       );
       const core = new THREE.Mesh(
-        new THREE.BoxGeometry(len * 0.92, 0.09, 0.1),
+        _spaceSlashGeos.core,
         new THREE.MeshBasicMaterial({ color: colCore, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
       );
       grp.add(outer, core);
       scene.add(grp);
-      spaceSlashVfx.push({ group: grp, outer, core, life: 0.28, maxLife: 0.28 });
+      spaceSlashVfx.push({ group: grp, outer, core, baseLen: len, life: 0.28, maxLife: 0.28 });
     }
   }
 
@@ -5368,17 +5384,19 @@
     }
   }
 
-  function updateBloodWolfGod(dt, elapsed) {
-    // 更新空間血氣斬＆血狼法相視覺特效
+  function updateSpaceSlashVfx(dt) {
+    // 獨立每幀更新空間血氣斬＆血狼法相視覺特效（無論玩家在哪張地圖施放血氣斬都會準時淡出消失並釋放材質！）
     for (let i = spaceSlashVfx.length - 1; i >= 0; i--) {
       const s = spaceSlashVfx[i];
       s.life -= dt;
       const p = Math.max(0, s.life / s.maxLife);
       s.outer.material.opacity = p * 0.92;
       s.core.material.opacity = p * 0.95;
-      s.group.scale.x = 1 + (1 - p) * 0.38;
+      s.group.scale.x = (s.baseLen || 1) * (1 + (1 - p) * 0.38);
       if (s.life <= 0) {
         scene.remove(s.group);
+        if (s.outer && s.outer.material) s.outer.material.dispose();
+        if (s.core && s.core.material) s.core.material.dispose();
         spaceSlashVfx.splice(i, 1);
       }
     }
@@ -5397,7 +5415,9 @@
         wolfGodAvatars.splice(i, 1);
       }
     }
+  }
 
+  function updateBloodWolfGod(dt, elapsed) {
     updateSummonedBloodWolves(dt, elapsed);
     if (!bloodWolfGod) return;
 
@@ -25519,20 +25539,21 @@
         if (_bossShouldTick(boss)) updateBoss(dt, simElapsed);
         if (_bossShouldTick(corpseDaoist) || summonedCorpses.length > 0) updateCorpseDaoistAndSummons(dt, simElapsed);
         if (_bossShouldTick(bloodWolfKing)) updateBloodWolfKing(dt, simElapsed);
-        if (_bossShouldTick(bloodWolfGod)) updateBloodWolfGod(dt, simElapsed);
+        updateSpaceSlashVfx(dt);
+        if (_bossShouldTick(bloodWolfGod) || summonedBloodWolves.length > 0) updateBloodWolfGod(dt, simElapsed);
         updatePlayerBloodQiStorm(dt);
         updateMarketCitizens(dt, simElapsed);
         updateQingyunPasserbyDisciples(dt, simElapsed);
         if (_bossShouldTick(thousandFaces)) updateThousandFaces(dt, simElapsed);
         if (_bossShouldTick(poisonWidow)) updatePoisonWidow(dt, simElapsed);
         if (_bossShouldTick(ironPalmBoss)) updateIronPalmBoss(dt, simElapsed);
-        if (_bossShouldTick(giantTurtleBoss)) updateGiantTurtleBoss(dt, simElapsed);
+        if (_bossShouldTick(giantTurtleBoss) || ancientWaterSouls.length > 0 || tsunamiWaves.length > 0 || fountainZones.length > 0) updateGiantTurtleBoss(dt, simElapsed);
         if (_bossShouldTick(waterKingBoss)) updateWaterKingBoss(dt, simElapsed);
-        if (_bossShouldTick(zhaoWujiBoss)) updateZhaoWujiBoss(dt, simElapsed);
-        if (_bossShouldTick(namelessSoulBoss)) updateNamelessSoulBoss(dt, simElapsed);
-        if (_bossShouldTick(arrayElderBoss)) updateArrayElderBoss(dt, simElapsed);
+        if (_bossShouldTick(zhaoWujiBoss) || zhaoDebrisList.length > 0) updateZhaoWujiBoss(dt, simElapsed);
+        if (_bossShouldTick(namelessSoulBoss) || namelessSkyWaves.length > 0) updateNamelessSoulBoss(dt, simElapsed);
+        if (_bossShouldTick(arrayElderBoss) || elderClones.length > 0) updateArrayElderBoss(dt, simElapsed);
         if (_bossShouldTick(gateGolemBoss, 210)) updateGateGolemBoss(effDt, simElapsed);
-        if (_bossShouldTick(secondElderBoss, 210)) updateSecondElderBoss(effDt, simElapsed);
+        if (_bossShouldTick(secondElderBoss, 210) || secondElderProjs.length > 0) updateSecondElderBoss(effDt, simElapsed);
       if (player.meshData && player.meshData.pAxeBladeMat && isPlayerWieldingPanguAxe()) {
         player.meshData.pAxeBladeMat.emissiveIntensity = 0.72 + Math.sin(simElapsed * 3.8) * 0.22;
       }

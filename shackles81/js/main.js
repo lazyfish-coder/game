@@ -14836,7 +14836,7 @@
       if (player.meshData && player.meshData.root) {
         player.meshData.root.position.copy(player.pos);
         player.meshData.root.rotation.y = player.rotY;
-        window.Entities3D.animatePlayer(player.meshData, { moving: true, running: true, speed: 18, attackTimer: 0, castingTimer: 0.2 }, dt, elapsed);
+        window.Entities3D.animatePlayer(player.meshData, { moving: true, speedRatio: 1.4, attackTimer: 0, comboStep: 0, dashTimer: 0, castingTimer: 0.2, swordFlight: false, flipTimer: 0 }, dt, elapsed);
       }
       if (sectMasterGateSmashAnim.fistGlow) {
         sectMasterGateSmashAnim.fistGlow.position.set(player.pos.x + 0.55, 11.8, player.pos.z - 1.1);
@@ -14850,7 +14850,7 @@
       player.pos.set(0, 10.0, -2678.5 - p * 4.2);
       if (player.meshData && player.meshData.root) {
         player.meshData.root.position.copy(player.pos);
-        window.Entities3D.animatePlayer(player.meshData, { moving: false, attackTimer: 0.35, comboStep: 3 }, dt, elapsed);
+        window.Entities3D.animatePlayer(player.meshData, { moving: false, speedRatio: 0, attackTimer: 0.35, comboStep: 3, dashTimer: 0, castingTimer: 0, swordFlight: false, flipTimer: 0 }, dt, elapsed);
       }
       if (sectMasterGateSmashAnim.fistGlow) {
         sectMasterGateSmashAnim.fistGlow.position.set(player.pos.x, 12.1, player.pos.z - 1.5);

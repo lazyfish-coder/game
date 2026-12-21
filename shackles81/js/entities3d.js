@@ -1374,11 +1374,23 @@ window.Entities3D = (() => {
 
   // 玩家流暢關節動畫融合器
   function animatePlayer(md, stateInfo, dt, elapsed) {
-    const { moving, speedRatio, attackTimer, comboStep, dashTimer, castingTimer, swordFlight, flipTimer, execPose, waterAnim } = stateInfo;
+    const {
+      moving = false,
+      speedRatio = 1,
+      attackTimer = 0,
+      comboStep = 0,
+      dashTimer = 0,
+      castingTimer = 0,
+      swordFlight = false,
+      flipTimer = 0,
+      execPose = null,
+      waterAnim = null
+    } = stateInfo || {};
     const blend = 14;
+    if (!Number.isFinite(md.walkPhase)) md.walkPhase = 0;
 
     if (moving && !swordFlight) {
-      md.walkPhase += dt * (9.5 + speedRatio * 3.5);
+      md.walkPhase += dt * (9.5 + (Number.isFinite(speedRatio) ? speedRatio : 1) * 3.5);
     }
 
     const s = Math.sin(md.walkPhase);

@@ -4126,7 +4126,7 @@ window.World3D = (() => {
       smRingSword.rotation.x = -Math.PI / 2; smRingSword.position.y = 0.44;
       smG.add(smFloor, smCarpet, smRingOuter, smRingFire, smRingSword);
 
-      // 北側至高【玄機宗主玉座高台】＋ 劍火雙絕巨型屏風（左赤炎日輪、右青金天劍！）
+      // 北側至高【玄機宗主玉座高台】＋ 劍火雙絕巨型屏風（與北側封印巨門同組，一拳轟爆後一併化為漫天碎石露出無盡沙海！）
       const smDais1 = new THREE.Mesh(new THREE.BoxGeometry(56, 1.8, 18), smWallMat);
       smDais1.position.set(0, 0.9, -40);
       const smDais2 = new THREE.Mesh(new THREE.BoxGeometry(38, 1.6, 12), bossGoldMat);
@@ -4141,7 +4141,7 @@ window.World3D = (() => {
       smEmblemSword.position.set(9.5, 17.5, -45.5);
       const smEmblemGuard = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.2, 0.7), bossGoldMat);
       smEmblemGuard.position.set(9.5, 12.2, -45.4);
-      smG.add(smDais1, smDais2, smScreenFrame, smScreenBody, smEmblemFire, smEmblemSword, smEmblemGuard);
+      smG.add(smDais1, smDais2);
 
       // 三面 56m 挑高皇城實牆（北側留 36m 寬北出沙海至高拱門，擊敗宗主後自動開啟！／西／東）＋ 南側左右門翼牆
       const smNorthWingGeo = new THREE.BoxGeometry(60, smWallH, 4.2);
@@ -4149,8 +4149,9 @@ window.World3D = (() => {
       const smNorthE = new THREE.Mesh(smNorthWingGeo, smWallMat); smNorthE.position.set(48, smWallH * 0.5, -51.5);
       const smNorthLintel = new THREE.Mesh(new THREE.BoxGeometry(40, 26, 4.6), smWallMat);
       smNorthLintel.position.set(0, 43.0, -51.5);
-      // 宗主大殿北側巨型可轟爛石金封印大門（擊敗宗主後由玩家一拳轟成漫天碎石！）
+      // 宗主大殿北側巨型可轟爛石金封印大門＋劍火屏風（擊敗宗主後由玩家一拳全數轟碎！）
       const smBackGateIntactGroup = new THREE.Group();
+      smBackGateIntactGroup.add(smScreenFrame, smScreenBody, smEmblemFire, smEmblemSword, smEmblemGuard);
       const smGateDoorL = new THREE.Mesh(new THREE.BoxGeometry(17.8, 30, 3.6), smWallMat);
       smGateDoorL.position.set(-9.1, 15.0, -51.5);
       const smGateDoorR = new THREE.Mesh(new THREE.BoxGeometry(17.8, 30, 3.6), smWallMat);

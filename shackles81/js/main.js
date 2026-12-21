@@ -4219,7 +4219,7 @@
     }
 
     // 玩家死亡或逃回大殿以南時脫戰重置
-    if (player.dead || !inNorthZone || dist > corpseDaoist.cfg.leashRange) {
+    if (player.dead || (!isDraggedInPlayerDomain(corpseDaoist) && (!inNorthZone || dist > corpseDaoist.cfg.leashRange))) {
       resetCorpseDaoist();
       return;
     }
@@ -4857,7 +4857,7 @@
       return;
     }
 
-    if (player.dead || !onPeakZone || distP > bloodWolfKing.cfg.leashRange) {
+    if (player.dead || (!isDraggedInPlayerDomain(bloodWolfKing) && (!onPeakZone || distP > bloodWolfKing.cfg.leashRange))) {
       resetBloodWolfKing();
       return;
     }
@@ -5525,7 +5525,7 @@
       return;
     }
 
-    if (player.dead || distP > bloodWolfGod.cfg.leashRange) {
+    if (player.dead || (!isDraggedInPlayerDomain(bloodWolfGod) && distP > bloodWolfGod.cfg.leashRange)) {
       resetBloodWolfGod();
       return;
     }
@@ -6806,7 +6806,7 @@
       return;
     }
 
-    if (player.dead || distP > giantTurtleBoss.cfg.leashRange) {
+    if (player.dead || (!isDraggedInPlayerDomain(giantTurtleBoss) && distP > giantTurtleBoss.cfg.leashRange)) {
       resetGiantTurtleBoss();
       return;
     }
@@ -7935,7 +7935,7 @@
       return;
     }
 
-    if (player.dead || distP > waterKingBoss.cfg.leashRange || player.pos.z > -1770) {
+    if (player.dead || (!isDraggedInPlayerDomain(waterKingBoss) && (distP > waterKingBoss.cfg.leashRange || player.pos.z > -1770))) {
       resetWaterKingBoss();
       return;
     }
@@ -8727,7 +8727,7 @@
       return;
     }
 
-    if (player.dead || distP > zhaoWujiBoss.cfg.leashRange) {
+    if (player.dead || (!isDraggedInPlayerDomain(zhaoWujiBoss) && distP > zhaoWujiBoss.cfg.leashRange)) {
       resetZhaoWujiBoss();
       return;
     }
@@ -10249,9 +10249,243 @@
     arena: null,
     playerReturnPos: new THREE.Vector3(),
     dragged: [], // [{ ref, pos, origPos, hit }]
+    draggedSet: new Set(),
     tickAcc: 0,
     swords: []
   };
+
+  function isDraggedInPlayerDomain(ref) {
+    return Boolean(playerDomainState.active && ref && playerDomainState.draggedSet.has(ref));
+  }
+
+  // 電影級【領域展開】3D＋全螢幕結界動畫控制器（玩家三大領域 & 宗主火獄／劍獄共用！）
+  const domainExpandAnim = {
+    active: false,
+    kind: 'fire',
+    timer: 0,
+    duration: 1.62,
+    teleported: false,
+    casterPos: new THREE.Vector3(),
+    casterRotY: 0,
+    isBoss: false,
+    onTeleport: null,
+    vfxGrp: null,
+    domeMesh: null,
+    domeMat: null,
+    cageMesh: null,
+    cageMat: null,
+    eqRing: null,
+    eqMat: null,
+    sealRing1: null,
+    sealRing2: null,
+    sealMat: null
+  };
+
+  function _cleanupDomainExpandVfx() {
+    if (domainExpandAnim.vfxGrp) {
+      scene.remove(domainExpandAnim.vfxGrp);
+      domainExpandAnim.vfxGrp.traverse((ch) => {
+        if (ch.isMesh) {
+          if (ch.geometry) ch.geometry.dispose();
+          if (ch.material) ch.material.dispose();
+        }
+      });
+      domainExpandAnim.vfxGrp = null;
+    }
+    domainExpandAnim.domeMesh = null;
+    domainExpandAnim.domeMat = null;
+    domainExpandAnim.cageMesh = null;
+    domainExpandAnim.cageMat = null;
+    domainExpandAnim.eqRing = null;
+    domainExpandAnim.eqMat = null;
+    domainExpandAnim.sealRing1 = null;
+    domainExpandAnim.sealRing2 = null;
+    domainExpandAnim.sealMat = null;
+    const ov = document.getElementById('domain-expand-overlay');
+    if (ov) {
+      ov.classList.remove('active', 'flash', 'shatter', 'theme-fire', 'theme-sword', 'theme-forest');
+      ov.classList.add('hidden');
+    }
+  }
+
+  function startDomainExpandCutscene({ kind = 'fire', casterPos, casterRotY = 0, casterName = '道源破鎖者', isBoss = false, onTeleport }) {
+    _cleanupDomainExpandVfx();
+    const metaMap = {
+      fire:   { title: '火 獄', sub: '焦炎煉獄・萬物焚滅', col: 0xff5a18, dark: 0x1a0402 },
+      sword:  { title: '劍 獄', sub: '萬劍歸宗・寸草不生', col: 0x58ffd2, dark: 0x03101c },
+      forest: { title: '森 林', sub: '太古神木・萬刺穿心', col: 0x4eff7a, dark: 0x03180c }
+    };
+    const meta = metaMap[kind] || metaMap.fire;
+
+    domainExpandAnim.active = true;
+    domainExpandAnim.kind = kind;
+    domainExpandAnim.timer = 0;
+    domainExpandAnim.duration = 1.62;
+    domainExpandAnim.teleported = false;
+    domainExpandAnim.casterPos.copy(casterPos || player.pos);
+    domainExpandAnim.casterRotY = casterRotY;
+    domainExpandAnim.isBoss = !!isBoss;
+    domainExpandAnim.onTeleport = onTeleport || null;
+
+    // 建構 3D 領域展開結界群組（腳下雙層旋轉符文光輪 ＋ 黑曜結界球體 ＋ 靈能經緯網格 ＋ 赤道衝擊環）
+    const grp = new THREE.Group();
+    grp.position.set(domainExpandAnim.casterPos.x, domainExpandAnim.casterPos.y + 0.15, domainExpandAnim.casterPos.z);
+
+    const sealMat = new THREE.MeshBasicMaterial({ color: meta.col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const sealRing1 = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.0, 40), sealMat);
+    sealRing1.rotation.x = -Math.PI / 2;
+    const sealRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.045, 8, 36), sealMat);
+    sealRing2.rotation.x = Math.PI / 2;
+
+    const domeMat = new THREE.MeshBasicMaterial({ color: meta.dark, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
+    const domeMesh = new THREE.Mesh(new THREE.SphereGeometry(1.0, 24, 18), domeMat);
+    domeMesh.position.y = 2.0;
+
+    const cageMat = new THREE.MeshBasicMaterial({ color: meta.col, transparent: true, opacity: 0.0, wireframe: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const cageMesh = new THREE.Mesh(new THREE.SphereGeometry(1.03, 18, 14), cageMat);
+    cageMesh.position.y = 2.0;
+
+    const eqMat = new THREE.MeshBasicMaterial({ color: 0xfff0c4, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const eqRing = new THREE.Mesh(new THREE.TorusGeometry(1.04, 0.035, 8, 36), eqMat);
+    eqRing.rotation.x = Math.PI / 2;
+    eqRing.position.y = 2.0;
+
+    grp.add(sealRing1, sealRing2, domeMesh, cageMesh, eqRing);
+    scene.add(grp);
+
+    domainExpandAnim.vfxGrp = grp;
+    domainExpandAnim.domeMesh = domeMesh;
+    domainExpandAnim.domeMat = domeMat;
+    domainExpandAnim.cageMesh = cageMesh;
+    domainExpandAnim.cageMat = cageMat;
+    domainExpandAnim.eqRing = eqRing;
+    domainExpandAnim.eqMat = eqMat;
+    domainExpandAnim.sealRing1 = sealRing1;
+    domainExpandAnim.sealRing2 = sealRing2;
+    domainExpandAnim.sealMat = sealMat;
+
+    // 啟動電影級全螢幕書法結界疊層
+    const ov = document.getElementById('domain-expand-overlay');
+    if (ov) {
+      const elCaster = document.getElementById('de-caster');
+      const elTitle = document.getElementById('de-title');
+      const elSub = document.getElementById('de-sub');
+      if (elCaster) elCaster.textContent = casterName;
+      if (elTitle) elTitle.textContent = meta.title;
+      if (elSub) elSub.textContent = meta.sub;
+      ov.classList.remove('hidden', 'flash', 'shatter', 'theme-fire', 'theme-sword', 'theme-forest');
+      ov.classList.add(`theme-${kind}`, 'active');
+    }
+
+    AUDIO.bossCharge(true);
+    spawnSparkBurst(new THREE.Vector3(domainExpandAnim.casterPos.x, domainExpandAnim.casterPos.y + 2.0, domainExpandAnim.casterPos.z), meta.col, 24, 15);
+  }
+
+  function updateDomainExpandCutscene(dt, elapsed) {
+    if (!domainExpandAnim.active) return;
+    domainExpandAnim.timer += dt;
+    const t = domainExpandAnim.timer;
+    const grp = domainExpandAnim.vfxGrp;
+    const ov = document.getElementById('domain-expand-overlay');
+    const colMap = { fire: 0xff5a18, sword: 0x58ffd2, forest: 0x4eff7a };
+    const col = colMap[domainExpandAnim.kind] || 0xff5a18;
+
+    // 階段 1 (0.00 ~ 0.62s)：結印凝滯＋鏡頭低角度拉近施法者＋腳下符文陣展開
+    if (t < 0.62) {
+      const p = t / 0.62;
+      const ease = 1 - Math.pow(1 - p, 3);
+      if (domainExpandAnim.sealRing1) {
+        const sr = 1.6 + ease * 24.0;
+        domainExpandAnim.sealRing1.scale.setScalar(sr);
+        domainExpandAnim.sealRing1.rotation.z += dt * 3.2;
+        domainExpandAnim.sealRing2.scale.setScalar(sr * 0.92);
+        domainExpandAnim.sealRing2.rotation.z -= dt * 4.5;
+      }
+      if (domainExpandAnim.domeMesh) {
+        const dr = 0.6 + p * 3.8;
+        domainExpandAnim.domeMesh.scale.setScalar(dr);
+        domainExpandAnim.cageMesh.scale.setScalar(dr);
+        domainExpandAnim.eqRing.scale.setScalar(dr);
+        domainExpandAnim.domeMat.opacity = p * 0.32;
+        domainExpandAnim.cageMat.opacity = p * 0.65;
+        domainExpandAnim.eqMat.opacity = p * 0.78;
+        domainExpandAnim.cageMesh.rotation.y += dt * 2.5;
+      }
+      const cp = domainExpandAnim.casterPos;
+      const ang = (domainExpandAnim.isBoss ? 0 : player.rotY) + 0.45 + p * 0.55;
+      const dist = 12.5 - ease * 4.2;
+      camera.position.lerp(new THREE.Vector3(cp.x + Math.sin(ang) * dist, cp.y + 2.4 + ease * 0.8, cp.z + Math.cos(ang) * dist), Math.min(1, dt * 8));
+      camera.lookAt(cp.x, cp.y + 2.1, cp.z);
+    } else if (t < 1.18) {
+      // 階段 2 (0.62 ~ 1.18s)：黑曜領域結界球體急速膨脹吞噬全場！
+      const p = (t - 0.62) / 0.56;
+      const ease = p * p * (3 - 2 * p);
+      const dr = 4.4 + ease * 84.0;
+      if (domainExpandAnim.domeMesh) {
+        domainExpandAnim.domeMesh.scale.setScalar(dr);
+        domainExpandAnim.cageMesh.scale.setScalar(dr);
+        domainExpandAnim.eqRing.scale.setScalar(dr);
+        domainExpandAnim.domeMat.opacity = 0.32 + ease * 0.62;
+        domainExpandAnim.cageMat.opacity = 0.65 + ease * 0.3;
+        domainExpandAnim.eqMat.opacity = 0.88;
+        domainExpandAnim.cageMesh.rotation.y += dt * 4.5;
+        domainExpandAnim.cageMesh.rotation.x += dt * 1.4;
+      }
+      if (domainExpandAnim.sealRing1) {
+        domainExpandAnim.sealRing1.rotation.z += dt * 7.5;
+        domainExpandAnim.sealRing2.rotation.z -= dt * 8.5;
+      }
+      const cp = domainExpandAnim.casterPos;
+      const ang = (domainExpandAnim.isBoss ? 0 : player.rotY) + 1.0 + p * 0.45;
+      const dist = 8.3 + ease * 15.0;
+      const sx = (Math.random() - 0.5) * 0.45 * p;
+      const sy = (Math.random() - 0.5) * 0.35 * p;
+      camera.position.set(cp.x + Math.sin(ang) * dist + sx, cp.y + 3.2 + ease * 7.5 + sy, cp.z + Math.cos(ang) * dist);
+      camera.lookAt(cp.x, cp.y + 2.4, cp.z);
+      if (ov && p > 0.86) ov.classList.add('flash');
+    } else {
+      // 階段 3 (1.18s)：瞬間置換進入領域空間並擊碎黑曜球體展示新天地！
+      if (!domainExpandAnim.teleported) {
+        domainExpandAnim.teleported = true;
+        if (typeof domainExpandAnim.onTeleport === 'function') domainExpandAnim.onTeleport();
+        if (grp) grp.position.set(player.pos.x, player.pos.y + 0.15, player.pos.z);
+        AUDIO.heavenSplitExplosion(false);
+        camCtrl.shakeIntensity = 1.65;
+        spawnRingVfx(player.pos, 2.0, 48.0, col, 0.95, 0.45);
+        spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 4.0, player.pos.z), col, 28, 22);
+        if (ov) {
+          ov.classList.remove('flash');
+          ov.classList.add('shatter');
+        }
+      }
+      const p = Math.min(1, (t - 1.18) / (domainExpandAnim.duration - 1.18));
+      const fade = Math.max(0, 1 - p);
+      if (domainExpandAnim.domeMesh) {
+        const dr = 88.0 + p * 36.0;
+        domainExpandAnim.domeMesh.scale.setScalar(dr);
+        domainExpandAnim.cageMesh.scale.setScalar(dr * 1.04);
+        domainExpandAnim.eqRing.scale.setScalar(dr * 1.08);
+        domainExpandAnim.domeMat.opacity = fade * 0.55;
+        domainExpandAnim.cageMat.opacity = fade * 0.8;
+        domainExpandAnim.eqMat.opacity = fade * 0.8;
+        if (domainExpandAnim.sealMat) domainExpandAnim.sealMat.opacity = fade * 0.7;
+      }
+      // 鏡頭平滑拉回戰鬥視角，壯觀展示整個新領域空間！
+      const targetCam = new THREE.Vector3(
+        player.pos.x + Math.sin(camCtrl.yaw) * Math.cos(camCtrl.pitch) * camCtrl.distance,
+        player.pos.y + 2.2 + Math.sin(camCtrl.pitch) * camCtrl.distance,
+        player.pos.z + Math.cos(camCtrl.yaw) * Math.cos(camCtrl.pitch) * camCtrl.distance
+      );
+      camera.position.lerp(targetCam, Math.min(1, dt * 10));
+      camera.lookAt(player.pos.x, player.pos.y + 2.0, player.pos.z - 8);
+    }
+
+    if (t >= domainExpandAnim.duration) {
+      domainExpandAnim.active = false;
+      domainExpandAnim.onTeleport = null;
+      _cleanupDomainExpandVfx();
+    }
+  }
 
   function endPlayerDomainExpansion(silent = false) {
     if (!playerDomainState.active) return;
@@ -10262,13 +10496,16 @@
     // 將玩家與所有尚存的被拖入敵人／Boss 瞬間安全送回原本位置！
     if (!player.dead) {
       player.pos.copy(playerDomainState.playerReturnPos);
+      player.pos.y = world.getHeightAt(player.pos.x, player.pos.z);
       if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
+      if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
       spawnRingVfx(player.pos, 1.0, 10.0, 0xffe066, 0.65, 0.25);
     }
     playerDomainState.dragged.forEach((d) => {
       if (d.ref && d.ref.alive && d.pos) {
         d.pos.copy(d.origPos);
-        if (d.ref.meshData && d.ref.meshData.root) d.ref.meshData.root.position.copy(d.origPos);
+        d.pos.y = world.getHeightAt(d.pos.x, d.pos.z);
+        if (d.ref.meshData && d.ref.meshData.root) d.ref.meshData.root.position.copy(d.pos);
       }
     });
     const labelMap = { fire: '火獄領域', sword: '劍獄領域', forest: '森林領域' };
@@ -10277,12 +10514,59 @@
     playerDomainState.kind = null;
     playerDomainState.arena = null;
     playerDomainState.dragged.length = 0;
+    playerDomainState.draggedSet.clear();
     if (!silent) showToast(`✨ 【${lbl}】持續 30 秒結束，空間恢復原狀！`, 'info');
     updateHUD();
   }
 
+  function _commitPlayerDomainTeleport(kind, cfg) {
+    const ar = cfg.arena;
+    playerDomainState.active = true;
+    playerDomainState.kind = kind;
+    playerDomainState.timer = 0;
+    playerDomainState.duration = 30.0;
+    playerDomainState.arena = ar;
+    playerDomainState.playerReturnPos.copy(player.pos);
+    playerDomainState.dragged.length = 0;
+    playerDomainState.draggedSet.clear();
+    playerDomainState.tickAcc = 0;
+
+    // 收集周遭 74m 內所有活著的敵人與 Boss，全部強行拖入領域空間（並貼齊 ar.y 地板絕不卡底下！）
+    const allTargets = _getAllAliveCombatTargets();
+    let idx = 0;
+    allTargets.forEach((t) => {
+      if (!t || !t.ref || !t.ref.alive) return;
+      // 千面鬼未開戰時保持中立市集商人，不強制綁架進領域
+      if (t.ref === thousandFaces && !thousandFaces.engaged) return;
+      const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
+      if (d <= 74 || t.ref.engaged) {
+        const origPos = t.pos.clone();
+        const a = (idx * 0.9) % (Math.PI * 2);
+        const rad = idx === 0 ? 0 : (10 + (idx % 4) * 6);
+        t.pos.set(ar.x + Math.cos(a) * rad, ar.y, ar.z - 14 + Math.sin(a) * rad);
+        if (t.ref.meshData && t.ref.meshData.root) {
+          t.ref.meshData.root.position.copy(t.pos);
+          t.ref.meshData.root.visible = true;
+        }
+        playerDomainState.dragged.push({ ref: t.ref, pos: t.pos, origPos, hit: t.hit });
+        playerDomainState.draggedSet.add(t.ref);
+        idx++;
+      }
+    });
+
+    // 若玩家正御劍飛在高空，拉回領域地面齊平高度避免與敵人上下脫節
+    if (player.swordFlight) {
+      player.swordFlightAlt = 0;
+    }
+    player.pos.set(ar.x, ar.y, ar.z + 22);
+    if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
+    if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
+    showToast(`${cfg.title}！${cfg.desc}`, 'gold');
+    updateHUD();
+  }
+
   function _startPlayerDomain(kind) {
-    if (player.dead || activeModal || tribulationAnim.active) return;
+    if (player.dead || activeModal || tribulationAnim.active || domainExpandAnim.active) return;
     const cfgMap = {
       fire: { unlockKey: 'firePrisonDomainUnlocked', abId: 'fire_prison_domain', cdKey: 'skillFirePrisonCooldown', cost: 300, arena: world && world.FIRE_PRISON_ARENA, title: '🔥 領域展開・火獄', desc: '全地板 30 秒灼燒所有敵人（每秒 1/5 基傷）！', col: 0xff4512 },
       sword: { unlockKey: 'swordPrisonDomainUnlocked', abId: 'sword_prison_domain', cdKey: 'skillSwordPrisonCooldown', cost: 320, arena: world && world.SWORD_PRISON_ARENA, title: '⚔️ 領域展開・劍獄', desc: '30 秒萬劍橫空貫穿敵陣（每劍 1 倍基傷）！', col: 0x6effdf },
@@ -10305,46 +10589,17 @@
     if (playerDomainState.active) endPlayerDomainExpansion(true);
     if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy)) player.energy -= cfg.cost;
     player[cfg.cdKey] = 60.0; // 冷卻 1 分鐘！
-    player.castingTimer = 0.45;
-
-    const ar = cfg.arena;
-    playerDomainState.active = true;
-    playerDomainState.kind = kind;
-    playerDomainState.timer = 0;
-    playerDomainState.duration = 30.0;
-    playerDomainState.arena = ar;
-    playerDomainState.playerReturnPos.copy(player.pos);
-    playerDomainState.dragged.length = 0;
-    playerDomainState.tickAcc = 0;
-
-    // 收集周遭 72m 內所有活著的敵人與 Boss，全部強行拖入領域空間！
-    const allTargets = _getAllAliveCombatTargets();
-    let idx = 0;
-    allTargets.forEach((t) => {
-      if (!t || !t.ref || !t.ref.alive) return;
-      const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
-      if (d <= 74 || t.ref.engaged) {
-        const origPos = t.pos.clone();
-        const a = (idx * 0.9) % (Math.PI * 2);
-        const rad = idx === 0 ? 0 : (10 + (idx % 4) * 6);
-        t.pos.set(ar.x + Math.cos(a) * rad, ar.y, ar.z - 14 + Math.sin(a) * rad);
-        if (t.ref.meshData && t.ref.meshData.root) {
-          t.ref.meshData.root.position.copy(t.pos);
-          t.ref.meshData.root.visible = true;
-        }
-        playerDomainState.dragged.push({ ref: t.ref, pos: t.pos, origPos, hit: t.hit });
-        idx++;
-      }
-    });
-
-    player.pos.set(ar.x, ar.y, ar.z + 22);
-    if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
-    AUDIO.bossCharge(true);
-    AUDIO.heavenSplitExplosion(false);
-    camCtrl.shakeIntensity = 1.35;
-    spawnRingVfx(player.pos, 1.0, 26.0, cfg.col, 0.9, 0.35);
-    showToast(`${cfg.title}！${cfg.desc}`, 'gold');
+    player.castingTimer = 0.65;
     updateHUD();
+
+    startDomainExpandCutscene({
+      kind,
+      casterPos: player.pos,
+      casterRotY: player.rotY,
+      casterName: '道源破鎖者',
+      isBoss: false,
+      onTeleport: () => _commitPlayerDomainTeleport(kind, cfg)
+    });
   }
 
   function performFirePrisonDomain() { _startPlayerDomain('fire'); }
@@ -10358,8 +10613,26 @@
     const ar = playerDomainState.arena;
     const baseAtk = getComputedStats().attack;
 
-    // 過濾存活的被拖入敵人並維持在領域內
+    // 過濾存活的被拖入敵人，並每幀強制鎖定在領域結界內且貼齊地面（徹底根治敵人卡在地板底下或脫戰跑掉！）
     const aliveList = playerDomainState.dragged.filter((d) => d.ref && d.ref.alive);
+    for (let i = 0; i < aliveList.length; i++) {
+      const d = aliveList[i];
+      const cdx = d.pos.x - ar.x;
+      const cdz = d.pos.z - ar.z;
+      const cd = Math.hypot(cdx, cdz);
+      const maxR = (ar.radius || 74) - 4.5;
+      if (cd > maxR && cd > 0.01) {
+        d.pos.x = ar.x + (cdx / cd) * maxR;
+        d.pos.z = ar.z + (cdz / cd) * maxR;
+      }
+      if (d.pos.y < ar.y) {
+        d.pos.y = ar.y;
+      }
+      if (d.ref.meshData && d.ref.meshData.root) {
+        d.ref.meshData.root.position.copy(d.pos);
+        d.ref.meshData.root.visible = true;
+      }
+    }
 
     if (playerDomainState.kind === 'fire') {
       // 【火獄】：每秒對領域內所有敵人造成基傷 1/5 的全地灼燒傷害！
@@ -12156,7 +12429,7 @@
       return;
     }
 
-    if (player.dead || distP > arrayElderBoss.cfg.leashRange + 16) {
+    if (player.dead || (!isDraggedInPlayerDomain(arrayElderBoss) && distP > arrayElderBoss.cfg.leashRange + 16)) {
       resetArrayElderBoss();
       return;
     }
@@ -14228,8 +14501,8 @@
     updateBossHUD();
   }
 
-  function _enterSectMasterDomain(phase) {
-    if (!sectMasterBoss) return;
+  function _commitSectMasterDomainTeleport(phase) {
+    if (!sectMasterBoss || !sectMasterBoss.alive) return;
     if (playerDomainState && playerDomainState.active) {
       endPlayerDomainExpansion(true);
     }
@@ -14238,7 +14511,9 @@
     const ar = phase === 'fire'
       ? ((world && world.FIRE_PRISON_ARENA) || { x: 0, z: -3120, y: 10.0 })
       : ((world && world.SWORD_PRISON_ARENA) || { x: -220, z: -3120, y: 10.0 });
+    if (player.swordFlight) player.swordFlightAlt = 0;
     player.pos.set(ar.x, ar.y, ar.z + 24);
+    if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
     sectMasterBoss.pos.set(ar.x, ar.y, ar.z - 16);
     sectMasterBoss.rotY = 0;
     sectMasterBoss.meshData.root.position.copy(sectMasterBoss.pos);
@@ -14246,11 +14521,8 @@
     sectMasterBoss.state = 'chase';
     sectMasterBoss.stateTimer = 0;
     sectMasterBoss.skillCd = 1.3;
-    AUDIO.bossCharge(true);
-    AUDIO.heavenSplitExplosion(false);
-    camCtrl.shakeIntensity = 1.5;
+    if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
     const col = phase === 'fire' ? 0xff4512 : 0x58ffd2;
-    spawnRingVfx(player.pos, 1.0, 26.0, col, 0.9, 0.35);
     spawnRingVfx(sectMasterBoss.pos, 1.0, 26.0, col, 0.9, 0.35);
     if (phase === 'fire') {
       showToast('🔥 宗主玄機子血量跌破 80%——領域展開【火獄】！兩人已瞬移入焦炎煉獄，全地板持續灼燒！', 'warn');
@@ -14260,6 +14532,18 @@
       addFloatingText(new THREE.Vector3(sectMasterBoss.pos.x, sectMasterBoss.pos.y + 6.0, sectMasterBoss.pos.z), '⚔️ 領域展開・劍獄！', '#6effdf', 28);
     }
     updateBossHUD();
+  }
+
+  function _enterSectMasterDomain(phase) {
+    if (!sectMasterBoss) return;
+    startDomainExpandCutscene({
+      kind: phase,
+      casterPos: sectMasterBoss.pos,
+      casterRotY: sectMasterBoss.rotY,
+      casterName: '青雲宗主・玄機子',
+      isBoss: true,
+      onTeleport: () => _commitSectMasterDomainTeleport(phase)
+    });
   }
 
   function damageSectMasterBoss(dmg, isCrit = false) {
@@ -15231,7 +15515,7 @@
       }
     }
 
-    if (player.dead || Math.hypot(player.pos.x - namelessSoulBoss.home.x, player.pos.z - namelessSoulBoss.home.z) > namelessSoulBoss.cfg.leashRange) {
+    if (player.dead || (!isDraggedInPlayerDomain(namelessSoulBoss) && Math.hypot(player.pos.x - namelessSoulBoss.home.x, player.pos.z - namelessSoulBoss.home.z) > namelessSoulBoss.cfg.leashRange)) {
       if (namelessSoulBoss.engaged) resetNamelessSoulBoss();
       return;
     }
@@ -15253,7 +15537,7 @@
         namelessSoulBoss.pos.x += tdx * inv * spd * dt;
         namelessSoulBoss.pos.z += tdz * inv * spd * dt;
       }
-      namelessSoulBoss.pos.y = gyHome;
+      namelessSoulBoss.pos.y = world.getHeightAt(namelessSoulBoss.pos.x, namelessSoulBoss.pos.z);
       namelessSoulBoss.skillGapTimer -= dt;
       if (namelessSoulBoss.skillGapTimer <= 0) {
         const cycle = ['skySlash', 'godSlash', 'greenSpaceSlash', 'tenThousandSlashes', 'rainSlash', 'oneSwordOpensHeaven'];
@@ -17475,7 +17759,7 @@
       return;
     }
 
-    if (player.dead || !inMarket || distP > thousandFaces.cfg.leashRange) {
+    if (player.dead || (!isDraggedInPlayerDomain(thousandFaces) && (!inMarket || distP > thousandFaces.cfg.leashRange))) {
       resetThousandFaces();
       return;
     }
@@ -18172,7 +18456,7 @@
       return;
     }
 
-    if (player.dead || !inUnderground || distP > poisonWidow.cfg.leashRange) {
+    if (player.dead || (!isDraggedInPlayerDomain(poisonWidow) && (!inUnderground || distP > poisonWidow.cfg.leashRange))) {
       resetPoisonWidow();
       return;
     }
@@ -19498,7 +19782,7 @@
       return;
     }
 
-    if (player.dead || !inDockArena || distP > ironPalmBoss.cfg.leashRange) {
+    if (player.dead || (!isDraggedInPlayerDomain(ironPalmBoss) && (!inDockArena || distP > ironPalmBoss.cfg.leashRange))) {
       resetIronPalmBoss();
       return;
     }
@@ -19770,7 +20054,7 @@
     } else if (ironPalmBoss.state === 'buddha_leap') {
       ironPalmBoss.stateTimer += dt * mult;
       const p = Math.min(1, ironPalmBoss.stateTimer / skills.buddhaPalm.leapDuration);
-      ironPalmBoss.pos.y = 2.0 + p * 28.0;
+      ironPalmBoss.pos.y = world.getHeightAt(ironPalmBoss.pos.x, ironPalmBoss.pos.z) + p * 28.0;
       if (p >= 1) {
         ironPalmBoss.meshData.root.visible = false; // 身化大金掌！
         ironPalmBoss.buddhaTarget.copy(targetPos);
@@ -19807,9 +20091,9 @@
       const dur = skills.backflipRetreat.duration;
       phasePct = Math.min(1, ironPalmBoss.stateTimer / dur);
       ironPalmBoss.pos.lerpVectors(ironPalmBoss.retreatStart, ironPalmBoss.retreatTarget, phasePct);
-      ironPalmBoss.pos.y = 2.0 + Math.sin(phasePct * Math.PI) * 3.4;
+      ironPalmBoss.pos.y = world.getHeightAt(ironPalmBoss.pos.x, ironPalmBoss.pos.z) + Math.sin(phasePct * Math.PI) * 3.4;
       if (phasePct >= 1) {
-        ironPalmBoss.pos.y = 2.0;
+        ironPalmBoss.pos.y = world.getHeightAt(ironPalmBoss.pos.x, ironPalmBoss.pos.z);
         ironPalmBoss.state = 'recover';
         ironPalmBoss.stateTimer = 0;
       }
@@ -22125,7 +22409,8 @@
       if (m.swordQiCd > 0) m.swordQiCd -= dt;
 
       // 內門演武廣場開戰前：小隊長教導 20 名青雲弟子齊練劍法，互不主動攻擊，直到玩家出手！
-      if (m.isInnerPlazaSquad && m.squadPassive && !state.innerPlazaCleared && !innerPlazaBattleActive) {
+      const inPlayerDom = isDraggedInPlayerDomain(m);
+      if (m.isInnerPlazaSquad && m.squadPassive && !state.innerPlazaCleared && !innerPlazaBattleActive && !inPlayerDom) {
         m.pos.copy(m.home);
         m.pos.y = world.getHeightAt(m.pos.x, m.pos.z);
         m.rotY = isCaptain ? 0 : Math.PI;
@@ -22257,8 +22542,10 @@
             hitZombies: new Set()
           });
         }
-        m.pos.x = Math.max(-62, Math.min(62, m.pos.x));
-        m.pos.z = m.isInnerPlazaSquad ? Math.max(-2312, Math.min(-2118, m.pos.z)) : Math.max(-2100, Math.min(-1954, m.pos.z));
+        if (!inPlayerDom) {
+          m.pos.x = Math.max(-62, Math.min(62, m.pos.x));
+          m.pos.z = m.isInnerPlazaSquad ? Math.max(-2312, Math.min(-2118, m.pos.z)) : Math.max(-2100, Math.min(-1954, m.pos.z));
+        }
         m.pos.y = world.getHeightAt(m.pos.x, m.pos.z) + m.flyAlt;
         m.meshData.root.position.copy(m.pos);
         m.meshData.root.rotation.y = m.rotY;
@@ -22409,7 +22696,7 @@
           }
           damageAllyZombie(prioZ, m.cfg.damage, m.cfg.name);
         }
-      } else if (!player.dead && !thugBlockedBySanctum && (distToPlayer <= m.cfg.aggroRange || (m.isInnerPlazaSquad && innerPlazaBattleActive)) && distFromHome <= (m.isInnerPlazaSquad ? 85 : m.cfg.leashRange)) {
+      } else if (!player.dead && (inPlayerDom || (!thugBlockedBySanctum && (distToPlayer <= m.cfg.aggroRange || (m.isInnerPlazaSquad && innerPlazaBattleActive)) && distFromHome <= (m.isInnerPlazaSquad ? 85 : m.cfg.leashRange)))) {
         const dx = player.pos.x - m.pos.x;
         const dz = player.pos.z - m.pos.z;
         m.rotY = Math.atan2(dx, dz);
@@ -22473,12 +22760,14 @@
         }
       }
 
-      if (isTurtle && m.pos.z < -1404) m.pos.z = -1404;
-      if (isWaterman && m.pos.z < -1792) m.pos.z = -1792;
-      if (isDisciple) {
-        m.pos.z = m.isInnerPlazaSquad
-          ? Math.max(-2312, Math.min(-2118, m.pos.z))
-          : Math.max(-2102, Math.min(-1954, m.pos.z));
+      if (!inPlayerDom) {
+        if (isTurtle && m.pos.z < -1404) m.pos.z = -1404;
+        if (isWaterman && m.pos.z < -1792) m.pos.z = -1792;
+        if (isDisciple) {
+          m.pos.z = m.isInnerPlazaSquad
+            ? Math.max(-2312, Math.min(-2118, m.pos.z))
+            : Math.max(-2102, Math.min(-1954, m.pos.z));
+        }
       }
       world.resolveCollision(m.pos, isWolf ? 0.72 : 0.65);
       m.pos.y = world.getHeightAt(m.pos.x, m.pos.z);
@@ -22539,7 +22828,7 @@
       return;
     }
 
-    if (player.dead || !playerNearHall) {
+    if (player.dead || (!isDraggedInPlayerDomain(boss) && !playerNearHall)) {
       resetBossForFight();
       return;
     }
@@ -27767,6 +28056,12 @@
         simElapsed += dt;
         world.update(dt * 0.4, simElapsed, player.pos);
         updateBossExecutionCutscene(dt, simElapsed);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
+      } else if (domainExpandAnim.active) {
+        simElapsed += dt * 0.2;
+        world.update(dt * 0.25, simElapsed, player.pos);
+        updateDomainExpandCutscene(dt, simElapsed);
         updateProjectilesAndVfx(dt, simElapsed);
         render2DOverlay(dt);
       } else if (!isWorldPaused()) {

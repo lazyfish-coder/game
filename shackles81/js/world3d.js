@@ -4279,11 +4279,13 @@ window.World3D = (() => {
       // ① 【火獄領域・焦炎煉獄】(0, -3120, r = 74m)
       const firePrisonArenaGroup = new THREE.Group();
       firePrisonArenaGroup.position.set(FIRE_PRISON_ARENA.x, FIRE_PRISON_ARENA.y, FIRE_PRISON_ARENA.z);
-      const fpFloor = new THREE.Mesh(new THREE.CircleGeometry(76, 40), new THREE.MeshBasicMaterial({ map: _makeDomainFloorTex('fire') }));
-      fpFloor.rotation.x = -Math.PI / 2; fpFloor.position.y = 0.04;
+      const fpFloor = new THREE.Mesh(new THREE.CircleGeometry(76, 40), new THREE.MeshBasicMaterial({ map: _makeDomainFloorTex('fire'), side: THREE.DoubleSide }));
+      fpFloor.rotation.x = -Math.PI / 2; fpFloor.position.y = 0.0;
+      const fpBase = new THREE.Mesh(new THREE.CylinderGeometry(77, 79, 4.0, 28), new THREE.MeshLambertMaterial({ color: 0x160504 }));
+      fpBase.position.y = -2.06;
       const fpWallRing = new THREE.Mesh(new THREE.CylinderGeometry(75, 78, 34, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0xff4512, transparent: true, opacity: 0.28, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
       fpWallRing.position.y = 17;
-      firePrisonArenaGroup.add(fpFloor, fpWallRing);
+      firePrisonArenaGroup.add(fpFloor, fpBase, fpWallRing);
       const fpSpireGeo = new THREE.ConeGeometry(8.5, 42, 6);
       const fpSpireMat = new THREE.MeshLambertMaterial({ color: 0x260908, emissive: 0x7a1a08, emissiveIntensity: 0.55 });
       const fpFlameGeo = new THREE.ConeGeometry(4.5, 18, 6);
@@ -4302,11 +4304,13 @@ window.World3D = (() => {
       // ② 【劍獄領域・萬劍煉獄】(-220, -3120, r = 74m)
       const swordPrisonArenaGroup = new THREE.Group();
       swordPrisonArenaGroup.position.set(SWORD_PRISON_ARENA.x, SWORD_PRISON_ARENA.y, SWORD_PRISON_ARENA.z);
-      const spFloor = new THREE.Mesh(new THREE.CircleGeometry(76, 40), new THREE.MeshBasicMaterial({ map: _makeDomainFloorTex('sword') }));
-      spFloor.rotation.x = -Math.PI / 2; spFloor.position.y = 0.04;
+      const spFloor = new THREE.Mesh(new THREE.CircleGeometry(76, 40), new THREE.MeshBasicMaterial({ map: _makeDomainFloorTex('sword'), side: THREE.DoubleSide }));
+      spFloor.rotation.x = -Math.PI / 2; spFloor.position.y = 0.0;
+      const spBase = new THREE.Mesh(new THREE.CylinderGeometry(77, 79, 4.0, 28), new THREE.MeshLambertMaterial({ color: 0x050c16 }));
+      spBase.position.y = -2.06;
       const spDomeRing = new THREE.Mesh(new THREE.TorusGeometry(68, 1.4, 8, 36), new THREE.MeshBasicMaterial({ color: 0x6effdf, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false }));
       spDomeRing.rotation.x = Math.PI / 2; spDomeRing.position.y = 38;
-      swordPrisonArenaGroup.add(spFloor, spDomeRing);
+      swordPrisonArenaGroup.add(spFloor, spBase, spDomeRing);
       const giantBladeGeo = new THREE.BoxGeometry(2.8, 38, 0.7);
       const giantGuardGeo = new THREE.BoxGeometry(9.5, 1.6, 1.4);
       const spBladeMat = new THREE.MeshLambertMaterial({ color: 0xaef6ff, emissive: 0x186e7a, emissiveIntensity: 0.65 });
@@ -4326,11 +4330,13 @@ window.World3D = (() => {
       // ③ 【森林領域・太古神木林海】(+220, -3120, r = 74m)
       const forestDomainArenaGroup = new THREE.Group();
       forestDomainArenaGroup.position.set(FOREST_DOMAIN_ARENA.x, FOREST_DOMAIN_ARENA.y, FOREST_DOMAIN_ARENA.z);
-      const fdFloor = new THREE.Mesh(new THREE.CircleGeometry(76, 40), new THREE.MeshBasicMaterial({ map: _makeDomainFloorTex('forest') }));
-      fdFloor.rotation.x = -Math.PI / 2; fdFloor.position.y = 0.04;
+      const fdFloor = new THREE.Mesh(new THREE.CircleGeometry(76, 40), new THREE.MeshBasicMaterial({ map: _makeDomainFloorTex('forest'), side: THREE.DoubleSide }));
+      fdFloor.rotation.x = -Math.PI / 2; fdFloor.position.y = 0.0;
+      const fdBase = new THREE.Mesh(new THREE.CylinderGeometry(77, 79, 4.0, 28), new THREE.MeshLambertMaterial({ color: 0x05140b }));
+      fdBase.position.y = -2.06;
       const fdHalo = new THREE.Mesh(new THREE.TorusGeometry(66, 1.2, 8, 36), new THREE.MeshBasicMaterial({ color: 0x4eff7a, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false }));
       fdHalo.rotation.x = Math.PI / 2; fdHalo.position.y = 32;
-      forestDomainArenaGroup.add(fdFloor, fdHalo);
+      forestDomainArenaGroup.add(fdFloor, fdBase, fdHalo);
       const fdTrunkGeo = new THREE.CylinderGeometry(2.1, 3.4, 28, 7);
       const fdCrown1Geo = new THREE.ConeGeometry(13.5, 18, 7);
       const fdCrown2Geo = new THREE.ConeGeometry(9.5, 14, 7);
@@ -5164,7 +5170,13 @@ window.World3D = (() => {
       const dz = desiredPos.z - oz;
       const rayLen = Math.hypot(dx, dy, dz);
       if (rayLen < 0.05) {
-        return { x: desiredPos.x, y: desiredPos.y, z: desiredPos.z, occluded: false, groundLift: 0 };
+        function refreshVisibility(focusPos) {
+      cullTimer = 99;
+      if (focusPos) update(0.016, 0, focusPos);
+    }
+
+    return {
+      refreshVisibility, x: desiredPos.x, y: desiredPos.y, z: desiredPos.z, occluded: false, groundLift: 0 };
       }
 
       const minT = Math.min(1.0, 2.0 / rayLen);
@@ -5306,7 +5318,13 @@ window.World3D = (() => {
         outY = Math.min(2.6, outY);
       }
 
-      return { x: outX, y: outY, z: outZ, occluded, groundLift };
+      function refreshVisibility(focusPos) {
+      cullTimer = 99;
+      if (focusPos) update(0.016, 0, focusPos);
+    }
+
+    return {
+      refreshVisibility, x: outX, y: outY, z: outZ, occluded, groundLift };
     }
 
     // 青雲古鐘物理鐘擺晃動與篆紋發光狀態（可被玩家揮劍或按鈕敲響，供後續大劇情使用！）
@@ -5473,7 +5491,13 @@ window.World3D = (() => {
       }
     }
 
+    function refreshVisibility(focusPos) {
+      cullTimer = 99;
+      if (focusPos) update(0.016, 0, focusPos);
+    }
+
     return {
+      refreshVisibility,
       MAP_RADIUS,
       WORLD_BOUNDS,
       HALL_BOUNDS,

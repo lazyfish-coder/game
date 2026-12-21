@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261216cd" />
+  <link rel="stylesheet" href="css/style.css?v=20261216ce" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -1041,18 +1041,34 @@
       </div>
     </div>
 
+    <!-- 領域展開過場全螢幕結界動畫疊層 -->
+    <div id="domain-expand-overlay" class="domain-expand-overlay hidden">
+      <div class="de-bar de-bar-top"></div>
+      <div class="de-bar de-bar-bottom"></div>
+      <div class="de-vignette"></div>
+      <div class="de-flash"></div>
+      <div class="de-ring de-ring-outer"></div>
+      <div class="de-ring de-ring-inner"></div>
+      <div class="de-center">
+        <div id="de-caster" class="de-caster">道源破鎖者</div>
+        <div class="de-kicker">領 域 展 開</div>
+        <div id="de-title" class="de-title">火 獄</div>
+        <div id="de-sub" class="de-sub">焦炎煉獄・萬物焚滅</div>
+      </div>
+    </div>
+
     <!-- 系統提示 Toast -->
     <div id="toast-container"></div>
   </div>
 
   <!-- 遊戲腳本依序載入 -->
-  <script src="js/data.js?v=20261216cd"></script>
-  <script src="js/audio.js?v=20261216cd"></script>
-  <script src="js/boss_vfx_sfx.js?v=20261216cd"></script>
-  <script src="js/boss_models3d.js?v=20261216cd"></script>
-  <script src="js/storyteller.js?v=20261216cd"></script>
-  <script src="js/world3d.js?v=20261216cd"></script>
-  <script src="js/entities3d.js?v=20261216cd"></script>
-  <script src="js/main.js?v=20261216cd"></script>
+  <script src="js/data.js?v=20261216ce"></script>
+  <script src="js/audio.js?v=20261216ce"></script>
+  <script src="js/boss_vfx_sfx.js?v=20261216ce"></script>
+  <script src="js/boss_models3d.js?v=20261216ce"></script>
+  <script src="js/storyteller.js?v=20261216ce"></script>
+  <script src="js/world3d.js?v=20261216ce"></script>
+  <script src="js/entities3d.js?v=20261216ce"></script>
+  <script src="js/main.js?v=20261216ce"></script>
 </body>
 </html>

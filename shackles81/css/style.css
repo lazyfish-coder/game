@@ -3210,3 +3210,174 @@ kbd {
   max-height: 88vh;
   overflow-y: auto;
 }
+
+/* ==========================================================================
+   領域展開（火獄／劍獄／森林）全螢幕電影級動畫疊層（純 GPU transform/opacity，零掉幀）
+   ========================================================================== */
+.domain-expand-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  pointer-events: none;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.domain-expand-overlay.active {
+  opacity: 1;
+}
+
+.domain-expand-overlay .de-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9vh;
+  background: #03050a;
+  z-index: 4;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.domain-expand-overlay .de-bar-top { top: 0; transform: translateY(-100%); }
+.domain-expand-overlay .de-bar-bottom { bottom: 0; transform: translateY(100%); }
+.domain-expand-overlay.active .de-bar-top,
+.domain-expand-overlay.active .de-bar-bottom { transform: translateY(0); }
+
+.domain-expand-overlay .de-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(6, 10, 18, 0.12) 22%, rgba(2, 4, 10, 0.86) 100%);
+  z-index: 1;
+}
+
+.domain-expand-overlay .de-flash {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  z-index: 5;
+  transition: opacity 0.14s ease-out;
+}
+.domain-expand-overlay.flash .de-flash {
+  opacity: 0.92;
+}
+
+.domain-expand-overlay .de-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 170, 60, 0.72);
+  box-shadow: 0 0 36px rgba(255, 110, 30, 0.65), inset 0 0 28px rgba(255, 110, 30, 0.35);
+  z-index: 2;
+  opacity: 0;
+  transform: scale(0.25) rotate(0deg);
+  transition: transform 1.15s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.45s ease;
+}
+.domain-expand-overlay .de-ring-outer {
+  width: 58vmin;
+  height: 58vmin;
+  border-style: dashed;
+}
+.domain-expand-overlay .de-ring-inner {
+  width: 40vmin;
+  height: 40vmin;
+  border-width: 3px;
+}
+.domain-expand-overlay.active .de-ring-outer {
+  opacity: 0.85;
+  transform: scale(1.28) rotate(55deg);
+}
+.domain-expand-overlay.active .de-ring-inner {
+  opacity: 0.95;
+  transform: scale(1.12) rotate(-70deg);
+}
+.domain-expand-overlay.shatter .de-ring-outer,
+.domain-expand-overlay.shatter .de-ring-inner {
+  opacity: 0;
+  transform: scale(2.4) rotate(120deg);
+}
+
+.domain-expand-overlay .de-center {
+  position: relative;
+  z-index: 3;
+  text-align: center;
+  transform: scale(0.84);
+  opacity: 0;
+  transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease;
+}
+.domain-expand-overlay.active .de-center {
+  transform: scale(1);
+  opacity: 1;
+}
+.domain-expand-overlay.shatter .de-center {
+  transform: scale(1.22);
+  opacity: 0;
+}
+
+.domain-expand-overlay .de-caster {
+  font-size: clamp(0.9rem, 1.5vw, 1.2rem);
+  letter-spacing: 0.35em;
+  color: rgba(255, 240, 210, 0.88);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+  margin-bottom: 6px;
+}
+.domain-expand-overlay .de-kicker {
+  font-size: clamp(1.15rem, 2.2vw, 1.8rem);
+  font-weight: 800;
+  letter-spacing: 0.7em;
+  padding-left: 0.7em;
+  color: #ffe8a3;
+  text-shadow: 0 0 18px rgba(255, 196, 64, 0.85), 0 3px 14px rgba(0, 0, 0, 0.95);
+  margin-bottom: 10px;
+}
+.domain-expand-overlay .de-title {
+  font-size: clamp(3.4rem, 9.5vw, 7.2rem);
+  font-weight: 900;
+  letter-spacing: 0.36em;
+  padding-left: 0.36em;
+  line-height: 1.05;
+  color: #fff6e0;
+  text-shadow: 0 0 24px #ff5a18, 0 0 64px #ff2e00, 0 6px 24px rgba(0, 0, 0, 0.96);
+}
+.domain-expand-overlay .de-sub {
+  margin-top: 14px;
+  font-size: clamp(0.95rem, 1.6vw, 1.25rem);
+  letter-spacing: 0.28em;
+  color: rgba(255, 224, 178, 0.92);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+}
+
+/* 火獄主題 */
+.domain-expand-overlay.theme-fire .de-vignette {
+  background: radial-gradient(circle at center, rgba(255, 72, 16, 0.14) 18%, rgba(26, 4, 2, 0.88) 100%);
+}
+.domain-expand-overlay.theme-fire .de-flash { background: #ffcaa0; }
+
+/* 劍獄主題 */
+.domain-expand-overlay.theme-sword .de-vignette {
+  background: radial-gradient(circle at center, rgba(64, 240, 220, 0.15) 18%, rgba(3, 12, 22, 0.88) 100%);
+}
+.domain-expand-overlay.theme-sword .de-ring {
+  border-color: rgba(110, 255, 223, 0.78);
+  box-shadow: 0 0 36px rgba(56, 232, 210, 0.68), inset 0 0 28px rgba(110, 255, 223, 0.35);
+}
+.domain-expand-overlay.theme-sword .de-title {
+  color: #eafffb;
+  text-shadow: 0 0 24px #4effdc, 0 0 64px #00b8d4, 0 6px 24px rgba(0, 0, 0, 0.96);
+}
+.domain-expand-overlay.theme-sword .de-flash { background: #c8fff4; }
+
+/* 森林主題 */
+.domain-expand-overlay.theme-forest .de-vignette {
+  background: radial-gradient(circle at center, rgba(64, 255, 130, 0.14) 18%, rgba(3, 20, 10, 0.88) 100%);
+}
+.domain-expand-overlay.theme-forest .de-ring {
+  border-color: rgba(92, 255, 146, 0.78);
+  box-shadow: 0 0 36px rgba(46, 224, 110, 0.68), inset 0 0 28px rgba(92, 255, 146, 0.35);
+}
+.domain-expand-overlay.theme-forest .de-title {
+  color: #ecfff0;
+  text-shadow: 0 0 24px #4eff7a, 0 0 64px #0f9d4a, 0 6px 24px rgba(0, 0, 0, 0.96);
+}
+.domain-expand-overlay.theme-forest .de-flash { background: #ccffd9; }

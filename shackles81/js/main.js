@@ -74,6 +74,8 @@
     sectMasterDefeated: 0,        // 擊敗區域守關【青雲宗宗主・玄機子】次數
     spiritBoatUnlocked: false,    // 擊敗宗主玄機子獲得【青雲神舟】（可傳送至去過的任何地方！）
     sectMasterBackGateSmashed: false, // 是否已播放過「一拳轟爛宗主後門」過場動畫
+    sandTornadoUnlocked: false,   // 無主之城商鋪秘術【沙龍捲】
+    sandBurrowUnlocked: false,    // 無主之城商鋪秘術【沙洞】
     visitedWaypoints: ['village'], // 曾踏足過的神舟航點 ID 清單
     sectMasterShacklesBroken: false, // 擊敗宗主連破兩鎖（第 20、21 道）
     firePrisonDomainUnlocked: false,  // 領域展開【火獄】
@@ -403,6 +405,12 @@
     if (state.forestDomainUnlocked && !state.unlockedAbilities.includes('forest_domain')) {
       state.unlockedAbilities.push('forest_domain');
     }
+    if (state.sandTornadoUnlocked && !state.unlockedAbilities.includes('sand_tornado')) {
+      state.unlockedAbilities.push('sand_tornado');
+    }
+    if (state.sandBurrowUnlocked && !state.unlockedAbilities.includes('sand_burrow')) {
+      state.unlockedAbilities.push('sand_burrow');
+    }
     state.abilitySlots = Array.isArray(parsed.abilitySlots) && parsed.abilitySlots.length === DATA.MAX_ABILITY_SLOTS
       ? parsed.abilitySlots.slice()
       : ['sword_wave', 'qi_burst', 'heal_breath', state.metalAbilityUnlocked ? 'metal_spikes' : null, state.swordFlightUnlocked ? 'sword_flight' : null];
@@ -547,9 +555,7 @@
       if (player.pos.x > 110) return '領域展開・太古森林';
       return '領域展開・焦炎火獄';
     }
-    if (player.pos.z <= -3740) return '西漠罪土・無主之城';
-    if (player.pos.z <= -3320 && player.pos.x <= -56) return '西漠罪土・風蝕魔窟';
-    if (player.pos.z <= -3070 && player.pos.x >= 40) return '西漠罪土・地下古國遺跡';
+    if (player.pos.z <= -3610 && Math.abs(player.pos.x) <= 172) return '西漠罪土・無主之城';
     if (player.pos.z <= -2690) return '西漠罪土・無盡沙海';
     if (player.pos.z <= -2580) return '青雲宗・宗主大殿';
     if (player.pos.z <= -2370) return '青雲宗・核心四象廣場';
@@ -1068,6 +1074,8 @@
     else if (abilityId === 'fire_prison_domain') performFirePrisonDomain();
     else if (abilityId === 'sword_prison_domain') performSwordPrisonDomain();
     else if (abilityId === 'forest_domain') performForestDomain();
+    else if (abilityId === 'sand_tornado') performSandTornado();
+    else if (abilityId === 'sand_burrow') performSandBurrow();
     else if (abilityId === 'giant_water_blade') performGiantWaterBlade();
     else if (abilityId === 'water_beam') {
       if (player.waterBeamActive) stopWaterBeam();
@@ -1128,6 +1136,8 @@
     skillFirePrisonCooldown: 0,
     skillSwordPrisonCooldown: 0,
     skillForestDomainCooldown: 0,
+    skillSandTornadoCooldown: 0,
+    skillSandBurrowCooldown: 0,
     skillGiantWaterBladeCooldown: 0,
     waterWalk: false,
     waterWalkRippleTick: 0,
@@ -1401,6 +1411,39 @@
 
   function isPlayerInBorderMarket() {
     return player.pos.z <= -464 && player.pos.z >= -592;
+  }
+
+  function isPlayerInLawlessCityShop() {
+    if (!world || !world.LAWLESS_CITY_CENTER) return false;
+    return player.pos.z <= -3612 && player.pos.z >= -3910 && Math.abs(player.pos.x) <= 172;
+  }
+
+  function isPlayerInAnyShop() {
+    return isPlayerInBorderMarket() || isPlayerInLawlessCityShop();
+  }
+
+  function buyDesertSkillFromShop(abId) {
+    const mp = DATA.MARKET_SHOP_PRICES;
+    const isTornado = abId === 'sand_tornado';
+    const cost = isTornado ? (mp.sandTornadoSkillBuy || 80000) : (mp.sandBurrowSkillBuy || 80000);
+    const unlockKey = isTornado ? 'sandTornadoUnlocked' : 'sandBurrowUnlocked';
+    const label = isTornado ? '🌪️ 沙龍捲' : '🕳️ 沙洞';
+    if (state[unlockKey] || state.unlockedAbilities.includes(abId)) {
+      showToast(`你已習得【${label}】，按 K 開啟能力背包裝備即可！`, 'info');
+      return;
+    }
+    if ((state.spiritStones || 0) < cost) {
+      showToast(`靈石不足！購買【${label}】需要 ${cost.toLocaleString()} 靈石。`, 'warn');
+      return;
+    }
+    state.spiritStones -= cost;
+    state[unlockKey] = true;
+    unlockAbility(abId, true);
+    AUDIO.loot(5);
+    markUnsaved();
+    updateHUD();
+    renderMarketShopModal();
+    showToast(`✨ 成功於無主之城商鋪習得【${label}】！按 K 開啟能力背包裝備至快捷鍵！`, 'gold');
   }
 
   function gainSpiritStones(amount, worldPos = null) {
@@ -2105,6 +2148,24 @@
     if (buyHpBtn) buyHpBtn.disabled = stones < mp.hpPillBuy;
     const buyEnBtn = document.getElementById('btn-shop-buy-energy-pill');
     if (buyEnBtn) buyEnBtn.disabled = stones < mp.energyPillBuy;
+
+    const inLawless = isPlayerInLawlessCityShop();
+    const lawlessSec = document.getElementById('lawless-exclusive-skills');
+    if (lawlessSec) lawlessSec.classList.toggle('hidden', !inLawless);
+    const shopHeaderH3 = document.querySelector('#modal-market-shop .modal-header h3');
+    if (shopHeaderH3) shopHeaderH3.textContent = inLawless ? '🏮 無主之城・黑市商鋪（含獨家沙道秘術）' : '🏮 邊境市集・渡劫護盾商鋪';
+    const btnST = document.getElementById('btn-shop-buy-sand-tornado');
+    if (btnST) {
+      const owned = Boolean(state.sandTornadoUnlocked || state.unlockedAbilities.includes('sand_tornado'));
+      btnST.textContent = owned ? '✅ 已習得' : `💎 ${(mp.sandTornadoSkillBuy || 80000).toLocaleString()} 習得`;
+      btnST.disabled = owned || stones < (mp.sandTornadoSkillBuy || 80000);
+    }
+    const btnSB = document.getElementById('btn-shop-buy-sand-burrow');
+    if (btnSB) {
+      const owned = Boolean(state.sandBurrowUnlocked || state.unlockedAbilities.includes('sand_burrow'));
+      btnSB.textContent = owned ? '✅ 已習得' : `💎 ${(mp.sandBurrowSkillBuy || 80000).toLocaleString()} 習得`;
+      btnSB.disabled = owned || stones < (mp.sandBurrowSkillBuy || 80000);
+    }
 
     const slotTabs = document.getElementById('shop-equip-slot-tabs');
     if (slotTabs) {
@@ -10418,6 +10479,8 @@
         }
       }
     }
+    updateSandTornadoes(dt, elapsed);
+    updateSandBurrowAnim(dt, elapsed);
     updatePlayerDomainExpansion(dt, elapsed);
   }
 
@@ -10812,6 +10875,364 @@
   function performFirePrisonDomain() { _startPlayerDomain('fire'); }
   function performSwordPrisonDomain() { _startPlayerDomain('sword'); }
   function performForestDomain() { _startPlayerDomain('forest'); }
+
+  // ==========================================================================
+  // 西漠沙道秘術：【🌪️ 沙龍捲】（捲敵上天 · 1/5 基傷/秒 · 7秒）＆【🕳️ 沙洞】（開洞墜入瞬移滑鼠 ≤100m 再開洞衝出！）
+  // ==========================================================================
+  const playerSandTornadoes = [];
+
+  function performSandTornado() {
+    if (player.dead || activeModal || tribulationAnim.active || domainExpandAnim.active) return;
+    if (!state.sandTornadoUnlocked && !state.unlockedAbilities.includes('sand_tornado')) {
+      showToast('尚未習得【沙龍捲】！（請至西漠無主之城黑市商鋪購買）', 'warn');
+      return;
+    }
+    if (player.skillSandTornadoCooldown > 0) {
+      showToast(`【沙龍捲】冷卻中（剩餘 ${player.skillSandTornadoCooldown.toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    const cost = 160;
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy) && player.energy < cost) {
+      showToast(`靈氣不足！施展【沙龍捲】需要 ${cost} 能量。`, 'warn');
+      return;
+    }
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy)) player.energy -= cost;
+    player.skillSandTornadoCooldown = 20.0;
+    player.castingTimer = 0.36;
+
+    const targets = _getAllAliveCombatTargets();
+    let best = null, bestD = 42;
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      if (!t || !t.ref || !t.ref.alive) continue;
+      if (t.ref === thousandFaces && !thousandFaces.engaged) continue;
+      const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
+      if (d < bestD) { bestD = d; best = t; }
+    }
+    const tx = best ? best.pos.x : player.pos.x + Math.sin(player.rotY) * 14;
+    const tz = best ? best.pos.z : player.pos.z + Math.cos(player.rotY) * 14;
+    const gy = world.getHeightAt(tx, tz);
+
+    const mesh = window.Entities3D.createSandTornadoMesh(8.5, 28);
+    mesh.position.set(tx, gy, tz);
+    scene.add(mesh);
+
+    playerSandTornadoes.push({
+      mesh,
+      pos: new THREE.Vector3(tx, gy, tz),
+      age: 0,
+      duration: 7.0,
+      tickAcc: 0.9,
+      radius: 14.5,
+      lifted: new Map() // ref -> { pos, angle, hTarget }
+    });
+
+    AUDIO.bossCharge(true);
+    camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.72);
+    spawnRingVfx(new THREE.Vector3(tx, gy + 0.3, tz), 1.2, 16.0, 0xe6b45c, 0.75, 0.3);
+    showToast('🌪️ 施展【沙龍捲】！狂暴流沙將敵人捲上高空（持續 7 秒 · 每秒 1/5 基傷）！', 'gold');
+    updateHUD();
+  }
+
+  function updateSandTornadoes(dt, elapsed) {
+    if (playerSandTornadoes.length === 0) return;
+    const baseAtk = getComputedStats().attack;
+    const dps = Math.max(1, Math.round(baseAtk / 5));
+    const allTargets = _getAllAliveCombatTargets();
+
+    for (let i = playerSandTornadoes.length - 1; i >= 0; i--) {
+      const tn = playerSandTornadoes[i];
+      tn.age += dt;
+      tn.tickAcc += dt;
+
+      // 緩慢追蹤周遭最近活著的敵人
+      let nearest = null, nd = 38;
+      for (let j = 0; j < allTargets.length; j++) {
+        const c = allTargets[j];
+        if (!c || !c.ref || !c.ref.alive) continue;
+        if (c.ref === thousandFaces && !thousandFaces.engaged) continue;
+        const d = Math.hypot(c.pos.x - tn.pos.x, c.pos.z - tn.pos.z);
+        if (d < nd) { nd = d; nearest = c; }
+      }
+      if (nearest && nd > 2.2) {
+        const inv = 1 / nd;
+        tn.pos.x += (nearest.pos.x - tn.pos.x) * inv * 8.5 * dt;
+        tn.pos.z += (nearest.pos.z - tn.pos.z) * inv * 8.5 * dt;
+      }
+      tn.pos.y = world.getHeightAt(tn.pos.x, tn.pos.z);
+      tn.mesh.position.copy(tn.pos);
+
+      // 旋轉多層沙漏斗與沙礫碎塊
+      const ud = tn.mesh.userData;
+      if (ud) {
+        for (let k = 0; k < ud.layers.length; k++) {
+          ud.layers[k].rotation.y += dt * (7.5 + k * 2.2) * (k % 2 === 0 ? 1 : -1);
+        }
+        for (let k = 0; k < ud.rings.length; k++) {
+          ud.rings[k].rotation.z += dt * (8.5 + k * 1.8);
+        }
+        if (ud.shardGrp) ud.shardGrp.rotation.y += dt * 9.5;
+        const fade = tn.age > tn.duration - 0.8 ? Math.max(0, (tn.duration - tn.age) / 0.8) : 1;
+        ud.outerMat.opacity = 0.42 * fade;
+        ud.innerMat.opacity = 0.56 * fade;
+        ud.ringMat.opacity = 0.72 * fade;
+      }
+
+      // 將範圍內敵人與 Boss 強行捲上高空並沿龍捲風盤旋！
+      const doTick = tn.tickAcc >= 1.0;
+      if (doTick) tn.tickAcc -= 1.0;
+
+      for (let j = 0; j < allTargets.length; j++) {
+        const c = allTargets[j];
+        if (!c || !c.ref || !c.ref.alive) continue;
+        if (c.ref === thousandFaces && !thousandFaces.engaged) continue;
+        const d = Math.hypot(c.pos.x - tn.pos.x, c.pos.z - tn.pos.z);
+        if (d <= tn.radius) {
+          let rec = tn.lifted.get(c.ref);
+          if (!rec) {
+            rec = { pos: c.pos, ref: c.ref, angle: Math.atan2(c.pos.z - tn.pos.z, c.pos.x - tn.pos.x), liftH: 0, maxH: 8.5 + Math.random() * 8.5 };
+            tn.lifted.set(c.ref, rec);
+          }
+          rec.angle += dt * 4.2;
+          rec.liftH = Math.min(rec.maxH, rec.liftH + dt * 16.0);
+          const orbitR = Math.min(4.8, Math.max(1.8, d * 0.75));
+          c.pos.x = tn.pos.x + Math.cos(rec.angle) * orbitR;
+          c.pos.z = tn.pos.z + Math.sin(rec.angle) * orbitR;
+          c.pos.y = tn.pos.y + rec.liftH;
+          if (c.ref.meshData && c.ref.meshData.root) {
+            c.ref.meshData.root.position.copy(c.pos);
+            c.ref.meshData.root.rotation.y += dt * 6.5;
+          }
+          if (doTick) {
+            c.hit(dps);
+            spawnSparkBurst(new THREE.Vector3(c.pos.x, c.pos.y + 1.5, c.pos.z), 0xffe299, 7, 9);
+          }
+        }
+      }
+
+      if (tn.age >= tn.duration) {
+        // 沙龍捲散去，所有被捲上天的敵人安全落回地面
+        tn.lifted.forEach((rec) => {
+          if (rec.ref && rec.ref.alive && rec.pos) {
+            rec.pos.y = world.getHeightAt(rec.pos.x, rec.pos.z);
+            if (rec.ref.meshData && rec.ref.meshData.root) rec.ref.meshData.root.position.copy(rec.pos);
+          }
+        });
+        scene.remove(tn.mesh);
+        playerSandTornadoes.splice(i, 1);
+      }
+    }
+  }
+
+  // 【🕳️ 沙洞】：在腳下開流沙洞掉下去 → 瞬移至滑鼠處（最遠 100 公尺）→ 再開沙洞破土衝出！
+  const sandBurrowState = {
+    active: false,
+    timer: 0,
+    duration: 0.66,
+    teleported: false,
+    startPos: new THREE.Vector3(),
+    destPos: new THREE.Vector3(),
+    entryHole: null,
+    exitHole: null
+  };
+
+  function _cleanupSandBurrowHoles() {
+    if (sandBurrowState.entryHole) { scene.remove(sandBurrowState.entryHole); sandBurrowState.entryHole = null; }
+    if (sandBurrowState.exitHole) { scene.remove(sandBurrowState.exitHole); sandBurrowState.exitHole = null; }
+  }
+
+  function performSandBurrow() {
+    if (player.dead || activeModal || tribulationAnim.active || domainExpandAnim.active || sandBurrowState.active) return;
+    if (!state.sandBurrowUnlocked && !state.unlockedAbilities.includes('sand_burrow')) {
+      showToast('尚未習得【沙洞】！（請至西漠無主之城黑市商鋪購買）', 'warn');
+      return;
+    }
+    if (player.skillSandBurrowCooldown > 0) {
+      showToast(`【沙洞】冷卻中（剩餘 ${player.skillSandBurrowCooldown.toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    const cost = 60;
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy) && player.energy < cost) {
+      showToast(`靈氣不足！施展【沙洞】需要 ${cost} 能量。`, 'warn');
+      return;
+    }
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy)) player.energy -= cost;
+    player.skillSandBurrowCooldown = 10.0;
+    player.invulnTimer = Math.max(player.invulnTimer || 0, 0.85);
+    if (player.swordFlight) player.swordFlightAlt = 0;
+
+    // 精準取得滑鼠指向的地面 3D 座標，嚴格限制最遠 100 公尺並做安全碰撞解析！
+    const aimPt = getMouseGroundAimPoint(100.0);
+    const dx = aimPt.x - player.pos.x;
+    const dz = aimPt.z - player.pos.z;
+    const dist = Math.hypot(dx, dz);
+    let tx = aimPt.x, tz = aimPt.z;
+    if (dist > 100.0 && dist > 0.01) {
+      tx = player.pos.x + (dx / dist) * 100.0;
+      tz = player.pos.z + (dz / dist) * 100.0;
+    } else if (dist < 2.0) {
+      tx = player.pos.x + Math.sin(player.rotY) * 28.0;
+      tz = player.pos.z + Math.cos(player.rotY) * 28.0;
+    }
+    const dest = new THREE.Vector3(tx, world.getHeightAt(tx, tz), tz);
+    world.resolveCollision(dest, 0.72);
+    dest.y = world.getHeightAt(dest.x, dest.z);
+
+    _cleanupSandBurrowHoles();
+    const startGy = world.getHeightAt(player.pos.x, player.pos.z);
+    sandBurrowState.active = true;
+    sandBurrowState.timer = 0;
+    sandBurrowState.duration = 0.66;
+    sandBurrowState.teleported = false;
+    sandBurrowState.startPos.set(player.pos.x, startGy, player.pos.z);
+    sandBurrowState.destPos.copy(dest);
+
+    const eh = window.Entities3D.createSandHoleMesh(2.6);
+    eh.position.set(player.pos.x, startGy, player.pos.z);
+    scene.add(eh);
+    sandBurrowState.entryHole = eh;
+
+    AUDIO.dash();
+    spawnRingVfx(new THREE.Vector3(player.pos.x, startGy + 0.15, player.pos.z), 0.6, 5.2, 0xe6b45c, 0.45, 0.22);
+    spawnSparkBurst(new THREE.Vector3(player.pos.x, startGy + 1.0, player.pos.z), 0xf0c97a, 14, 10);
+    showToast(`🕳️ 施展【沙洞】遁地瞬移 ${Math.round(Math.min(100, Math.hypot(dest.x - player.pos.x, dest.z - player.pos.z)))}m！`, 'info');
+    updateHUD();
+  }
+
+  function updateSandBurrowAnim(dt, elapsed) {
+    if (!sandBurrowState.active) return;
+    sandBurrowState.timer += dt;
+    const t = sandBurrowState.timer;
+
+    if (sandBurrowState.entryHole && sandBurrowState.entryHole.userData && sandBurrowState.entryHole.userData.swirl) {
+      sandBurrowState.entryHole.userData.swirl.rotation.z += dt * 9.0;
+    }
+    if (sandBurrowState.exitHole && sandBurrowState.exitHole.userData && sandBurrowState.exitHole.userData.swirl) {
+      sandBurrowState.exitHole.userData.swirl.rotation.z -= dt * 9.0;
+    }
+
+    if (t < 0.24) {
+      // 階段 1：在腳下開沙洞，玩家筆直墜入流沙地底！
+      const p = t / 0.24;
+      player.pos.set(sandBurrowState.startPos.x, sandBurrowState.startPos.y - p * 3.8, sandBurrowState.startPos.z);
+      if (player.meshData && player.meshData.root) {
+        player.meshData.root.position.copy(player.pos);
+        player.meshData.root.visible = p < 0.92;
+      }
+    } else if (t < 0.34) {
+      // 階段 2：瞬間遁地傳送至滑鼠位置並開出出口沙洞！
+      if (!sandBurrowState.teleported) {
+        sandBurrowState.teleported = true;
+        player.pos.set(sandBurrowState.destPos.x, sandBurrowState.destPos.y - 3.6, sandBurrowState.destPos.z);
+        if (player.meshData && player.meshData.root) {
+          player.meshData.root.position.copy(player.pos);
+          player.meshData.root.visible = false;
+        }
+        if (world && world.refreshVisibility) world.refreshVisibility(sandBurrowState.destPos);
+        const xh = window.Entities3D.createSandHoleMesh(2.6);
+        xh.position.copy(sandBurrowState.destPos);
+        scene.add(xh);
+        sandBurrowState.exitHole = xh;
+        AUDIO.floorSmash();
+        spawnRingVfx(new THREE.Vector3(sandBurrowState.destPos.x, sandBurrowState.destPos.y + 0.2, sandBurrowState.destPos.z), 0.8, 7.2, 0xffe299, 0.55, 0.25);
+        spawnSparkBurst(new THREE.Vector3(sandBurrowState.destPos.x, sandBurrowState.destPos.y + 1.5, sandBurrowState.destPos.z), 0xe6b45c, 20, 14);
+      }
+    } else {
+      // 階段 3：從滑鼠處新開的沙洞破土躍出！
+      const p = Math.min(1, (t - 0.34) / (sandBurrowState.duration - 0.34));
+      const arc = p < 0.55 ? (-3.6 + (p / 0.55) * 4.8) : (1.2 * (1 - (p - 0.55) / 0.45));
+      player.pos.set(sandBurrowState.destPos.x, sandBurrowState.destPos.y + arc, sandBurrowState.destPos.z);
+      if (player.meshData && player.meshData.root) {
+        player.meshData.root.position.copy(player.pos);
+        player.meshData.root.visible = true;
+      }
+      const holeScale = Math.max(0.05, 1 - p * 0.85);
+      if (sandBurrowState.entryHole) sandBurrowState.entryHole.scale.setScalar(holeScale);
+      if (sandBurrowState.exitHole) sandBurrowState.exitHole.scale.setScalar(holeScale);
+    }
+
+    if (t >= sandBurrowState.duration) {
+      sandBurrowState.active = false;
+      player.pos.copy(sandBurrowState.destPos);
+      if (player.meshData && player.meshData.root) {
+        player.meshData.root.position.copy(player.pos);
+        player.meshData.root.visible = true;
+      }
+      _cleanupSandBurrowHoles();
+    }
+  }
+
+  // ==========================================================================
+  // 無主之城漫步路人系統（16 名流放罪修／荒漠商客，離開城外自動隱藏零開銷！）
+  // ==========================================================================
+  const lawlessCityNpcs = [];
+  function initLawlessCityNpcs() {
+    if (!world || !world.LAWLESS_CITY_CENTER) return;
+    const cz = world.LAWLESS_CITY_CENTER.z;
+    const spots = [
+      [-14, cz + 115], [16, cz + 108], [-12, cz + 65], [14, cz + 58],
+      [-28, cz + 22], [28, cz + 18], [-18, cz - 26], [22, cz - 32],
+      [-14, cz - 78], [16, cz - 84], [-78, cz + 72], [78, cz + 68],
+      [-82, cz + 8], [82, cz - 6], [-76, cz - 74], [76, cz - 72]
+    ];
+    spots.forEach(([nx, nz], idx) => {
+      const md = window.Entities3D.createDesertOutlawNpcMesh(idx);
+      const ny = world.getHeightAt(nx, nz);
+      md.root.position.set(nx, ny, nz);
+      md.root.visible = false;
+      scene.add(md.root);
+      lawlessCityNpcs.push({
+        meshData: md,
+        home: new THREE.Vector3(nx, ny, nz),
+        pos: new THREE.Vector3(nx, ny, nz),
+        target: new THREE.Vector3(nx + (Math.random() - 0.5) * 26, ny, nz + (Math.random() - 0.5) * 26),
+        rotY: Math.random() * Math.PI * 2,
+        speed: 2.6 + (idx % 4) * 0.55,
+        wait: Math.random() * 2.5,
+        phase: idx * 0.9
+      });
+    });
+  }
+
+  function updateLawlessCityNpcs(dt, elapsed) {
+    if (lawlessCityNpcs.length === 0) return;
+    const nearCity = player.pos.z <= -3440 && player.pos.z >= -4100;
+    for (let i = 0; i < lawlessCityNpcs.length; i++) {
+      const n = lawlessCityNpcs[i];
+      if (!nearCity) {
+        if (n.meshData.root.visible) n.meshData.root.visible = false;
+        continue;
+      }
+      if (!n.meshData.root.visible) n.meshData.root.visible = true;
+      let moving = false;
+      if (n.wait > 0) {
+        n.wait -= dt;
+      } else {
+        const dx = n.target.x - n.pos.x;
+        const dz = n.target.z - n.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 1.0) {
+          n.pos.x += (dx / dist) * n.speed * dt;
+          n.pos.z += (dz / dist) * n.speed * dt;
+          n.rotY = Math.atan2(dx, dz);
+          moving = true;
+        } else {
+          n.wait = 1.2 + Math.random() * 2.8;
+          const a = Math.random() * Math.PI * 2;
+          const r = 8 + Math.random() * 24;
+          n.target.set(
+            Math.max(-148, Math.min(148, n.home.x + Math.cos(a) * r)),
+            6.0,
+            Math.max(world.LAWLESS_CITY_CENTER.z - 128, Math.min(world.LAWLESS_CITY_CENTER.z + 128, n.home.z + Math.sin(a) * r))
+          );
+        }
+      }
+      n.pos.y = 6.0;
+      n.meshData.root.position.copy(n.pos);
+      n.meshData.root.rotation.y = n.rotY;
+      window.Entities3D.animateDesertOutlawNpc(n.meshData, moving, dt, elapsed, n.phase);
+    }
+  }
 
   function updatePlayerDomainExpansion(dt, elapsed) {
     if (!playerDomainState.active) return;
@@ -22391,6 +22812,8 @@
     if (player.skillFirePrisonCooldown > 0) player.skillFirePrisonCooldown = Math.max(0, player.skillFirePrisonCooldown - dt);
     if (player.skillSwordPrisonCooldown > 0) player.skillSwordPrisonCooldown = Math.max(0, player.skillSwordPrisonCooldown - dt);
     if (player.skillForestDomainCooldown > 0) player.skillForestDomainCooldown = Math.max(0, player.skillForestDomainCooldown - dt);
+    if (player.skillSandTornadoCooldown > 0) player.skillSandTornadoCooldown = Math.max(0, player.skillSandTornadoCooldown - dt);
+    if (player.skillSandBurrowCooldown > 0) player.skillSandBurrowCooldown = Math.max(0, player.skillSandBurrowCooldown - dt);
     if (player.skillGiantWaterBladeCooldown > 0) player.skillGiantWaterBladeCooldown = Math.max(0, player.skillGiantWaterBladeCooldown - dt);
     if (bellStrikeCooldown > 0) bellStrikeCooldown = Math.max(0, bellStrikeCooldown - dt);
     if (player.hurtFlash > 0) player.hurtFlash -= dt;
@@ -25010,7 +25433,11 @@
 
     const shopBtn = document.getElementById('btn-hud-market-shop');
     if (shopBtn) {
-      shopBtn.classList.toggle('hidden', !isPlayerInBorderMarket());
+      const inLaw = isPlayerInLawlessCityShop();
+      shopBtn.classList.toggle('hidden', !isPlayerInAnyShop());
+      const spSpan = shopBtn.querySelector('span');
+      if (spSpan) spSpan.innerHTML = inLaw ? '🏮 無主商鋪 <kbd>O</kbd>' : '🏮 護盾商鋪 <kbd>O</kbd>';
+      setText('hud-shop-sub', inLaw ? '沙龍捲/沙洞/裝備' : '100靈石/道');
     }
     const bellBtn = document.getElementById('btn-hud-strike-bell');
     if (bellBtn && world && world.BELL_PEAK_CENTER) {
@@ -25231,6 +25658,12 @@
         setSlotCd(player.skillForestDomainCooldown, 60.0);
         if (costEl) costEl.textContent = (playerDomainState.active && playerDomainState.kind === 'forest') ? `森林中 ${(30 - playerDomainState.timer).toFixed(0)}s` : '30s連環木刺·CD60s';
         if (btnEl) btnEl.classList.toggle('active-flight', playerDomainState.active && playerDomainState.kind === 'forest');
+      } else if (abId === 'sand_tornado') {
+        setSlotCd(player.skillSandTornadoCooldown, 20.0);
+        if (costEl) costEl.textContent = playerSandTornadoes.length > 0 ? '龍捲風肆虐中' : '耗160·7s捲上天';
+      } else if (abId === 'sand_burrow') {
+        setSlotCd(player.skillSandBurrowCooldown, 10.0);
+        if (costEl) costEl.textContent = '耗60·遁地≤100m';
       } else if (abId === 'water_beam') {
         if (cdEl) cdEl.textContent = '';
         if (costEl) costEl.textContent = player.waterBeamActive ? (state.waterBeamMastered ? '大成巨柱噴射中' : '噴射中·跟鼠連爆') : (state.waterBeamMastered ? '大成·3倍巨水柱' : '長按·跟鼠連爆');
@@ -26791,6 +27224,10 @@
       state.swordPrisonDomainUnlocked = true;
     } else if (abId === 'forest_domain') {
       state.forestDomainUnlocked = true;
+    } else if (abId === 'sand_tornado') {
+      state.sandTornadoUnlocked = true;
+    } else if (abId === 'sand_burrow') {
+      state.sandBurrowUnlocked = true;
     } else if (abId === 'one_sword_opens_heaven') {
       state.oneSwordOpensHeavenUnlocked = true;
     } else if (abId === 'water_beam') {
@@ -27184,10 +27621,10 @@
         e.preventDefault();
         if (activeModal === 'market-shop') {
           closeModals();
-        } else if (isPlayerInBorderMarket()) {
+        } else if (isPlayerInAnyShop()) {
           openModal('market-shop');
         } else {
-          showToast('🏮 請前往千面鬼所在的【邊境市集】天寶道商攤位購買渡劫護盾！', 'info');
+          showToast('🏮 請前往【邊境市集】或西漠【無主之城黑市商鋪】開啟交易！', 'info');
         }
         return;
       }
@@ -27401,6 +27838,10 @@
     if (btnBuyHp) btnBuyHp.onclick = () => buyHpPill();
     const btnBuyEn = document.getElementById('btn-shop-buy-energy-pill');
     if (btnBuyEn) btnBuyEn.onclick = () => buyEnergyPill();
+    const btnBuyST = document.getElementById('btn-shop-buy-sand-tornado');
+    if (btnBuyST) btnBuyST.onclick = () => buyDesertSkillFromShop('sand_tornado');
+    const btnBuySB = document.getElementById('btn-shop-buy-sand-burrow');
+    if (btnBuySB) btnBuySB.onclick = () => buyDesertSkillFromShop('sand_burrow');
     const shopSlotTabs = document.getElementById('shop-equip-slot-tabs');
     if (shopSlotTabs) {
       shopSlotTabs.addEventListener('click', (e) => {
@@ -27901,7 +28342,17 @@
           if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
           if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
           if (playerDomainState.active) endPlayerDomainExpansion(true);
-          tx = 0; tz = -2755; rotY = Math.PI; yaw = 0; msg = '🏜️ 已傳送至【西漠罪土・無盡沙海】！前方為地下古國遺跡、風蝕魔窟與無主之城，小心 8000 血毒巨蠍！'; col = 0xffb84d;
+          tx = 0; tz = -2765; rotY = Math.PI; yaw = 0; msg = '🏜️ 已傳送至【西漠罪土・無盡沙海】！穿越沙丘與 10 隻毒巨蠍即可抵達 5 倍大城「無主之城」！'; col = 0xffb84d;
+        } else if (dest === 'lawless_city') {
+          unlockAllGates();
+          state.waterElementUnlocked = true;
+          state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
+          state.sectMasterDefeated = Math.max(1, state.sectMasterDefeated || 0);
+          state.spiritBoatUnlocked = true;
+          if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
+          if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
+          if (playerDomainState.active) endPlayerDomainExpansion(true);
+          tx = 0; tz = -3645; rotY = Math.PI; yaw = 0; msg = '☠️ 已傳送至 5 倍荒漠大城【無主之城】南門！正前方即為【黑市商鋪】（按 O 可買沙龍捲＆沙洞）！'; col = 0xffd87a;
         }
         closeModals();
         player.pos.set(tx, world.getHeightAt(tx, tz), tz);
@@ -28622,6 +29073,7 @@
     initBloodWolfGod();
     initMarketCitizens();
     initQingyunPasserbyDisciples();
+    initLawlessCityNpcs();
     initThousandFaces();
     initPoisonWidow();
     initIronPalmBoss();
@@ -28823,6 +29275,7 @@
         updatePlayerBloodQiStorm(dt);
         updateMarketCitizens(dt, simElapsed);
         updateQingyunPasserbyDisciples(dt, simElapsed);
+        updateLawlessCityNpcs(dt, simElapsed);
         if (_bossShouldTick(thousandFaces)) updateThousandFaces(dt, simElapsed);
         if (_bossShouldTick(poisonWidow)) updatePoisonWidow(dt, simElapsed);
         if (_bossShouldTick(ironPalmBoss)) updateIronPalmBoss(dt, simElapsed);

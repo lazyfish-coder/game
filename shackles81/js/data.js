@@ -84,7 +84,9 @@ window.GAME_DATA = (() => {
     bodyPillBuy: 150000,
     bodyPillSell: 100000,
     energyPillBuy: 2000,
-    hpPillBuy: 3500
+    hpPillBuy: 3500,
+    sandTornadoSkillBuy: 80000,
+    sandBurrowSkillBuy: 80000
   };
 
   const TRIBULATION_CONFIG = {
@@ -1593,6 +1595,22 @@ window.GAME_DATA = (() => {
       category: '木行領域',
       costText: '耗300·30s連環木刺·CD60s',
       desc: '擊敗宗主玄機子再破兩鎖覺醒的木系終極領域！將周遭所有敵人拖入太古神木【森林領域】30 秒，林海地底不斷破土刺出參天巨木尖刺，每根造成 1 倍基礎傷害！（冷卻 60 秒）'
+    },
+    sand_tornado: {
+      id: 'sand_tornado',
+      name: '沙龍捲',
+      icon: '🌪️',
+      category: '西漠沙術',
+      costText: '耗160·7s捲上天·1/5基傷/秒·CD20s',
+      desc: '於無主之城商鋪購得的西漠沙道秘術！召喚狂暴流沙龍捲將周遭敵人與 Boss 強行捲上高空，持續 7 秒，每秒造成基礎傷害 1/5 的撕裂沙暴傷害！（冷卻 20 秒）'
+    },
+    sand_burrow: {
+      id: 'sand_burrow',
+      name: '沙洞',
+      icon: '🕳️',
+      category: '西漠沙術',
+      costText: '耗60·遁地瞬移滑鼠(≤100m)·CD10s',
+      desc: '於無主之城商鋪購得的遁沙身法！在自己腳下開啟流沙洞口墜入地底，瞬間潛行傳送至滑鼠所指位置（最遠 100 公尺），再開一處沙洞破土躍出！（冷卻 10 秒）'
     }
   };
 
@@ -1639,9 +1657,8 @@ window.GAME_DATA = (() => {
     { id: 'qingyun_inner', region: '第三域・青雲仙宗', name: '青雲宗內門演武廣場', desc: '內門殿宇與演武大廣場', x: 0, z: -2220, radius: 75 },
     { id: 'qingyun_core', region: '第三域・青雲核心', name: '青雲核心廣場（守門傀儡／雙長老）', desc: '四象核心廣場與三大殿', x: 0, z: -2455, radius: 95 },
     { id: 'sect_master', region: '第三域・青雲核心', name: '青雲宗・宗主大殿（玄機子）', desc: '至高宗主大殿', x: 0, z: -2618, radius: 68 },
-    { id: 'endless_desert', region: '第四域・西漠罪土', name: '無盡沙海＆古國遺跡', desc: '青雲宗後方沙海・10隻毒巨蠍棲地', x: 0, z: -2765, radius: 130 },
-    { id: 'demon_cave', region: '第四域・西漠罪土', name: '風蝕魔窟', desc: '西漠風蝕奇岩魔窟', x: -112, z: -3420, radius: 85 },
-    { id: 'lawless_city', region: '第四域・西漠罪土', name: '無主之城', desc: '流放罪修聚集的荒漠孤城', x: 0, z: -3820, radius: 105 }
+    { id: 'endless_desert', region: '第四域・西漠罪土', name: '無盡沙海', desc: '青雲宗後方沙海・10隻毒巨蠍棲地', x: 0, z: -2765, radius: 130 },
+    { id: 'lawless_city', region: '第四域・西漠罪土', name: '無主之城（5倍荒漠大城）', desc: '流放罪修聚集之城・商鋪可購沙龍捲＆沙洞', x: 0, z: -3645, radius: 160 }
   ];
 
   function createWanHuoSword() {

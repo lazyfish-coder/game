@@ -10281,6 +10281,112 @@ window.Entities3D = (() => {
     }
   }
 
+  // ==========================================================================
+  // 21. 無主之城【荒漠罪修路人】＋西漠沙術【沙龍捲】與【沙洞】3D 特效模型
+  // ==========================================================================
+  const _outlawRobes = [0x6e2822, 0x7a5126, 0x2a4d54, 0x3f332c, 0x5c2c42];
+  function createDesertOutlawNpcMesh(seed = 0) {
+    const root = new THREE.Group();
+    const robeMat = new THREE.MeshLambertMaterial({ color: _outlawRobes[seed % _outlawRobes.length] });
+    const scarfMat = new THREE.MeshLambertMaterial({ color: seed % 2 === 0 ? 0xd8b272 : 0xa33228 });
+    const skinMat = new THREE.MeshLambertMaterial({ color: 0xc9966e });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x261d18 });
+
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 1.15, 7), robeMat);
+    body.position.y = 1.05;
+    const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.54, 0.85, 7, 1, true), scarfMat);
+    cloak.position.y = 1.28;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 7), skinMat);
+    head.position.y = 1.82;
+    const turban = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.09, 6, 10), scarfMat);
+    turban.rotation.x = Math.PI * 0.5;
+    turban.position.y = 1.96;
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.62, 6), darkMat);
+    legL.position.set(-0.14, 0.31, 0);
+    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.62, 6), darkMat);
+    legR.position.set(0.14, 0.31, 0);
+    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.56, 6), robeMat);
+    armL.position.set(-0.36, 1.24, 0);
+    const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.56, 6), robeMat);
+    armR.position.set(0.36, 1.24, 0);
+
+    root.add(body, cloak, head, turban, legL, legR, armL, armR);
+    return { root, legL, legR, armL, armR, body };
+  }
+
+  function animateDesertOutlawNpc(md, moving, dt, elapsed, phase = 0) {
+    if (!md) return;
+    const s = moving ? Math.sin(elapsed * 6.5 + phase) : 0;
+    md.legL.rotation.x = s * 0.52;
+    md.legR.rotation.x = -s * 0.52;
+    md.armL.rotation.x = -s * 0.42;
+    md.armR.rotation.x = s * 0.42;
+    md.body.position.y = 1.05 + (moving ? Math.abs(s) * 0.05 : Math.sin(elapsed * 2 + phase) * 0.02);
+  }
+
+  function createSandTornadoMesh(radius = 8.5, height = 28) {
+    const grp = new THREE.Group();
+    const layers = [];
+    const rings = [];
+    const outerMat = new THREE.MeshBasicMaterial({ color: 0xe6b45c, transparent: true, opacity: 0.42, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const innerMat = new THREE.MeshBasicMaterial({ color: 0xc98a38, transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: false });
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffe299, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    for (let i = 0; i < 4; i++) {
+      const t0 = i / 4, t1 = (i + 1) / 4;
+      const rBot = radius * (0.28 + t0 * 0.78);
+      const rTop = radius * (0.28 + t1 * 0.92);
+      const segH = height / 4;
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, segH + 1.0, 14, 1, true), i % 2 === 0 ? outerMat : innerMat);
+      cone.position.y = (i + 0.5) * segH;
+      grp.add(cone);
+      layers.push(cone);
+    }
+    for (let i = 0; i < 5; i++) {
+      const f = (i + 0.5) / 5;
+      const rr = radius * (0.34 + f * 0.85);
+      const tor = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.28 + f * 0.2, 6, 20), ringMat);
+      tor.rotation.x = Math.PI * 0.5 + (i % 2 === 0 ? 0.14 : -0.14);
+      tor.position.y = f * height;
+      grp.add(tor);
+      rings.push(tor);
+    }
+    // 捲起飛舞的沙礫碎塊
+    const shardGrp = new THREE.Group();
+    const sGeo = new THREE.DodecahedronGeometry(0.55, 0);
+    const sMat = new THREE.MeshLambertMaterial({ color: 0xc29252 });
+    for (let k = 0; k < 14; k++) {
+      const f = k / 14;
+      const a = k * 1.4;
+      const rr = radius * (0.35 + f * 0.8);
+      const sh = new THREE.Mesh(sGeo, sMat);
+      sh.position.set(Math.cos(a) * rr, 2.0 + f * (height - 3.0), Math.sin(a) * rr);
+      shardGrp.add(sh);
+    }
+    grp.add(shardGrp);
+    grp.userData = { layers, rings, shardGrp, outerMat, innerMat, ringMat };
+    return grp;
+  }
+
+  function createSandHoleMesh(radius = 2.6) {
+    const grp = new THREE.Group();
+    const pitMat = new THREE.MeshBasicMaterial({ color: 0x0b0704, transparent: true, opacity: 0.96, side: THREE.DoubleSide });
+    const pit = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.82, 24), pitMat);
+    pit.rotation.x = -Math.PI / 2;
+    pit.position.y = 0.08;
+    const swirlMat = new THREE.MeshBasicMaterial({ color: 0xe6b45c, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const swirl = new THREE.Mesh(new THREE.RingGeometry(radius * 0.72, radius * 1.15, 24), swirlMat);
+    swirl.rotation.x = -Math.PI / 2;
+    swirl.position.y = 0.12;
+    const rimMat = new THREE.MeshLambertMaterial({ color: 0xb88648 });
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.96, 0.36, 7, 22), rimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.14;
+    grp.add(pit, swirl, rim);
+    grp.userData = { swirl, pitMat, swirlMat };
+    return grp;
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -10365,6 +10471,10 @@ window.Entities3D = (() => {
     animateIronPalmBoss,
     createGiantScorpionMesh,
     animateGiantScorpion,
+    createDesertOutlawNpcMesh,
+    animateDesertOutlawNpc,
+    createSandTornadoMesh,
+    createSandHoleMesh,
     createLootOrbMesh
   };
 })();

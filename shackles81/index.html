@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261216cn" />
+  <link rel="stylesheet" href="css/style.css?v=20261216co" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -603,8 +603,12 @@
                 <span class="tp-sub">宗主玄機子（20 萬血 · 神劍／萬火陣／地火流星／劍柱陣／劍炮／斬仙三式／火獄＆劍獄領域 · 掉萬火劍＆青雲神舟＆三領域）</span>
               </button>
               <button class="auth-tp-card danger" data-auth-tp="endless_desert">
-                <span class="tp-title">🏜️ 西漠新域・無盡沙海（毒巨蠍／無主之城）</span>
-                <span class="tp-sub">青雲宗後方：無盡沙海、地下古國遺跡、風蝕魔窟與無主之城（首遇 8000 血毒巨蠍）</span>
+                <span class="tp-title">🏜️ 西漠新域・無盡沙海（10隻毒巨蠍）</span>
+                <span class="tp-sub">青雲宗後方純淨無盡沙海（小沙堆／風蝕沙柱／10 隻 8000 血毒巨蠍）</span>
+              </button>
+              <button class="auth-tp-card danger" data-auth-tp="lawless_city">
+                <span class="tp-title">☠️ 西漠・無主之城（5倍大城＆黑市商鋪）</span>
+                <span class="tp-sub">放大 5 倍面積精細荒漠大城、漫步罪修人群與獨家商鋪（可買【沙龍捲】【沙洞】！）</span>
               </button>
             </div>
           </div>
@@ -948,6 +952,23 @@
         </div>
 
         <div class="shop-items-list">
+          <div id="lawless-exclusive-skills" class="hidden">
+            <div class="bag-section-title" style="margin-top:4px;color:#ffd87a;">🏜️ 無主之城獨家・西漠沙道秘術</div>
+            <div class="upgrade-row">
+              <div>
+                <div class="up-title">🌪️ 沙龍捲 <span class="up-step">捲上高空 · 持續 7 秒 · 每秒 1/5 基傷</span></div>
+                <div id="shop-sand-tornado-detail" class="up-detail">召喚巨型流沙龍捲將敵人與 Boss 強行捲上天，每秒造成基礎傷害 1/5 並持續 7 秒！（購得後按 K 裝備）</div>
+              </div>
+              <button id="btn-shop-buy-sand-tornado" class="up-btn">💎 80,000 習得</button>
+            </div>
+            <div class="upgrade-row">
+              <div>
+                <div class="up-title">🕳️ 沙洞 <span class="up-step">腳下開洞墜入 · 瞬移滑鼠處（最多 100m）破土躍出</span></div>
+                <div id="shop-sand-burrow-detail" class="up-detail">在自己腳下開出流沙洞掉下去，瞬間遁地傳送至滑鼠位置（最遠 100 公尺）再開洞衝出！（購得後按 K 裝備）</div>
+              </div>
+              <button id="btn-shop-buy-sand-burrow" class="up-btn">💎 80,000 習得</button>
+            </div>
+          </div>
           <div class="bag-section-title" style="margin-top:4px;">💊 珍稀靈丹交易（買入／賣出／隨時服用）</div>
           <div class="upgrade-row">
             <div>
@@ -1133,13 +1154,13 @@
   </div>
 
   <!-- 遊戲腳本依序載入 -->
-  <script src="js/data.js?v=20261216cn"></script>
-  <script src="js/audio.js?v=20261216cn"></script>
-  <script src="js/boss_vfx_sfx.js?v=20261216cn"></script>
-  <script src="js/boss_models3d.js?v=20261216cn"></script>
-  <script src="js/storyteller.js?v=20261216cn"></script>
-  <script src="js/world3d.js?v=20261216cn"></script>
-  <script src="js/entities3d.js?v=20261216cn"></script>
-  <script src="js/main.js?v=20261216cn"></script>
+  <script src="js/data.js?v=20261216co"></script>
+  <script src="js/audio.js?v=20261216co"></script>
+  <script src="js/boss_vfx_sfx.js?v=20261216co"></script>
+  <script src="js/boss_models3d.js?v=20261216co"></script>
+  <script src="js/storyteller.js?v=20261216co"></script>
+  <script src="js/world3d.js?v=20261216co"></script>
+  <script src="js/entities3d.js?v=20261216co"></script>
+  <script src="js/main.js?v=20261216co"></script>
 </body>
 </html>

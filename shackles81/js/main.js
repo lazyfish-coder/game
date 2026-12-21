@@ -9664,7 +9664,7 @@
     }
   }
 
-  // ── 劍尊傳承：【萬法劍陣】（10秒每秒15把追蹤飛劍，每劍傷害 = 基傷 / 30，冷卻 28s）──
+  // ── 劍尊傳承：【萬法劍陣】（10秒每秒15把追蹤飛劍，每劍傷害 = 基傷 / 10，冷卻 28s）──
   const playerSwordArrayState = {
     active: false,
     timer: 0,
@@ -9720,7 +9720,7 @@
 
     AUDIO.bossCharge(true);
     spawnRingVfx(player.pos, 1.0, 9.0, 0xffd54f, 0.55, 0.3);
-    showToast('🗡️ 展開【萬法劍陣】！10 秒內每秒射出 15 把追蹤飛劍（每劍基傷 1/30）！', 'gold');
+    showToast('🗡️ 展開【萬法劍陣】！10 秒內每秒射出 15 把追蹤飛劍（每劍基傷 1/10）！', 'gold');
     updateHUD();
   }
 
@@ -9791,7 +9791,7 @@
   }
 
   function updatePlayerSwordArrayAndWoodPrisons(dt, elapsed) {
-    // 1. 更新玩家【萬法劍陣】（15劍/s × 10s，每劍傷害 = 基傷 / 30）
+    // 1. 更新玩家【萬法劍陣】（15劍/s × 10s，每劍傷害 = 基傷 / 10）
     if (playerSwordArrayState.active) {
       playerSwordArrayState.timer += dt;
       if (playerSwordArrayState.discMesh) {
@@ -9799,7 +9799,7 @@
         playerSwordArrayState.discMesh.rotation.y += dt * 3.4;
       }
       playerSwordArrayState.emitAcc += dt * 15; // 15 把/秒
-      const swordDmg = Math.max(1, Math.round(getComputedStats().attack / 30));
+      const swordDmg = Math.max(1, Math.round(getComputedStats().attack / 10));
       const targets = _getAllAliveCombatTargets();
       while (playerSwordArrayState.emitAcc >= 1 && playerSwordArrayState.timer < playerSwordArrayState.duration) {
         playerSwordArrayState.emitAcc -= 1;
@@ -12722,7 +12722,7 @@
               {
                 icon: '🗡️',
                 title: '劍尊絕學：【萬法劍陣】',
-                tag: '15劍/s × 10s · 每劍基傷 1/30 · CD28s',
+                tag: '15劍/s × 10s · 每劍基傷 1/10 · CD28s',
                 desc: '於頭頂展開璀璨金色劍陣，連續 10 秒每秒射出 15 把追蹤飛劍，對周遭敵人展開狂風驟雨般的劍雨壓制！'
               },
               {
@@ -23241,8 +23241,8 @@
           const aDmg = Math.round(getComputedStats().attack * 12);
           extraInfo = `<div class="ab-extra">盤古開天斧神器絕學：九天劈落城牆級巨斧引爆 5 倍大爆炸 · 造成 <strong>${aDmg} 傷害（12 倍基傷）</strong>｜ 冷卻 32 秒</div>`;
         } else if (ab.id === 'myriad_sword_array' && unlocked) {
-          const sDmg = Math.max(1, Math.round(getComputedStats().attack / 30));
-          extraInfo = `<div class="ab-extra">劍尊絕學：頭頂展開金色劍陣 <strong>10 秒</strong>，每秒射出 <strong>15 把追蹤飛劍</strong>（每劍 <strong>${sDmg} 傷害</strong> = 基傷 1/30）｜ 冷卻 28 秒</div>`;
+          const sDmg = Math.max(1, Math.round(getComputedStats().attack / 10));
+          extraInfo = `<div class="ab-extra">劍尊絕學：頭頂展開金色劍陣 <strong>10 秒</strong>，每秒射出 <strong>15 把追蹤飛劍</strong>（每劍 <strong>${sDmg} 傷害</strong> = 基傷 1/10）｜ 冷卻 28 秒</div>`;
         } else if (ab.id === 'wood_prison' && unlocked) {
           const pHp = state.woodPrisonMastered ? 2000 : 1000;
           extraInfo = `<div class="ab-extra">木系神通${state.woodPrisonMastered ? '【大成】' : ''}：召喚 <strong>10 根 ${pHp} 血神木柱</strong> 困住敵人，敵人須打斷一根才能破牢脫困 · 最多持續 <strong>15 秒</strong>｜ 冷卻 25 秒</div>`;

@@ -1,15 +1,19 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>八十一道枷鎖 · 3D 仙俠修真</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261216cr" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=20261216cs" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
+
 <body>
   <div id="game-root">
     <!-- 3D 渲染容器與 2D 螢幕投影層 -->
@@ -89,21 +93,29 @@
           <div class="soul-pill" title="靈魂（每擊殺 1 隻小怪 +1 靈魂，用於召喚殭屍）">👻 <span id="hud-souls-val">0</span></div>
         </div>
         <div class="player-resource-row">
-          <div class="res-chip stone-chip" title="靈石（擊殺敵人／分解裝備獲得，可在千面鬼邊境市集購買渡劫護盾）">💎 靈石 <strong id="hud-stones-val">0</strong></div>
-          <div class="res-chip shield-chip" title="渡劫護盾（最多設下 9 道，每道減免 50% 雷劫傷害）">🛡️ 渡劫護盾 <strong id="hud-shields-val">0/9</strong></div>
+          <div class="res-chip stone-chip" title="靈石（擊殺敵人／分解裝備獲得，可在千面鬼邊境市集購買渡劫護盾）">💎 靈石 <strong
+              id="hud-stones-val">0</strong></div>
+          <div class="res-chip shield-chip" title="渡劫護盾（最多設下 9 道，每道減免 50% 雷劫傷害）">🛡️ 渡劫護盾 <strong
+              id="hud-shields-val">0/9</strong></div>
         </div>
 
         <div class="bar-group">
           <div class="bar-label"><span>氣血</span><span id="hud-hp-text">120 / 120</span></div>
-          <div class="bar-track"><div id="hud-hp-fill" class="bar-fill hp" style="width:100%"></div></div>
+          <div class="bar-track">
+            <div id="hud-hp-fill" class="bar-fill hp" style="width:100%"></div>
+          </div>
         </div>
         <div class="bar-group">
           <div class="bar-label"><span>能量</span><span id="hud-energy-text">100 / 100</span></div>
-          <div class="bar-track"><div id="hud-energy-fill" class="bar-fill energy" style="width:100%"></div></div>
+          <div class="bar-track">
+            <div id="hud-energy-fill" class="bar-fill energy" style="width:100%"></div>
+          </div>
         </div>
         <div class="bar-group">
           <div class="bar-label"><span>修為經驗</span><span id="hud-exp-text">0 / 10</span></div>
-          <div class="bar-track"><div id="hud-exp-fill" class="bar-fill exp" style="width:0%"></div></div>
+          <div class="bar-track">
+            <div id="hud-exp-fill" class="bar-fill exp" style="width:0%"></div>
+          </div>
         </div>
 
         <div class="hud-quest-box">
@@ -150,11 +162,13 @@
             <span>⚡ 引動天雷渡劫</span>
             <span id="hud-trib-sub" class="btn-sub">護盾 0/9</span>
           </button>
-          <button id="btn-hud-market-shop" class="hud-btn market-shop-btn hidden" title="邊境市集・天寶道商（快捷鍵 O）：購買渡劫護盾（最多 9 道，每道減傷 50%）">
+          <button id="btn-hud-market-shop" class="hud-btn market-shop-btn hidden"
+            title="邊境市集・天寶道商（快捷鍵 O）：購買渡劫護盾（最多 9 道，每道減傷 50%）">
             <span>🏮 護盾商鋪 <kbd>O</kbd></span>
             <span id="hud-shop-sub" class="btn-sub">100靈石/道</span>
           </button>
-          <button id="btn-hud-restaurant" class="hud-btn market-shop-btn hidden" title="無主之城特色餐館（快捷鍵 R）：花 100 靈石點餐獲得 ≤1% 料理增益，吃太多次會吃飽！">
+          <button id="btn-hud-restaurant" class="hud-btn market-shop-btn hidden"
+            title="無主之城特色餐館（快捷鍵 R）：花 100 靈石點餐獲得 ≤1% 料理增益，吃太多次會吃飽！">
             <span id="hud-rest-title">🍖 餐館點餐 <kbd>R</kbd></span>
             <span id="hud-rest-sub" class="btn-sub">100靈石 · 飽食 0/5</span>
           </button>
@@ -307,7 +321,9 @@
         </div>
 
         <div class="modal-footer-row">
-          <span class="footer-tip">每重分 6 階（初成→小成→穩定→大成→圓滿→巔峰），突破大境界須渡九道天雷劫（築基劫仙氣×0.5、金丹劫×1.0、元嬰劫×1.5以此類推，全升血量×20；傷害集中最後一道且過程中不可回血，可至市集買最多 9 道護盾各減 50% 傷）</span>
+          <span class="footer-tip">每重分 6
+            階（初成→小成→穩定→大成→圓滿→巔峰），突破大境界須渡九道天雷劫（築基劫仙氣×0.5、金丹劫×1.0、元嬰劫×1.5以此類推，全升血量×20；傷害集中最後一道且過程中不可回血，可至市集買最多 9 道護盾各減 50%
+            傷）</span>
           <button id="btn-reset-save" class="mini-btn danger">重置存檔</button>
         </div>
       </div>
@@ -382,7 +398,8 @@
         </div>
         <p class="auth-pass-tip">此面板為作者專屬調試控制台，請輸入驗證密碼以解鎖。</p>
         <div class="auth-pass-row">
-          <input id="auth-pass-input" class="auth-input" type="password" inputmode="numeric" placeholder="請輸入密碼..." autocomplete="off" />
+          <input id="auth-pass-input" class="auth-input" type="password" inputmode="numeric" placeholder="請輸入密碼..."
+            autocomplete="off" />
           <button id="btn-auth-pass-submit" class="story-nav-btn primary">解鎖進入</button>
         </div>
         <div id="auth-pass-error" class="auth-pass-error"></div>
@@ -451,15 +468,24 @@
           <div class="author-section">
             <div class="bag-section-title">📊 直接修改玩家基礎數值（與裝備百分比加成相乘生效）</div>
             <div class="author-stats-grid">
-              <label class="auth-field"><span>境界等級 (1~486)</span><input id="auth-level" class="auth-input" type="number" min="1" max="486" /></label>
-              <label class="auth-field"><span>當前經驗值</span><input id="auth-exp" class="auth-input" type="number" min="0" /></label>
-              <label class="auth-field"><span>可用仙氣</span><input id="auth-xianqi" class="auth-input" type="number" min="0" /></label>
-              <label class="auth-field"><span>基礎傷害</span><input id="auth-base-atk" class="auth-input" type="number" min="1" /></label>
-              <label class="auth-field"><span>基礎血量上限</span><input id="auth-base-hp" class="auth-input" type="number" min="10" /></label>
-              <label class="auth-field"><span>基礎能量上限</span><input id="auth-base-en" class="auth-input" type="number" min="10" /></label>
-              <label class="auth-field"><span>能量回復 / 秒</span><input id="auth-en-regen" class="auth-input" type="number" step="1" min="0" /></label>
-              <label class="auth-field"><span>基礎移速</span><input id="auth-move-spd" class="auth-input" type="number" step="0.5" min="2" /></label>
-              <label class="auth-field"><span>基礎自然回血 / 秒</span><input id="auth-hp-regen" class="auth-input" type="number" step="0.5" min="0" /></label>
+              <label class="auth-field"><span>境界等級 (1~486)</span><input id="auth-level" class="auth-input" type="number"
+                  min="1" max="486" /></label>
+              <label class="auth-field"><span>當前經驗值</span><input id="auth-exp" class="auth-input" type="number"
+                  min="0" /></label>
+              <label class="auth-field"><span>可用仙氣</span><input id="auth-xianqi" class="auth-input" type="number"
+                  min="0" /></label>
+              <label class="auth-field"><span>基礎傷害</span><input id="auth-base-atk" class="auth-input" type="number"
+                  min="1" /></label>
+              <label class="auth-field"><span>基礎血量上限</span><input id="auth-base-hp" class="auth-input" type="number"
+                  min="10" /></label>
+              <label class="auth-field"><span>基礎能量上限</span><input id="auth-base-en" class="auth-input" type="number"
+                  min="10" /></label>
+              <label class="auth-field"><span>能量回復 / 秒</span><input id="auth-en-regen" class="auth-input" type="number"
+                  step="1" min="0" /></label>
+              <label class="auth-field"><span>基礎移速</span><input id="auth-move-spd" class="auth-input" type="number"
+                  step="0.5" min="2" /></label>
+              <label class="auth-field"><span>基礎自然回血 / 秒</span><input id="auth-hp-regen" class="auth-input"
+                  type="number" step="0.5" min="0" /></label>
             </div>
             <div class="save-btn-row" style="margin-top:10px;">
               <button id="btn-auth-apply-stats" class="story-nav-btn primary">✅ 套用數值修改</button>
@@ -645,7 +671,8 @@
                 <option value="mythic" selected>神話 (60~80%)</option>
               </select>
               <input id="auth-gear-name" class="auth-input" type="text" placeholder="自訂名稱（可留空自動命名）" />
-              <input id="auth-gear-bonus" class="auth-input num" type="number" value="80" min="0" max="9999" title="自訂百分比加成" />
+              <input id="auth-gear-bonus" class="auth-input num" type="number" value="80" min="0" max="9999"
+                title="自訂百分比加成" />
               <span class="pct-unit">%</span>
             </div>
             <div class="save-btn-row" style="margin-top:10px;">
@@ -673,7 +700,8 @@
         <div class="author-tab-panel" data-auth-panel="events">
           <div class="author-section">
             <div class="bag-section-title">⛓️ 逐道破鎖（每次破 1 道 · 最高 81 道）</div>
-            <div id="auth-shackle-status" class="auth-realm-preview" style="margin-bottom:10px;">目前已破枷鎖：0 / 81 道（全屬性 +0%）</div>
+            <div id="auth-shackle-status" class="auth-realm-preview" style="margin-bottom:10px;">目前已破枷鎖：0 / 81 道（全屬性
+              +0%）</div>
             <div class="save-btn-row">
               <button id="btn-auth-break-one-shackle" class="story-nav-btn primary">⛓️ 破一道鎖（+1 道 · 全屬性 +20%）</button>
             </div>
@@ -721,14 +749,8 @@
           <div class="bag-section-title">📜 本機存檔槽（最多 3 槽）</div>
           <div class="save-pwd-bar">
             <label for="save-new-password" class="save-pwd-label">🔑 存檔密碼（選填）：</label>
-            <input
-              id="save-new-password"
-              type="password"
-              class="save-pwd-input"
-              placeholder="輸入密碼即幫新存檔上鎖；留空則不設密碼"
-              autocomplete="new-password"
-              maxlength="32"
-            />
+            <input id="save-new-password" type="password" class="save-pwd-input" placeholder="輸入密碼即幫新存檔上鎖；留空則不設密碼"
+              autocomplete="new-password" maxlength="32" />
           </div>
           <div id="save-slots-list" class="save-slots-list"></div>
         </div>
@@ -756,24 +778,12 @@
         </div>
         <p id="save-pwd-dialog-desc" class="save-notice"></p>
         <div class="save-pwd-bar" style="margin-bottom: 6px;">
-          <input
-            id="input-save-pwd-dialog"
-            type="password"
-            class="save-pwd-input"
-            placeholder="請輸入密碼…"
-            autocomplete="off"
-            maxlength="32"
-          />
+          <input id="input-save-pwd-dialog" type="password" class="save-pwd-input" placeholder="請輸入密碼…"
+            autocomplete="off" maxlength="32" />
         </div>
         <div id="save-pwd-dialog-extra" class="save-pwd-bar hidden" style="margin-bottom: 6px;">
-          <input
-            id="input-save-pwd-new"
-            type="password"
-            class="save-pwd-input"
-            placeholder="輸入新密碼（留空代表移除密碼鎖）"
-            autocomplete="new-password"
-            maxlength="32"
-          />
+          <input id="input-save-pwd-new" type="password" class="save-pwd-input" placeholder="輸入新密碼（留空代表移除密碼鎖）"
+            autocomplete="new-password" maxlength="32" />
         </div>
         <div id="save-pwd-dialog-err" class="save-pwd-err"></div>
         <div class="save-btn-row" style="justify-content: flex-end; margin-top: 10px;">
@@ -915,7 +925,8 @@
     <!-- 無名殘魂 10800 連斬專屬計數與神像齊斬特效層 -->
     <div id="nameless-10800-overlay" class="nameless-10800-overlay hidden">
       <div class="nameless-10800-box">
-        <div class="nameless-10800-num"><span id="nameless-10800-count">0</span><span class="nameless-10800-unit">斬</span></div>
+        <div class="nameless-10800-num"><span id="nameless-10800-count">0</span><span
+            class="nameless-10800-unit">斬</span></div>
         <div id="nameless-10800-stage" class="nameless-10800-stage">⚔️ 單手狂揮・萬刃初現</div>
       </div>
     </div>
@@ -959,7 +970,8 @@
           </div>
         </div>
 
-        <div id="rest-full-warning" class="shop-dmg-preview hidden" style="color:#ff8a65;border-color:rgba(255,100,70,0.5);margin-bottom:10px;">
+        <div id="rest-full-warning" class="shop-dmg-preview hidden"
+          style="color:#ff8a65;border-color:rgba(255,100,70,0.5);margin-bottom:10px;">
           🤢 你已經吃太飽撐住了（飽食度 5/5）！暫時吃不下任何食物，先到城裡逛逛或戰鬥消化一下吧！
         </div>
 
@@ -1005,14 +1017,16 @@
             <div class="upgrade-row">
               <div>
                 <div class="up-title">🌪️ 沙龍捲 <span class="up-step">捲上高空 · 持續 7 秒 · 每秒 1/5 基傷</span></div>
-                <div id="shop-sand-tornado-detail" class="up-detail">召喚巨型流沙龍捲將敵人與 Boss 強行捲上天，每秒造成基礎傷害 1/5 並持續 7 秒！（購得後按 K 裝備）</div>
+                <div id="shop-sand-tornado-detail" class="up-detail">召喚巨型流沙龍捲將敵人與 Boss 強行捲上天，每秒造成基礎傷害 1/5 並持續 7 秒！（購得後按
+                  K 裝備）</div>
               </div>
               <button id="btn-shop-buy-sand-tornado" class="up-btn">💎 80,000 習得</button>
             </div>
             <div class="upgrade-row">
               <div>
                 <div class="up-title">🕳️ 沙洞 <span class="up-step">腳下開洞墜入 · 瞬移滑鼠處（最多 100m）破土躍出</span></div>
-                <div id="shop-sand-burrow-detail" class="up-detail">在自己腳下開出流沙洞掉下去，瞬間遁地傳送至滑鼠位置（最遠 100 公尺）再開洞衝出！（購得後按 K 裝備）</div>
+                <div id="shop-sand-burrow-detail" class="up-detail">在自己腳下開出流沙洞掉下去，瞬間遁地傳送至滑鼠位置（最遠 100 公尺）再開洞衝出！（購得後按 K
+                  裝備）</div>
               </div>
               <button id="btn-shop-buy-sand-burrow" class="up-btn">💎 80,000 習得</button>
             </div>
@@ -1021,7 +1035,8 @@
           <div class="upgrade-row">
             <div>
               <div class="up-title">💊 體修丹 <span class="up-step">服用全數據 +10%（可疊加）</span></div>
-              <div id="shop-body-pill-detail" class="up-detail">擊敗青雲宗守門傀儡掉落！可賣給千面鬼換 100,000 靈石，或花 150,000 靈石買入服用永久強化全身！</div>
+              <div id="shop-body-pill-detail" class="up-detail">擊敗青雲宗守門傀儡掉落！可賣給千面鬼換 100,000 靈石，或花 150,000 靈石買入服用永久強化全身！
+              </div>
             </div>
             <div class="shop-multi-btns">
               <button id="btn-shop-buy-body-pill" class="up-btn">💎 150,000 買入</button>
@@ -1052,11 +1067,16 @@
             <button class="bag-tab" data-shop-slot="boots">🥾 戰靴</button>
           </div>
           <div id="shop-equip-grid" class="shop-equip-grid">
-            <button class="shop-eq-card rarity-common" data-shop-rarity="common"><strong>普通裝備</strong><span>💎 1,000 靈石</span></button>
-            <button class="shop-eq-card rarity-rare" data-shop-rarity="rare"><strong>稀有裝備</strong><span>💎 5,000 靈石</span></button>
-            <button class="shop-eq-card rarity-epic" data-shop-rarity="epic"><strong>史詩裝備</strong><span>💎 15,000 靈石</span></button>
-            <button class="shop-eq-card rarity-legendary" data-shop-rarity="legendary"><strong>傳奇裝備</strong><span>💎 50,000 靈石</span></button>
-            <button class="shop-eq-card rarity-mythic" data-shop-rarity="mythic"><strong>神話裝備</strong><span>💎 200,000 靈石</span></button>
+            <button class="shop-eq-card rarity-common" data-shop-rarity="common"><strong>普通裝備</strong><span>💎 1,000
+                靈石</span></button>
+            <button class="shop-eq-card rarity-rare" data-shop-rarity="rare"><strong>稀有裝備</strong><span>💎 5,000
+                靈石</span></button>
+            <button class="shop-eq-card rarity-epic" data-shop-rarity="epic"><strong>史詩裝備</strong><span>💎 15,000
+                靈石</span></button>
+            <button class="shop-eq-card rarity-legendary" data-shop-rarity="legendary"><strong>傳奇裝備</strong><span>💎
+                50,000 靈石</span></button>
+            <button class="shop-eq-card rarity-mythic" data-shop-rarity="mythic"><strong>神話裝備</strong><span>💎 200,000
+                靈石</span></button>
           </div>
 
           <div class="bag-section-title" style="margin-top:12px;">🛡️ 九重渡劫護盾＆現場回春</div>
@@ -1162,37 +1182,44 @@
       <div class="sb-stage">
         <div class="sb-ship-wrap">
           <svg class="sb-chibi-svg" viewBox="0 0 260 170" xmlns="http://www.w3.org/2000/svg" aria-label="Q版玩家駕馭神舟">
-            <path d="M10 132 Q42 122 72 132 T132 134" fill="none" stroke="#58ffd2" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
-            <path d="M0 144 Q36 136 68 145 T126 146" fill="none" stroke="#ffe066" stroke-width="2.5" stroke-linecap="round" opacity="0.6"/>
-            <line x1="120" y1="30" x2="120" y2="112" stroke="#d9a04a" stroke-width="5" stroke-linecap="round"/>
-            <path d="M122 34 Q166 56 154 96 Q136 90 122 95 Z" fill="#fff6df" stroke="#f0b84a" stroke-width="2.5"/>
+            <path d="M10 132 Q42 122 72 132 T132 134" fill="none" stroke="#58ffd2" stroke-width="4"
+              stroke-linecap="round" opacity="0.75" />
+            <path d="M0 144 Q36 136 68 145 T126 146" fill="none" stroke="#ffe066" stroke-width="2.5"
+              stroke-linecap="round" opacity="0.6" />
+            <line x1="120" y1="30" x2="120" y2="112" stroke="#d9a04a" stroke-width="5" stroke-linecap="round" />
+            <path d="M122 34 Q166 56 154 96 Q136 90 122 95 Z" fill="#fff6df" stroke="#f0b84a" stroke-width="2.5" />
             <text x="131" y="72" font-size="16" font-weight="900" fill="#c4421a">雲</text>
-            <path class="sb-ribbon" d="M138 66 Q116 58 98 67" fill="none" stroke="#ff4d5a" stroke-width="4.5" stroke-linecap="round"/>
-            <path class="sb-ribbon" d="M138 68 Q114 70 100 79" fill="none" stroke="#ffd859" stroke-width="3" stroke-linecap="round"/>
-            <path d="M148 92 L174 92 L180 116 L142 116 Z" fill="#1e3a5f" stroke="#ffd859" stroke-width="2.2"/>
-            <path d="M156 92 L166 92 L161 108 Z" fill="#fff4d6"/>
-            <circle cx="161" cy="70" r="21" fill="#ffe1c4" stroke="#3a251c" stroke-width="2.2"/>
-            <path d="M140 68 Q142 44 162 46 Q182 46 182 68 Q174 56 164 60 Q154 54 140 68 Z" fill="#1b1f2e"/>
-            <circle cx="137" cy="66" r="6" fill="#1b1f2e"/>
-            <circle cx="155" cy="72" r="3.4" fill="#141824"/>
-            <circle cx="169" cy="72" r="3.4" fill="#141824"/>
-            <circle cx="156.2" cy="70.8" r="1.2" fill="#ffffff"/>
-            <circle cx="170.2" cy="70.8" r="1.2" fill="#ffffff"/>
-            <ellipse cx="149" cy="78" rx="3.4" ry="1.8" fill="#ff8f9c" opacity="0.72"/>
-            <ellipse cx="175" cy="78" rx="3.4" ry="1.8" fill="#ff8f9c" opacity="0.72"/>
-            <path d="M158 79 Q162 83 166 79" fill="none" stroke="#8a4432" stroke-width="2" stroke-linecap="round"/>
-            <path d="M174 96 L196 84" stroke="#ffe1c4" stroke-width="6.5" stroke-linecap="round"/>
-            <circle cx="198" cy="83" r="4" fill="#ffe1c4"/>
-            <circle cx="145" cy="104" r="9" fill="none" stroke="#e8b84e" stroke-width="2.8"/>
-            <circle cx="145" cy="104" r="3" fill="#ffe066"/>
-            <path d="M56 112 Q140 124 234 98 Q224 134 186 142 L84 142 Q64 134 56 112 Z" fill="#2c4a66" stroke="#f5cb5c" stroke-width="3.2"/>
-            <path d="M74 122 Q144 130 218 110" fill="none" stroke="#6effdf" stroke-width="2.6" stroke-linecap="round"/>
-            <circle cx="234" cy="96" r="8" fill="#58ffd2" opacity="0.45"/>
-            <circle cx="234" cy="96" r="4.5" fill="#fff7cc"/>
+            <path class="sb-ribbon" d="M138 66 Q116 58 98 67" fill="none" stroke="#ff4d5a" stroke-width="4.5"
+              stroke-linecap="round" />
+            <path class="sb-ribbon" d="M138 68 Q114 70 100 79" fill="none" stroke="#ffd859" stroke-width="3"
+              stroke-linecap="round" />
+            <path d="M148 92 L174 92 L180 116 L142 116 Z" fill="#1e3a5f" stroke="#ffd859" stroke-width="2.2" />
+            <path d="M156 92 L166 92 L161 108 Z" fill="#fff4d6" />
+            <circle cx="161" cy="70" r="21" fill="#ffe1c4" stroke="#3a251c" stroke-width="2.2" />
+            <path d="M140 68 Q142 44 162 46 Q182 46 182 68 Q174 56 164 60 Q154 54 140 68 Z" fill="#1b1f2e" />
+            <circle cx="137" cy="66" r="6" fill="#1b1f2e" />
+            <circle cx="155" cy="72" r="3.4" fill="#141824" />
+            <circle cx="169" cy="72" r="3.4" fill="#141824" />
+            <circle cx="156.2" cy="70.8" r="1.2" fill="#ffffff" />
+            <circle cx="170.2" cy="70.8" r="1.2" fill="#ffffff" />
+            <ellipse cx="149" cy="78" rx="3.4" ry="1.8" fill="#ff8f9c" opacity="0.72" />
+            <ellipse cx="175" cy="78" rx="3.4" ry="1.8" fill="#ff8f9c" opacity="0.72" />
+            <path d="M158 79 Q162 83 166 79" fill="none" stroke="#8a4432" stroke-width="2" stroke-linecap="round" />
+            <path d="M174 96 L196 84" stroke="#ffe1c4" stroke-width="6.5" stroke-linecap="round" />
+            <circle cx="198" cy="83" r="4" fill="#ffe1c4" />
+            <circle cx="145" cy="104" r="9" fill="none" stroke="#e8b84e" stroke-width="2.8" />
+            <circle cx="145" cy="104" r="3" fill="#ffe066" />
+            <path d="M56 112 Q140 124 234 98 Q224 134 186 142 L84 142 Q64 134 56 112 Z" fill="#2c4a66" stroke="#f5cb5c"
+              stroke-width="3.2" />
+            <path d="M74 122 Q144 130 218 110" fill="none" stroke="#6effdf" stroke-width="2.6" stroke-linecap="round" />
+            <circle cx="234" cy="96" r="8" fill="#58ffd2" opacity="0.45" />
+            <circle cx="234" cy="96" r="4.5" fill="#fff7cc" />
           </svg>
         </div>
         <div id="sb-dest-title" class="sb-dest-title">⛵ 駕馭【青雲神舟】航向：無盡沙海</div>
-        <div class="sb-progress-track"><div id="sb-progress-fill" class="sb-progress-fill"></div></div>
+        <div class="sb-progress-track">
+          <div id="sb-progress-fill" class="sb-progress-fill"></div>
+        </div>
         <div class="sb-tip">雲海疾馳中・即將抵達目的地…</div>
       </div>
     </div>
@@ -1202,13 +1229,14 @@
   </div>
 
   <!-- 遊戲腳本依序載入 -->
-  <script src="js/data.js?v=20261216cr"></script>
-  <script src="js/audio.js?v=20261216cr"></script>
-  <script src="js/boss_vfx_sfx.js?v=20261216cr"></script>
-  <script src="js/boss_models3d.js?v=20261216cr"></script>
-  <script src="js/storyteller.js?v=20261216cr"></script>
-  <script src="js/world3d.js?v=20261216cr"></script>
-  <script src="js/entities3d.js?v=20261216cr"></script>
-  <script src="js/main.js?v=20261216cr"></script>
+  <script src="js/data.js?v=20261216cs"></script>
+  <script src="js/audio.js?v=20261216cs"></script>
+  <script src="js/boss_vfx_sfx.js?v=20261216cs"></script>
+  <script src="js/boss_models3d.js?v=20261216cs"></script>
+  <script src="js/storyteller.js?v=20261216cs"></script>
+  <script src="js/world3d.js?v=20261216cs"></script>
+  <script src="js/entities3d.js?v=20261216cs"></script>
+  <script src="js/main.js?v=20261216cs"></script>
 </body>
+
 </html>

@@ -10533,7 +10533,9 @@ window.Entities3D = (() => {
       headGrp.add(tuft);
     }
 
-    // 超粗巨猿長臂＋角鬥鐵拳套＋斷裂鎖鏈
+    // 超粗巨猿長臂＋角鬥鐵拳套＋斷裂鎖鏈＋霸氣熾焰拳環
+    const fistAuras = [];
+    const fistAuraMat = new THREE.MeshBasicMaterial({ color: 0xff7b29, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
     function buildApeArm(side) {
       const ag = new THREE.Group();
       ag.position.set(side * 1.68, 3.72, 0.1);
@@ -10545,6 +10547,9 @@ window.Entities3D = (() => {
       fist.position.set(side * 0.36, -2.75, 0.34);
       const knuckleGlow = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.25, 0.35), crimsonMat);
       knuckleGlow.position.set(side * 0.36, -2.75, 0.88);
+      const fAura = new THREE.Mesh(new THREE.SphereGeometry(1.08, 10, 8), fistAuraMat);
+      fAura.position.set(side * 0.36, -2.75, 0.36);
+      fistAuras.push(fAura);
       // 斷裂角鬥鎖鏈
       for (let c = 0; c < 3; c++) {
         const lnk = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.055, 5, 8), ironMat);
@@ -10552,7 +10557,7 @@ window.Entities3D = (() => {
         lnk.rotation.y = c * 1.1;
         ag.add(lnk);
       }
-      ag.add(upper, forearm, fist, knuckleGlow);
+      ag.add(upper, forearm, fist, knuckleGlow, fAura);
       return ag;
     }
     const armL = buildApeArm(-1);
@@ -10573,89 +10578,235 @@ window.Entities3D = (() => {
 
     bodyGrp.add(torso, chest, hump, belt, beltBuckle, loincloth, headGrp, armL, armR, legL, legR);
 
-    // 【瘋狂螺旋】專屬：旋轉陀螺氣流光環與 10 道飛馳狂風氣刃！
+    // 【瘋狂螺旋】精細升級版：紋理颶風錐體＋多層氣流環＋12 道彎月氣刃＋地面漩渦光盤！
+    const apeTex = _getApeVfxTextures();
     const spinAuraGrp = new THREE.Group();
     spinAuraGrp.visible = false;
-    const spinMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const windMat = new THREE.MeshBasicMaterial({ color: 0xffeeb0, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const spinConeMat = new THREE.MeshBasicMaterial({ map: apeTex.windStreakTex, color: 0xffd166, transparent: true, opacity: 0.76, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const spinInnerMat = new THREE.MeshBasicMaterial({ map: apeTex.windStreakTex, color: 0xfff3c4, transparent: true, opacity: 0.64, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const spinMat = new THREE.MeshBasicMaterial({ color: 0xffb840, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const windMat = new THREE.MeshBasicMaterial({ color: 0xfff5d6, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    const spinOuterCone = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 3.0, 6.8, 24, 1, true), spinConeMat);
+    spinOuterCone.position.y = 3.6;
+    const spinInnerCone = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 2.2, 5.8, 20, 1, true), spinInnerMat);
+    spinInnerCone.position.y = 3.2;
+    const spinFloorSwirl = new THREE.Mesh(new THREE.CircleGeometry(8.2, 28), new THREE.MeshBasicMaterial({ map: apeTex.swirlFloorTex, color: 0xffc857, transparent: true, opacity: 0.65, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    spinFloorSwirl.rotation.x = -Math.PI * 0.5; spinFloorSwirl.position.y = 0.16;
+    spinAuraGrp.add(spinOuterCone, spinInnerCone, spinFloorSwirl);
+
     const spinRings = [];
-    for (let i = 0; i < 4; i++) {
-      const r = 3.2 + i * 1.45;
-      const tor = new THREE.Mesh(new THREE.TorusGeometry(r, 0.24 + i * 0.05, 6, 28), i % 2 === 0 ? spinMat : windMat);
-      tor.rotation.x = Math.PI * 0.5 + (i % 2 === 0 ? 0.16 : -0.16);
-      tor.position.y = 1.2 + i * 1.35;
+    for (let i = 0; i < 5; i++) {
+      const r = 3.2 + i * 1.3;
+      const tor = new THREE.Mesh(new THREE.TorusGeometry(r, 0.18 + i * 0.04, 6, 30), i % 2 === 0 ? spinMat : windMat);
+      tor.rotation.x = Math.PI * 0.5 + (i % 2 === 0 ? 0.18 : -0.18);
+      tor.position.y = 0.9 + i * 1.15;
       spinAuraGrp.add(tor);
       spinRings.push(tor);
     }
     const windBlades = [];
-    const wbGeo = new THREE.PlaneGeometry(4.6, 0.85);
-    for (let k = 0; k < 10; k++) {
-      const a = (k / 10) * Math.PI * 2;
-      const rr = 4.6 + (k % 3) * 1.5;
-      const wb = new THREE.Mesh(wbGeo, k % 2 === 0 ? spinMat : windMat);
-      wb.position.set(Math.cos(a) * rr, 1.0 + (k % 4) * 1.25, Math.sin(a) * rr);
-      wb.rotation.y = -a;
+    const crescentGeo = new THREE.RingGeometry(1.1, 2.2, 12, 1, -0.7, 1.4);
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const rr = 4.2 + (k % 3) * 1.65;
+      const wb = new THREE.Mesh(crescentGeo, k % 2 === 0 ? spinMat : windMat);
+      wb.position.set(Math.cos(a) * rr, 0.9 + (k % 4) * 1.3, Math.sin(a) * rr);
+      wb.rotation.x = Math.PI * 0.5 + (k % 2 === 0 ? 0.22 : -0.22);
+      wb.rotation.z = -a;
       spinAuraGrp.add(wb);
       windBlades.push(wb);
     }
     root.add(spinAuraGrp);
 
-    return { root, spinPivot, bodyGrp, headGrp, armL, armR, legL, legR, spinAuraGrp, spinRings, windBlades, crimsonMat };
+    // 躍空流星俯衝尾焰錐（大跳砸下＆裂空抓下空中專屬！）
+    const diveConeMat = new THREE.MeshBasicMaterial({ map: apeTex.windStreakTex, color: 0xff7b29, transparent: true, opacity: 0.0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const diveCone = new THREE.Mesh(new THREE.ConeGeometry(3.8, 8.5, 16, 1, true), diveConeMat);
+    diveCone.position.set(0, 5.2, 0);
+    diveCone.visible = false;
+    root.add(diveCone);
+
+    return { root, spinPivot, bodyGrp, headGrp, armL, armR, legL, legR, spinAuraGrp, spinOuterCone, spinInnerCone, spinFloorSwirl, spinRings, windBlades, crimsonMat, fistAuraMat, fistAuras, diveCone, diveConeMat };
+  }
+
+  let _apeVfxTexCache = null;
+  function _getApeVfxTextures() {
+    if (_apeVfxTexCache) return _apeVfxTexCache;
+    // 1. 狂風氣流條紋貼圖（用於瘋狂螺旋＆金剛大震盪衝擊壁）
+    const wc = document.createElement('canvas'); wc.width = wc.height = 256;
+    const wg = wc.getContext('2d');
+    wg.clearRect(0, 0, 256, 256);
+    for (let i = 0; i < 28; i++) {
+      const y = (i / 28) * 256;
+      const grad = wg.createLinearGradient(0, y, 256, y);
+      grad.addColorStop(0, 'rgba(255,240,180,0)');
+      grad.addColorStop(0.28, i % 2 === 0 ? 'rgba(255,220,120,0.88)' : 'rgba(255,255,235,0.92)');
+      grad.addColorStop(0.68, 'rgba(255,140,48,0.65)');
+      grad.addColorStop(1, 'rgba(255,120,30,0)');
+      wg.fillStyle = grad;
+      wg.fillRect((i * 37) % 90, y, 120 + (i % 5) * 26, 2.5 + (i % 4) * 2.2);
+    }
+    const windStreakTex = new THREE.CanvasTexture(wc);
+    windStreakTex.wrapS = windStreakTex.wrapT = THREE.RepeatWrapping;
+    windStreakTex.repeat.set(3, 1);
+
+    // 2. 大漠沙塵暴斜向砂幕貼圖（用於沙塵暴三層漏斗壁）
+    const sc = document.createElement('canvas'); sc.width = sc.height = 256;
+    const sg = sc.getContext('2d');
+    sg.clearRect(0, 0, 256, 256);
+    for (let i = 0; i < 42; i++) {
+      const y = (i / 42) * 256;
+      sg.strokeStyle = i % 3 === 0 ? 'rgba(255,224,148,0.72)' : (i % 2 === 0 ? 'rgba(218,154,70,0.68)' : 'rgba(156,92,34,0.58)');
+      sg.lineWidth = 4 + (i % 4) * 3;
+      sg.beginPath();
+      sg.moveTo(-20, y);
+      sg.bezierCurveTo(80, y - 16, 175, y + 18, 276, y - 10);
+      sg.stroke();
+    }
+    for (let k = 0; k < 220; k++) {
+      sg.fillStyle = k % 2 === 0 ? 'rgba(255,236,182,0.52)' : 'rgba(130,72,22,0.48)';
+      sg.fillRect((k * 61) % 256, (k * 97) % 256, 3 + (k % 4), 2);
+    }
+    const sandstormTex = new THREE.CanvasTexture(sc);
+    sandstormTex.wrapS = sandstormTex.wrapT = THREE.RepeatWrapping;
+    sandstormTex.repeat.set(3, 2);
+
+    // 3. 震裂地坑裂縫貼圖（用於大跳砸下＆裂空抓下重摔爆坑！）
+    const cc = document.createElement('canvas'); cc.width = cc.height = 512;
+    const cg = cc.getContext('2d');
+    cg.clearRect(0, 0, 512, 512);
+    cg.translate(256, 256);
+    const rad = cg.createRadialGradient(0, 0, 8, 0, 0, 246);
+    rad.addColorStop(0, 'rgba(255,150,48,0.88)');
+    rad.addColorStop(0.28, 'rgba(138,48,18,0.78)');
+    rad.addColorStop(0.68, 'rgba(42,20,10,0.55)');
+    rad.addColorStop(1, 'rgba(20,10,5,0)');
+    cg.fillStyle = rad;
+    cg.beginPath(); cg.arc(0, 0, 248, 0, Math.PI * 2); cg.fill();
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + (i % 3) * 0.08;
+      cg.strokeStyle = 'rgba(16,8,4,0.94)';
+      cg.lineWidth = i % 2 === 0 ? 7 : 4.5;
+      cg.beginPath();
+      cg.moveTo(0, 0);
+      const r1 = 80 + (i % 4) * 18;
+      const r2 = 165 + (i % 3) * 20;
+      const r3 = 236;
+      cg.lineTo(Math.cos(a + 0.08) * r1, Math.sin(a + 0.08) * r1);
+      cg.lineTo(Math.cos(a - 0.07) * r2, Math.sin(a - 0.07) * r2);
+      cg.lineTo(Math.cos(a + 0.04) * r3, Math.sin(a + 0.04) * r3);
+      cg.stroke();
+      cg.strokeStyle = 'rgba(255,176,68,0.82)';
+      cg.lineWidth = 2.2;
+      cg.stroke();
+    }
+    const craterCrackTex = new THREE.CanvasTexture(cc);
+
+    // 4. 地面旋風流沙漩渦貼圖
+    const fc = document.createElement('canvas'); fc.width = fc.height = 256;
+    const fg = fc.getContext('2d');
+    fg.clearRect(0, 0, 256, 256);
+    fg.translate(128, 128);
+    for (let arm = 0; arm < 6; arm++) {
+      const baseA = (arm / 6) * Math.PI * 2;
+      fg.strokeStyle = arm % 2 === 0 ? 'rgba(255,216,120,0.75)' : 'rgba(220,148,58,0.62)';
+      fg.lineWidth = 8;
+      fg.beginPath();
+      for (let t = 0; t <= 24; t++) {
+        const f = t / 24;
+        const a = baseA + f * 2.8;
+        const rr = 14 + f * 106;
+        if (t === 0) fg.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        else fg.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      fg.stroke();
+    }
+    const swirlFloorTex = new THREE.CanvasTexture(fc);
+
+    _apeVfxTexCache = { windStreakTex, sandstormTex, craterCrackTex, swirlFloorTex };
+    return _apeVfxTexCache;
   }
 
   function animateBerserkApe(md, animState, elapsed, dt = 0.016) {
     if (!md) return;
     const isSpin = animState === 'crazy_spin';
+    const isPowerSkill = animState === 'leap_windup' || animState === 'leap_air' || animState === 'leap_slam' || animState === 'vajra_quake' || animState === 'anti_air_grab' || isSpin;
+    if (md.fistAuraMat) {
+      const targetOp = isPowerSkill ? (0.58 + Math.sin(elapsed * 20) * 0.2) : (animState === 'sandstorm' ? 0.35 : 0.0);
+      md.fistAuraMat.opacity += (targetOp - md.fistAuraMat.opacity) * Math.min(1, dt * 10);
+    }
+    if (md.diveCone && md.diveConeMat) {
+      const showDive = animState === 'leap_air' || animState === 'anti_air_grab';
+      md.diveCone.visible = showDive;
+      if (showDive) {
+        md.diveConeMat.opacity = 0.55 + Math.sin(elapsed * 26) * 0.16;
+        md.diveCone.rotation.y += dt * 14.0;
+      }
+    }
     if (md.spinAuraGrp) {
       md.spinAuraGrp.visible = isSpin;
       if (isSpin) {
-        md.spinAuraGrp.rotation.y += dt * 16.0;
+        md.spinAuraGrp.rotation.y += dt * 18.0;
+        if (md.spinOuterCone) md.spinOuterCone.rotation.y -= dt * 9.0;
+        if (md.spinInnerCone) md.spinInnerCone.rotation.y += dt * 14.0;
+        if (md.spinFloorSwirl) md.spinFloorSwirl.rotation.z -= dt * 12.0;
         for (let i = 0; i < md.spinRings.length; i++) {
-          md.spinRings[i].rotation.z += dt * (10 + i * 3);
+          md.spinRings[i].rotation.z += dt * (11 + i * 3.5);
         }
       }
     }
     if (isSpin) {
-      md.spinPivot.rotation.y += dt * 26.0;
-      md.armL.rotation.set(0, 0, -1.42);
-      md.armR.rotation.set(0, 0, 1.42);
-      md.bodyGrp.position.y = 0.35 + Math.sin(elapsed * 22) * 0.12;
+      md.spinPivot.rotation.y += dt * 28.0;
+      md.spinPivot.rotation.z = Math.sin(elapsed * 14) * 0.14;
+      md.bodyGrp.rotation.x = 0.08;
+      md.armL.rotation.set(0, 0, -1.48);
+      md.armR.rotation.set(0, 0, 1.48);
+      md.bodyGrp.position.y = 0.42 + Math.sin(elapsed * 24) * 0.14;
       return;
     }
     md.spinPivot.rotation.y = 0;
+    md.spinPivot.rotation.z = 0;
+    md.bodyGrp.rotation.x = 0;
     if (animState === 'leap_windup') {
-      md.bodyGrp.position.y = -0.55;
-      md.armL.rotation.set(-0.85, 0, -0.35);
-      md.armR.rotation.set(-0.85, 0, 0.35);
-      md.legL.rotation.x = -0.45; md.legR.rotation.x = -0.45;
+      md.bodyGrp.position.y = -0.72;
+      md.bodyGrp.rotation.x = 0.36;
+      md.armL.rotation.set(-0.95, 0, -0.45);
+      md.armR.rotation.set(-0.95, 0, 0.45);
+      md.legL.rotation.x = -0.58; md.legR.rotation.x = -0.58;
     } else if (animState === 'leap_air') {
-      md.bodyGrp.position.y = 0.35;
-      md.armL.rotation.set(-2.6, 0, -0.2);
-      md.armR.rotation.set(-2.6, 0, 0.2);
-      md.legL.rotation.x = 0.35; md.legR.rotation.x = -0.25;
+      md.bodyGrp.position.y = 0.45;
+      md.bodyGrp.rotation.x = 0.28;
+      md.armL.rotation.set(-2.75, 0, -0.18);
+      md.armR.rotation.set(-2.75, 0, 0.18);
+      md.legL.rotation.x = 0.48; md.legR.rotation.x = -0.32;
     } else if (animState === 'leap_slam') {
-      md.bodyGrp.position.y = -0.42;
-      md.armL.rotation.set(0.75, 0, -0.25);
-      md.armR.rotation.set(0.75, 0, 0.25);
+      md.bodyGrp.position.y = -0.56;
+      md.bodyGrp.rotation.x = 0.44;
+      md.armL.rotation.set(0.92, 0, -0.22);
+      md.armR.rotation.set(0.92, 0, 0.22);
     } else if (animState === 'vajra_quake') {
-      const p = Math.sin(elapsed * 24);
-      md.bodyGrp.position.y = -0.3 + Math.abs(p) * 0.25;
-      md.armL.rotation.set(-1.35 + p * 1.45, 0, -0.2);
-      md.armR.rotation.set(-1.35 - p * 1.45, 0, 0.2);
+      const p = Math.sin(elapsed * 26);
+      md.bodyGrp.position.y = -0.38 + Math.abs(p) * 0.34;
+      md.bodyGrp.rotation.x = 0.26 + Math.abs(p) * 0.16;
+      md.armL.rotation.set(-1.45 + p * 1.65, 0, -0.22);
+      md.armR.rotation.set(-1.45 - p * 1.65, 0, 0.22);
     } else if (animState === 'sandstorm') {
-      md.bodyGrp.position.y = 0.12 + Math.sin(elapsed * 12) * 0.1;
-      md.armL.rotation.set(-2.2, 0, -0.85);
-      md.armR.rotation.set(-2.2, 0, 0.85);
+      const roar = Math.sin(elapsed * 16);
+      md.bodyGrp.position.y = 0.18 + Math.abs(roar) * 0.14;
+      md.bodyGrp.rotation.x = -0.16;
+      md.armL.rotation.set(-2.35 + roar * 0.18, 0, -0.95);
+      md.armR.rotation.set(-2.35 - roar * 0.18, 0, 0.95);
     } else if (animState === 'anti_air_grab') {
-      md.bodyGrp.position.y = 0.25;
-      md.armL.rotation.set(-2.45, 0, 0.35);
-      md.armR.rotation.set(-2.45, 0, -0.35);
+      md.bodyGrp.position.y = 0.3;
+      md.bodyGrp.rotation.x = 0.15;
+      md.armL.rotation.set(-2.55, 0, 0.42);
+      md.armR.rotation.set(-2.55, 0, -0.42);
     } else if (animState === 'chase') {
       const sw = Math.sin(elapsed * 9.5);
-      md.bodyGrp.position.y = Math.abs(sw) * 0.24;
-      md.legL.rotation.x = sw * 0.62; md.legR.rotation.x = -sw * 0.62;
-      md.armL.rotation.set(-sw * 0.72, 0, -0.18);
-      md.armR.rotation.set(sw * 0.72, 0, 0.18);
+      md.bodyGrp.position.y = Math.abs(sw) * 0.26;
+      md.bodyGrp.rotation.x = 0.12;
+      md.legL.rotation.x = sw * 0.65; md.legR.rotation.x = -sw * 0.65;
+      md.armL.rotation.set(-sw * 0.78, 0, -0.18);
+      md.armR.rotation.set(sw * 0.78, 0, 0.18);
     } else {
       const br = Math.sin(elapsed * 2.8);
       md.bodyGrp.position.y = br * 0.12;
@@ -10665,36 +10816,149 @@ window.Entities3D = (() => {
     }
   }
 
-  // 【金剛大震盪】清晰高辨識度擴散氣流衝擊圈（提示玩家按 Shift 衝刺穿透！）
-  function createVajraQuakeRingMesh() {
+  // 【大跳砸下】精細多環目標預警陣（外警戒環＋內縮充能盤＋4 旋轉尖標！）
+  function createApeLeapWarnMesh(radius = 14.5) {
     const grp = new THREE.Group();
-    const outerMat = new THREE.MeshBasicMaterial({ color: 0xff9a2e, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const innerMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const wallMat = new THREE.MeshBasicMaterial({ color: 0xff5a26, transparent: true, opacity: 0.56, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const tor = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.16, 8, 40), outerMat);
-    tor.rotation.x = Math.PI * 0.5; tor.position.y = 0.85;
-    const floorRing = new THREE.Mesh(new THREE.RingGeometry(0.76, 1.06, 40), innerMat);
-    floorRing.rotation.x = -Math.PI * 0.5; floorRing.position.y = 0.22;
-    const airWall = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 2.5, 36, 1, true), wallMat);
-    airWall.position.y = 1.25;
-    grp.add(tor, floorRing, airWall);
-    grp.userData = { outerMat, innerMat, wallMat };
+    const outerMat = new THREE.MeshBasicMaterial({ color: 0xff3d1f, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const fillMat = new THREE.MeshBasicMaterial({ color: 0xff6b2b, transparent: true, opacity: 0.34, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const chevMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(radius - 1.1, radius, 40), outerMat);
+    outerRing.rotation.x = -Math.PI * 0.5; outerRing.position.y = 0.22;
+    const fillDisc = new THREE.Mesh(new THREE.CircleGeometry(radius, 36), fillMat);
+    fillDisc.rotation.x = -Math.PI * 0.5; fillDisc.position.y = 0.18;
+    fillDisc.scale.set(0.08, 0.08, 1);
+    const chevGrp = new THREE.Group();
+    const chevGeo = new THREE.ConeGeometry(1.4, 3.2, 3);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const ch = new THREE.Mesh(chevGeo, chevMat);
+      ch.position.set(Math.cos(a) * (radius + 0.6), 0.35, Math.sin(a) * (radius + 0.6));
+      ch.rotation.set(Math.PI * 0.5, 0, a + Math.PI * 0.5);
+      chevGrp.add(ch);
+    }
+    grp.add(outerRing, fillDisc, chevGrp);
+    grp.userData = { fillDisc, chevGrp, outerMat, fillMat };
     return grp;
   }
 
-  // 【沙塵暴】大型旋轉荒漠風沙領域特效（狂戰魔猿＆沙幫混混共用！）
-  function createApeSandstormVfxMesh(radius = 26.0) {
+  // 【大跳砸下／裂空抓下】3D 震裂地坑＋半球衝擊波罩＋爆裂光環！
+  function createApeCraterImpactMesh(radius = 14.5) {
+    const tex = _getApeVfxTextures();
     const grp = new THREE.Group();
-    const wallMat = new THREE.MeshBasicMaterial({ color: 0xd99b44, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false });
-    const streakMat = new THREE.MeshBasicMaterial({ color: 0xffe094, transparent: true, opacity: 0.58, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.05, radius * 0.96, 16, 24, 1, true), wallMat);
-    wall.position.y = 8.0;
-    const innerWall = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.65, radius * 0.55, 13, 18, 1, true), streakMat);
-    innerWall.position.y = 6.5;
-    const floorDisk = new THREE.Mesh(new THREE.RingGeometry(radius * 0.88, radius * 1.02, 32), streakMat);
-    floorDisk.rotation.x = -Math.PI * 0.5; floorDisk.position.y = 0.18;
-    grp.add(wall, innerWall, floorDisk);
-    grp.userData = { wall, innerWall, wallMat, streakMat };
+    const crackMat = new THREE.MeshBasicMaterial({ map: tex.craterCrackTex, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false });
+    const crackDisc = new THREE.Mesh(new THREE.CircleGeometry(radius * 1.08, 32), crackMat);
+    crackDisc.rotation.x = -Math.PI * 0.5; crackDisc.position.y = 0.16;
+    const domeMat = new THREE.MeshBasicMaterial({ color: 0xffa63d, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.0, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), domeMat);
+    dome.position.y = 0.1;
+    const waveMat = new THREE.MeshBasicMaterial({ color: 0xffe494, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const waveRing = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.22, 8, 36), waveMat);
+    waveRing.rotation.x = Math.PI * 0.5; waveRing.position.y = 0.55;
+    grp.add(crackDisc, dome, waveRing);
+    grp.userData = { crackMat, dome, domeMat, waveRing, waveMat, maxR: radius };
+    return grp;
+  }
+
+  // 【瘋狂螺旋】3D 彎月飛馳氣流刃（取代普通方形片，弧形斬風光影！）
+  function createApeSpinCrescentMesh() {
+    const grp = new THREE.Group();
+    const outerMat = new THREE.MeshBasicMaterial({ color: 0xffa834, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff8dc, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const arcOuter = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.7, 12, 1, -0.78, 1.56), outerMat);
+    arcOuter.rotation.x = Math.PI * 0.5;
+    const arcCore = new THREE.Mesh(new THREE.RingGeometry(2.05, 2.55, 12, 1, -0.66, 1.32), coreMat);
+    arcCore.rotation.x = Math.PI * 0.5; arcCore.position.y = 0.05;
+    grp.add(arcOuter, arcCore);
+    grp.userData = { outerMat, coreMat };
+    return grp;
+  }
+
+  // 【金剛大震盪】超精細高壓氣流衝擊圈（斜傾氣浪紋理牆＋白金前緣＋烈焰尾環＋12 道破風尖刺！）
+  function createVajraQuakeRingMesh() {
+    const tex = _getApeVfxTextures();
+    const grp = new THREE.Group();
+    const outerMat = new THREE.MeshBasicMaterial({ color: 0xfff2c2, transparent: true, opacity: 0.96, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const trailMat = new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.86, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const wallMat = new THREE.MeshBasicMaterial({ map: tex.windStreakTex, color: 0xff9a2e, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const innerMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.65, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    const leadTor = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.14, 8, 44), outerMat);
+    leadTor.rotation.x = Math.PI * 0.5; leadTor.position.y = 1.05;
+    const trailTor = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.18, 8, 40), trailMat);
+    trailTor.rotation.x = Math.PI * 0.5; trailTor.position.y = 0.52;
+    const floorRing = new THREE.Mesh(new THREE.RingGeometry(0.76, 1.06, 44), innerMat);
+    floorRing.rotation.x = -Math.PI * 0.5; floorRing.position.y = 0.2;
+    // 外擴傾斜的動漫高壓氣流壁
+    const airWall = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 0.94, 3.2, 40, 1, true), wallMat);
+    airWall.position.y = 1.6;
+    // 12 道沿衝擊圈疾馳的破風氣壓刃
+    const spikeGeo = new THREE.ConeGeometry(0.14, 0.52, 4);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const sp = new THREE.Mesh(spikeGeo, outerMat);
+      sp.position.set(Math.cos(a) * 1.02, 1.15, Math.sin(a) * 1.02);
+      sp.rotation.set(Math.PI * 0.5, 0, -a + Math.PI * 0.5);
+      grp.add(sp);
+    }
+    grp.add(leadTor, trailTor, floorRing, airWall);
+    grp.userData = { outerMat, trailMat, innerMat, wallMat, airWall };
+    return grp;
+  }
+
+  // 【沙塵暴】精細三層紋理旋轉漏斗＋32 顆飛舞砂石＋地面流沙漩渦！
+  function createApeSandstormVfxMesh(radius = 26.0) {
+    const tex = _getApeVfxTextures();
+    const grp = new THREE.Group();
+    const outerWallMat = new THREE.MeshBasicMaterial({ map: tex.sandstormTex, color: 0xd99b44, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false });
+    const midWallMat = new THREE.MeshBasicMaterial({ map: tex.sandstormTex, color: 0xffcc66, transparent: true, opacity: 0.52, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const innerEyeMat = new THREE.MeshBasicMaterial({ map: tex.windStreakTex, color: 0xffe8a3, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.08, radius * 0.96, 19, 28, 1, true), outerWallMat);
+    wall.position.y = 9.5;
+    const midWall = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.82, radius * 0.72, 16, 24, 1, true), midWallMat);
+    midWall.position.y = 8.0;
+    const innerWall = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.44, radius * 0.34, 15, 20, 1, true), innerEyeMat);
+    innerWall.position.y = 7.5;
+    const floorSwirl = new THREE.Mesh(new THREE.CircleGeometry(radius * 1.0, 32), new THREE.MeshBasicMaterial({ map: tex.swirlFloorTex, color: 0xe6a84c, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false }));
+    floorSwirl.rotation.x = -Math.PI * 0.5; floorSwirl.position.y = 0.16;
+    const floorEdge = new THREE.Mesh(new THREE.RingGeometry(radius * 0.94, radius * 1.03, 36), edgeMat);
+    floorEdge.rotation.x = -Math.PI * 0.5; floorEdge.position.y = 0.22;
+
+    // 32 顆在沙塵暴中螺旋飛騰的立體砂石碎塊
+    const debrisGrp = new THREE.Group();
+    const rockGeo = new THREE.DodecahedronGeometry(0.75, 0);
+    const rockMat = new THREE.MeshLambertMaterial({ color: 0xb0783c });
+    for (let k = 0; k < 32; k++) {
+      const f = k / 32;
+      const a = k * 1.35;
+      const rr = radius * (0.28 + (k % 5) * 0.17);
+      const rk = new THREE.Mesh(rockGeo, rockMat);
+      rk.position.set(Math.cos(a) * rr, 1.2 + f * 15.5, Math.sin(a) * rr);
+      rk.scale.setScalar(0.55 + (k % 4) * 0.28);
+      debrisGrp.add(rk);
+    }
+
+    grp.add(wall, midWall, innerWall, floorSwirl, floorEdge, debrisGrp);
+    grp.userData = { wall, midWall, innerWall, floorSwirl, debrisGrp, outerWallMat, midWallMat, innerEyeMat, edgeMat };
+    return grp;
+  }
+
+  // 【裂空抓下】空中獸爪擒拿爆發＋鎖定赤金光環！
+  function createApeGrabClawVfx() {
+    const grp = new THREE.Group();
+    const clawMat = new THREE.MeshBasicMaterial({ color: 0xff4726, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffe082, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (let i = -2; i <= 2; i++) {
+      const slash = new THREE.Mesh(new THREE.RingGeometry(1.8, 2.35, 12, 1, -0.9, 1.8), clawMat);
+      slash.position.set(i * 0.48, 0, 0);
+      slash.rotation.set(0.3, Math.PI * 0.5, i * 0.14);
+      grp.add(slash);
+    }
+    const boomRing = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.22, 8, 24), coreMat);
+    boomRing.rotation.x = Math.PI * 0.5;
+    grp.add(boomRing);
+    grp.userData = { clawMat, coreMat, boomRing };
     return grp;
   }
 
@@ -10790,8 +11054,12 @@ window.Entities3D = (() => {
     animateSandGangThug,
     createBerserkApeMesh,
     animateBerserkApe,
+    createApeLeapWarnMesh,
+    createApeCraterImpactMesh,
+    createApeSpinCrescentMesh,
     createVajraQuakeRingMesh,
     createApeSandstormVfxMesh,
+    createApeGrabClawVfx,
     createLootOrbMesh
   };
 })();

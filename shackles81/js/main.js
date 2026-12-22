@@ -15341,6 +15341,11 @@
   let berserkApeBoss = null;
   const berserkApeQuakeRings = [];
   const berserkApeWindStreams = [];
+  const berserkApeCraters = [];
+  const berserkApeDebris = [];
+  const berserkApeGrabClaws = [];
+  let _apeDebrisGeo = null;
+  let _apeDebrisMat = null;
 
   function clearBerserkApeEffects() {
     for (let i = berserkApeQuakeRings.length - 1; i >= 0; i--) {
@@ -15351,6 +15356,18 @@
       if (berserkApeWindStreams[i].mesh) scene.remove(berserkApeWindStreams[i].mesh);
     }
     berserkApeWindStreams.length = 0;
+    for (let i = berserkApeCraters.length - 1; i >= 0; i--) {
+      if (berserkApeCraters[i].mesh) scene.remove(berserkApeCraters[i].mesh);
+    }
+    berserkApeCraters.length = 0;
+    for (let i = berserkApeDebris.length - 1; i >= 0; i--) {
+      if (berserkApeDebris[i].mesh) scene.remove(berserkApeDebris[i].mesh);
+    }
+    berserkApeDebris.length = 0;
+    for (let i = berserkApeGrabClaws.length - 1; i >= 0; i--) {
+      if (berserkApeGrabClaws[i].mesh) scene.remove(berserkApeGrabClaws[i].mesh);
+    }
+    berserkApeGrabClaws.length = 0;
     if (berserkApeBoss && berserkApeBoss.sandstormMesh) {
       scene.remove(berserkApeBoss.sandstormMesh);
       berserkApeBoss.sandstormMesh = null;
@@ -15359,6 +15376,55 @@
       scene.remove(berserkApeBoss.leapWarnRing);
       berserkApeBoss.leapWarnRing = null;
     }
+    if (berserkApeBoss && berserkApeBoss.grabLockRing) {
+      scene.remove(berserkApeBoss.grabLockRing);
+      berserkApeBoss.grabLockRing = null;
+    }
+  }
+
+  function _spawnApeCraterExplosion(origin, radius = 14.5, debrisCount = 16) {
+    if (berserkApeCraters.length >= 6) {
+      const old = berserkApeCraters.shift();
+      if (old && old.mesh) scene.remove(old.mesh);
+    }
+    const gy = world.getHeightAt(origin.x, origin.z);
+    const cm = window.Entities3D.createApeCraterImpactMesh(radius);
+    cm.position.set(origin.x, gy, origin.z);
+    scene.add(cm);
+    berserkApeCraters.push({ mesh: cm, age: 0, duration: 2.5, maxR: radius });
+
+    if (!_apeDebrisGeo) _apeDebrisGeo = new THREE.DodecahedronGeometry(0.68, 0);
+    if (!_apeDebrisMat) _apeDebrisMat = new THREE.MeshLambertMaterial({ color: 0x9c6838 });
+    for (let i = 0; i < debrisCount; i++) {
+      if (berserkApeDebris.length >= 42) {
+        const oldD = berserkApeDebris.shift();
+        if (oldD && oldD.mesh) scene.remove(oldD.mesh);
+      }
+      const a = (i / debrisCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+      const spd = 8 + Math.random() * 16;
+      const dm = new THREE.Mesh(_apeDebrisGeo, _apeDebrisMat);
+      dm.position.set(origin.x + Math.cos(a) * (1.5 + Math.random() * 2.5), gy + 0.6, origin.z + Math.sin(a) * (1.5 + Math.random() * 2.5));
+      dm.scale.setScalar(0.55 + Math.random() * 0.95);
+      scene.add(dm);
+      berserkApeDebris.push({
+        mesh: dm,
+        vx: Math.cos(a) * spd,
+        vy: 11 + Math.random() * 14,
+        vz: Math.sin(a) * spd,
+        rx: (Math.random() - 0.5) * 10,
+        rz: (Math.random() - 0.5) * 10,
+        groundY: gy + 0.35,
+        age: 0,
+        life: 1.35 + Math.random() * 0.45
+      });
+    }
+  }
+
+  function _spawnApeGrabClawBurst(pos) {
+    const gm = window.Entities3D.createApeGrabClawVfx();
+    gm.position.copy(pos);
+    scene.add(gm);
+    berserkApeGrabClaws.push({ mesh: gm, age: 0, duration: 0.58 });
   }
 
   function initBerserkApeBoss() {
@@ -15394,17 +15460,20 @@
       leapStart: new THREE.Vector3(cx, cy, cz),
       leapTarget: new THREE.Vector3(cx, cy, cz),
       leapSlamDone: false,
+      leapTrailTick: 0,
       leapWarnRing: null,
       sandstormMesh: null,
       sandstormTick: 0,
       spinHitTick: 0,
       spinStreamTick: 0,
+      spinAudioTick: 0,
       quakeWavesFired: 0,
       quakeNextWaveTime: 0,
       grabStartPos: new THREE.Vector3(cx, cy, cz),
       grabCatchPos: new THREE.Vector3(cx, cy, cz),
       grabCaughtPlayer: false,
-      grabSlamDone: false
+      grabSlamDone: false,
+      grabLockRing: null
     };
   }
 
@@ -15427,6 +15496,7 @@
     berserkApeBoss.meshData.root.rotation.y = 0;
     berserkApeBoss.meshData.root.visible = true;
     if (berserkApeBoss.meshData.spinAuraGrp) berserkApeBoss.meshData.spinAuraGrp.visible = false;
+    if (berserkApeBoss.meshData.diveCone) berserkApeBoss.meshData.diveCone.visible = false;
     updateBossHUD();
   }
 
@@ -15490,49 +15560,134 @@
   }
 
   function _spawnBerserkApeWindStream(origin) {
-    if (berserkApeWindStreams.length >= 24) return;
+    if (berserkApeWindStreams.length >= 28) return;
     const ang = Math.random() * Math.PI * 2;
-    const h = 1.0 + Math.random() * 4.5;
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.8, 0.55),
-      new THREE.MeshBasicMaterial({ color: Math.random() > 0.4 ? 0xffe494 : 0xff9f40, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    m.position.set(origin.x + Math.cos(ang) * 3.8, origin.y + h, origin.z + Math.sin(ang) * 3.8);
+    const h = 0.8 + Math.random() * 4.8;
+    const m = window.Entities3D.createApeSpinCrescentMesh();
+    const r0 = 3.6 + Math.random() * 1.4;
+    m.position.set(origin.x + Math.cos(ang) * r0, origin.y + h, origin.z + Math.sin(ang) * r0);
     m.rotation.y = -ang + Math.PI * 0.5;
+    m.rotation.z = (Math.random() - 0.5) * 0.45;
+    m.scale.setScalar(0.8 + Math.random() * 0.55);
     scene.add(m);
+    const outSpd = 18 + Math.random() * 14;
+    const tanSpd = 16 + Math.random() * 10;
     berserkApeWindStreams.push({
       mesh: m,
-      vx: Math.cos(ang) * (24 + Math.random() * 14),
-      vz: Math.sin(ang) * (24 + Math.random() * 14),
+      vx: Math.cos(ang) * outSpd - Math.sin(ang) * tanSpd,
+      vy: (Math.random() - 0.35) * 3.5,
+      vz: Math.sin(ang) * outSpd + Math.cos(ang) * tanSpd,
       age: 0,
-      life: 0.55
+      life: 0.62
     });
   }
 
   function updateBerserkApeEffects(dt) {
+    // 1. 瘋狂螺旋：3D 彎月飛馳氣流刃
     for (let i = berserkApeWindStreams.length - 1; i >= 0; i--) {
       const ws = berserkApeWindStreams[i];
       ws.age += dt;
       ws.mesh.position.x += ws.vx * dt;
+      ws.mesh.position.y += (ws.vy || 0) * dt;
       ws.mesh.position.z += ws.vz * dt;
-      ws.mesh.rotation.z += dt * 10;
-      const fade = Math.max(0, 1 - ws.age / ws.life);
-      if (ws.mesh.material) ws.mesh.material.opacity = fade * 0.78;
+      ws.mesh.rotation.y += dt * 11.5;
+      const p = ws.age / ws.life;
+      const fade = Math.max(0, 1 - p);
+      ws.mesh.scale.setScalar(0.85 + p * 0.85);
+      if (ws.mesh.userData) {
+        if (ws.mesh.userData.outerMat) ws.mesh.userData.outerMat.opacity = fade * 0.85;
+        if (ws.mesh.userData.coreMat) ws.mesh.userData.coreMat.opacity = fade * 0.92;
+      }
       if (ws.age >= ws.life) {
         scene.remove(ws.mesh);
         berserkApeWindStreams.splice(i, 1);
       }
     }
 
+    // 2. 震裂地坑＋半球衝擊波罩
+    for (let i = berserkApeCraters.length - 1; i >= 0; i--) {
+      const cr = berserkApeCraters[i];
+      cr.age += dt;
+      const u = cr.mesh.userData;
+      if (u) {
+        const dp = Math.min(1, cr.age / 0.42);
+        const easeOut = 1 - Math.pow(1 - dp, 3);
+        const curR = Math.max(0.5, easeOut * cr.maxR);
+        if (u.dome) {
+          u.dome.scale.set(curR, curR * 0.52, curR);
+          u.domeMat.opacity = Math.max(0, (1 - dp) * 0.65);
+        }
+        if (u.waveRing) {
+          u.waveRing.scale.set(curR * 1.1, curR * 1.1, 1.0);
+          u.waveMat.opacity = Math.max(0, (1 - dp) * 0.92);
+        }
+        const crackFade = cr.age < 1.5 ? 1.0 : Math.max(0, 1 - (cr.age - 1.5) / 1.0);
+        if (u.crackMat) u.crackMat.opacity = crackFade * 0.95;
+      }
+      if (cr.age >= cr.duration) {
+        scene.remove(cr.mesh);
+        berserkApeCraters.splice(i, 1);
+      }
+    }
+
+    // 3. 飛濺立體岩石碎塊（真實拋物線與彈跳）
+    for (let i = berserkApeDebris.length - 1; i >= 0; i--) {
+      const d = berserkApeDebris[i];
+      d.age += dt;
+      d.vy -= 34 * dt;
+      d.mesh.position.x += d.vx * dt;
+      d.mesh.position.y += d.vy * dt;
+      d.mesh.position.z += d.vz * dt;
+      d.mesh.rotation.x += d.rx * dt;
+      d.mesh.rotation.z += d.rz * dt;
+      if (d.mesh.position.y < d.groundY) {
+        d.mesh.position.y = d.groundY;
+        d.vy = Math.abs(d.vy) * 0.32;
+        d.vx *= 0.68;
+        d.vz *= 0.68;
+      }
+      if (d.age > d.life - 0.35) {
+        const s = Math.max(0.05, (d.life - d.age) / 0.35);
+        d.mesh.scale.setScalar(s);
+      }
+      if (d.age >= d.life) {
+        scene.remove(d.mesh);
+        berserkApeDebris.splice(i, 1);
+      }
+    }
+
+    // 4. 裂空抓下：空中獸爪爆發特效
+    for (let i = berserkApeGrabClaws.length - 1; i >= 0; i--) {
+      const gc = berserkApeGrabClaws[i];
+      gc.age += dt;
+      const p = Math.min(1, gc.age / gc.duration);
+      gc.mesh.scale.setScalar(0.65 + p * 1.9);
+      gc.mesh.rotation.y += dt * 7.5;
+      if (gc.mesh.userData) {
+        if (gc.mesh.userData.clawMat) gc.mesh.userData.clawMat.opacity = (1 - p) * 0.92;
+        if (gc.mesh.userData.coreMat) gc.mesh.userData.coreMat.opacity = (1 - p) * 0.85;
+      }
+      if (gc.age >= gc.duration) {
+        scene.remove(gc.mesh);
+        berserkApeGrabClaws.splice(i, 1);
+      }
+    }
+
+    // 5. 絕技【金剛大震盪】5 波高壓氣流圈（必須按 Shift 衝刺才能閃避！）
     for (let i = berserkApeQuakeRings.length - 1; i >= 0; i--) {
       const qr = berserkApeQuakeRings[i];
       qr.radius += qr.speed * dt;
-      qr.mesh.scale.set(qr.radius, 1.0, qr.radius);
+      qr.mesh.scale.set(qr.radius, 1.0 + Math.min(0.45, qr.radius * 0.008), qr.radius);
+      qr.mesh.rotation.y += dt * 2.4;
       const fade = Math.max(0, 1 - qr.radius / qr.maxRadius);
       if (qr.mesh.userData) {
-        if (qr.mesh.userData.outerMat) qr.mesh.userData.outerMat.opacity = fade * 0.94;
-        if (qr.mesh.userData.innerMat) qr.mesh.userData.innerMat.opacity = fade * 0.85;
-        if (qr.mesh.userData.wallMat) qr.mesh.userData.wallMat.opacity = fade * 0.58;
+        if (qr.mesh.userData.outerMat) qr.mesh.userData.outerMat.opacity = fade * 0.96;
+        if (qr.mesh.userData.trailMat) qr.mesh.userData.trailMat.opacity = fade * 0.86;
+        if (qr.mesh.userData.innerMat) qr.mesh.userData.innerMat.opacity = fade * 0.65;
+        if (qr.mesh.userData.wallMat) {
+          qr.mesh.userData.wallMat.opacity = fade * 0.78;
+          if (qr.mesh.userData.wallMat.map) qr.mesh.userData.wallMat.map.offset.x = (qr.mesh.userData.wallMat.map.offset.x + dt * 1.6) % 1;
+        }
       }
 
       if (!qr.resolved && !player.dead) {
@@ -15541,6 +15696,7 @@
           qr.resolved = true;
           if (player.dashTimer > 0) {
             AUDIO.dash();
+            spawnRingVfx(player.pos, 0.5, 3.6, 0x7ef7ff, 0.32, 0.16);
             addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.1, player.pos.z), '💨 衝刺穿透氣流圈！', '#7ef7ff', 22);
           } else {
             damagePlayer(qr.damage, '狂戰魔猿・金剛大震盪');
@@ -15616,6 +15772,11 @@
       b.grabCatchPos.copy(player.pos);
       b.grabCaughtPlayer = false;
       b.grabSlamDone = false;
+      if (b.grabLockRing) { scene.remove(b.grabLockRing); b.grabLockRing = null; }
+      const lr = window.Entities3D.createApeLeapWarnMesh(5.8);
+      lr.position.set(player.pos.x, playerGroundY, player.pos.z);
+      scene.add(lr);
+      b.grabLockRing = lr;
       AUDIO.wolfHowl();
       showToast('🦍 狂戰魔猿怒吼【抓下】：「想御劍逃跑？給老子滾下來！」', 'warn');
     }
@@ -15641,28 +15802,31 @@
           b.leapStart.copy(b.pos);
           b.leapTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
           b.leapSlamDone = false;
-          const wr = new THREE.Mesh(
-            new THREE.RingGeometry(sk.leapSlam.radius - 1.2, sk.leapSlam.radius, 36),
-            new THREE.MeshBasicMaterial({ color: 0xff4726, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
-          );
-          wr.rotation.x = -Math.PI * 0.5;
-          wr.position.set(b.leapTarget.x, b.leapTarget.y + 0.22, b.leapTarget.z);
+          b.leapTrailTick = 0;
+          if (b.leapWarnRing) { scene.remove(b.leapWarnRing); b.leapWarnRing = null; }
+          const wr = window.Entities3D.createApeLeapWarnMesh(sk.leapSlam.radius);
+          wr.position.set(b.leapTarget.x, b.leapTarget.y, b.leapTarget.z);
           scene.add(wr);
           b.leapWarnRing = wr;
+          spawnRingVfx(b.pos, 1.0, 7.5, 0xff9a2e, 0.36, 0.2);
           AUDIO.bossCharge(true);
           showToast('🦍 狂戰魔猿發動【大跳砸下】！（1000 傷 · 快閃離紅圈！）', 'warn');
         } else if (chosen === 'sandstorm') {
           b.sandstormTick = 0.25;
+          spawnRingVfx(b.pos, 1.0, 12.0, 0xe6a84c, 0.45, 0.22);
           AUDIO.wolfHowl();
           showToast('🌪️ 狂戰魔猿捲起【沙塵暴】！（持續 5 秒 · 每秒 600 傷！）', 'warn');
         } else if (chosen === 'crazy_spin') {
           b.spinHitTick = 0.15;
           b.spinStreamTick = 0;
+          b.spinAudioTick = 0;
+          spawnRingVfx(b.pos, 1.0, 9.5, 0xffd166, 0.4, 0.2);
           AUDIO.wolfHowl();
           showToast('🌀 狂戰魔猿化身陀螺【瘋狂螺旋】！氣流狂飛持續 10 秒（碰觸每秒 700 傷）！', 'warn');
         } else if (chosen === 'vajra_quake') {
           b.quakeWavesFired = 0;
           b.quakeNextWaveTime = sk.vajraQuake.windup;
+          spawnRingVfx(b.pos, 1.0, 11.0, 0xff5a1f, 0.45, 0.25);
           AUDIO.wolfHowl();
           showToast('💥 狂戰魔猿絕技【金剛大震盪】！連發 5 波氣流圈（600/波），請抓準時機按 [Shift] 衝刺閃避！', 'warn');
         }
@@ -15672,18 +15836,29 @@
       b.stateTimer += dt;
       const wT = sk.leapSlam.windup;
       const aT = sk.leapSlam.airTime;
+      const warnProg = Math.min(1, b.stateTimer / (wT + aT));
+      if (b.leapWarnRing && b.leapWarnRing.userData) {
+        const wu = b.leapWarnRing.userData;
+        if (wu.fillDisc) wu.fillDisc.scale.set(0.08 + warnProg * 0.92, 0.08 + warnProg * 0.92, 1);
+        if (wu.chevGrp) wu.chevGrp.rotation.y += dt * (2.5 + warnProg * 6.0);
+      }
       if (b.stateTimer < wT) {
         animState = 'leap_windup';
         b.rotY = Math.atan2(player.pos.x - b.pos.x, player.pos.z - b.pos.z);
         b.leapTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
-        if (b.leapWarnRing) b.leapWarnRing.position.set(b.leapTarget.x, b.leapTarget.y + 0.22, b.leapTarget.z);
+        if (b.leapWarnRing) b.leapWarnRing.position.set(b.leapTarget.x, b.leapTarget.y, b.leapTarget.z);
       } else if (b.stateTimer < wT + aT) {
         animState = 'leap_air';
         const p = (b.stateTimer - wT) / aT;
         b.pos.x = b.leapStart.x + (b.leapTarget.x - b.leapStart.x) * p;
         b.pos.z = b.leapStart.z + (b.leapTarget.z - b.leapStart.z) * p;
         const baseGy = world.getHeightAt(b.pos.x, b.pos.z);
-        b.pos.y = baseGy + Math.sin(p * Math.PI) * 21.0;
+        b.pos.y = baseGy + Math.sin(p * Math.PI) * 22.0;
+        b.leapTrailTick -= dt;
+        if (b.leapTrailTick <= 0) {
+          b.leapTrailTick = 0.08;
+          spawnSparkBurst(new THREE.Vector3(b.pos.x, b.pos.y + 1.5, b.pos.z), 0xff9a2e, 5, 5.5);
+        }
       } else {
         animState = 'leap_slam';
         if (!b.leapSlamDone) {
@@ -15691,11 +15866,12 @@
           b.pos.set(b.leapTarget.x, world.getHeightAt(b.leapTarget.x, b.leapTarget.z), b.leapTarget.z);
           if (b.leapWarnRing) { scene.remove(b.leapWarnRing); b.leapWarnRing = null; }
           AUDIO.bossHeavySlam();
-          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.05);
-          spawnRingVfx(b.pos, 1.2, sk.leapSlam.radius, 0xff7a2e, 0.72, 0.34);
-          spawnSparkBurst(b.pos, 0xffb84d, 26, 12.0);
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.25);
+          _spawnApeCraterExplosion(b.pos, sk.leapSlam.radius, 18);
+          spawnRingVfx(b.pos, 1.5, sk.leapSlam.radius * 1.15, 0xff7a2e, 0.72, 0.34);
+          spawnSparkBurst(b.pos, 0xffd166, 32, 14.0);
           const dHit = Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z);
-          if (!player.dead && dHit <= sk.leapSlam.radius && Math.abs(player.pos.y - b.pos.y) <= 5.5) {
+          if (!player.dead && dHit <= sk.leapSlam.radius && Math.abs(player.pos.y - b.pos.y) <= 5.8) {
             damagePlayer(sk.leapSlam.damage, '狂戰魔猿・大跳砸下');
           }
         }
@@ -15711,15 +15887,33 @@
       b.rotY = Math.atan2(dx, dz);
       b.pos.y = groundY;
       if (b.stateTimer >= sk.sandstorm.windup) {
+        const stormAge = b.stateTimer - sk.sandstorm.windup;
+        const stormDur = sk.sandstorm.duration;
+        const ramp = stormAge < 0.4 ? (stormAge / 0.4) : (stormAge > stormDur - 0.5 ? Math.max(0.05, (stormDur - stormAge) / 0.5) : 1.0);
         if (!b.sandstormMesh) {
           b.sandstormMesh = window.Entities3D.createApeSandstormVfxMesh(sk.sandstorm.radius);
           b.sandstormMesh.position.copy(b.pos);
           scene.add(b.sandstormMesh);
         }
         b.sandstormMesh.position.copy(b.pos);
-        b.sandstormMesh.rotation.y += dt * 4.8;
-        if (b.sandstormMesh.userData && b.sandstormMesh.userData.innerWall) {
-          b.sandstormMesh.userData.innerWall.rotation.y -= dt * 8.2;
+        b.sandstormMesh.scale.set(0.35 + ramp * 0.65, 0.25 + ramp * 0.75, 0.35 + ramp * 0.65);
+        const su = b.sandstormMesh.userData;
+        if (su) {
+          if (su.wall) su.wall.rotation.y += dt * 3.8;
+          if (su.midWall) su.midWall.rotation.y -= dt * 6.4;
+          if (su.innerWall) su.innerWall.rotation.y += dt * 10.5;
+          if (su.floorSwirl) su.floorSwirl.rotation.z -= dt * 5.2;
+          if (su.debrisGrp) {
+            su.debrisGrp.rotation.y += dt * 7.8;
+            su.debrisGrp.position.y = Math.sin(elapsed * 5.0) * 0.85;
+          }
+          if (su.outerWallMat && su.outerWallMat.map) {
+            su.outerWallMat.map.offset.y = (su.outerWallMat.map.offset.y - dt * 0.85) % 1;
+            su.outerWallMat.opacity = 0.46 * ramp;
+          }
+          if (su.midWallMat) su.midWallMat.opacity = 0.54 * ramp;
+          if (su.innerEyeMat) su.innerEyeMat.opacity = 0.64 * ramp;
+          if (su.edgeMat) su.edgeMat.opacity = 0.8 * ramp;
         }
         b.sandstormTick -= dt;
         if (b.sandstormTick <= 0 && !player.dead) {
@@ -15750,8 +15944,14 @@
         b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
         b.spinStreamTick -= dt;
         if (b.spinStreamTick <= 0) {
-          b.spinStreamTick = 0.07;
+          b.spinStreamTick = 0.055;
           _spawnBerserkApeWindStream(b.pos);
+        }
+        b.spinAudioTick -= dt;
+        if (b.spinAudioTick <= 0) {
+          b.spinAudioTick = 0.65;
+          if (AUDIO.bossSpin) AUDIO.bossSpin();
+          spawnSparkBurst(new THREE.Vector3(b.pos.x, b.pos.y + 0.5, b.pos.z), 0xffd166, 6, 7.5);
         }
         b.spinHitTick -= dt;
         if (b.spinHitTick <= 0 && !player.dead) {
@@ -15775,22 +15975,24 @@
         b.quakeWavesFired += 1;
         b.quakeNextWaveTime += sk.vajraQuake.waveInterval;
         AUDIO.bossHeavySlam();
-        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.72);
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.88);
+        _spawnApeCraterExplosion(b.pos, 9.0, 8);
+        spawnSparkBurst(new THREE.Vector3(b.pos.x, groundY + 0.8, b.pos.z), 0xffb84d, 16, 12.0);
         const qm = window.Entities3D.createVajraQuakeRingMesh();
         qm.position.set(b.pos.x, groundY + 0.08, b.pos.z);
-        qm.scale.set(2.0, 1.0, 2.0);
+        qm.scale.set(2.2, 1.0, 2.2);
         scene.add(qm);
         berserkApeQuakeRings.push({
           mesh: qm,
           origin: new THREE.Vector3(b.pos.x, groundY, b.pos.z),
-          radius: 2.0,
+          radius: 2.2,
           speed: sk.vajraQuake.ringSpeed,
           maxRadius: sk.vajraQuake.maxRadius,
           thickness: sk.vajraQuake.ringThickness,
           damage: sk.vajraQuake.damage,
           resolved: false
         });
-        addFloatingText(new THREE.Vector3(b.pos.x, b.pos.y + 6.2, b.pos.z), `💥 金剛大震盪 第 ${b.quakeWavesFired}/5 波！`, '#ff9a2e', 21);
+        addFloatingText(new THREE.Vector3(b.pos.x, b.pos.y + 6.2, b.pos.z), `💥 金剛大震盪 第 ${b.quakeWavesFired}/5 波！`, '#ff9a2e', 22);
       }
       if (b.quakeWavesFired >= sk.vajraQuake.waves && b.stateTimer >= b.quakeNextWaveTime + 0.35) {
         b.state = 'chase';
@@ -15803,6 +16005,10 @@
       const wT = sk.antiAirGrab.windup;
       const lT = sk.antiAirGrab.leapTime;
       const sT = sk.antiAirGrab.slamTime;
+      if (b.grabLockRing) {
+        b.grabLockRing.position.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
+        if (b.grabLockRing.userData && b.grabLockRing.userData.chevGrp) b.grabLockRing.userData.chevGrp.rotation.y += dt * 8.0;
+      }
       if (b.stateTimer < wT) {
         b.rotY = Math.atan2(dx, dz);
         b.grabCatchPos.copy(player.pos);
@@ -15817,6 +16023,8 @@
             player.swordFlight = false;
             player.swordFlightAlt = 0;
             AUDIO.hit(true);
+            _spawnApeGrabClawBurst(player.pos);
+            spawnRingVfx(player.pos, 0.8, 7.2, 0xff5238, 0.42, 0.2);
             addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '🦍 被魔猿凌空抓下！', '#ff5238', 24);
           }
         }
@@ -15831,11 +16039,13 @@
       } else {
         if (!b.grabSlamDone) {
           b.grabSlamDone = true;
+          if (b.grabLockRing) { scene.remove(b.grabLockRing); b.grabLockRing = null; }
           const slamGy = world.getHeightAt(b.pos.x, b.pos.z);
           b.pos.y = slamGy;
           AUDIO.bossHeavySlam();
-          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.0);
-          spawnRingVfx(b.pos, 1.0, 12.5, 0xff5238, 0.72, 0.3);
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.15);
+          _spawnApeCraterExplosion(b.pos, 12.5, 14);
+          spawnRingVfx(b.pos, 1.2, 13.5, 0xff5238, 0.72, 0.3);
           if (!player.dead && b.grabCaughtPlayer) {
             player.pos.y = world.getHeightAt(player.pos.x, player.pos.z);
             damagePlayer(sk.antiAirGrab.damage, '狂戰魔猿・裂空抓下');
@@ -30392,7 +30602,7 @@
         if (_bossShouldTick(firstElderBoss, 210) || firstElderProjs.length > 0 || firstElderFirePatches.length > 0 || firstElderFirePillars.length > 0 || firstElderMeteors.length > 0 || firstElderHellHand.active) updateFirstElderBoss(effDt, simElapsed);
         if (_bossShouldTick(sectMasterBoss, 210) || sectMasterProjs.length > 0 || sectMasterFirePatches.length > 0 || sectMasterSwordPillars.length > 0 || sectMasterDomainSwords.length > 0 || sectMasterMeteors.length > 0) updateSectMasterBoss(effDt, simElapsed);
         updateSandGangEffects(effDt);
-        if (_bossShouldTick(berserkApeBoss, 220) || berserkApeQuakeRings.length > 0 || berserkApeWindStreams.length > 0) updateBerserkApeBoss(effDt, simElapsed);
+        if (_bossShouldTick(berserkApeBoss, 220) || berserkApeQuakeRings.length > 0 || berserkApeWindStreams.length > 0 || berserkApeCraters.length > 0 || berserkApeDebris.length > 0 || berserkApeGrabClaws.length > 0) updateBerserkApeBoss(effDt, simElapsed);
       if (player.meshData && player.meshData.pAxeBladeMat && isPlayerWieldingPanguAxe()) {
         player.meshData.pAxeBladeMat.emissiveIntensity = 0.72 + Math.sin(simElapsed * 3.8) * 0.22;
       }

@@ -233,6 +233,7 @@ window.GAME_DATA = (() => {
     maxMoveSpeedMult: 7.5,             // 移動速度上限：最高為初始移速的 7.5 倍（71.25）
     hpRegen: 3.0,              // 每秒自然回血（不可用仙氣升級，可透過裝甲裝備增強）
     maxRegenRatio: 0.02,       // 回血與回能速度上限：最高為各自上限的 1/50（每秒 2%）
+    minEnergyRegen: 5,         // 最低能量回復速度保底：至少 5/秒（不受前期 1/50 上限壓低）
     healSkillAmount: 25,       // 吐納療傷基礎回血（不可升級，可透過裝甲裝備增強）
     healSkillCost: 20,         // 吐納療傷耗氣
     healSkillCooldown: 8.0,    // 吐納療傷冷卻（秒）

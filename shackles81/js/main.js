@@ -981,14 +981,18 @@
 
     const maxHp = Math.round(rawHp * (1 + armorPct / 100) * totalMult * fHpMult);
     const maxEnergy = Math.round(rawEnergy * (1 + accPct / 100) * totalMult * fEnMult);
-    // 回血與回能速度上限：最高不超過各自上限的 1/50（每秒 2%）
+    // 回血與回能速度上限：最高不超過各自上限的 1/50（每秒 2%）；最低回能速度保底至少 5/秒
     const regenRatio = base.maxRegenRatio || 0.02;
+    const minEnergyRegen = base.minEnergyRegen || 5;
     const maxHpRegen = +(maxHp * regenRatio).toFixed(1);
-    const maxEnergyRegen = +(maxEnergy * regenRatio).toFixed(1);
+    const maxEnergyRegen = +Math.max(minEnergyRegen, maxEnergy * regenRatio).toFixed(1);
     const uncappedHpRegen = rawHpRegen * (1 + armorPct / 100) * totalMult;
     const uncappedEnergyRegen = energyRegen * totalMult;
     const cappedHpRegen = +Math.min(maxHpRegen, uncappedHpRegen).toFixed(1);
-    const cappedEnergyRegen = +Math.min(maxEnergyRegen, uncappedEnergyRegen).toFixed(1);
+    const rawCappedEnergyRegen = Math.min(maxEnergyRegen, uncappedEnergyRegen);
+    const cappedEnergyRegen = +(ov.energyRegen !== null && ov.energyRegen !== undefined
+      ? rawCappedEnergyRegen
+      : Math.max(minEnergyRegen, rawCappedEnergyRegen)).toFixed(1);
 
     return {
       rawAttack,

@@ -85,6 +85,14 @@
     sandGangWavesCleared: false,  // 是否已全殲無主之城混混聚集地 120 人（4 波×30 人）
     berserkApeDefeated: 0,        // 擊敗無主之城鬥獸場冠軍【狂戰魔猿】次數
     berserkApeShacklesBroken: false, // 擊敗狂戰魔猿連破兩鎖（第 22、23 道）
+    redScorpionIntelDelivered: false, // 狂戰魔猿是否已從天而降送出赤蠍情報
+    redScorpionDefeated: 0,           // 擊敗【沙盜之王・赤蠍】次數
+    redScorpionShacklesBroken: false, // 擊敗赤蠍連破兩鎖（第 24、25 道）
+    deathSandstormMapObtained: false, // 是否已奪得【穿越死亡沙暴的路線圖】
+    sandBladeBasicUnlocked: false,    // 赤蠍傳承【普攻沙刃】（1 秒冷卻）
+    sandBladeBarrageUnlocked: false,  // 赤蠍傳承【沙刃】（10道/秒共50道）
+    fireElementUnlocked: false,       // 覺醒【火】之神通
+    fireBreathArraysUnlocked: false,  // 火系神通【火・噴火】（雙側法陣噴火，每秒基傷一半）
     foodFullness: 0,              // 無主之城餐館飽食度（0~5，吃滿 5 次即吃飽，隨時間慢慢消化！）
     foodBuffs: { attackPct: 0, hpPct: 0, energyPct: 0, speedPct: 0, timer: 0 }, // 餐館美食增益（各項上限皆 ≤ 1%）
     bodyPills: 0,                 // 持有【體修丹】數量（可賣千面鬼 10 萬靈石或服用全屬性 +10%）
@@ -417,6 +425,15 @@
     if (state.sandBurrowUnlocked && !state.unlockedAbilities.includes('sand_burrow')) {
       state.unlockedAbilities.push('sand_burrow');
     }
+    if (state.sandBladeBasicUnlocked && !state.unlockedAbilities.includes('sand_blade_basic')) {
+      state.unlockedAbilities.push('sand_blade_basic');
+    }
+    if (state.sandBladeBarrageUnlocked && !state.unlockedAbilities.includes('sand_blade_barrage')) {
+      state.unlockedAbilities.push('sand_blade_barrage');
+    }
+    if (state.fireBreathArraysUnlocked && !state.unlockedAbilities.includes('fire_breath_arrays')) {
+      state.unlockedAbilities.push('fire_breath_arrays');
+    }
     state.abilitySlots = Array.isArray(parsed.abilitySlots) && parsed.abilitySlots.length === DATA.MAX_ABILITY_SLOTS
       ? parsed.abilitySlots.slice()
       : ['sword_wave', 'qi_burst', 'heal_breath', state.metalAbilityUnlocked ? 'metal_spikes' : null, state.swordFlightUnlocked ? 'sword_flight' : null];
@@ -557,10 +574,12 @@
     if (world.isInSwordTomb && world.isInSwordTomb(player.pos.x, player.pos.z)) return '青雲宗秘境・萬古劍冢';
     if (player.pos.x <= -54 && player.pos.z <= -2016 && player.pos.z >= -2054) return '青雲禁地小徑（通往萬古劍冢）';
     if (player.pos.z <= -5450) {
+      if (player.pos.x > 330) return '赤蠍領域・沙漠之海';
       if (player.pos.x < -110) return '領域展開・劍獄煉獄';
       if (player.pos.x > 110) return '領域展開・太古森林';
       return '領域展開・焦炎火獄';
     }
+    if (player.pos.z < -4270 && player.pos.z > -5450) return '西漠罪土・流沙地帶（沙盜之王赤蠍）';
     if (world.COLOSSEUM_CENTER && Math.hypot(player.pos.x - world.COLOSSEUM_CENTER.x, player.pos.z - world.COLOSSEUM_CENTER.z) <= 82) {
       return '無主之城・黑市鬥獸場（擂台下）';
     }
@@ -1095,6 +1114,9 @@
     else if (abilityId === 'forest_domain') performForestDomain();
     else if (abilityId === 'sand_tornado') performSandTornado();
     else if (abilityId === 'sand_burrow') performSandBurrow();
+    else if (abilityId === 'sand_blade_basic') performSandBladeBasic();
+    else if (abilityId === 'sand_blade_barrage') performSandBladeBarrage();
+    else if (abilityId === 'fire_breath_arrays') performFireBreathArrays();
     else if (abilityId === 'giant_water_blade') performGiantWaterBlade();
     else if (abilityId === 'water_beam') {
       if (player.waterBeamActive) stopWaterBeam();
@@ -1157,6 +1179,12 @@
     skillForestDomainCooldown: 0,
     skillSandTornadoCooldown: 0,
     skillSandBurrowCooldown: 0,
+    skillSandBladeBasicCooldown: 0,
+    skillSandBladeBarrageCooldown: 0,
+    skillFireBreathCooldown: 0,
+    desertSoftenTimer: 0,
+    desertCageTimer: 0,
+    desertCageCenter: new THREE.Vector3(),
     skillGiantWaterBladeCooldown: 0,
     waterWalk: false,
     waterWalkRippleTick: 0,
@@ -3441,6 +3469,7 @@
     closeModals();
     cleanupShackleAnimMeshes();
 
+    const isRedScorpionDouble = mode === 'red_scorpion_double';
     const isBerserkApeDouble = mode === 'berserk_ape_double';
     const isSectMasterDouble = mode === 'sect_master_double';
     const isFirstElderDouble = mode === 'first_elder_double';
@@ -3451,7 +3480,7 @@
     const isWidowDouble = mode === 'widow_double';
     const isGhostDouble = mode === 'ghost_double';
     const isWolfDouble = mode === 'wolf_double';
-    const isDouble = mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble || isSecondElderDouble || isFirstElderDouble || isSectMasterDouble || isBerserkApeDouble;
+    const isDouble = mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble || isSecondElderDouble || isFirstElderDouble || isSectMasterDouble || isBerserkApeDouble || isRedScorpionDouble;
     shackleAnim.active = true;
     shackleAnim.mode = mode;
     shackleAnim.timer = 0;
@@ -3632,6 +3661,7 @@
         shackleAnim.spiralRings.forEach((r) => (r.visible = true));
 
         // 永久套用枷鎖打破加成（1/3/5/7/9/11 道，每道全屬性 +20%！）
+        const isRedScorpionDouble = shackleAnim.mode === 'red_scorpion_double';
         const isBerserkApeDouble = shackleAnim.mode === 'berserk_ape_double';
         const isSectMasterDouble = shackleAnim.mode === 'sect_master_double';
         const isFirstElderDouble = shackleAnim.mode === 'first_elder_double';
@@ -3642,12 +3672,23 @@
         const isWidowDouble = shackleAnim.mode === 'widow_double';
         const isGhostDouble = shackleAnim.mode === 'ghost_double';
         const isWolfDouble = shackleAnim.mode === 'wolf_double';
-        const isDouble = shackleAnim.mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble || isSecondElderDouble || isFirstElderDouble || isSectMasterDouble || isBerserkApeDouble;
+        const isDouble = shackleAnim.mode === 'corpse_double' || isWolfDouble || isGhostDouble || isWidowDouble || isIronPalmDouble || isZhaoDouble || isArrayElderDouble || isSecondElderDouble || isFirstElderDouble || isSectMasterDouble || isBerserkApeDouble || isRedScorpionDouble;
         state.firstShackleBroken = true;
         state.metalAbilityUnlocked = true;
         unlockAbility('metal_spikes', true);
 
-        if (isBerserkApeDouble) {
+        if (isRedScorpionDouble) {
+          state.redScorpionShacklesBroken = true;
+          state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 25);
+          state.fireElementUnlocked = true;
+          state.fireBreathArraysUnlocked = true;
+          state.sandBladeBasicUnlocked = true;
+          state.sandBladeBarrageUnlocked = true;
+          unlockAbility('sand_blade_basic', true);
+          unlockAbility('sand_blade_barrage', true);
+          unlockAbility('fire_breath_arrays', true);
+          if (!state._hiddenShackles.unlockedElements.includes('fire')) state._hiddenShackles.unlockedElements.push('fire');
+        } else if (isBerserkApeDouble) {
           state.berserkApeShacklesBroken = true;
           state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 23);
           state.forestDomainUnlocked = true;
@@ -6294,6 +6335,7 @@
       if (firstElderBoss && firstElderBoss.alive && inR(firstElderBoss.pos, 2.6)) damageFirstElderBoss(d, true);
       if (sectMasterBoss && sectMasterBoss.alive && inR(sectMasterBoss.pos, 2.8)) damageSectMasterBoss(d, true);
       if (berserkApeBoss && berserkApeBoss.alive && inR(berserkApeBoss.pos, 3.4)) damageBerserkApeBoss(d, true);
+      if (redScorpionBoss && redScorpionBoss.alive && inR(redScorpionBoss.pos, 3.2)) damageRedScorpionBoss(d, true);
       elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 1.8)) damageElderClone(cl, d, true); });
       ancientWaterSouls.forEach((as) => { if (as.alive && inR(as.pos, 1.2)) damageAncientWaterSoul(as, d, true); });
     }
@@ -9739,6 +9781,7 @@
     hitSingleBoss(firstElderBoss, damageFirstElderBoss, 2.8);
     hitSingleBoss(sectMasterBoss, damageSectMasterBoss, 3.0);
     hitSingleBoss(berserkApeBoss, damageBerserkApeBoss, 3.6);
+    hitSingleBoss(redScorpionBoss, damageRedScorpionBoss, 3.2);
     elderClones.forEach((cl) => {
       if (cl.alive && Math.hypot(cl.pos.x - centerPos.x, cl.pos.z - centerPos.z) <= radius + 1.4) {
         if (dmg > 0) damageElderClone(cl, dmg, isCrit);
@@ -9932,7 +9975,7 @@
         const candidates = [];
         mobs.forEach((m) => { if (m.alive && Math.hypot(m.pos.x - vastOceanState.center.x, m.pos.z - vastOceanState.center.z) <= vastOceanState.radius) candidates.push(m.pos); });
         elderClones.forEach((cl) => { if (cl.alive && Math.hypot(cl.pos.x - vastOceanState.center.x, cl.pos.z - vastOceanState.center.z) <= vastOceanState.radius) candidates.push(cl.pos); });
-        [boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces, poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss, zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss, sectMasterBoss, berserkApeBoss].forEach((b) => {
+        [boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces, poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss, zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss, sectMasterBoss, berserkApeBoss, redScorpionBoss].forEach((b) => {
           if (b && b.alive && Math.hypot(b.pos.x - vastOceanState.center.x, b.pos.z - vastOceanState.center.z) <= vastOceanState.radius + 4) candidates.push(b.pos);
         });
         let bitePos;
@@ -10118,7 +10161,7 @@
       [bloodWolfGod, damageBloodWolfGod, 250], [thousandFaces, damageThousandFaces, 100], [poisonWidow, damagePoisonWidow, 120],
       [ironPalmBoss, damageIronPalmBoss, 180], [giantTurtleBoss, damageGiantTurtleBoss, 260], [waterKingBoss, damageWaterKingBoss, 300],
       [zhaoWujiBoss, damageZhaoWujiBoss, 500], [namelessSoulBoss, damageNamelessSoulBoss, 600], [arrayElderBoss, damageArrayElderBoss, 450],
-      [gateGolemBoss, damageGateGolemBoss, 700], [secondElderBoss, damageSecondElderBoss, 550], [firstElderBoss, damageFirstElderBoss, 650], [sectMasterBoss, damageSectMasterBoss, 750], [berserkApeBoss, damageBerserkApeBoss, 850]
+      [gateGolemBoss, damageGateGolemBoss, 700], [secondElderBoss, damageSecondElderBoss, 550], [firstElderBoss, damageFirstElderBoss, 650], [sectMasterBoss, damageSectMasterBoss, 750], [berserkApeBoss, damageBerserkApeBoss, 850], [redScorpionBoss, damageRedScorpionBoss, 1000]
     ];
     bosses.forEach(([b, fn, atk]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, hit: (d) => fn(d, true), atk }); });
     return list;
@@ -10707,7 +10750,8 @@
     const metaMap = {
       fire:   { title: '火 獄', sub: '焦炎煉獄・萬物焚滅', col: 0xff5a18, dark: 0x1a0402 },
       sword:  { title: '劍 獄', sub: '萬劍歸宗・寸草不生', col: 0x58ffd2, dark: 0x03101c },
-      forest: { title: '森 林', sub: '太古神木・萬刺穿心', col: 0x4eff7a, dark: 0x03180c }
+      forest: { title: '森 林', sub: '太古神木・萬刺穿心', col: 0x4eff7a, dark: 0x03180c },
+      desert_sea: { title: '沙 漠 之 海', sub: '流沙無垠・沙洞瞬移・萬刃齊飛', col: 0xff9a2e, dark: 0x240d04 }
     };
     const meta = metaMap[kind] || metaMap.fire;
 
@@ -10926,8 +10970,13 @@
       clashedEnemyDomain = sectMasterBoss.domainPhase === 'fire' ? '火獄' : '劍獄';
       clearSectMasterEffects();
       sectMasterBoss.domainPhase = 'hall';
-      // 結束後雙方直接回到宗主大殿，不回退到已被抵銷的敵方領域
       playerDomainState.playerReturnPos.set(0, 10.0, -2618);
+    } else if (redScorpionBoss && redScorpionBoss.alive && redScorpionBoss.inDesertSeaDomain) {
+      clashedEnemyDomain = '沙漠之海';
+      redScorpionBoss.inDesertSeaDomain = false;
+      redScorpionBoss.domainTimer = 0;
+      clearRedScorpionEffects();
+      playerDomainState.playerReturnPos.set(world.RED_SCORPION_CENTER.x, 6.0, world.RED_SCORPION_CENTER.z + 24);
     } else {
       playerDomainState.playerReturnPos.copy(player.pos);
     }
@@ -11694,6 +11743,7 @@
     if (firstElderBoss && firstElderBoss.alive) hitTarget('first_elder', firstElderBoss.pos, 2.8, () => damageFirstElderBoss(dmg, true));
     if (sectMasterBoss && sectMasterBoss.alive) hitTarget('sect_master', sectMasterBoss.pos, 3.0, () => damageSectMasterBoss(dmg, true));
     if (berserkApeBoss && berserkApeBoss.alive) hitTarget('berserk_ape', berserkApeBoss.pos, 3.6, () => damageBerserkApeBoss(dmg, true));
+    if (redScorpionBoss && redScorpionBoss.alive) hitTarget('red_scorpion', redScorpionBoss.pos, 3.2, () => damageRedScorpionBoss(dmg, true));
     elderClones.forEach((cl, ci) => { if (cl.alive) hitTarget('elder_clone_' + ci, cl.pos, 2.2, () => damageElderClone(cl, dmg, true)); });
   }
 
@@ -16107,6 +16157,992 @@
     updateBossHUD();
   }
 
+
+  // ============================================================================
+  // 玩家新能力：①【普攻沙刃】(CD 1s) ②【沙刃】(10道/s共50道) ③【火・噴火】(雙側法陣每秒0.5倍基傷)
+  // ============================================================================
+  const playerSandBladeProjs = [];
+  const playerSandBarrage = { active: false, remaining: 0, tick: 0 };
+  const playerFireBreath = { active: false, timer: 0, tick: 0, mesh: null };
+
+  function _spawnPlayerSandBlade(origin, dir, damage, isLarge = false) {
+    if (playerSandBladeProjs.length >= 64) {
+      const old = playerSandBladeProjs.shift();
+      if (old && old.mesh) scene.remove(old.mesh);
+    }
+    const mesh = window.Entities3D.createSandBladeProjMesh(isLarge);
+    mesh.position.copy(origin);
+    mesh.lookAt(origin.x + dir.x * 10, origin.y + dir.y * 10, origin.z + dir.z * 10);
+    scene.add(mesh);
+    playerSandBladeProjs.push({
+      mesh,
+      pos: origin.clone(),
+      dir: dir.clone().normalize(),
+      speed: isLarge ? 56 : 50,
+      damage,
+      life: 1.85,
+      hitRadius: isLarge ? 2.6 : 2.1
+    });
+  }
+
+  function performSandBladeBasic() {
+    if (!state.sandBladeBasicUnlocked && !state.unlockedAbilities.includes('sand_blade_basic')) {
+      showToast('尚未解鎖【普攻沙刃】！（擊敗流沙地帶小 Boss 沙盜之王・赤蠍獲得）', 'warn');
+      return;
+    }
+    if (player.skillSandBladeBasicCooldown > 0) return;
+    const cost = 25;
+    if (!consumeEnergy(cost)) { showToast('靈氣不足！（需 25 能量）', 'warn'); return; }
+    player.skillSandBladeBasicCooldown = 1.0; // 冷卻僅 1 秒！
+    const dmg = Math.round(getComputedStats().attack * 1.8);
+    const start = new THREE.Vector3(player.pos.x, player.pos.y + 1.65, player.pos.z);
+    const targets = _getAllAliveCombatTargets();
+    let bestT = null, bestD = 55;
+    for (let i = 0; i < targets.length; i++) {
+      const d = Math.hypot(targets[i].pos.x - player.pos.x, targets[i].pos.z - player.pos.z);
+      if (d < bestD) { bestD = d; bestT = targets[i]; }
+    }
+    const dir = bestT
+      ? new THREE.Vector3(bestT.pos.x - start.x, (bestT.pos.y + 1.5) - start.y, bestT.pos.z - start.z).normalize()
+      : new THREE.Vector3(Math.sin(player.rotY), 0, Math.cos(player.rotY)).normalize();
+    _spawnPlayerSandBlade(start, dir, dmg, true);
+    AUDIO.swordWave();
+    updateHUD();
+  }
+
+  function performSandBladeBarrage() {
+    if (!state.sandBladeBarrageUnlocked && !state.unlockedAbilities.includes('sand_blade_barrage')) {
+      showToast('尚未解鎖【沙刃】！（擊敗沙盜之王・赤蠍獲得）', 'warn');
+      return;
+    }
+    if (player.skillSandBladeBarrageCooldown > 0) {
+      showToast(`【沙刃】冷卻中（剩餘 ${player.skillSandBladeBarrageCooldown.toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    const cost = 160;
+    if (!consumeEnergy(cost)) { showToast('靈氣不足！（需 160 能量）', 'warn'); return; }
+    player.skillSandBladeBarrageCooldown = 18.0;
+    playerSandBarrage.active = true;
+    playerSandBarrage.remaining = 50; // 每秒 10 道，共 50 道！
+    playerSandBarrage.tick = 0;
+    AUDIO.bossCharge(true);
+    spawnRingVfx(player.pos, 1.0, 9.0, 0xffa834, 0.48, 0.2);
+    showToast('⚔️ 施展【沙刃】！周身大地破沙狂射 50 道赤金沙刃（10 道/秒）！', 'gold');
+    updateHUD();
+  }
+
+  function performFireBreathArrays() {
+    if (!state.fireBreathArraysUnlocked && !state.unlockedAbilities.includes('fire_breath_arrays')) {
+      showToast('尚未解鎖【火・噴火】！（擊敗沙盜之王・赤蠍再破兩鎖覺醒）', 'warn');
+      return;
+    }
+    if (player.skillFireBreathCooldown > 0) {
+      showToast(`【火・噴火】冷卻中（剩餘 ${player.skillFireBreathCooldown.toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    const cost = 120;
+    if (!consumeEnergy(cost)) { showToast('靈氣不足！（需 120 能量）', 'warn'); return; }
+    player.skillFireBreathCooldown = 16.0;
+    playerFireBreath.active = true;
+    playerFireBreath.timer = 8.0;
+    playerFireBreath.tick = 0.05;
+    if (!playerFireBreath.mesh) {
+      playerFireBreath.mesh = window.Entities3D.createPlayerTwinFireArraysMesh();
+      scene.add(playerFireBreath.mesh);
+    }
+    playerFireBreath.mesh.visible = true;
+    AUDIO.bossCharge(true);
+    showToast('🔥 施展火系神通【火・噴火】！雙側烈焰法陣展開，每秒噴吐基傷一半的灼炎火柱！', 'gold');
+    updateHUD();
+  }
+
+  function updatePlayerSandAndFireSkills(dt) {
+    if (playerSandBarrage.active) {
+      playerSandBarrage.tick -= dt;
+      while (playerSandBarrage.tick <= 0 && playerSandBarrage.remaining > 0) {
+        playerSandBarrage.tick += 0.1;
+        playerSandBarrage.remaining -= 1;
+        const a = Math.random() * Math.PI * 2;
+        const r = 2.5 + Math.random() * 5.5;
+        const ox = player.pos.x + Math.cos(a) * r;
+        const oz = player.pos.z + Math.sin(a) * r;
+        const oy = world.getHeightAt(ox, oz) + 0.65;
+        const origin = new THREE.Vector3(ox, oy, oz);
+        const targets = _getAllAliveCombatTargets();
+        let bestT = null, bestD = 62;
+        for (let i = 0; i < targets.length; i++) {
+          const d = Math.hypot(targets[i].pos.x - player.pos.x, targets[i].pos.z - player.pos.z);
+          if (d < bestD) { bestD = d; bestT = targets[i]; }
+        }
+        const dir = bestT
+          ? new THREE.Vector3(bestT.pos.x - ox, (bestT.pos.y + 1.6) - oy, bestT.pos.z - oz).normalize()
+          : new THREE.Vector3(Math.sin(player.rotY), 0.04, Math.cos(player.rotY)).normalize();
+        const dmg = Math.max(1, Math.round(getComputedStats().attack * 0.25));
+        _spawnPlayerSandBlade(origin, dir, dmg, false);
+      }
+      if (playerSandBarrage.remaining <= 0) playerSandBarrage.active = false;
+    }
+
+    if (playerSandBladeProjs.length > 0) {
+      const targets = _getAllAliveCombatTargets();
+      for (let i = playerSandBladeProjs.length - 1; i >= 0; i--) {
+        const sb = playerSandBladeProjs[i];
+        sb.life -= dt;
+        sb.pos.addScaledVector(sb.dir, sb.speed * dt);
+        sb.mesh.position.copy(sb.pos);
+        sb.mesh.rotation.z += dt * 16.0;
+        let hit = false;
+        for (let k = 0; k < targets.length; k++) {
+          const t = targets[k];
+          if (Math.hypot(t.pos.x - sb.pos.x, t.pos.z - sb.pos.z) <= sb.hitRadius + 1.5 && Math.abs((t.pos.y + 1.5) - sb.pos.y) <= 4.5) {
+            t.hit(sb.damage);
+            spawnSparkBurst(sb.pos, 0xffb84d, 5, 5.0);
+            hit = true;
+            break;
+          }
+        }
+        if (hit || sb.life <= 0) {
+          scene.remove(sb.mesh);
+          playerSandBladeProjs.splice(i, 1);
+        }
+      }
+    }
+
+    if (playerFireBreath.active) {
+      playerFireBreath.timer -= dt;
+      if (player.dead || playerFireBreath.timer <= 0) {
+        playerFireBreath.active = false;
+        if (playerFireBreath.mesh) playerFireBreath.mesh.visible = false;
+      } else if (playerFireBreath.mesh) {
+        playerFireBreath.mesh.visible = true;
+        playerFireBreath.mesh.position.copy(player.pos);
+        playerFireBreath.mesh.rotation.y = player.rotY;
+        const fu = playerFireBreath.mesh.userData;
+        if (fu) {
+          if (fu.spinDiscs) fu.spinDiscs.forEach((d, idx) => { d.rotation.z += dt * (idx === 0 ? 7.5 : -7.5); });
+          if (fu.flameOuterMat && fu.flameOuterMat.map) fu.flameOuterMat.map.offset.y = (fu.flameOuterMat.map.offset.y - dt * 2.8) % 1;
+        }
+        playerFireBreath.tick -= dt;
+        if (playerFireBreath.tick <= 0) {
+          playerFireBreath.tick = 0.5;
+          const halfDmg = Math.max(1, Math.round(getComputedStats().attack * 0.25)); // 每 0.5s 0.25倍 = 每秒 0.5倍基傷！
+          const fwdX = Math.sin(player.rotY), fwdZ = Math.cos(player.rotY);
+          const targets = _getAllAliveCombatTargets();
+          for (let i = 0; i < targets.length; i++) {
+            const t = targets[i];
+            const rx = t.pos.x - player.pos.x;
+            const rz = t.pos.z - player.pos.z;
+            const proj = rx * fwdX + rz * fwdZ;
+            if (proj >= 0.5 && proj <= 19.5) {
+              const perp = Math.abs(rx * fwdZ - rz * fwdX);
+              if (perp <= 5.2 && Math.abs(t.pos.y - player.pos.y) <= 6.5) {
+                t.hit(halfDmg);
+                spawnSparkBurst(new THREE.Vector3(t.pos.x, t.pos.y + 1.5, t.pos.z), 0xff6a26, 4, 4.5);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // ============================================================================
+  // 出無主之城北門劇情：【狂戰魔猿從天而降送赤蠍情報再跑走！】
+  // ============================================================================
+  const apeIntelCutscene = {
+    active: false,
+    phase: 'none',
+    timer: 0,
+    meshData: null,
+    pos: new THREE.Vector3(),
+    landPos: new THREE.Vector3()
+  };
+
+  function startApeIntelCutscene() {
+    if (apeIntelCutscene.active || state.redScorpionIntelDelivered) return;
+    state.redScorpionIntelDelivered = true;
+    apeIntelCutscene.active = true;
+    apeIntelCutscene.phase = 'drop';
+    apeIntelCutscene.timer = 0;
+    const lx = player.pos.x + 5.5;
+    const lz = player.pos.z - 6.0;
+    const ly = world.getHeightAt(lx, lz);
+    apeIntelCutscene.landPos.set(lx, ly, lz);
+    apeIntelCutscene.pos.set(lx, ly + 38.0, lz);
+    if (!apeIntelCutscene.meshData) {
+      apeIntelCutscene.meshData = window.Entities3D.createBerserkApeMesh();
+      scene.add(apeIntelCutscene.meshData.root);
+    }
+    apeIntelCutscene.meshData.root.visible = true;
+    apeIntelCutscene.meshData.root.position.copy(apeIntelCutscene.pos);
+    AUDIO.wolfHowl();
+    showToast('🦍 轟隆！！一道魁梧黑影從九天直墜你身旁——竟然是【狂戰魔猿】！', 'gold');
+    markUnsaved();
+  }
+
+  function updateApeIntelCutscene(dt, elapsed) {
+    if (!apeIntelCutscene.active) return;
+    const md = apeIntelCutscene.meshData;
+    if (apeIntelCutscene.phase === 'drop') {
+      apeIntelCutscene.timer += dt;
+      const p = Math.min(1, apeIntelCutscene.timer / 0.65);
+      const ease = p * p;
+      apeIntelCutscene.pos.set(
+        apeIntelCutscene.landPos.x,
+        apeIntelCutscene.landPos.y + 38.0 * (1 - ease),
+        apeIntelCutscene.landPos.z
+      );
+      md.root.position.copy(apeIntelCutscene.pos);
+      md.root.rotation.y = Math.atan2(player.pos.x - apeIntelCutscene.pos.x, player.pos.z - apeIntelCutscene.pos.z);
+      window.Entities3D.animateBerserkApe(md, 'leap_air', elapsed, dt);
+      if (p >= 1) {
+        AUDIO.bossHeavySlam();
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.95);
+        spawnRingVfx(apeIntelCutscene.landPos, 1.0, 12.0, 0xff9a2e, 0.55, 0.25);
+        apeIntelCutscene.phase = 'modal';
+        apeIntelCutscene.timer = 0;
+        showBossRewardsModal({
+          bossName: '🦍 狂戰魔猿從天而降・緊急情報速遞！',
+          subtitle: '狂戰魔猿重重砸落你身旁，甩手丟來一卷染沙情報捲軸，大咧咧笑道：「差點忘了告訴你！剛出無主之城北門的流沙地帶，盤踞著專門劫殺商隊的悍匪頭子【沙盜之王・赤蠍】——他手裡握著穿越死亡沙暴的路線圖！老猿先閃了，祝你把那隻紅蠍子揍趴下！」',
+          items: [
+            {
+              icon: '🏜️',
+              title: '赤蠍情報 ①：高深【沙之功法】靈力灌注萬沙',
+              tag: '務必小心',
+              desc: '赤蠍能隨意操控視野內任何沙子，並且早就把自身靈力灌注進整片流沙地帶的每一粒沙子裡——沙刃、沙刀、沙漠牢籠、沙漠軟化、三重沙龍捲、沙洞與沙塵暴全都會從地底突襲！'
+            },
+            {
+              icon: '🗡️',
+              title: '赤蠍情報 ②：強烈建議攜帶【御劍術】迎戰！',
+              tag: '關鍵對策',
+              desc: '赤蠍會展開專屬領域【沙漠之海】：地面移速減半（50%）且會不斷開啟沙洞把你隨機瞬移走，同時萬道沙刃橫飛！唯有開啟【御劍術】凌空作戰，才不會被減速和沙洞干擾！'
+            },
+            {
+              icon: '🗺️',
+              title: '討伐目標：23 萬血【沙盜之王・赤蠍】',
+              tag: '奪取路線圖',
+              desc: '擊敗赤蠍可奪得【穿越死亡沙暴的路線圖】、習得【普攻沙刃（1秒冷卻）】與【沙刃】，並再破兩道靈根枷鎖覺醒火系神通【火・噴火】！'
+            }
+          ]
+        });
+      }
+    } else if (apeIntelCutscene.phase === 'modal') {
+      window.Entities3D.animateBerserkApe(md, 'idle', elapsed, dt);
+      if (activeModal !== 'boss-rewards') {
+        apeIntelCutscene.phase = 'run_away';
+        apeIntelCutscene.timer = 0;
+        AUDIO.dash();
+        showToast('🦍 狂戰魔猿哈哈大笑擺擺手：「情報送到，老猿回鬥獸場看戲去啦！」轉身狂奔而去！', 'info');
+      }
+    } else if (apeIntelCutscene.phase === 'run_away') {
+      apeIntelCutscene.timer += dt;
+      apeIntelCutscene.pos.z += 36.0 * dt;
+      apeIntelCutscene.pos.x += 12.0 * dt;
+      apeIntelCutscene.pos.y = world.getHeightAt(apeIntelCutscene.pos.x, apeIntelCutscene.pos.z) + Math.abs(Math.sin(apeIntelCutscene.timer * 9)) * 2.2;
+      md.root.position.copy(apeIntelCutscene.pos);
+      md.root.rotation.y = Math.atan2(12.0, 36.0);
+      window.Entities3D.animateBerserkApe(md, 'chase', elapsed, dt);
+      if (apeIntelCutscene.timer >= 1.55) {
+        md.root.visible = false;
+        apeIntelCutscene.active = false;
+        apeIntelCutscene.phase = 'none';
+      }
+    }
+  }
+
+  // ============================================================================
+  // 小 Boss：【沙盜之王・赤蠍】(23 萬血 · 無主之城北門外流沙地帶！)
+  // ============================================================================
+  let redScorpionBoss = null;
+  const redScorpionBlades = [];
+  const redScorpionSabers = [];
+  const redScorpionTornadoes = [];
+  const redScorpionHoles = [];
+  let redScorpionCageMesh = null;
+  let redScorpionCageWarn = null;
+  let redScorpionSoftenMesh = null;
+  let redScorpionStormMesh = null;
+
+  function clearRedScorpionEffects() {
+    [redScorpionBlades, redScorpionSabers, redScorpionTornadoes, redScorpionHoles].forEach((arr) => {
+      for (let i = arr.length - 1; i >= 0; i--) {
+        if (arr[i].mesh) scene.remove(arr[i].mesh);
+      }
+      arr.length = 0;
+    });
+    if (redScorpionCageMesh) { scene.remove(redScorpionCageMesh); redScorpionCageMesh = null; }
+    if (redScorpionCageWarn) { scene.remove(redScorpionCageWarn); redScorpionCageWarn = null; }
+    if (redScorpionSoftenMesh) { scene.remove(redScorpionSoftenMesh); redScorpionSoftenMesh = null; }
+    if (redScorpionStormMesh) { scene.remove(redScorpionStormMesh); redScorpionStormMesh = null; }
+    player.desertSoftenTimer = 0;
+    player.desertCageTimer = 0;
+  }
+
+  function _spawnRedScorpionHole(x, z, life = 1.4, radius = 2.8) {
+    if (redScorpionHoles.length >= 12) {
+      const old = redScorpionHoles.shift();
+      if (old && old.mesh) scene.remove(old.mesh);
+    }
+    const hm = window.Entities3D.createSandHoleMesh(radius);
+    hm.position.set(x, world.getHeightAt(x, z) + 0.06, z);
+    scene.add(hm);
+    redScorpionHoles.push({ mesh: hm, age: 0, life });
+  }
+
+  function _spawnRedScorpionBlade(origin, dir, damage, speed = 42, isLarge = false) {
+    if (redScorpionBlades.length >= 70) {
+      const old = redScorpionBlades.shift();
+      if (old && old.mesh) scene.remove(old.mesh);
+    }
+    const m = window.Entities3D.createSandBladeProjMesh(isLarge);
+    m.position.copy(origin);
+    m.lookAt(origin.x + dir.x * 10, origin.y + dir.y * 10, origin.z + dir.z * 10);
+    scene.add(m);
+    redScorpionBlades.push({
+      mesh: m,
+      pos: origin.clone(),
+      dir: dir.clone().normalize(),
+      speed,
+      damage,
+      life: 2.8,
+      hit: false
+    });
+  }
+
+  function initRedScorpionBoss() {
+    if (!world || !world.RED_SCORPION_CENTER) return;
+    const cfg = DATA.ENEMIES.boss_red_scorpion;
+    const md = window.Entities3D.createRedScorpionBossMesh();
+    const cx = world.RED_SCORPION_CENTER.x;
+    const cz = world.RED_SCORPION_CENTER.z;
+    const cy = world.getHeightAt(cx, cz);
+    md.root.position.set(cx, cy, cz);
+    md.root.visible = false;
+    scene.add(md.root);
+
+    redScorpionBoss = {
+      cfg,
+      meshData: md,
+      home: new THREE.Vector3(cx, cy, cz),
+      pos: new THREE.Vector3(cx, cy, cz),
+      rotY: 0,
+      hp: cfg.maxHp,
+      maxHp: cfg.maxHp,
+      alive: true,
+      engaged: false,
+      respawnTimer: 0,
+      state: 'idle',
+      stateTimer: 0,
+      skillGapTimer: 1.1,
+      skillIdx: 0,
+      basicBladeCd: 1.4,
+      bladesLeft: 0,
+      bladeTick: 0,
+      saberFired: false,
+      cageWarnDone: false,
+      cageCenter: new THREE.Vector3(),
+      burrowHidden: false,
+      stormTick: 0,
+      inDesertSeaDomain: false,
+      domainUsed: false,
+      domainTimer: 0,
+      domainHoleTick: 1.8,
+      domainBladeTick: 0.45,
+      domainReturnPos: new THREE.Vector3(cx, cy, cz + 26),
+      hitFlash: 0,
+      rootedTimer: 0,
+      slowTimer: 0
+    };
+  }
+
+  function exitRedScorpionDesertSea(silent = false) {
+    if (!redScorpionBoss || !redScorpionBoss.inDesertSeaDomain) return;
+    redScorpionBoss.inDesertSeaDomain = false;
+    redScorpionBoss.domainTimer = 0;
+    const ret = redScorpionBoss.domainReturnPos || new THREE.Vector3(redScorpionBoss.home.x, redScorpionBoss.home.y, redScorpionBoss.home.z + 24);
+    if (!player.dead && !playerDomainState.active) {
+      player.pos.set(ret.x, world.getHeightAt(ret.x, ret.z), ret.z);
+      if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
+    }
+    redScorpionBoss.pos.copy(redScorpionBoss.home);
+    redScorpionBoss.meshData.root.position.copy(redScorpionBoss.pos);
+    if (!silent) showToast('🏜️ 赤蠍的【領域・沙漠之海】散去，雙方重返流沙地帶！', 'info');
+  }
+
+  function resetRedScorpionBoss() {
+    if (!redScorpionBoss) return;
+    if (redScorpionBoss.inDesertSeaDomain) exitRedScorpionDesertSea(true);
+    clearRedScorpionEffects();
+    redScorpionBoss.hp = redScorpionBoss.maxHp;
+    redScorpionBoss.alive = true;
+    redScorpionBoss.engaged = false;
+    redScorpionBoss.state = 'idle';
+    redScorpionBoss.stateTimer = 0;
+    redScorpionBoss.skillGapTimer = 1.1;
+    redScorpionBoss.skillIdx = 0;
+    redScorpionBoss.basicBladeCd = 1.4;
+    redScorpionBoss.domainUsed = false;
+    redScorpionBoss.inDesertSeaDomain = false;
+    redScorpionBoss.rootedTimer = 0;
+    redScorpionBoss.slowTimer = 0;
+    redScorpionBoss.pos.copy(redScorpionBoss.home);
+    redScorpionBoss.rotY = 0;
+    redScorpionBoss.meshData.root.position.copy(redScorpionBoss.home);
+    redScorpionBoss.meshData.root.visible = true;
+    updateBossHUD();
+  }
+
+  function damageRedScorpionBoss(dmg, isCrit = false) {
+    if (!redScorpionBoss || !redScorpionBoss.alive) return;
+    if (redScorpionBoss.state === 'sand_burrow' && redScorpionBoss.burrowHidden) return;
+    redScorpionBoss.engaged = true;
+    redScorpionBoss.hp -= dmg;
+    redScorpionBoss.hitFlash = 0.14;
+    AUDIO.hit(isCrit);
+    spawnSparkBurst(new THREE.Vector3(redScorpionBoss.pos.x, redScorpionBoss.pos.y + 2.2, redScorpionBoss.pos.z), isCrit ? 0xffd25a : 0xff6b3d, isCrit ? 12 : 7, 6.0);
+    addFloatingText(
+      new THREE.Vector3(redScorpionBoss.pos.x, redScorpionBoss.pos.y + 4.8, redScorpionBoss.pos.z),
+      `${dmg}`,
+      isCrit ? '#ffd859' : '#fff5d6',
+      isCrit ? 24 : 18
+    );
+
+    if (redScorpionBoss.hp <= 0) {
+      redScorpionBoss.hp = 0;
+      redScorpionBoss.alive = false;
+      redScorpionBoss.engaged = false;
+      redScorpionBoss.respawnTimer = redScorpionBoss.cfg.respawnTime || 90;
+      if (redScorpionBoss.inDesertSeaDomain) exitRedScorpionDesertSea(true);
+      clearRedScorpionEffects();
+      redScorpionBoss.meshData.root.visible = false;
+
+      state.redScorpionDefeated = (state.redScorpionDefeated || 0) + 1;
+      state.deathSandstormMapObtained = true;
+      state.sandBladeBasicUnlocked = true;
+      state.sandBladeBarrageUnlocked = true;
+      unlockAbility('sand_blade_basic', true);
+      unlockAbility('sand_blade_barrage', true);
+      const firstClear = !state.redScorpionShacklesBroken;
+
+      AUDIO.bossVictory();
+      camCtrl.shakeIntensity = 1.3;
+      spawnRingVfx(redScorpionBoss.pos, 1.5, 26.0, 0xff9a2e, 0.9, 0.35);
+      gainExp(redScorpionBoss.cfg.exp, redScorpionBoss.cfg.name);
+      gainSpiritStones(redScorpionBoss.cfg.spiritStones || 75000, redScorpionBoss.pos);
+      spawnLootOrb(new THREE.Vector3(redScorpionBoss.pos.x, redScorpionBoss.pos.y + 0.5, redScorpionBoss.pos.z), DATA.rollBossDrop());
+      markUnsaved();
+      updateBossHUD();
+      updateHUD();
+
+      const showRewards = () => {
+        showBossRewardsModal({
+          bossName: '🦂 沙盜之王・赤蠍（流沙地帶小 Boss）',
+          subtitle: '赤蠍手中雙彎刀崩碎化作漫天紅沙，你從他懷中奪得了【穿越死亡沙暴的路線圖】，並徹底領悟赤蠍沙刃奧義與體內覺醒的全新【火】之神通！',
+          items: [
+            {
+              icon: '🗺️',
+              title: '關鍵劇情道具：【穿越死亡沙暴的路線圖】',
+              tag: '西漠深處通行證',
+              desc: '標註著穿越西漠死亡沙暴的唯一安全航道，為前往下一片罪土禁地做好準備！'
+            },
+            {
+              icon: '🗡️',
+              title: '赤蠍傳承：【普攻沙刃】（冷卻僅 1 秒）',
+              tag: '極速 1s CD · 1.8倍基傷',
+              desc: '冷卻僅 1 秒的赤金沙刃瞬發技，可高頻率連射壓制所有敵人！',
+              abilityId: 'sand_blade_basic'
+            },
+            {
+              icon: '⚔️',
+              title: '赤蠍傳承：【沙刃】（10道/秒・共50道）',
+              tag: '萬沙齊發 · CD 18s',
+              desc: '從周遭大地不斷破沙召喚 50 道追蹤赤金沙刃狂轟目標！',
+              abilityId: 'sand_blade_barrage'
+            },
+            {
+              icon: '🔥',
+              title: '再開兩鎖（第 24、25 道）＆覺醒火系神通【火・噴火】',
+              tag: '全屬性 +40% · 雙側法陣噴火（每秒 0.5 倍基傷）',
+              desc: '體內第 24、25 道枷鎖震碎並解鎖火行神通【火・噴火】：於身體左右兩側展開熾炎法陣，持續 8 秒噴射雙道火柱，每秒造成基礎傷害一半！',
+              abilityId: 'fire_breath_arrays'
+            }
+          ]
+        });
+      };
+
+      if (firstClear) {
+        startShackleBreakCutscene('red_scorpion_double', () => {
+          showToast('🦂 擊敗【沙盜之王・赤蠍】！奪得死亡沙暴路線圖、雙沙刃絕學並連破兩鎖覺醒【火・噴火】！', 'gold');
+          showRewards();
+        });
+      } else {
+        showToast('🦂 再次擊敗【沙盜之王・赤蠍】！獲得豐厚修為、靈石與神裝掉落！', 'gold');
+      }
+      return;
+    }
+    updateBossHUD();
+  }
+
+  function updateRedScorpionEffects(dt) {
+    for (let i = redScorpionBlades.length - 1; i >= 0; i--) {
+      const sb = redScorpionBlades[i];
+      sb.life -= dt;
+      sb.pos.addScaledVector(sb.dir, sb.speed * dt);
+      sb.mesh.position.copy(sb.pos);
+      sb.mesh.rotation.z += dt * 15.0;
+      if (!sb.hit && !player.dead) {
+        if (Math.hypot(player.pos.x - sb.pos.x, player.pos.z - sb.pos.z) <= 2.2 && Math.abs((player.pos.y + 1.4) - sb.pos.y) <= 3.0) {
+          sb.hit = true;
+          damagePlayer(sb.damage, '沙盜赤蠍・沙刃');
+        }
+      }
+      if (sb.hit || sb.life <= 0) {
+        scene.remove(sb.mesh);
+        redScorpionBlades.splice(i, 1);
+      }
+    }
+
+    for (let i = redScorpionSabers.length - 1; i >= 0; i--) {
+      const ss = redScorpionSabers[i];
+      ss.age += dt;
+      const p = Math.min(1, ss.age / ss.travelTime);
+      const curDist = p * ss.length;
+      if (ss.mesh.userData && ss.mesh.userData.saberPivot) {
+        ss.mesh.userData.saberPivot.position.z = curDist;
+      }
+      if (!ss.hit && !player.dead && ss.age <= ss.travelTime + 0.08) {
+        const tipX = ss.origin.x + ss.dir.x * curDist;
+        const tipZ = ss.origin.z + ss.dir.z * curDist;
+        if (Math.hypot(player.pos.x - tipX, player.pos.z - tipZ) <= ss.width && Math.abs(player.pos.y - ss.origin.y) <= 5.5) {
+          ss.hit = true;
+          damagePlayer(ss.damage, '沙盜赤蠍・沙刀穿刺');
+          AUDIO.bossHeavySlam();
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.65);
+        }
+      }
+      if (ss.age > ss.travelTime) {
+        const fade = Math.max(0, 1 - (ss.age - ss.travelTime) / 0.35);
+        if (ss.mesh.userData) {
+          if (ss.mesh.userData.lineMat) ss.mesh.userData.lineMat.opacity = fade * 0.85;
+          if (ss.mesh.userData.saberMat) ss.mesh.userData.saberMat.opacity = fade * 0.95;
+        }
+      }
+      if (ss.age >= ss.travelTime + 0.36) {
+        scene.remove(ss.mesh);
+        redScorpionSabers.splice(i, 1);
+      }
+    }
+
+    for (let i = redScorpionTornadoes.length - 1; i >= 0; i--) {
+      const tn = redScorpionTornadoes[i];
+      tn.age += dt;
+      if (!player.dead) {
+        const dx = player.pos.x - tn.pos.x;
+        const dz = player.pos.z - tn.pos.z;
+        const d = Math.hypot(dx, dz) || 1;
+        tn.pos.x += (dx / d) * tn.speed * dt;
+        tn.pos.z += (dz / d) * tn.speed * dt;
+      }
+      tn.pos.y = world.getHeightAt(tn.pos.x, tn.pos.z);
+      tn.mesh.position.copy(tn.pos);
+      tn.mesh.rotation.y += dt * 7.5;
+      tn.hitTick -= dt;
+      if (tn.hitTick <= 0 && !player.dead) {
+        tn.hitTick = 0.5;
+        if (Math.hypot(player.pos.x - tn.pos.x, player.pos.z - tn.pos.z) <= tn.radius && Math.abs(player.pos.y - tn.pos.y) <= 18.0) {
+          damagePlayer(Math.round(tn.dps * 0.5), '沙盜赤蠍・三重沙龍捲');
+        }
+      }
+      if (tn.age >= tn.duration) {
+        scene.remove(tn.mesh);
+        redScorpionTornadoes.splice(i, 1);
+      }
+    }
+
+    for (let i = redScorpionHoles.length - 1; i >= 0; i--) {
+      const h = redScorpionHoles[i];
+      h.age += dt;
+      if (h.mesh && h.mesh.userData && h.mesh.userData.swirl) h.mesh.userData.swirl.rotation.z += dt * 5.8;
+      const fade = h.age > h.life - 0.35 ? Math.max(0, (h.life - h.age) / 0.35) : 1;
+      if (h.mesh) h.mesh.scale.setScalar(0.35 + fade * 0.65);
+      if (h.age >= h.life) {
+        if (h.mesh) scene.remove(h.mesh);
+        redScorpionHoles.splice(i, 1);
+      }
+    }
+
+    if (player.desertCageTimer > 0) {
+      player.desertCageTimer = Math.max(0, player.desertCageTimer - dt);
+      if (redScorpionCageMesh && redScorpionCageMesh.userData && redScorpionCageMesh.userData.topRing) {
+        redScorpionCageMesh.userData.topRing.rotation.z += dt * 2.5;
+      }
+      if (player.desertCageTimer <= 0 && redScorpionCageMesh) {
+        scene.remove(redScorpionCageMesh);
+        redScorpionCageMesh = null;
+      }
+    } else if (redScorpionCageMesh) {
+      scene.remove(redScorpionCageMesh);
+      redScorpionCageMesh = null;
+    }
+
+    if (player.desertSoftenTimer > 0) {
+      player.desertSoftenTimer = Math.max(0, player.desertSoftenTimer - dt);
+      if (redScorpionSoftenMesh && redScorpionSoftenMesh.userData && redScorpionSoftenMesh.userData.disk) {
+        redScorpionSoftenMesh.userData.disk.rotation.z += dt * 1.4;
+      }
+      if (player.desertSoftenTimer <= 0 && redScorpionSoftenMesh) {
+        scene.remove(redScorpionSoftenMesh);
+        redScorpionSoftenMesh = null;
+      }
+    } else if (redScorpionSoftenMesh) {
+      scene.remove(redScorpionSoftenMesh);
+      redScorpionSoftenMesh = null;
+    }
+  }
+
+  function updateRedScorpionBoss(dt, elapsed) {
+    if (!state.redScorpionIntelDelivered && !apeIntelCutscene.active && !player.dead && player.pos.z <= -4282 && player.pos.z >= -4560 && Math.abs(player.pos.x) <= 145 && redScorpionBoss && redScorpionBoss.alive) {
+      startApeIntelCutscene();
+    }
+    if (apeIntelCutscene.active) {
+      updateApeIntelCutscene(dt, elapsed);
+      return;
+    }
+
+    updateRedScorpionEffects(dt);
+    if (!redScorpionBoss) return;
+    if (!redScorpionBoss.alive) {
+      redScorpionBoss.respawnTimer -= dt;
+      if (redScorpionBoss.respawnTimer <= 0) resetRedScorpionBoss();
+      return;
+    }
+
+    if (redScorpionBoss.hitFlash > 0) redScorpionBoss.hitFlash = Math.max(0, redScorpionBoss.hitFlash - dt);
+    if (redScorpionBoss.rootedTimer > 0) redScorpionBoss.rootedTimer = Math.max(0, redScorpionBoss.rootedTimer - dt);
+    if (redScorpionBoss.slowTimer > 0) redScorpionBoss.slowTimer = Math.max(0, redScorpionBoss.slowTimer - dt);
+    if (redScorpionBoss.basicBladeCd > 0) redScorpionBoss.basicBladeCd = Math.max(0, redScorpionBoss.basicBladeCd - dt);
+
+    const b = redScorpionBoss;
+    const sk = b.cfg.skills;
+    const inPlayerDom = isDraggedInPlayerDomain(b);
+    const distP = Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z);
+    const distHome = Math.hypot(player.pos.x - b.home.x, player.pos.z - b.home.z);
+
+    if (!b.engaged) {
+      if (!player.dead && (inPlayerDom || distP <= b.cfg.aggroRange)) {
+        b.engaged = true;
+        b.state = 'chase';
+        b.stateTimer = 0;
+        b.skillGapTimer = 1.0;
+        AUDIO.wolfHowl();
+        showToast('🦂 【沙盜之王・赤蠍】冷笑現身：「這整片沙海每一粒沙都灌滿了老子的靈力，交出命來！」', 'warn');
+        updateBossHUD();
+      } else {
+        b.meshData.root.position.copy(b.pos);
+        window.Entities3D.animateRedScorpionBoss(b.meshData, 'idle', elapsed, dt);
+        return;
+      }
+    }
+
+    if (player.dead || (!inPlayerDom && !b.inDesertSeaDomain && distHome > b.cfg.leashRange)) {
+      resetRedScorpionBoss();
+      return;
+    }
+
+    if (!b.domainUsed && !inPlayerDom && b.hp <= b.maxHp * sk.desertSeaDomain.hpThreshold && world.DESERT_SEA_ARENA) {
+      b.domainUsed = true;
+      b.inDesertSeaDomain = true;
+      b.domainTimer = sk.desertSeaDomain.duration;
+      b.domainHoleTick = 2.0;
+      b.domainBladeTick = 0.45;
+      b.domainReturnPos.copy(player.pos);
+      const ar = world.DESERT_SEA_ARENA;
+      startDomainExpandCutscene({
+        kind: 'desert_sea',
+        casterPos: b.pos,
+        casterRotY: b.rotY,
+        casterName: '沙盜之王・赤蠍',
+        isBoss: true,
+        onTeleport: () => {
+          if (!redScorpionBoss || !redScorpionBoss.alive) return;
+          player.pos.set(ar.x, ar.y, ar.z + 24);
+          b.pos.set(ar.x, ar.y, ar.z - 18);
+          b.meshData.root.position.copy(b.pos);
+          if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
+          showToast('🏜️ 赤蠍展開【領域・沙漠之海】！地面減速 50%＋連環沙洞瞬移＋萬道飛刃——快開【御劍術】避開流沙！', 'warn');
+        }
+      });
+      return;
+    }
+
+    if (b.inDesertSeaDomain && world.DESERT_SEA_ARENA) {
+      const ar = world.DESERT_SEA_ARENA;
+      b.domainTimer -= dt;
+      b.domainBladeTick -= dt;
+      if (b.domainBladeTick <= 0 && !player.dead) {
+        b.domainBladeTick = sk.desertSeaDomain.bladeInterval;
+        const a = Math.random() * Math.PI * 2;
+        const orig = new THREE.Vector3(ar.x + Math.cos(a) * 52, ar.y + 1.8 + Math.random() * 6.5, ar.z + Math.sin(a) * 52);
+        const dir = new THREE.Vector3(player.pos.x - orig.x, (player.pos.y + 1.5) - orig.y, player.pos.z - orig.z).normalize();
+        _spawnRedScorpionBlade(orig, dir, sk.desertSeaDomain.bladeDamage, 44, false);
+      }
+      b.domainHoleTick -= dt;
+      if (b.domainHoleTick <= 0 && !player.dead) {
+        b.domainHoleTick = sk.desertSeaDomain.holeInterval;
+        if (!player.swordFlight) {
+          _spawnRedScorpionHole(player.pos.x, player.pos.z, 1.3, 3.0);
+          const ra = Math.random() * Math.PI * 2;
+          const rr = 14 + Math.random() * 38;
+          const nx = ar.x + Math.cos(ra) * rr;
+          const nz = ar.z + Math.sin(ra) * rr;
+          player.pos.set(nx, ar.y, nz);
+          _spawnRedScorpionHole(nx, nz, 1.3, 3.0);
+          AUDIO.dash();
+          addFloatingText(new THREE.Vector3(nx, ar.y + 3.0, nz), '🕳️ 遭沙洞瞬移！（快開御劍！）', '#ffaa44', 21);
+        }
+      }
+      if (b.domainTimer <= 0) {
+        exitRedScorpionDesertSea(false);
+      }
+    }
+
+    const dx = player.pos.x - b.pos.x;
+    const dz = player.pos.z - b.pos.z;
+    const spdMult = b.slowTimer > 0 ? 0.55 : 1.0;
+    const groundY = world.getHeightAt(b.pos.x, b.pos.z);
+    let animState = 'chase';
+
+    if (b.state === 'chase' && !player.dead && distP <= sk.basicSandBlade.range && b.basicBladeCd <= 0) {
+      b.basicBladeCd = sk.basicSandBlade.cooldown;
+      const orig = new THREE.Vector3(b.pos.x, b.pos.y + 2.2, b.pos.z);
+      const dir = new THREE.Vector3(player.pos.x - orig.x, (player.pos.y + 1.5) - orig.y, player.pos.z - orig.z).normalize();
+      _spawnRedScorpionBlade(orig, dir, sk.basicSandBlade.damage, sk.basicSandBlade.speed, true);
+      AUDIO.swordWave();
+    }
+
+    if (b.state === 'chase') {
+      b.rotY = Math.atan2(dx, dz);
+      if (b.rootedTimer <= 0 && distP > 10.0) {
+        const inv = 1 / Math.max(0.001, distP);
+        b.pos.x += dx * inv * b.cfg.moveSpeed * spdMult * dt;
+        b.pos.z += dz * inv * b.cfg.moveSpeed * spdMult * dt;
+        world.resolveCollision(b.pos, 1.8);
+      }
+      b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
+      b.skillGapTimer -= dt;
+      if (b.skillGapTimer <= 0) {
+        const order = ['sand_blades', 'sand_saber', 'desert_cage', 'desert_soften', 'sand_burrow', 'triple_tornado', 'sandstorm'];
+        const chosen = order[b.skillIdx % order.length];
+        b.skillIdx += 1;
+        b.state = chosen;
+        b.stateTimer = 0;
+
+        if (chosen === 'sand_blades') {
+          b.bladesLeft = sk.sandBlades.totalCount;
+          b.bladeTick = 0;
+          AUDIO.bossCharge(true);
+          showToast('⚔️ 赤蠍施展【沙刃】！大地破沙狂射 50 道沙刃（10 道/秒 · 400 傷/道）！', 'warn');
+        } else if (chosen === 'sand_saber') {
+          b.saberFired = false;
+          AUDIO.bossCharge(true);
+          showToast('🗡️ 赤蠍召喚地底【沙刀】！0.2 秒直線疾衝穿刺（1200 傷）！', 'warn');
+        } else if (chosen === 'desert_cage') {
+          b.cageWarnDone = false;
+          b.cageCenter.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
+          if (redScorpionCageWarn) { scene.remove(redScorpionCageWarn); redScorpionCageWarn = null; }
+          redScorpionCageWarn = window.Entities3D.createApeLeapWarnMesh(sk.desertCage.radius);
+          redScorpionCageWarn.position.copy(b.cageCenter);
+          scene.add(redScorpionCageWarn);
+          AUDIO.bossCharge(true);
+          showToast('⛓️ 赤蠍施展【沙漠牢籠】！0.2 秒預警後合圍困鎖 10 秒！', 'warn');
+        } else if (chosen === 'desert_soften') {
+          player.desertSoftenTimer = sk.desertSoften.duration;
+          if (redScorpionSoftenMesh) scene.remove(redScorpionSoftenMesh);
+          redScorpionSoftenMesh = window.Entities3D.createDesertSoftenVfxMesh(sk.desertSoften.radius);
+          redScorpionSoftenMesh.position.set(b.pos.x, groundY, b.pos.z);
+          scene.add(redScorpionSoftenMesh);
+          AUDIO.wolfHowl();
+          showToast('🏜️ 赤蠍發動【沙漠軟化】！流沙蠕動——地面移速驟降至 20%（開御劍可不受影響）！', 'warn');
+        } else if (chosen === 'sand_burrow') {
+          b.burrowHidden = true;
+          _spawnRedScorpionHole(b.pos.x, b.pos.z, 1.3, 3.0);
+          b.meshData.root.visible = false;
+          AUDIO.dash();
+        } else if (chosen === 'triple_tornado') {
+          for (let t = 0; t < sk.tripleTornado.count; t++) {
+            const a = (t / 3) * Math.PI * 2 + Math.random() * 0.4;
+            const tx = b.pos.x + Math.cos(a) * 14;
+            const tz = b.pos.z + Math.sin(a) * 14;
+            const tm = window.Entities3D.createSandTornadoMesh(sk.tripleTornado.radius * 0.72, 18.0);
+            tm.position.set(tx, world.getHeightAt(tx, tz), tz);
+            scene.add(tm);
+            redScorpionTornadoes.push({
+              mesh: tm,
+              pos: new THREE.Vector3(tx, world.getHeightAt(tx, tz), tz),
+              speed: 8.5 + t * 1.4,
+              radius: sk.tripleTornado.radius,
+              dps: sk.tripleTornado.dps,
+              duration: sk.tripleTornado.duration,
+              age: 0,
+              hitTick: 0.25
+            });
+          }
+          AUDIO.wolfHowl();
+          showToast('🌪️ 赤蠍召喚【三重沙龍捲】！三道狂暴沙龍捲同時席捲而來！', 'warn');
+        } else if (chosen === 'sandstorm') {
+          b.stormTick = 0.25;
+          if (redScorpionStormMesh) scene.remove(redScorpionStormMesh);
+          redScorpionStormMesh = window.Entities3D.createApeSandstormVfxMesh(sk.sandstorm.radius);
+          redScorpionStormMesh.position.copy(b.pos);
+          scene.add(redScorpionStormMesh);
+          AUDIO.wolfHowl();
+          showToast('🌪️ 赤蠍捲起【沙塵暴】！持續 5 秒全場風沙肆虐！', 'warn');
+        }
+        updateBossHUD();
+      }
+    } else if (b.state === 'sand_blades') {
+      b.stateTimer += dt;
+      animState = 'sand_blades';
+      b.rotY = Math.atan2(dx, dz);
+      b.bladeTick -= dt;
+      while (b.bladeTick <= 0 && b.bladesLeft > 0) {
+        b.bladeTick += 1.0 / sk.sandBlades.perSecond;
+        b.bladesLeft -= 1;
+        const a = Math.random() * Math.PI * 2;
+        const r = 4.0 + Math.random() * 14.0;
+        const ox = b.pos.x + Math.cos(a) * r;
+        const oz = b.pos.z + Math.sin(a) * r;
+        const oy = world.getHeightAt(ox, oz) + 0.6;
+        const orig = new THREE.Vector3(ox, oy, oz);
+        const dir = new THREE.Vector3(player.pos.x - ox, (player.pos.y + 1.5) - oy, player.pos.z - oz).normalize();
+        _spawnRedScorpionBlade(orig, dir, sk.sandBlades.damage, sk.sandBlades.speed, false);
+      }
+      if (b.bladesLeft <= 0) {
+        b.state = 'chase';
+        b.stateTimer = 0;
+        b.skillGapTimer = 1.4;
+      }
+    } else if (b.state === 'sand_saber') {
+      b.stateTimer += dt;
+      animState = 'sand_saber';
+      b.rotY = Math.atan2(dx, dz);
+      if (!b.saberFired && b.stateTimer >= sk.sandSaber.windup) {
+        b.saberFired = true;
+        const len = Math.max(14, Math.min(55, distP + 6.0));
+        const dir = new THREE.Vector3(dx, 0, dz).normalize();
+        const sm = window.Entities3D.createGroundSandSaberMesh(len);
+        sm.position.set(b.pos.x, groundY, b.pos.z);
+        sm.rotation.y = Math.atan2(dir.x, dir.z);
+        scene.add(sm);
+        redScorpionSabers.push({
+          mesh: sm,
+          origin: new THREE.Vector3(b.pos.x, groundY, b.pos.z),
+          dir,
+          length: len,
+          travelTime: sk.sandSaber.travelTime,
+          width: sk.sandSaber.width,
+          damage: sk.sandSaber.damage,
+          age: 0,
+          hit: false
+        });
+        AUDIO.namelessSkySlash();
+      }
+      if (b.stateTimer >= sk.sandSaber.windup + 0.55) {
+        b.state = 'chase';
+        b.stateTimer = 0;
+        b.skillGapTimer = 1.3;
+      }
+    } else if (b.state === 'desert_cage') {
+      b.stateTimer += dt;
+      animState = 'cast';
+      if (!b.cageWarnDone && b.stateTimer >= sk.desertCage.warnTime) {
+        b.cageWarnDone = true;
+        if (redScorpionCageWarn) { scene.remove(redScorpionCageWarn); redScorpionCageWarn = null; }
+        if (redScorpionCageMesh) scene.remove(redScorpionCageMesh);
+        redScorpionCageMesh = window.Entities3D.createDesertCageMesh(sk.desertCage.radius);
+        redScorpionCageMesh.position.copy(b.cageCenter);
+        scene.add(redScorpionCageMesh);
+        AUDIO.ironPrison();
+        if (!player.dead && Math.hypot(player.pos.x - b.cageCenter.x, player.pos.z - b.cageCenter.z) <= sk.desertCage.radius + 0.8) {
+          player.desertCageTimer = sk.desertCage.duration;
+          player.desertCageCenter.copy(b.cageCenter);
+          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.2, player.pos.z), '⛓️ 被關進沙漠牢籠 10 秒！', '#ffb84d', 22);
+        }
+      }
+      if (b.stateTimer >= sk.desertCage.warnTime + 0.45) {
+        b.state = 'chase';
+        b.stateTimer = 0;
+        b.skillGapTimer = 1.35;
+      }
+    } else if (b.state === 'desert_soften' || b.state === 'triple_tornado') {
+      b.stateTimer += dt;
+      animState = 'cast';
+      if (b.stateTimer >= 0.75) {
+        b.state = 'chase';
+        b.stateTimer = 0;
+        b.skillGapTimer = 1.35;
+      }
+    } else if (b.state === 'sand_burrow') {
+      b.stateTimer += dt;
+      if (b.burrowHidden && b.stateTimer >= sk.sandBurrow.hideTime) {
+        b.burrowHidden = false;
+        const bx = player.pos.x - Math.sin(player.rotY) * 6.5;
+        const bz = player.pos.z - Math.cos(player.rotY) * 6.5;
+        const by = world.getHeightAt(bx, bz);
+        b.pos.set(bx, by, bz);
+        b.meshData.root.position.copy(b.pos);
+        b.meshData.root.visible = true;
+        _spawnRedScorpionHole(bx, bz, 1.3, 3.0);
+        AUDIO.dash();
+      }
+      if (b.stateTimer >= sk.sandBurrow.hideTime + 0.45) {
+        b.state = 'chase';
+        b.stateTimer = 0;
+        b.skillGapTimer = 1.05;
+      }
+    } else if (b.state === 'sandstorm') {
+      b.stateTimer += dt;
+      animState = 'cast';
+      if (redScorpionStormMesh) {
+        redScorpionStormMesh.position.copy(b.pos);
+        const su = redScorpionStormMesh.userData;
+        if (su) {
+          if (su.wall) su.wall.rotation.y += dt * 4.2;
+          if (su.midWall) su.midWall.rotation.y -= dt * 6.5;
+          if (su.debrisGrp) su.debrisGrp.rotation.y += dt * 7.5;
+        }
+      }
+      b.stormTick -= dt;
+      if (b.stormTick <= 0 && !player.dead) {
+        b.stormTick = 0.5;
+        if (distP <= sk.sandstorm.radius && Math.abs(player.pos.y - b.pos.y) <= 16.0) {
+          damagePlayer(Math.round(sk.sandstorm.dps * 0.5), '沙盜赤蠍・沙塵暴');
+        }
+      }
+      if (b.stateTimer >= sk.sandstorm.duration) {
+        if (redScorpionStormMesh) { scene.remove(redScorpionStormMesh); redScorpionStormMesh = null; }
+        b.state = 'chase';
+        b.stateTimer = 0;
+        b.skillGapTimer = 1.35;
+      }
+    }
+
+    if (!inPlayerDom && !b.inDesertSeaDomain) {
+      const cdx = b.pos.x - b.home.x;
+      const cdz = b.pos.z - b.home.z;
+      const dC = Math.hypot(cdx, cdz);
+      if (dC > 72 && dC > 0.01) {
+        b.pos.x = b.home.x + (cdx / dC) * 72;
+        b.pos.z = b.home.z + (cdz / dC) * 72;
+      }
+    }
+
+    b.meshData.root.position.copy(b.pos);
+    b.meshData.root.rotation.y = b.rotY;
+    window.Entities3D.animateRedScorpionBoss(b.meshData, animState, elapsed, dt);
+    updateBossHUD();
+  }
+
   let sectMasterBoss = null;
   const sectMasterProjs = [];
   const sectMasterFirePatches = [];
@@ -18009,6 +19045,7 @@
         if (firstElderBoss && firstElderBoss.alive && inR(firstElderBoss.pos, 3.0)) damageFirstElderBoss(dmg, true);
         if (sectMasterBoss && sectMasterBoss.alive && inR(sectMasterBoss.pos, 3.2)) damageSectMasterBoss(dmg, true);
         if (berserkApeBoss && berserkApeBoss.alive && inR(berserkApeBoss.pos, 3.6)) damageBerserkApeBoss(dmg, true);
+        if (redScorpionBoss && redScorpionBoss.alive && inR(redScorpionBoss.pos, 3.2)) damageRedScorpionBoss(dmg, true);
         elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 2.2)) damageElderClone(cl, dmg, true); });
       }
 
@@ -18465,6 +19502,7 @@
       if (firstElderBoss && firstElderBoss.alive) tryBeamHit(firstElderBoss.pos, () => damageFirstElderBoss(tickDmg, false), 0.8);
       if (sectMasterBoss && sectMasterBoss.alive) tryBeamHit(sectMasterBoss.pos, () => damageSectMasterBoss(tickDmg, false), 0.8);
       if (berserkApeBoss && berserkApeBoss.alive) tryBeamHit(berserkApeBoss.pos, () => damageBerserkApeBoss(tickDmg, false), 1.1);
+      if (redScorpionBoss && redScorpionBoss.alive) tryBeamHit(redScorpionBoss.pos, () => damageRedScorpionBoss(tickDmg, false), 0.9);
       elderClones.forEach((cl) => { if (cl.alive) tryBeamHit(cl.pos, () => damageElderClone(cl, tickDmg, false), 0.7); });
     }
   }
@@ -19125,6 +20163,7 @@
           if (firstElderBoss && firstElderBoss.alive && hitAt(firstElderBoss.pos, 2.8)) damageFirstElderBoss(fb.damage, true);
           if (sectMasterBoss && sectMasterBoss.alive && hitAt(sectMasterBoss.pos, 3.0)) damageSectMasterBoss(fb.damage, true);
           if (berserkApeBoss && berserkApeBoss.alive && hitAt(berserkApeBoss.pos, 3.6)) damageBerserkApeBoss(fb.damage, true);
+          if (redScorpionBoss && redScorpionBoss.alive && hitAt(redScorpionBoss.pos, 3.2)) damageRedScorpionBoss(fb.damage, true);
           elderClones.forEach((cl) => { if (cl.alive && hitAt(cl.pos, 2.0)) damageElderClone(cl, fb.damage, true); });
           ancientWaterSouls.forEach((as) => { if (as.alive && hitAt(as.pos, 1.3)) damageAncientWaterSoul(as, fb.damage, true); });
           summonedBloodWolves.forEach((sw) => { if (sw.alive && hitAt(sw.pos, 1.0)) damageSummonedBloodWolf(sw, fb.damage, true); });
@@ -22432,6 +23471,7 @@
             if (firstElderBoss && firstElderBoss.alive && hitR(firstElderBoss.pos, 2.8)) damageFirstElderBoss(bp.damage, true);
             if (sectMasterBoss && sectMasterBoss.alive && hitR(sectMasterBoss.pos, 3.0)) damageSectMasterBoss(bp.damage, true);
             if (berserkApeBoss && berserkApeBoss.alive && hitR(berserkApeBoss.pos, 3.6)) damageBerserkApeBoss(bp.damage, true);
+            if (redScorpionBoss && redScorpionBoss.alive && hitR(redScorpionBoss.pos, 3.2)) damageRedScorpionBoss(bp.damage, true);
             elderClones.forEach((cl) => { if (cl.alive && hitR(cl.pos, 2.0)) damageElderClone(cl, bp.damage, true); });
             ancientWaterSouls.forEach((as) => { if (as.alive && hitR(as.pos, 1.3)) damageAncientWaterSoul(as, bp.damage, true); });
             summonedBloodWolves.forEach((sw) => { if (sw.alive && hitR(sw.pos, 1.0)) damageSummonedBloodWolf(sw, bp.damage, true); });
@@ -22652,6 +23692,9 @@
     if (berserkApeBoss && berserkApeBoss.alive && berserkApeBoss.engaged) {
       resetBerserkApeBoss();
     }
+    if (redScorpionBoss && redScorpionBoss.alive && redScorpionBoss.engaged) {
+      resetRedScorpionBoss();
+    }
     clearEnemyProjectilesAndPrisons();
 
     const overlay = document.getElementById('death-overlay');
@@ -22807,6 +23850,9 @@
     }
     if (berserkApeBoss && berserkApeBoss.alive) {
       checkHit(berserkApeBoss.pos, 3.8, () => damageBerserkApeBoss(dmg, isThirdHit));
+    }
+    if (redScorpionBoss && redScorpionBoss.alive) {
+      checkHit(redScorpionBoss.pos, 3.4, () => damageRedScorpionBoss(dmg, isThirdHit));
     }
     elderClones.forEach((cl) => {
       if (cl.alive) checkHit(cl.pos, 2.0, () => damageElderClone(cl, dmg, isThirdHit));
@@ -22969,6 +24015,7 @@
     if (firstElderBoss && firstElderBoss.alive && Math.hypot(firstElderBoss.pos.x - player.pos.x, firstElderBoss.pos.z - player.pos.z) <= radius + 2.4) damageFirstElderBoss(dmg, true);
     if (sectMasterBoss && sectMasterBoss.alive && Math.hypot(sectMasterBoss.pos.x - player.pos.x, sectMasterBoss.pos.z - player.pos.z) <= radius + 2.6) damageSectMasterBoss(dmg, true);
     if (berserkApeBoss && berserkApeBoss.alive && Math.hypot(berserkApeBoss.pos.x - player.pos.x, berserkApeBoss.pos.z - player.pos.z) <= radius + 3.2) damageBerserkApeBoss(dmg, true);
+    if (redScorpionBoss && redScorpionBoss.alive && Math.hypot(redScorpionBoss.pos.x - player.pos.x, redScorpionBoss.pos.z - player.pos.z) <= radius + 3.0) damageRedScorpionBoss(dmg, true);
     ancientWaterSouls.forEach((as) => {
       if (as.alive && Math.abs(as.pos.y - player.pos.y) <= 5.5 && Math.hypot(as.pos.x - player.pos.x, as.pos.z - player.pos.z) <= radius + 1.2) {
         damageAncientWaterSoul(as, dmg, true);
@@ -23524,6 +24571,13 @@
             bestTarget = { kind: 'berserk_ape', ref: berserkApeBoss };
           }
         }
+        if (redScorpionBoss && redScorpionBoss.alive && (redScorpionBoss.engaged || Math.hypot(redScorpionBoss.pos.x - player.pos.x, redScorpionBoss.pos.z - player.pos.z) < 58)) {
+          const d = Math.hypot(redScorpionBoss.pos.x - z.pos.x, redScorpionBoss.pos.z - z.pos.z);
+          if (d < bestDist + 14) {
+            bestDist = d;
+            bestTarget = { kind: 'red_scorpion', ref: redScorpionBoss };
+          }
+        }
 
         if (bestTarget) {
           const tx = bestTarget.ref.pos.x;
@@ -23568,6 +24622,7 @@
             else if (bestTarget.kind === 'first_elder') damageFirstElderBoss(z.damage, false);
             else if (bestTarget.kind === 'sect_master') damageSectMasterBoss(z.damage, false);
             else if (bestTarget.kind === 'berserk_ape') damageBerserkApeBoss(z.damage, false);
+            else if (bestTarget.kind === 'red_scorpion') damageRedScorpionBoss(z.damage, false);
             else if (bestTarget.kind === 'elder_clone') damageElderClone(bestTarget.ref, z.damage, false);
             else if (bestTarget.kind === 'ancient_soul') damageAncientWaterSoul(bestTarget.ref, z.damage, false);
           }
@@ -23988,6 +25043,9 @@
     if (player.skillForestDomainCooldown > 0) player.skillForestDomainCooldown = Math.max(0, player.skillForestDomainCooldown - dt);
     if (player.skillSandTornadoCooldown > 0) player.skillSandTornadoCooldown = Math.max(0, player.skillSandTornadoCooldown - dt);
     if (player.skillSandBurrowCooldown > 0) player.skillSandBurrowCooldown = Math.max(0, player.skillSandBurrowCooldown - dt);
+    if (player.skillSandBladeBasicCooldown > 0) player.skillSandBladeBasicCooldown = Math.max(0, player.skillSandBladeBasicCooldown - dt);
+    if (player.skillSandBladeBarrageCooldown > 0) player.skillSandBladeBarrageCooldown = Math.max(0, player.skillSandBladeBarrageCooldown - dt);
+    if (player.skillFireBreathCooldown > 0) player.skillFireBreathCooldown = Math.max(0, player.skillFireBreathCooldown - dt);
     if (player.skillGiantWaterBladeCooldown > 0) player.skillGiantWaterBladeCooldown = Math.max(0, player.skillGiantWaterBladeCooldown - dt);
     if (bellStrikeCooldown > 0) bellStrikeCooldown = Math.max(0, bellStrikeCooldown - dt);
     if (player.hurtFlash > 0) player.hurtFlash -= dt;
@@ -24172,7 +25230,9 @@
     const waterSlowMult = player.waterSlowTimer > 0 ? DATA.ENEMIES.water_ghost.puddleSlowMult : 1.0;
     const chargeMoveMult = goldBlockCharge.active ? 0.65 : 1.0;
     const wolfMoveMult = player.wolfForm ? DATA.PLAYER_BASE.wolfFormSpeedMult : 1.0;
-    const moveMult = (player.swordFlight ? 1.85 : 1.0) * slowMult * waterSlowMult * chargeMoveMult * wolfMoveMult;
+    const desertSoftenMult = (!player.swordFlight && (player.desertSoftenTimer || 0) > 0) ? 0.2 : 1.0;
+    const desertSeaSlowMult = (!player.swordFlight && redScorpionBoss && redScorpionBoss.inDesertSeaDomain) ? 0.5 : 1.0;
+    const moveMult = (player.swordFlight ? 1.85 : 1.0) * slowMult * waterSlowMult * chargeMoveMult * wolfMoveMult * desertSoftenMult * desertSeaSlowMult;
     // 最終移動速度上限：最高不超過初始移速的 7.5 倍（71.25），兼顧爽快感與後期操控穩定
     const effectiveMoveSpeed = Math.min(stats.maxMoveSpeed, stats.moveSpeed * moveMult);
     const effectiveDashSpeed = Math.min(stats.maxMoveSpeed * 1.45, stats.moveSpeed * 2.75);
@@ -24245,6 +25305,15 @@
       const wb = world.WORLD_BOUNDS;
       player.pos.x = Math.max(wb.minX + 3, Math.min(wb.maxX - 3, player.pos.x));
       player.pos.z = Math.max(wb.minZ + 3, Math.min(wb.maxZ - 3, player.pos.z));
+    }
+    if ((player.desertCageTimer || 0) > 0 && player.desertCageCenter) {
+      const cdx = player.pos.x - player.desertCageCenter.x;
+      const cdz = player.pos.z - player.desertCageCenter.z;
+      const d = Math.hypot(cdx, cdz);
+      if (d > 3.2 && d > 0.001) {
+        player.pos.x = player.desertCageCenter.x + (cdx / d) * 3.2;
+        player.pos.z = player.desertCageCenter.z + (cdz / d) * 3.2;
+      }
     }
 
     // 必打 Boss 進度空氣牆（除了【血狼王】與隱藏支線【血狼神】可跳過外，其餘主線 Boss 沒打敗前，不論步行或御劍飛行皆會被無形空氣牆擋下！）
@@ -25395,6 +26464,12 @@
           damageBerserkApeBoss(p.damage, true);
         }
       }
+      if (redScorpionBoss && redScorpionBoss.alive && !p.hitIds.has('red_scorpion')) {
+        if (Math.abs((redScorpionBoss.pos.y + 1.8) - p.pos.y) <= 4.6 && Math.hypot(redScorpionBoss.pos.x - p.pos.x, redScorpionBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 2.2) {
+          p.hitIds.add('red_scorpion');
+          damageRedScorpionBoss(p.damage, true);
+        }
+      }
       elderClones.forEach((cl, ci) => {
         const key = 'elder_clone_' + ci;
         if (cl.alive && !p.hitIds.has(key) && Math.hypot(cl.pos.x - p.pos.x, cl.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 1.1) {
@@ -25527,6 +26602,9 @@
         hit = true;
       } else if (berserkApeBoss && berserkApeBoss.alive && Math.abs((berserkApeBoss.pos.y + 2.2) - sp.pos.y) <= 4.4 && Math.hypot(berserkApeBoss.pos.x - sp.pos.x, berserkApeBoss.pos.z - sp.pos.z) <= 3.6) {
         damageBerserkApeBoss(sp.damage, true);
+        hit = true;
+      } else if (redScorpionBoss && redScorpionBoss.alive && Math.abs((redScorpionBoss.pos.y + 1.8) - sp.pos.y) <= 4.0 && Math.hypot(redScorpionBoss.pos.x - sp.pos.x, redScorpionBoss.pos.z - sp.pos.z) <= 3.2) {
+        damageRedScorpionBoss(sp.damage, true);
         hit = true;
       } else if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs((namelessSoulBoss.pos.y + 1.6) - sp.pos.y) <= 3.2 && Math.hypot(namelessSoulBoss.pos.x - sp.pos.x, namelessSoulBoss.pos.z - sp.pos.z) < 2.6) {
         damageNamelessSoulBoss(sp.damage, true);
@@ -25991,6 +27069,17 @@
       overlayCtx.fillStyle = '#ffd87a';
       overlayCtx.fillText(bannerTxt, bx, by);
       overlayCtx.restore();
+    }
+    if (redScorpionBoss && redScorpionBoss.alive && Math.hypot(redScorpionBoss.pos.x - player.pos.x, redScorpionBoss.pos.z - player.pos.z) < 125) {
+      const rp = projectToScreen(new THREE.Vector3(redScorpionBoss.pos.x, redScorpionBoss.pos.y + 5.2, redScorpionBoss.pos.z));
+      if (rp) {
+        overlayCtx.font = 'bold 15px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        overlayCtx.textAlign = 'center';
+        const dTag = redScorpionBoss.inDesertSeaDomain ? '【沙漠之海領域】' : '';
+        const rTxt = `🦂 沙盜之王・赤蠍${dTag}（HP ${Math.ceil(redScorpionBoss.hp).toLocaleString()} / 230,000）`;
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.85)'; overlayCtx.fillText(rTxt, rp.x + 1, rp.y + 1);
+        overlayCtx.fillStyle = '#ff6a42'; overlayCtx.fillText(rTxt, rp.x, rp.y);
+      }
     }
     if (berserkApeBoss && berserkApeBoss.alive && Math.hypot(berserkApeBoss.pos.x - player.pos.x, berserkApeBoss.pos.z - player.pos.z) < 125) {
       const ap = projectToScreen(new THREE.Vector3(berserkApeBoss.pos.x, berserkApeBoss.pos.y + 6.4, berserkApeBoss.pos.z));
@@ -26921,6 +28010,16 @@
         if (costEl) costEl.textContent = playerSandTornadoes.length > 0 ? '龍捲風肆虐中' : '耗160·7s捲上天';
       } else if (abId === 'sand_burrow') {
         setSlotCd(player.skillSandBurrowCooldown, 10.0);
+      } else if (abId === 'sand_blade_basic') {
+        setSlotCd(player.skillSandBladeBasicCooldown, 1.0);
+        if (costEl) costEl.textContent = '耗25 · CD 1秒';
+      } else if (abId === 'sand_blade_barrage') {
+        setSlotCd(player.skillSandBladeBarrageCooldown, 18.0);
+        if (costEl) costEl.textContent = playerSandBarrage.active ? `狂射中 ${playerSandBarrage.remaining}` : '10道/s共50道·CD18s';
+      } else if (abId === 'fire_breath_arrays') {
+        setSlotCd(player.skillFireBreathCooldown, 16.0);
+        if (costEl) costEl.textContent = playerFireBreath.active ? `噴火中 ${playerFireBreath.timer.toFixed(0)}s` : '雙側法陣·0.5倍/s';
+        if (btnEl) btnEl.classList.toggle('active-flight', playerFireBreath.active);
         if (costEl) costEl.textContent = '耗60·遁地≤100m';
       } else if (abId === 'water_beam') {
         if (cdEl) cdEl.textContent = '';
@@ -27072,6 +28171,7 @@
     const barWrap = document.getElementById('boss-hud');
     if (!barWrap) return;
 
+    const showRedScorpion = redScorpionBoss && redScorpionBoss.alive && redScorpionBoss.engaged;
     const showBerserkApe = berserkApeBoss && berserkApeBoss.alive && berserkApeBoss.engaged;
     const showNameless = namelessSoulBoss && namelessSoulBoss.alive && namelessSoulBoss.engaged;
     const showSectMaster = sectMasterBoss && sectMasterBoss.alive && sectMasterBoss.engaged;
@@ -27099,7 +28199,7 @@
       }
     };
 
-    if (!showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       if (AUDIO.setBgmMode) AUDIO.setBgmMode('calm');
       syncBgmBtn('calm');
@@ -27115,6 +28215,28 @@
     const castName = document.getElementById('boss-cast-name');
     const castFill = document.getElementById('boss-cast-fill');
 
+    if (showRedScorpion) {
+      if (tagEl) tagEl.textContent = redScorpionBoss.inDesertSeaDomain ? '🏜️ 領域・沙漠之海（開御劍可免減速＆沙洞！）' : '🦂 流沙地帶・沙盜之王（靈力灌注萬沙）';
+      if (nameEl) nameEl.textContent = redScorpionBoss.cfg.name;
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(redScorpionBoss.hp).toLocaleString()} / ${redScorpionBoss.maxHp.toLocaleString()}`;
+      document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (redScorpionBoss.hp / redScorpionBoss.maxHp) * 100)}%`;
+      if (castWrap) {
+        castWrap.classList.remove('hidden');
+        const rm = {
+          sand_blades: '⚔️ 【沙刃】大地破沙狂射 50 道沙刃（10/秒 · 400傷）！',
+          sand_saber: '🗡️ 【沙刀】地底直線 0.2 秒突刺沙刀（1200傷）！',
+          desert_cage: '⛓️ 【沙漠牢籠】0.2 秒預警合圍困鎖 10 秒！',
+          desert_soften: '🏜️ 【沙漠軟化】流沙蠕動！地面移速降至 20%！',
+          sand_burrow: '🕳️ 【沙洞】赤蠍遁地突襲身後！',
+          triple_tornado: '🌪️ 【三重沙龍捲】三道狂暴沙龍捲同時襲來！',
+          sandstorm: '🌪️ 【沙塵暴】全場風沙肆虐 5 秒！'
+        };
+        const rd = { sand_blades: 5.0, sand_saber: 0.9, desert_cage: 0.65, desert_soften: 0.75, sand_burrow: 1.0, triple_tornado: 0.75, sandstorm: 5.0 };
+        castName.textContent = rm[redScorpionBoss.state] || '🦂 赤蠍操控萬沙蓄勢待發…（50m內連射1000傷普攻沙刃 · 65%開沙漠之海！）';
+        castFill.style.width = `${Math.min(100, (redScorpionBoss.stateTimer / (rd[redScorpionBoss.state] || 1.5)) * 100)}%`;
+      }
+      return;
+    }
     if (showBerserkApe) {
       if (tagEl) tagEl.textContent = '🏟️ 無主之城・黑市鬥獸場擂台下 · 百勝半妖冠軍';
       if (nameEl) nameEl.textContent = berserkApeBoss.cfg.name;
@@ -28283,6 +29405,7 @@
     if (playerDomainState.active) endPlayerDomainExpansion(true);
     if (sectMasterBoss && sectMasterBoss.alive && sectMasterBoss.engaged) resetSectMasterBoss();
     if (berserkApeBoss && berserkApeBoss.alive && berserkApeBoss.engaged) resetBerserkApeBoss();
+    if (redScorpionBoss && redScorpionBoss.alive && redScorpionBoss.engaged) resetRedScorpionBoss();
     spiritBoatSailAnim.active = true;
     spiritBoatSailAnim.timer = 0;
     spiritBoatSailAnim.duration = 1.55;
@@ -28319,7 +29442,7 @@
         camCtrl.yaw = 0;
         if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
         if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
-        if (wp.id === 'endless_desert' || wp.id === 'demon_cave' || wp.id === 'lawless_city' || wp.id === 'sand_gang_turf' || wp.id === 'colosseum') {
+        if (wp.id === 'endless_desert' || wp.id === 'demon_cave' || wp.id === 'lawless_city' || wp.id === 'sand_gang_turf' || wp.id === 'colosseum' || wp.id === 'quicksand_zone') {
           if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
         }
         updateHUD();
@@ -28514,6 +29637,13 @@
       state.sandTornadoUnlocked = true;
     } else if (abId === 'sand_burrow') {
       state.sandBurrowUnlocked = true;
+    } else if (abId === 'sand_blade_basic') {
+      state.sandBladeBasicUnlocked = true;
+    } else if (abId === 'sand_blade_barrage') {
+      state.sandBladeBarrageUnlocked = true;
+    } else if (abId === 'fire_breath_arrays') {
+      state.fireElementUnlocked = true;
+      state.fireBreathArraysUnlocked = true;
     } else if (abId === 'one_sword_opens_heaven') {
       state.oneSwordOpensHeavenUnlocked = true;
     } else if (abId === 'water_beam') {
@@ -29696,6 +30826,16 @@
           if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
           if (playerDomainState.active) endPlayerDomainExpansion(true);
           tx = 0; tz = -4102; rotY = Math.PI; yaw = 0; msg = '🦍 已傳送至【無主之城・黑市鬥獸場】南門！步入擂台下即可挑戰 20 萬血【狂戰魔猿】！'; col = 0xff5a36;
+        } else if (dest === 'red_scorpion') {
+          unlockAllGates();
+          state.waterElementUnlocked = true;
+          state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
+          state.sectMasterDefeated = Math.max(1, state.sectMasterDefeated || 0);
+          state.spiritBoatUnlocked = true;
+          if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
+          if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
+          if (playerDomainState.active) endPlayerDomainExpansion(true);
+          tx = 0; tz = -4355; rotY = Math.PI; yaw = 0; msg = '🦂 已傳送至無主之城北門外【流沙地帶】！前方即為 23 萬血【沙盜之王・赤蠍】！'; col = 0xff6a42;
         }
         closeModals();
         player.pos.set(tx, world.getHeightAt(tx, tz), tz);
@@ -30431,6 +31571,7 @@
     initSectMasterBoss();
     initSandGangWavePool();
     initBerserkApeBoss();
+    initRedScorpionBoss();
     if (world && world.setRearWallBroken) {
       world.setRearWallBroken(Boolean(state.rearWallBroken));
     }
@@ -30469,7 +31610,7 @@
     const allBosses = [
       boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces,
       poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss,
-      zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss, sectMasterBoss, berserkApeBoss
+      zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss, sectMasterBoss, berserkApeBoss, redScorpionBoss
     ];
     for (let i = 0; i < allBosses.length; i++) {
       const b = allBosses[i];
@@ -30637,6 +31778,8 @@
         if (_bossShouldTick(sectMasterBoss, 210) || sectMasterProjs.length > 0 || sectMasterFirePatches.length > 0 || sectMasterSwordPillars.length > 0 || sectMasterDomainSwords.length > 0 || sectMasterMeteors.length > 0) updateSectMasterBoss(effDt, simElapsed);
         updateSandGangEffects(effDt);
         if (_bossShouldTick(berserkApeBoss, 220) || berserkApeQuakeRings.length > 0 || berserkApeWindStreams.length > 0 || berserkApeCraters.length > 0 || berserkApeDebris.length > 0 || berserkApeGrabClaws.length > 0) updateBerserkApeBoss(effDt, simElapsed);
+        if (_bossShouldTick(redScorpionBoss, 260) || apeIntelCutscene.active || redScorpionBlades.length > 0 || redScorpionSabers.length > 0 || redScorpionTornadoes.length > 0 || redScorpionHoles.length > 0 || (redScorpionBoss && redScorpionBoss.inDesertSeaDomain)) updateRedScorpionBoss(effDt, simElapsed);
+        updatePlayerSandAndFireSkills(dt);
       if (player.meshData && player.meshData.pAxeBladeMat && isPlayerWieldingPanguAxe()) {
         player.meshData.pAxeBladeMat.emissiveIntensity = 0.72 + Math.sin(simElapsed * 3.8) * 0.22;
       }

@@ -1315,6 +1315,30 @@ window.GAME_DATA = (() => {
         antiAirGrab: { name: '裂空抓下', windup: 0.32, leapTime: 0.40, slamTime: 0.30, damage: 900, triggerMinAlt: 2.6, cooldown: 7.5 }
       }
     },
+    boss_red_scorpion: {
+      id: 'boss_red_scorpion',
+      name: '沙盜之王・赤蠍',
+      shortName: '沙盜赤蠍',
+      title: '流沙地帶悍匪之王 · 靈力灌注萬沙 · 掌握穿越死亡沙暴路線圖（小 Boss）',
+      maxHp: 230000,           // 血量 23 萬
+      moveSpeed: 9.8,
+      aggroRange: 58,
+      leashRange: 145,
+      exp: 26000,
+      spiritStones: 75000,
+      respawnTime: 90,
+      skills: {
+        basicSandBlade: { name: '普攻沙刃', range: 50.0, damage: 1000, speed: 44, cooldown: 2.2 },
+        sandBlades: { name: '沙刃', perSecond: 10, totalCount: 50, damage: 400, speed: 42 },
+        sandSaber: { name: '沙刀', windup: 0.35, travelTime: 0.2, damage: 1200, width: 3.4 },
+        desertCage: { name: '沙漠牢籠', warnTime: 0.2, duration: 10.0, radius: 4.0 },
+        desertSoften: { name: '沙漠軟化', duration: 6.5, speedMult: 0.2, radius: 48.0 },
+        desertSeaDomain: { name: '領域・沙漠之海', hpThreshold: 0.65, duration: 24.0, speedMult: 0.5, holeInterval: 2.4, bladeInterval: 0.45, bladeDamage: 380 },
+        sandBurrow: { name: '沙洞', hideTime: 0.55 },
+        tripleTornado: { name: '三重沙龍捲', count: 3, duration: 6.5, dps: 420, radius: 7.5 },
+        sandstorm: { name: '沙塵暴', duration: 5.0, dps: 520, radius: 26.0 }
+      }
+    },
     boss_zhao_wuji: {
       id: 'boss_zhao_wuji',
       name: '青雲宗外門長老・趙無極',
@@ -1689,6 +1713,30 @@ window.GAME_DATA = (() => {
       category: '西漠沙術',
       costText: '耗60·遁地瞬移滑鼠(≤100m)·CD10s',
       desc: '於無主之城商鋪購得的遁沙身法！在自己腳下開啟流沙洞口墜入地底，瞬間潛行傳送至滑鼠所指位置（最遠 100 公尺），再開一處沙洞破土躍出！（冷卻 10 秒）'
+    },
+    sand_blade_basic: {
+      id: 'sand_blade_basic',
+      name: '普攻沙刃',
+      icon: '🗡️',
+      category: '赤蠍沙術',
+      costText: '耗25·CD 1秒·極速飛刃',
+      desc: '擊敗【沙盜之王・赤蠍】獲得的極速沙刃！冷卻僅 1 秒，朝前方瞬發一道鋒銳赤金沙刃貫穿敵人，造成基礎攻擊 1.8 倍傷害！（冷卻 1 秒）'
+    },
+    sand_blade_barrage: {
+      id: 'sand_blade_barrage',
+      name: '沙刃',
+      icon: '⚔️',
+      category: '赤蠍沙術',
+      costText: '耗160·10道/s共50道·CD18s',
+      desc: '擊敗【沙盜之王・赤蠍】獲得的萬沙齊發絕學！從周遭地面不斷破沙召喚鋒銳沙刃朝目標狂轟，每秒 10 道、共 50 道（持續 5 秒），每道造成基礎傷害 0.25 倍！（冷卻 18 秒）'
+    },
+    fire_breath_arrays: {
+      id: 'fire_breath_arrays',
+      name: '火・噴火',
+      icon: '🔥',
+      category: '火行神通',
+      costText: '耗120·雙側法陣噴火·每秒0.5倍基傷·CD16s',
+      desc: '擊敗赤蠍再破兩道枷鎖覺醒的【火】之神通！於身體左右兩側展開熾烈赤炎法陣，持續 8 秒朝前方噴出雙道烈焰火柱，每秒對火柱內所有敵人造成基礎傷害一半（0.5 倍）的灼燒傷害！（冷卻 16 秒）'
     }
   };
 
@@ -1738,7 +1786,8 @@ window.GAME_DATA = (() => {
     { id: 'endless_desert', region: '第四域・西漠罪土', name: '無盡沙海', desc: '青雲宗後方沙海・10隻毒巨蠍棲地', x: 0, z: -2765, radius: 130 },
     { id: 'lawless_city', region: '第四域・西漠罪土', name: '無主之城（超巨型荒漠大城）', desc: '流放罪修聚集之城・黑市商鋪／混混聚集地／鬥獸場', x: 0, z: -3645, radius: 260 },
     { id: 'sand_gang_turf', region: '第四域・西漠罪土', name: '無主之城・混混聚集地', desc: '120人4波沙幫混混（沙洞＆沙塵暴）', x: -155, z: -3855, radius: 140 },
-    { id: 'colosseum', region: '第四域・西漠罪土', name: '無主之城・黑市鬥獸場', desc: '百勝冠軍・狂戰魔猿（20萬血）擂台下', x: 0, z: -4055, radius: 140 }
+    { id: 'colosseum', region: '第四域・西漠罪土', name: '無主之城・黑市鬥獸場', desc: '百勝冠軍・狂戰魔猿（20萬血）擂台下', x: 0, z: -4055, radius: 140 },
+    { id: 'quicksand_zone', region: '第四域・西漠罪土', name: '流沙地帶（沙盜之王・赤蠍）', desc: '無主之城北門外流沙劫道・23萬血小 Boss 赤蠍', x: 0, z: -4355, radius: 140 }
   ];
 
   function createWanHuoSword() {

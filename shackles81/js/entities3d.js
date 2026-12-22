@@ -10962,6 +10962,240 @@ window.Entities3D = (() => {
     return grp;
   }
 
+  // ============================================================================
+  // 流沙地帶小 Boss：沙盜之王・赤蠍（高大威嚴赤蠍大盜＋背後赤沙蠍尾＋環繞沙刃光輪！）
+  // ============================================================================
+  function createRedScorpionBossMesh() {
+    const root = new THREE.Group();
+    const bodyGrp = new THREE.Group();
+    root.add(bodyGrp);
+
+    const cloakMat = new THREE.MeshStandardMaterial({ color: 0x8f1814, emissive: 0x380805, emissiveIntensity: 0.35, roughness: 0.72, side: THREE.DoubleSide });
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x3b2318, roughness: 0.42, metalness: 0.72 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd99b38, emissive: 0x5c3608, emissiveIntensity: 0.35, roughness: 0.32, metalness: 0.85 });
+    const sandGlowMat = new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+    const crimsonGlowMat = new THREE.MeshBasicMaterial({ color: 0xff4526, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xb58056, roughness: 0.65 });
+
+    // 修長矯健的赤蠍戰甲軀幹與大漠赤袍
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.65, 1.85, 10), armorMat);
+    torso.position.y = 2.25;
+    const chestPlate = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 0), goldMat);
+    chestPlate.scale.set(1.05, 0.85, 0.52); chestPlate.position.set(0, 2.55, 0.48);
+    const cape = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.9), cloakMat);
+    cape.position.set(0, 1.9, -0.78); cape.rotation.x = 0.16;
+
+    // 雙肩赤蠍螯甲
+    [-1, 1].forEach((s) => {
+      const sh = new THREE.Mesh(new THREE.ConeGeometry(0.58, 1.15, 6), cloakMat);
+      sh.position.set(s * 1.15, 3.15, 0); sh.rotation.z = -s * 0.75;
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.08, 6, 10), goldMat);
+      trim.position.set(s * 1.02, 3.05, 0); trim.rotation.y = Math.PI * 0.5;
+      bodyGrp.add(sh, trim);
+    });
+
+    // 頭巾面罩與熾紅雙瞳
+    const headGrp = new THREE.Group();
+    headGrp.position.set(0, 3.55, 0.1);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), skinMat);
+    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.66, 0.95, 8), cloakMat);
+    hood.position.set(0, 0.34, -0.06); hood.rotation.x = -0.25;
+    const turban = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.15, 6, 14), goldMat);
+    turban.rotation.x = Math.PI * 0.5; turban.position.y = 0.22;
+    const veil = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 0.34), armorMat);
+    veil.position.set(0, -0.14, 0.28);
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), crimsonGlowMat); eyeL.position.set(-0.16, 0.06, 0.4);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), crimsonGlowMat); eyeR.position.set(0.16, 0.06, 0.4);
+    headGrp.add(head, hood, turban, veil, eyeL, eyeR);
+
+    // 雙臂＋雙柄赤金流沙彎刀
+    function buildScorpionArm(side) {
+      const ag = new THREE.Group();
+      ag.position.set(side * 1.05, 2.95, 0.06);
+      const u = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 1.05, 7), armorMat); u.position.y = -0.45;
+      const f = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.95, 7), goldMat); f.position.set(0, -1.25, 0.16);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.15, 0.36), goldMat);
+      blade.position.set(0, -2.05, 0.85); blade.rotation.x = 0.88;
+      const bladeAura = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.25, 0.48), sandGlowMat);
+      bladeAura.position.copy(blade.position); bladeAura.rotation.copy(blade.rotation);
+      ag.add(u, f, blade, bladeAura);
+      return ag;
+    }
+    const armL = buildScorpionArm(-1);
+    const armR = buildScorpionArm(1);
+
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 1.45, 7), armorMat); legL.position.set(-0.38, 0.72, 0);
+    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 1.45, 7), armorMat); legR.position.set(0.38, 0.72, 0);
+
+    // 背後凌空拱起的赤沙巨蠍毒尾（5 節靈沙尾節＋毒鉤尖刺！）
+    const tailGrp = new THREE.Group();
+    tailGrp.position.set(0, 2.2, -0.55);
+    const tailSegs = [];
+    for (let t = 0; t < 5; t++) {
+      const f = t / 4;
+      const seg = new THREE.Mesh(new THREE.OctahedronGeometry(0.42 - f * 0.14, 0), t % 2 === 0 ? cloakMat : goldMat);
+      seg.position.set(0, f * 2.55, -0.45 - Math.sin(f * Math.PI) * 1.1 + f * 0.95);
+      tailGrp.add(seg);
+      tailSegs.push(seg);
+    }
+    const stinger = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.15, 6), crimsonGlowMat);
+    stinger.position.set(0, 2.85, 0.55); stinger.rotation.x = Math.PI * 0.62;
+    tailGrp.add(stinger);
+
+    // 背後旋轉的萬沙飛刃光環（8 柄懸浮沙刃環繞！）
+    const sandHalo = new THREE.Group();
+    sandHalo.position.set(0, 2.65, -0.65);
+    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.09, 6, 28), sandGlowMat);
+    sandHalo.add(haloRing);
+    const miniBladeGeo = new THREE.ConeGeometry(0.16, 1.1, 4);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const mb = new THREE.Mesh(miniBladeGeo, k % 2 === 0 ? goldMat : crimsonGlowMat);
+      mb.position.set(Math.cos(a) * 2.15, Math.sin(a) * 2.15, 0);
+      mb.rotation.z = a - Math.PI * 0.5;
+      sandHalo.add(mb);
+    }
+
+    bodyGrp.add(torso, chestPlate, cape, headGrp, armL, armR, legL, legR, tailGrp, sandHalo);
+    return { root, bodyGrp, armL, armR, legL, legR, tailGrp, sandHalo, cape };
+  }
+
+  function animateRedScorpionBoss(md, animState, elapsed, dt = 0.016) {
+    if (!md) return;
+    if (md.sandHalo) md.sandHalo.rotation.z += dt * (animState === 'cast' || animState === 'sand_blades' ? 7.5 : 2.4);
+    if (md.tailGrp) md.tailGrp.rotation.x = Math.sin(elapsed * 4.2) * 0.14 + (animState === 'sand_saber' ? 0.35 : 0);
+    if (animState === 'cast' || animState === 'sand_blades') {
+      md.bodyGrp.position.y = 0.45 + Math.sin(elapsed * 12) * 0.12;
+      md.armL.rotation.set(-2.25, 0, -0.65);
+      md.armR.rotation.set(-2.25, 0, 0.65);
+    } else if (animState === 'sand_saber') {
+      md.bodyGrp.position.y = 0.12;
+      md.armL.rotation.set(-1.1, 0, -0.2);
+      md.armR.rotation.set(-1.6, 0, 0.15);
+    } else if (animState === 'chase') {
+      const sw = Math.sin(elapsed * 10);
+      md.bodyGrp.position.y = Math.abs(sw) * 0.18;
+      md.legL.rotation.x = sw * 0.55; md.legR.rotation.x = -sw * 0.55;
+      md.armL.rotation.set(-0.4 + sw * 0.45, 0, -0.2);
+      md.armR.rotation.set(-0.4 - sw * 0.45, 0, 0.2);
+    } else {
+      md.bodyGrp.position.y = Math.sin(elapsed * 2.8) * 0.12;
+      md.legL.rotation.x = 0; md.legR.rotation.x = 0;
+      md.armL.rotation.set(-0.35, 0, -0.2);
+      md.armR.rotation.set(-0.35, 0, 0.2);
+    }
+  }
+
+  // 【沙刃 / 普攻沙刃】赤金流沙飛刃彈道（Boss 與玩家技能共用！）
+  function createSandBladeProjMesh(isLarge = false) {
+    const grp = new THREE.Group();
+    const sc = isLarge ? 1.55 : 1.0;
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xff7b29, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.32 * sc, 2.8 * sc, 4), coreMat);
+    blade.rotation.x = Math.PI * 0.5;
+    const wing = new THREE.Mesh(new THREE.RingGeometry(0.45 * sc, 1.35 * sc, 10, 1, -0.7, 1.4), glowMat);
+    wing.rotation.x = Math.PI * 0.5;
+    grp.add(blade, wing);
+    grp.userData = { coreMat, glowMat };
+    return grp;
+  }
+
+  // 【沙刀】自赤蠍本體地板直線破土疾衝 0.2 秒的巨型流沙利刃！
+  function createGroundSandSaberMesh(length = 24) {
+    const grp = new THREE.Group();
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xff5a26, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const saberMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.95, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const track = new THREE.Mesh(new THREE.PlaneGeometry(2.6, length), lineMat);
+    track.rotation.x = -Math.PI * 0.5;
+    track.position.set(0, 0.16, length * 0.5);
+    const saberPivot = new THREE.Group();
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(1.15, 5.8, 4), saberMat);
+    blade.position.y = 2.8; blade.rotation.x = 0.28;
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 4.6, 3.2), lineMat);
+    crest.position.set(0, 2.3, -0.8);
+    saberPivot.add(blade, crest);
+    grp.add(track, saberPivot);
+    grp.userData = { track, saberPivot, lineMat, saberMat, length };
+    return grp;
+  }
+
+  // 【沙漠牢籠】10 根砂岩符文石柱合圍封困牢籠！
+  function createDesertCageMesh(radius = 4.0) {
+    const grp = new THREE.Group();
+    const pillarMat = new THREE.MeshLambertMaterial({ color: 0xc28a44, emissive: 0x5c2c0a, emissiveIntensity: 0.45 });
+    const runeMat = new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const barGeo = new THREE.CylinderGeometry(0.24, 0.34, 7.6, 6);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const bar = new THREE.Mesh(barGeo, pillarMat);
+      bar.position.set(Math.cos(a) * radius, 3.8, Math.sin(a) * radius);
+      grp.add(bar);
+    }
+    const topRing = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.28, 6, 24), runeMat);
+    topRing.rotation.x = Math.PI * 0.5; topRing.position.y = 7.4;
+    const baseRing = new THREE.Mesh(new THREE.RingGeometry(radius - 0.5, radius + 0.5, 28), runeMat);
+    baseRing.rotation.x = -Math.PI * 0.5; baseRing.position.y = 0.16;
+    grp.add(topRing, baseRing);
+    grp.userData = { runeMat, topRing };
+    return grp;
+  }
+
+  // 【沙漠軟化】整片流沙蠕動泥沼特效！
+  function createDesertSoftenVfxMesh(radius = 46) {
+    const tex = _getApeVfxTextures();
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ map: tex.swirlFloorTex, color: 0xd98a36, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+    const disk = new THREE.Mesh(new THREE.CircleGeometry(radius, 36), mat);
+    disk.rotation.x = -Math.PI * 0.5; disk.position.y = 0.14;
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xff6a26, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(radius - 1.5, radius, 36), ringMat);
+    ring.rotation.x = -Math.PI * 0.5; ring.position.y = 0.18;
+    grp.add(disk, ring);
+    grp.userData = { disk, mat, ringMat };
+    return grp;
+  }
+
+  // 【火・噴火】玩家雙側懸浮赤炎法陣＋雙道熊熊烈焰噴射火柱！
+  function createPlayerTwinFireArraysMesh() {
+    const tex = _getApeVfxTextures();
+    const grp = new THREE.Group();
+    const arrMat = new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const flameOuterMat = new THREE.MeshBasicMaterial({ map: tex.windStreakTex, color: 0xff4514, transparent: true, opacity: 0.76, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const flameCoreMat = new THREE.MeshBasicMaterial({ map: tex.windStreakTex, color: 0xffe885, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const spinDiscs = [];
+    const cones = [];
+
+    [-1, 1].forEach((side) => {
+      const sideGrp = new THREE.Group();
+      sideGrp.position.set(side * 2.15, 1.85, 0.25);
+      // 懸浮火系法陣雙環＋六芒星幾何
+      const disc = new THREE.Group();
+      const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 6, 24), arrMat);
+      const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 6, 18), goldMat);
+      const star1 = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.08, 3), goldMat);
+      const star2 = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.08, 3), goldMat);
+      star2.rotation.z = Math.PI;
+      disc.add(r1, r2, star1, star2);
+      spinDiscs.push(disc);
+
+      // 從法陣向前噴湧而出的雙層烈焰火柱（長 18m）
+      const outerCone = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 0.65, 18.0, 14, 1, true), flameOuterMat);
+      outerCone.rotation.x = Math.PI * 0.5;
+      outerCone.position.z = 9.2;
+      const innerCone = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 0.35, 16.5, 12, 1, true), flameCoreMat);
+      innerCone.rotation.x = Math.PI * 0.5;
+      innerCone.position.z = 8.4;
+      cones.push(outerCone, innerCone);
+
+      sideGrp.add(disc, outerCone, innerCone);
+      grp.add(sideGrp);
+    });
+    grp.userData = { spinDiscs, cones, flameOuterMat, flameCoreMat };
+    return grp;
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -11060,6 +11294,13 @@ window.Entities3D = (() => {
     createVajraQuakeRingMesh,
     createApeSandstormVfxMesh,
     createApeGrabClawVfx,
+    createRedScorpionBossMesh,
+    animateRedScorpionBoss,
+    createSandBladeProjMesh,
+    createGroundSandSaberMesh,
+    createDesertCageMesh,
+    createDesertSoftenVfxMesh,
+    createPlayerTwinFireArraysMesh,
     createLootOrbMesh
   };
 })();

@@ -5258,48 +5258,93 @@ window.World3D = (() => {
       }
       scene.add(forestDomainArenaGroup);
 
-      // ④ 【沙漠之海領域・無盡流沙煉獄】(+440, -5650, r = 76m)：赤蠍專屬領域，整片翻湧流沙海＋旋轉沙暴巨壁！
+      // ④ 【沙漠之海領域・無盡流沙煉獄】(+440, -5650, r = 76m)：赤蠍專屬領域升級版！
+      //    翻湧流沙海＋滾動紋理 36m 沙暴巨壁＋220 顆飛舞金沙＋12 座巨型赤蠍岩拱＋天空血沙日輪！
       const desertSeaArenaGroup = new THREE.Group();
       desertSeaArenaGroup.position.set(DESERT_SEA_ARENA.x, DESERT_SEA_ARENA.y, DESERT_SEA_ARENA.z);
       const dsCanvas = document.createElement('canvas'); dsCanvas.width = dsCanvas.height = 512;
       const dsg = dsCanvas.getContext('2d');
       dsg.translate(256, 256);
       const dsRad = dsg.createRadialGradient(0, 0, 14, 0, 0, 254);
-      dsRad.addColorStop(0, '#e3a244'); dsRad.addColorStop(0.45, '#b86824');
-      dsRad.addColorStop(0.82, '#692812'); dsRad.addColorStop(1, '#2b0d06');
+      dsRad.addColorStop(0, '#f5b852'); dsRad.addColorStop(0.38, '#c97428');
+      dsRad.addColorStop(0.75, '#782b12'); dsRad.addColorStop(1, '#2b0d06');
       dsg.fillStyle = dsRad; dsg.fillRect(-256, -256, 512, 512);
-      for (let rr = 34; rr <= 238; rr += 28) {
-        dsg.strokeStyle = rr % 56 === 0 ? 'rgba(255,214,120,0.68)' : 'rgba(255,112,54,0.52)';
-        dsg.lineWidth = 4;
+      for (let rr = 26; rr <= 242; rr += 22) {
+        dsg.strokeStyle = rr % 44 === 0 ? 'rgba(255,228,136,0.78)' : 'rgba(255,112,54,0.58)';
+        dsg.lineWidth = rr % 44 === 0 ? 5 : 3;
         dsg.beginPath(); dsg.arc(0, 0, rr, 0, Math.PI * 2); dsg.stroke();
       }
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2;
-        dsg.strokeStyle = 'rgba(255,190,92,0.45)'; dsg.lineWidth = 3;
-        dsg.beginPath(); dsg.moveTo(Math.cos(a) * 28, Math.sin(a) * 28);
-        dsg.quadraticCurveTo(Math.cos(a + 0.45) * 140, Math.sin(a + 0.45) * 140, Math.cos(a + 0.25) * 244, Math.sin(a + 0.25) * 244);
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2;
+        dsg.strokeStyle = i % 2 === 0 ? 'rgba(255,214,112,0.56)' : 'rgba(255,96,42,0.48)';
+        dsg.lineWidth = 3.5;
+        dsg.beginPath(); dsg.moveTo(Math.cos(a) * 20, Math.sin(a) * 20);
+        dsg.quadraticCurveTo(Math.cos(a + 0.55) * 140, Math.sin(a + 0.55) * 140, Math.cos(a + 0.32) * 246, Math.sin(a + 0.32) * 246);
         dsg.stroke();
       }
       const dsFloorTex = new THREE.CanvasTexture(dsCanvas);
-      const dsFloor = new THREE.Mesh(new THREE.CircleGeometry(78, 42), new THREE.MeshBasicMaterial({ map: dsFloorTex, side: THREE.DoubleSide }));
+      const dsFloor = new THREE.Mesh(new THREE.CircleGeometry(78, 44), new THREE.MeshBasicMaterial({ map: dsFloorTex, side: THREE.DoubleSide }));
       dsFloor.rotation.x = -Math.PI / 2; dsFloor.position.y = 0.0;
       const dsBase = new THREE.Mesh(new THREE.CylinderGeometry(79, 81, 4.0, 28), new THREE.MeshLambertMaterial({ color: 0x3b1a0c }));
       dsBase.position.y = -2.06;
-      const dsWallMat = new THREE.MeshBasicMaterial({ color: 0xd98a36, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
-      const dsWall = new THREE.Mesh(new THREE.CylinderGeometry(77, 74, 36, 36, 1, true), dsWallMat);
-      dsWall.position.y = 18.0;
-      const dsSkyHalo = new THREE.Mesh(new THREE.TorusGeometry(68, 1.5, 8, 36), new THREE.MeshBasicMaterial({ color: 0xff9a3d, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false }));
-      dsSkyHalo.rotation.x = Math.PI / 2; dsSkyHalo.position.y = 35;
-      desertSeaArenaGroup.add(dsFloor, dsBase, dsWall, dsSkyHalo);
-      const dsSpireGeo = new THREE.ConeGeometry(4.5, 28, 6);
+
+      // 滾動紋理沙暴巨壁（36m 高斜向飛沙結界牆）
+      const dsWallCanvas = document.createElement('canvas'); dsWallCanvas.width = dsWallCanvas.height = 256;
+      const dwg = dsWallCanvas.getContext('2d');
+      dwg.clearRect(0, 0, 256, 256);
+      for (let i = 0; i < 36; i++) {
+        const y = (i / 36) * 256;
+        dwg.strokeStyle = i % 3 === 0 ? 'rgba(255,220,130,0.72)' : (i % 2 === 0 ? 'rgba(220,138,48,0.62)' : 'rgba(165,58,24,0.52)');
+        dwg.lineWidth = 5 + (i % 4) * 3;
+        dwg.beginPath(); dwg.moveTo(-20, y); dwg.bezierCurveTo(90, y - 22, 170, y + 20, 276, y - 14); dwg.stroke();
+      }
+      const dsWallTex = new THREE.CanvasTexture(dsWallCanvas);
+      dsWallTex.wrapS = dsWallTex.wrapT = THREE.RepeatWrapping;
+      dsWallTex.repeat.set(6, 2);
+      const dsWallMat = new THREE.MeshBasicMaterial({ map: dsWallTex, color: 0xffad42, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+      const dsWall = new THREE.Mesh(new THREE.CylinderGeometry(77, 74, 38, 40, 1, true), dsWallMat);
+      dsWall.position.y = 19.0;
+      const dsSkyHalo = new THREE.Mesh(new THREE.TorusGeometry(68, 1.8, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffaa38, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false }));
+      dsSkyHalo.rotation.x = Math.PI / 2; dsSkyHalo.position.y = 36;
+      const dsInnerHalo = new THREE.Mesh(new THREE.TorusGeometry(46, 1.1, 8, 36), new THREE.MeshBasicMaterial({ color: 0xff5a26, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }));
+      dsInnerHalo.rotation.x = Math.PI / 2; dsInnerHalo.position.y = 42;
+      // 穹頂赤金沙蝕烈日
+      const dsEclipse = new THREE.Mesh(new THREE.CircleGeometry(18, 28), new THREE.MeshBasicMaterial({ color: 0x260804, side: THREE.DoubleSide }));
+      dsEclipse.rotation.x = Math.PI / 2; dsEclipse.position.y = 58;
+      const dsEclipseRing = new THREE.Mesh(new THREE.RingGeometry(17.5, 22.5, 32), new THREE.MeshBasicMaterial({ color: 0xff9a2e, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      dsEclipseRing.rotation.x = Math.PI / 2; dsEclipseRing.position.y = 57.6;
+      desertSeaArenaGroup.add(dsFloor, dsBase, dsWall, dsSkyHalo, dsInnerHalo, dsEclipse, dsEclipseRing);
+
+      // 16 座高聳赤蠍砂岩尖塔與懸浮巨型沙刃石碑
+      const dsSpireGeo = new THREE.ConeGeometry(4.8, 32, 6);
+      const dsBladeObGeo = new THREE.ConeGeometry(1.8, 14, 4);
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * Math.PI * 2;
         const sp = new THREE.Mesh(dsSpireGeo, i % 2 === 0 ? desertRockMat : desertDarkRockMat);
-        sp.position.set(Math.cos(a) * 74, 14, Math.sin(a) * 74);
-        sp.rotation.z = (i % 2 === 0 ? 0.16 : -0.16);
-        desertSeaArenaGroup.add(sp);
+        sp.position.set(Math.cos(a) * 74, 15, Math.sin(a) * 74);
+        sp.rotation.z = (i % 2 === 0 ? 0.22 : -0.22);
+        const fb = new THREE.Mesh(dsBladeObGeo, desertGlowMat);
+        fb.position.set(Math.cos(a) * 63, 24 + (i % 3) * 4, Math.sin(a) * 63);
+        fb.rotation.x = Math.PI;
+        desertSeaArenaGroup.add(sp, fb);
       }
-      scene.userData.desertSeaAnim = { dsFloor, dsWall, dsSkyHalo };
+
+      // 220 顆領域內旋轉飛騰的金赤流沙粒子
+      const dsMoteCount = 220;
+      const dsMotePos = new Float32Array(dsMoteCount * 3);
+      for (let i = 0; i < dsMoteCount; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 8 + Math.random() * 64;
+        dsMotePos[i * 3] = Math.cos(a) * r;
+        dsMotePos[i * 3 + 1] = 0.8 + Math.random() * 28;
+        dsMotePos[i * 3 + 2] = Math.sin(a) * r;
+      }
+      const dsMoteGeo = new THREE.BufferGeometry();
+      dsMoteGeo.setAttribute('position', new THREE.BufferAttribute(dsMotePos, 3));
+      const dsMotes = new THREE.Points(dsMoteGeo, new THREE.PointsMaterial({ color: 0xffd166, size: 0.9, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      desertSeaArenaGroup.add(dsMotes);
+
+      scene.userData.desertSeaAnim = { dsFloor, dsWall, dsWallTex, dsSkyHalo, dsInnerHalo, dsMotes };
       scene.add(desertSeaArenaGroup);
 
       // 核心廣場外圍城牆碰撞（配合四座角樓與連接城牆）
@@ -6342,12 +6387,15 @@ window.World3D = (() => {
         }
       }
 
-      // 身處【沙漠之海領域】時，緩慢旋轉翻湧流沙海與沙暴巨壁！
+      // 身處【沙漠之海領域】時，緩慢旋轉翻湧流沙海、滾動沙暴巨壁與漫天金沙微塵！
       const dsa = scene.userData.desertSeaAnim;
       if (dsa && Math.abs(fz - DESERT_SEA_ARENA.z) < 120 && Math.abs(fx - DESERT_SEA_ARENA.x) < 120) {
-        dsa.dsFloor.rotation.z -= dt * 0.16;
-        dsa.dsWall.rotation.y += dt * 0.25;
-        dsa.dsSkyHalo.rotation.z += dt * 0.35;
+        dsa.dsFloor.rotation.z -= dt * 0.22;
+        dsa.dsWall.rotation.y += dt * 0.35;
+        if (dsa.dsWallTex) dsa.dsWallTex.offset.x = (dsa.dsWallTex.offset.x + dt * 0.22) % 1;
+        dsa.dsSkyHalo.rotation.z += dt * 0.42;
+        if (dsa.dsInnerHalo) dsa.dsInnerHalo.rotation.z -= dt * 0.65;
+        if (dsa.dsMotes) dsa.dsMotes.rotation.y += dt * 0.48;
       }
 
       // 身處【火獄領域】內時，即時驅動真實烈焰火海、34m 旋轉火牆與 220 顆熾熱上升火星（離開後零開銷！）

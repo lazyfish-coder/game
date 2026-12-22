@@ -16319,8 +16319,10 @@
         playerFireBreath.mesh.rotation.y = player.rotY;
         const fu = playerFireBreath.mesh.userData;
         if (fu) {
-          if (fu.spinDiscs) fu.spinDiscs.forEach((d, idx) => { d.rotation.z += dt * (idx === 0 ? 7.5 : -7.5); });
-          if (fu.flameOuterMat && fu.flameOuterMat.map) fu.flameOuterMat.map.offset.y = (fu.flameOuterMat.map.offset.y - dt * 2.8) % 1;
+          if (fu.spinDiscs) fu.spinDiscs.forEach((d, idx) => { d.rotation.z += dt * (idx === 0 ? 9.5 : -9.5); });
+          if (fu.cones) fu.cones.forEach((c, idx) => { c.rotation.y += dt * (idx % 2 === 0 ? 8.0 : -10.5); });
+          if (fu.flameOuterMat && fu.flameOuterMat.map) fu.flameOuterMat.map.offset.y = (fu.flameOuterMat.map.offset.y - dt * 3.4) % 1;
+          if (fu.flameMidMat && fu.flameMidMat.map) fu.flameMidMat.map.offset.y = (fu.flameMidMat.map.offset.y - dt * 4.2) % 1;
         }
         playerFireBreath.tick -= dt;
         if (playerFireBreath.tick <= 0) {
@@ -16397,8 +16399,9 @@
       window.Entities3D.animateBerserkApe(md, 'leap_air', elapsed, dt);
       if (p >= 1) {
         AUDIO.bossHeavySlam();
-        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.95);
-        spawnRingVfx(apeIntelCutscene.landPos, 1.0, 12.0, 0xff9a2e, 0.55, 0.25);
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.05);
+        _spawnApeCraterExplosion(apeIntelCutscene.landPos, 11.0, 12);
+        spawnRingVfx(apeIntelCutscene.landPos, 1.0, 13.0, 0xff9a2e, 0.62, 0.28);
         apeIntelCutscene.phase = 'modal';
         apeIntelCutscene.timer = 0;
         showBossRewardsModal({
@@ -16709,6 +16712,13 @@
       const curDist = p * ss.length;
       if (ss.mesh.userData && ss.mesh.userData.saberPivot) {
         ss.mesh.userData.saberPivot.position.z = curDist;
+        const scPop = p < 0.2 ? (0.4 + p * 3.0) : 1.0;
+        ss.mesh.userData.saberPivot.scale.set(scPop, scPop, scPop);
+      }
+      if (ss.age <= ss.travelTime) {
+        const tipX = ss.origin.x + ss.dir.x * curDist;
+        const tipZ = ss.origin.z + ss.dir.z * curDist;
+        spawnSparkBurst(new THREE.Vector3(tipX, ss.origin.y + 1.2, tipZ), 0xffb84d, 4, 7.5);
       }
       if (!ss.hit && !player.dead && ss.age <= ss.travelTime + 0.08) {
         const tipX = ss.origin.x + ss.dir.x * curDist;
@@ -16723,8 +16733,9 @@
       if (ss.age > ss.travelTime) {
         const fade = Math.max(0, 1 - (ss.age - ss.travelTime) / 0.35);
         if (ss.mesh.userData) {
-          if (ss.mesh.userData.lineMat) ss.mesh.userData.lineMat.opacity = fade * 0.85;
-          if (ss.mesh.userData.saberMat) ss.mesh.userData.saberMat.opacity = fade * 0.95;
+          if (ss.mesh.userData.lineMat) ss.mesh.userData.lineMat.opacity = fade * 0.92;
+          if (ss.mesh.userData.coreLineMat) ss.mesh.userData.coreLineMat.opacity = fade * 0.95;
+          if (ss.mesh.userData.saberMat) ss.mesh.userData.saberMat.opacity = fade * 0.96;
         }
       }
       if (ss.age >= ss.travelTime + 0.36) {
@@ -16773,10 +16784,18 @@
 
     if (player.desertCageTimer > 0) {
       player.desertCageTimer = Math.max(0, player.desertCageTimer - dt);
-      if (redScorpionCageMesh && redScorpionCageMesh.userData && redScorpionCageMesh.userData.topRing) {
-        redScorpionCageMesh.userData.topRing.rotation.z += dt * 2.5;
+      if (redScorpionCageMesh && redScorpionCageMesh.userData) {
+        const cu = redScorpionCageMesh.userData;
+        const cageAge = Math.max(0, 10.0 - player.desertCageTimer);
+        const riseP = Math.min(1, cageAge / 0.22);
+        redScorpionCageMesh.scale.set(1.0, 0.1 + riseP * 0.9, 1.0);
+        if (cu.topRing) cu.topRing.rotation.z += dt * 3.8;
+        if (cu.midRing) cu.midRing.rotation.z -= dt * 5.2;
+        if (cu.wall) cu.wall.rotation.y += dt * 2.8;
+        if (cu.wallMat && cu.wallMat.map) cu.wallMat.map.offset.y = (cu.wallMat.map.offset.y - dt * 0.9) % 1;
       }
       if (player.desertCageTimer <= 0 && redScorpionCageMesh) {
+        spawnRingVfx(player.desertCageCenter, 1.0, 6.5, 0xffc857, 0.42, 0.18);
         scene.remove(redScorpionCageMesh);
         redScorpionCageMesh = null;
       }
@@ -16787,8 +16806,17 @@
 
     if (player.desertSoftenTimer > 0) {
       player.desertSoftenTimer = Math.max(0, player.desertSoftenTimer - dt);
-      if (redScorpionSoftenMesh && redScorpionSoftenMesh.userData && redScorpionSoftenMesh.userData.disk) {
-        redScorpionSoftenMesh.userData.disk.rotation.z += dt * 1.4;
+      if (redScorpionSoftenMesh && redScorpionSoftenMesh.userData) {
+        const su = redScorpionSoftenMesh.userData;
+        if (su.disk) su.disk.rotation.z += dt * 1.8;
+        if (su.ripples) {
+          const tNow = performance.now() * 0.006;
+          for (let r = 0; r < su.ripples.length; r++) {
+            const rp = su.ripples[r];
+            const sy = 0.25 + (Math.sin(tNow + rp.phase) * 0.5 + 0.5) * 0.65;
+            rp.mesh.scale.set(1.25, sy, 1.25);
+          }
+        }
       }
       if (player.desertSoftenTimer <= 0 && redScorpionSoftenMesh) {
         scene.remove(redScorpionSoftenMesh);
@@ -16890,15 +16918,19 @@
       if (b.domainHoleTick <= 0 && !player.dead) {
         b.domainHoleTick = sk.desertSeaDomain.holeInterval;
         if (!player.swordFlight) {
-          _spawnRedScorpionHole(player.pos.x, player.pos.z, 1.3, 3.0);
+          _spawnRedScorpionHole(player.pos.x, player.pos.z, 1.5, 3.3);
+          spawnSparkBurst(player.pos, 0xffa834, 14, 10.0);
           const ra = Math.random() * Math.PI * 2;
           const rr = 14 + Math.random() * 38;
           const nx = ar.x + Math.cos(ra) * rr;
           const nz = ar.z + Math.sin(ra) * rr;
           player.pos.set(nx, ar.y, nz);
-          _spawnRedScorpionHole(nx, nz, 1.3, 3.0);
+          _spawnRedScorpionHole(nx, nz, 1.5, 3.3);
+          spawnRingVfx(player.pos, 0.8, 6.2, 0xffaa44, 0.48, 0.22);
           AUDIO.dash();
           addFloatingText(new THREE.Vector3(nx, ar.y + 3.0, nz), '🕳️ 遭沙洞瞬移！（快開御劍！）', '#ffaa44', 21);
+        } else {
+          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 2.8, player.pos.z), '⚔️ 御劍凌空・免疫沙洞！', '#7efffa', 17);
         }
       }
       if (b.domainTimer <= 0) {
@@ -17016,6 +17048,7 @@
         const orig = new THREE.Vector3(ox, oy, oz);
         const dir = new THREE.Vector3(player.pos.x - ox, (player.pos.y + 1.5) - oy, player.pos.z - oz).normalize();
         _spawnRedScorpionBlade(orig, dir, sk.sandBlades.damage, sk.sandBlades.speed, false);
+        if (b.bladesLeft % 3 === 0) spawnRingVfx(new THREE.Vector3(ox, oy - 0.4, oz), 0.3, 2.6, 0xffb84d, 0.24, 0.14);
       }
       if (b.bladesLeft <= 0) {
         b.state = 'chase';
@@ -17104,12 +17137,22 @@
       b.stateTimer += dt;
       animState = 'cast';
       if (redScorpionStormMesh) {
+        const ramp = b.stateTimer < 0.4 ? (b.stateTimer / 0.4) : (b.stateTimer > sk.sandstorm.duration - 0.5 ? Math.max(0.05, (sk.sandstorm.duration - b.stateTimer) / 0.5) : 1.0);
         redScorpionStormMesh.position.copy(b.pos);
+        redScorpionStormMesh.scale.set(0.35 + ramp * 0.65, 0.25 + ramp * 0.75, 0.35 + ramp * 0.65);
         const su = redScorpionStormMesh.userData;
         if (su) {
           if (su.wall) su.wall.rotation.y += dt * 4.2;
-          if (su.midWall) su.midWall.rotation.y -= dt * 6.5;
-          if (su.debrisGrp) su.debrisGrp.rotation.y += dt * 7.5;
+          if (su.midWall) su.midWall.rotation.y -= dt * 6.8;
+          if (su.innerWall) su.innerWall.rotation.y += dt * 10.2;
+          if (su.floorSwirl) su.floorSwirl.rotation.z -= dt * 5.2;
+          if (su.debrisGrp) su.debrisGrp.rotation.y += dt * 8.0;
+          if (su.outerWallMat && su.outerWallMat.map) {
+            su.outerWallMat.map.offset.y = (su.outerWallMat.map.offset.y - dt * 0.95) % 1;
+            su.outerWallMat.opacity = 0.46 * ramp;
+          }
+          if (su.midWallMat) su.midWallMat.opacity = 0.54 * ramp;
+          if (su.innerEyeMat) su.innerEyeMat.opacity = 0.64 * ramp;
         }
       }
       b.stormTick -= dt;

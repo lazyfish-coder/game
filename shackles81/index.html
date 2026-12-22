@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261216cp" />
+  <link rel="stylesheet" href="css/style.css?v=20261216cq" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -153,6 +153,10 @@
           <button id="btn-hud-market-shop" class="hud-btn market-shop-btn hidden" title="邊境市集・天寶道商（快捷鍵 O）：購買渡劫護盾（最多 9 道，每道減傷 50%）">
             <span>🏮 護盾商鋪 <kbd>O</kbd></span>
             <span id="hud-shop-sub" class="btn-sub">100靈石/道</span>
+          </button>
+          <button id="btn-hud-restaurant" class="hud-btn market-shop-btn hidden" title="無主之城特色餐館（快捷鍵 R）：花 100 靈石點餐獲得 ≤1% 料理增益，吃太多次會吃飽！">
+            <span id="hud-rest-title">🍖 餐館點餐 <kbd>R</kbd></span>
+            <span id="hud-rest-sub" class="btn-sub">100靈石 · 飽食 0/5</span>
           </button>
           <button id="btn-hud-strike-bell" class="hud-btn market-shop-btn hidden" title="敲響山頂青雲古鐘（也可直接揮劍敲擊！）">
             <span>🔔 敲響青雲古鐘</span>
@@ -927,6 +931,42 @@
       </div>
     </div>
 
+    <!-- 無主之城・三間特色餐館點餐視窗 (R) -->
+    <div id="modal-restaurant" class="modal-backdrop hidden">
+      <div class="modal-card market-shop-modal">
+        <div class="modal-header">
+          <div>
+            <div class="modal-kicker">LAWLESS CITY DINING · 西漠餐館 <span class="pause-pill">⏸ 外界時間已暫停</span></div>
+            <h3 id="rest-modal-title">🍖 大漠烤羊居</h3>
+          </div>
+          <button class="modal-close" data-close-modal>✕</button>
+        </div>
+
+        <div id="rest-keeper-quote" class="shop-dmg-preview" style="margin-bottom:10px;"></div>
+
+        <div class="cult-summary">
+          <div class="cult-pill highlight">
+            <span class="label">持有靈石</span>
+            <strong id="rest-stones-val">💎 0</strong>
+          </div>
+          <div class="cult-pill">
+            <span class="label">當前飽食度</span>
+            <strong id="rest-fullness-val">🍽️ 0 / 5</strong>
+          </div>
+          <div class="cult-pill">
+            <span class="label">料理增益（上限 1%）</span>
+            <strong id="rest-buffs-val">無增益</strong>
+          </div>
+        </div>
+
+        <div id="rest-full-warning" class="shop-dmg-preview hidden" style="color:#ff8a65;border-color:rgba(255,100,70,0.5);margin-bottom:10px;">
+          🤢 你已經吃太飽撐住了（飽食度 5/5）！暫時吃不下任何食物，先到城裡逛逛或戰鬥消化一下吧！
+        </div>
+
+        <div id="rest-menu-list" class="shop-items-list"></div>
+      </div>
+    </div>
+
     <!-- 邊境市集・天寶道商渡劫護盾商鋪 (O) -->
     <div id="modal-market-shop" class="modal-backdrop hidden">
       <div class="modal-card market-shop-modal">
@@ -1162,13 +1202,13 @@
   </div>
 
   <!-- 遊戲腳本依序載入 -->
-  <script src="js/data.js?v=20261216cp"></script>
-  <script src="js/audio.js?v=20261216cp"></script>
-  <script src="js/boss_vfx_sfx.js?v=20261216cp"></script>
-  <script src="js/boss_models3d.js?v=20261216cp"></script>
-  <script src="js/storyteller.js?v=20261216cp"></script>
-  <script src="js/world3d.js?v=20261216cp"></script>
-  <script src="js/entities3d.js?v=20261216cp"></script>
-  <script src="js/main.js?v=20261216cp"></script>
+  <script src="js/data.js?v=20261216cq"></script>
+  <script src="js/audio.js?v=20261216cq"></script>
+  <script src="js/boss_vfx_sfx.js?v=20261216cq"></script>
+  <script src="js/boss_models3d.js?v=20261216cq"></script>
+  <script src="js/storyteller.js?v=20261216cq"></script>
+  <script src="js/world3d.js?v=20261216cq"></script>
+  <script src="js/entities3d.js?v=20261216cq"></script>
+  <script src="js/main.js?v=20261216cq"></script>
 </body>
 </html>

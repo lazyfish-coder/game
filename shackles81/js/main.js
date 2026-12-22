@@ -85,6 +85,8 @@
     sandGangWavesCleared: false,  // 是否已全殲無主之城混混聚集地 120 人（4 波×30 人）
     berserkApeDefeated: 0,        // 擊敗無主之城鬥獸場冠軍【狂戰魔猿】次數
     berserkApeShacklesBroken: false, // 擊敗狂戰魔猿連破兩鎖（第 22、23 道）
+    foodFullness: 0,              // 無主之城餐館飽食度（0~5，吃滿 5 次即吃飽，隨時間慢慢消化！）
+    foodBuffs: { attackPct: 0, hpPct: 0, energyPct: 0, speedPct: 0, timer: 0 }, // 餐館美食增益（各項上限皆 ≤ 1%）
     bodyPills: 0,                 // 持有【體修丹】數量（可賣千面鬼 10 萬靈石或服用全屬性 +10%）
     bodyPillsEaten: 0,            // 累計已服用【體修丹】數量（每顆全數據永久 +10%）
     hpPills: 0,                   // 持有【氣血丹】數量（按 7 或行囊服用：回滿血量）
@@ -565,6 +567,8 @@
     if (world.SAND_GANG_TURF_CENTER && Math.hypot(player.pos.x - world.SAND_GANG_TURF_CENTER.x, player.pos.z - world.SAND_GANG_TURF_CENTER.z) <= 72) {
       return '無主之城・混混聚集地（沙幫老巢）';
     }
+    const curRest = typeof getCurrentLawlessRestaurant === 'function' ? getCurrentLawlessRestaurant() : null;
+    if (curRest) return `無主之城・${curRest.name}（可按 R 點餐）`;
     if (player.pos.z <= -3610 && player.pos.z >= -4270 && Math.abs(player.pos.x) <= 380) return '西漠罪土・無主之城';
     if (player.pos.z <= -2690) return '西漠罪土・無盡沙海';
     if (player.pos.z <= -2580) return '青雲宗・宗主大殿';
@@ -946,12 +950,17 @@
     const bodyPillCount = Math.max(0, state.bodyPillsEaten || 0);
     const bodyPillMult = Math.pow(1.1, bodyPillCount);
     const totalMult = shackleMult * bodyPillMult;
+    const fb = (state.foodBuffs && state.foodBuffs.timer > 0) ? state.foodBuffs : null;
+    const fAtkMult = 1 + (fb ? Math.min(1.0, Math.max(0, fb.attackPct || 0)) : 0) / 100;
+    const fHpMult = 1 + (fb ? Math.min(1.0, Math.max(0, fb.hpPct || 0)) : 0) / 100;
+    const fEnMult = 1 + (fb ? Math.min(1.0, Math.max(0, fb.energyPct || 0)) : 0) / 100;
+    const fSpdMult = 1 + (fb ? Math.min(1.0, Math.max(0, fb.speedPct || 0)) : 0) / 100;
     const maxMoveSpeed = +(base.moveSpeed * (base.maxMoveSpeedMult || 7.5)).toFixed(2);
-    const uncappedMoveSpeed = rawSpeed * (1 + bootsPct / 100) * totalMult;
+    const uncappedMoveSpeed = rawSpeed * (1 + bootsPct / 100) * totalMult * fSpdMult;
     const cappedMoveSpeed = +Math.min(maxMoveSpeed, uncappedMoveSpeed).toFixed(2);
 
-    const maxHp = Math.round(rawHp * (1 + armorPct / 100) * totalMult);
-    const maxEnergy = Math.round(rawEnergy * (1 + accPct / 100) * totalMult);
+    const maxHp = Math.round(rawHp * (1 + armorPct / 100) * totalMult * fHpMult);
+    const maxEnergy = Math.round(rawEnergy * (1 + accPct / 100) * totalMult * fEnMult);
     // 回血與回能速度上限：最高不超過各自上限的 1/50（每秒 2%）
     const regenRatio = base.maxRegenRatio || 0.02;
     const maxHpRegen = +(maxHp * regenRatio).toFixed(1);
@@ -973,7 +982,7 @@
       shackleBonusPct: brokenShackles * 20,
       bodyPillCount,
       bodyPillMult,
-      attack: Math.round(rawAttack * (1 + weaponPct / 100) * totalMult),
+      attack: Math.round(rawAttack * (1 + weaponPct / 100) * totalMult * fAtkMult),
       maxHp,
       maxEnergy,
       energyRegen: cappedEnergyRegen,
@@ -1431,6 +1440,116 @@
   function isPlayerInAnyShop() {
     return isPlayerInBorderMarket() || isPlayerInLawlessCityShop();
   }
+  let activeRestaurantId = null;
+
+  function getCurrentLawlessRestaurant() {
+    if (!world || !Array.isArray(world.LAWLESS_RESTAURANTS)) return null;
+    for (let i = 0; i < world.LAWLESS_RESTAURANTS.length; i++) {
+      const r = world.LAWLESS_RESTAURANTS[i];
+      if (Math.abs(player.pos.x - r.x) <= r.halfW + 3.5 && Math.abs(player.pos.z - r.z) <= r.halfD + 3.5) {
+        return r;
+      }
+    }
+    return null;
+  }
+
+  function formatFoodBuffsText() {
+    const fb = state.foodBuffs;
+    if (!fb || (fb.timer || 0) <= 0) return '無增益';
+    const parts = [];
+    if ((fb.attackPct || 0) > 0) parts.push(`攻+${Math.min(1, fb.attackPct).toFixed(1)}%`);
+    if ((fb.hpPct || 0) > 0) parts.push(`血+${Math.min(1, fb.hpPct).toFixed(1)}%`);
+    if ((fb.energyPct || 0) > 0) parts.push(`能+${Math.min(1, fb.energyPct).toFixed(1)}%`);
+    if ((fb.speedPct || 0) > 0) parts.push(`速+${Math.min(1, fb.speedPct).toFixed(1)}%`);
+    return parts.length > 0 ? `${parts.join(' · ')} (${Math.ceil(fb.timer)}s)` : '無增益';
+  }
+
+  function renderRestaurantModal(restId) {
+    const menus = DATA.LAWLESS_RESTAURANT_MENUS || {};
+    const curR = getCurrentLawlessRestaurant();
+    const id = restId || activeRestaurantId || (curR && curR.id) || 'roast_lamb';
+    activeRestaurantId = id;
+    const menu = menus[id] || menus.roast_lamb;
+    if (!menu) return;
+
+    const fullVal = Math.min(5, Math.floor(state.foodFullness || 0));
+    const isFull = fullVal >= 5;
+    const titleEl = document.getElementById('rest-modal-title');
+    const quoteEl = document.getElementById('rest-keeper-quote');
+    const stonesEl = document.getElementById('rest-stones-val');
+    const fullEl = document.getElementById('rest-fullness-val');
+    const buffsEl = document.getElementById('rest-buffs-val');
+    const warnEl = document.getElementById('rest-full-warning');
+    const listEl = document.getElementById('rest-menu-list');
+
+    if (titleEl) titleEl.textContent = `${menu.icon} ${menu.name}（無主之城特色餐館）`;
+    if (quoteEl) quoteEl.textContent = `👨‍🍳 ${menu.keeper}：「${menu.greeting}」`;
+    if (stonesEl) stonesEl.textContent = `💎 ${(state.spiritStones || 0).toLocaleString()}`;
+    if (fullEl) fullEl.textContent = `🍽️ ${fullVal} / 5${isFull ? '（已吃飽）' : ''}`;
+    if (buffsEl) buffsEl.textContent = formatFoodBuffsText();
+    if (warnEl) warnEl.classList.toggle('hidden', !isFull);
+
+    if (listEl) {
+      listEl.innerHTML = menu.dishes.map((d) => {
+        const canAfford = (state.spiritStones || 0) >= d.price;
+        const disabled = isFull || !canAfford;
+        const btnLabel = isFull ? '🤢 吃太飽了' : `💎 ${d.price} 點餐`;
+        return `
+          <div class="upgrade-row">
+            <div>
+              <div class="up-title">${d.icon} ${d.name} <span class="up-step">飽食 +${d.fullness} · 增益上限 1%</span></div>
+              <div class="up-detail">${d.desc}</div>
+            </div>
+            <button class="up-btn" data-buy-dish="${d.id}" ${disabled ? 'disabled' : ''}>${btnLabel}</button>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  function buyRestaurantDish(dishId) {
+    const menus = DATA.LAWLESS_RESTAURANT_MENUS || {};
+    const menu = menus[activeRestaurantId] || menus.roast_lamb;
+    if (!menu) return;
+    const dish = menu.dishes.find((d) => d.id === dishId);
+    if (!dish) return;
+
+    const fullVal = Math.floor(state.foodFullness || 0);
+    if (fullVal >= 5) {
+      showToast('🤢 你已經吃太飽撐住了（飽食度 5/5）！先到城裡逛逛或打幾場架消化一下再來吃吧！', 'warn');
+      renderRestaurantModal(menu.id);
+      return;
+    }
+    if ((state.spiritStones || 0) < dish.price) {
+      showToast(`靈石不足！點這道【${dish.name}】需要 ${dish.price} 靈石。`, 'warn');
+      return;
+    }
+
+    state.spiritStones -= dish.price;
+    state.foodFullness = Math.min(5.0, (state.foodFullness || 0) + (dish.fullness || 1));
+    if (!state.foodBuffs) state.foodBuffs = { attackPct: 0, hpPct: 0, energyPct: 0, speedPct: 0, timer: 0 };
+    const b = dish.buffs || {};
+    if (b.attackPct) state.foodBuffs.attackPct = +Math.min(1.0, (state.foodBuffs.attackPct || 0) + b.attackPct).toFixed(2);
+    if (b.hpPct) state.foodBuffs.hpPct = +Math.min(1.0, (state.foodBuffs.hpPct || 0) + b.hpPct).toFixed(2);
+    if (b.energyPct) state.foodBuffs.energyPct = +Math.min(1.0, (state.foodBuffs.energyPct || 0) + b.energyPct).toFixed(2);
+    if (b.speedPct) state.foodBuffs.speedPct = +Math.min(1.0, (state.foodBuffs.speedPct || 0) + b.speedPct).toFixed(2);
+    state.foodBuffs.timer = 300; // 持續 5 分鐘
+
+    const stats = getComputedStats();
+    player.hp = Math.min(stats.maxHp, player.hp + Math.round(stats.maxHp * 0.05));
+    player.energy = Math.min(stats.maxEnergy, player.energy + Math.round(stats.maxEnergy * 0.05));
+    AUDIO.heal();
+    markUnsaved();
+    updateHUD();
+    renderRestaurantModal(menu.id);
+
+    const nowFull = Math.floor(state.foodFullness) >= 5;
+    showToast(
+      `${dish.icon} 品嚐了【${dish.name}】（-100 靈石）！獲得微幅料理增益（上限 1% · 飽食度 ${Math.floor(state.foodFullness)}/5）${nowFull ? '——嗝！已經吃太飽撐住了！' : ''}`,
+      nowFull ? 'warn' : 'gold'
+    );
+  }
+
 
   function buyDesertSkillFromShop(abId) {
     const mp = DATA.MARKET_SHOP_PRICES;
@@ -11201,12 +11320,28 @@
     if (!world || !world.LAWLESS_CITY_CENTER) return;
     const cz = world.LAWLESS_CITY_CENTER.z;
     const spots = [
-      [-18, cz + 285], [18, cz + 275], [-16, cz + 220], [18, cz + 210],
-      [-24, cz + 155], [24, cz + 145], [-36, cz + 92], [38, cz + 88],
-      [-18, cz + 20], [22, cz + 12], [-18, cz - 55], [20, cz - 65],
-      [98, cz + 225], [175, cz + 220], [250, cz + 140], [155, cz + 75],
-      [235, cz + 60], [160, cz - 55], [240, cz - 85], [-108, cz + 225],
-      [-185, cz + 215], [-115, cz - 65], [-210, cz - 85], [95, cz - 165]
+      // 南門與黑市商鋪熱鬧人潮 (12)
+      [-22, cz + 305], [20, cz + 302], [-10, cz + 288], [14, cz + 282],
+      [-24, cz + 266], [24, cz + 262], [-16, cz + 244], [18, cz + 238],
+      [-26, cz + 224], [22, cz + 218], [-12, cz + 200], [16, cz + 196],
+      // 三間餐館門口與中央大道食客行旅 (14)
+      [-38, cz + 210], [-42, cz + 202], [-36, cz + 218],
+      [38, cz + 152], [42, cz + 144], [36, cz + 160],
+      [38, cz - 28], [42, cz - 36], [36, cz - 20],
+      [-22, cz + 168], [22, cz + 165], [-18, cz + 135], [18, cz + 132], [0, cz + 150],
+      // 中央十字廣場與方尖碑圍觀人潮 (12)
+      [-34, cz + 102], [34, cz + 100], [-44, cz + 84], [44, cz + 82],
+      [-32, cz + 64], [32, cz + 66], [-62, cz + 88], [66, cz + 88],
+      [-92, cz + 84], [94, cz + 82], [-120, cz + 90], [122, cz + 86],
+      // 東區市井街巷與茶肆旅人 (12)
+      [105, cz + 248], [165, cz + 235], [218, cz + 222], [275, cz + 215],
+      [115, cz + 140], [188, cz + 135], [262, cz + 125], [150, cz + 62],
+      [230, cz + 56], [155, cz - 65], [235, cz - 72], [280, cz - 95],
+      // 西北街區與通往黑市鬥獸場看戲人潮 (14)
+      [-105, cz + 232], [-178, cz + 225], [-248, cz + 218], [-110, cz - 68],
+      [-195, cz - 82], [-255, cz - 92], [-20, cz + 25], [22, cz + 18],
+      [-18, cz - 55], [20, cz - 60], [-14, cz - 96], [16, cz - 98],
+      [-26, cz - 118], [26, cz - 116]
     ];
     spots.forEach(([nx, nz], idx) => {
       const md = window.Entities3D.createDesertOutlawNpcMesh(idx);
@@ -23362,6 +23497,20 @@
       return;
     }
 
+    // 無主之城餐館飽食度緩慢消化（每 45 秒消化 1 點）與美食增益計時
+    if ((state.foodFullness || 0) > 0) {
+      state.foodFullness = Math.max(0, state.foodFullness - dt / 45.0);
+    }
+    if (state.foodBuffs && (state.foodBuffs.timer || 0) > 0) {
+      state.foodBuffs.timer = Math.max(0, state.foodBuffs.timer - dt);
+      if (state.foodBuffs.timer <= 0) {
+        state.foodBuffs.attackPct = 0;
+        state.foodBuffs.hpPct = 0;
+        state.foodBuffs.energyPct = 0;
+        state.foodBuffs.speedPct = 0;
+      }
+    }
+
     // 御劍術持續耗氣（依累計飛行次數決定每秒耗氣：初開 5 / 熟練 3 / 精熟 2 / 大成 1）
     if (player.swordFlight) {
       const curTier = DATA.getSwordFlightTier(state.swordFlightUses);
@@ -26287,6 +26436,18 @@
     setText('hud-bag-count', `${state.inventory.length}`);
     setText('hud-ab-count', `${state.abilitySlots.filter(Boolean).length}/${DATA.MAX_ABILITY_SLOTS}`);
 
+    const restBtn = document.getElementById('btn-hud-restaurant');
+    if (restBtn) {
+      const curR = getCurrentLawlessRestaurant();
+      restBtn.classList.toggle('hidden', !curR);
+      if (curR) {
+        const rt = document.getElementById('hud-rest-title');
+        const rs = document.getElementById('hud-rest-sub');
+        const fv = Math.min(5, Math.floor(state.foodFullness || 0));
+        if (rt) rt.innerHTML = `${curR.icon} ${curR.name} <kbd>R</kbd>`;
+        if (rs) rs.textContent = fv >= 5 ? '🤢 已吃飽 5/5' : `100靈石 · 飽食 ${fv}/5`;
+      }
+    }
     const shopBtn = document.getElementById('btn-hud-market-shop');
     if (shopBtn) {
       const inLaw = isPlayerInLawlessCityShop();
@@ -27975,6 +28136,10 @@
     } else if (name === 'market-shop') {
       renderMarketShopModal();
       document.getElementById('modal-market-shop').classList.remove('hidden');
+    } else if (name === 'restaurant') {
+      renderRestaurantModal();
+      const rm = document.getElementById('modal-restaurant');
+      if (rm) rm.classList.remove('hidden');
     } else if (name === 'region-map') {
       renderRegionMapModal(getCurrentRegionKey());
       document.getElementById('modal-region-map').classList.remove('hidden');
@@ -28028,7 +28193,7 @@
     closeSavePasswordDialog();
     activeModal = null;
     synthSourceId = null;
-    ['modal-cultivation', 'modal-bag', 'modal-abilities', 'modal-market-shop', 'modal-region-map', 'modal-spirit-boat', 'modal-relic', 'modal-boss-rewards', 'modal-save', 'modal-author', 'modal-author-auth'].forEach((id) => {
+    ['modal-cultivation', 'modal-bag', 'modal-abilities', 'modal-market-shop', 'modal-restaurant', 'modal-region-map', 'modal-spirit-boat', 'modal-relic', 'modal-boss-rewards', 'modal-save', 'modal-author', 'modal-author-auth'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -28508,6 +28673,21 @@
         }
         return;
       }
+      if (e.code === 'KeyR') {
+        e.preventDefault();
+        if (activeModal === 'restaurant') {
+          closeModals();
+        } else {
+          const curR = getCurrentLawlessRestaurant();
+          if (curR) {
+            activeRestaurantId = curR.id;
+            openModal('restaurant');
+          } else {
+            showToast('🍖 請走進無主之城的三間特色餐館（大漠烤羊居／沙海麵茶坊／醉猿酒家）內再按 R 點餐！', 'info');
+          }
+        }
+        return;
+      }
       if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active) return;
 
       const digitMap = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4 };
@@ -28680,6 +28860,25 @@
     document.getElementById('btn-open-author').onclick = () => openModal('author');
     const hudShopBtn = document.getElementById('btn-hud-market-shop');
     if (hudShopBtn) hudShopBtn.onclick = () => openModal('market-shop');
+    const hudRestBtn = document.getElementById('btn-hud-restaurant');
+    if (hudRestBtn) {
+      hudRestBtn.onclick = () => {
+        const curR = getCurrentLawlessRestaurant();
+        if (curR) {
+          activeRestaurantId = curR.id;
+          openModal('restaurant');
+        }
+      };
+    }
+    const restMenuList = document.getElementById('rest-menu-list');
+    if (restMenuList) {
+      restMenuList.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('[data-buy-dish]') : null;
+        if (btn && btn.dataset && btn.dataset.buyDish) {
+          buyRestaurantDish(btn.dataset.buyDish);
+        }
+      });
+    }
     const hudBellBtn = document.getElementById('btn-hud-strike-bell');
     if (hudBellBtn) hudBellBtn.onclick = () => strikeQingyunBell(player.pos);
     const hudDiveBtn = document.getElementById('btn-hud-dive-ruin');

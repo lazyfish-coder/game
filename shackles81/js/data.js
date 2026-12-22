@@ -86,7 +86,48 @@ window.GAME_DATA = (() => {
     energyPillBuy: 2000,
     hpPillBuy: 3500,
     sandTornadoSkillBuy: 80000,
-    sandBurrowSkillBuy: 80000
+    sandBurrowSkillBuy: 80000,
+    restaurantDishPrice: 100
+  };
+
+  // 無主之城三間特色餐館菜單（一律 100 靈石 · 單項與疊加增益皆不超過 1% · 吃太多次會吃飽！）
+  const LAWLESS_RESTAURANT_MENUS = {
+    roast_lamb: {
+      id: 'roast_lamb',
+      name: '大漠烤羊居',
+      icon: '🍖',
+      keeper: '烤羊老馬',
+      greeting: '客官裡面請！剛出炭爐的漠北全羊外酥裡嫩，每道只要 100 靈石，吃太撐可別硬塞啊！',
+      dishes: [
+        { id: 'roast_lamb_leg', name: '炭烤漠北羊腿', icon: '🍖', price: 100, fullness: 1, buffs: { attackPct: 0.8 }, desc: '炭火慢烤香氣撲鼻：攻擊力 +0.8%（上限 1% · 持續 5 分鐘）' },
+        { id: 'cumin_skewer', name: '孜然沙礫羊肉串', icon: '🍢', price: 100, fullness: 1, buffs: { attackPct: 0.5, speedPct: 0.4 }, desc: '爽口微辣解乏：攻擊力 +0.5%、移動速度 +0.4%（上限各 1%）' },
+        { id: 'bone_broth', name: '胡楊羊骨濃湯', icon: '🍲', price: 100, fullness: 1, buffs: { hpPct: 0.8 }, desc: '溫潤滋補暖胃：最大氣血 +0.8%（上限 1% · 持續 5 分鐘）' }
+      ]
+    },
+    noodle_tea: {
+      id: 'noodle_tea',
+      name: '沙海麵茶坊',
+      icon: '🍜',
+      keeper: '麵娘阿蘭',
+      greeting: '風沙大，快進屋喝碗熱茶吃碗手拉麵！每份一律 100 靈石，小補靈氣不貪多～',
+      dishes: [
+        { id: 'hand_noodle', name: '西漠拉條子寬麵', icon: '🍜', price: 100, fullness: 1, buffs: { energyPct: 0.8 }, desc: '勁道十足回氣：最大能量 +0.8%（上限 1% · 持續 5 分鐘）' },
+        { id: 'butter_tea', name: '雪峰鹹香酥油茶', icon: '🍵', price: 100, fullness: 1, buffs: { speedPct: 0.8 }, desc: '提神醒腦步履輕盈：移動速度 +0.8%（上限 1% · 持續 5 分鐘）' },
+        { id: 'sesame_naan', name: '爐烤胡麻大饢', icon: '🫓', price: 100, fullness: 1, buffs: { hpPct: 0.6, energyPct: 0.5 }, desc: '酥脆頂飽乾糧：最大氣血 +0.6%、最大能量 +0.5%（上限各 1%）' }
+      ]
+    },
+    drunk_ape_inn: {
+      id: 'drunk_ape_inn',
+      name: '醉猿酒家',
+      icon: '🍶',
+      keeper: '酒館老胡',
+      greeting: '剛從鬥獸場看戲出來？來口醉猿釀配大鍋燉肉吧！一律 100 靈石，吃飽了可不准吐我店裡！',
+      dishes: [
+        { id: 'ape_wine', name: '鬥獸烈火醉猿釀', icon: '🍶', price: 100, fullness: 1, buffs: { attackPct: 0.9 }, desc: '酒香烈而不燥：攻擊力 +0.9%（上限 1% · 持續 5 分鐘）' },
+        { id: 'warrior_stew', name: '角鬥士大鍋燉肉', icon: '🥘', price: 100, fullness: 1, buffs: { hpPct: 0.9 }, desc: '大塊燉肉強身：最大氣血 +0.9%（上限 1% · 持續 5 分鐘）' },
+        { id: 'spice_buns', name: '秘製香辣沙肉包', icon: '🥟', price: 100, fullness: 1, buffs: { attackPct: 0.4, hpPct: 0.4, energyPct: 0.4, speedPct: 0.4 }, desc: '四味俱全小點：攻／血／能／速各 +0.4%（各項上限皆 ≤ 1%）' }
+      ]
+    }
   };
 
   const TRIBULATION_CONFIG = {
@@ -1734,6 +1775,7 @@ window.GAME_DATA = (() => {
     MAX_LEVEL,
     TRIBULATION_CONFIG,
     MARKET_SHOP_PRICES,
+    LAWLESS_RESTAURANT_MENUS,
     getExpRequired,
     getRealmName,
     isMajorRealmBottleneck,

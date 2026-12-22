@@ -52,6 +52,12 @@ window.World3D = (() => {
   const SAND_GANG_TURF_CENTER = { x: -215, z: -3855 }; // 西區【混混聚集地】（120人4波沙幫老巢）
   const COLOSSEUM_CENTER = { x: 0, z: -4140 };        // 北區【無主之城黑市鬥獸場】（約原無主之城大小 152m×136m，狂戰魔猿坐鎮擂台下！）
   const COLOSSEUM_PIT_RADIUS = 50;
+  // 無主之城三間可進入之特色餐館（100靈石購買微幅料理增益 ≤ 1%，吃多會吃飽！）
+  const LAWLESS_RESTAURANTS = [
+    { id: 'roast_lamb', name: '大漠烤羊居', icon: '🍖', desc: '南街炭火烤全羊與孜然肉串香飄十里', x: -60, z: -3730, halfW: 14, halfD: 12, faceDirX: 1 },
+    { id: 'noodle_tea', name: '沙海麵茶坊', icon: '🍜', desc: '十字廣場旁拉條子寬麵與酥油茶名店', x: 60, z: -3788, halfW: 14, halfD: 12, faceDirX: -1 },
+    { id: 'drunk_ape_inn', name: '醉猿酒家', icon: '🍶', desc: '鬥獸場大道旁角鬥士最愛的燉肉烈酒館', x: 60, z: -3968, halfW: 14, halfD: 12, faceDirX: -1 }
+  ];
   // 三大獨立領域空間戰場（移至最深處 z = -5650，與超巨型無主之城完全隔離、零建築穿模！）
   const FIRE_PRISON_ARENA = { x: 0, z: -5650, y: 10.0, radius: 74 };
   const SWORD_PRISON_ARENA = { x: -220, z: -5650, y: 10.0, radius: 74 };
@@ -4515,11 +4521,11 @@ window.World3D = (() => {
         obstacles.push({ x: LAWLESS_CITY_CENTER.x + bx, z: LAWLESS_CITY_CENTER.z + bz, r: Math.max(w, d) * 0.52 });
       }
 
-      // 南區主大道兩側商賈沙屋 (relZ: +155 .. +280)
+      // 南區主大道兩側商賈沙屋（保留 [-60, +210] 與 [+60, +152] 給可進入餐館！）
       [
         [-66, 265, 34, 15, 28, 1, 0], [66, 265, 34, 16, 28, -1, 1],
-        [-66, 210, 36, 17, 30, 1, 2], [66, 210, 36, 15, 30, -1, 0],
-        [-68, 155, 34, 16, 28, 1, 1], [68, 155, 34, 17, 28, -1, 2],
+        [66, 210, 36, 15, 30, -1, 0],
+        [-68, 155, 34, 16, 28, 1, 1],
         [-145, 255, 38, 18, 30, 1, 0], [-235, 255, 38, 16, 30, 1, 1],
         [-145, 195, 36, 15, 28, 1, 2], [-300, 215, 34, 18, 30, 1, 0]
       ].forEach((b) => buildDetailedDesertBuilding(cityBuildingsSouth, ...b));
@@ -4535,12 +4541,127 @@ window.World3D = (() => {
         [170, -230, 38, 18, 30, -1, 2], [275, -230, 38, 20, 30, -1, 0]
       ].forEach((b) => buildDetailedDesertBuilding(cityBuildingsEast, ...b));
 
-      // 西北區荒漠塔樓與罪修屋舍（繞開西區混混聚集地 & 北中鬥獸場）
+      // 西北區荒漠塔樓與罪修屋舍（保留 [+60, -28] 給第三間可進入餐館【醉猿酒家】！）
       [
-        [-68, -25, 34, 17, 28, 1, 0], [68, -25, 34, 16, 28, -1, 1],
+        [-68, -25, 34, 17, 28, 1, 0],
         [-165, -145, 38, 19, 30, 1, 1], [-265, -145, 40, 20, 32, 1, 0],
         [-175, -235, 38, 18, 30, 1, 2], [-280, -235, 38, 21, 30, 1, 1]
       ].forEach((b) => buildDetailedDesertBuilding(cityBuildingsNW, ...b));
+
+      // 【無主之城・三間可步入式精細餐館】大漠烤羊居／沙海麵茶坊／醉猿酒家！
+      const restGroup = new THREE.Group();
+      const restFloorMat = new THREE.MeshLambertMaterial({ color: 0xb6854c, emissive: 0x261608, emissiveIntensity: 0.22 });
+      const restLanternMat = new THREE.MeshBasicMaterial({ color: 0xffb84d });
+      const restGlowRingMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.62, side: THREE.DoubleSide });
+      const restTableGeo = new THREE.BoxGeometry(3.2, 1.35, 2.2);
+      const restStoolGeo = new THREE.CylinderGeometry(0.45, 0.5, 0.9, 6);
+      const restBowlGeo = new THREE.CylinderGeometry(0.32, 0.2, 0.24, 7);
+      const restDinerBodyGeo = new THREE.CylinderGeometry(0.32, 0.42, 1.0, 7);
+      const restDinerHeadGeo = new THREE.SphereGeometry(0.27, 7, 6);
+      const dinerRobeMats = [desertClothTealMat, desertClothOchreMat, desertBannerMat, desertWoodMat];
+
+      LAWLESS_RESTAURANTS.forEach((rest, rIdx) => {
+        const rg = new THREE.Group();
+        const rx = rest.x - LAWLESS_CITY_CENTER.x;
+        const rz = rest.z - LAWLESS_CITY_CENTER.z;
+        rg.position.set(rx, 0, rz);
+        const w = rest.halfW * 2; // 28m
+        const d = rest.halfD * 2; // 24m
+        const h = 11.5;
+        const fd = rest.faceDirX; // +1 門朝東, -1 門朝西
+
+        // 室內鋪磚地板與歡迎光環
+        const flr = new THREE.Mesh(new THREE.BoxGeometry(w, 0.4, d), restFloorMat);
+        flr.position.y = 0.2;
+        const ring = new THREE.Mesh(new THREE.RingGeometry(4.2, 5.2, 28), restGlowRingMat);
+        ring.rotation.x = -Math.PI / 2; ring.position.set(fd * 2.2, 0.44, 0);
+        // 屋頂與女兒牆（高 11.5m，鏡頭在室內寬敞不壓迫！）
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 2.0, 1.2, d + 2.0), desertSandstoneMat);
+        roof.position.y = h + 0.6;
+        const roofBanner = new THREE.Mesh(new THREE.BoxGeometry(w + 2.4, 1.4, d + 2.4), desertBannerMat);
+        roofBanner.position.y = h + 1.8;
+        // 後牆、北牆、南牆（實心）
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(1.4, h, d), desertPlasterMat);
+        backWall.position.set(-fd * (w * 0.5 - 0.7), h * 0.5, 0);
+        const northWall = new THREE.Mesh(new THREE.BoxGeometry(w, h, 1.4), desertSandstoneMat);
+        northWall.position.set(0, h * 0.5, -d * 0.5 + 0.7);
+        const southWall = new THREE.Mesh(new THREE.BoxGeometry(w, h, 1.4), desertSandstoneMat);
+        southWall.position.set(0, h * 0.5, d * 0.5 - 0.7);
+        // 前牆兩側翼牆＋頂部過樑（中央 10m 寬大門洞完全敞開可自由進出！）
+        const wingD = (d - 10.0) * 0.5; // 7m
+        const frontWingGeo = new THREE.BoxGeometry(1.4, h, wingD);
+        const fWingN = new THREE.Mesh(frontWingGeo, desertPlasterMat);
+        fWingN.position.set(fd * (w * 0.5 - 0.7), h * 0.5, -(5.0 + wingD * 0.5));
+        const fWingS = new THREE.Mesh(frontWingGeo, desertPlasterMat);
+        fWingS.position.set(fd * (w * 0.5 - 0.7), h * 0.5, 5.0 + wingD * 0.5);
+        const fLintel = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.2, 10.8), desertWoodMat);
+        fLintel.position.set(fd * (w * 0.5 - 0.7), h - 1.6, 0);
+        // 門口迎客紅布棚與一對暖光大燈籠
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.45, d * 0.85), canopyMats[rIdx % canopyMats.length]);
+        canopy.position.set(fd * (w * 0.5 + 2.6), 8.2, 0);
+        canopy.rotation.z = fd * -0.18;
+        [-5.6, 5.6].forEach((lz) => {
+          const lan = new THREE.Mesh(new THREE.SphereGeometry(0.75, 8, 6), restLanternMat);
+          lan.position.set(fd * (w * 0.5 + 2.2), 7.1, lz);
+          const win = new THREE.Mesh(winGeo, desertWinGlowMat);
+          win.rotation.y = Math.PI * 0.5; win.position.set(fd * (w * 0.5 + 0.1), 5.2, lz * 1.45);
+          rg.add(lan, win);
+        });
+        // 顯眼大招牌（面向中央大道！）
+        const sign = makeHallSignBoard(`${rest.icon} ${rest.name}`, '🚪 可步入內用 · 100靈石料理微增益（按 R 點餐）', 26, 5.6, '#ffe066');
+        sign.rotation.y = fd > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        sign.position.set(fd * (w * 0.5 + 1.4), h + 5.2, 0);
+
+        // 室內細節：後側木櫃台、大灶爐火／酒罈、掌櫃大廚 NPC
+        const counter = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 12.0), desertWoodMat);
+        counter.position.set(-fd * (w * 0.5 - 4.8), 1.3, 0);
+        const stove = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.7, 2.2, 8), desertDarkRockMat);
+        stove.position.set(-fd * (w * 0.5 - 2.6), 1.3, -4.2);
+        const stoveFire = new THREE.Mesh(new THREE.SphereGeometry(0.95, 7, 6), desertGlowMat);
+        stoveFire.position.set(-fd * (w * 0.5 - 2.6), 2.7, -4.2);
+        const chefBody = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.58, 1.5, 8), desertPlasterMat);
+        chefBody.position.set(-fd * (w * 0.5 - 3.2), 1.65, 0.6);
+        const chefHead = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 7), desertSandstoneMat);
+        chefHead.position.set(-fd * (w * 0.5 - 3.2), 2.72, 0.6);
+        const chefHat = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.45, 8), new THREE.MeshLambertMaterial({ color: 0xfaf3e0 }));
+        chefHat.position.set(-fd * (w * 0.5 - 3.2), 3.18, 0.6);
+
+        // 室內 4 張餐桌、圓凳、碗盤與 4 位正在大快朵頤的食客！
+        [[-2.0, -6.4], [-2.0, 6.4], [4.5, -6.4], [4.5, 6.4]].forEach(([tx, tz], ti) => {
+          const px = tx * fd;
+          const tbl = new THREE.Mesh(restTableGeo, desertWoodMat); tbl.position.set(px, 1.05, tz);
+          const bowl = new THREE.Mesh(restBowlGeo, bossGoldMat); bowl.position.set(px, 1.85, tz);
+          const st1 = new THREE.Mesh(restStoolGeo, desertRockMat); st1.position.set(px, 0.85, tz - 1.9);
+          const st2 = new THREE.Mesh(restStoolGeo, desertRockMat); st2.position.set(px, 0.85, tz + 1.9);
+          // 坐著吃飯的食客 NPC
+          const dBody = new THREE.Mesh(restDinerBodyGeo, dinerRobeMats[(rIdx + ti) % dinerRobeMats.length]);
+          dBody.position.set(px, 1.55, tz + (ti % 2 === 0 ? -1.9 : 1.9));
+          const dHead = new THREE.Mesh(restDinerHeadGeo, desertPlasterMat);
+          dHead.position.set(px, 2.3, tz + (ti % 2 === 0 ? -1.9 : 1.9));
+          rg.add(tbl, bowl, st1, st2, dBody, dHead);
+        });
+
+        rg.add(flr, ring, roof, roofBanner, backWall, northWall, southWall, fWingN, fWingS, fLintel, canopy, sign, counter, stove, stoveFire, chefBody, chefHead, chefHat);
+        restGroup.add(rg);
+
+        // 實心牆碰撞（前門中央 10m 完全敞開可直接走進去！）
+        const wx = rest.x, wz = rest.z, hw = rest.halfW, hd = rest.halfD;
+        boxWalls.push({ minX: wx - hw, maxX: wx + hw, minZ: wz - hd, maxZ: wz - hd + 1.5, minY: 5.0, maxY: 19.0 }); // 北牆
+        boxWalls.push({ minX: wx - hw, maxX: wx + hw, minZ: wz + hd - 1.5, maxZ: wz + hd, minY: 5.0, maxY: 19.0 }); // 南牆
+        if (fd > 0) {
+          boxWalls.push({ minX: wx - hw, maxX: wx - hw + 1.6, minZ: wz - hd, maxZ: wz + hd, minY: 5.0, maxY: 19.0 }); // 西後牆
+          boxWalls.push({ minX: wx + hw - 1.6, maxX: wx + hw, minZ: wz - hd, maxZ: wz - 5.0, minY: 5.0, maxY: 19.0 }); // 東前北翼
+          boxWalls.push({ minX: wx + hw - 1.6, maxX: wx + hw, minZ: wz + 5.0, maxZ: wz + hd, minY: 5.0, maxY: 19.0 }); // 東前南翼
+        } else {
+          boxWalls.push({ minX: wx + hw - 1.6, maxX: wx + hw, minZ: wz - hd, maxZ: wz + hd, minY: 5.0, maxY: 19.0 }); // 東後牆
+          boxWalls.push({ minX: wx - hw, maxX: wx - hw + 1.6, minZ: wz - hd, maxZ: wz - 5.0, minY: 5.0, maxY: 19.0 }); // 西前北翼
+          boxWalls.push({ minX: wx - hw, maxX: wx - hw + 1.6, minZ: wz + 5.0, maxZ: wz + hd, minY: 5.0, maxY: 19.0 }); // 西前南翼
+        }
+        camBoxes.push({ minX: wx - hw, maxX: wx + hw, minY: 17.2, maxY: 19.2, minZ: wz - hd, maxZ: wz + hd });
+      });
+      cityG.add(restGroup);
+      if (!scene.userData.extraCullables) scene.userData.extraCullables = [];
+      scene.userData.extraCullables.push({ obj: restGroup, x: 0, z: LAWLESS_CITY_CENTER.z + 110, halfX: 110, halfZ: 220 });
 
       if (!scene.userData.extraCullables) scene.userData.extraCullables = [];
       scene.userData.extraCullables.push({ obj: cityBuildingsSouth, x: 0, z: LAWLESS_CITY_CENTER.z + 215, halfX: 340, halfZ: 145 });
@@ -4709,6 +4830,45 @@ window.World3D = (() => {
       const colSign = makeHallSignBoard('🏟️ 無主之城・黑市鬥獸場', '🦍 百勝冠軍【狂戰魔猿】坐鎮擂台下（20萬血・破鎖大圓滿）', 52, 9.6, '#ff6a42');
       colSign.position.set(0, 35.0, 77.5);
       colosseumG.add(colArchL, colArchR, colArchTop, colSign);
+
+      // 鬥獸場三層階梯觀眾席：約 126 名熱血吶喊看戲的罪修觀眾（分 3 波群組歡呼跳動，超低 CPU 開銷！）
+      const cheerBands = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
+      cheerBands.forEach((cb) => colosseumG.add(cb));
+      const spBodyGeo = new THREE.CylinderGeometry(0.42, 0.56, 1.45, 6);
+      const spHeadGeo = new THREE.SphereGeometry(0.36, 7, 6);
+      const spArmGeo = new THREE.CylinderGeometry(0.11, 0.1, 0.85, 5);
+      const spRobeMats = [
+        desertBannerMat, desertClothOchreMat, desertClothTealMat,
+        new THREE.MeshLambertMaterial({ color: 0x5c3e26 }),
+        new THREE.MeshLambertMaterial({ color: 0x3b2c44 }),
+        new THREE.MeshLambertMaterial({ color: 0x8a5228 })
+      ];
+      const spSkinMat = new THREE.MeshLambertMaterial({ color: 0xc99c72 });
+      const audienceTiers = [
+        { r: 58.2, y: 9.2, count: 36 },
+        { r: 66.2, y: 14.5, count: 44 },
+        { r: 73.2, y: 21.0, count: 52 }
+      ];
+      audienceTiers.forEach((at, ti) => {
+        for (let i = 0; i < at.count; i++) {
+          const ang = (i / at.count) * Math.PI * 2 + ti * 0.11;
+          const ax = Math.cos(ang) * at.r;
+          const az = Math.sin(ang) * at.r;
+          if (az > 0 && Math.abs(ax) < 18.5) continue; // 避開南側入口拱門
+          const sp = new THREE.Group();
+          sp.position.set(ax, at.y, az);
+          sp.rotation.y = Math.atan2(-ax, -az);
+          const rMat = spRobeMats[(i + ti * 2) % spRobeMats.length];
+          const bd = new THREE.Mesh(spBodyGeo, rMat); bd.position.y = 0.72;
+          const hd = new THREE.Mesh(spHeadGeo, spSkinMat); hd.position.y = 1.72;
+          const aL = new THREE.Mesh(spArmGeo, rMat); aL.position.set(-0.52, 1.55, 0.18); aL.rotation.set(-0.4, 0, 0.55);
+          const aR = new THREE.Mesh(spArmGeo, rMat); aR.position.set(0.52, 1.55, 0.18); aR.rotation.set(-0.4, 0, -0.55);
+          sp.add(bd, hd, aL, aR);
+          cheerBands[(i + ti) % 3].add(sp);
+        }
+      });
+      scene.userData.colosseumCheerBands = cheerBands;
+
       cityG.add(colosseumG);
       scene.userData.extraCullables.push({ obj: colosseumG, x: COLOSSEUM_CENTER.x, z: COLOSSEUM_CENTER.z, halfX: 110, halfZ: 110 });
 
@@ -6081,6 +6241,14 @@ window.World3D = (() => {
         }
       }
 
+      // 身處【無主之城鬥獸場】附近時，驅動看台上 126 名觀眾分波起立吶喊看戲！
+      const cBands = scene.userData.colosseumCheerBands;
+      if (cBands && Math.abs(fz - COLOSSEUM_CENTER.z) < 165 && Math.abs(fx - COLOSSEUM_CENTER.x) < 165) {
+        for (let i = 0; i < cBands.length; i++) {
+          cBands[i].position.y = Math.abs(Math.sin(elapsed * 5.2 + i * 2.09)) * 0.48;
+        }
+      }
+
       // 身處【火獄領域】內時，即時驅動真實烈焰火海、34m 旋轉火牆與 220 顆熾熱上升火星（離開後零開銷！）
       const fpa = scene.userData.firePrisonAnim;
       if (fpa && Math.abs(fz - FIRE_PRISON_ARENA.z) < 115 && Math.abs(fx - FIRE_PRISON_ARENA.x) < 115) {
@@ -6292,6 +6460,7 @@ window.World3D = (() => {
       SAND_GANG_TURF_CENTER,
       COLOSSEUM_CENTER,
       COLOSSEUM_PIT_RADIUS,
+      LAWLESS_RESTAURANTS,
       FIRE_PRISON_ARENA,
       SWORD_PRISON_ARENA,
       FOREST_DOMAIN_ARENA,

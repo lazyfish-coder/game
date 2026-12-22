@@ -58,8 +58,8 @@ window.World3D = (() => {
     { id: 'noodle_tea', name: '沙海麵茶坊', icon: '🍜', desc: '十字廣場旁拉條子寬麵與酥油茶名店', x: 60, z: -3788, halfW: 14, halfD: 12, faceDirX: -1 },
     { id: 'drunk_ape_inn', name: '醉猿酒家', icon: '🍶', desc: '鬥獸場大道旁角鬥士最愛的燉肉烈酒館', x: 60, z: -3968, halfW: 14, halfD: 12, faceDirX: -1 }
   ];
-  // 無主之城北門外【流沙地帶・沙盜之王赤蠍】戰場
-  const RED_SCORPION_CENTER = { x: 0, z: -4430 };
+  // 無主之城北門外【流沙地帶・沙盜之王赤蠍】戰場（往北後移預留沙幫混混哨道！）
+  const RED_SCORPION_CENTER = { x: 0, z: -4650 };
   // 四大獨立領域空間戰場（z = -5650，與無主之城及流沙地帶完全隔離、零穿模！）
   const FIRE_PRISON_ARENA = { x: 0, z: -5650, y: 10.0, radius: 74 };
   const SWORD_PRISON_ARENA = { x: -220, z: -5650, y: 10.0, radius: 74 };
@@ -4333,10 +4333,10 @@ window.World3D = (() => {
       const desertClothTealMat = new THREE.MeshLambertMaterial({ color: 0x206a6c, side: THREE.DoubleSide });
       const desertGlowMat = new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.88 });
 
-      // 廣袤無盡沙海＋無主之城＋城北流沙地帶平地 (1100m × 2200m, z: -2650 .. -4850, y = 6.0m)
-      const desertFloor = new THREE.Mesh(new THREE.PlaneGeometry(1100, 2200), desertSandMat);
+      // 廣袤無盡沙海＋無主之城＋城北流沙荒原平地 (1100m × 2450m, z: -2650 .. -5100, y = 6.0m)
+      const desertFloor = new THREE.Mesh(new THREE.PlaneGeometry(1100, 2450), desertSandMat);
       desertFloor.rotation.x = -Math.PI / 2;
-      desertFloor.position.set(0, 6.0, -3750);
+      desertFloor.position.set(0, 6.0, -3875);
       desertRegionGroup.add(desertFloor);
 
       // 宗主大殿後門 → 無盡沙海斜坡石沙古道 (z: -2688 .. -2745, y: 10.0 -> 6.0)
@@ -4420,7 +4420,7 @@ window.World3D = (() => {
       cityNorthBridge.position.set(0, cwH - 1.5, -cHalfD);
       const cityNorthRoof = new THREE.Mesh(new THREE.BoxGeometry(66, 3.2, 14), desertSandstoneMat);
       cityNorthRoof.position.set(0, cwH + 5.0, -cHalfD);
-      const cityNorthSign = makeHallSignBoard('出無主之城・北出流沙地帶', '🦂 前方沙盜之王【赤蠍】劫道（建議攜帶御劍術！）', 52, 9.2, '#ff8b42');
+      const cityNorthSign = makeHallSignBoard('無主之城・北門', '🏜️ 城北流沙荒原・盜匪出沒之地', 46, 8.6, '#ffd87a');
       cityNorthSign.position.set(0, cwH + 12.2, -cHalfD + 6.0);
       const citySideGeo = new THREE.BoxGeometry(8, cwH, cHalfD * 2 + 10);
       const cityWestW = new THREE.Mesh(citySideGeo, desertRockMat); cityWestW.position.set(-cHalfW, cwH * 0.5, 0);
@@ -4892,7 +4892,28 @@ window.World3D = (() => {
       boxWalls.push({ minX: -cHalfW - 5, maxX: -27.5, minZ: lcz + cHalfD - 5, maxZ: lcz + cHalfD + 5, minY: 5.0, maxY: 42.0 });
       boxWalls.push({ minX: 27.5, maxX: cHalfW + 5, minZ: lcz + cHalfD - 5, maxZ: lcz + cHalfD + 5, minY: 5.0, maxY: 42.0 });
 
-      // ⑤ 【無主之城北門外：流沙地帶・沙盜之王赤蠍劫道】(RED_SCORPION_CENTER: x = 0, z = -4430)
+      // ⑤ 【無主之城北門外：城北沙幫哨道 (-4280..-4540) ＋ 流沙地帶赤蠍戰場】(RED_SCORPION_CENTER: x = 0, z = -4650)
+      // 城北哨道兩側小沙堆與殘破商隊貨箱，自然過渡至流沙地帶
+      const approachG = new THREE.Group();
+      [[-46, -4335, 1.15, 0.28], [52, -4360, 1.2, 0.29], [-64, -4435, 1.3, 0.30], [58, -4465, 1.25, 0.30], [-48, -4530, 1.1, 0.26], [54, -4545, 1.15, 0.27]].forEach(([mx, mz, sx, sy]) => {
+        const md = new THREE.Mesh(smallMoundGeo, desertSandMat);
+        md.position.set(mx, 5.8, mz);
+        md.scale.set(sx, sy, sx * 0.88);
+        approachG.add(md);
+      });
+      [[-34, -4355], [36, -4410], [-38, -4470], [34, -4510]].forEach(([px, pz], idx) => {
+        const pg = new THREE.Group();
+        pg.position.set(px, 6.0, pz);
+        pg.rotation.y = idx * 1.1;
+        const b1 = new THREE.Mesh(sandColBotGeo, desertRockMat); b1.position.y = 4.2;
+        const b2 = new THREE.Mesh(sandColMidGeo, desertSandstoneMat); b2.position.set(0.15, 11.4, -0.1);
+        pg.add(b1, b2);
+        approachG.add(pg);
+        obstacles.push({ x: px, z: pz, r: 3.1 });
+      });
+      desertRegionGroup.add(approachG);
+      scene.userData.extraCullables.push({ obj: approachG, x: 0, z: -4430, halfX: 110, halfZ: 170 });
+
       const qsG = new THREE.Group();
       qsG.position.set(RED_SCORPION_CENTER.x, 6.0, RED_SCORPION_CENTER.z);
       const qsRingMat = new THREE.MeshLambertMaterial({ color: 0xb57838, emissive: 0x361408, emissiveIntensity: 0.25 });
@@ -4901,7 +4922,7 @@ window.World3D = (() => {
       const qsOuter = new THREE.Mesh(new THREE.RingGeometry(64, 72, 36), desertBannerMat);
       qsOuter.rotation.x = -Math.PI / 2; qsOuter.position.y = 0.12;
       qsG.add(qsDisk, qsOuter);
-      // 遭沙盜劫殺翻覆的商隊馬車殘骸、散落貨箱與赤蠍赤旗
+      // 遭沙盜劫殺翻覆的商隊馬車殘骸、散落貨箱與赤蠍赤旗（不掛怪異名牌！）
       const wagonBodyGeo = new THREE.BoxGeometry(7.2, 3.2, 4.2);
       const wagonWheelGeo = new THREE.TorusGeometry(1.3, 0.22, 6, 12);
       [[-36, 38, 0.45], [40, 26, -0.6], [-42, -32, 0.85], [44, -36, -0.35]].forEach(([wx, wz, rot]) => {
@@ -4925,9 +4946,6 @@ window.World3D = (() => {
         const flag = new THREE.Mesh(gangFlagGeo, desertBannerMat); flag.position.set(px, 12.2, pz); flag.rotation.y = -a;
         qsG.add(pole, flag);
       }
-      const qsSign = makeHallSignBoard('🦂 流沙地帶・赤蠍劫道', '☠️ 沙盜之王【赤蠍】（23萬血 · 操控萬沙／沙漠之海領域）', 46, 8.6, '#ff6a42');
-      qsSign.position.set(0, 14.5, 96);
-      qsG.add(qsSign);
       desertRegionGroup.add(qsG);
       scene.userData.extraCullables.push({ obj: qsG, x: RED_SCORPION_CENTER.x, z: RED_SCORPION_CENTER.z, halfX: 115, halfZ: 120 });
 
@@ -6367,7 +6385,7 @@ window.World3D = (() => {
       moonHalo.position.z = fz - 220;
 
       // 身處【西漠無盡沙海／無主之城】時驅動漫天飄散風沙（離開即停、零開銷）
-      if (fz < -2680 && fz > -4350 && scene.userData.desertSandGeo) {
+      if (fz < -2680 && fz > -4950 && scene.userData.desertSandGeo) {
         const dpAttr = scene.userData.desertSandGeo.attributes.position;
         if (dpAttr && dpAttr.array) {
           const arr = dpAttr.array;

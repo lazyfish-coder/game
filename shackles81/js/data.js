@@ -1788,7 +1788,7 @@ window.GAME_DATA = (() => {
     { id: 'lawless_city', region: '第四域・西漠罪土', name: '無主之城（超巨型荒漠大城）', desc: '流放罪修聚集之城・黑市商鋪／混混聚集地／鬥獸場', x: 0, z: -3645, radius: 260 },
     { id: 'sand_gang_turf', region: '第四域・西漠罪土', name: '無主之城・混混聚集地', desc: '120人4波沙幫混混（沙洞＆沙塵暴）', x: -155, z: -3855, radius: 140 },
     { id: 'colosseum', region: '第四域・西漠罪土', name: '無主之城・黑市鬥獸場', desc: '百勝冠軍・狂戰魔猿（80萬血）擂台下', x: 0, z: -4055, radius: 140 },
-    { id: 'quicksand_zone', region: '第四域・西漠罪土', name: '流沙地帶（沙盜之王・赤蠍）', desc: '無主之城北門外流沙劫道・115萬血小 Boss 赤蠍', x: 0, z: -4355, radius: 140 }
+    { id: 'quicksand_zone', region: '第四域・西漠罪土', name: '流沙地帶（沙盜之王・赤蠍）', desc: '無主之城北門外沙幫哨道盡頭・115萬血小 Boss 赤蠍', x: 0, z: -4565, radius: 160 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)

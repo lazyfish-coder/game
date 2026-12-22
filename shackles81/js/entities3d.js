@@ -11138,54 +11138,113 @@ window.Entities3D = (() => {
     }
   }
 
-  // 【沙刃 / 普攻沙刃】精細結晶弧月赤金沙刃彈道（白金鋒刃＋赤焰外翼＋拖尾靈光！）
+  // 【沙刃 / 普攻沙刃】劍氣風格・沙色弧月斬波（如劍氣般橫掃飛馳的寬刃流沙弧月＋柔沙流尾！）
   function createSandBladeProjMesh(isLarge = false) {
     const grp = new THREE.Group();
-    const sc = isLarge ? 1.68 : 1.12;
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff8dc, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
-    const midMat = new THREE.MeshBasicMaterial({ color: 0xffb838, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0xff451c, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.34 * sc, 3.2 * sc, 4), coreMat);
-    blade.rotation.x = Math.PI * 0.5;
-    const crescent = new THREE.Mesh(new THREE.RingGeometry(0.55 * sc, 1.55 * sc, 14, 1, -0.82, 1.64), midMat);
-    crescent.rotation.x = Math.PI * 0.5;
-    const outerArc = new THREE.Mesh(new THREE.RingGeometry(1.15 * sc, 1.95 * sc, 14, 1, -0.72, 1.44), glowMat);
-    outerArc.rotation.x = Math.PI * 0.5;
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.24 * sc, 2.6 * sc, 5), glowMat);
-    tail.rotation.x = -Math.PI * 0.5; tail.position.z = -1.6 * sc;
-    grp.add(blade, crescent, outerArc, tail);
-    grp.userData = { coreMat, midMat, glowMat };
+    const sc = isLarge ? 1.85 : 1.18;
+    const arcSpan = Math.PI * 0.82;
+    const plane = new THREE.Group();
+    plane.rotation.x = Math.PI * 0.5;
+
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff5d6, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
+    const midMat = new THREE.MeshBasicMaterial({ color: 0xefc878, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const sandAuraMat = new THREE.MeshBasicMaterial({ color: 0xc99242, transparent: true, opacity: 0.68, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const wakeMat = new THREE.MeshBasicMaterial({ color: 0xa6702a, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    // 主弧月沙色劍氣（與劍氣相同橫向弧月輪廓，前緣銳利亮白沙金、中層溫潤沙黃、後方拖曳沙塵尾羽）
+    const outerArc = new THREE.Mesh(new THREE.TorusGeometry(1.18 * sc, 0.14 * sc, 6, 18, arcSpan), sandAuraMat);
+    outerArc.rotation.z = Math.PI * 0.5 - arcSpan * 0.5;
+    const midArc = new THREE.Mesh(new THREE.TorusGeometry(1.16 * sc, 0.08 * sc, 5, 16, arcSpan * 0.92), midMat);
+    midArc.rotation.z = Math.PI * 0.5 - (arcSpan * 0.92) * 0.5;
+    const coreArc = new THREE.Mesh(new THREE.TorusGeometry(1.22 * sc, 0.038 * sc, 4, 14, arcSpan * 0.8), coreMat);
+    coreArc.rotation.z = Math.PI * 0.5 - (arcSpan * 0.8) * 0.5;
+
+    // 扁平弧月劍氣刀面與後方拖尾流沙帶
+    const fanBlade = new THREE.Mesh(new THREE.RingGeometry(0.62 * sc, 1.24 * sc, 18, 1, Math.PI * 0.5 - arcSpan * 0.5, arcSpan), midMat);
+    const tailWake = new THREE.Mesh(new THREE.RingGeometry(0.18 * sc, 0.92 * sc, 16, 1, Math.PI * 0.5 - arcSpan * 0.42, arcSpan * 0.84), wakeMat);
+    tailWake.position.y = -0.18 * sc;
+
+    plane.add(outerArc, midArc, coreArc, fanBlade, tailWake);
+    // 輕微斜斬傾角讓沙色劍氣飛馳起來更有揮斬動態感
+    plane.rotation.z = isLarge ? 0.08 : (Math.random() - 0.5) * 0.42;
+    grp.add(plane);
+    grp.userData = { coreMat, midMat, glowMat: sandAuraMat, wakeMat };
     return grp;
   }
 
-  // 【沙刀】精細升級：地底裂縫赤金導軌＋7.5m 巨型破土流沙大斬刀＋雙側翻砂浪！
+  // 【沙刺／沙刀】一條直線「一個一個尖刺」依序從地板猛然刺出！（多簇銳利砂岩尖刺＋破土沙環！）
   function createGroundSandSaberMesh(length = 24) {
     const grp = new THREE.Group();
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0xff471c, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const coreLineMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.95, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const saberMat = new THREE.MeshBasicMaterial({ color: 0xffc84a, transparent: true, opacity: 0.96, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xd99b43, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const coreLineMat = new THREE.MeshBasicMaterial({ color: 0xfff0c2, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const spikeBodyMat = new THREE.MeshLambertMaterial({ color: 0xc9944c, emissive: 0x4d280a, emissiveIntensity: 0.42, transparent: true, opacity: 0.98 });
+    const spikeTipMat = new THREE.MeshBasicMaterial({ color: 0xffe29c, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false });
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xf2c26b, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
 
-    const track = new THREE.Mesh(new THREE.PlaneGeometry(3.4, length), lineMat);
-    track.rotation.x = -Math.PI * 0.5; track.position.set(0, 0.16, length * 0.5);
-    const trackCore = new THREE.Mesh(new THREE.PlaneGeometry(1.1, length), coreLineMat);
-    trackCore.rotation.x = -Math.PI * 0.5; trackCore.position.set(0, 0.2, length * 0.5);
+    const track = new THREE.Mesh(new THREE.PlaneGeometry(2.8, length), lineMat);
+    track.rotation.x = -Math.PI * 0.5; track.position.set(0, 0.14, length * 0.5);
+    const trackCore = new THREE.Mesh(new THREE.PlaneGeometry(0.85, length), coreLineMat);
+    trackCore.rotation.x = -Math.PI * 0.5; trackCore.position.set(0, 0.18, length * 0.5);
+    grp.add(track, trackCore);
 
-    const saberPivot = new THREE.Group();
-    const blade = new THREE.Mesh(new THREE.ConeGeometry(1.45, 7.6, 4), saberMat);
-    blade.position.y = 3.7; blade.rotation.x = 0.34;
-    const bladeEdge = new THREE.Mesh(new THREE.RingGeometry(2.6, 4.4, 14, 1, -0.65, 1.3), coreLineMat);
-    bladeEdge.position.set(0, 3.2, 0.6); bladeEdge.rotation.y = Math.PI * 0.5;
-    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.42, 6.2, 4.4), lineMat);
-    crest.position.set(0, 3.0, -1.2);
-    // 雙側犁開沙地的巨浪翼
-    const waveL = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3.4, 5), lineMat);
-    waveL.position.set(-1.35, 1.2, -1.0); waveL.rotation.z = 0.65;
-    const waveR = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3.4, 5), lineMat);
-    waveR.position.set(1.35, 1.2, -1.0); waveR.rotation.z = -0.65;
-    saberPivot.add(blade, bladeEdge, crest, waveL, waveR);
+    // 沿直線每隔 ~2.6m 放置一組破土砂岩尖刺（由近至遠高度漸增，依次向上刺出！）
+    const count = Math.max(5, Math.min(20, Math.round(length / 2.6)));
+    const spikes = [];
+    const mainConeGeo = new THREE.ConeGeometry(0.72, 1.0, 5);
+    mainConeGeo.translate(0, 0.5, 0);
+    const sideConeGeo = new THREE.ConeGeometry(0.42, 1.0, 5);
+    sideConeGeo.translate(0, 0.5, 0);
+    const tipGlowGeo = new THREE.ConeGeometry(0.28, 0.48, 5);
+    tipGlowGeo.translate(0, 0.76, 0);
+    const burstRingGeo = new THREE.RingGeometry(0.45, 1.48, 14);
 
-    grp.add(track, trackCore, saberPivot);
-    grp.userData = { track, saberPivot, lineMat, coreLineMat, saberMat, length };
+    for (let i = 0; i < count; i++) {
+      const frac = count > 1 ? i / (count - 1) : 1;
+      const dist = 1.6 + frac * Math.max(2.0, length - 2.0);
+      const h = 4.2 + frac * 3.4 + (i % 2 === 0 ? 0.55 : -0.25);
+      const xOff = (i % 2 === 0 ? 1 : -1) * (0.28 + (i % 3) * 0.12);
+
+      const spGrp = new THREE.Group();
+      spGrp.position.set(xOff, 0, dist);
+      spGrp.visible = false;
+
+      const risePivot = new THREE.Group();
+      risePivot.scale.set(1, 0.01, 1);
+      // 主銳利沙刺（微微前傾突刺！）
+      const mainSpike = new THREE.Mesh(mainConeGeo, spikeBodyMat);
+      mainSpike.scale.set(1.0 + frac * 0.35, h, 1.0 + frac * 0.35);
+      mainSpike.rotation.set(0.18, i * 0.7, (i % 2 === 0 ? 0.06 : -0.06));
+      const tipGlow = new THREE.Mesh(tipGlowGeo, spikeTipMat);
+      tipGlow.scale.set(1.0 + frac * 0.3, h, 1.0 + frac * 0.3);
+      tipGlow.rotation.copy(mainSpike.rotation);
+      // 兩根副斜刺從沙地裂縫左右岔出
+      const sideL = new THREE.Mesh(sideConeGeo, spikeBodyMat);
+      sideL.position.set(-0.55, 0, -0.2);
+      sideL.scale.set(0.95, h * 0.56, 0.95);
+      sideL.rotation.set(0.12, 0.4, 0.42);
+      const sideR = new THREE.Mesh(sideConeGeo, spikeBodyMat);
+      sideR.position.set(0.55, 0, 0.15);
+      sideR.scale.set(0.9, h * 0.52, 0.9);
+      sideR.rotation.set(-0.08, -0.5, -0.44);
+      risePivot.add(mainSpike, tipGlow, sideL, sideR);
+
+      const baseRing = new THREE.Mesh(burstRingGeo, ringMat);
+      baseRing.rotation.x = -Math.PI * 0.5;
+      baseRing.position.y = 0.15;
+      spGrp.add(risePivot, baseRing);
+      grp.add(spGrp);
+
+      spikes.push({
+        group: spGrp,
+        risePivot,
+        baseRing,
+        dist,
+        popped: false,
+        popAge: 0
+      });
+    }
+
+    grp.userData = { track, spikes, lineMat, coreLineMat, spikeBodyMat, spikeTipMat, ringMat, length };
     return grp;
   }
 

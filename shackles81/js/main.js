@@ -579,7 +579,8 @@
       if (player.pos.x > 110) return '領域展開・太古森林';
       return '領域展開・焦炎火獄';
     }
-    if (player.pos.z < -4270 && player.pos.z > -5450) return '西漠罪土・流沙地帶（沙盜之王赤蠍）';
+    if (player.pos.z < -4530 && player.pos.z > -5450) return '西漠罪土・流沙地帶（沙盜之王赤蠍）';
+    if (player.pos.z < -4270 && player.pos.z >= -4530) return '無主之城北門外・沙幫哨道';
     if (world.COLOSSEUM_CENTER && Math.hypot(player.pos.x - world.COLOSSEUM_CENTER.x, player.pos.z - world.COLOSSEUM_CENTER.z) <= 82) {
       return '無主之城・黑市鬥獸場（擂台下）';
     }
@@ -3000,7 +3001,8 @@
   // 幫派小弟 / 村口小混混 / 黑風林山路惡狼生成與 AI
   // --------------------------------------------------------------------------
   function createMob(spawnCfg, enemyKey = 'gang_thug') {
-    const cfg = DATA.ENEMIES[enemyKey] || DATA.ENEMIES.gang_thug;
+    const baseCfg = DATA.ENEMIES[enemyKey] || DATA.ENEMIES.gang_thug;
+    const cfg = spawnCfg.cfgOverrides ? Object.assign({}, baseCfg, spawnCfg.cfgOverrides) : baseCfg;
     const meshData =
       enemyKey === 'mountain_wolf_ch2'
         ? window.Entities3D.createCh2WolfMesh()
@@ -16381,7 +16383,6 @@
         sb.life -= dt;
         sb.pos.addScaledVector(sb.dir, sb.speed * dt);
         sb.mesh.position.copy(sb.pos);
-        sb.mesh.rotation.z += dt * 16.0;
         let hit = false;
         for (let k = 0; k < targets.length; k++) {
           const t = targets[k];
@@ -16783,7 +16784,6 @@
       sb.life -= dt;
       sb.pos.addScaledVector(sb.dir, sb.speed * dt);
       sb.mesh.position.copy(sb.pos);
-      sb.mesh.rotation.z += dt * 15.0;
       if (!sb.hit && !player.dead) {
         if (Math.hypot(player.pos.x - sb.pos.x, player.pos.z - sb.pos.z) <= 2.2 && Math.abs((player.pos.y + 1.4) - sb.pos.y) <= 3.0) {
           sb.hit = true;
@@ -16801,35 +16801,60 @@
       ss.age += dt;
       const p = Math.min(1, ss.age / ss.travelTime);
       const curDist = p * ss.length;
-      if (ss.mesh.userData && ss.mesh.userData.saberPivot) {
-        ss.mesh.userData.saberPivot.position.z = curDist;
-        const scPop = p < 0.2 ? (0.4 + p * 3.0) : 1.0;
-        ss.mesh.userData.saberPivot.scale.set(scPop, scPop, scPop);
+      const ud = ss.mesh.userData || {};
+      const sinkStart = ss.travelTime + 0.34;
+      const totalDur = sinkStart + 0.36;
+      const sinkRatio = ss.age > sinkStart ? Math.min(1, (ss.age - sinkStart) / 0.36) : 0;
+
+      // 沿直線依序讓一個一個砂岩尖刺破土猛伸出來！
+      if (ud.spikes) {
+        for (let k = 0; k < ud.spikes.length; k++) {
+          const sp = ud.spikes[k];
+          if (!sp.popped && curDist >= sp.dist) {
+            sp.popped = true;
+            sp.popAge = 0;
+            sp.group.visible = true;
+            const wx = ss.origin.x + ss.dir.x * sp.dist;
+            const wz = ss.origin.z + ss.dir.z * sp.dist;
+            spawnSparkBurst(new THREE.Vector3(wx, ss.origin.y + 0.9, wz), 0xefc878, 4, 6.8);
+          }
+          if (sp.popped) {
+            sp.popAge += dt;
+            const riseT = Math.min(1, sp.popAge / 0.085);
+            // 先急速刺出微過衝 (1.16) 再定型，收尾時縮回地底！
+            const popScaleY = riseT < 0.72
+              ? 0.06 + (riseT / 0.72) * 1.1
+              : 1.16 - ((riseT - 0.72) / 0.28) * 0.16;
+            sp.risePivot.scale.set(1, Math.max(0.01, popScaleY * (1 - sinkRatio * 0.95)), 1);
+            if (sp.baseRing) {
+              const rSc = 0.7 + Math.min(1, sp.popAge / 0.16) * 0.65;
+              sp.baseRing.scale.set(rSc, rSc, 1);
+            }
+          }
+        }
       }
-      if (ss.age <= ss.travelTime) {
-        const tipX = ss.origin.x + ss.dir.x * curDist;
-        const tipZ = ss.origin.z + ss.dir.z * curDist;
-        spawnSparkBurst(new THREE.Vector3(tipX, ss.origin.y + 1.2, tipZ), 0xffb84d, 4, 7.5);
-      }
-      if (!ss.hit && !player.dead && ss.age <= ss.travelTime + 0.08) {
-        const tipX = ss.origin.x + ss.dir.x * curDist;
-        const tipZ = ss.origin.z + ss.dir.z * curDist;
-        if (Math.hypot(player.pos.x - tipX, player.pos.z - tipZ) <= ss.width && Math.abs(player.pos.y - ss.origin.y) <= 5.5) {
+
+      if (!ss.hit && !player.dead && ss.age <= ss.travelTime + 0.12) {
+        const relX = player.pos.x - ss.origin.x;
+        const relZ = player.pos.z - ss.origin.z;
+        const proj = relX * ss.dir.x + relZ * ss.dir.z;
+        const perp = Math.abs(relX * (-ss.dir.z) + relZ * ss.dir.x);
+        if (proj >= 0.8 && proj <= curDist + 2.2 && perp <= ss.width && Math.abs(player.pos.y - ss.origin.y) <= 6.2) {
           ss.hit = true;
-          damagePlayer(ss.damage, '沙盜赤蠍・沙刀穿刺');
+          damagePlayer(ss.damage, '沙盜赤蠍・沙刺連刺');
           AUDIO.bossHeavySlam();
           camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.65);
         }
       }
-      if (ss.age > ss.travelTime) {
-        const fade = Math.max(0, 1 - (ss.age - ss.travelTime) / 0.35);
-        if (ss.mesh.userData) {
-          if (ss.mesh.userData.lineMat) ss.mesh.userData.lineMat.opacity = fade * 0.92;
-          if (ss.mesh.userData.coreLineMat) ss.mesh.userData.coreLineMat.opacity = fade * 0.95;
-          if (ss.mesh.userData.saberMat) ss.mesh.userData.saberMat.opacity = fade * 0.96;
-        }
+      if (sinkRatio > 0) {
+        const fade = Math.max(0, 1 - sinkRatio);
+        if (ud.lineMat) ud.lineMat.opacity = fade * 0.72;
+        if (ud.coreLineMat) ud.coreLineMat.opacity = fade * 0.88;
+        if (ud.spikeBodyMat) ud.spikeBodyMat.opacity = fade * 0.98;
+        if (ud.spikeTipMat) ud.spikeTipMat.opacity = fade * 0.94;
+        if (ud.ringMat) ud.ringMat.opacity = fade * 0.85;
       }
-      if (ss.age >= ss.travelTime + 0.36) {
+      if (ss.age >= totalDur) {
         scene.remove(ss.mesh);
         redScorpionSabers.splice(i, 1);
       }
@@ -16920,7 +16945,7 @@
   }
 
   function updateRedScorpionBoss(dt, elapsed) {
-    if (!state.redScorpionIntelDelivered && !apeIntelCutscene.active && !player.dead && player.pos.z <= -4282 && player.pos.z >= -4560 && Math.abs(player.pos.x) <= 145 && redScorpionBoss && redScorpionBoss.alive) {
+    if (!state.redScorpionIntelDelivered && !apeIntelCutscene.active && !player.dead && player.pos.z <= -4525 && player.pos.z >= -4780 && Math.abs(player.pos.x) <= 155 && redScorpionBoss && redScorpionBoss.alive) {
       startApeIntelCutscene();
     }
     if (apeIntelCutscene.active) {
@@ -30979,7 +31004,7 @@
           if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
           if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
           if (playerDomainState.active) endPlayerDomainExpansion(true);
-          tx = 0; tz = -4355; rotY = Math.PI; yaw = 0; msg = '🦂 已傳送至無主之城北門外【流沙地帶】！前方即為 115 萬血【沙盜之王・赤蠍】！'; col = 0xff6a42;
+          tx = 0; tz = -4565; rotY = Math.PI; yaw = 0; msg = '🦂 已傳送至【流沙地帶】赤蠍戰場前！（身後即為城北沙幫混混哨道，前方為 115 萬血沙盜赤蠍！）'; col = 0xff6a42;
         }
         closeModals();
         player.pos.set(tx, world.getHeightAt(tx, tz), tz);
@@ -31693,6 +31718,21 @@
       [26, -3355]
     ];
     desertScorpionSpots.forEach(([sx, sz]) => mobs.push(createMob({ x: sx, z: sz }, 'desert_scorpion')));
+
+    // 無主之城北門外 → 赤蠍戰場前哨道：8 名【沙幫混混】（與無主之城混混同款：10000血 / 500傷 / 沙洞＆沙塵暴，正常刷新！）
+    const northGateThugSpots = [
+      [-16, -4325], [18, -4340],
+      [-26, -4385], [14, -4395],
+      [28, -4430], [-14, -4455],
+      [20, -4485], [-8, -4510]
+    ];
+    northGateThugSpots.forEach(([tx, tz]) => {
+      mobs.push(createMob({
+        x: tx,
+        z: tz,
+        cfgOverrides: { aggroRange: 28, leashRange: 58, respawnTime: 24 }
+      }, 'sand_gang_thug'));
+    });
 
     initBoss();
     initCorpseDaoist();

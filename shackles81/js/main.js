@@ -965,9 +965,10 @@
     // 每打破一道枷鎖：全屬性永久 +20%（1道 +20% / 3道 +60%！）
     const brokenShackles = Math.max(state.shacklesBrokenCount || 0, state.corpseShacklesBroken ? 3 : state.firstShackleBroken ? 1 : 0);
     const shackleMult = 1 + brokenShackles * 0.2;
-    // 每服下一顆【體修丹】：全數據永久 +10%（複利疊加）
+    // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)
     const bodyPillCount = Math.max(0, state.bodyPillsEaten || 0);
-    const bodyPillMult = Math.pow(1.1, bodyPillCount);
+    const bodyPillBonusPct = DATA.getBodyPillBonusPct ? DATA.getBodyPillBonusPct(bodyPillCount) : Math.min(30, bodyPillCount * 10);
+    const bodyPillMult = 1 + bodyPillBonusPct / 100;
     const totalMult = shackleMult * bodyPillMult;
     const fb = (state.foodBuffs && state.foodBuffs.timer > 0) ? state.foodBuffs : null;
     const fAtkMult = 1 + (fb ? Math.min(1.0, Math.max(0, fb.attackPct || 0)) : 0) / 100;
@@ -1000,6 +1001,7 @@
       brokenShackles,
       shackleBonusPct: brokenShackles * 20,
       bodyPillCount,
+      bodyPillBonusPct,
       bodyPillMult,
       attack: Math.round(rawAttack * (1 + weaponPct / 100) * totalMult * fAtkMult),
       maxHp,
@@ -1182,6 +1184,7 @@
     skillSandBladeBasicCooldown: 0,
     skillSandBladeBarrageCooldown: 0,
     skillFireBreathCooldown: 0,
+    globalUltCooldown: 0,
     desertSoftenTimer: 0,
     desertCageTimer: 0,
     desertCageCenter: new THREE.Vector3(),
@@ -2072,26 +2075,64 @@
 
   let shopSelectedEquipSlot = 'weapon';
 
+  const GLOBAL_BIG_ULT_CD_KEYS = [
+    'skillHeavenSplitCooldown',
+    'skillPanguAxeCooldown',
+    'skillEarthfireMeteorCooldown',
+    'skillFirePrisonCooldown',
+    'skillSwordPrisonCooldown',
+    'skillForestDomainCooldown'
+  ];
+  const GLOBAL_BIG_ULT_CD_SEC = 4.0;
+
+  function applyGlobalUltCooldown(castCdKey, sharedSec = GLOBAL_BIG_ULT_CD_SEC) {
+    player.globalUltCooldown = Math.max(player.globalUltCooldown || 0, sharedSec);
+    for (let i = 0; i < GLOBAL_BIG_ULT_CD_KEYS.length; i++) {
+      const k = GLOBAL_BIG_ULT_CD_KEYS[i];
+      if (k !== castCdKey) {
+        player[k] = Math.max(player[k] || 0, sharedSec);
+      }
+    }
+  }
+
   function useBodyCultivationPill() {
     if ((state.bodyPills || 0) <= 0) {
       showToast('身上沒有【體修丹】！（擊敗青雲宗守門傀儡或於千面鬼市集以 150,000 靈石購得）', 'warn');
       return;
     }
     const oldStats = getComputedStats();
+    const prevEaten = Math.max(0, state.bodyPillsEaten || 0);
+    const gainPct = DATA.getNextBodyPillGainPct ? DATA.getNextBodyPillGainPct(prevEaten) : 0;
     state.bodyPills -= 1;
-    state.bodyPillsEaten = (state.bodyPillsEaten || 0) + 1;
+    state.bodyPillsEaten = prevEaten + 1;
     const newStats = getComputedStats();
-    player.hp = Math.min(newStats.maxHp, Math.round(player.hp * (newStats.maxHp / Math.max(1, oldStats.maxHp))));
-    player.energy = Math.min(newStats.maxEnergy, Math.round(player.energy * (newStats.maxEnergy / Math.max(1, oldStats.maxEnergy))));
-    AUDIO.levelUp();
-    spawnRingVfx(player.pos, 0.8, 11.0, 0xffcf4d, 0.72, 0.25);
-    spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.5, player.pos.z), 0xffe066, 26, 12);
+    if (gainPct > 0) {
+      player.hp = Math.min(newStats.maxHp, Math.round(player.hp * (newStats.maxHp / Math.max(1, oldStats.maxHp))));
+      player.energy = Math.min(newStats.maxEnergy, Math.round(player.energy * (newStats.maxEnergy / Math.max(1, oldStats.maxEnergy))));
+      AUDIO.levelUp();
+      spawnRingVfx(player.pos, 0.8, 11.0, 0xffcf4d, 0.72, 0.25);
+      spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.5, player.pos.z), 0xffe066, 26, 12);
+    } else {
+      // 第 6 顆起當成仙門小點心嗑：+0% 屬性，微回 5% 氣血與能量！
+      if (!tribulationAnim.active) {
+        player.hp = Math.min(newStats.maxHp, player.hp + Math.round(newStats.maxHp * 0.05));
+      }
+      player.energy = Math.min(newStats.maxEnergy, player.energy + Math.round(newStats.maxEnergy * 0.05));
+      AUDIO.heal();
+      spawnRingVfx(player.pos, 0.5, 5.2, 0xffd57a, 0.45, 0.18);
+    }
     markUnsaved();
     updateHUD();
     if (activeModal === 'bag') renderBagModal();
     if (activeModal === 'market-shop') renderMarketShopModal();
-    const totalPct = Math.round((newStats.bodyPillMult - 1) * 100);
-    showToast(`💊 服下【體修丹】！脫胎換骨，全數據永久 +10%（累計已服 ${state.bodyPillsEaten} 顆 · 總加成 +${totalPct}%）！`, 'gold');
+    const totalPct = newStats.bodyPillBonusPct || Math.round((newStats.bodyPillMult - 1) * 100);
+    const nextGain = DATA.getNextBodyPillGainPct ? DATA.getNextBodyPillGainPct(state.bodyPillsEaten) : 0;
+    if (gainPct > 0) {
+      const nextHint = nextGain > 0 ? `下一顆 +${nextGain}%` : '已達藥效上限，再吃當點心！';
+      showToast(`💊 服下第 ${state.bodyPillsEaten} 顆【體修丹】！全數據永久 +${gainPct}%（累計 +${totalPct}% / 30% · ${nextHint}）`, 'gold');
+    } else {
+      showToast(`🍬 第 ${state.bodyPillsEaten} 顆【體修丹】已產生抗藥性，當成仙門小點心嗑了（+0% 屬性，微回 5% 氣血靈氣）！`, 'info');
+    }
   }
 
   function useHpPill() {
@@ -2287,8 +2328,11 @@
     const mp = DATA.MARKET_SHOP_PRICES;
     const bpDetail = document.getElementById('shop-body-pill-detail');
     if (bpDetail) {
-      const totalPct = Math.round((Math.pow(1.1, state.bodyPillsEaten || 0) - 1) * 100);
-      bpDetail.textContent = `目前持有：${state.bodyPills || 0} 顆 ｜ 已服用：${state.bodyPillsEaten || 0} 顆（全數據 +${totalPct}%）｜ 買入 150,000 / 賣出 100,000 靈石`;
+      const bpEaten = state.bodyPillsEaten || 0;
+      const totalPct = DATA.getBodyPillBonusPct ? DATA.getBodyPillBonusPct(bpEaten) : 0;
+      const nextGain = DATA.getNextBodyPillGainPct ? DATA.getNextBodyPillGainPct(bpEaten) : 0;
+      const gainHint = nextGain > 0 ? `下顆 +${nextGain}%` : '已達上限 +30%，再吃當點心';
+      bpDetail.textContent = `目前持有：${state.bodyPills || 0} 顆 ｜ 已服：${bpEaten} 顆（全數據 +${totalPct}% · ${gainHint}）｜ 買 150,000 / 賣 100,000 靈石`;
     }
     const hpDetail = document.getElementById('shop-hp-pill-detail');
     if (hpDetail) hpDetail.textContent = `目前持有：${state.hpPills || 0} 顆 ｜ 戰鬥中按 [7] 或於行囊服用立即回滿全部血量！`;
@@ -9897,6 +9941,7 @@
     }
     if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy)) player.energy -= cost;
     player.skillPanguAxeCooldown = 32.0;
+    applyGlobalUltCooldown('skillPanguAxeCooldown');
 
     const dir = new THREE.Vector3(Math.sin(player.rotY), 0, Math.cos(player.rotY)).normalize();
     const tx = player.pos.x + dir.x * 16;
@@ -10462,6 +10507,7 @@
     }
     if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy)) player.energy -= cost;
     player.skillEarthfireMeteorCooldown = 34.0;
+    applyGlobalUltCooldown('skillEarthfireMeteorCooldown');
     player.castingTimer = 0.45;
 
     const targets = _getAllAliveCombatTargets();
@@ -11058,6 +11104,7 @@
     if (playerDomainState.active) endPlayerDomainExpansion(true);
     if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy)) player.energy -= cfg.cost;
     player[cfg.cdKey] = 60.0; // 冷卻 1 分鐘！
+    applyGlobalUltCooldown(cfg.cdKey);
     player.castingTimer = 0.65;
     updateHUD();
 
@@ -13769,16 +13816,16 @@
       markUnsaved();
       updateBossHUD();
       updateHUD();
-      showToast(`🏆 擊敗【青雲宗・守門傀儡】！獲得 1 顆【體修丹】（可吃掉全屬性 +10% 或賣千面鬼 100,000 靈石）！`, 'gold');
+      showToast(`🏆 擊敗【青雲宗・守門傀儡】！獲得 1 顆【體修丹】（前 5 顆遞減 +10/8/6/4/2% 上限 +30%，或賣 10 萬靈石）！`, 'gold');
       showBossRewardsModal({
         bossName: '青雲宗・守門傀儡',
-        subtitle: '青雲核心四象廣場第一隻極速戰傀已被擊破！（左右長老大殿與正北宗主大殿目前暫不開放）',
+        subtitle: '青雲核心四象廣場第一隻極速戰傀已被擊破！',
         items: [
           {
             icon: '💊',
             title: `獲得【體修丹】× 1（目前持有 ${state.bodyPills} 顆）`,
-            tag: '全數據 +10% 或賣 10 萬靈石',
-            desc: '打開行囊 (B) 直接服用可讓全數據永久 +10%（可疊加）；亦可前往千面鬼市集 (O) 賣出換取 100,000 靈石！'
+            tag: '前5顆遞減共+30% 或賣10萬',
+            desc: '打開行囊 (B) 服用：第 1~5 顆依序永久 +10%/+8%/+6%/+4%/+2%（上限 +30%，第 6 顆起當點心吃）；亦可賣給千面鬼換 100,000 靈石！'
           },
           {
             icon: '🏮',
@@ -14163,8 +14210,9 @@
         camCtrl.shakeIntensity = 1.1;
         spawnRingVfx(secondElderBoss.pos, 1.2, 26.0, 0xffd54f, 1.0, 0.35);
         spawnSparkBurst(new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 2.5, secondElderBoss.pos.z), 0xffe066, 22, 16);
-        addFloatingText(new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 5.2, secondElderBoss.pos.z), '✨ 金光回魂・復活 50,000 血！', '#ffe066', 26);
-        showToast('✨ 【青雲宗・二長老】回魂飾綻放萬丈金光——原地復活 50,000 血！！', 'gold');
+        const revStr = (secondElderBoss.cfg.reviveHp || 125000).toLocaleString();
+        addFloatingText(new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 5.2, secondElderBoss.pos.z), `✨ 金光回魂・復活 ${revStr} 血！`, '#ffe066', 26);
+        showToast(`✨ 【青雲宗・二長老】回魂飾綻放萬丈金光——原地復活 ${revStr} 血！！`, 'gold');
         updateBossHUD();
         return;
       }
@@ -15336,14 +15384,14 @@
           {
             icon: '🦍',
             title: '目標強敵：【無主之城鬥獸場冠軍・狂戰魔猿】',
-            tag: '血量 200,000 · 百勝半妖',
+            tag: '血量 800,000 · 百勝半妖',
             desc: '在黑市擂台連勝百場的半妖狂戰士，正面擊敗他後將心服口服成為你的西漠情報助力！'
           },
           {
             icon: '⚠️',
             title: '戰術情報：魔猿五大絕技警訊',
             tag: '務必留心',
-            desc: '擅長大跳砸下（1000傷）、5 秒沙塵暴（600/秒）、10 秒瘋狂螺旋（700/秒）、5 波須按 [Shift] 衝刺閃避的【金剛大震盪】，且會把御劍飛天的對手直接抓下來重摔！'
+            desc: '擅長大跳砸下（2000傷）、5 秒沙塵暴（1200/秒）、10 秒瘋狂螺旋（1400/秒）、5 波須按 [Shift] 衝刺閃避的【金剛大震盪】（1200傷），且會把御劍飛天的對手直接抓下來重摔（1800傷）！'
           }
         ]
       });
@@ -16422,7 +16470,7 @@
             },
             {
               icon: '🗺️',
-              title: '討伐目標：23 萬血【沙盜之王・赤蠍】',
+              title: '討伐目標：115 萬血【沙盜之王・赤蠍】',
               tag: '奪取路線圖',
               desc: '擊敗赤蠍可奪得【穿越死亡沙暴的路線圖】、習得【普攻沙刃（1秒冷卻）】與【沙刃】，並再破兩道靈根枷鎖覺醒火系神通【火・噴火】！'
             }
@@ -18880,6 +18928,7 @@
     AUDIO.unlock();
     AUDIO.heavenSplitExplosion(true);
     player.skillHeavenSplitCooldown = DATA.PLAYER_BASE.skillHeavenSplitCooldown || 30.0;
+    applyGlobalUltCooldown('skillHeavenSplitCooldown');
     player.dashTimer = 0;
     player.knockbackTimer = 0;
 
@@ -25089,6 +25138,7 @@
     if (player.skillSandBladeBasicCooldown > 0) player.skillSandBladeBasicCooldown = Math.max(0, player.skillSandBladeBasicCooldown - dt);
     if (player.skillSandBladeBarrageCooldown > 0) player.skillSandBladeBarrageCooldown = Math.max(0, player.skillSandBladeBarrageCooldown - dt);
     if (player.skillFireBreathCooldown > 0) player.skillFireBreathCooldown = Math.max(0, player.skillFireBreathCooldown - dt);
+    if (player.globalUltCooldown > 0) player.globalUltCooldown = Math.max(0, player.globalUltCooldown - dt);
     if (player.skillGiantWaterBladeCooldown > 0) player.skillGiantWaterBladeCooldown = Math.max(0, player.skillGiantWaterBladeCooldown - dt);
     if (bellStrikeCooldown > 0) bellStrikeCooldown = Math.max(0, bellStrikeCooldown - dt);
     if (player.hurtFlash > 0) player.hurtFlash -= dt;
@@ -27081,7 +27131,7 @@
       const sp = projectToScreen(new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 4.8, secondElderBoss.pos.z));
       if (sp.visible) {
         overlayCtx.font = 'bold 14px "PingFang TC", sans-serif'; overlayCtx.textAlign = 'center';
-        const sTxt = secondElderBoss.phase2Revived ? `✨ 青雲宗・二長老（回魂金身 HP ${Math.ceil(secondElderBoss.hp).toLocaleString()} / 50,000）` : `⚔️ 青雲宗・二長老（HP ${Math.ceil(secondElderBoss.hp).toLocaleString()} / 1,000,000）`;
+        const sTxt = secondElderBoss.phase2Revived ? `✨ 青雲宗・二長老（回魂金身 HP ${Math.ceil(secondElderBoss.hp).toLocaleString()} / ${secondElderBoss.maxHp.toLocaleString()}）` : `⚔️ 青雲宗・二長老（HP ${Math.ceil(secondElderBoss.hp).toLocaleString()} / ${secondElderBoss.maxHp.toLocaleString()}）`;
         overlayCtx.lineWidth = 4; overlayCtx.strokeStyle = 'rgba(0,0,0,0.85)'; overlayCtx.strokeText(sTxt, sp.x, sp.y);
         overlayCtx.fillStyle = secondElderBoss.phase2Revived ? '#ffe066' : '#7effea'; overlayCtx.fillText(sTxt, sp.x, sp.y);
       }
@@ -27091,7 +27141,7 @@
       if (fp) {
         overlayCtx.font = 'bold 14px "PingFang TC", "Microsoft JhengHei", sans-serif';
         overlayCtx.textAlign = 'center';
-        const fTxt = `🔥 青雲宗・大長老（HP ${Math.ceil(firstElderBoss.hp).toLocaleString()} / 160,000）`;
+        const fTxt = `🔥 青雲宗・大長老（HP ${Math.ceil(firstElderBoss.hp).toLocaleString()} / ${firstElderBoss.maxHp.toLocaleString()}）`;
         overlayCtx.fillStyle = 'rgba(0,0,0,0.85)'; overlayCtx.fillText(fTxt, fp.x + 1, fp.y + 1);
         overlayCtx.fillStyle = '#ff9944'; overlayCtx.fillText(fTxt, fp.x, fp.y);
       }
@@ -27119,7 +27169,7 @@
         overlayCtx.font = 'bold 15px "PingFang TC", "Microsoft JhengHei", sans-serif';
         overlayCtx.textAlign = 'center';
         const dTag = redScorpionBoss.inDesertSeaDomain ? '【沙漠之海領域】' : '';
-        const rTxt = `🦂 沙盜之王・赤蠍${dTag}（HP ${Math.ceil(redScorpionBoss.hp).toLocaleString()} / 230,000）`;
+        const rTxt = `🦂 沙盜之王・赤蠍${dTag}（HP ${Math.ceil(redScorpionBoss.hp).toLocaleString()} / ${redScorpionBoss.maxHp.toLocaleString()}）`;
         overlayCtx.fillStyle = 'rgba(0,0,0,0.85)'; overlayCtx.fillText(rTxt, rp.x + 1, rp.y + 1);
         overlayCtx.fillStyle = '#ff6a42'; overlayCtx.fillText(rTxt, rp.x, rp.y);
       }
@@ -27129,7 +27179,7 @@
       if (ap) {
         overlayCtx.font = 'bold 15px "PingFang TC", "Microsoft JhengHei", sans-serif';
         overlayCtx.textAlign = 'center';
-        const aTxt = `🦍 鬥獸場冠軍・狂戰魔猿（HP ${Math.ceil(berserkApeBoss.hp).toLocaleString()} / 200,000）`;
+        const aTxt = `🦍 鬥獸場冠軍・狂戰魔猿（HP ${Math.ceil(berserkApeBoss.hp).toLocaleString()} / ${berserkApeBoss.maxHp.toLocaleString()}）`;
         overlayCtx.fillStyle = 'rgba(0,0,0,0.85)'; overlayCtx.fillText(aTxt, ap.x + 1, ap.y + 1);
         overlayCtx.fillStyle = '#ff8b42'; overlayCtx.fillText(aTxt, ap.x, ap.y);
       }
@@ -27140,7 +27190,7 @@
         overlayCtx.font = 'bold 15px "PingFang TC", "Microsoft JhengHei", sans-serif';
         overlayCtx.textAlign = 'center';
         const dTag = sectMasterBoss.domainPhase === 'fire' ? '【火獄領域】' : (sectMasterBoss.domainPhase === 'sword' ? '【劍獄領域】' : '');
-        const mTxt = `👑 青雲宗宗主・玄機子${dTag}（HP ${Math.ceil(sectMasterBoss.hp).toLocaleString()} / 200,000）`;
+        const mTxt = `👑 青雲宗宗主・玄機子${dTag}（HP ${Math.ceil(sectMasterBoss.hp).toLocaleString()} / ${sectMasterBoss.maxHp.toLocaleString()}）`;
         overlayCtx.fillStyle = 'rgba(0,0,0,0.88)'; overlayCtx.fillText(mTxt, mp.x + 1, mp.y + 1);
         overlayCtx.fillStyle = '#ffe066'; overlayCtx.fillText(mTxt, mp.x, mp.y);
       }
@@ -27150,7 +27200,7 @@
       if (gp.visible) {
         overlayCtx.font = 'bold 14px "PingFang TC", sans-serif';
         overlayCtx.textAlign = 'center';
-        const gTxt = `🤖 青雲宗・守門傀儡（HP ${Math.ceil(gateGolemBoss.hp).toLocaleString()} / 100,000）`;
+        const gTxt = `🤖 青雲宗・守門傀儡（HP ${Math.ceil(gateGolemBoss.hp).toLocaleString()} / ${gateGolemBoss.maxHp.toLocaleString()}）`;
         overlayCtx.lineWidth = 4; overlayCtx.strokeStyle = 'rgba(0,0,0,0.85)'; overlayCtx.strokeText(gTxt, gp.x, gp.y);
         overlayCtx.fillStyle = '#ffe066'; overlayCtx.fillText(gTxt, gp.x, gp.y);
       }
@@ -28013,16 +28063,18 @@
         setSlotCd(player.skillGiantWaterBladeCooldown, DATA.PLAYER_BASE.skillGiantWaterBladeCooldown || 8.5);
         if (costEl) costEl.textContent = '耗85·十倍巨刃';
       } else if (abId === 'one_sword_opens_heaven') {
-        setSlotCd(player.skillHeavenSplitCooldown, DATA.PLAYER_BASE.skillHeavenSplitCooldown || 30.0);
-        if (costEl) costEl.textContent = '耗500·10倍傷';
+        const isGlobal = player.globalUltCooldown > 0 && player.skillHeavenSplitCooldown <= player.globalUltCooldown + 0.05;
+        setSlotCd(player.skillHeavenSplitCooldown, isGlobal ? GLOBAL_BIG_ULT_CD_SEC : (DATA.PLAYER_BASE.skillHeavenSplitCooldown || 30.0));
+        if (costEl) costEl.textContent = isGlobal ? '絕學調息中' : '耗500·10倍傷';
         if (btnEl) btnEl.classList.toggle('active-flight', playerHeavenSplitAnim.active);
       } else if (abId === 'vast_ocean') {
         setSlotCd(player.skillVastOceanCooldown, 40.0);
         if (costEl) costEl.textContent = vastOceanState.active ? `海域展開 ${(vastOceanState.duration - vastOceanState.timer).toFixed(0)}s` : '耗180·巨獸咬5倍';
         if (btnEl) btnEl.classList.toggle('active-flight', vastOceanState.active);
       } else if (abId === 'pangu_giant_axe') {
-        setSlotCd(player.skillPanguAxeCooldown, 32.0);
-        if (costEl) costEl.textContent = '耗260·12倍巨斧';
+        const isGlobal = player.globalUltCooldown > 0 && player.skillPanguAxeCooldown <= player.globalUltCooldown + 0.05;
+        setSlotCd(player.skillPanguAxeCooldown, isGlobal ? GLOBAL_BIG_ULT_CD_SEC : 32.0);
+        if (costEl) costEl.textContent = isGlobal ? '絕學調息中' : '耗260·12倍巨斧';
       } else if (abId === 'myriad_sword_array') {
         setSlotCd(player.skillSwordArrayCooldown, 28.0);
         if (costEl) costEl.textContent = playerSwordArrayState.active ? `劍陣中 ${(10 - playerSwordArrayState.timer).toFixed(1)}s` : '耗220·15劍/s';
@@ -28031,28 +28083,33 @@
         setSlotCd(player.skillWoodPrisonCooldown, 25.0);
         if (costEl) costEl.textContent = state.woodPrisonMastered ? '大成·2000血木鎮' : '耗120·10根千血木';
       } else if (abId === 'earthfire_meteor') {
-        setSlotCd(player.skillEarthfireMeteorCooldown, 34.0);
-        if (costEl) costEl.textContent = '耗260·9倍流星+火海';
+        const isGlobal = player.globalUltCooldown > 0 && player.skillEarthfireMeteorCooldown <= player.globalUltCooldown + 0.05;
+        setSlotCd(player.skillEarthfireMeteorCooldown, isGlobal ? GLOBAL_BIG_ULT_CD_SEC : 34.0);
+        if (costEl) costEl.textContent = isGlobal ? '絕學調息中' : '耗260·9倍流星+火海';
       } else if (abId === 'wood_spike') {
         setSlotCd(player.skillWoodSpikeCooldown, 14.0);
         if (costEl) costEl.textContent = state.woodSpikeMastered ? '大成·3根巨木刺' : '耗110·5.5倍巨木刺';
       } else if (abId === 'fire_prison_domain') {
-        setSlotCd(player.skillFirePrisonCooldown, 60.0);
-        if (costEl) costEl.textContent = (playerDomainState.active && playerDomainState.kind === 'fire') ? `火獄中 ${(30 - playerDomainState.timer).toFixed(0)}s` : '30s全地灼燒·CD60s';
+        const isGlobal = player.globalUltCooldown > 0 && player.skillFirePrisonCooldown <= player.globalUltCooldown + 0.05;
+        setSlotCd(player.skillFirePrisonCooldown, isGlobal ? GLOBAL_BIG_ULT_CD_SEC : 60.0);
+        if (costEl) costEl.textContent = (playerDomainState.active && playerDomainState.kind === 'fire') ? `火獄中 ${(30 - playerDomainState.timer).toFixed(0)}s` : (isGlobal ? '絕學調息中' : '30s全地灼燒·CD60s');
         if (btnEl) btnEl.classList.toggle('active-flight', playerDomainState.active && playerDomainState.kind === 'fire');
       } else if (abId === 'sword_prison_domain') {
-        setSlotCd(player.skillSwordPrisonCooldown, 60.0);
-        if (costEl) costEl.textContent = (playerDomainState.active && playerDomainState.kind === 'sword') ? `劍獄中 ${(30 - playerDomainState.timer).toFixed(0)}s` : '30s萬劍1倍傷·CD60s';
+        const isGlobal = player.globalUltCooldown > 0 && player.skillSwordPrisonCooldown <= player.globalUltCooldown + 0.05;
+        setSlotCd(player.skillSwordPrisonCooldown, isGlobal ? GLOBAL_BIG_ULT_CD_SEC : 60.0);
+        if (costEl) costEl.textContent = (playerDomainState.active && playerDomainState.kind === 'sword') ? `劍獄中 ${(30 - playerDomainState.timer).toFixed(0)}s` : (isGlobal ? '絕學調息中' : '30s萬劍1倍傷·CD60s');
         if (btnEl) btnEl.classList.toggle('active-flight', playerDomainState.active && playerDomainState.kind === 'sword');
       } else if (abId === 'forest_domain') {
-        setSlotCd(player.skillForestDomainCooldown, 60.0);
-        if (costEl) costEl.textContent = (playerDomainState.active && playerDomainState.kind === 'forest') ? `森林中 ${(30 - playerDomainState.timer).toFixed(0)}s` : (state.forestDomainMastered ? '大圓滿·1.5倍刺速' : '30s連環木刺·CD60s');
+        const isGlobal = player.globalUltCooldown > 0 && player.skillForestDomainCooldown <= player.globalUltCooldown + 0.05;
+        setSlotCd(player.skillForestDomainCooldown, isGlobal ? GLOBAL_BIG_ULT_CD_SEC : 60.0);
+        if (costEl) costEl.textContent = (playerDomainState.active && playerDomainState.kind === 'forest') ? `森林中 ${(30 - playerDomainState.timer).toFixed(0)}s` : (isGlobal ? '絕學調息中' : (state.forestDomainMastered ? '大圓滿·1.5倍刺速' : '30s連環木刺·CD60s'));
         if (btnEl) btnEl.classList.toggle('active-flight', playerDomainState.active && playerDomainState.kind === 'forest');
       } else if (abId === 'sand_tornado') {
         setSlotCd(player.skillSandTornadoCooldown, 20.0);
         if (costEl) costEl.textContent = playerSandTornadoes.length > 0 ? '龍捲風肆虐中' : '耗160·7s捲上天';
       } else if (abId === 'sand_burrow') {
         setSlotCd(player.skillSandBurrowCooldown, 10.0);
+        if (costEl) costEl.textContent = '耗60·遁地≤100m';
       } else if (abId === 'sand_blade_basic') {
         setSlotCd(player.skillSandBladeBasicCooldown, 1.0);
         if (costEl) costEl.textContent = '耗25 · CD 1秒';
@@ -28063,7 +28120,6 @@
         setSlotCd(player.skillFireBreathCooldown, 16.0);
         if (costEl) costEl.textContent = playerFireBreath.active ? `噴火中 ${playerFireBreath.timer.toFixed(0)}s` : '雙側法陣·0.5倍/s';
         if (btnEl) btnEl.classList.toggle('active-flight', playerFireBreath.active);
-        if (costEl) costEl.textContent = '耗60·遁地≤100m';
       } else if (abId === 'water_beam') {
         if (cdEl) cdEl.textContent = '';
         if (costEl) costEl.textContent = player.waterBeamActive ? (state.waterBeamMastered ? '大成巨柱噴射中' : '噴射中·跟鼠連爆') : (state.waterBeamMastered ? '大成·3倍巨水柱' : '長按·跟鼠連爆');
@@ -28943,14 +28999,16 @@
     if (pillsWrap) {
       const bpCnt = state.bodyPills || 0;
       const bpEaten = state.bodyPillsEaten || 0;
-      const bpPct = Math.round((Math.pow(1.1, bpEaten) - 1) * 100);
+      const bpPct = DATA.getBodyPillBonusPct ? DATA.getBodyPillBonusPct(bpEaten) : 0;
+      const bpNext = DATA.getNextBodyPillGainPct ? DATA.getNextBodyPillGainPct(bpEaten) : 0;
+      const bpBtnTxt = bpNext > 0 ? `✨ 服用 (+${bpNext}%全屬性)` : '🍬 當點心嗑 (+0% · 微回5%)';
       const hpCnt = state.hpPills || 0;
       const enCnt = state.energyPills || 0;
       pillsWrap.innerHTML = `
         <div class="bag-pill-card">
           <div class="bp-head"><span>💊 體修丹</span><span>× ${bpCnt}</span></div>
-          <div class="bp-sub">全數據永久 +10%（已服 ${bpEaten} 顆 · +${bpPct}%）｜千面鬼賣 10 萬</div>
-          <button class="mini-btn equip" data-use-pill="body" ${bpCnt <= 0 ? 'disabled' : ''}>✨ 服用 (+10%全屬性)</button>
+          <div class="bp-sub">遞減 +10/8/6/4/2% 上限 +30%（已服 ${bpEaten} 顆 · +${bpPct}%）｜賣 10 萬</div>
+          <button class="mini-btn equip" data-use-pill="body" ${bpCnt <= 0 ? 'disabled' : ''}>${bpBtnTxt}</button>
         </div>
         <div class="bag-pill-card">
           <div class="bp-head"><span>❤️ 氣血丹</span><span>× ${hpCnt}</span></div>
@@ -30813,14 +30871,14 @@
           state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
           if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
           resetSecondElderBoss();
-          tx = -102; tz = -2455; rotY = -Math.PI / 2; yaw = Math.PI / 2; msg = '⚔️ 已傳送至【青雲宗・二長老大殿】宏偉大門內！向前挑戰 10 萬血二長老！'; col = 0xffd54f;
+          tx = -102; tz = -2455; rotY = -Math.PI / 2; yaw = Math.PI / 2; msg = '⚔️ 已傳送至【青雲宗・二長老大殿】宏偉大門內！向前挑戰 25 萬血二長老！'; col = 0xffd54f;
         } else if (dest === 'first_elder') {
           unlockAllGates();
           state.waterElementUnlocked = true;
           state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
           if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
           resetFirstElderBoss();
-          tx = 102; tz = -2455; rotY = Math.PI / 2; yaw = -Math.PI / 2; msg = '🔥 已傳送至【青雲宗・大長老大殿】宏偉大門內！向前挑戰 16 萬血預知炎尊大長老！'; col = 0xff6e2b;
+          tx = 102; tz = -2455; rotY = Math.PI / 2; yaw = -Math.PI / 2; msg = '🔥 已傳送至【青雲宗・大長老大殿】宏偉大門內！向前挑戰 40 萬血預知炎尊大長老！'; col = 0xff6e2b;
         } else if (dest === 'sect_master') {
           unlockAllGates();
           state.waterElementUnlocked = true;
@@ -30828,7 +30886,7 @@
           if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
           if (playerDomainState.active) endPlayerDomainExpansion(true);
           resetSectMasterBoss();
-          tx = 0; tz = -2594; rotY = Math.PI; yaw = 0; msg = '👑 已傳送至【青雲宗・宗主大殿】至高大門內！直面區域守關 20 萬血宗主玄機子！'; col = 0xffe066;
+          tx = 0; tz = -2594; rotY = Math.PI; yaw = 0; msg = '👑 已傳送至【青雲宗・宗主大殿】至高大門內！直面區域守關 50 萬血宗主玄機子！'; col = 0xffe066;
         } else if (dest === 'endless_desert') {
           unlockAllGates();
           state.waterElementUnlocked = true;
@@ -30868,7 +30926,7 @@
           if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
           if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
           if (playerDomainState.active) endPlayerDomainExpansion(true);
-          tx = 0; tz = -4102; rotY = Math.PI; yaw = 0; msg = '🦍 已傳送至【無主之城・黑市鬥獸場】南門！步入擂台下即可挑戰 20 萬血【狂戰魔猿】！'; col = 0xff5a36;
+          tx = 0; tz = -4102; rotY = Math.PI; yaw = 0; msg = '🦍 已傳送至【無主之城・黑市鬥獸場】南門！步入擂台下即可挑戰 80 萬血【狂戰魔猿】！'; col = 0xff5a36;
         } else if (dest === 'red_scorpion') {
           unlockAllGates();
           state.waterElementUnlocked = true;
@@ -30878,7 +30936,7 @@
           if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
           if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
           if (playerDomainState.active) endPlayerDomainExpansion(true);
-          tx = 0; tz = -4355; rotY = Math.PI; yaw = 0; msg = '🦂 已傳送至無主之城北門外【流沙地帶】！前方即為 23 萬血【沙盜之王・赤蠍】！'; col = 0xff6a42;
+          tx = 0; tz = -4355; rotY = Math.PI; yaw = 0; msg = '🦂 已傳送至無主之城北門外【流沙地帶】！前方即為 115 萬血【沙盜之王・赤蠍】！'; col = 0xff6a42;
         }
         closeModals();
         player.pos.set(tx, world.getHeightAt(tx, tz), tz);

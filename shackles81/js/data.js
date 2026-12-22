@@ -579,7 +579,7 @@ window.GAME_DATA = (() => {
       name: '腐屍道人',
       shortName: '腐屍道人',
       title: '亂葬崗精英邪修',
-      maxHp: 3000,
+      maxHp: 3750,
       exp: 60,
       moveSpeed: 5.2,
       aggroRange: 22,
@@ -591,20 +591,20 @@ window.GAME_DATA = (() => {
           chargeTime: 1.1,
           count: 3,
           corpseHp: 100,
-          corpseDamage: 20
+          corpseDamage: 24
         },
         toxicMiasma: {
           name: '迂腐死屍・迷昏臭氣',
           chargeTime: 0.9,
           radius: 8.5,
           duration: 7.0,
-          dps: 5,
+          dps: 6,
           debuffDuration: 3.5
         },
         boxingCombo: {
           name: '奪寶身法・三連組合拳',
           windup: 0.42,
-          punchDamage: 30, // 右勾 30 / 左勾 30 / 上勾 30
+          punchDamage: 36, // 右勾 36 / 左勾 36 / 上勾 36
           reach: 4.3
         },
         backflipRetreat: {
@@ -716,7 +716,7 @@ window.GAME_DATA = (() => {
       name: '河底巨鼋',
       shortName: '河底巨鼋',
       title: '背負上古石碑的千年老龜 · 大河水域野外 Boss',
-      maxHp: 30000,         // 血量 30000
+      maxHp: 37500,         // 血量 37500
       exp: 600,
       moveSpeed: 4.5,
       aggroRange: 38,
@@ -731,7 +731,7 @@ window.GAME_DATA = (() => {
           name: '三十連水刃',
           chargeTime: 0.65,
           totalCount: 30,     // 共 30 個水刃
-          damagePerBlade: 100,// 一刀 100 傷
+          damagePerBlade: 120,// 一刀 120 傷
           interval: 0.095,
           speed: 32
         },
@@ -740,12 +740,12 @@ window.GAME_DATA = (() => {
           stompWindup: 0.9,   // 舉起雙前足蓄力前搖 0.9 秒，拍下水面才引動紅圈與噴泉！
           telegraphTime: 0.2, // 紅圈出現 0.2 秒後大噴泉爆發！
           radius: 4.8,
-          totalDamage: 900    // 總傷害 900！
+          totalDamage: 1080   // 總傷害 1080！
         },
         giantWaterBlade: {
           name: '大水刃',
           chargeTime: 0.9,
-          damage: 700,        // 一刀 700 傷（水刃體積十倍！）
+          damage: 840,        // 一刀 840 傷（水刃體積十倍！）
           speed: 28,
           hitRadius: 5.4
         },
@@ -754,7 +754,7 @@ window.GAME_DATA = (() => {
           chargeTime: 1.05,
           maxRadius: 38.0,
           expandSpeed: 28.0,
-          damage: 320,        // 未衝刺閃躲即打飛玩家！
+          damage: 384,        // 未衝刺閃躲即打飛玩家！
           knockbackDist: 22.0
         }
       }
@@ -764,19 +764,19 @@ window.GAME_DATA = (() => {
       name: '漕幫大當家・鐵掌翻江',
       shortName: '鐵掌翻江',
       title: '青雲水鄉・漕幫大當家',
-      maxHp: 20000,
+      maxHp: 25000,
       exp: 520,
       moveSpeed: 6.0,
       aggroRange: 32,
       leashRange: 84,
-      enrageHpRatio: 0.2,   // 剩餘 20% 血量（4000 血）觸發嗑藥變強動畫：攻/速/攻速全部 2 倍！
+      enrageHpRatio: 0.2,   // 剩餘 20% 血量觸發嗑藥變強動畫：攻/速/攻速全部 2 倍！
       retreatHitThreshold: 6,
       skills: {
         ironPalmRiver: {
           name: '鐵掌翻江',
           windup: 0.56,
-          palmDamage: 500,  // 本身掌擊傷害 500
-          windDamage: 100,  // 推出的狂風波傷害 100
+          palmDamage: 600,  // 本身掌擊傷害 600
+          windDamage: 120,  // 推出的狂風波傷害 120
           palmReach: 5.6,
           windSpeed: 28,
           windRange: 32
@@ -785,7 +785,7 @@ window.GAME_DATA = (() => {
           name: '萬劍歸宗',
           chargeTime: 1.0,
           swordCount: 81,   // 召喚 81 把劍在他身後射向玩家
-          damagePerSword: 30,
+          damagePerSword: 36,
           speed: 38
         },
         backflipRetreat: {
@@ -796,8 +796,8 @@ window.GAME_DATA = (() => {
         blinkIronPalm: {
           name: '瞬身・鐵掌翻江',
           delayAfterBlink: 0.36,
-          palmDamage: 500,
-          windDamage: 100,
+          palmDamage: 600,
+          windDamage: 120,
           palmReach: 5.8
         },
         buddhaPalm: {
@@ -806,13 +806,13 @@ window.GAME_DATA = (() => {
           hoverDuration: 0.75,
           slamDuration: 1.45,
           radius: 30.0,     // 毒寡婦黑霧 (20m) 的 1.5 倍！
-          damage: 700
+          damage: 840
         },
         hundredPalms: {
           name: '百掌朝宗',
           chargeTime: 0.85,
           count: 20,        // 生成於玩家周圍一圈 20 個小掌印
-          damagePerPalm: 30,
+          damagePerPalm: 36,
           ringRadius: 9.5,
           speed: 24
         }
@@ -823,7 +823,7 @@ window.GAME_DATA = (() => {
       name: '百毒門外門執事・毒寡婦',
       shortName: '毒寡婦',
       title: '地下百毒派區域守關執事',
-      maxHp: 13500,
+      maxHp: 17000,
       exp: 320,
       moveSpeed: 6.4,
       aggroRange: 28,
@@ -834,7 +834,7 @@ window.GAME_DATA = (() => {
           name: '飛毒・落劍',
           chargeTime: 0.44,
           speed: 48,
-          damage: 75,         // 專打御劍空中目標，命中即強行射落！
+          damage: 90,         // 專打御劍空中目標，命中即強行射落！
           cooldown: 4.0
         },
         poisonWind: {
@@ -842,15 +842,15 @@ window.GAME_DATA = (() => {
           chargeTime: 1.05,   // 吹襲前蓄力預警，玩家須按衝刺 (Shift/空白鍵) 閃躲
           sweepDuration: 0.72,
           radius: 36.0,
-          dps: 30,            // 未按衝刺閃躲：每秒扣 30 血
+          dps: 36,            // 未按衝刺閃躲：每秒扣 36 血
           debuffDuration: 5.0
         },
         throwingDaggers: {
           name: '十連毒飛刀',
           windup: 0.52,
           count: 10,          // 射出 10 把毒飛刀
-          damage: 30,         // 每把直接傷害 30
-          dotDps: 5,          // 每把附加持續傷害 5/秒
+          damage: 36,         // 每把直接傷害 36
+          dotDps: 6,          // 每把附加持續傷害 6/秒
           dotDuration: 5.0,
           speed: 32
         },
@@ -859,12 +859,12 @@ window.GAME_DATA = (() => {
           chargeTime: 0.72,
           radius: 20.0,       // 千面鬼 (10m) 的兩倍範圍！
           duration: 8.5,
-          dps: 15
+          dps: 18
         },
         shadowBlinkBlast: {
           name: '瞬身・黑氣貫背',
           delayAfterBlink: 0.3, // 瞬身至玩家背後 0.3 秒後射出黑氣
-          damage: 150,          // 傷害 150
+          damage: 180,          // 傷害 180
           reach: 8.2
         },
         backflipRetreat: {
@@ -875,7 +875,7 @@ window.GAME_DATA = (() => {
         comboPunch: {
           name: '百毒連環組合拳',
           windup: 0.34,
-          punchDamage: 80,    // 一拳傷害 80（三連拳）
+          punchDamage: 96,    // 一拳傷害 96（三連拳）
           reach: 4.8
         }
       }
@@ -885,7 +885,7 @@ window.GAME_DATA = (() => {
       name: '黑市情報販・千面鬼',
       shortName: '千面鬼',
       title: '地下黑市情報頭子',
-      maxHp: 11000,
+      maxHp: 13750,
       exp: 220,
       moveSpeed: 6.2,
       aggroRange: 28,
@@ -894,7 +894,7 @@ window.GAME_DATA = (() => {
         disguise: {
           name: '千面變身',
           duration: 4.2,
-          ambushDamage: 95,
+          ambushDamage: 114,
           reach: 4.2
         },
         blackPoisonPowder: {
@@ -902,7 +902,7 @@ window.GAME_DATA = (() => {
           chargeTime: 0.75,
           radius: 10.0,
           duration: 7.5,
-          dps: 15,          // 每秒扣 15 血量 + 緩速
+          dps: 18,          // 每秒扣 18 血量 + 緩速
           debuffDuration: 3.0,
           slowMult: 0.52
         },
@@ -915,14 +915,14 @@ window.GAME_DATA = (() => {
         swordTripleSlash: {
           name: '拔劍・三連斬',
           windup: 0.34,
-          damage: 80,       // 每一劍傷害 80
+          damage: 96,       // 每一劍傷害 96
           reach: 4.8
         },
         vanishPierce: {
           name: '鬼影消失・背後穿刺',
           vanishDuration: 1.8,   // 消失幾秒後出現在背後
           delayAfterAppear: 0.3, // 0.3 秒後刺穿玩家
-          damage: 110,
+          damage: 132,
           reach: 4.6
         }
       }
@@ -944,7 +944,7 @@ window.GAME_DATA = (() => {
       name: '血狼神',
       shortName: '血狼神',
       title: '黑風山隱藏洞府妖神',
-      maxHp: 15000,
+      maxHp: 19000,
       exp: 360,
       moveSpeed: 8.0,
       aggroRange: 44,
@@ -957,20 +957,20 @@ window.GAME_DATA = (() => {
           duration: 2.3,
           interval: 0.21,   // 整個空間被瘋狂斬擊（約 11 連斬）
           radius: 42.0,
-          damagePerSlash: 40 // 一劍傷害 40
+          damagePerSlash: 48 // 一劍傷害 48
         },
         blinkAvatarPounce: {
           name: '瞬身・血狼法相下撲',
           delayAfterBlink: 0.2, // 瞬身到玩家背後 0.2 秒後法相下撲！
-          damage: 400,          // 傷害 400
+          damage: 480,          // 傷害 480
           radius: 8.5
         },
         demonicBloodSlash: {
           name: '普攻・魔血斬',
           windup: 0.44,
           reach: 9.2,
-          damage: 500,          // 一下傷害 500
-          bleedDps: 20,         // 持續扣血 20 滴/秒
+          damage: 600,          // 一下傷害 600
+          bleedDps: 24,         // 持續扣血 24 滴/秒
           bleedDuration: 10.0   // 持續 10 秒
         },
         backflipRetreat: {
@@ -989,17 +989,17 @@ window.GAME_DATA = (() => {
           runDuration: 1.55,    // 快速跑來跑去製造血影殘象
           biteWindup: 0.22,
           reach: 5.5,
-          damage: 550,          // 最後到玩家面前一口咬下 550 傷害
-          bleedDps: 20,         // 20 滴持續扣血
+          damage: 660,          // 最後到玩家面前一口咬下 660 傷害
+          bleedDps: 24,         // 24 滴持續扣血
           bleedDuration: 10.0   // 持續 10 秒
         },
         skyRend: {
           name: '血神墜劍爪',
           chargeTime: 0.48,     // 發現玩家御劍立即蓄力飛撲！
           flightTime: 0.36,     // 凌空飛躍拍落飛劍
-          damage: 420,          // 傷害 420 ＋ 強制擊落飛劍 ＋ 10 秒流血
+          damage: 504,          // 傷害 504 ＋ 強制擊落飛劍 ＋ 10 秒流血
           radius: 8.8,
-          bleedDps: 20,
+          bleedDps: 24,
           bleedDuration: 10.0,
           cooldown: 3.0
         }
@@ -1010,7 +1010,7 @@ window.GAME_DATA = (() => {
       name: '血狼王',
       shortName: '血狼王',
       title: '黑風林深處野外妖獸霸主',
-      maxHp: 6000,
+      maxHp: 7500,
       exp: 120,
       moveSpeed: 6.4,
       aggroRange: 28,
@@ -1020,26 +1020,26 @@ window.GAME_DATA = (() => {
           name: '血爪三連擊',
           chargeTime: 0.7,
           waveCount: 3,
-          damage: 90,   // 三道血爪痕朝玩家飛來，每道傷害 90
+          damage: 108,  // 三道血爪痕朝玩家飛來，每道傷害 108
           speed: 29
         },
         bloodClawBasic: {
           name: '普攻・血爪',
           windup: 0.45,
           reach: 6.4,   // 普通狼 3.2m 的兩倍範圍！
-          damage: 70
+          damage: 84
         },
         shadowBlink: {
           name: '瞬身',
           delayAfterBlink: 0.4, // 化為殘影到背後，0.4 秒後打出一擊
-          damage: 65,
+          damage: 78,
           reach: 4.8
         },
         skyClaw: {
           name: '天爪',
           chargeTime: 0.48,
           flightTime: 0.42,
-          damage: 80,
+          damage: 96,
           radius: 5.2
         }
       }
@@ -1049,7 +1049,7 @@ window.GAME_DATA = (() => {
       name: '野狗幫幫主・刀疤劉',
       shortName: '刀疤劉',
       title: '荒山破廟霸主',
-      maxHp: 1200,
+      maxHp: 1500,
       exp: 28,
       moveSpeed: 4.1,
       aggroRange: 19,
@@ -1058,14 +1058,14 @@ window.GAME_DATA = (() => {
         heavySlam: {
           name: '裂地重斬',
           chargeTime: 0.7,
-          damage: 50,
+          damage: 60,
           radius: 7.2,
           cooldown: 3.4
         },
         whirlwind: {
           name: '拖劍狂風斬',
           chargeTime: 1.0,
-          damage: 60,
+          damage: 72,
           radius: 6.4,
           cooldown: 3.8
         },
@@ -1073,7 +1073,7 @@ window.GAME_DATA = (() => {
           name: '霸王大跳重壓',
           chargeTime: 1.5,
           flightTime: 0.52,
-          damage: 70,
+          damage: 84,
           radius: 6.8,
           cooldown: 4.5
         }
@@ -1099,7 +1099,7 @@ window.GAME_DATA = (() => {
       name: '水下霸主・水人王',
       shortName: '水人王',
       title: '水下龍宮遺跡小 Boss',
-      maxHp: 5000,
+      maxHp: 6250,
       exp: 420,
       moveSpeed: 5.8,
       aggroRange: 30,
@@ -1108,14 +1108,14 @@ window.GAME_DATA = (() => {
         tridentThrust: {
           name: '三叉戟猛刺',
           windup: 0.58,
-          damage: 300,
+          damage: 360,
           reach: 7.4,
           lungeDist: 5.0
         },
         tridentThrow: {
           name: '三叉戟投擲迴旋',
           windup: 0.65,
-          damage: 300,
+          damage: 360,
           speed: 32,
           maxDist: 28
         }
@@ -1197,8 +1197,8 @@ window.GAME_DATA = (() => {
       name: '青雲宗・守門傀儡',
       shortName: '守門傀儡',
       title: '鎮守青雲核心四象廣場的極速玄甲戰傀 · 跑速 50 如超人降世',
-      maxHp: 100000,           // 血量 10 萬
-      damage: 700,             // 每劍 700 傷害
+      maxHp: 250000,           // 血量 25 萬（×2.5 強化）
+      damage: 1120,            // 每劍 1120 傷害（×1.6 強化）
       moveSpeed: 50,           // 跑速 50（超人級疾衝！）
       raiseTime: 0.2,          // 舉劍 0.2 秒
       slashTime: 0.2,          // 砍出 0.2 秒
@@ -1216,8 +1216,8 @@ window.GAME_DATA = (() => {
       name: '青雲宗・二長老',
       shortName: '二長老',
       title: '坐鎮二長老大殿的萬法劍陣劍尊 · 斬仙三式與百零八定身碎身斬',
-      maxHp: 100000,           // 血量 10 萬
-      reviveHp: 50000,         // 死後渾身金光大漲復活 5 萬血！
+      maxHp: 250000,           // 血量 25 萬（×2.5 強化）
+      reviveHp: 125000,        // 死後渾身金光大漲復活 12.5 萬血！
       moveSpeed: 10.5,
       aggroRange: 68,
       leashRange: 135,
@@ -1225,11 +1225,11 @@ window.GAME_DATA = (() => {
       spiritStones: 20000,
       respawnTime: 75,
       skills: {
-        swordArray: { name: '萬法劍陣', duration: 10.0, perSecond: 15, damage: 320, speed: 40 },
-        immortalSlash1: { name: '斬仙術・一式', slowScale: 0.3, slowDuration: 1.7, windup: 0.45, damage: 1000, wallExplodeDamage: 1000, wallExplodeRadius: 16.0, speed: 34 },
-        immortalSlash2: { name: '斬仙術・二式', chargeTime: 3.0, waves: 3, bladesPerWave: 32, damage: 200, speed: 27 },
-        immortalSlash3: { name: '斬仙術・三式', count: 12, interval: 0.22, damage: 500, speed: 36 },
-        seal108: { name: '定・百零八碎身斬', windup: 0.42, boltSpeed: 34, damage: 1500, energyDrain: 500, slashes: 108 }
+        swordArray: { name: '萬法劍陣', duration: 10.0, perSecond: 15, damage: 512, speed: 40 },
+        immortalSlash1: { name: '斬仙術・一式', slowScale: 0.3, slowDuration: 1.7, windup: 0.45, damage: 1600, wallExplodeDamage: 1600, wallExplodeRadius: 16.0, speed: 34 },
+        immortalSlash2: { name: '斬仙術・二式', chargeTime: 3.0, waves: 3, bladesPerWave: 32, damage: 320, speed: 27 },
+        immortalSlash3: { name: '斬仙術・三式', count: 12, interval: 0.22, damage: 800, speed: 36 },
+        seal108: { name: '定・百零八碎身斬', windup: 0.42, boltSpeed: 34, damage: 2400, energyDrain: 500, slashes: 108 }
       }
     },
     boss_first_elder: {
@@ -1237,7 +1237,7 @@ window.GAME_DATA = (() => {
       name: '青雲宗・大長老',
       shortName: '大長老',
       title: '坐鎮赤焰大長老大殿的預知炎尊 · 預判未來／火砲／神火／火陣／地火流星／地獄手',
-      maxHp: 160000,           // 血量 16 萬
+      maxHp: 400000,           // 血量 40 萬（×2.5 強化）
       moveSpeed: 11.2,
       aggroRange: 68,
       leashRange: 135,
@@ -1246,11 +1246,11 @@ window.GAME_DATA = (() => {
       respawnTime: 80,
       skills: {
         foresight: { name: '預判未來', chance: 0.1, cooldown: 2.0 },
-        fireCannon: { name: '火砲', damage: 2000, speed: 38, explodeRadius: 13.5, fireDuration: 10.0, fireDps: 200, fireRadius: 6.2 },
-        divineFire: { name: '神火', count: 14, interval: 0.21, damage: 600, speed: 36, fireDuration: 10.0, fireDps: 200, fireRadius: 4.4 },
-        fireArray: { name: '火陣', duration: 10.0, pillarCount: 10, dps: 500, pillarRadius: 3.1, moveSpeed: 11.5 },
-        earthfireMeteor: { name: '地火流星', windup: 0.75, fallTime: 3.2, repairTime: 2.0, damage: 2500, radius: 52.0, fireCount: 16, fireDuration: 10.0, fireDps: 200, fireRadius: 6.2 },
-        hellHand: { name: '地獄手', windup: 0.55, grabRange: 54.0, liftTime: 0.65, slamTime: 0.28, damage: 500 }
+        fireCannon: { name: '火砲', damage: 3200, speed: 38, explodeRadius: 13.5, fireDuration: 10.0, fireDps: 320, fireRadius: 6.2 },
+        divineFire: { name: '神火', count: 14, interval: 0.21, damage: 960, speed: 36, fireDuration: 10.0, fireDps: 320, fireRadius: 4.4 },
+        fireArray: { name: '火陣', duration: 10.0, pillarCount: 10, dps: 800, pillarRadius: 3.1, moveSpeed: 11.5 },
+        earthfireMeteor: { name: '地火流星', windup: 0.75, fallTime: 3.2, repairTime: 2.0, damage: 4000, radius: 52.0, fireCount: 16, fireDuration: 10.0, fireDps: 320, fireRadius: 6.2 },
+        hellHand: { name: '地獄手', windup: 0.55, grabRange: 54.0, liftTime: 0.65, slamTime: 0.28, damage: 800 }
       }
     },
     boss_sect_master: {
@@ -1258,7 +1258,7 @@ window.GAME_DATA = (() => {
       name: '青雲宗宗主・玄機子',
       shortName: '宗主玄機子',
       title: '青雲宗至高宗主 · 劍火雙絕／地火流星／斬仙三式／火獄與劍獄雙領域（區域守關）',
-      maxHp: 200000,           // 血量 20 萬
+      maxHp: 500000,           // 血量 50 萬（×2.5 強化）
       moveSpeed: 11.8,
       aggroRange: 72,
       leashRange: 145,
@@ -1266,16 +1266,16 @@ window.GAME_DATA = (() => {
       spiritStones: 50000,
       respawnTime: 90,
       skills: {
-        divineSword: { name: '神劍', count: 14, interval: 0.21, damage: 700, speed: 39 }, // 神火劍版：無灼燒，傷+100=700
-        myriadFireArray: { name: '萬火陣', duration: 10.0, perSecond: 15, damage: 220, speed: 54, fireDuration: 10.0, fireDps: 200, fireRadius: 4.5 }, // 劍陣火版：傷-100=220，附灼燒地板
-        swordPillarArray: { name: '劍柱陣', duration: 10.0, pillarCount: 10, dps: 550, pillarRadius: 3.1, moveSpeed: 12.0 }, // 火柱陣劍版：每秒+50=550
-        swordCannon: { name: '劍炮', damage: 2100, speed: 40, explodeRadius: 14.0 }, // 火砲劍版：無灼燒，傷+100=2100
-        earthfireMeteor: { name: '地火流星', damage: 2500, radius: 52.0, windup: 1.5, fallTime: 3.2, repairTime: 1.6, fireCount: 16, fireRadius: 6.2, fireDuration: 10.0, fireDps: 200 }, // 5倍超巨型末日流星（砸破金頂再以靈力修復）
-        immortalSlash1: { name: '斬仙術・一式', slowScale: 0.3, slowDuration: 1.7, windup: 0.45, damage: 1000, wallExplodeDamage: 1000, wallExplodeRadius: 16.0, speed: 34 },
-        immortalSlash2: { name: '斬仙術・二式', chargeTime: 3.0, waves: 3, bladesPerWave: 32, damage: 200, speed: 27 },
-        immortalSlash3: { name: '斬仙術・三式', count: 12, interval: 0.22, damage: 500, speed: 36 },
-        firePrison: { name: '火獄領域', hpThreshold: 0.8, floorDps: 50 },
-        swordPrison: { name: '劍獄領域', hpThreshold: 0.4, swordDamage: 75, perSecond: 8, swordSpeed: 56 }
+        divineSword: { name: '神劍', count: 14, interval: 0.21, damage: 1120, speed: 39 }, // 神火劍版：×1.6=1120
+        myriadFireArray: { name: '萬火陣', duration: 10.0, perSecond: 15, damage: 352, speed: 54, fireDuration: 10.0, fireDps: 320, fireRadius: 4.5 }, // 劍陣火版：×1.6=352
+        swordPillarArray: { name: '劍柱陣', duration: 10.0, pillarCount: 10, dps: 880, pillarRadius: 3.1, moveSpeed: 12.0 }, // 火柱陣劍版：×1.6=880
+        swordCannon: { name: '劍炮', damage: 3360, speed: 40, explodeRadius: 14.0 }, // 火砲劍版：×1.6=3360
+        earthfireMeteor: { name: '地火流星', damage: 4000, radius: 52.0, windup: 1.5, fallTime: 3.2, repairTime: 1.6, fireCount: 16, fireRadius: 6.2, fireDuration: 10.0, fireDps: 320 }, // ×1.6=4000
+        immortalSlash1: { name: '斬仙術・一式', slowScale: 0.3, slowDuration: 1.7, windup: 0.45, damage: 1600, wallExplodeDamage: 1600, wallExplodeRadius: 16.0, speed: 34 },
+        immortalSlash2: { name: '斬仙術・二式', chargeTime: 3.0, waves: 3, bladesPerWave: 32, damage: 320, speed: 27 },
+        immortalSlash3: { name: '斬仙術・三式', count: 12, interval: 0.22, damage: 800, speed: 36 },
+        firePrison: { name: '火獄領域', hpThreshold: 0.8, floorDps: 80 },
+        swordPrison: { name: '劍獄領域', hpThreshold: 0.4, swordDamage: 120, perSecond: 8, swordSpeed: 56 }
       }
     },
     sand_gang_thug: {
@@ -1300,7 +1300,7 @@ window.GAME_DATA = (() => {
       name: '無主之城鬥獸場冠軍・狂戰魔猿',
       shortName: '狂戰魔猿',
       title: '黑市擂台連勝百場的半妖戰士 · 擊敗後成為你的情報助力',
-      maxHp: 200000,           // 血量 20 萬
+      maxHp: 800000,           // 血量 80 萬（×4.0 強化）
       moveSpeed: 10.8,
       aggroRange: 62,
       leashRange: 135,
@@ -1308,11 +1308,11 @@ window.GAME_DATA = (() => {
       spiritStones: 65000,
       respawnTime: 90,
       skills: {
-        leapSlam: { name: '大跳砸下', windup: 0.45, airTime: 0.72, damage: 1000, radius: 14.5 },
-        sandstorm: { name: '沙塵暴', windup: 0.55, duration: 5.0, dps: 600, radius: 26.0 },
-        crazySpin: { name: '瘋狂螺旋', windup: 0.5, duration: 10.0, dps: 700, hitRadius: 7.8, spinSpeed: 12.6 },
-        vajraQuake: { name: '絕技・金剛大震盪', windup: 0.65, waves: 5, waveInterval: 1.05, damage: 600, ringSpeed: 32.0, maxRadius: 54.0, ringThickness: 3.5 },
-        antiAirGrab: { name: '裂空抓下', windup: 0.32, leapTime: 0.40, slamTime: 0.30, damage: 900, triggerMinAlt: 2.6, cooldown: 7.5 }
+        leapSlam: { name: '大跳砸下', windup: 0.45, airTime: 0.72, damage: 2000, radius: 14.5 },
+        sandstorm: { name: '沙塵暴', windup: 0.55, duration: 5.0, dps: 1200, radius: 26.0 },
+        crazySpin: { name: '瘋狂螺旋', windup: 0.5, duration: 10.0, dps: 1400, hitRadius: 7.8, spinSpeed: 12.6 },
+        vajraQuake: { name: '絕技・金剛大震盪', windup: 0.65, waves: 5, waveInterval: 1.05, damage: 1200, ringSpeed: 32.0, maxRadius: 54.0, ringThickness: 3.5 },
+        antiAirGrab: { name: '裂空抓下', windup: 0.32, leapTime: 0.40, slamTime: 0.30, damage: 1800, triggerMinAlt: 2.6, cooldown: 7.5 }
       }
     },
     boss_red_scorpion: {
@@ -1320,7 +1320,7 @@ window.GAME_DATA = (() => {
       name: '沙盜之王・赤蠍',
       shortName: '沙盜赤蠍',
       title: '流沙地帶悍匪之王 · 靈力灌注萬沙 · 掌握穿越死亡沙暴路線圖（小 Boss）',
-      maxHp: 230000,           // 血量 23 萬
+      maxHp: 1150000,          // 血量 115 萬（×5.0 強化）
       moveSpeed: 9.8,
       aggroRange: 58,
       leashRange: 145,
@@ -1328,15 +1328,15 @@ window.GAME_DATA = (() => {
       spiritStones: 75000,
       respawnTime: 90,
       skills: {
-        basicSandBlade: { name: '普攻沙刃', range: 50.0, damage: 1000, speed: 44, cooldown: 2.2 },
-        sandBlades: { name: '沙刃', perSecond: 10, totalCount: 50, damage: 400, speed: 42 },
-        sandSaber: { name: '沙刀', windup: 0.35, travelTime: 0.2, damage: 1200, width: 3.4 },
+        basicSandBlade: { name: '普攻沙刃', range: 50.0, damage: 2000, speed: 44, cooldown: 2.2 },
+        sandBlades: { name: '沙刃', perSecond: 10, totalCount: 50, damage: 800, speed: 42 },
+        sandSaber: { name: '沙刀', windup: 0.35, travelTime: 0.2, damage: 2400, width: 3.4 },
         desertCage: { name: '沙漠牢籠', warnTime: 0.2, duration: 10.0, radius: 4.0 },
         desertSoften: { name: '沙漠軟化', duration: 6.5, speedMult: 0.2, radius: 48.0 },
-        desertSeaDomain: { name: '領域・沙漠之海', hpThreshold: 0.65, duration: 24.0, speedMult: 0.5, holeInterval: 2.4, bladeInterval: 0.45, bladeDamage: 380 },
+        desertSeaDomain: { name: '領域・沙漠之海', hpThreshold: 0.65, duration: 24.0, speedMult: 0.5, holeInterval: 2.4, bladeInterval: 0.45, bladeDamage: 760 },
         sandBurrow: { name: '沙洞', hideTime: 0.55 },
-        tripleTornado: { name: '三重沙龍捲', count: 3, duration: 6.5, dps: 420, radius: 7.5 },
-        sandstorm: { name: '沙塵暴', duration: 5.0, dps: 520, radius: 26.0 }
+        tripleTornado: { name: '三重沙龍捲', count: 3, duration: 6.5, dps: 840, radius: 7.5 },
+        sandstorm: { name: '沙塵暴', duration: 5.0, dps: 1040, radius: 26.0 }
       }
     },
     boss_zhao_wuji: {
@@ -1344,7 +1344,7 @@ window.GAME_DATA = (() => {
       name: '青雲宗外門長老・趙無極',
       shortName: '趙無極',
       title: '當年主持測靈儀式的執事上司 · 試圖殺人滅口阻止你靠近青雲宗山門',
-      maxHp: 40000,            // 血量 40000
+      maxHp: 50000,            // 血量 50000
       exp: 1200,
       moveSpeed: 6.4,
       aggroRange: 30,
@@ -1352,12 +1352,12 @@ window.GAME_DATA = (() => {
       flyHpThreshold: 0.5,     // 血量 50% 以下開啟御劍！
       flyAltitude: 7.6,
       drinkLossStepPct: 0.1,   // 每被扣 10% 血量就飲酒回血
-      drinkHealMaxPct: 0.03,   // 最多回復 3% 血量（1200 血）
+      drinkHealMaxPct: 0.03,   // 最多回復 3% 血量（1500 血）
       skills: {
         basicWave: {
           name: '普攻・裂空劍波',
           windup: 0.45,
-          damage: 500,         // 揮劍掀起衝擊波，正中 500 傷
+          damage: 600,         // 揮劍掀起衝擊波，正中 600 傷
           waveSpeed: 30,
           range: 7.5
         },
@@ -1365,15 +1365,15 @@ window.GAME_DATA = (() => {
           name: '劍御・赤炎絕斬',
           spinDuration: 3.0,   // 3 秒劍刃殘影護身
           auraRadius: 6.4,     // 身體周圍不可進入
-          tickInterval: 0.1,   // 每 0.1 秒扣 100 血
-          tickDamage: 100,
-          cleaveDamage: 1100,  // 紅眼揮紅劍重劈：1100 傷（需往前衝刺閃躲！）
+          tickInterval: 0.1,   // 每 0.1 秒扣 120 血
+          tickDamage: 120,
+          cleaveDamage: 1320,  // 紅眼揮紅劍重劈：1320 傷（需往前衝刺閃躲！）
           cleaveRadius: 8.6
         },
         giantSword: {
           name: '天降大劍',
           delay: 2.0,          // 劍往上丟 2 秒後超大劍落下
-          damage: 800,         // 傷害 800
+          damage: 960,         // 傷害 960
           radius: 10.2
         },
         chaosBlink: {
@@ -1381,13 +1381,13 @@ window.GAME_DATA = (() => {
           blinkCount: 4,       // 數個胡亂瞬身後到玩家背後
           blinkInterval: 0.24,
           backWindup: 0.34,
-          damage: 700,         // 一劍砍出 700 傷
+          damage: 840,         // 一劍砍出 840 傷
           range: 5.8
         },
         thrust: {
           name: '破風直刺',
           windup: 0.55,
-          damage: 600,         // 直刺向玩家 600 傷
+          damage: 720,         // 直刺向玩家 720 傷
           dashDist: 17.0,
           hitRadius: 3.2
         },
@@ -1395,7 +1395,7 @@ window.GAME_DATA = (() => {
           name: '萬劍歸宗（八十一劍）',
           chargeTime: 0.95,
           totalCount: 81,      // 81 劍
-          damagePerSword: 60,  // 每把 60 傷
+          damagePerSword: 72,  // 每把 72 傷
           speed: 36,
           fireInterval: 0.022
         }
@@ -1406,7 +1406,7 @@ window.GAME_DATA = (() => {
       name: '劍冢守墓靈・無名殘魂',
       shortName: '無名殘魂',
       title: '青雲宗禁地內的古劍劍靈 · 認可你的八十一道靈根，傳授核心劍訣',
-      maxHp: 60000,            // 血量 60000
+      maxHp: 75000,            // 血量 75000
       exp: 6000,
       spiritStones: 450,
       moveSpeed: 7.4,
@@ -1417,14 +1417,14 @@ window.GAME_DATA = (() => {
         skySlash: {
           name: '斬天',
           windup: 0.65,
-          damage: 1000,        // 揮出一劍超大劍氣，傷害 1000
+          damage: 1200,        // 揮出一劍超大劍氣，傷害 1200
           speed: 34,
           width: 14.5
         },
         godSlash: {
           name: '斬神',
           chargeTime: 1.05,
-          damage: 1000,        // 青綠色十倍巨型劍氣從天而降，傷害 1000
+          damage: 1200,        // 青綠色十倍巨型劍氣從天而降，傷害 1200
           radius: 10.5
         },
         greenSpaceSlash: {
@@ -1433,7 +1433,7 @@ window.GAME_DATA = (() => {
           duration: 3.4,       // 血狼神同款全空間瘋狂亂斬（青綠色劍域版！）
           interval: 0.14,
           radius: 28.0,
-          damagePerSlash: 70
+          damagePerSlash: 84
         },
         tenThousandSlashes: {
           name: '10800連斬',
@@ -1441,20 +1441,20 @@ window.GAME_DATA = (() => {
           behindDelay: 0.1,    // 瞬移至背後 0.1 秒後砍下
           hitRange: 6.2,
           totalHits: 10800,
-          totalDamage: 2000    // 最後傷害共計 2000
+          totalDamage: 2400    // 最後傷害共計 2400
         },
         rainSlash: {
           name: '雨斬',
           chargeTime: 0.85,
           duration: 10.0,      // 劍氣雨持續 10 秒
           spawnInterval: 0.14,
-          damage: 100,         // 每個劍氣傷害 100
+          damage: 120,         // 每個劍氣傷害 120
           hitRadius: 2.4
         },
         oneSwordOpensHeaven: {
           name: '一劍開天',
           chargeTime: 2.0,     // 以身化劍蓄勢 2 秒
-          damage: 3000,        // 終極一劍＋最壯觀爆炸特效，傷害 3000
+          damage: 3600,        // 終極一劍＋最壯觀爆炸特效，傷害 3600
           radius: 17.5
         }
       }
@@ -1786,9 +1786,22 @@ window.GAME_DATA = (() => {
     { id: 'endless_desert', region: '第四域・西漠罪土', name: '無盡沙海', desc: '青雲宗後方沙海・10隻毒巨蠍棲地', x: 0, z: -2765, radius: 130 },
     { id: 'lawless_city', region: '第四域・西漠罪土', name: '無主之城（超巨型荒漠大城）', desc: '流放罪修聚集之城・黑市商鋪／混混聚集地／鬥獸場', x: 0, z: -3645, radius: 260 },
     { id: 'sand_gang_turf', region: '第四域・西漠罪土', name: '無主之城・混混聚集地', desc: '120人4波沙幫混混（沙洞＆沙塵暴）', x: -155, z: -3855, radius: 140 },
-    { id: 'colosseum', region: '第四域・西漠罪土', name: '無主之城・黑市鬥獸場', desc: '百勝冠軍・狂戰魔猿（20萬血）擂台下', x: 0, z: -4055, radius: 140 },
-    { id: 'quicksand_zone', region: '第四域・西漠罪土', name: '流沙地帶（沙盜之王・赤蠍）', desc: '無主之城北門外流沙劫道・23萬血小 Boss 赤蠍', x: 0, z: -4355, radius: 140 }
+    { id: 'colosseum', region: '第四域・西漠罪土', name: '無主之城・黑市鬥獸場', desc: '百勝冠軍・狂戰魔猿（80萬血）擂台下', x: 0, z: -4055, radius: 140 },
+    { id: 'quicksand_zone', region: '第四域・西漠罪土', name: '流沙地帶（沙盜之王・赤蠍）', desc: '無主之城北門外流沙劫道・115萬血小 Boss 赤蠍', x: 0, z: -4355, radius: 140 }
   ];
+
+  // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)
+  const BODY_PILL_GAINS = [10, 8, 6, 4, 2];
+  function getBodyPillBonusPct(eatenCount = 0) {
+    const n = Math.max(0, Math.min(BODY_PILL_GAINS.length, Math.floor(eatenCount || 0)));
+    let total = 0;
+    for (let i = 0; i < n; i++) total += BODY_PILL_GAINS[i];
+    return total;
+  }
+  function getNextBodyPillGainPct(eatenCount = 0) {
+    const idx = Math.max(0, Math.floor(eatenCount || 0));
+    return idx < BODY_PILL_GAINS.length ? BODY_PILL_GAINS[idx] : 0;
+  }
 
   function createWanHuoSword() {
     return {
@@ -1853,6 +1866,9 @@ window.GAME_DATA = (() => {
     getSwordFlightTier,
     getZombieSummonTier,
     getBloodQiSlashTier,
+    BODY_PILL_GAINS,
+    getBodyPillBonusPct,
+    getNextBodyPillGainPct,
     ABILITIES,
     MAX_ABILITY_SLOTS,
     HIDDEN_SHACKLE_SCHEMA

@@ -3607,51 +3607,77 @@
     const sub = document.getElementById('cinema-subtitle');
     const titleEl = document.getElementById('shackle-break-title');
     if (cinema) cinema.classList.remove('hidden');
-    if (topBar) {
-      topBar.textContent = isZhaoDouble
-        ? '✦ 十 三 鎖 破 ・ 水 系 神 通 ・ 水 線 大 成 ✦'
-        : isIronPalmDouble
-        ? '✦ 十 一 鎖 破 ・ 大 金 塊 大 成 ＆ 如 來 佛 掌 ✦'
-        : isWidowDouble
-        ? '✦ 九 鎖 圓 滿 ・ 金 之 最 終 招 式 ✦'
-        : isGhostDouble
-        ? '✦ 雙 鎖 連 破 ・ 鐵 陣 大 成 ✦'
-        : isWolfDouble
-        ? '✦ 雙 鎖 再 崩 ・ 金 鐵 陣 覺 醒 ✦'
-        : isDouble
-        ? '✦ 雙 鎖 齊 崩 ・ 連 破 兩 道 枷 鎖 ✦'
-        : '✦ 第 壹 道 枷 鎖 ・ 碎 裂 ✦';
-    }
-    if (titleEl) {
-      titleEl.textContent = isZhaoDouble
-        ? '連 破 兩 道 ・ 水 線 大 成'
-        : isIronPalmDouble
-        ? '連 破 兩 道 ・ 大 金 塊 大 成'
-        : isWidowDouble
-        ? '連 破 兩 道 ・ 金 之 大 金 塊'
-        : isGhostDouble
-        ? '連 破 兩 道 ・ 鐵 陣 大 成'
-        : isWolfDouble
-        ? '連 破 兩 道 枷 鎖 ・ 金 鐵 陣'
-        : isDouble
-        ? '連 破 兩 道 枷 鎖 ・ 飛 刺 大 成'
-        : '第 壹 道 枷 鎖 ・ 破';
-    }
-    if (sub) {
-      sub.textContent = isZhaoDouble
-        ? '青雲長老趙無極伏誅！體內第十二、第十三道枷鎖轟然碎裂，水行靈氣貫通周天——【水線】正式晉升大成！'
-        : isIronPalmDouble
-        ? '漕幫大當家伏誅，體內第十、第十一道枷鎖轟然崩斷！金塊神威登峰造極！'
-        : isWidowDouble
-        ? '毒寡婦伏誅，體內第八、第九道禁忌枷鎖轟然崩斷——金之大道徹底圓滿！'
-        : isGhostDouble
-        ? '千面鬼伏誅，體內第七道枷鎖轟然崩斷！玄鐵神威躍升大成，同時奪得【黑毒粉】！'
-        : isWolfDouble
-        ? '血狼王化作齏粉，體內又兩道金色禁制轟然震顫——更浩瀚的金系神通正在覺醒！'
-        : isDouble
-        ? '腐屍道人伏誅，體內兩道更深沉的禁忌枷鎖同時劇震哀鳴……萬道金光奔湧而出！'
-        : '體內沉睡的禁忌金光驟然沸騰……彷彿有一道無形的古老枷鎖正在劇烈龜裂！';
-    }
+    const shackleMetaMap = {
+      red_scorpion_double: {
+        topBar: '✦ 二 十 五 鎖 破 ・ 火 行 神 通 ・ 噴 火 覺 醒 ✦',
+        title: '連 破 兩 道 ・ 火 系 噴 火',
+        preSub: '沙盜之王・赤蠍伏誅！體內第二十四、第二十五道枷鎖轟然碎裂，熾烈火靈貫通百脈——【火・噴火】正式覺醒！'
+      },
+      berserk_ape_double: {
+        topBar: '✦ 二 十 三 鎖 破 ・ 森 林 領 域 大 圓 滿 ✦',
+        title: '連 破 兩 道 ・ 森 林 大 圓 滿',
+        preSub: '鬥獸場百勝冠軍・狂戰魔猿伏誅！體內第二十二、第二十三道枷鎖應聲崩斷，木行大道臻至化境！'
+      },
+      sect_master_double: {
+        topBar: '✦ 二 十 一 鎖 破 ・ 木 刺 大 成 ＆ 森 林 領 域 ✦',
+        title: '連 破 兩 道 ・ 森 林 領 域',
+        preSub: '青雲宗宗主・玄機子敗北！體內第二十、第二十一道禁忌枷鎖齊齊碎裂，太古林海與雙獄領域同時湧入識海！'
+      },
+      first_elder_double: {
+        topBar: '✦ 十 九 鎖 破 ・ 木 鎮 大 成 ＆ 木 刺 覺 醒 ✦',
+        title: '連 破 兩 道 ・ 木 刺 覺 醒',
+        preSub: '青雲宗・大長老伏誅！體內第十八、第十九道枷鎖轟然斷裂，青靈神木衝破地脈——【木・木刺】覺醒！'
+      },
+      second_elder_double: {
+        topBar: '✦ 十 七 鎖 破 ・ 木 行 神 通 ・ 木 鎮 覺 醒 ✦',
+        title: '連 破 兩 道 ・ 木 鎮 覺 醒',
+        preSub: '青雲宗・二長老伏誅！體內第十六、第十七道枷鎖轟然碎裂，生機勃發的木行神通【木・木鎮】破封而出！'
+      },
+      array_elder_double: {
+        topBar: '✦ 十 五 鎖 破 ・ 水 系 禁 忌 ・ 汪 洋 大 海 ✦',
+        title: '連 破 兩 道 ・ 汪 洋 大 海',
+        preSub: '護宗陣道古師・陣法老者伏誅！體內第十四、第十五道枷鎖齊齊崩斷，滔天深海禁忌之力與開天神器共鳴！'
+      },
+      zhao_double: {
+        topBar: '✦ 十 三 鎖 破 ・ 水 系 神 通 ・ 水 線 大 成 ✦',
+        title: '連 破 兩 道 ・ 水 線 大 成',
+        preSub: '青雲長老趙無極伏誅！體內第十二、第十三道枷鎖轟然碎裂，水行靈氣貫通周天——【水線】正式晉升大成！'
+      },
+      iron_palm_double: {
+        topBar: '✦ 十 一 鎖 破 ・ 大 金 塊 大 成 ＆ 如 來 佛 掌 ✦',
+        title: '連 破 兩 道 ・ 大 金 塊 大 成',
+        preSub: '漕幫大當家伏誅，體內第十、第十一道枷鎖轟然崩斷！金塊神威登峰造極！'
+      },
+      widow_double: {
+        topBar: '✦ 九 鎖 圓 滿 ・ 金 之 最 終 招 式 ✦',
+        title: '連 破 兩 道 ・ 金 之 大 金 塊',
+        preSub: '毒寡婦伏誅，體內第八、第九道禁忌枷鎖轟然崩斷——金之大道徹底圓滿！'
+      },
+      ghost_double: {
+        topBar: '✦ 七 鎖 連 破 ・ 鐵 陣 大 成 ✦',
+        title: '連 破 兩 道 ・ 鐵 陣 大 成',
+        preSub: '千面鬼伏誅，體內第六、第七道枷鎖轟然崩斷！玄鐵神威躍升大成，同時奪得【黑毒粉】！'
+      },
+      wolf_double: {
+        topBar: '✦ 五 鎖 再 崩 ・ 金 鐵 陣 覺 醒 ✦',
+        title: '連 破 兩 道 枷 鎖 ・ 金 鐵 陣',
+        preSub: '血狼王化作齏粉，體內第四、第五道金色禁制轟然震顫——更浩瀚的金系神通正在覺醒！'
+      },
+      corpse_double: {
+        topBar: '✦ 三 鎖 齊 崩 ・ 連 破 兩 道 枷 鎖 ✦',
+        title: '連 破 兩 道 枷 鎖 ・ 飛 刺 大 成',
+        preSub: '腐屍道人伏誅，體內第二、第三道禁忌枷鎖同時劇震哀鳴……萬道金光奔湧而出！'
+      },
+      first: {
+        topBar: '✦ 第 壹 道 枷 鎖 ・ 碎 裂 ✦',
+        title: '第 壹 道 枷 鎖 ・ 破',
+        preSub: '體內沉睡的禁忌金光驟然沸騰……彷彿有一道無形的古老枷鎖正在劇烈龜裂！'
+      }
+    };
+    const sMeta = shackleMetaMap[mode] || (isDouble ? shackleMetaMap.corpse_double : shackleMetaMap.first);
+    if (topBar) topBar.textContent = sMeta.topBar;
+    if (titleEl) titleEl.textContent = sMeta.title;
+    if (sub) sub.textContent = sMeta.preSub;
     AUDIO.bossCharge(true);
   }
 
@@ -3871,20 +3897,33 @@
           flashEl.classList.add('trigger');
         }
         if (sub) {
-          sub.textContent = isIronPalmDouble
-            ? '轟隆隆——！！連破兩道枷鎖（共破 11 道 · 全屬性 +220%）！【金・大金塊】達大成（9 倍傷害 · 9 倍體積）並獲得傳說劍【翻江鎮雲劍】＆【如來佛掌】！'
-            : isWidowDouble
-            ? '轟隆隆——！！連破兩道枷鎖（共破 9 道 · 全屬性 +180%）！覺醒金之最終招式【金・大金塊】（長按蓄力越久越大顆 · 最高 6 倍基礎傷害）！'
-            : isGhostDouble
-            ? '轟隆隆——！！再次解開兩道枷鎖（共破 7 道 · 全屬性 +140%）！【金・鐵陣】達大成（最多關 3 個 · 5 秒）並獲得【黑毒粉】！'
-            : isWolfDouble
-            ? '轟隆隆——！！再次解開兩道枷鎖（共破 5 道 · 全屬性 +100%）！覺醒金系神通【金・鐵陣】（耗 100 能量困敵 3 秒）！'
-            : isDouble
-            ? '轟隆隆——！！再次解開兩道枷鎖（共破 3 道 · 全屬性 +60%）！【萬金飛刺】達大成 25 塊 · 習得【召喚殭屍】！'
-            : '轟——！！第一道枷鎖崩斷，恐怖金光直貫雲霄！全屬性永久 +20% · 覺醒【初開・金】神通！';
+          const bCnt = state.shacklesBrokenCount || 1;
+          const bPct = bCnt * 20;
+          const eruptTextMap = {
+            red_scorpion_double: `轟隆隆——！！連破兩道枷鎖（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！火系神通【火・噴火】覺醒，並奪得【普攻沙刃】＆【沙刃】與死亡沙暴路線圖！`,
+            berserk_ape_double: `轟隆隆——！！連破兩道枷鎖（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！【木・森林領域】晉升大圓滿（召喚木刺速度提升至 1.5 倍）！`,
+            sect_master_double: `轟隆隆——！！連破兩道枷鎖（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！【木・木刺】達大成（同時刺出 3 根），覺醒【森林領域】並獲得【火獄／劍獄領域】＆神器【萬火劍】！`,
+            first_elder_double: `轟隆隆——！！連破兩道枷鎖（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！【木・木鎮】達大成（每根 2000 血），覺醒【木・木刺】並習得【地火流星】！`,
+            second_elder_double: `轟隆隆——！！連破兩道枷鎖（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！木系神通【木・木鎮】覺醒，並獲得【萬法劍陣】與彩色神器飾品【回魂飾】！`,
+            array_elder_double: `轟隆隆——！！連破兩道枷鎖（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！覺醒水系禁忌【汪洋大海】，並獲得神器【盤古・開天斧】＆【超大斧氣】！`,
+            zhao_double: `轟隆隆——！！連破兩道枷鎖（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！水系神通【水線】晉升大成（傷害與水柱 3 倍強化）！`,
+            iron_palm_double: `轟隆隆——！！連破兩道枷鎖（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！【金・大金塊】達大成（9 倍傷害 · 9 倍體積）並獲得傳說劍【翻江鎮雲劍】＆【如來佛掌】！`,
+            widow_double: `轟隆隆——！！連破兩道枷鎖（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！覺醒金之最終招式【金・大金塊】（長按蓄力越久越大顆 · 最高 6 倍基礎傷害）！`,
+            ghost_double: `轟隆隆——！！再次解開兩道枷鎖（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！【金・鐵陣】達大成（最多關 3 個 · 5 秒）並獲得【黑毒粉】！`,
+            wolf_double: `轟隆隆——！！再次解開兩道枷鎖（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！覺醒金系神通【金・鐵陣】（耗 100 能量困敵 3 秒）！`,
+            corpse_double: `轟隆隆——！！再次解開兩道枷鎖（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！【萬金飛刺】達大成 25 塊 · 習得【召喚殭屍】！`,
+            first: `轟——！！第一道枷鎖崩斷（共破 ${bCnt} 道 · 全屬性 +${bPct}%），恐怖金光直貫雲霄！覺醒【初開・金】神通！`
+          };
+          sub.textContent = eruptTextMap[shackleAnim.mode] || (isDouble ? eruptTextMap.corpse_double : eruptTextMap.first);
         }
+        const innerRingCol = isRedScorpionDouble ? 0xff5a18
+          : (isBerserkApeDouble || isSectMasterDouble || isFirstElderDouble || isSecondElderDouble) ? 0x4eff7a
+          : (isArrayElderDouble || isZhaoDouble) ? 0x38bdf8
+          : isGhostDouble ? 0xc25eff
+          : isWolfDouble ? 0xff7b42
+          : isDouble ? 0x72f7ff : 0xfff5c2;
         spawnRingVfx(player.pos, 1.0, isDouble ? 28.0 : 22.0, 0xffd24c, 1.15, 0.25);
-        spawnRingVfx(player.pos, 0.8, isDouble ? 20.0 : 15.0, isGhostDouble ? 0xc25eff : isWolfDouble ? 0xff7b42 : isDouble ? 0x72f7ff : 0xfff5c2, 0.9, 0.5);
+        spawnRingVfx(player.pos, 0.8, isDouble ? 20.0 : 15.0, innerRingCol, 0.9, 0.5);
         spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 1.6, player.pos.z), 0xffd452, isDouble ? 58 : 42, 15);
       }
 
@@ -17025,11 +17064,11 @@
           b.bladesLeft = sk.sandBlades.totalCount;
           b.bladeTick = 0;
           AUDIO.bossCharge(true);
-          showToast('⚔️ 赤蠍施展【沙刃】！大地破沙狂射 50 道沙刃（10 道/秒 · 400 傷/道）！', 'warn');
+          showToast(`⚔️ 赤蠍施展【沙刃】！大地破沙狂射 50 道沙刃（10 道/秒 · ${sk.sandBlades.damage} 傷/道）！`, 'warn');
         } else if (chosen === 'sand_saber') {
           b.saberFired = false;
           AUDIO.bossCharge(true);
-          showToast('🗡️ 赤蠍召喚地底【沙刀】！0.2 秒直線疾衝穿刺（1200 傷）！', 'warn');
+          showToast(`🗡️ 赤蠍召喚地底【沙刀】！0.2 秒直線疾衝穿刺（${sk.sandSaber.damage} 傷）！`, 'warn');
         } else if (chosen === 'desert_cage') {
           b.cageWarnDone = false;
           b.cageCenter.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);

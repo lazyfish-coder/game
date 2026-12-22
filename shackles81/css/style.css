@@ -982,9 +982,9 @@ kbd {
   left: 50%;
   transform: translate(-50%, -50%);
   font-family: "Noto Serif TC", serif;
-  font-size: 3.1rem;
+  font-size: clamp(1.85rem, 3.6vw, 3.1rem);
   font-weight: 900;
-  letter-spacing: 0.36em;
+  letter-spacing: 0.28em;
   color: #fff9e0;
   text-shadow: 0 0 32px #ffb824, 0 0 64px #ff7b00;
   white-space: nowrap;

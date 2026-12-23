@@ -11623,13 +11623,11 @@ window.Entities3D = (() => {
     return grp;
   }
 
-  // 【玩家新能力・召喚沙蟲】：於敵人腳下召喚 16m 太古沙蟲破土衝出猛咬一口（5 倍基傷）！
+  // 【玩家新能力・召喚沙蟲】：於敵人腳下召喚正版 15m 體寬太古巨型沙蟲破土衝天猛咬一口（5 倍基傷）！
   function createPlayerSummonSandwormMesh() {
-    const m = createSmallSandwormMesh();
-    m.root.scale.setScalar(2.6);
-    m.burrowMound.visible = false;
-    m.warnGroup.visible = false;
-    m.bodyGroup.visible = true;
+    const m = createGiantSandwormMesh();
+    m.root.position.set(0, 0, 0);
+    m.root.rotation.set(0, 0, 0);
     return m;
   }
 

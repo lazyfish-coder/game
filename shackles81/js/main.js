@@ -16688,26 +16688,42 @@
     pos.y = world.getHeightAt(pos.x, pos.z);
 
     const meshData = window.Entities3D.createPlayerSummonSandwormMesh();
-    meshData.root.position.set(pos.x, pos.y - 12.0, pos.z);
-    meshData.bodyGroup.rotation.x = -Math.PI * 0.48;
+    meshData.root.position.set(0, 0, 0);
+    meshData.root.rotation.set(0, 0, 0);
     scene.add(meshData.root);
-    const crater = window.Entities3D.createSandHoleMesh(8.2);
-    crater.position.set(pos.x, pos.y + 0.08, pos.z);
+
+    // 計算拱弧前進方向（背離玩家朝前拱撲鑽地，氣勢最炸裂且絕不擋死視角）
+    let fwdX = pos.x - player.pos.x;
+    let fwdZ = pos.z - player.pos.z;
+    const fl = Math.hypot(fwdX, fwdZ);
+    if (fl < 1.0) { fwdX = Math.sin(player.rotY); fwdZ = Math.cos(player.rotY); }
+    else { fwdX /= fl; fwdZ /= fl; }
+    const diveX = pos.x + fwdX * 26.0;
+    const diveZ = pos.z + fwdZ * 26.0;
+    const divePos = new THREE.Vector3(diveX, world.getHeightAt(diveX, diveZ), diveZ);
+
+    const crater = window.Entities3D.createSandHoleMesh(14.5);
+    crater.position.set(pos.x, pos.y + 0.12, pos.z);
     scene.add(crater);
 
     playerSummonedSandworms.push({
       meshData,
       crater,
+      craterOut: null,
       pos: pos.clone(),
+      divePos,
+      fwdX,
+      fwdZ,
       timer: 0,
-      duration: 1.45,
+      duration: 2.65,
       bitten: false,
-      radius: 15.0
+      radius: 22.0
     });
+    AUDIO.bossCharge(true);
     AUDIO.bossHeavySlam();
-    camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.95);
-    spawnRingVfx(pos, 2.0, 18.0, 0xefc878, 0.75, 0.28);
-    showToast('🪱 施展【召喚沙蟲】！太古巨型沙蟲自敵陣地底破土暴起，猛咬一口造成 5 倍基礎傷害！', 'gold');
+    camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.35);
+    spawnRingVfx(pos, 3.0, 28.0, 0xefc878, 0.85, 0.35);
+    showToast('🪱 施展【召喚沙蟲】！正版 15 公尺寬太古巨型沙蟲破土沖天，血盆巨口猛咬造成 5 倍基礎傷害！！', 'gold');
     updateHUD();
   }
 
@@ -16884,43 +16900,97 @@
       }
     }
 
-    // 【召喚沙蟲】於敵陣地底破土衝出猛咬一口（5 倍基礎傷害！）
+    // 【召喚沙蟲】正版 15 公尺寬太古巨型沙蟲：垂直破土沖天咬一口 (5倍基傷) → 高空拱弧 → 垂直鑽回沙底！
     for (let i = playerSummonedSandworms.length - 1; i >= 0; i--) {
       const sw = playerSummonedSandworms[i];
       sw.timer += dt;
-      const p = sw.timer / sw.duration;
+      const t = sw.timer;
       if (sw.crater && sw.crater.userData && sw.crater.userData.swirl) {
-        sw.crater.userData.swirl.rotation.z += dt * 7.0;
+        sw.crater.userData.swirl.rotation.z += dt * 6.5;
       }
-      if (p < 0.38) {
-        const up = p / 0.38;
-        sw.meshData.root.position.set(sw.pos.x, sw.pos.y - 12.0 + Math.sin(up * Math.PI * 0.5) * 24.5, sw.pos.z);
-        sw.meshData.bodyGroup.rotation.x = -Math.PI * 0.48 + up * 0.25;
-        if (sw.meshData.jaws) sw.meshData.jaws.forEach((j) => { j.rotation.x = -(0.3 + up * 0.85); });
-      } else {
-        const dn = (p - 0.38) / 0.62;
-        sw.meshData.root.position.set(sw.pos.x, sw.pos.y + 12.5 - dn * 28.0, sw.pos.z);
-        sw.meshData.bodyGroup.rotation.x = -Math.PI * 0.23 + dn * 1.1;
-        if (sw.meshData.jaws) sw.meshData.jaws.forEach((j) => { j.rotation.x = -Math.max(0.08, 1.1 - dn * 2.2); });
+      if (sw.craterOut && sw.craterOut.userData && sw.craterOut.userData.swirl) {
+        sw.craterOut.userData.swirl.rotation.z -= dt * 7.2;
       }
-      if (!sw.bitten && sw.timer >= 0.34) {
+
+      const evalSwPos = (st) => {
+        if (st <= 0.0) {
+          return new THREE.Vector3(sw.pos.x, sw.pos.y - 18.0 + st * 55.0, sw.pos.z);
+        }
+        if (st <= 0.78) {
+          // 筆直垂直破土沖天 40 公尺！
+          const u = st / 0.78;
+          const y = sw.pos.y - 18.0 + Math.sin(u * Math.PI * 0.5) * 58.0;
+          const fwd = Math.pow(u, 2.2) * 4.0;
+          return new THREE.Vector3(sw.pos.x + sw.fwdX * fwd, y, sw.pos.z + sw.fwdZ * fwd);
+        }
+        if (st <= 1.62) {
+          // 半空劃出巨型垂直拱弧扎向 divePos！
+          const u = (st - 0.78) / 0.84;
+          const fwd = 4.0 + u * 22.0;
+          const y = sw.pos.y + 40.0 * (1 - u * u) + Math.sin(u * Math.PI) * 7.0 - u * 4.0;
+          return new THREE.Vector3(sw.pos.x + sw.fwdX * fwd, y, sw.pos.z + sw.fwdZ * fwd);
+        }
+        // 頭朝下垂直鑽入地底消失！
+        const u = (st - 1.62) / Math.max(0.1, sw.duration - 1.62);
+        return new THREE.Vector3(sw.divePos.x, sw.divePos.y - 4.0 - u * 86.0, sw.divePos.z);
+      };
+
+      const segs = sw.meshData && sw.meshData.segments;
+      if (segs) {
+        const dtSeg = 0.072;
+        const pts = [];
+        for (let s = 0; s < segs.length; s++) {
+          const pt = evalSwPos(t - s * dtSeg);
+          pts.push(pt);
+          segs[s].position.copy(pt);
+        }
+        const ahead = evalSwPos(t + 0.045);
+        for (let s = 0; s < segs.length; s++) {
+          segs[s].lookAt(s === 0 ? ahead : pts[s - 1]);
+        }
+        const jawOpen = t < 0.42 ? (0.45 + (t / 0.42) * 0.7) : (t < 0.75 ? Math.max(0.08, 1.15 - ((t - 0.42) / 0.33) * 1.1) : 0.14);
+        if (sw.meshData.jaws) sw.meshData.jaws.forEach((j) => { j.rotation.x = -jawOpen; });
+      }
+
+      if (!sw.bitten && t >= 0.42) {
         sw.bitten = true;
         const biteDmg = Math.max(1, Math.round(getComputedStats().attack * 5.0)); // 基礎傷害 5 倍！
         const targets = _getAllAliveCombatTargets();
         for (let k = 0; k < targets.length; k++) {
-          const t = targets[k];
-          const extraR = (t.ref === sandwormKingBoss) ? 11.0 : 2.5;
-          if (Math.hypot(t.pos.x - sw.pos.x, t.pos.z - sw.pos.z) <= sw.radius + extraR) {
-            t.hit(biteDmg);
+          const trg = targets[k];
+          const extraR = (trg.ref === sandwormKingBoss) ? 14.0 : 3.0;
+          if (Math.hypot(trg.pos.x - sw.pos.x, trg.pos.z - sw.pos.z) <= sw.radius + extraR) {
+            trg.hit(biteDmg);
           }
         }
         AUDIO.bossHeavySlam();
-        spawnRingVfx(sw.pos, 2.0, 20.0, 0xffaa3b, 0.75, 0.32);
-        spawnSparkBurst(new THREE.Vector3(sw.pos.x, sw.pos.y + 5.0, sw.pos.z), 0xefc878, 22, 13.0);
+        AUDIO.wolfHowl();
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.65);
+        spawnRingVfx(sw.pos, 4.0, 36.0, 0xffaa3b, 0.9, 0.42);
+        spawnSparkBurst(new THREE.Vector3(sw.pos.x, sw.pos.y + 10.0, sw.pos.z), 0xefc878, 36, 20.0);
+        addFloatingText(new THREE.Vector3(sw.pos.x, sw.pos.y + 16.0, sw.pos.z), '🪱 巨蟲破土猛咬 5 倍傷！！', '#ffd866', 26);
       }
-      if (sw.timer >= sw.duration) {
+
+      if (!sw.craterOut && t >= 1.45) {
+        const cOut = window.Entities3D.createSandHoleMesh(14.5);
+        cOut.position.set(sw.divePos.x, sw.divePos.y + 0.12, sw.divePos.z);
+        scene.add(cOut);
+        sw.craterOut = cOut;
+        AUDIO.bossHeavySlam();
+        spawnRingVfx(sw.divePos, 3.0, 26.0, 0xefc878, 0.8, 0.3);
+        spawnSparkBurst(new THREE.Vector3(sw.divePos.x, sw.divePos.y + 4.0, sw.divePos.z), 0xf3cf86, 24, 15.0);
+      }
+
+      if (t >= sw.duration - 0.35) {
+        const fade = Math.max(0.05, (sw.duration - t) / 0.35);
+        if (sw.crater) sw.crater.scale.setScalar(fade);
+        if (sw.craterOut) sw.craterOut.scale.setScalar(fade);
+      }
+
+      if (t >= sw.duration) {
         scene.remove(sw.meshData.root);
         if (sw.crater) scene.remove(sw.crater);
+        if (sw.craterOut) scene.remove(sw.craterOut);
         playerSummonedSandworms.splice(i, 1);
       }
     }
@@ -28707,12 +28777,13 @@
     // 進入太古沙海盆地／與【太古噬沙巨蟲王】激戰時，大幅拉遠視距 (far=1250) 並平滑拉高拉遠戰場鏡頭！
     const inSandwormBasin = player.pos.z < -5150 && player.pos.z > -6850;
     const fightingSandworm = Boolean(sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged);
+    const summoningWorm = playerSummonedSandworms.length > 0;
     camCtrl.maxDist = inSandwormBasin ? 58 : 26;
     if (!inSandwormBasin && camCtrl.distance > 26) camCtrl.distance = 26;
-    const goalSwDist = fightingSandworm ? 30.0 : (inSandwormBasin ? 11.0 : 0);
-    const goalSwH = fightingSandworm ? 12.0 : (inSandwormBasin ? 4.2 : 0);
-    const goalFov = fightingSandworm ? 64 : (inSandwormBasin ? 60 : 56);
-    const goalFar = (inSandwormBasin || fightingSandworm) ? 1250 : 220;
+    const goalSwDist = summoningWorm ? Math.max(36.0, fightingSandworm ? 40.0 : 36.0) : (fightingSandworm ? 30.0 : (inSandwormBasin ? 11.0 : 0));
+    const goalSwH = summoningWorm ? 15.5 : (fightingSandworm ? 12.0 : (inSandwormBasin ? 4.2 : 0));
+    const goalFov = (fightingSandworm || summoningWorm) ? 64 : (inSandwormBasin ? 60 : 56);
+    const goalFar = (inSandwormBasin || fightingSandworm) ? 1250 : (summoningWorm ? 750 : 220);
     camCtrl.sandwormExtraDist += (goalSwDist - camCtrl.sandwormExtraDist) * Math.min(1, dt * 2.4);
     camCtrl.sandwormExtraHeight += (goalSwH - camCtrl.sandwormExtraHeight) * Math.min(1, dt * 2.4);
     camCtrl.sandwormFov += (goalFov - camCtrl.sandwormFov) * Math.min(1, dt * 2.4);

@@ -12053,12 +12053,100 @@ window.Entities3D = (() => {
   }
 
   // ==========================================================================
-  // 【區域守關】聖地巡察使・冷無霜（三道金光帝姿・太一極冰仙尊）＋ 全套極冰招式 & 紫隕究極爆炸 VFX！
+  // 【區域守關】聖地巡察使・冷無霜（三道金光帝姿・太一極冰仙尊）＋ 全套精雕極冰招式 & 紫隕究極爆炸 VFX！
   // ==========================================================================
+  let _taiyiFrostRuneTexCache = null;
+  function _getTaiyiFrostRuneTex() {
+    if (_taiyiFrostRuneTexCache) return _taiyiFrostRuneTexCache;
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d');
+    g.translate(256, 256);
+    const rg = g.createRadialGradient(0, 0, 12, 0, 0, 248);
+    rg.addColorStop(0, 'rgba(232,253,255,0.95)');
+    rg.addColorStop(0.28, 'rgba(125,244,255,0.68)');
+    rg.addColorStop(0.72, 'rgba(38,168,240,0.34)');
+    rg.addColorStop(1, 'rgba(14,82,148,0)');
+    g.fillStyle = rg; g.fillRect(-256, -256, 512, 512);
+    // 多重同心太一極冰星環
+    [232, 212, 168, 122, 68].forEach((r, idx) => {
+      g.strokeStyle = idx % 2 === 0 ? 'rgba(225,253,255,0.95)' : 'rgba(92,224,255,0.75)';
+      g.lineWidth = idx === 0 ? 5.5 : 3;
+      g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
+    });
+    // 雙層交錯六芒雪花星陣
+    for (let rot = 0; rot < 2; rot++) {
+      g.save();
+      g.rotate(rot * (Math.PI / 6));
+      g.strokeStyle = rot === 0 ? 'rgba(240,254,255,0.92)' : 'rgba(110,235,255,0.82)';
+      g.lineWidth = 4;
+      g.beginPath();
+      for (let i = 0; i <= 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const px = Math.cos(a) * 208, py = Math.sin(a) * 208;
+        if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.stroke();
+      g.restore();
+    }
+    // 12 道冰晶雪花分叉主脈
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      g.save(); g.rotate(a);
+      g.strokeStyle = i % 2 === 0 ? 'rgba(255,255,255,0.96)' : 'rgba(135,242,255,0.78)';
+      g.lineWidth = i % 2 === 0 ? 4.2 : 2.2;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -230); g.stroke();
+      if (i % 2 === 0) {
+        [95, 148, 192].forEach((d) => {
+          g.beginPath(); g.moveTo(0, -d); g.lineTo(-24, -d - 22);
+          g.moveTo(0, -d); g.lineTo(24, -d - 22); g.stroke();
+        });
+      }
+      g.restore();
+    }
+    _taiyiFrostRuneTexCache = new THREE.CanvasTexture(c);
+    return _taiyiFrostRuneTexCache;
+  }
+
+  let _frostWindStreakTexCache = null;
+  function _getFrostWindStreakTex() {
+    if (_frostWindStreakTexCache) return _frostWindStreakTexCache;
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 256, 256);
+    for (let i = 0; i < 34; i++) {
+      const y = (i / 34) * 256;
+      g.strokeStyle = i % 3 === 0 ? 'rgba(240,254,255,0.92)' : (i % 2 === 0 ? 'rgba(125,244,255,0.72)' : 'rgba(56,189,248,0.52)');
+      g.lineWidth = 3 + (i % 4) * 2.5;
+      g.beginPath(); g.moveTo(-16, y); g.bezierCurveTo(85, y - 22, 170, y + 20, 272, y - 12); g.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 1);
+    _frostWindStreakTexCache = tex;
+    return tex;
+  }
+
+  function createTaiyiFrostPortalMesh(radius = 8.0) {
+    const grp = new THREE.Group();
+    const runeMat = new THREE.MeshBasicMaterial({ map: _getTaiyiFrostRuneTex(), transparent: true, opacity: 0.94, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const disc = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2.2, radius * 2.2), runeMat);
+    const outerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(radius, radius * 0.045, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0xbaf8ff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const innerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(radius * 0.68, radius * 0.032, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    grp.add(disc, outerRing, innerRing);
+    grp.userData = { disc, outerRing, innerRing };
+    return grp;
+  }
+
   function createLengWushuangMesh() {
     const root = new THREE.Group();
     const body = new THREE.Group();
-    body.position.y = 0.8;
+    body.position.y = 0.85;
     root.add(body);
 
     const flashMaterials = [];
@@ -12067,151 +12155,378 @@ window.Entities3D = (() => {
       return mat;
     };
 
-    const robeMat = track(new THREE.MeshStandardMaterial({ color: 0xe6f8ff, emissive: 0x165278, emissiveIntensity: 0.42, roughness: 0.35, metalness: 0.28 }));
-    const azureTrimMat = track(new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.65, roughness: 0.22, metalness: 0.65 }));
-    const crystalMat = track(new THREE.MeshStandardMaterial({ color: 0xbaf8ff, emissive: 0x5ae2ff, emissiveIntensity: 0.92, roughness: 0.1, metalness: 0.42, transparent: true, opacity: 0.92 }));
-    const skinMat = track(new THREE.MeshStandardMaterial({ color: 0xf7ece6, roughness: 0.55 }));
-    const hairMat = new THREE.MeshStandardMaterial({ color: 0xcfe9ff, emissive: 0x1f5c8a, emissiveIntensity: 0.35, roughness: 0.4 });
-    const goldThreeMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const silkMat = track(new THREE.MeshStandardMaterial({ color: 0xf0fbff, emissive: 0x1a5f8a, emissiveIntensity: 0.44, roughness: 0.28, metalness: 0.25 }));
+    const azureBrocadeMat = track(new THREE.MeshStandardMaterial({ color: 0x1e6091, emissive: 0x0e4d7a, emissiveIntensity: 0.55, roughness: 0.26, metalness: 0.48 }));
+    const silverTrimMat = track(new THREE.MeshStandardMaterial({ color: 0xdcf4ff, emissive: 0x52c8ff, emissiveIntensity: 0.65, roughness: 0.14, metalness: 0.88 }));
+    const crystalMat = track(new THREE.MeshStandardMaterial({ color: 0xbaf8ff, emissive: 0x45d6ff, emissiveIntensity: 0.96, roughness: 0.08, metalness: 0.42, transparent: true, opacity: 0.92 }));
+    const skinMat = track(new THREE.MeshStandardMaterial({ color: 0xfaeae4, roughness: 0.48 }));
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0xd4ecff, emissive: 0x226699, emissiveIntensity: 0.42, roughness: 0.34, metalness: 0.22 });
+    const goldCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff6b8, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const goldAuraMat = new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const ribbonMat = new THREE.MeshBasicMaterial({ color: 0x9ef6ff, transparent: true, opacity: 0.64, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
 
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 1.38, 2.75, 14), robeMat);
-    skirt.position.y = 1.38;
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.42, 1.25, 12), robeMat);
-    torso.position.y = 3.15;
-    const sash = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.09, 8, 20), azureTrimMat);
-    sash.rotation.x = Math.PI * 0.5; sash.position.y = 2.65;
-    const pauldronsL = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.72, 5), crystalMat);
-    pauldronsL.position.set(-0.74, 3.68, 0); pauldronsL.rotation.z = 0.85;
-    const pauldronsR = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.72, 5), crystalMat);
-    pauldronsR.position.set(0.74, 3.68, 0); pauldronsR.rotation.z = -0.85;
-    body.add(skirt, torso, sash, pauldronsL, pauldronsR);
-
-    const cape = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 3.1), new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
-    cape.position.set(0, 2.25, -0.58); cape.rotation.x = 0.14;
-    body.add(cape);
-
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), skinMat);
-    head.position.y = 4.18;
-    const hairBack = new THREE.Mesh(new THREE.ConeGeometry(0.56, 2.2, 8), hairMat);
-    hairBack.position.set(0, 3.35, -0.28); hairBack.rotation.x = 0.18;
-    const crownBase = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.045, 6, 16), crystalMat);
-    crownBase.rotation.x = Math.PI * 0.5; crownBase.position.y = 4.46;
-    const crownSpire = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.78, 4), crystalMat);
-    crownSpire.position.set(0, 4.86, 0.08);
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x9ef9ff });
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), eyeMat); eyeL.position.set(-0.14, 4.22, 0.34);
-    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), eyeMat); eyeR.position.set(0.14, 4.22, 0.34);
-    body.add(head, hairBack, crownBase, crownSpire, eyeL, eyeR);
-
-    // 背後【三道金光帝印】＋太一極冰仙環！
-    const threeBeamsGrp = new THREE.Group();
-    threeBeamsGrp.position.set(0, 3.65, -0.82);
-    for (let i = -1; i <= 1; i++) {
-      const beam = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 3.4), goldThreeMat);
-      beam.position.set(i * 0.75, 0.45, 0);
-      beam.rotation.z = -i * 0.22;
-      threeBeamsGrp.add(beam);
+    // 1. 帝姿多層冰蓮霓裳長裙（內層白絲長裙＋外層 8 片菱面冰蓮裙甲＋玄藍繡金腰封＋垂墜冰晶玉珮！）
+    const innerSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 1.48, 2.85, 18), silkMat);
+    innerSkirt.position.y = 1.42;
+    const outerSkirtTrim = new THREE.Mesh(new THREE.TorusGeometry(1.44, 0.055, 8, 28), silverTrimMat);
+    outerSkirtTrim.rotation.x = Math.PI * 0.5; outerSkirtTrim.position.y = 0.08;
+    const lotusPetals = new THREE.Group();
+    lotusPetals.position.y = 2.58;
+    const petalGeo = new THREE.ConeGeometry(0.46, 1.85, 4);
+    for (let p = 0; p < 8; p++) {
+      const ang = (p / 8) * Math.PI * 2;
+      const pt = new THREE.Mesh(petalGeo, p % 2 === 0 ? azureBrocadeMat : crystalMat);
+      pt.position.set(Math.cos(ang) * 0.68, -0.78, Math.sin(ang) * 0.68);
+      pt.rotation.z = Math.cos(ang) * -0.26;
+      pt.rotation.x = Math.sin(ang) * 0.26 + Math.PI;
+      lotusPetals.add(pt);
     }
-    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.06, 8, 32), new THREE.MeshBasicMaterial({ color: 0x8cf4ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const waistCorset = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.38, 0.72, 14), azureBrocadeMat);
+    waistCorset.position.y = 2.82;
+    const upperBodice = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.44, 0.82, 14), silkMat);
+    upperBodice.position.y = 3.45;
+    const collarCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), crystalMat);
+    collarCrystal.position.set(0, 3.74, 0.48);
+    const sashRing = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.08, 8, 24), silverTrimMat);
+    sashRing.rotation.x = Math.PI * 0.5; sashRing.position.y = 2.66;
+    const frontTassel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.45, 0.06), azureBrocadeMat);
+    frontTassel.position.set(0, 1.85, 0.62); frontTassel.rotation.x = -0.18;
+    const tasselGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), crystalMat);
+    tasselGem.position.set(0, 1.12, 0.78);
+    body.add(innerSkirt, outerSkirtTrim, lotusPetals, waistCorset, upperBodice, collarCrystal, sashRing, frontTassel, tasselGem);
+
+    // 雙肩冰鳳展翼護肩（每側三片層疊極冰晶羽）
+    for (const side of [-1, 1]) {
+      const shGrp = new THREE.Group();
+      shGrp.position.set(side * 0.66, 3.76, 0);
+      for (let f = 0; f < 3; f++) {
+        const wing = new THREE.Mesh(new THREE.ConeGeometry(0.22 - f * 0.03, 0.92 + f * 0.22, 4), f === 1 ? crystalMat : silverTrimMat);
+        wing.position.set(side * (0.14 + f * 0.16), 0.12 - f * 0.12, -0.06 * f);
+        wing.rotation.z = -side * (0.95 + f * 0.25);
+        shGrp.add(wing);
+      }
+      body.add(shGrp);
+    }
+
+    // 雙條飄逸仙女【混天極冰仙綾】＋雙層玄冰大披風！
+    const capeMain = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 3.35), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.44, side: THREE.DoubleSide }));
+    capeMain.position.set(0, 2.25, -0.64); capeMain.rotation.x = 0.18;
+    const ribbonL = new THREE.Group(); ribbonL.position.set(-0.92, 3.4, -0.35);
+    const ribbonR = new THREE.Group(); ribbonR.position.set(0.92, 3.4, -0.35);
+    for (let seg = 0; seg < 4; seg++) {
+      const rl = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 1.05), ribbonMat);
+      rl.position.set(-0.28 - seg * 0.22, -seg * 0.72, -0.15 - seg * 0.18);
+      rl.rotation.y = 0.45; ribbonL.add(rl);
+      const rr = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 1.05), ribbonMat);
+      rr.position.set(0.28 + seg * 0.22, -seg * 0.72, -0.15 - seg * 0.18);
+      rr.rotation.y = -0.45; ribbonR.add(rr);
+    }
+    body.add(capeMain, ribbonL, ribbonR);
+
+    // 2. 精雕仙顏、垂腰銀冰雙鬢與多層【太一冰鳳帝冠】
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.34, 8), skinMat);
+    neck.position.y = 3.92;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 12), skinMat);
+    head.scale.set(0.92, 1.04, 0.94); head.position.y = 4.28;
+    const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.41, 14, 10), hairMat);
+    hairTop.position.set(0, 4.38, -0.05);
+    const hairBackMain = new THREE.Mesh(new THREE.ConeGeometry(0.64, 2.95, 10), hairMat);
+    hairBackMain.position.set(0, 3.1, -0.34); hairBackMain.rotation.x = 0.22;
+    const hairSideL = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.65, 6), hairMat);
+    hairSideL.position.set(-0.34, 3.65, 0.12);
+    const hairSideR = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.65, 6), hairMat);
+    hairSideR.position.set(0.34, 3.65, 0.12);
+    const eyeGlowMat = new THREE.MeshBasicMaterial({ color: 0xbaf9ff });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeGlowMat); eyeL.position.set(-0.14, 4.32, 0.33);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeGlowMat); eyeR.position.set(0.14, 4.32, 0.33);
+    const foreheadMark = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), crystalMat);
+    foreheadMark.position.set(0, 4.46, 0.35);
+
+    const crownGrp = new THREE.Group(); crownGrp.position.y = 4.62;
+    const crownBand = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.048, 8, 20), silverTrimMat);
+    crownBand.rotation.x = Math.PI * 0.5;
+    crownGrp.add(crownBand);
+    for (let c = -2; c <= 2; c++) {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.095 - Math.abs(c) * 0.014, 0.92 - Math.abs(c) * 0.16, 4), c === 0 ? crystalMat : silverTrimMat);
+      sp.position.set(c * 0.15, 0.42 - Math.abs(c) * 0.08, 0.16 - Math.abs(c) * 0.05);
+      sp.rotation.z = -c * 0.22;
+      crownGrp.add(sp);
+    }
+    body.add(neck, head, hairTop, hairBackMain, hairSideL, hairSideR, eyeL, eyeR, foreheadMark, crownGrp);
+
+    // 3. 背後恢弘【三道金光帝印】＋太一雪花仙環＋四座環繞浮空極冰法陣！
+    const threeBeamsGrp = new THREE.Group();
+    threeBeamsGrp.position.set(0, 3.85, -0.95);
+    for (let i = -1; i <= 1; i++) {
+      const bWrap = new THREE.Group();
+      bWrap.position.set(i * 0.92, 0.65 + (i === 0 ? 0.35 : 0), 0);
+      bWrap.rotation.z = -i * 0.26;
+      const core = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 4.6 + (i === 0 ? 0.8 : 0)), goldCoreMat);
+      const aura = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 5.1 + (i === 0 ? 0.8 : 0)), goldAuraMat);
+      const tipDiamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), goldCoreMat);
+      tipDiamond.position.y = 2.45 + (i === 0 ? 0.4 : 0);
+      bWrap.add(core, aura, tipDiamond);
+      threeBeamsGrp.add(bWrap);
+    }
+    const haloRing = createTaiyiFrostPortalMesh(2.05);
     threeBeamsGrp.add(haloRing);
     body.add(threeBeamsGrp);
 
-    const leftArm = new THREE.Group(); leftArm.position.set(-0.72, 3.5, 0);
-    const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.24, 1.35, 8), robeMat); lSleeve.position.y = -0.6;
-    leftArm.add(lSleeve);
-    const rightArm = new THREE.Group(); rightArm.position.set(0.72, 3.5, 0);
-    const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.24, 1.35, 8), robeMat); rSleeve.position.y = -0.6;
+    // 冷無霜身旁常駐 4 座浮空太一寒霜法陣（呼應擊敗後賜予玩家的冰劍四法陣！）
+    const bossFourArrays = [];
+    const bossArrOffs = [
+      { x: -2.25, y: 4.15, z: -0.35 },
+      { x: 2.25, y: 4.15, z: -0.35 },
+      { x: -1.85, y: 2.35, z: 0.25 },
+      { x: 1.85, y: 2.35, z: 0.25 }
+    ];
+    for (let k = 0; k < 4; k++) {
+      const ag = createTaiyiFrostPortalMesh(0.72);
+      ag.position.set(bossArrOffs[k].x, bossArrOffs[k].y, bossArrOffs[k].z);
+      body.add(ag);
+      bossFourArrays.push({ grp: ag, base: bossArrOffs[k], phase: k * 1.57 });
+    }
+
+    // 4. 雙臂寬大冰絲仙袖與精雕【冰劍・太一寒霜】
+    const leftArm = new THREE.Group(); leftArm.position.set(-0.72, 3.62, 0);
+    const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.34, 1.48, 10), silkMat); lSleeve.position.y = -0.66;
+    const lCuff = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 6, 16), silverTrimMat); lCuff.rotation.x = Math.PI * 0.5; lCuff.position.y = -1.36;
+    const lHandOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), crystalMat); lHandOrb.position.set(0, -1.52, 0.14);
+    leftArm.add(lSleeve, lCuff, lHandOrb);
+
+    const rightArm = new THREE.Group(); rightArm.position.set(0.72, 3.62, 0);
+    const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.34, 1.48, 10), silkMat); rSleeve.position.y = -0.66;
+    const rCuff = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 6, 16), silverTrimMat); rCuff.rotation.x = Math.PI * 0.5; rCuff.position.y = -1.36;
     const bossSword = new THREE.Group();
-    bossSword.position.set(0, -1.2, 0.25); bossSword.rotation.x = Math.PI * 0.42;
-    const bsBlade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.9, 0.07), crystalMat); bsBlade.position.y = 1.45;
-    const bsTip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.65, 4), crystalMat); bsTip.position.y = 3.2;
-    const bsGuard = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.14, 0.14), azureTrimMat); bsGuard.position.y = 0.08;
-    bossSword.add(bsBlade, bsTip, bsGuard);
-    rightArm.add(rSleeve, bossSword);
+    bossSword.position.set(0, -1.36, 0.26); bossSword.rotation.x = Math.PI * 0.44;
+    const bsBlade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.25, 0.08), crystalMat); bsBlade.position.y = 1.62;
+    const bsCore = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.1, 0.11), new THREE.MeshBasicMaterial({ color: 0xffffff })); bsCore.position.y = 1.62;
+    const bsTip = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.78, 4), crystalMat); bsTip.position.y = 3.62; bsTip.rotation.y = Math.PI * 0.25;
+    const bsGuardL = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.72, 4), silverTrimMat); bsGuardL.position.set(-0.34, 0.12, 0); bsGuardL.rotation.z = 1.15;
+    const bsGuardR = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.72, 4), silverTrimMat); bsGuardR.position.set(0.34, 0.12, 0); bsGuardR.rotation.z = -1.15;
+    const bsGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), new THREE.MeshBasicMaterial({ color: 0xffffff })); bsGem.position.y = 0.08;
+    const bsAura = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 3.7, 8, 1, true), ribbonMat); bsAura.position.y = 1.85;
+    bossSword.add(bsBlade, bsCore, bsTip, bsGuardL, bsGuardR, bsGem, bsAura);
+    rightArm.add(rSleeve, rCuff, bossSword);
     body.add(leftArm, rightArm);
 
-    const footRing = new THREE.Mesh(new THREE.RingGeometry(1.8, 2.35, 32), new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.65, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-    footRing.rotation.x = -Math.PI * 0.5; footRing.position.y = 0.12;
+    // 5. 腳下旋轉太一雪花星印
+    const footRing = createTaiyiFrostPortalMesh(2.65);
+    footRing.rotation.x = -Math.PI * 0.5;
+    footRing.position.y = 0.14;
     root.add(footRing);
 
-    return { root, body, leftArm, rightArm, threeBeamsGrp, haloRing, footRing, flashMaterials };
+    return { root, body, leftArm, rightArm, ribbonL, ribbonR, threeBeamsGrp, haloRing, bossFourArrays, footRing, flashMaterials };
   }
 
+  // 精雕 18 節東方仙俠【太一寒霜冰龍】（可動巨顎＋雙叉冰晶龍角＋冰晶長龍鬚＋四隻龍爪＋極光冰翼＋冰鳳尾羽！）
   function createIceDragonMesh(scale = 1.0) {
     const root = new THREE.Group();
-    const scaleMat = new THREE.MeshStandardMaterial({ color: 0x9ef6ff, emissive: 0x1d88c4, emissiveIntensity: 0.72, roughness: 0.16, metalness: 0.45 });
-    const crystalMat = new THREE.MeshStandardMaterial({ color: 0xe6fbff, emissive: 0x67e8f9, emissiveIntensity: 0.95, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.92 });
+    const scaleMat = new THREE.MeshStandardMaterial({ color: 0x72dcff, emissive: 0x1678b8, emissiveIntensity: 0.72, roughness: 0.15, metalness: 0.52 });
+    const bellyMat = new THREE.MeshStandardMaterial({ color: 0xe6fbff, emissive: 0x52c8ff, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.35 });
+    const crystalMat = new THREE.MeshStandardMaterial({ color: 0xd8fcff, emissive: 0x67e8f9, emissiveIntensity: 1.05, roughness: 0.06, metalness: 0.42, transparent: true, opacity: 0.94 });
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const auraMat = new THREE.MeshBasicMaterial({ color: 0x62d9ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const wingMat = new THREE.MeshBasicMaterial({ color: 0x9ef6ff, transparent: true, opacity: 0.56, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const auraMat = new THREE.MeshBasicMaterial({ color: 0x45c8ff, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 
+    // 1. 威嚴精雕龍首（可動下顎＋上下利齒＋雙分叉鹿角冰龍角＋雙長龍鬚＋頸鬃冰棘！）
     const headGrp = new THREE.Group();
-    const snout = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.8, 4.2), scaleMat);
-    const jaw = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 3.6), scaleMat);
-    jaw.position.set(0, -1.15, 0.3); jaw.rotation.x = 0.28;
-    const throatGlow = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xc2fbff }));
-    throatGlow.position.set(0, -0.3, 0.9);
-    for (const side of [-1, 1]) {
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.38, 3.6, 5), crystalMat);
-      horn.position.set(side * 1.15, 1.75, -1.35); horn.rotation.x = -0.82; horn.rotation.z = -side * 0.25;
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), eyeMat);
-      eye.position.set(side * 1.18, 0.48, 0.75);
-      const fang = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.1, 4), crystalMat);
-      fang.position.set(side * 0.88, -0.85, 1.75); fang.rotation.x = Math.PI;
-      headGrp.add(horn, eye, fang);
+    const cranium = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.85, 3.2), scaleMat);
+    cranium.position.set(0, 0.35, -0.4);
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.35, 3.2), scaleMat);
+    snout.position.set(0, 0.05, 2.25);
+    const browRidge = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.45, 1.4), crystalMat);
+    browRidge.position.set(0, 1.15, 0.6);
+
+    const jaw = new THREE.Group();
+    jaw.position.set(0, -0.55, -0.2);
+    jaw.rotation.x = 0.38;
+    const jawBone = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.85, 4.4), bellyMat);
+    jawBone.position.set(0, -0.35, 2.0);
+    jaw.add(jawBone);
+    for (let tf = 0; tf < 4; tf++) {
+      for (const side of [-1, 1]) {
+        const lFang = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.82, 4), crystalMat);
+        lFang.position.set(side * 0.82, 0.22, 1.2 + tf * 0.85);
+        jaw.add(lFang);
+      }
     }
-    headGrp.add(snout, jaw, throatGlow);
+
+    const throatGlow = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), new THREE.MeshBasicMaterial({ color: 0xd8fcff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }));
+    throatGlow.position.set(0, -0.15, 1.15);
+
+    for (const side of [-1, 1]) {
+      // 主龍角＋分叉副角
+      const hornMain = new THREE.Mesh(new THREE.ConeGeometry(0.36, 4.8, 6), crystalMat);
+      hornMain.position.set(side * 1.18, 2.15, -1.75); hornMain.rotation.x = -0.95; hornMain.rotation.z = -side * 0.28;
+      const hornBranch = new THREE.Mesh(new THREE.ConeGeometry(0.2, 2.2, 5), crystalMat);
+      hornBranch.position.set(side * 1.65, 2.55, -2.05); hornBranch.rotation.x = -0.65; hornBranch.rotation.z = -side * 0.72;
+      // 熾白極寒龍瞳
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 8), eyeMat);
+      eye.position.set(side * 1.32, 0.65, 0.82);
+      // 上顎利齒
+      for (let uf = 0; uf < 4; uf++) {
+        const uFang = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.95, 4), crystalMat);
+        uFang.position.set(side * 0.92, -0.78, 1.1 + uf * 0.82); uFang.rotation.x = Math.PI;
+        headGrp.add(uFang);
+      }
+      // 飄逸冰晶長龍鬚
+      const whisk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, 5.4, 6), crystalMat);
+      whisk.position.set(side * 2.15, -0.35, 1.65); whisk.rotation.z = side * 1.05; whisk.rotation.x = -0.65;
+      // 頰側寒霜鬃棘
+      for (let m = 0; m < 3; m++) {
+        const mane = new THREE.Mesh(new THREE.ConeGeometry(0.28, 2.3, 4), crystalMat);
+        mane.position.set(side * (1.55 + m * 0.15), 0.35 - m * 0.55, -1.2 - m * 0.45);
+        mane.rotation.z = -side * 1.15; mane.rotation.x = -0.4;
+        headGrp.add(mane);
+      }
+      headGrp.add(hornMain, hornBranch, eye, whisk);
+    }
+    headGrp.add(cranium, snout, browRidge, jaw, throatGlow);
     root.add(headGrp);
 
+    // 2. 18 節蜿蜒龍軀＋背脊菱面冰棘＋雙對極光冰翼＋四隻關節三趾冰龍爪＋冰鳳尾羽！
     const segments = [];
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 18; i++) {
       const seg = new THREE.Group();
-      const t = i / 13;
-      const r = (1.65 - t * 1.15);
-      const bodySeg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r, 2.4, 8), scaleMat);
+      const t = i / 17;
+      const r = 1.85 * (1 - t * 0.72);
+      const bodySeg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r, 2.35, 10), scaleMat);
       bodySeg.rotation.x = Math.PI * 0.5;
-      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.35 * (1 - t * 0.45), 2.2 * (1 - t * 0.4), 4), crystalMat);
-      fin.position.set(0, r + 0.65, 0); fin.rotation.x = -0.35;
-      seg.add(bodySeg, fin);
-      if (i === 2 || i === 7) {
+      const bellyPlate = new THREE.Mesh(new THREE.BoxGeometry(r * 1.2, r * 0.45, 2.1), bellyMat);
+      bellyPlate.position.y = -r * 0.78;
+      const ridgeRing = new THREE.Mesh(new THREE.TorusGeometry(r * 0.98, 0.12 * (1 - t * 0.5), 6, 12), crystalMat);
+      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.36 * (1 - t * 0.45), 2.8 * (1 - t * 0.38), 4), crystalMat);
+      fin.position.set(0, r + 0.95 * (1 - t * 0.35), 0); fin.rotation.x = -0.45;
+      seg.add(bodySeg, bellyPlate, ridgeRing, fin);
+
+      // 肩部展開巨大半透明極光冰翼（第 3 節）
+      if (i === 3) {
         for (const side of [-1, 1]) {
-          const claw = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.2, 5), crystalMat);
-          claw.position.set(side * (r + 0.8), -0.9, 0); claw.rotation.z = side * 0.65;
-          seg.add(claw);
+          const wGrp = new THREE.Group();
+          wGrp.position.set(side * r, 0.6, 0);
+          for (let wf = 0; wf < 3; wf++) {
+            const feather = new THREE.Mesh(new THREE.PlaneGeometry(5.6 - wf * 1.1, 1.85), wingMat);
+            feather.position.set(side * (2.8 - wf * 0.4), 1.4 - wf * 0.7, -wf * 0.95);
+            feather.rotation.y = side * -0.35; feather.rotation.z = side * (0.42 - wf * 0.18);
+            wGrp.add(feather);
+          }
+          seg.add(wGrp);
         }
       }
-      seg.position.set(0, 0, -2.4 - i * 2.15);
+      // 前後四隻三趾冰晶龍爪（第 3、9 節）
+      if (i === 3 || i === 9) {
+        for (const side of [-1, 1]) {
+          const leg = new THREE.Group();
+          leg.position.set(side * (r + 0.45), -0.65, 0);
+          const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.28, 2.4, 6), scaleMat);
+          arm.position.set(side * 0.55, -0.95, 0.35); arm.rotation.z = side * 0.55; arm.rotation.x = 0.35;
+          leg.add(arm);
+          for (let cl = -1; cl <= 1; cl++) {
+            const talon = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.35, 4), crystalMat);
+            talon.position.set(side * 1.15 + cl * 0.28, -2.15, 0.95); talon.rotation.x = 0.72;
+            leg.add(talon);
+          }
+          seg.add(leg);
+        }
+      }
+      // 尾端冰鳳扇形晶羽（最後一節）
+      if (i === 17) {
+        for (let tf = -2; tf <= 2; tf++) {
+          const plume = new THREE.Mesh(new THREE.ConeGeometry(0.32, 4.2 - Math.abs(tf) * 0.65, 4), crystalMat);
+          plume.position.set(tf * 0.55, 0.25, -2.2);
+          plume.rotation.x = -Math.PI * 0.5; plume.rotation.z = -tf * 0.24;
+          seg.add(plume);
+        }
+      }
+      seg.position.set(0, 0, -2.35 - i * 2.05);
       root.add(seg);
       segments.push(seg);
     }
-    const frostAura = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 1.4, 28, 10, 1, true), auraMat);
-    frostAura.rotation.x = Math.PI * 0.5; frostAura.position.z = -13;
+
+    const frostAura = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 1.4, 38, 12, 1, true), auraMat);
+    frostAura.rotation.x = Math.PI * 0.5; frostAura.position.z = -18;
     root.add(frostAura);
     root.scale.setScalar(scale);
     root.userData = { headGrp, jaw, segments };
     return root;
   }
 
+  // 【冰河時代】高精細裂冰星陣擴散冰原＋24 根環形破土冰脊！
+  function createIceAgeSheetMesh() {
+    const grp = new THREE.Group();
+    const runeDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(1.0, 44),
+      new THREE.MeshBasicMaterial({ map: _getTaiyiFrostRuneTex(), transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    runeDisc.rotation.x = -Math.PI * 0.5;
+    const solidSheet = new THREE.Mesh(
+      new THREE.CircleGeometry(0.98, 40),
+      new THREE.MeshStandardMaterial({ color: 0x8ef2ff, emissive: 0x1680b8, emissiveIntensity: 0.52, roughness: 0.12, metalness: 0.35, transparent: true, opacity: 0.52 })
+    );
+    solidSheet.rotation.x = -Math.PI * 0.5; solidSheet.position.y = -0.02;
+    const rimRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.92, 1.04, 44),
+      new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    rimRing.rotation.x = -Math.PI * 0.5; rimRing.position.y = 0.04;
+    grp.add(runeDisc, solidSheet, rimRing);
+    const spGeo = new THREE.ConeGeometry(0.055, 0.24, 4);
+    const spMat = new THREE.MeshStandardMaterial({ color: 0xc2fbff, emissive: 0x38bdf8, emissiveIntensity: 0.85, roughness: 0.1, transparent: true, opacity: 0.92 });
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const sp = new THREE.Mesh(spGeo, spMat);
+      sp.position.set(Math.cos(a) * 0.95, 0.09, Math.sin(a) * 0.95);
+      sp.rotation.z = Math.cos(a) * -0.32;
+      sp.rotation.x = Math.sin(a) * 0.32;
+      grp.add(sp);
+    }
+    return grp;
+  }
+
+  // 50×50 公尺超巨型精雕冰川巨堡（頂部聳立冰峰＋25 根底端倒垂巨冰錐＋太一冰印＋下墜極寒氣旋！）
   function createGiantIceBlockMesh() {
     const grp = new THREE.Group();
     const iceMat = new THREE.MeshStandardMaterial({
-      color: 0xa5f3fc,
+      color: 0x9ef4ff,
       emissive: 0x0ea5e9,
-      emissiveIntensity: 0.55,
-      roughness: 0.12,
-      metalness: 0.35,
+      emissiveIntensity: 0.6,
+      roughness: 0.1,
+      metalness: 0.38,
       transparent: true,
-      opacity: 0.86
+      opacity: 0.88
     });
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0xe0fbff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false });
+    const darkIceMat = new THREE.MeshStandardMaterial({ color: 0x2277aa, emissive: 0x0c4a73, emissiveIntensity: 0.45, roughness: 0.16, metalness: 0.42, transparent: true, opacity: 0.9 });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xe8fdff, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false });
     const mainBlock = new THREE.Mesh(new THREE.BoxGeometry(50, 24, 50), iceMat);
-    const innerCore = new THREE.Mesh(new THREE.BoxGeometry(40, 16, 40), coreMat);
-    const edgeFrame = new THREE.Mesh(new THREE.BoxGeometry(50.6, 24.4, 50.6), new THREE.MeshBasicMaterial({ color: 0xc2fbff, wireframe: true, transparent: true, opacity: 0.42 }));
-    grp.add(mainBlock, innerCore, edgeFrame);
-    const icicleGeo = new THREE.ConeGeometry(2.8, 10, 5);
-    for (let ix = -1; ix <= 1; ix++) {
-      for (let iz = -1; iz <= 1; iz++) {
+    const innerCore = new THREE.Mesh(new THREE.BoxGeometry(38, 16, 38), coreMat);
+    const bevelRim = new THREE.Mesh(new THREE.BoxGeometry(52.2, 6.0, 52.2), darkIceMat);
+    bevelRim.position.y = 4.0;
+    const edgeFrame = new THREE.Mesh(new THREE.BoxGeometry(50.8, 24.6, 50.8), new THREE.MeshBasicMaterial({ color: 0xd8fcff, wireframe: true, transparent: true, opacity: 0.48 }));
+    const topSeal = createTaiyiFrostPortalMesh(22.0);
+    topSeal.rotation.x = -Math.PI * 0.5; topSeal.position.y = 12.6;
+    const fallCone = new THREE.Mesh(
+      new THREE.ConeGeometry(34, 48, 16, 1, true),
+      new THREE.MeshBasicMaterial({ map: _getFrostWindStreakTex(), color: 0xa5f3fc, transparent: true, opacity: 0.42, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    fallCone.position.y = 32;
+    grp.add(mainBlock, innerCore, bevelRim, edgeFrame, topSeal, fallCone);
+
+    // 頂部聳立 9 座冰川晶峰＋底部 25 根倒垂巨冰錐！
+    const peakGeo = new THREE.ConeGeometry(6.5, 18, 5);
+    for (let px = -1; px <= 1; px++) {
+      for (let pz = -1; pz <= 1; pz++) {
+        const pk = new THREE.Mesh(peakGeo, (px === 0 && pz === 0) ? iceMat : darkIceMat);
+        pk.position.set(px * 15, 19 + (px === 0 && pz === 0 ? 5 : 0), pz * 15);
+        pk.scale.setScalar(px === 0 && pz === 0 ? 1.35 : 0.85);
+        grp.add(pk);
+      }
+    }
+    const icicleGeo = new THREE.ConeGeometry(2.4, 12.5, 5);
+    for (let ix = -2; ix <= 2; ix++) {
+      for (let iz = -2; iz <= 2; iz++) {
         const ic = new THREE.Mesh(icicleGeo, iceMat);
-        ic.position.set(ix * 15, -16, iz * 15);
+        ic.position.set(ix * 10.5, -17.5 - ((Math.abs(ix) + Math.abs(iz)) % 2) * 2.5, iz * 10.5);
         ic.rotation.x = Math.PI;
         grp.add(ic);
       }
@@ -12219,97 +12534,153 @@ window.Entities3D = (() => {
     return grp;
   }
 
+  // 巨型精雕太一極冰聖劍（十劍天降）與彎月冰劍氣（普攻）
   function createIceSwordProjMesh(isGiant = false) {
     const grp = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color: 0xbaf8ff, emissive: 0x38bdf8, emissiveIntensity: 0.9, roughness: 0.12, metalness: 0.4, transparent: true, opacity: 0.92 });
+    const mat = new THREE.MeshStandardMaterial({ color: 0xbaf8ff, emissive: 0x38bdf8, emissiveIntensity: 0.95, roughness: 0.08, metalness: 0.45, transparent: true, opacity: 0.94 });
+    const trim = new THREE.MeshStandardMaterial({ color: 0xe6fbff, emissive: 0x0ea5e9, emissiveIntensity: 0.68, roughness: 0.14, metalness: 0.85 });
     const core = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const s = isGiant ? 2.6 : 1.15;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.46 * s, 4.6 * s, 0.16 * s), mat);
-    blade.position.y = 2.3 * s;
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.36 * s, 1.3 * s, 4), mat);
-    tip.position.y = 5.1 * s;
-    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.14 * s, 4.4 * s, 0.2 * s), core);
-    spine.position.y = 2.3 * s;
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(1.5 * s, 0.25 * s, 0.25 * s), mat);
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.12 * s, 0.14 * s, 1.1 * s, 6), mat);
-    grip.position.y = -0.6 * s;
-    grp.add(blade, tip, spine, guard, grip);
+    const auraMat = new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    if (!isGiant) {
+      // 普攻：彎月極寒冰劍氣弧刃！
+      const arcOuter = new THREE.Mesh(new THREE.RingGeometry(1.4, 2.75, 22, 1, -0.85, 1.7), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const arcCore = new THREE.Mesh(new THREE.RingGeometry(1.75, 2.35, 22, 1, -0.75, 1.5), new THREE.MeshBasicMaterial({ color: 0xf0fdff, transparent: true, opacity: 0.96, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      arcOuter.rotation.z = -Math.PI * 0.5; arcCore.rotation.z = -Math.PI * 0.5;
+      grp.add(arcOuter, arcCore);
+      return grp;
+    }
+    const s = 2.85;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.48 * s, 4.9 * s, 0.18 * s), mat);
+    blade.position.y = 2.45 * s;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.38 * s, 1.45 * s, 4), mat);
+    tip.position.y = 5.45 * s; tip.rotation.y = Math.PI * 0.25;
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.16 * s, 4.7 * s, 0.24 * s), core);
+    spine.position.y = 2.45 * s;
+    const guardL = new THREE.Mesh(new THREE.ConeGeometry(0.24 * s, 1.35 * s, 4), trim);
+    guardL.position.set(-0.68 * s, 0.15 * s, 0); guardL.rotation.z = 1.15;
+    const guardR = new THREE.Mesh(new THREE.ConeGeometry(0.24 * s, 1.35 * s, 4), trim);
+    guardR.position.set(0.68 * s, 0.15 * s, 0); guardR.rotation.z = -1.15;
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.34 * s, 0), core);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.12 * s, 0.15 * s, 1.2 * s, 8), trim);
+    grip.position.y = -0.65 * s;
+    const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.24 * s, 0), mat);
+    pommel.position.y = -1.35 * s;
+    const aura = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * s, 0.58 * s, 5.8 * s, 10, 1, true), auraMat);
+    aura.position.y = 2.6 * s;
+    grp.add(blade, tip, spine, guardL, guardR, gem, grip, pommel, aura);
     return grp;
   }
 
+  // 【冰凍光】捲動極寒光流紋理＋雪花砲口星陣＋4 道螺旋寒霜環！
   function createFrostBeamMesh() {
     const grp = new THREE.Group();
-    const len = 110;
+    const len = 115;
+    const outerTex = _getFrostWindStreakTex().clone();
+    outerTex.wrapS = outerTex.wrapT = THREE.RepeatWrapping;
+    outerTex.repeat.set(4, 2);
     const outer = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.6, 3.8, len, 14, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.CylinderGeometry(2.8, 4.2, len, 16, 1, true),
+      new THREE.MeshBasicMaterial({ map: outerTex, color: 0x38bdf8, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     outer.rotation.x = Math.PI * 0.5; outer.position.z = len * 0.5;
     const mid = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.4, 2.2, len, 12, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0x9ef7ff, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.CylinderGeometry(1.5, 2.4, len, 14, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xa5f3fc, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     mid.rotation.x = Math.PI * 0.5; mid.position.z = len * 0.5;
     const core = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.55, 0.85, len, 10),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.CylinderGeometry(0.62, 0.92, len, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     core.rotation.x = Math.PI * 0.5; core.position.z = len * 0.5;
-    const muzzle = new THREE.Mesh(
-      new THREE.TorusGeometry(3.2, 0.28, 8, 28),
-      new THREE.MeshBasicMaterial({ color: 0xc8fbff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
+    const muzzle = createTaiyiFrostPortalMesh(4.2);
+    const beamRings = [];
+    for (let r = 0; r < 5; r++) {
+      const br = new THREE.Mesh(
+        new THREE.TorusGeometry(3.2 + (r % 2) * 0.6, 0.22, 6, 24),
+        new THREE.MeshBasicMaterial({ color: 0xc8fbff, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      br.position.z = 8 + r * 18;
+      grp.add(br);
+      beamRings.push(br);
+    }
     grp.add(outer, mid, core, muzzle);
-    grp.userData = { outer, mid, core, muzzle };
+    grp.userData = { outer, outerTex, mid, core, muzzle, beamRings };
     return grp;
   }
 
+  // 【冰氣】48 公尺寬彎弧極寒暴雪風牆（捲動風雪流光＋24 根飛射冰針＋上下寒霧旋流！）
   function createFrostGaleWallMesh() {
     const grp = new THREE.Group();
+    const galeTex = _getFrostWindStreakTex().clone();
+    galeTex.wrapS = galeTex.wrapT = THREE.RepeatWrapping;
+    galeTex.repeat.set(4, 1);
     const wall = new THREE.Mesh(
-      new THREE.BoxGeometry(48, 12, 2.2),
-      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.PlaneGeometry(50, 14),
+      new THREE.MeshBasicMaterial({ map: galeTex, color: 0x9ef6ff, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    wall.position.y = 6.0;
+    wall.position.y = 6.8;
+    const backWall = new THREE.Mesh(
+      new THREE.PlaneGeometry(50, 11),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.34, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    backWall.position.set(0, 5.5, -1.6);
     const coreLine = new THREE.Mesh(
-      new THREE.BoxGeometry(48, 1.4, 2.6),
-      new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.BoxGeometry(50, 1.35, 2.8),
+      new THREE.MeshBasicMaterial({ color: 0xf0fdff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     coreLine.position.y = 4.2;
-    grp.add(wall, coreLine);
-    const shardGeo = new THREE.ConeGeometry(0.85, 5.2, 4);
-    const shardMat = new THREE.MeshBasicMaterial({ color: 0xbaf8ff, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false });
-    for (let i = 0; i < 12; i++) {
+    const baseMist = new THREE.Mesh(
+      new THREE.BoxGeometry(50, 2.2, 5.5),
+      new THREE.MeshBasicMaterial({ color: 0xbaf8ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    baseMist.position.y = 1.1;
+    grp.add(wall, backWall, coreLine, baseMist);
+    const shardGeo = new THREE.ConeGeometry(0.65, 5.8, 4);
+    const shardMat = new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (let i = 0; i < 24; i++) {
       const sh = new THREE.Mesh(shardGeo, shardMat);
       sh.rotation.x = Math.PI * 0.5;
-      sh.position.set(-22 + i * 4.0, 2.0 + (i % 4) * 2.4, 0.8);
+      sh.position.set(-23 + i * 2.0, 1.5 + (i % 5) * 2.3, (i % 2 === 0 ? 1.2 : -0.6));
       grp.add(sh);
     }
+    grp.userData = { galeTex };
     return grp;
   }
 
+  // 多簇菱面極寒冰晶尖刺（主刺＋三側副晶刺＋發光霜環底座）
   function createIceSpikeMesh(scale = 1.0) {
     const grp = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color: 0xb8f8ff, emissive: 0x22b8f0, emissiveIntensity: 0.85, roughness: 0.1, metalness: 0.38, transparent: true, opacity: 0.92 });
-    const core = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.65 * scale, 4.2 * scale, 5), mat);
-    cone.position.y = 2.1 * scale;
-    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.28 * scale, 3.6 * scale, 4), core);
-    inner.position.y = 2.0 * scale;
+    const mat = new THREE.MeshStandardMaterial({ color: 0xb8f8ff, emissive: 0x22b8f0, emissiveIntensity: 0.9, roughness: 0.08, metalness: 0.42, transparent: true, opacity: 0.94 });
+    const core = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 });
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.68 * scale, 4.6 * scale, 5), mat);
+    cone.position.y = 2.3 * scale;
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.28 * scale, 3.9 * scale, 4), core);
+    inner.position.y = 2.15 * scale;
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2;
+      const side = new THREE.Mesh(new THREE.ConeGeometry(0.32 * scale, 2.2 * scale, 4), mat);
+      side.position.set(Math.cos(a) * 0.42 * scale, 1.0 * scale, Math.sin(a) * 0.42 * scale);
+      side.rotation.z = Math.cos(a) * -0.35;
+      side.rotation.x = Math.sin(a) * 0.35;
+      grp.add(side);
+    }
     grp.add(cone, inner);
     return grp;
   }
 
   function createPlayerIceFreezeBlockMesh() {
     const grp = new THREE.Group();
-    const iceMat = new THREE.MeshStandardMaterial({ color: 0xa5f3fc, emissive: 0x38bdf8, emissiveIntensity: 0.65, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.58 });
-    const block = new THREE.Mesh(new THREE.OctahedronGeometry(1.75, 0), iceMat);
-    block.scale.set(0.95, 1.55, 0.95);
-    block.position.y = 1.65;
-    const wire = new THREE.Mesh(new THREE.OctahedronGeometry(1.82, 0), new THREE.MeshBasicMaterial({ color: 0xe6fbff, wireframe: true, transparent: true, opacity: 0.72 }));
-    wire.scale.set(0.95, 1.55, 0.95);
-    wire.position.y = 1.65;
-    grp.add(block, wire);
+    const iceMat = new THREE.MeshStandardMaterial({ color: 0xa5f3fc, emissive: 0x38bdf8, emissiveIntensity: 0.72, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.6 });
+    const block = new THREE.Mesh(new THREE.OctahedronGeometry(1.85, 0), iceMat);
+    block.scale.set(0.98, 1.62, 0.98);
+    block.position.y = 1.7;
+    const wire = new THREE.Mesh(new THREE.OctahedronGeometry(1.94, 0), new THREE.MeshBasicMaterial({ color: 0xf0fdff, wireframe: true, transparent: true, opacity: 0.78 }));
+    wire.scale.set(0.98, 1.62, 0.98);
+    wire.position.y = 1.7;
+    const baseSeal = createTaiyiFrostPortalMesh(2.2);
+    baseSeal.rotation.x = -Math.PI * 0.5; baseSeal.position.y = 0.12;
+    grp.add(block, wire, baseSeal);
     return grp;
   }
 
@@ -12548,6 +12919,8 @@ window.Entities3D = (() => {
     createGarudaPriestMesh,
     createWindGaleVfxMesh,
     createLengWushuangMesh,
+    createTaiyiFrostPortalMesh,
+    createIceAgeSheetMesh,
     createIceDragonMesh,
     createGiantIceBlockMesh,
     createIceSwordProjMesh,

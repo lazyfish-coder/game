@@ -20412,10 +20412,13 @@
   const lengShatterExecAnim = {
     active: false,
     timer: 0,
-    duration: 3.35,
+    duration: 4.75,
     centerPos: new THREE.Vector3(),
+    slashCount: 0,
+    shattered: false,
     stomped: false,
     portalMesh: null,
+    slashLines: [],
     shards: []
   };
 
@@ -20423,6 +20426,10 @@
     while (lengShatterExecAnim.shards.length > 0) {
       const s = lengShatterExecAnim.shards.pop();
       scene.remove(s.mesh);
+    }
+    while (lengShatterExecAnim.slashLines.length > 0) {
+      const sl = lengShatterExecAnim.slashLines.pop();
+      scene.remove(sl.mesh);
     }
     if (lengShatterExecAnim.portalMesh) { scene.remove(lengShatterExecAnim.portalMesh); lengShatterExecAnim.portalMesh = null; }
     if (player.meshData && player.meshData.root) player.meshData.root.visible = true;
@@ -20435,29 +20442,24 @@
     const a = lengShatterExecAnim;
     a.active = true;
     a.timer = 0;
+    a.slashCount = 0;
+    a.shattered = false;
     a.stomped = false;
     a.centerPos.copy(player.pos);
 
-    if (player.meshData && player.meshData.root) player.meshData.root.visible = false;
-    const shardGeo = new THREE.OctahedronGeometry(0.42, 0);
-    const shardMat = new THREE.MeshStandardMaterial({ color: 0xc2fbff, emissive: 0x38bdf8, emissiveIntensity: 1.0, roughness: 0.08, transparent: true, opacity: 0.94 });
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    for (let i = 0; i < 36; i++) {
-      const m = new THREE.Mesh(shardGeo, i % 5 === 0 ? coreMat : shardMat);
-      m.scale.set(0.6 + (i % 3) * 0.35, 0.8 + (i % 4) * 0.3, 0.6 + (i % 2) * 0.4);
-      m.position.set(a.centerPos.x + (Math.random() - 0.5) * 1.3, a.centerPos.y + 0.4 + Math.random() * 2.4, a.centerPos.z + (Math.random() - 0.5) * 1.3);
-      scene.add(m);
-      const ang = (i / 36) * Math.PI * 2;
-      a.shards.push({ mesh: m, vx: Math.cos(ang) * (16 + (i % 5) * 7), vy: 9 + (i % 5) * 5.2, vz: Math.sin(ang) * (16 + (i % 5) * 7) });
+    // 第一階段保留玩家本體，清楚看見冷無霜在周身極速連斬 99 段！
+    if (player.meshData && player.meshData.root) {
+      player.meshData.root.visible = true;
+      player.meshData.root.position.copy(a.centerPos);
     }
-    const pm = window.Entities3D.createTaiyiFrostPortalMesh(8.5);
+    const pm = window.Entities3D.createTaiyiFrostPortalMesh(9.0);
     pm.rotation.x = -Math.PI * 0.5;
     pm.position.set(a.centerPos.x, a.centerPos.y + 0.18, a.centerPos.z);
     scene.add(pm);
     a.portalMesh = pm;
 
     if (lengWushuangBoss && lengWushuangBoss.meshData) {
-      lengWushuangBoss.pos.set(a.centerPos.x, a.centerPos.y, a.centerPos.z - 2.8);
+      lengWushuangBoss.pos.set(a.centerPos.x, a.centerPos.y, a.centerPos.z - 2.6);
       lengWushuangBoss.meshData.root.position.copy(lengWushuangBoss.pos);
     }
 
@@ -20465,11 +20467,11 @@
     const topBar = document.querySelector('#cinema-overlay .cinema-bar.top');
     const sub = document.getElementById('cinema-subtitle');
     if (cinema) cinema.classList.remove('hidden');
-    if (topBar) topBar.textContent = '❄️ 冰 劍 ・ 瞬 斬 碎 身 ❄️';
-    if (sub) sub.textContent = '⚡ 0.1 秒背後極寒一閃！冷無霜一刀將你連同護體靈氣斬成三十六塊極冰碎塊！！';
-    AUDIO.bossHeavySlam();
-    camCtrl.shakeIntensity = 2.0;
-    spawnRingVfx(a.centerPos, 1.0, 18.0, 0x9ef6ff, 0.9, 0.25);
+    if (topBar) topBar.textContent = '❄️ 冰 劍 ・ 瞬 斬 九 十 九 段 碎 身 ❄️';
+    if (sub) sub.textContent = '⚡ 冷無霜瞬移至你背後 0.1 秒極速出劍——寒芒交錯狂斬 99 段！（0 / 99）';
+    AUDIO.dash();
+    AUDIO.bossCharge(true);
+    camCtrl.shakeIntensity = 1.6;
   }
 
   function updateLengShatterExecAnim(dt) {
@@ -20479,23 +20481,83 @@
     const cp = a.centerPos;
     const sub = document.getElementById('cinema-subtitle');
     if (a.portalMesh) a.portalMesh.rotation.z += dt * 3.0;
-    const camAng = t * 0.45;
-    camera.position.set(cp.x + Math.sin(camAng) * 14, cp.y + 7.2, cp.z + Math.cos(camAng) * 14);
+
+    for (let i = a.slashLines.length - 1; i >= 0; i--) {
+      const sl = a.slashLines[i];
+      sl.life -= dt;
+      sl.mesh.material.opacity = Math.max(0, sl.life / sl.maxLife);
+      if (sl.life <= 0) { scene.remove(sl.mesh); a.slashLines.splice(i, 1); }
+    }
+
+    const camAng = t * 0.55;
+    camera.position.set(cp.x + Math.sin(camAng) * 12.5, cp.y + 6.4, cp.z + Math.cos(camAng) * 12.5);
     camera.lookAt(cp.x, cp.y + 2.0, cp.z);
 
-    if (t < 1.05) {
-      // 碎塊散落，冷無霜冷傲躍上高空準備踏碎！
-      const p = t / 1.05;
+    if (t < 1.25) {
+      // 【階段 1：0.0 ~ 1.25s】冷無霜極速環繞閃斬，玩家周身炸出密密麻麻 99 道銀藍刀光斬擊！
+      const targetCnt = Math.min(99, Math.floor((t / 1.18) * 99));
+      while (a.slashCount < targetCnt) {
+        a.slashCount += 1;
+        if (a.slashCount % 3 === 0) {
+          const slGeo = new THREE.BoxGeometry(0.09, 5.4, 0.09);
+          const slMat = new THREE.MeshBasicMaterial({
+            color: a.slashCount % 6 === 0 ? 0xffffff : 0x7df9ff,
+            transparent: true,
+            opacity: 0.95,
+            depthWrite: false
+          });
+          const slMesh = new THREE.Mesh(slGeo, slMat);
+          slMesh.position.set(cp.x + (Math.random() - 0.5) * 1.4, cp.y + 0.6 + Math.random() * 2.4, cp.z + (Math.random() - 0.5) * 1.4);
+          slMesh.rotation.set((Math.random() - 0.5) * 2.8, (Math.random() - 0.5) * 2.8, (Math.random() - 0.5) * 2.8);
+          scene.add(slMesh);
+          a.slashLines.push({ mesh: slMesh, life: 0.32, maxLife: 0.32 });
+        }
+        if (a.slashCount % 11 === 0) {
+          AUDIO.hit(true);
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.35);
+          spawnSparkBurst(new THREE.Vector3(cp.x, cp.y + 1.8, cp.z), 0x9ef6ff, 6, 8.0);
+        }
+      }
+      if (lengWushuangBoss && lengWushuangBoss.meshData) {
+        const blinkAng = Math.floor(t * 18) * 2.1;
+        const bx = cp.x + Math.cos(blinkAng) * 3.4;
+        const bz = cp.z + Math.sin(blinkAng) * 3.4;
+        lengWushuangBoss.meshData.root.position.set(bx, cp.y + (Math.floor(t * 18) % 2) * 0.9, bz);
+        lengWushuangBoss.meshData.root.rotation.y = Math.atan2(cp.x - bx, cp.z - bz);
+      }
+      if (sub) sub.textContent = `⚔️ 冷無霜極寒劍影縱橫交錯，正將你瘋狂斬成九十九段！！（斬擊：${a.slashCount} / 99 段）`;
+    } else if (t < 2.05) {
+      // 【階段 2：1.25 ~ 2.05s】收劍瞬間——玩家肉身當場崩裂成 99 塊極冰碎塊散落一地，冷無霜躍上高空！
+      if (!a.shattered) {
+        a.shattered = true;
+        if (player.meshData && player.meshData.root) player.meshData.root.visible = false;
+        const shardGeo = new THREE.OctahedronGeometry(0.28, 0);
+        const shardMat = new THREE.MeshStandardMaterial({ color: 0xc2fbff, emissive: 0x38bdf8, emissiveIntensity: 0.95, roughness: 0.08, transparent: true, opacity: 0.94 });
+        const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        for (let i = 0; i < 99; i++) {
+          const m = new THREE.Mesh(shardGeo, i % 7 === 0 ? coreMat : shardMat);
+          m.scale.set(0.55 + (i % 3) * 0.25, 0.7 + (i % 4) * 0.22, 0.55 + (i % 2) * 0.25);
+          m.position.set(cp.x + (Math.random() - 0.5) * 1.35, cp.y + 0.35 + (i / 99) * 2.5, cp.z + (Math.random() - 0.5) * 1.35);
+          scene.add(m);
+          const ang = (i / 99) * Math.PI * 2 * 3;
+          a.shards.push({ mesh: m, vx: Math.cos(ang) * (12 + (i % 6) * 6), vy: 7 + (i % 5) * 4.8, vz: Math.sin(ang) * (12 + (i % 6) * 6) });
+        }
+        AUDIO.bossHeavySlam();
+        camCtrl.shakeIntensity = 2.2;
+        spawnRingVfx(cp, 1.0, 20.0, 0x9ef6ff, 0.9, 0.28);
+        if (sub) sub.textContent = '❄️ 哢嚓——！！劍光收束瞬間，你的肉身徹底崩裂成【九十九段極冰碎塊】散落冰陣！！';
+      }
+      const p = (t - 1.25) / 0.8;
       for (const s of a.shards) {
-        s.mesh.position.y = Math.max(cp.y + 0.28, s.mesh.position.y - 2.8 * dt);
+        s.mesh.position.y = Math.max(cp.y + 0.22, s.mesh.position.y - 3.0 * dt);
         s.mesh.rotation.x += dt * 4.5;
       }
       if (lengWushuangBoss && lengWushuangBoss.meshData) {
-        const leapY = cp.y + Math.sin(p * Math.PI * 0.5) * 6.8;
-        lengWushuangBoss.meshData.root.position.set(cp.x, leapY, cp.z - 2.4 * (1 - p));
+        const leapY = cp.y + Math.sin(p * Math.PI * 0.5) * 7.2;
+        lengWushuangBoss.meshData.root.position.set(cp.x, leapY, cp.z - 2.2 * (1 - p));
       }
-    } else if (t < 2.25) {
-      // 冷無霜凌空狠狠踏落——轟！！將玩家所有冰晶碎塊炸飛四散！
+    } else if (t < 3.35) {
+      // 【階段 3：2.05 ~ 3.35s】冷無霜凌空冷笑、玉足猛然用力一踩——轟！！99 段碎塊全數炸飛！
       if (!a.stomped) {
         a.stomped = true;
         if (lengWushuangBoss && lengWushuangBoss.meshData) {
@@ -20505,28 +20567,28 @@
         camCtrl.shakeIntensity = 2.8;
         spawnRingVfx(cp, 1.2, 28.0, 0x7df9ff, 0.95, 0.36);
         spawnRingVfx(cp, 0.8, 16.0, 0xffffff, 0.9, 0.25);
-        spawnSparkBurst(new THREE.Vector3(cp.x, cp.y + 1.8, cp.z), 0xc2fbff, 28, 16.0);
-        if (sub) sub.textContent = '💥 冷無霜凌空冷笑、玉足猛然用力一踩——轟！！將你的冰晶碎塊全數炸飛！！';
+        spawnSparkBurst(new THREE.Vector3(cp.x, cp.y + 1.8, cp.z), 0xc2fbff, 30, 18.0);
+        if (sub) sub.textContent = '💥 冷無霜凌空冷笑、玉足猛然用力一踩——轟！！將你九十九段冰晶碎塊全數炸飛！！';
       }
       for (const s of a.shards) {
         s.vy -= 22 * dt;
         s.mesh.position.x += s.vx * dt;
-        s.mesh.position.y = Math.max(cp.y + 0.22, s.mesh.position.y + s.vy * dt);
+        s.mesh.position.y = Math.max(cp.y + 0.2, s.mesh.position.y + s.vy * dt);
         s.mesh.position.z += s.vz * dt;
         s.mesh.rotation.y += dt * 10;
       }
     } else {
-      // 嘗試燃燒 1,000 法力將碎塊拉回重塑肉身！
+      // 【階段 4：3.35 ~ 4.75s】燃燒 1,000 法力強行拉回重塑肉身（不足 1,000 則清晰提示並化作寒塵身亡！）
       const hasEnough = Boolean((state.authorOverrides && (state.authorOverrides.infiniteEnergy || state.authorOverrides.godMode)) || player.energy >= 1000);
       if (hasEnough) {
         for (const s of a.shards) {
           s.mesh.position.lerp(new THREE.Vector3(cp.x, cp.y + 1.5, cp.z), Math.min(1, dt * 8.5));
           s.mesh.rotation.z += dt * 12;
         }
-        if (sub) sub.textContent = '✨ 你瘋狂燃燒 1,000 點靈力，金青神光旋渦將三十六塊冰晶碎軀強行拉回凝聚重塑（承受 6,000 傷）！！';
+        if (sub) sub.textContent = '✨ 你燃燒 1,000 點法力引動金青神光旋渦，將九十九段碎軀強行拉回凝聚重塑（承受 6,000 傷）！！';
       } else {
-        for (const s of a.shards) s.mesh.scale.multiplyScalar(Math.max(0.05, 1 - dt * 2.2));
-        if (sub) sub.textContent = '💀 體內法力不足 1,000！碎裂的肉身化作寒塵消散——當場粉身碎骨！！';
+        for (const s of a.shards) s.mesh.scale.multiplyScalar(Math.max(0.04, 1 - dt * 2.0));
+        if (sub) sub.textContent = `💀 當前法力不足 1,000（僅剩 ${Math.floor(player.energy)}）！無法凝聚九十九段碎軀——當場粉身碎骨！！`;
       }
     }
 
@@ -20541,13 +20603,13 @@
       if (!god && !infEn && player.energy < sk.energyCost) {
         player.energy = 0;
         player.hp = 0;
-        damagePlayer(9999999, '❄️ 冰劍瞬斬碎身（法力不足1000凝聚失敗）');
-        showToast('💀 法力不足 1,000，無法凝聚碎裂的肉身——直接身亡！', 'warn');
+        damagePlayer(9999999, '❄️ 冰劍瞬斬99段（法力不足1000凝聚失敗）');
+        showToast('💀 法力不足 1,000，無法凝聚九十九段碎裂肉身——直接身亡！', 'warn');
       } else {
         if (!infEn) player.energy = Math.max(0, player.energy - sk.energyCost);
         spawnRingVfx(player.pos, 1.0, 14.0, 0xffe066, 0.9, 0.28);
-        damagePlayer(sk.damage, '❄️ 冰劍瞬斬碎身（耗1000能凝聚）');
-        showToast('✨ 消耗 1,000 能量強行凝聚肉身復活，受到 6,000 傷！', 'warn');
+        damagePlayer(sk.damage, '❄️ 冰劍瞬斬99段（耗1000能凝聚）');
+        showToast('✨ 消耗 1,000 能量強行凝聚九十九段碎軀復活，受到 6,000 傷！', 'warn');
       }
       updateHUD();
     }

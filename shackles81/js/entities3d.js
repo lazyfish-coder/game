@@ -12533,6 +12533,68 @@ window.Entities3D = (() => {
     return grp;
   }
 
+  // 💥🧊 50×50m【大冰塊砸落巨型冰爆特效】（擴散冰爆衝擊罩＋三層冰晶衝擊環＋16座爆裂冰柱＋32塊噴飛巨冰塊＋48m冰霧菇柱！）
+  function createGiantIceBlockExplosionMesh() {
+    const grp = new THREE.Group();
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(16, 20, 14),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
+    );
+    const innerDome = new THREE.Mesh(
+      new THREE.SphereGeometry(11, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0x9ef6ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
+    );
+    const mistPillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(12, 22, 48, 14, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.46, side: THREE.DoubleSide, depthWrite: false })
+    );
+    mistPillar.position.y = 24;
+
+    const rings = [];
+    const ringColors = [0x9ef6ff, 0x38bdf8, 0x0ea5e9];
+    for (let i = 0; i < 3; i++) {
+      const r = new THREE.Mesh(
+        new THREE.TorusGeometry(18 + i * 5, 1.4 - i * 0.25, 8, 36),
+        new THREE.MeshBasicMaterial({ color: ringColors[i], transparent: true, opacity: 0.85, depthWrite: false })
+      );
+      r.rotation.x = Math.PI * 0.5 + (i - 1) * 0.18;
+      r.position.y = 1.8 + i * 3.2;
+      grp.add(r);
+      rings.push(r);
+    }
+
+    const pillars = [];
+    const pilGeo = new THREE.ConeGeometry(2.6, 22, 5);
+    const pilMat = new THREE.MeshStandardMaterial({ color: 0x8ef2ff, emissive: 0x0e7490, emissiveIntensity: 0.55, roughness: 0.14, transparent: true, opacity: 0.88 });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const p = new THREE.Mesh(pilGeo, pilMat);
+      p.position.set(Math.cos(a) * 18, 8, Math.sin(a) * 18);
+      p.rotation.z = Math.cos(a) * -0.52;
+      p.rotation.x = Math.sin(a) * 0.52;
+      grp.add(p);
+      pillars.push(p);
+    }
+
+    const chunks = [];
+    const chkGeo = new THREE.DodecahedronGeometry(2.6, 0);
+    const chkMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x1680b8, emissiveIntensity: 0.5, roughness: 0.12 });
+    for (let i = 0; i < 32; i++) {
+      const ch = new THREE.Mesh(chkGeo, chkMat);
+      const a = (i / 32) * Math.PI * 2 + (i % 3) * 0.15;
+      const spd = 22 + (i % 5) * 11;
+      const vy = 16 + (i % 4) * 10;
+      ch.scale.setScalar(0.65 + (i % 4) * 0.32);
+      ch.position.set(Math.cos(a) * 8, 3, Math.sin(a) * 8);
+      grp.add(ch);
+      chunks.push({ mesh: ch, vx: Math.cos(a) * spd, vy, vz: Math.sin(a) * spd });
+    }
+
+    grp.add(dome, innerDome, mistPillar);
+    grp.userData = { dome, innerDome, mistPillar, rings, pillars, chunks };
+    return grp;
+  }
+
   // 巨型精雕太一極冰聖劍（十劍天降）與彎月冰劍氣（普攻）
   function createIceSwordProjMesh(isGiant = false) {
     const grp = new THREE.Group();
@@ -12922,6 +12984,7 @@ window.Entities3D = (() => {
     createIceAgeSheetMesh,
     createIceDragonMesh,
     createGiantIceBlockMesh,
+    createGiantIceBlockExplosionMesh,
     createIceSwordProjMesh,
     createFrostBeamMesh,
     createFrostGaleWallMesh,

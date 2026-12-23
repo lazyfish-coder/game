@@ -19970,6 +19970,7 @@
   const lengIceAgeZones = [];
   const lengIceProjectiles = [];
   const lengGiantIceBlocks = [];
+  const lengIceBlockExplosions = [];
   const lengTenSwords = [];
   const lengIceDragons = [];
   const lengFrostGales = [];
@@ -20062,6 +20063,7 @@
     while (lengIceAgeZones.length > 0) { const z = lengIceAgeZones.pop(); if (z.mesh) scene.remove(z.mesh); }
     while (lengIceProjectiles.length > 0) { const x = lengIceProjectiles.pop(); if (x.mesh) scene.remove(x.mesh); }
     while (lengGiantIceBlocks.length > 0) { const x = lengGiantIceBlocks.pop(); if (x.mesh) scene.remove(x.mesh); if (x.warn) scene.remove(x.warn); }
+    while (lengIceBlockExplosions.length > 0) { const x = lengIceBlockExplosions.pop(); if (x.mesh) scene.remove(x.mesh); }
     while (lengTenSwords.length > 0) { const x = lengTenSwords.pop(); if (x.mesh) scene.remove(x.mesh); if (x.warn) scene.remove(x.warn); if (x.skyPortal) scene.remove(x.skyPortal); }
     while (lengIceDragons.length > 0) { const x = lengIceDragons.pop(); if (x.mesh) scene.remove(x.mesh); if (x.portal) scene.remove(x.portal); }
     while (lengFrostGales.length > 0) { const x = lengFrostGales.pop(); if (x.mesh) scene.remove(x.mesh); }
@@ -20616,6 +20618,163 @@
   }
 
   // --------------------------------------------------------------------------
+  // 【冷無霜・領域展開：冰封世界】專屬電影級開域動畫（結印 → 寒冰穹頂席捲吞噬 → 降臨冰封世界！）
+  // --------------------------------------------------------------------------
+  const lengDomainExpandAnim = {
+    active: false,
+    timer: 0,
+    duration: 3.2,
+    teleported: false,
+    bossPos: new THREE.Vector3(),
+    sphereMesh: null,
+    ring1: null,
+    ring2: null,
+    sealMesh: null
+  };
+
+  function _cleanupLengDomainExpandAnim() {
+    if (lengDomainExpandAnim.sphereMesh) { scene.remove(lengDomainExpandAnim.sphereMesh); lengDomainExpandAnim.sphereMesh = null; }
+    if (lengDomainExpandAnim.ring1) { scene.remove(lengDomainExpandAnim.ring1); lengDomainExpandAnim.ring1 = null; }
+    if (lengDomainExpandAnim.ring2) { scene.remove(lengDomainExpandAnim.ring2); lengDomainExpandAnim.ring2 = null; }
+    if (lengDomainExpandAnim.sealMesh) { scene.remove(lengDomainExpandAnim.sealMesh); lengDomainExpandAnim.sealMesh = null; }
+  }
+
+  function startLengDomainExpandCutscene() {
+    const b = lengWushuangBoss;
+    if (!b || !b.alive || lengDomainExpandAnim.active) return;
+    clearHeldInputs();
+    closeModals();
+    _cleanupLengDomainExpandAnim();
+
+    const a = lengDomainExpandAnim;
+    a.active = true;
+    a.timer = 0;
+    a.teleported = false;
+    a.bossPos.copy(b.pos);
+
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1.0, 28, 20),
+      new THREE.MeshBasicMaterial({ color: 0x0e4d7a, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
+    );
+    sphere.position.set(b.pos.x, b.pos.y + 3.0, b.pos.z);
+    sphere.scale.setScalar(0.1);
+    sphere.visible = false;
+    scene.add(sphere);
+    a.sphereMesh = sphere;
+
+    const r1 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.02, 0.04, 8, 40),
+      new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.85, depthWrite: false })
+    );
+    r1.position.copy(sphere.position); r1.visible = false;
+    const r2 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.04, 0.035, 8, 40),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.8, depthWrite: false })
+    );
+    r2.position.copy(sphere.position); r2.rotation.x = Math.PI * 0.5; r2.visible = false;
+    scene.add(r1, r2);
+    a.ring1 = r1; a.ring2 = r2;
+
+    const seal = window.Entities3D.createTaiyiFrostPortalMesh(11.0);
+    seal.rotation.x = Math.PI * 0.5;
+    seal.position.set(b.pos.x, b.pos.y + 16.0, b.pos.z);
+    seal.scale.setScalar(0.15);
+    scene.add(seal);
+    a.sealMesh = seal;
+
+    const cinema = document.getElementById('cinema-overlay');
+    const topBar = document.querySelector('#cinema-overlay .cinema-bar.top');
+    const sub = document.getElementById('cinema-subtitle');
+    if (cinema) cinema.classList.remove('hidden');
+    if (topBar) topBar.textContent = '❄️ 領 域 展 開 ・ 冰 封 世 界 ❄️';
+    if (sub) sub.textContent = '❄️ 冷無霜雙手結印、三道金光與極冰帝威齊震，冷聲低吟：「領域展開——」';
+    AUDIO.bossCharge(true);
+    camCtrl.shakeIntensity = 1.4;
+  }
+
+  function updateLengDomainExpandCutscene(dt, elapsed) {
+    const a = lengDomainExpandAnim;
+    const b = lengWushuangBoss;
+    a.timer += dt;
+    const t = a.timer;
+    const sub = document.getElementById('cinema-subtitle');
+    const bp = a.bossPos;
+
+    if (a.sealMesh) a.sealMesh.rotation.z += dt * 3.2;
+    if (b && b.meshData) {
+      b.meshData.leftArm.rotation.x = -2.2;
+      b.meshData.rightArm.rotation.x = -2.2;
+      b.meshData.haloRing.rotation.z += dt * 4.5;
+      if (b.meshData.bossFourArrays) {
+        b.meshData.bossFourArrays.forEach((ar, idx) => { ar.grp.rotation.z += dt * (idx % 2 === 0 ? 5.5 : -5.5); });
+      }
+    }
+
+    if (t < 1.2) {
+      // 第一段：特寫冷無霜雙手結印，天空太一雪花巨印急速擴大！
+      const p = t / 1.2;
+      if (a.sealMesh) a.sealMesh.scale.setScalar(0.2 + p * 1.45);
+      camera.position.set(bp.x + Math.sin(p * 0.9) * 14, bp.y + 5.5 + p * 3.0, bp.z + Math.cos(p * 0.9) * 14);
+      camera.lookAt(bp.x, bp.y + 4.2, bp.z);
+    } else if (t < 2.55) {
+      // 第二段：巨型深藍冰川領域穹頂急速向外膨脹吞噬整個戰場！
+      const p = (t - 1.2) / 1.35;
+      const rad = 2.5 + p * p * 96.0;
+      if (a.sphereMesh) { a.sphereMesh.visible = true; a.sphereMesh.scale.setScalar(rad); }
+      if (a.ring1) { a.ring1.visible = true; a.ring1.scale.setScalar(rad); a.ring1.rotation.y += dt * 3.2; a.ring1.rotation.x += dt * 1.8; }
+      if (a.ring2) { a.ring2.visible = true; a.ring2.scale.setScalar(rad); a.ring2.rotation.z -= dt * 3.5; }
+      if (p < 0.08) {
+        AUDIO.bossHeavySlam();
+        camCtrl.shakeIntensity = 2.6;
+        spawnRingVfx(bp, 3.0, 48.0, 0x7df9ff, 0.9, 0.35);
+      }
+      camera.position.set(bp.x + 18 + p * 26, bp.y + 11 + p * 16, bp.z + 24 + p * 26);
+      camera.lookAt(bp.x, bp.y + 5.0, bp.z);
+      if (sub) sub.textContent = '❄️ 「——冰 封 世 界 ！！」無邊極寒穹頂轟然合攏，將天地萬物拖入萬載永凍之境！！';
+    } else {
+      // 第三段：空間置換，降臨【領域・冰封世界】！
+      const p = (t - 2.55) / 0.65;
+      if (!a.teleported && b && world.FROST_WORLD_ARENA) {
+        a.teleported = true;
+        const sk = b.cfg.skills;
+        b.inFrostWorldDomain = true;
+        b.domainTimer = sk.frostWorldDomain.duration || 34.0;
+        b.domainSpikeTick = 0.35;
+        b.domainWindTick = 2.4;
+        b.returnPos.copy(b.pos);
+        b.playerReturnPos.copy(player.pos);
+        const ar = world.FROST_WORLD_ARENA;
+        player.pos.set(ar.x, ar.y, ar.z + 28);
+        b.pos.set(ar.x, ar.y, ar.z - 22);
+        if (b.meshData) b.meshData.root.position.copy(b.pos);
+        if (player.meshData) player.meshData.root.position.copy(player.pos);
+        b.state = 'chase';
+        b.skillCooldown = 1.8;
+        if (a.sphereMesh) a.sphereMesh.position.set(ar.x, ar.y + 3, ar.z);
+        if (a.ring1) a.ring1.position.set(ar.x, ar.y + 3, ar.z);
+        if (a.ring2) a.ring2.position.set(ar.x, ar.y + 3, ar.z);
+        if (a.sealMesh) a.sealMesh.position.set(ar.x, ar.y + 24, ar.z);
+        AUDIO.bossHeavySlam();
+        spawnRingVfx(player.pos, 2.0, 36.0, 0x38bdf8, 0.85, 0.35);
+        showToast('❄️ 【冷無霜・領域展開：冰封世界】！！每秒 3 根天降冰刺（3,000 傷）＋狂暴冰風持續席捲！！（可開自身領域對轟粉碎！）', 'warn');
+        updateBossHUD();
+      }
+      if (a.sphereMesh) a.sphereMesh.material.opacity = Math.max(0, (1 - p) * 0.45);
+      const ar = world.FROST_WORLD_ARENA;
+      camera.position.set(ar.x, ar.y + 16, ar.z + 52);
+      camera.lookAt(ar.x, ar.y + 4, ar.z - 10);
+    }
+
+    if (t >= a.duration) {
+      a.active = false;
+      _cleanupLengDomainExpandAnim();
+      const cinema = document.getElementById('cinema-overlay');
+      if (cinema) cinema.classList.add('hidden');
+      camCtrl.yaw = 0;
+    }
+  }
+
+  // --------------------------------------------------------------------------
   // 冷無霜敗北震驚動畫 → 連開三道枷鎖（#29・#30・#31）！
   // --------------------------------------------------------------------------
   const lengDefeatAnim = {
@@ -20977,6 +21136,40 @@
       if (p.life <= 0) { scene.remove(p.mesh); lengIceProjectiles.splice(i, 1); }
     }
 
+    for (let i = lengIceBlockExplosions.length - 1; i >= 0; i--) {
+      const ex = lengIceBlockExplosions[i];
+      ex.timer += dt;
+      const p = Math.min(1, ex.timer / ex.duration);
+      const u = ex.mesh.userData;
+      if (u) {
+        const sc = 0.55 + p * 2.4;
+        u.dome.scale.setScalar(sc);
+        u.dome.material.opacity = Math.max(0, (1 - p) * 0.45);
+        u.innerDome.scale.setScalar(sc * 0.85);
+        u.innerDome.material.opacity = Math.max(0, (1 - p * 1.2) * 0.55);
+        u.mistPillar.scale.set(1 + p * 0.9, 0.45 + Math.min(1.0, p * 2.0), 1 + p * 0.9);
+        u.mistPillar.material.opacity = Math.max(0, (1 - p) * 0.5);
+        u.rings.forEach((r, idx) => {
+          r.scale.setScalar(0.8 + p * (2.4 + idx * 0.55));
+          r.rotation.z += dt * (2.6 + idx);
+          r.material.opacity = Math.max(0, (1 - p) * 0.82);
+        });
+        u.pillars.forEach((pl) => {
+          pl.scale.set(1.0, Math.max(0.05, p < 0.3 ? p / 0.3 : (1 - (p - 0.3) / 0.7)), 1.0);
+        });
+        u.chunks.forEach((ch) => {
+          ch.vy -= 30 * dt;
+          ch.mesh.position.x += ch.vx * dt;
+          ch.mesh.position.y = Math.max(0.4, ch.mesh.position.y + ch.vy * dt);
+          ch.mesh.position.z += ch.vz * dt;
+          ch.mesh.rotation.x += dt * 5.2;
+          ch.mesh.rotation.y += dt * 4.5;
+          ch.mesh.scale.setScalar(Math.max(0.05, 1 - p * 0.85));
+        });
+      }
+      if (ex.timer >= ex.duration) { scene.remove(ex.mesh); lengIceBlockExplosions.splice(i, 1); }
+    }
+
     for (let i = lengGiantIceBlocks.length - 1; i >= 0; i--) {
       const gb = lengGiantIceBlocks[i];
       gb.timer += dt;
@@ -20988,10 +21181,14 @@
           gb.impacted = true;
           gb.timer = 0;
           AUDIO.bossHeavySlam();
-          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.8);
-          spawnRingVfx(new THREE.Vector3(gb.tx, gb.gy + 0.35, gb.tz), 5.0, 44.0, 0x9ef6ff, 1.0, 0.45);
-          spawnRingVfx(new THREE.Vector3(gb.tx, gb.gy + 0.55, gb.tz), 2.5, 30.0, 0xffffff, 0.9, 0.35);
-          spawnSparkBurst(new THREE.Vector3(gb.tx, gb.gy + 5.0, gb.tz), 0xd8fcff, 34, 22.0);
+          AUDIO.bossCharge(true);
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 3.2);
+          const iceExp = window.Entities3D.createGiantIceBlockExplosionMesh();
+          iceExp.position.set(gb.tx, gb.gy, gb.tz);
+          scene.add(iceExp);
+          lengIceBlockExplosions.push({ mesh: iceExp, timer: 0, duration: 1.85 });
+          spawnRingVfx(new THREE.Vector3(gb.tx, gb.gy + 0.35, gb.tz), 5.0, 44.0, 0x38bdf8, 0.85, 0.45);
+          spawnSparkBurst(new THREE.Vector3(gb.tx, gb.gy + 5.0, gb.tz), 0x9ef6ff, 34, 22.0);
           if (!player.dead && Math.abs(player.pos.x - gb.tx) <= gb.halfSize && Math.abs(player.pos.z - gb.tz) <= gb.halfSize) {
             damagePlayer(gb.damage, '🧊 冷無霜・50×50大冰塊');
           }
@@ -21205,25 +21402,11 @@
       return;
     }
 
-    // 血量 <= 60% 自動展開【領域・冰封世界】！
+    // 血量 <= 60% 觸發電影級【領域展開・冰封世界】過場動畫！
     if (!b.domainTriggered && !b.inFrostWorldDomain && !inPlayerDom && b.hp <= b.maxHp * (sk.frostWorldDomain.hpTrigger || 0.6)) {
       b.domainTriggered = true;
-      b.inFrostWorldDomain = true;
-      b.domainTimer = sk.frostWorldDomain.duration || 34.0;
-      b.domainSpikeTick = 0.35;
-      b.domainWindTick = 2.4;
-      b.returnPos.copy(b.pos);
-      b.playerReturnPos.copy(player.pos);
-      const ar = world.FROST_WORLD_ARENA;
-      player.pos.set(ar.x, ar.y, ar.z + 28);
-      b.pos.set(ar.x, ar.y, ar.z - 22);
-      b.state = 'chase';
-      b.skillCooldown = 1.8;
-      AUDIO.bossCharge(true);
-      AUDIO.bossHeavySlam();
-      spawnRingVfx(player.pos, 2.0, 38.0, 0x9ef6ff, 0.95, 0.35);
-      showToast('❄️ 【冷無霜・領域展開：冰封世界】！！每秒 3 根天降冰刺（3,000 傷）＋狂暴冰風持續席捲！！（可開自身領域對轟粉碎！）', 'warn');
-      updateBossHUD();
+      startLengDomainExpandCutscene();
+      return;
     }
 
     // 【領域・冰封世界】持續效果：每秒約 3 根天降冰刺 (3,000傷) ＋ 持續吹拂的極寒冰風！
@@ -31671,18 +31854,27 @@
     }
     // 進入太古沙海盆地／與【太古噬沙巨蟲王】激戰時，大幅拉遠視距 (far=1250) 並平滑拉高拉遠戰場鏡頭！
     const inSandwormBasin = player.pos.z < -5150 && player.pos.z > -6350;
-    const inAncientRuins = player.pos.z <= -6350 && player.pos.z > -7200;
+    const inAncientRuins = player.pos.z <= -6350 && player.pos.z > -7045;
+    const inFrostCanyon = player.pos.z <= -7045 && player.pos.z > -7620;
     const fightingSandworm = Boolean(sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged);
     const summoningWorm = playerSummonedSandworms.length > 0;
+    const castingPurpleMeteors = playerPurpleMeteors.length > 0 || playerPurpleExplosions.length > 0;
     camCtrl.maxDist = inSandwormBasin ? 58 : 26;
     if (!inSandwormBasin && camCtrl.distance > 26) camCtrl.distance = 26;
-    const goalSwDist = summoningWorm ? Math.max(36.0, fightingSandworm ? 40.0 : 36.0) : (fightingSandworm ? 30.0 : (inSandwormBasin ? 11.0 : 0));
-    const goalSwH = summoningWorm ? 15.5 : (fightingSandworm ? 12.0 : (inSandwormBasin ? 4.2 : 0));
-    const goalFov = (fightingSandworm || summoningWorm) ? 64 : (inSandwormBasin ? 60 : 56);
-    const goalFar = (inSandwormBasin || fightingSandworm) ? 1250 : (summoningWorm ? 750 : (inAncientRuins ? 460 : 220));
-    camCtrl.sandwormExtraDist += (goalSwDist - camCtrl.sandwormExtraDist) * Math.min(1, dt * 2.4);
-    camCtrl.sandwormExtraHeight += (goalSwH - camCtrl.sandwormExtraHeight) * Math.min(1, dt * 2.4);
-    camCtrl.sandwormFov += (goalFov - camCtrl.sandwormFov) * Math.min(1, dt * 2.4);
+    let goalSwDist = summoningWorm ? Math.max(36.0, fightingSandworm ? 40.0 : 36.0) : (fightingSandworm ? 30.0 : (inSandwormBasin ? 11.0 : 0));
+    let goalSwH = summoningWorm ? 15.5 : (fightingSandworm ? 12.0 : (inSandwormBasin ? 4.2 : 0));
+    let goalFov = (fightingSandworm || summoningWorm) ? 64 : (inSandwormBasin ? 60 : 56);
+    let goalFar = (inSandwormBasin || fightingSandworm) ? 1250 : (summoningWorm ? 750 : (inFrostCanyon ? 540 : (inAncientRuins ? 460 : 220)));
+    if (castingPurpleMeteors) {
+      goalSwDist = Math.max(goalSwDist, 68.0);
+      goalSwH = Math.max(goalSwH, 34.0);
+      goalFov = Math.max(goalFov, 68);
+      goalFar = Math.max(goalFar, 1250);
+    }
+    const camLerpSpd = castingPurpleMeteors ? 4.2 : 2.4;
+    camCtrl.sandwormExtraDist += (goalSwDist - camCtrl.sandwormExtraDist) * Math.min(1, dt * camLerpSpd);
+    camCtrl.sandwormExtraHeight += (goalSwH - camCtrl.sandwormExtraHeight) * Math.min(1, dt * camLerpSpd);
+    camCtrl.sandwormFov += (goalFov - camCtrl.sandwormFov) * Math.min(1, dt * camLerpSpd);
     if (camera && (Math.abs(camera.far - goalFar) > 1 || Math.abs(camera.fov - camCtrl.sandwormFov) > 0.15)) {
       camera.far = goalFar;
       camera.fov = camCtrl.sandwormFov;
@@ -35245,7 +35437,7 @@
         }
         return;
       }
-      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active || ruinsWallAmbushAnim.active || lengShatterExecAnim.active || lengDefeatAnim.active) return;
+      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active || ruinsWallAmbushAnim.active || lengShatterExecAnim.active || lengDomainExpandAnim.active || lengDefeatAnim.active) return;
 
       const digitMap = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4 };
       if (e.code === 'Space') {
@@ -37031,6 +37223,12 @@
         updateLengShatterExecAnim(dt);
         updateProjectilesAndVfx(dt, simElapsed);
         render2DOverlay(dt);
+      } else if (lengDomainExpandAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.35, simElapsed, player.pos);
+        updateLengDomainExpandCutscene(dt, simElapsed);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
       } else if (lengDefeatAnim.active) {
         simElapsed += dt;
         world.update(dt * 0.4, simElapsed, player.pos);
@@ -37103,7 +37301,7 @@
         if (_bossShouldTick(redScorpionBoss, 260) || apeIntelCutscene.active || redScorpionBlades.length > 0 || redScorpionSabers.length > 0 || redScorpionTornadoes.length > 0 || redScorpionHoles.length > 0 || (redScorpionBoss && redScorpionBoss.inDesertSeaDomain)) updateRedScorpionBoss(effDt, simElapsed);
         if (_bossShouldTick(sandwormKingBoss, 560) || sandwormKingTornadoes.length > 0 || (sandwormKingBoss && sandwormKingBoss.engaged)) updateSandwormKingBoss(effDt, simElapsed);
         if (_bossShouldTick(garudaPriestBoss, 260) || garudaSummonedGuards.length > 0 || garudaBlades.length > 0 || garudaTornadoes.length > 0 || garudaWindWaves.length > 0 || garudaSandHoles.length > 0 || (garudaPriestBoss && garudaPriestBoss.engaged)) updateGarudaPriestBoss(effDt, simElapsed);
-        if (_bossShouldTick(lengWushuangBoss, 340) || player.pos.z <= -6870 || lengIceProjectiles.length > 0 || lengGiantIceBlocks.length > 0 || lengTenSwords.length > 0 || lengIceDragons.length > 0 || lengFrostGales.length > 0 || lengSpikeRings.length > 0 || lengIceAgeZones.length > 0 || (lengWushuangBoss && (lengWushuangBoss.engaged || lengWushuangBoss.inFrostWorldDomain))) updateLengWushuangBoss(effDt, simElapsed);
+        if (_bossShouldTick(lengWushuangBoss, 340) || player.pos.z <= -6870 || lengIceProjectiles.length > 0 || lengGiantIceBlocks.length > 0 || lengTenSwords.length > 0 || lengIceDragons.length > 0 || lengFrostGales.length > 0 || lengSpikeRings.length > 0 || lengIceAgeZones.length > 0 || lengIceBlockExplosions.length > 0 || (lengWushuangBoss && (lengWushuangBoss.engaged || lengWushuangBoss.inFrostWorldDomain))) updateLengWushuangBoss(effDt, simElapsed);
         updateLengRewardSkillsAndIceSword(dt, simElapsed);
         updatePlayerSandAndFireSkills(dt);
         if (domainShatterVfxList.length > 0) updateDomainShatterVfx(dt);

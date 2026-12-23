@@ -11344,6 +11344,261 @@ window.Entities3D = (() => {
     return grp;
   }
 
+  // ==========================================================================
+  // 太古巨型沙蟲（赤蠍死亡動畫專用：粗 7.6m / 長 32m 多節重甲巨蟲＋18 根旋轉利齒血盆大口！）
+  // ==========================================================================
+  function createGiantSandwormMesh() {
+    const root = new THREE.Group();
+    const shellMat = new THREE.MeshLambertMaterial({ color: 0x9c6838, emissive: 0x331406, emissiveIntensity: 0.35 });
+    const ringDarkMat = new THREE.MeshLambertMaterial({ color: 0x5c3318, emissive: 0x1c0804, emissiveIntensity: 0.3 });
+    const ridgeMat = new THREE.MeshLambertMaterial({ color: 0xc99652, emissive: 0x452008, emissiveIntensity: 0.35 });
+    const gulletMat = new THREE.MeshBasicMaterial({ color: 0x2a0508, side: THREE.DoubleSide });
+    const gumMat = new THREE.MeshLambertMaterial({ color: 0x8f1d1d, emissive: 0x4a0808, emissiveIntensity: 0.65 });
+    const toothMat = new THREE.MeshStandardMaterial({ color: 0xfff2d6, emissive: 0x442a10, emissiveIntensity: 0.25, roughness: 0.35 });
+    const glowEyeMat = new THREE.MeshBasicMaterial({ color: 0xffa62b });
+
+    const segments = [];
+    const segCount = 14;
+    for (let i = 0; i < segCount; i++) {
+      const frac = i / (segCount - 1);
+      const rad = i === 0 ? 3.85 : (3.95 - frac * 1.65);
+      const seg = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.94, rad, 2.75, 14), i % 2 === 0 ? shellMat : ringDarkMat);
+      body.rotation.x = Math.PI * 0.5;
+      seg.add(body);
+
+      const band = new THREE.Mesh(new THREE.TorusGeometry(rad * 0.98, 0.28, 6, 16), ridgeMat);
+      seg.add(band);
+      if (i > 0 && i < segCount - 1) {
+        const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.9, 5), ridgeMat);
+        dorsal.position.set(0, rad + 0.55, 0);
+        dorsal.rotation.x = -0.35;
+        seg.add(dorsal);
+      }
+      if (i === 0) {
+        const throat = new THREE.Mesh(new THREE.CylinderGeometry(3.15, 2.2, 3.2, 16, 1, true), gulletMat);
+        throat.rotation.x = Math.PI * 0.5; throat.position.z = 0.6;
+        const gumRing = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.52, 8, 20), gumMat);
+        gumRing.position.z = 1.45;
+        seg.add(throat, gumRing);
+
+        const toothGeo = new THREE.ConeGeometry(0.32, 1.85, 5);
+        for (let t = 0; t < 18; t++) {
+          const a = (t / 18) * Math.PI * 2;
+          const th = new THREE.Mesh(toothGeo, toothMat);
+          const tr = t % 2 === 0 ? 3.05 : 2.35;
+          th.position.set(Math.cos(a) * tr, Math.sin(a) * tr, 1.85);
+          th.rotation.z = a + Math.PI * 0.5;
+          th.rotation.x = 0.45;
+          seg.add(th);
+        }
+        const jaws = [];
+        const jawGeo = new THREE.ConeGeometry(1.45, 4.4, 5);
+        jawGeo.translate(0, 2.0, 0);
+        for (let j = 0; j < 4; j++) {
+          const ja = (j / 4) * Math.PI * 2 + Math.PI * 0.25;
+          const jp = new THREE.Group();
+          jp.position.set(Math.cos(ja) * 3.1, Math.sin(ja) * 3.1, 1.35);
+          jp.rotation.z = ja - Math.PI * 0.5;
+          const jm = new THREE.Mesh(jawGeo, shellMat);
+          jm.rotation.x = Math.PI * 0.5;
+          const jTip = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.6, 4), toothMat);
+          jTip.position.set(0, 0, 3.6); jTip.rotation.x = Math.PI * 0.5;
+          jp.add(jm, jTip);
+          seg.add(jp);
+          jaws.push(jp);
+        }
+        for (let e = 0; e < 6; e++) {
+          const ea = (e / 6) * Math.PI * 2;
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), glowEyeMat);
+          eye.position.set(Math.cos(ea) * 3.85, Math.sin(ea) * 3.85, 0.25);
+          seg.add(eye);
+        }
+        seg.userData.jaws = jaws;
+      }
+      seg.position.set(0, 0, -i * 2.35);
+      root.add(seg);
+      segments.push(seg);
+    }
+    return { root, segments, jaws: segments[0].userData.jaws };
+  }
+
+  // ==========================================================================
+  // 流沙蟲原新小怪：【小沙蟲】(15000 血 · 粗約玩家兩倍 1.44m · 長約玩家三倍 5.6m！)
+  // 一般狀態潛伏地板，玩家靠近 0.5s 預警破土猛咬 (1000傷)，隨後於地面蠕動時不時咬人 (700傷)！
+  // ==========================================================================
+  function createSmallSandwormMesh() {
+    const root = new THREE.Group();
+    const shellMat = new THREE.MeshLambertMaterial({ color: 0xb07840, emissive: 0x381908, emissiveIntensity: 0.3 });
+    const ringDarkMat = new THREE.MeshLambertMaterial({ color: 0x6e4120, emissive: 0x220c04, emissiveIntensity: 0.26 });
+    const ridgeMat = new THREE.MeshLambertMaterial({ color: 0xd9a864, emissive: 0x4a2408, emissiveIntensity: 0.28 });
+    const gumMat = new THREE.MeshLambertMaterial({ color: 0x992020, emissive: 0x520a0a, emissiveIntensity: 0.55 });
+    const toothMat = new THREE.MeshLambertMaterial({ color: 0xfff0cc, emissive: 0x4a3014, emissiveIntensity: 0.25 });
+    const moundMat = new THREE.MeshLambertMaterial({ color: 0xc29252, emissive: 0x2e1a08, emissiveIntensity: 0.2 });
+    const warnMat = new THREE.MeshBasicMaterial({ color: 0xff451c, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const warnInnerMat = new THREE.MeshBasicMaterial({ color: 0xffc857, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    // 地底潛伏時地表微露的小沙包
+    const burrowMound = new THREE.Mesh(new THREE.SphereGeometry(1.35, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), moundMat);
+    burrowMound.scale.set(1.15, 0.32, 1.15);
+    burrowMound.position.y = -0.04;
+    root.add(burrowMound);
+
+    // 0.5 秒破土預警紅金雙環
+    const warnGroup = new THREE.Group();
+    const warnRing = new THREE.Mesh(new THREE.RingGeometry(2.65, 3.45, 24), warnMat);
+    warnRing.rotation.x = -Math.PI * 0.5; warnRing.position.y = 0.14;
+    const warnFill = new THREE.Mesh(new THREE.CircleGeometry(2.7, 20), warnInnerMat);
+    warnFill.rotation.x = -Math.PI * 0.5; warnFill.position.y = 0.11;
+    warnGroup.add(warnRing, warnFill);
+    warnGroup.visible = false;
+    root.add(warnGroup);
+
+    // 沙蟲本體群組：9 節體節，直徑 ~1.44m（約玩家寬度 2 倍）、總長 ~5.6m（約玩家身高 3 倍）！
+    const bodyGroup = new THREE.Group();
+    const segments = [];
+    const jaws = [];
+    const segCount = 9;
+    for (let i = 0; i < segCount; i++) {
+      const frac = i / (segCount - 1);
+      const rad = i === 0 ? 0.72 : (0.76 - frac * 0.48);
+      const segLen = 0.78;
+      const seg = new THREE.Group();
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.92, rad, segLen, 10), i % 2 === 0 ? shellMat : ringDarkMat);
+      cyl.rotation.x = Math.PI * 0.5;
+      const band = new THREE.Mesh(new THREE.TorusGeometry(rad * 0.96, 0.085, 5, 12), ridgeMat);
+      seg.add(cyl, band);
+
+      if (i > 0 && i < segCount - 1) {
+        const sp = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 4), ridgeMat);
+        sp.position.set(0, rad + 0.12, 0);
+        sp.rotation.x = -0.35;
+        seg.add(sp);
+      }
+
+      if (i === 0) {
+        const gum = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.14, 6, 12), gumMat);
+        gum.position.z = 0.36;
+        const throat = new THREE.Mesh(new THREE.CircleGeometry(0.52, 10), new THREE.MeshBasicMaterial({ color: 0x260406 }));
+        throat.position.z = 0.34;
+        seg.add(gum, throat);
+
+        const tGeo = new THREE.ConeGeometry(0.085, 0.38, 4);
+        for (let t = 0; t < 10; t++) {
+          const a = (t / 10) * Math.PI * 2;
+          const th = new THREE.Mesh(tGeo, toothMat);
+          th.position.set(Math.cos(a) * 0.52, Math.sin(a) * 0.52, 0.46);
+          th.rotation.z = a + Math.PI * 0.5;
+          th.rotation.x = 0.42;
+          seg.add(th);
+        }
+        const jGeo = new THREE.ConeGeometry(0.28, 0.85, 4);
+        jGeo.translate(0, 0.4, 0);
+        for (let j = 0; j < 4; j++) {
+          const ja = (j / 4) * Math.PI * 2 + Math.PI * 0.25;
+          const jp = new THREE.Group();
+          jp.position.set(Math.cos(ja) * 0.58, Math.sin(ja) * 0.58, 0.28);
+          jp.rotation.z = ja - Math.PI * 0.5;
+          const jm = new THREE.Mesh(jGeo, shellMat);
+          jm.rotation.x = Math.PI * 0.5;
+          jp.add(jm);
+          seg.add(jp);
+          jaws.push(jp);
+        }
+      }
+
+      seg.position.set(0, rad, 0.95 - i * 0.68);
+      bodyGroup.add(seg);
+      segments.push({ group: seg, baseRad: rad, baseZ: 0.95 - i * 0.68 });
+    }
+    bodyGroup.visible = false;
+    root.add(bodyGroup);
+
+    const flashMaterials = [
+      { mat: shellMat, baseEmissive: shellMat.emissive.clone(), baseIntensity: shellMat.emissiveIntensity },
+      { mat: ringDarkMat, baseEmissive: ringDarkMat.emissive.clone(), baseIntensity: ringDarkMat.emissiveIntensity },
+      { mat: ridgeMat, baseEmissive: ridgeMat.emissive.clone(), baseIntensity: ridgeMat.emissiveIntensity }
+    ];
+    return { root, burrowMound, warnGroup, warnFill, warnRing, bodyGroup, segments, jaws, flashMaterials };
+  }
+
+  function animateSmallSandworm(md, opts, dt, elapsed) {
+    if (!md || !md.segments) return;
+    const state = opts.wormState || 'burrowed';
+    const warnP = opts.warnProgress || 0;
+    const emergeP = opts.emergeProgress || 0;
+    const biteAnim = opts.biteAnim || 0;
+    const phase = opts.phase || 0;
+
+    if (state === 'burrowed') {
+      md.burrowMound.visible = true;
+      const pulse = 1.0 + Math.sin(elapsed * 2.4 + phase) * 0.06;
+      md.burrowMound.scale.set(1.15 * pulse, 0.30 + Math.sin(elapsed * 2.4 + phase) * 0.04, 1.15 * pulse);
+      md.warnGroup.visible = false;
+      md.bodyGroup.visible = false;
+      return;
+    }
+
+    if (state === 'emerge_warn') {
+      md.burrowMound.visible = true;
+      const shake = Math.sin(elapsed * 42 + phase) * 0.16;
+      md.burrowMound.scale.set(1.25 + warnP * 0.55, 0.36 + warnP * 0.45, 1.25 + warnP * 0.55);
+      md.burrowMound.position.x = shake;
+      md.warnGroup.visible = true;
+      const s = 0.45 + warnP * 0.62;
+      md.warnFill.scale.set(s, s, 1);
+      md.warnRing.rotation.z += dt * 6.0;
+      md.bodyGroup.visible = false;
+      return;
+    }
+
+    md.burrowMound.position.x = 0;
+    md.burrowMound.visible = state === 'emerge_bite';
+    md.warnGroup.visible = false;
+    md.bodyGroup.visible = true;
+
+    if (state === 'emerge_bite') {
+      const arc = Math.sin(emergeP * Math.PI);
+      const settle = Math.min(1, emergeP * 1.35);
+      for (let i = 0; i < md.segments.length; i++) {
+        const s = md.segments[i];
+        const segDelay = Math.max(0, Math.min(1, (emergeP * 1.45) - i * 0.08));
+        const liftY = (i < 4 ? (1 - i * 0.22) * arc * 3.4 : 0) + (segDelay - 1) * 2.6;
+        s.group.position.set(
+          Math.sin(elapsed * 14 - i * 0.6) * 0.18 * (1 - i * 0.08),
+          Math.max(-2.2, s.baseRad + liftY),
+          s.baseZ * settle + (1 - settle) * 0.2
+        );
+        s.group.rotation.x = i < 3 ? -(1 - emergeP) * 0.72 + Math.max(0, emergeP - 0.5) * 0.55 : 0;
+        s.group.rotation.y = Math.sin(elapsed * 12 - i * 0.5) * 0.12;
+      }
+      const jawOpen = 0.25 + Math.sin(emergeP * Math.PI) * 0.65;
+      for (let j = 0; j < md.jaws.length; j++) md.jaws[j].rotation.x = -jawOpen;
+      return;
+    }
+
+    // 地面真實 S 形波浪＋伸縮蠕動（slither），咬擊時前段昂首撲咬！
+    const spd = opts.moving ? 7.8 : 3.2;
+    const amp = opts.moving ? 0.52 : 0.16;
+    const biteP = biteAnim > 0 ? Math.sin(Math.min(1, biteAnim / 0.42) * Math.PI) : 0;
+    for (let i = 0; i < md.segments.length; i++) {
+      const s = md.segments[i];
+      const w = elapsed * spd - i * 0.78 + phase;
+      const sx = Math.sin(w) * amp * (0.35 + (i / md.segments.length) * 0.85);
+      const inchZ = Math.cos(w) * (opts.moving ? 0.16 : 0.05);
+      const hunchY = Math.max(0, Math.sin(w)) * (opts.moving ? 0.22 : 0.05);
+      const rearLift = (i < 3 && biteP > 0) ? (3 - i) * 0.42 * biteP : 0;
+      const lungeZ = (i < 3 && biteP > 0) ? (3 - i) * 0.34 * biteP : 0;
+      s.group.position.set(sx, s.baseRad + hunchY + rearLift, s.baseZ + inchZ + lungeZ);
+      s.group.rotation.y = Math.cos(w) * (opts.moving ? 0.32 : 0.1);
+      s.group.rotation.x = (i < 2 && biteP > 0) ? -0.35 * biteP : 0;
+    }
+    const jawOpen = 0.12 + biteP * 0.78 + Math.sin(elapsed * 4.5 + phase) * 0.06;
+    for (let j = 0; j < md.jaws.length; j++) {
+      md.jaws[j].rotation.x = -jawOpen;
+    }
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -11449,6 +11704,9 @@ window.Entities3D = (() => {
     createDesertCageMesh,
     createDesertSoftenVfxMesh,
     createPlayerTwinFireArraysMesh,
+    createGiantSandwormMesh,
+    createSmallSandwormMesh,
+    animateSmallSandworm,
     createLootOrbMesh
   };
 })();

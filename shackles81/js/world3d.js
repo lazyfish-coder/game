@@ -60,6 +60,8 @@ window.World3D = (() => {
   ];
   // 無主之城北門外【流沙地帶・沙盜之王赤蠍】戰場（往北後移預留沙幫混混哨道！）
   const RED_SCORPION_CENTER = { x: 0, z: -4650 };
+  // 赤蠍戰場更北方：【流沙蟲原・小沙蟲棲地】(z: -4780 .. -5200)
+  const SANDWORM_PLAINS_CENTER = { x: 0, z: -4980 };
   // 四大獨立領域空間戰場（z = -5650，與無主之城及流沙地帶完全隔離、零穿模！）
   const FIRE_PRISON_ARENA = { x: 0, z: -5650, y: 10.0, radius: 74 };
   const SWORD_PRISON_ARENA = { x: -220, z: -5650, y: 10.0, radius: 74 };
@@ -4333,10 +4335,10 @@ window.World3D = (() => {
       const desertClothTealMat = new THREE.MeshLambertMaterial({ color: 0x206a6c, side: THREE.DoubleSide });
       const desertGlowMat = new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.88 });
 
-      // 廣袤無盡沙海＋無主之城＋城北流沙荒原平地 (1100m × 2450m, z: -2650 .. -5100, y = 6.0m)
-      const desertFloor = new THREE.Mesh(new THREE.PlaneGeometry(1100, 2450), desertSandMat);
+      // 廣袤無盡沙海＋無主之城＋城北流沙荒原＋流沙蟲原平地 (1100m × 2750m, z: -2650 .. -5400, y = 6.0m)
+      const desertFloor = new THREE.Mesh(new THREE.PlaneGeometry(1100, 2750), desertSandMat);
       desertFloor.rotation.x = -Math.PI / 2;
-      desertFloor.position.set(0, 6.0, -3875);
+      desertFloor.position.set(0, 6.0, -4025);
       desertRegionGroup.add(desertFloor);
 
       // 宗主大殿後門 → 無盡沙海斜坡石沙古道 (z: -2688 .. -2745, y: 10.0 -> 6.0)
@@ -4948,6 +4950,41 @@ window.World3D = (() => {
       }
       desertRegionGroup.add(qsG);
       scene.userData.extraCullables.push({ obj: qsG, x: RED_SCORPION_CENTER.x, z: RED_SCORPION_CENTER.z, halfX: 115, halfZ: 120 });
+
+      // ⑥ 【流沙蟲原・小沙蟲棲地】(z: -4770 .. -5220)：巨型太古沙蟲白骨拱門、沙丘與風蝕石柱！
+      const wormPlainsG = new THREE.Group();
+      const fossilBoneMat = new THREE.MeshLambertMaterial({ color: 0xe2d3b5, emissive: 0x2b2012, emissiveIntensity: 0.16 });
+      const ribGeo = new THREE.TorusGeometry(9.5, 0.72, 7, 16, Math.PI * 0.78);
+      [[-42, -4820, 0.25], [46, -4885, -0.35], [-48, -4970, 0.4], [44, -5055, -0.25], [-38, -5140, 0.3]].forEach(([bx, bz, ry]) => {
+        const bg = new THREE.Group();
+        bg.position.set(bx, 6.0, bz);
+        bg.rotation.y = ry;
+        for (let r = 0; r < 3; r++) {
+          const rib = new THREE.Mesh(ribGeo, fossilBoneMat);
+          rib.position.set(0, -1.2, r * 5.2 - 5.2);
+          rib.rotation.z = -0.25 + r * 0.08;
+          bg.add(rib);
+        }
+        wormPlainsG.add(bg);
+      });
+      [[-76, -4810, 1.4, 0.34], [82, -4840, 1.5, 0.36], [-88, -4960, 1.6, 0.38], [86, -5010, 1.55, 0.35], [-74, -5130, 1.45, 0.34], [78, -5160, 1.5, 0.36]].forEach(([mx, mz, sx, sy]) => {
+        const md = new THREE.Mesh(smallMoundGeo, desertSandMat);
+        md.position.set(mx, 5.8, mz);
+        md.scale.set(sx, sy, sx * 0.9);
+        wormPlainsG.add(md);
+      });
+      [[-58, -4855], [62, -4920], [-64, -5035], [58, -5115]].forEach(([px, pz], idx) => {
+        const pg = new THREE.Group();
+        pg.position.set(px, 6.0, pz);
+        pg.rotation.y = idx * 0.95;
+        const b1 = new THREE.Mesh(sandColBotGeo, desertRockMat); b1.position.y = 4.2;
+        const b2 = new THREE.Mesh(sandColMidGeo, desertSandstoneMat); b2.position.set(0.15, 11.4, -0.1);
+        pg.add(b1, b2);
+        wormPlainsG.add(pg);
+        obstacles.push({ x: px, z: pz, r: 3.1 });
+      });
+      desertRegionGroup.add(wormPlainsG);
+      scene.userData.extraCullables.push({ obj: wormPlainsG, x: SANDWORM_PLAINS_CENTER.x, z: SANDWORM_PLAINS_CENTER.z, halfX: 135, halfZ: 245 });
 
       // 沙海與無主之城飄散黃沙微塵（240 粒，離開即停零開銷！）
       const dsCount = 240;
@@ -6388,7 +6425,7 @@ window.World3D = (() => {
       moonHalo.position.z = fz - 220;
 
       // 身處【西漠無盡沙海／無主之城】時驅動漫天飄散風沙（離開即停、零開銷）
-      if (fz < -2680 && fz > -4950 && scene.userData.desertSandGeo) {
+      if (fz < -2680 && fz > -5300 && scene.userData.desertSandGeo) {
         const dpAttr = scene.userData.desertSandGeo.attributes.position;
         if (dpAttr && dpAttr.array) {
           const arr = dpAttr.array;
@@ -6632,6 +6669,7 @@ window.World3D = (() => {
       COLOSSEUM_PIT_RADIUS,
       LAWLESS_RESTAURANTS,
       RED_SCORPION_CENTER,
+      SANDWORM_PLAINS_CENTER,
       FIRE_PRISON_ARENA,
       SWORD_PRISON_ARENA,
       FOREST_DOMAIN_ARENA,

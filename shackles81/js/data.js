@@ -1173,6 +1173,22 @@ window.GAME_DATA = (() => {
       poisonDuration: 20.0,    // 劇毒持續 20 秒（畫面泛紫）
       poisonDps: 30            // 每秒 30 滴血
     },
+    desert_sandworm: {
+      id: 'desert_sandworm',
+      name: '小沙蟲',
+      title: '流沙蟲原伏地魔蟲 · 粗約玩家兩倍、長約玩家三倍',
+      maxHp: 15000,            // 血量 15,000
+      emergeDamage: 1000,      // 破土而出第一口猛咬：1000 傷！
+      emergeWarnTime: 0.5,     // 破土前 0.5 秒地面翻沙預警！
+      damage: 700,             // 後續地面蠕動不時咬玩家：700 傷！
+      attackCooldown: 2.15,
+      exp: 1150,
+      moveSpeed: 6.2,
+      aggroRange: 16.5,        // 玩家靠近才從地板冒出預警！
+      attackRange: 4.5,
+      leashRange: 64,
+      respawnTime: 22
+    },
     boss_array_elder: {
       id: 'boss_array_elder',
       name: '護宗陣道古師・陣法老者',
@@ -1788,7 +1804,8 @@ window.GAME_DATA = (() => {
     { id: 'lawless_city', region: '第四域・西漠罪土', name: '無主之城（超巨型荒漠大城）', desc: '流放罪修聚集之城・黑市商鋪／混混聚集地／鬥獸場', x: 0, z: -3645, radius: 260 },
     { id: 'sand_gang_turf', region: '第四域・西漠罪土', name: '無主之城・混混聚集地', desc: '120人4波沙幫混混（沙洞＆沙塵暴）', x: -155, z: -3855, radius: 140 },
     { id: 'colosseum', region: '第四域・西漠罪土', name: '無主之城・黑市鬥獸場', desc: '百勝冠軍・狂戰魔猿（80萬血）擂台下', x: 0, z: -4055, radius: 140 },
-    { id: 'quicksand_zone', region: '第四域・西漠罪土', name: '流沙地帶（沙盜之王・赤蠍）', desc: '無主之城北門外沙幫哨道盡頭・115萬血小 Boss 赤蠍', x: 0, z: -4565, radius: 160 }
+    { id: 'quicksand_zone', region: '第四域・西漠罪土', name: '流沙地帶（沙盜之王・赤蠍）', desc: '無主之城北門外沙幫哨道盡頭・115萬血小 Boss 赤蠍', x: 0, z: -4565, radius: 160 },
+    { id: 'sandworm_plains', region: '第四域・西漠罪土', name: '流沙蟲原（小沙蟲棲地）', desc: '赤蠍戰場北方・潛伏地底的 15000 血小沙蟲群', x: 0, z: -4805, radius: 160 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)

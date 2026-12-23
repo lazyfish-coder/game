@@ -19967,6 +19967,7 @@
   let playerFreezeBlockMesh = null;
   let lengFrostBeamMesh = null;
   let lengIceAgeMesh = null;
+  const lengIceAgeZones = [];
   const lengIceProjectiles = [];
   const lengGiantIceBlocks = [];
   const lengTenSwords = [];
@@ -20058,6 +20059,7 @@
   function clearLengWushuangEffects() {
     if (lengFrostBeamMesh) lengFrostBeamMesh.visible = false;
     if (lengIceAgeMesh) { scene.remove(lengIceAgeMesh); lengIceAgeMesh = null; }
+    while (lengIceAgeZones.length > 0) { const z = lengIceAgeZones.pop(); if (z.mesh) scene.remove(z.mesh); }
     while (lengIceProjectiles.length > 0) { const x = lengIceProjectiles.pop(); if (x.mesh) scene.remove(x.mesh); }
     while (lengGiantIceBlocks.length > 0) { const x = lengGiantIceBlocks.pop(); if (x.mesh) scene.remove(x.mesh); if (x.warn) scene.remove(x.warn); }
     while (lengTenSwords.length > 0) { const x = lengTenSwords.pop(); if (x.mesh) scene.remove(x.mesh); if (x.warn) scene.remove(x.warn); if (x.skyPortal) scene.remove(x.skyPortal); }
@@ -20883,7 +20885,22 @@
       return;
     }
 
-    // 2. 更新冷無霜全套技能物件
+    // 2. 更新冷無霜全套技能物件（含場上殘留 12 秒之【冰河時代】冰原區域！）
+    for (let i = lengIceAgeZones.length - 1; i >= 0; i--) {
+      const z = lengIceAgeZones[i];
+      z.life -= dt;
+      if (z.mesh) {
+        z.mesh.rotation.y += dt * 0.14;
+        if (z.life < 1.5) {
+          const fade = Math.max(0.02, z.life / 1.5);
+          z.mesh.scale.set(z.radius, z.baseScaleY * fade, z.radius);
+        }
+      }
+      if (z.life <= 0) {
+        if (z.mesh) scene.remove(z.mesh);
+        lengIceAgeZones.splice(i, 1);
+      }
+    }
     for (let i = lengIceProjectiles.length - 1; i >= 0; i--) {
       const p = lengIceProjectiles[i];
       p.life -= dt;
@@ -21232,7 +21249,22 @@
           freezePlayer(sk.iceAge.freezeDuration || 2.5, '冰河時代');
         }
         if (b.iceAgeRadius >= (sk.iceAge.maxRadius || 56.0)) {
-          if (lengIceAgeMesh) { scene.remove(lengIceAgeMesh); lengIceAgeMesh = null; }
+          if (lengIceAgeMesh) {
+            if (lengIceAgeZones.length >= 2) {
+              const oldZ = lengIceAgeZones.shift();
+              if (oldZ && oldZ.mesh) scene.remove(oldZ.mesh);
+            }
+            lengIceAgeZones.push({
+              mesh: lengIceAgeMesh,
+              cx: lengIceAgeMesh.position.x,
+              cz: lengIceAgeMesh.position.z,
+              radius: b.iceAgeRadius,
+              baseScaleY: Math.min(22, b.iceAgeRadius * 0.45),
+              life: 12.0,
+              maxLife: 12.0
+            });
+            lengIceAgeMesh = null;
+          }
           b.state = 'chase';
           b.skillCooldown = 2.1;
         }
@@ -37009,7 +37041,7 @@
         if (_bossShouldTick(redScorpionBoss, 260) || apeIntelCutscene.active || redScorpionBlades.length > 0 || redScorpionSabers.length > 0 || redScorpionTornadoes.length > 0 || redScorpionHoles.length > 0 || (redScorpionBoss && redScorpionBoss.inDesertSeaDomain)) updateRedScorpionBoss(effDt, simElapsed);
         if (_bossShouldTick(sandwormKingBoss, 560) || sandwormKingTornadoes.length > 0 || (sandwormKingBoss && sandwormKingBoss.engaged)) updateSandwormKingBoss(effDt, simElapsed);
         if (_bossShouldTick(garudaPriestBoss, 260) || garudaSummonedGuards.length > 0 || garudaBlades.length > 0 || garudaTornadoes.length > 0 || garudaWindWaves.length > 0 || garudaSandHoles.length > 0 || (garudaPriestBoss && garudaPriestBoss.engaged)) updateGarudaPriestBoss(effDt, simElapsed);
-        if (_bossShouldTick(lengWushuangBoss, 340) || player.pos.z <= -6870 || lengIceProjectiles.length > 0 || lengGiantIceBlocks.length > 0 || lengTenSwords.length > 0 || lengIceDragons.length > 0 || lengFrostGales.length > 0 || lengSpikeRings.length > 0 || (lengWushuangBoss && (lengWushuangBoss.engaged || lengWushuangBoss.inFrostWorldDomain))) updateLengWushuangBoss(effDt, simElapsed);
+        if (_bossShouldTick(lengWushuangBoss, 340) || player.pos.z <= -6870 || lengIceProjectiles.length > 0 || lengGiantIceBlocks.length > 0 || lengTenSwords.length > 0 || lengIceDragons.length > 0 || lengFrostGales.length > 0 || lengSpikeRings.length > 0 || lengIceAgeZones.length > 0 || (lengWushuangBoss && (lengWushuangBoss.engaged || lengWushuangBoss.inFrostWorldDomain))) updateLengWushuangBoss(effDt, simElapsed);
         updateLengRewardSkillsAndIceSword(dt, simElapsed);
         updatePlayerSandAndFireSkills(dt);
         if (domainShatterVfxList.length > 0) updateDomainShatterVfx(dt);

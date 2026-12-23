@@ -11807,6 +11807,176 @@ window.Entities3D = (() => {
     }
   }
 
+  // ==========================================================================
+  // 地下古國遺跡豪宅精英小怪：【大祭司沙漠保鑣】(50,000血 · 沙洞＆1000傷沙刃！)
+  // ==========================================================================
+  function createDesertPriestGuardMesh() {
+    const root = new THREE.Group();
+    const obsMat = new THREE.MeshLambertMaterial({ color: 0x1e1816, emissive: 0x140b06, emissiveIntensity: 0.3 });
+    const goldMat = new THREE.MeshLambertMaterial({ color: 0xe6b64c, emissive: 0x5c3c08, emissiveIntensity: 0.45 });
+    const capeMat = new THREE.MeshLambertMaterial({ color: 0x8c1e1e, emissive: 0x2e0606, emissiveIntensity: 0.3, side: THREE.DoubleSide });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x45ffdc });
+    const bladeMat = new THREE.MeshBasicMaterial({ color: 0xffd266 });
+
+    const body = new THREE.Group();
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.44, 1.5, 8), obsMat);
+    torso.position.y = 1.65;
+    const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.82, 0.68), goldMat);
+    chestPlate.position.y = 1.82;
+    const waistSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.68, 0.95, 8), capeMat);
+    waistSkirt.position.y = 0.72;
+    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38, 0), obsMat);
+    head.position.y = 2.65;
+    // 胡狼古國頭冠雙耳＋碧綠鬼眼
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.56, 4), goldMat);
+      ear.position.set(s * 0.22, 3.05, 0); ear.rotation.z = s * -0.18;
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 5), eyeMat);
+      eye.position.set(s * 0.14, 2.68, 0.32);
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), goldMat);
+      pauldron.position.set(s * 0.66, 2.2, 0);
+      body.add(ear, eye, pauldron);
+    }
+    const cape = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 2.0), capeMat);
+    cape.position.set(0, 1.35, -0.45); cape.rotation.x = 0.14;
+    const armR = new THREE.Group(); armR.position.set(0.68, 2.1, 0);
+    const armMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.95, 6), obsMat);
+    armMesh.position.y = -0.42;
+    const khopesh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.65, 0.28), bladeMat);
+    khopesh.position.set(0, -1.05, 0.45); khopesh.rotation.x = 0.45;
+    armR.add(armMesh, khopesh);
+    body.add(torso, chestPlate, waistSkirt, head, cape, armR);
+    body.scale.setScalar(1.32);
+    root.add(body);
+
+    const flashMaterials = [obsMat, goldMat, capeMat];
+    return { root, body, armR, flashMaterials };
+  }
+
+  // ==========================================================================
+  // 地下古國遺跡壁畫神殿小 Boss：【古國祭司・迦樓羅】(100 萬血 · 亡靈法師大祭司！)
+  // 黃金金翅鳥法老冠＋碧焰亡靈面具＋旋轉古國太陽輪＋沙漠權杖刀＋無敵金罩！
+  // ==========================================================================
+  function createGarudaPriestMesh() {
+    const root = new THREE.Group();
+    const robeMat = new THREE.MeshLambertMaterial({ color: 0x241428, emissive: 0x1b0824, emissiveIntensity: 0.42, side: THREE.DoubleSide });
+    const goldMat = new THREE.MeshLambertMaterial({ color: 0xffcc4d, emissive: 0x7a4c08, emissiveIntensity: 0.65 });
+    const crimsonMat = new THREE.MeshLambertMaterial({ color: 0x9e1c24, emissive: 0x4a080c, emissiveIntensity: 0.48, side: THREE.DoubleSide });
+    const boneMat = new THREE.MeshLambertMaterial({ color: 0xe6dcc5, emissive: 0x3b2d1c, emissiveIntensity: 0.3 });
+    const soulMat = new THREE.MeshBasicMaterial({ color: 0x4effd6, transparent: true, opacity: 0.95 });
+    const saberMat = new THREE.MeshBasicMaterial({ color: 0xffb838, transparent: true, opacity: 0.96 });
+
+    const body = new THREE.Group();
+    body.position.y = 0.65; // 亡靈法師懸浮離地！
+
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 1.35, 2.35, 12, 1, true), robeMat);
+    skirt.position.y = 1.25;
+    const innerRobe = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.95, 2.2, 10), crimsonMat);
+    innerRobe.position.y = 1.3;
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.5, 1.4, 10), robeMat);
+    torso.position.y = 2.85;
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.14, 6, 16), goldMat);
+    collar.rotation.x = Math.PI * 0.5; collar.position.y = 3.45;
+    // 亡靈法師骷髏面容＋碧綠雙瞳＋迦樓羅黃金展翅王冠
+    const skull = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 1), boneMat);
+    skull.position.y = 3.92;
+    const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.42, 0.44, 8), goldMat);
+    crownBase.position.y = 4.3;
+    const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffe46b }));
+    sunDisc.position.set(0, 4.82, 0);
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), soulMat);
+      eye.position.set(s * 0.16, 3.94, 0.36);
+      // 金翅鳥冠翼
+      const wingCrown = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.25, 4), goldMat);
+      wingCrown.position.set(s * 0.68, 4.55, -0.05); wingCrown.rotation.z = s * -0.82;
+      // 背後亡靈黃金大翼
+      const backWing = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.72, 0.12), goldMat);
+      backWing.position.set(s * 1.42, 3.25, -0.58); backWing.rotation.set(0.1, s * -0.25, s * 0.32);
+      body.add(eye, wingCrown, backWing);
+    }
+
+    // 背後旋轉的【古國太陽法輪】
+    const haloGrp = new THREE.Group();
+    haloGrp.position.set(0, 3.35, -0.78);
+    const hRing1 = new THREE.Mesh(new THREE.TorusGeometry(1.85, 0.09, 6, 24), goldMat);
+    const hRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.06, 6, 18), soulMat);
+    haloGrp.add(hRing1, hRing2);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const ray = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.65, 4), goldMat);
+      ray.position.set(Math.cos(a) * 2.15, Math.sin(a) * 2.15, 0);
+      ray.rotation.z = a - Math.PI * 0.5;
+      haloGrp.add(ray);
+    }
+    body.add(haloGrp);
+
+    // 右手：【古國沙漠巨刀權杖】(普攻 3000 傷！)
+    const rightArm = new THREE.Group();
+    rightArm.position.set(0.88, 3.2, 0.15);
+    const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.15, 8), crimsonMat);
+    rSleeve.position.y = -0.48;
+    const staffShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 3.8, 8), goldMat);
+    staffShaft.position.set(0, -0.45, 0.65); staffShaft.rotation.x = 0.55;
+    const saberBlade = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.25, 0.58), saberMat);
+    saberBlade.position.set(0, 0.65, 1.45); saberBlade.rotation.x = 0.55;
+    rightArm.add(rSleeve, staffShaft, saberBlade);
+
+    const leftArm = new THREE.Group();
+    leftArm.position.set(-0.88, 3.2, 0.15);
+    const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.15, 8), crimsonMat);
+    lSleeve.position.y = -0.48;
+    const soulOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 1), soulMat);
+    soulOrb.position.set(0, -1.05, 0.42);
+    leftArm.add(lSleeve, soulOrb);
+
+    body.add(skirt, innerRobe, torso, collar, skull, crownBase, sunDisc, rightArm, leftArm);
+    root.add(body);
+
+    // 召喚五名保鑣期間開啟的【亡靈金剛無敵護罩】！
+    const invulnShieldMesh = new THREE.Group();
+    invulnShieldMesh.position.y = 3.2;
+    const shDome = new THREE.Mesh(
+      new THREE.SphereGeometry(3.85, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffd24d, transparent: true, opacity: 0.28, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const shRing1 = new THREE.Mesh(
+      new THREE.TorusGeometry(4.1, 0.14, 6, 28),
+      new THREE.MeshBasicMaterial({ color: 0x45ffdc, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const shRing2 = new THREE.Mesh(
+      new THREE.TorusGeometry(4.1, 0.14, 6, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffe478, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    shRing2.rotation.x = Math.PI * 0.5;
+    invulnShieldMesh.add(shDome, shRing1, shRing2);
+    invulnShieldMesh.visible = false;
+    invulnShieldMesh.userData = { shDome, shRing1, shRing2 };
+    root.add(invulnShieldMesh);
+
+    const flashMaterials = [
+      { mat: robeMat, baseEmissive: robeMat.emissive.clone(), baseIntensity: robeMat.emissiveIntensity },
+      { mat: goldMat, baseEmissive: goldMat.emissive.clone(), baseIntensity: goldMat.emissiveIntensity },
+      { mat: crimsonMat, baseEmissive: crimsonMat.emissive.clone(), baseIntensity: crimsonMat.emissiveIntensity }
+    ];
+    return { root, body, haloGrp, rightArm, leftArm, invulnShieldMesh, flashMaterials };
+  }
+
+  // 【迦樓羅・喚風斥退】狂暴青金沙風衝擊波特效！
+  function createWindGaleVfxMesh() {
+    const grp = new THREE.Group();
+    const mat1 = new THREE.MeshBasicMaterial({ color: 0x6effe8, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const mat2 = new THREE.MeshBasicMaterial({ color: 0xffdc85, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (let i = 0; i < 3; i++) {
+      const arc = new THREE.Mesh(new THREE.RingGeometry(4.5 + i * 3.8, 6.2 + i * 3.8, 22, 1, -0.95, 1.9), i % 2 === 0 ? mat1 : mat2);
+      arc.rotation.x = -Math.PI * 0.5;
+      arc.position.y = 1.4 + i * 1.15;
+      grp.add(arc);
+    }
+    grp.userData = { mat1, mat2 };
+    return grp;
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -11918,6 +12088,9 @@ window.Entities3D = (() => {
     createPlayerHeavenlyFireMesh,
     createMasteredFirePillarMesh,
     createPlayerSummonSandwormMesh,
+    createDesertPriestGuardMesh,
+    createGarudaPriestMesh,
+    createWindGaleVfxMesh,
     createSmallSandwormMesh,
     animateSmallSandworm,
     createLootOrbMesh

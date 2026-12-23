@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -660, maxX: 660, minZ: -7450, maxZ: 122 };
+  const WORLD_BOUNDS = { minX: -660, maxX: 660, minZ: -8100, maxZ: 122 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -62,13 +62,18 @@ window.World3D = (() => {
   const RED_SCORPION_CENTER = { x: 0, z: -4650 };
   // 赤蠍戰場更北方：【流沙蟲原・小沙蟲棲地】(z: -4780 .. -5200)
   const SANDWORM_PLAINS_CENTER = { x: 0, z: -4980 };
-  // 第四域終極巨型沙漠地形：【太古沙海盆地・沙蟲王巢穴】(z: -5220 .. -6480, 1200m×1200m 起伏沙丘！)
+  // 第四域終極巨型沙漠地形：【太古沙海盆地・沙蟲王巢穴】(z: -5220 .. -6300)
   const SANDWORM_BOSS_CENTER = { x: 0, z: -5780 };
-  // 四大獨立領域空間戰場（移至 z = -7200，與 500 公尺沙蟲王大漠盆地完全隔離、零穿模！）
-  const FIRE_PRISON_ARENA = { x: 0, z: -7200, y: 10.0, radius: 74 };
-  const SWORD_PRISON_ARENA = { x: -220, z: -7200, y: 10.0, radius: 74 };
-  const FOREST_DOMAIN_ARENA = { x: 220, z: -7200, y: 10.0, radius: 74 };
-  const DESERT_SEA_ARENA = { x: 440, z: -7200, y: 10.0, radius: 76 };
+  // 沙蟲盆地北方巨型沙洞入口 → 地下古國遺跡豪宅（前殿 5 精英保鑣 ＋ 八十一道金光壁畫神殿・迦樓羅！）
+  const RUINS_SANDHOLE_POS = { x: 0, z: -6300 };
+  const ANCIENT_RUINS_HALL_CENTER = { x: 0, z: -6540 };
+  const GARUDA_SANCTUM_CENTER = { x: 0, z: -6790 };
+  const MURAL_WALL_Z = -6905;
+  // 四大獨立領域空間戰場（移至 z = -7750，與地下古國遺跡完全隔離、零穿模！）
+  const FIRE_PRISON_ARENA = { x: 0, z: -7750, y: 10.0, radius: 74 };
+  const SWORD_PRISON_ARENA = { x: -220, z: -7750, y: 10.0, radius: 74 };
+  const FOREST_DOMAIN_ARENA = { x: 220, z: -7750, y: 10.0, radius: 74 };
+  const DESERT_SEA_ARENA = { x: 440, z: -7750, y: 10.0, radius: 76 };
   const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
   const RIVERBANK_CENTER = { x: 0, z: -1288 };
   const GREAT_RIVER_CENTER = { x: 0, z: -1450 };
@@ -127,24 +132,34 @@ window.World3D = (() => {
       }
     }
 
-    // -13. 四大獨立領域空間戰場 (z <= -6900)：平坦領域地坪 y = 10.0m
-    if (z <= -6900) {
+    // -14. 四大獨立領域空間戰場 (z <= -7450)：平坦領域地坪 y = 10.0m
+    if (z <= -7450) {
       return 10.0;
     }
-    // -12b. 太古沙海盆地・真實 3D 起伏沙漠地形 (-6900 < z < -5180)：平順過渡至連綿金色沙丘與環形盆地山脊！
+    // -13. 沙洞底下【地下古國遺跡豪宅】(z: -6420 .. -7040) 平坦古國地坪 y = -16.0m！
+    if (z <= -6420) {
+      return -16.0;
+    }
+    // -12c. 巨型沙洞下沉階梯坡道 (z: -6260 .. -6420)：由沙海 (y=6.0) 平順滑落至地下遺跡 (-16.0)！
+    if (z < -6260 && Math.abs(x) < 58) {
+      const rampT = Math.max(0, Math.min(1, (-6260 - z) / 160));
+      const rampSm = rampT * rampT * (3 - 2 * rampT);
+      return 6.0 - rampSm * 22.0;
+    }
+    // -12b. 太古沙海盆地・真實 3D 起伏沙漠地形 (-6420 < z < -5180)：平順過渡至連綿金色沙丘與環形盆地山脊！
     if (z < -5180) {
       const blend = Math.max(0, Math.min(1, (-5180 - z) / 140));
       const sm = blend * blend * (3 - 2 * blend);
       const dx = x - SANDWORM_BOSS_CENTER.x;
       const dz = z - SANDWORM_BOSS_CENTER.z;
       const dist = Math.hypot(dx, dz);
-      // 連綿自然沙丘波浪（核心盆地柔和起伏 ±2.2m，外圍 340m 起漸昇為壯闊 18~36m 沙漠沙脊！）
       const wave = Math.sin(x * 0.015 + z * 0.012) * 2.1 + Math.cos(x * 0.024 - z * 0.018) * 1.15 + Math.sin((x + z) * 0.008) * 1.4;
       const rimT = Math.max(0, Math.min(1, (dist - 340) / 210));
       const rimH = rimT * rimT * (26.0 + Math.sin(Math.atan2(dz, dx) * 7.0) * 7.5);
-      // 南方入口大道 (|x| < 65, z > -5500) 壓低保持順暢通行
-      const entryFlat = (z > -5500 && Math.abs(x) < 70) ? (1 - Math.max(0, Math.min(1, (70 - Math.abs(x)) / 70)) * 0.85) : 1.0;
-      return 6.0 + sm * (wave * 0.72 + rimH * entryFlat);
+      // 南方入口大道 (z > -5500) 與北方沙洞入口大道 (z < -6080) 皆壓低保持順暢通行！
+      const southFlat = (z > -5500 && Math.abs(x) < 70) ? (1 - Math.max(0, Math.min(1, (70 - Math.abs(x)) / 70)) * 0.85) : 1.0;
+      const northFlat = (z < -6080 && Math.abs(x) < 65) ? (1 - Math.max(0, Math.min(1, (65 - Math.abs(x)) / 65)) * 0.92) : 1.0;
+      return 6.0 + sm * (wave * 0.72 * northFlat + rimH * southFlat * northFlat);
     }
     // -12. 第四域・西漠罪土（無盡沙海、地下古國遺跡、風蝕魔窟、無主之城, z <= -2745）：金色大漠地坪 y = 6.0m
     if (z <= -2745) {
@@ -5006,9 +5021,9 @@ window.World3D = (() => {
       // ⑦ 【太古沙海盆地・真實 3D 起伏沙漠地形】(z: -5180 .. -6620, 寬 1320m × 深 1440m)：
       //    連綿起伏沙丘＋高聳赤岩台地＋巨型風蝕拱門＋45m 太古巨獸白骨群，供 30m×500m 沙蟲王盤踞！
       const duneBasinGroup = new THREE.Group();
-      const duneGeo = new THREE.PlaneGeometry(1320, 1440, 60, 64);
+      const duneGeo = new THREE.PlaneGeometry(1320, 1180, 60, 56);
       duneGeo.rotateX(-Math.PI / 2);
-      duneGeo.translate(0, 0, -5900);
+      duneGeo.translate(0, 0, -5770);
       const dPos = duneGeo.attributes.position;
       const dColors = new Float32Array(dPos.count * 3);
       const cLow = new THREE.Color(0xb07436);
@@ -5037,7 +5052,7 @@ window.World3D = (() => {
       const giantRibGeo = new THREE.TorusGeometry(24, 1.8, 7, 18, Math.PI * 0.72);
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
-        if (Math.abs(Math.sin(a) - 1) < 0.18 && Math.abs(Math.cos(a)) < 0.35) continue; // 保留正南入口大道！
+        if (Math.abs(Math.abs(Math.sin(a)) - 1) < 0.22 && Math.abs(Math.cos(a)) < 0.35) continue; // 保留正南＆正北沙洞入口大道！
         const dist = 365 + (i % 3) * 35;
         const mx = SANDWORM_BOSS_CENTER.x + Math.cos(a) * dist;
         const mz = SANDWORM_BOSS_CENTER.z + Math.sin(a) * dist;
@@ -5075,6 +5090,192 @@ window.World3D = (() => {
       });
       desertRegionGroup.add(duneBasinGroup);
       scene.userData.extraCullables.push({ obj: duneBasinGroup, x: SANDWORM_BOSS_CENTER.x, z: SANDWORM_BOSS_CENTER.z, halfX: 680, halfZ: 740 });
+
+      // ======================================================================
+      // 【沙洞底下的古國遺跡豪宅】：沙洞入口 (z=-6300) → 下沉坡道 →
+      // 豪宅第一部分前殿大廳 (z=-6420..-6655, 5 名精英保鑣) →
+      // 古國壁畫神殿 (z=-6655..-6925, 小 Boss 古國祭司・迦樓羅 ＋ 八十一道金光太古壁畫！)
+      // ======================================================================
+      {
+      const ancientRuinsGroup = new THREE.Group();
+      const ruinsGoldMat = new THREE.MeshLambertMaterial({ color: 0xd9a84e, emissive: 0x4a2f08, emissiveIntensity: 0.35 });
+      const ruinsSandstoneMat = new THREE.MeshLambertMaterial({ color: 0xb88c52, emissive: 0x2c1b0a, emissiveIntensity: 0.22 });
+      const ruinsDarkStoneMat = new THREE.MeshLambertMaterial({ color: 0x5c3f22, emissive: 0x1e1106, emissiveIntensity: 0.25 });
+      const ruinsCarpetMat = new THREE.MeshLambertMaterial({ color: 0x8f1d1d, emissive: 0x3b0909, emissiveIntensity: 0.35 });
+      const ruinsTealGlowMat = new THREE.MeshBasicMaterial({ color: 0x45f5d8, transparent: true, opacity: 0.9 });
+      const ruinsSunbeamMat = new THREE.MeshBasicMaterial({ color: 0xffe49e, transparent: true, opacity: 0.14, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+
+      // A. 盆地北方巨型【沙洞遺跡入口】(z = -6300) ＋ 四根古國方尖碑 ＋ 下沉沙石巨坡
+      const sinkRim = new THREE.Mesh(new THREE.TorusGeometry(30, 3.6, 8, 32), ruinsSandstoneMat);
+      sinkRim.rotation.x = Math.PI * 0.5;
+      sinkRim.position.set(0, 6.4, RUINS_SANDHOLE_POS.z);
+      const sinkSwirl = new THREE.Mesh(new THREE.RingGeometry(18, 29, 32), new THREE.MeshBasicMaterial({ color: 0xffc864, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+      sinkSwirl.rotation.x = -Math.PI * 0.5;
+      sinkSwirl.position.set(0, 6.2, RUINS_SANDHOLE_POS.z);
+      ancientRuinsGroup.add(sinkRim, sinkSwirl);
+      scene.userData.ruinsSinkSwirl = sinkSwirl;
+
+      const obeliskGeo = new THREE.CylinderGeometry(1.6, 3.8, 34, 4);
+      const obeliskCapGeo = new THREE.ConeGeometry(2.2, 5.5, 4);
+      [[-34, -6268], [34, -6268], [-34, -6332], [34, -6332]].forEach(([ox, oz]) => {
+        const og = new THREE.Group();
+        og.position.set(ox, getHeightAt(ox, oz) - 1, oz);
+        const shaft = new THREE.Mesh(obeliskGeo, ruinsSandstoneMat); shaft.position.y = 17;
+        const cap = new THREE.Mesh(obeliskCapGeo, ruinsGoldMat); cap.position.y = 36.5;
+        const glowBand = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.2, 3.8), ruinsTealGlowMat); glowBand.position.y = 26;
+        og.add(shaft, cap, glowBand);
+        ancientRuinsGroup.add(og);
+      });
+
+      const rampGeo = new THREE.PlaneGeometry(76, 168, 4, 16);
+      rampGeo.rotateX(-Math.PI * 0.5);
+      rampGeo.translate(0, 0, -6340);
+      const rPos = rampGeo.attributes.position;
+      for (let i = 0; i < rPos.count; i++) {
+        rPos.setY(i, getHeightAt(rPos.getX(i), rPos.getZ(i)));
+      }
+      rampGeo.computeVertexNormals();
+      ancientRuinsGroup.add(new THREE.Mesh(rampGeo, ruinsSandstoneMat));
+      for (const side of [-1, 1]) {
+        const rw = new THREE.Mesh(new THREE.BoxGeometry(6, 26, 166), ruinsDarkStoneMat);
+        rw.position.set(side * 40, -5, -6340);
+        ancientRuinsGroup.add(rw);
+        boxWalls.push({ minX: side * 40 - 3.5, maxX: side * 40 + 3.5, minZ: -6422, maxZ: -6258 });
+      }
+
+      // B. 地下古國遺跡豪宅主體地板（前殿 z=-6420..-6655 + 壁畫神殿 z=-6655..-6930, y = -16.0）
+      const floorY = -16.0;
+      const palaceFloor = new THREE.Mesh(new THREE.PlaneGeometry(162, 520), ruinsSandstoneMat);
+      palaceFloor.rotation.x = -Math.PI * 0.5;
+      palaceFloor.position.set(0, floorY, -6675);
+      const carpet = new THREE.Mesh(new THREE.PlaneGeometry(24, 480), ruinsCarpetMat);
+      carpet.rotation.x = -Math.PI * 0.5;
+      carpet.position.set(0, floorY + 0.08, -6668);
+      const carpetTrimL = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 480), ruinsGoldMat);
+      carpetTrimL.rotation.x = -Math.PI * 0.5; carpetTrimL.position.set(-12.6, floorY + 0.1, -6668);
+      const carpetTrimR = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 480), ruinsGoldMat);
+      carpetTrimR.rotation.x = -Math.PI * 0.5; carpetTrimR.position.set(12.6, floorY + 0.1, -6668);
+      ancientRuinsGroup.add(palaceFloor, carpet, carpetTrimL, carpetTrimR);
+
+      const sideWallGeo = new THREE.BoxGeometry(8, 56, 520);
+      for (const side of [-1, 1]) {
+        const sw = new THREE.Mesh(sideWallGeo, ruinsDarkStoneMat);
+        sw.position.set(side * 76, floorY + 28, -6675);
+        ancientRuinsGroup.add(sw);
+        boxWalls.push({ minX: side * 76 - 4.5, maxX: side * 76 + 4.5, minZ: -6936, maxZ: -6418 });
+      }
+      const northBackWall = new THREE.Mesh(new THREE.BoxGeometry(160, 56, 8), ruinsDarkStoneMat);
+      northBackWall.position.set(0, floorY + 28, -6925);
+      ancientRuinsGroup.add(northBackWall);
+      boxWalls.push({ minX: -80, maxX: 80, minZ: -6932, maxZ: -6912 });
+      for (const side of [-1, 1]) {
+        const swin = new THREE.Mesh(new THREE.BoxGeometry(44, 56, 8), ruinsDarkStoneMat);
+        swin.position.set(side * 56, floorY + 28, -6420);
+        ancientRuinsGroup.add(swin);
+        boxWalls.push({ minX: side * 56 - 22, maxX: side * 56 + 22, minZ: -6425, maxZ: -6415 });
+      }
+
+      const archPillarGeo = new THREE.BoxGeometry(12, 42, 12);
+      for (const side of [-1, 1]) {
+        const ap = new THREE.Mesh(archPillarGeo, ruinsSandstoneMat);
+        ap.position.set(side * 28, floorY + 21, -6655);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(14, 3, 14), ruinsGoldMat);
+        cap.position.set(side * 28, floorY + 42, -6655);
+        ancientRuinsGroup.add(ap, cap);
+      }
+      const archLint = new THREE.Mesh(new THREE.BoxGeometry(72, 7.5, 13), ruinsGoldMat);
+      archLint.position.set(0, floorY + 44, -6655);
+      ancientRuinsGroup.add(archLint);
+
+      const colShaftGeo = new THREE.CylinderGeometry(2.6, 3.2, 42, 10);
+      const colCapGeo = new THREE.CylinderGeometry(4.8, 2.6, 4.2, 10);
+      const brazierGeo = new THREE.CylinderGeometry(2.2, 1.2, 2.4, 8);
+      const flameGeo = new THREE.OctahedronGeometry(1.5, 0);
+      const beamGeo = new THREE.CylinderGeometry(4.5, 12.0, 56, 10, 1, true);
+      const roofRibGeo = new THREE.BoxGeometry(156, 4.5, 7.0);
+      const zRows = [-6465, -6515, -6565, -6615, -6705, -6765, -6825];
+      zRows.forEach((rz, idx) => {
+        for (const side of [-1, 1]) {
+          const cx = side * 38;
+          const col = new THREE.Mesh(colShaftGeo, ruinsSandstoneMat);
+          col.position.set(cx, floorY + 21, rz);
+          const cap = new THREE.Mesh(colCapGeo, ruinsGoldMat);
+          cap.position.set(cx, floorY + 42, rz);
+          const braz = new THREE.Mesh(brazierGeo, ruinsDarkStoneMat);
+          braz.position.set(side * 24, floorY + 1.2, rz);
+          const fl = new THREE.Mesh(flameGeo, ruinsTealGlowMat);
+          fl.position.set(side * 24, floorY + 3.4, rz);
+          ancientRuinsGroup.add(col, cap, braz, fl);
+          obstacles.push({ x: cx, z: rz, r: 3.4 });
+        }
+        const rib = new THREE.Mesh(roofRibGeo, ruinsDarkStoneMat);
+        rib.position.set(0, floorY + 48, rz);
+        ancientRuinsGroup.add(rib);
+        if (idx % 2 === 0) {
+          const sunBeam = new THREE.Mesh(beamGeo, ruinsSunbeamMat);
+          sunBeam.position.set((idx % 4 === 0 ? -10 : 10), floorY + 28, rz);
+          sunBeam.rotation.z = idx % 4 === 0 ? 0.14 : -0.14;
+          ancientRuinsGroup.add(sunBeam);
+        }
+      });
+
+      // C. 神殿中央【迦樓羅祭壇高台】(z = -6790) ＋ 盡頭巨型發光【八十一道金光太古壁畫】(z = -6905)！
+      const altar1 = new THREE.Mesh(new THREE.CylinderGeometry(24, 28, 1.2, 20), ruinsDarkStoneMat);
+      altar1.position.set(0, floorY + 0.6, GARUDA_SANCTUM_CENTER.z);
+      const altarRing = new THREE.Mesh(new THREE.RingGeometry(20, 23, 32), new THREE.MeshBasicMaterial({ color: 0xffd25a, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+      altarRing.rotation.x = -Math.PI * 0.5;
+      altarRing.position.set(0, floorY + 1.25, GARUDA_SANCTUM_CENTER.z);
+      ancientRuinsGroup.add(altar1, altarRing);
+
+      const muralCanvas = document.createElement('canvas');
+      muralCanvas.width = 1024; muralCanvas.height = 512;
+      const mg = muralCanvas.getContext('2d');
+      const mBg = mg.createLinearGradient(0, 0, 0, 512);
+      mBg.addColorStop(0, '#2a1b0d'); mBg.addColorStop(0.5, '#472f16'); mBg.addColorStop(1, '#221409');
+      mg.fillStyle = mBg; mg.fillRect(0, 0, 1024, 512);
+      const mx0 = 512, my0 = 370;
+      for (let b = 0; b < 81; b++) {
+        const ang = -Math.PI * 0.92 + (b / 80) * Math.PI * 0.84;
+        const len = 330 + (b % 3) * 45;
+        mg.strokeStyle = b % 9 === 0 ? 'rgba(255, 244, 170, 0.92)' : 'rgba(255, 198, 72, 0.55)';
+        mg.lineWidth = b % 9 === 0 ? 3.2 : 1.5;
+        mg.beginPath();
+        mg.moveTo(mx0, my0);
+        mg.lineTo(mx0 + Math.cos(ang) * len, my0 + Math.sin(ang) * len);
+        mg.stroke();
+      }
+      for (let r = 1; r <= 9; r++) {
+        mg.strokeStyle = r % 3 === 0 ? 'rgba(255, 230, 120, 0.85)' : 'rgba(235, 165, 58, 0.45)';
+        mg.lineWidth = r % 3 === 0 ? 3.0 : 1.6;
+        mg.beginPath();
+        mg.arc(mx0, my0, 32 + r * 24, Math.PI * 1.04, Math.PI * 1.96);
+        mg.stroke();
+      }
+      mg.fillStyle = '#ffe999';
+      mg.beginPath(); mg.arc(mx0, my0 - 44, 18, 0, Math.PI * 2); mg.fill();
+      mg.fillRect(mx0 - 16, my0 - 22, 32, 68);
+      mg.strokeStyle = '#ffd86b'; mg.lineWidth = 6; mg.strokeRect(18, 18, 988, 476);
+      mg.fillStyle = '#fff0b8';
+      mg.font = 'bold 34px serif'; mg.textAlign = 'center';
+      mg.fillText('太 古 秘 錄 ・ 八 十 一 道 金 光 即 八 十 一 枷 鎖', 512, 68);
+      const muralTex = new THREE.CanvasTexture(muralCanvas);
+      const muralMesh = new THREE.Mesh(new THREE.PlaneGeometry(76, 38), new THREE.MeshBasicMaterial({ map: muralTex }));
+      muralMesh.position.set(0, floorY + 21, MURAL_WALL_Z);
+      const muralFrame = new THREE.Mesh(new THREE.BoxGeometry(80, 42, 2.4), ruinsGoldMat);
+      muralFrame.position.set(0, floorY + 21, MURAL_WALL_Z - 1.5);
+      const muralLight = new THREE.PointLight(0xffd266, 2.2, 95);
+      muralLight.position.set(0, floorY + 20, MURAL_WALL_Z + 18);
+      const hallLight1 = new THREE.PointLight(0xffcb78, 1.8, 140);
+      hallLight1.position.set(0, floorY + 28, ANCIENT_RUINS_HALL_CENTER.z);
+      const hallLight2 = new THREE.PointLight(0x52ffd8, 1.5, 130);
+      hallLight2.position.set(0, floorY + 26, GARUDA_SANCTUM_CENTER.z);
+      ancientRuinsGroup.add(muralFrame, muralMesh, muralLight, hallLight1, hallLight2);
+
+      desertRegionGroup.add(ancientRuinsGroup);
+      scene.userData.ancientRuinsGroup = ancientRuinsGroup;
+      scene.userData.extraCullables.push({ obj: ancientRuinsGroup, x: 0, z: -6600, halfX: 140, halfZ: 420 });
+      }
+
 
       // 沙海與無主之城飄散黃沙微塵（240 粒，離開即停零開銷！）
       const dsCount = 240;
@@ -6210,7 +6411,7 @@ window.World3D = (() => {
       }
 
       // 四大領域空間圓形邊界碰撞（火獄 / 劍獄 / 森林 / 沙漠之海，絕不掉出領域！）
-      if (posObj.z <= -7000) {
+      if (posObj.z <= -7550) {
         const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA];
         for (let i = 0; i < arenas.length; i++) {
           const ar = arenas[i];
@@ -6515,11 +6716,14 @@ window.World3D = (() => {
       moonHalo.position.z = fz - 220;
 
       // 進入太古沙海盆地（250m 沙蟲王戰場）時大幅拉遠能見度並放大天空穹頂，讓 300m 遠處的巨蟲與沙丘一覽無遺！
-      const inSandwormBasin = (fz < -5150 && fz > -6850);
+      const inSandwormBasin = (fz < -5150 && fz > -7200);
       skyMesh.scale.setScalar(inSandwormBasin ? 2.45 : 1.0);
       if (scene.fog) {
-        const targetDensity = inSandwormBasin ? 0.00072 : 0.0074;
+        const targetDensity = (fz < -6360 && fz > -7100) ? 0.0018 : (inSandwormBasin ? 0.00072 : 0.0074);
         scene.fog.density += (targetDensity - scene.fog.density) * Math.min(1, dt * 3.0);
+      }
+      if (scene.userData.ruinsSinkSwirl && fz < -5800 && fz > -6600) {
+        scene.userData.ruinsSinkSwirl.rotation.z += dt * 1.4;
       }
 
       // 身處【西漠無盡沙海／無主之城】時驅動漫天飄散風沙（離開即停、零開銷）
@@ -6769,6 +6973,10 @@ window.World3D = (() => {
       RED_SCORPION_CENTER,
       SANDWORM_PLAINS_CENTER,
       SANDWORM_BOSS_CENTER,
+      RUINS_SANDHOLE_POS,
+      ANCIENT_RUINS_HALL_CENTER,
+      GARUDA_SANCTUM_CENTER,
+      MURAL_WALL_Z,
       FIRE_PRISON_ARENA,
       SWORD_PRISON_ARENA,
       FOREST_DOMAIN_ARENA,

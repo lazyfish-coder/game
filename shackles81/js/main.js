@@ -98,6 +98,10 @@
     summonSandwormUnlocked: false,    // 擊敗太古沙蟲王解鎖【召喚沙蟲】（破土咬一口 5倍基傷）
     sandwormKingDefeated: 0,          // 擊敗【太古噬沙巨蟲王】次數
     sandwormKingShacklesBroken: false,// 擊敗沙蟲王連破兩鎖（第 26、27 道）
+    garudaDefeated: 0,                // 擊敗地下古國遺跡【古國祭司・迦樓羅】次數
+    garudaShackleBroken: false,       // 擊敗迦樓羅突破單道枷鎖（第 28 道）
+    heavenlyFireMastered: false,      // 【火・天火】達大成：火光柱體積與範圍變大 2 倍！
+    shackleSecretRevealed: false,     // 古國壁畫揭秘：玩家終於得知「81 道金光其實是 81 道枷鎖」，過往變強全因破鎖！
     foodFullness: 0,              // 無主之城餐館飽食度（0~5，吃滿 5 次即吃飽，隨時間慢慢消化！）
     foodBuffs: { attackPct: 0, hpPct: 0, energyPct: 0, speedPct: 0, timer: 0 }, // 餐館美食增益（各項上限皆 ≤ 1%）
     bodyPills: 0,                 // 持有【體修丹】數量（可賣千面鬼 10 萬靈石或服用全屬性 +10%）
@@ -584,13 +588,16 @@
     if (!world) return '青石鎮廢墟';
     if (world.isInSwordTomb && world.isInSwordTomb(player.pos.x, player.pos.z)) return '青雲宗秘境・萬古劍冢';
     if (player.pos.x <= -54 && player.pos.z <= -2016 && player.pos.z >= -2054) return '青雲禁地小徑（通往萬古劍冢）';
-    if (player.pos.z <= -6900) {
+    if (player.pos.z <= -7450) {
       if (player.pos.x > 330) return '赤蠍領域・沙漠之海';
       if (player.pos.x < -110) return '領域展開・劍獄煉獄';
       if (player.pos.x > 110) return '領域展開・太古森林';
       return '領域展開・焦炎火獄';
     }
-    if (player.pos.z <= -5200 && player.pos.z > -6900) return '西漠罪土・太古沙海盆地（沙蟲王巢穴）';
+    if (player.pos.z <= -6655 && player.pos.z > -7450) return '西漠罪土・古國壁畫神殿（迦樓羅）';
+    if (player.pos.z <= -6420 && player.pos.z > -6655) return '西漠罪土・地下古國遺跡豪宅（前殿）';
+    if (player.pos.z <= -6250 && player.pos.z > -6420) return '西漠罪土・古國沙洞入口坡道';
+    if (player.pos.z <= -5200 && player.pos.z > -6250) return '西漠罪土・太古沙海盆地（沙蟲王巢穴）';
     if (player.pos.z < -4750 && player.pos.z > -5200) return '西漠罪土・流沙蟲原（小沙蟲棲地）';
     if (player.pos.z < -4530 && player.pos.z >= -4750) return '西漠罪土・流沙地帶（沙盜之王赤蠍）';
     if (player.pos.z < -4270 && player.pos.z >= -4530) return '無主之城北門外・沙幫哨道';
@@ -3018,6 +3025,8 @@
         ? window.Entities3D.createGiantScorpionMesh()
         : enemyKey === 'desert_sandworm'
         ? window.Entities3D.createSmallSandwormMesh()
+        : enemyKey === 'desert_priest_guard'
+        ? window.Entities3D.createDesertPriestGuardMesh()
         : enemyKey === 'sand_gang_thug'
         ? window.Entities3D.createSandGangThugMesh()
         : enemyKey === 'qingyun_disciple' || enemyKey === 'qingyun_captain'
@@ -3626,6 +3635,11 @@
     const titleEl = document.getElementById('shackle-break-title');
     if (cinema) cinema.classList.remove('hidden');
     const shackleMetaMap = {
+      garuda_single: {
+        topBar: '✦ 二 十 八 鎖 破 ・ 天 火 大 成 ＆ 八 十 一 枷 鎖 真 相 ✦',
+        title: '破 鎖 一 道 ・ 天 火 大 成',
+        preSub: '古國壁畫上的「八十一道金光」竟與你體內禁忌靈根完全相同——你終於驚覺，過往每次實力暴漲，原來都是體內【八十一道枷鎖】被一道道震碎所致！第二十八道枷鎖轟然崩斷，【火・天火】晉升大成（體積變大兩倍）！'
+      },
       sandworm_king_double: {
         topBar: '✦ 二 十 七 鎖 破 ・ 噴 火 大 成 ＆ 天 火 降 世 ✦',
         title: '連 破 兩 道 ・ 天 火 焚 霄',
@@ -3758,6 +3772,7 @@
         shackleAnim.spiralRings.forEach((r) => (r.visible = true));
 
         // 永久套用枷鎖打破加成（1/3/5/7/9/11 道，每道全屬性 +20%！）
+        const isGarudaSingle = shackleAnim.mode === 'garuda_single';
         const isSandwormKingDouble = shackleAnim.mode === 'sandworm_king_double';
         const isRedScorpionDouble = shackleAnim.mode === 'red_scorpion_double';
         const isBerserkApeDouble = shackleAnim.mode === 'berserk_ape_double';
@@ -3775,7 +3790,16 @@
         state.metalAbilityUnlocked = true;
         unlockAbility('metal_spikes', true);
 
-        if (isSandwormKingDouble) {
+        if (isGarudaSingle) {
+          state.garudaShackleBroken = true;
+          state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 1, 28);
+          state.fireElementUnlocked = true;
+          state.heavenlyFireUnlocked = true;
+          state.heavenlyFireMastered = true;
+          state.shackleSecretRevealed = true;
+          unlockAbility('heavenly_fire', true);
+          if (!state._hiddenShackles.unlockedElements.includes('fire')) state._hiddenShackles.unlockedElements.push('fire');
+        } else if (isSandwormKingDouble) {
           state.sandwormKingShacklesBroken = true;
           state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 27);
           state.fireElementUnlocked = true;
@@ -3936,6 +3960,7 @@
           const bCnt = state.shacklesBrokenCount || 1;
           const bPct = bCnt * 20;
           const eruptTextMap = {
+            garuda_single: `轟——！！第二十八道枷鎖應聲崩斷（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！【火・天火】晉升大成（體積與範圍變大 2 倍），你亦終於悟透「八十一道金光實為八十一道枷鎖」的驚天真相！！`,
             sandworm_king_double: `轟隆隆——！！連破兩道枷鎖（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！【火・噴火】達大成（聚能火柱集束至滑鼠處），並覺醒【火・天火】（2倍基傷/s 持續5s）＆【召喚沙蟲】（5倍基傷）！`,
             red_scorpion_double: `轟隆隆——！！連破兩道枷鎖（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！火系神通【火・噴火】覺醒，並奪得【普攻沙刃】＆【沙刃】與死亡沙暴路線圖！`,
             berserk_ape_double: `轟隆隆——！！連破兩道枷鎖（共破 ${bCnt} 道 · 全屬性 +${bPct}%）！【木・森林領域】晉升大圓滿（召喚木刺速度提升至 1.5 倍）！`,
@@ -3953,7 +3978,7 @@
           };
           sub.textContent = eruptTextMap[shackleAnim.mode] || (isDouble ? eruptTextMap.corpse_double : eruptTextMap.first);
         }
-        const innerRingCol = isSandwormKingDouble ? 0xff4518 : isRedScorpionDouble ? 0xff5a18
+        const innerRingCol = isGarudaSingle ? 0xffd24d : isSandwormKingDouble ? 0xff4518 : isRedScorpionDouble ? 0xff5a18
           : (isBerserkApeDouble || isSectMasterDouble || isFirstElderDouble || isSecondElderDouble) ? 0x4eff7a
           : (isArrayElderDouble || isZhaoDouble) ? 0x38bdf8
           : isGhostDouble ? 0xc25eff
@@ -6461,6 +6486,8 @@
       if (berserkApeBoss && berserkApeBoss.alive && inR(berserkApeBoss.pos, 3.4)) damageBerserkApeBoss(d, true);
       if (redScorpionBoss && redScorpionBoss.alive && inR(redScorpionBoss.pos, 3.2)) damageRedScorpionBoss(d, true);
       if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && inR(sandwormKingBoss.pos, 13.0)) damageSandwormKingBoss(d, true);
+      if (garudaPriestBoss && garudaPriestBoss.alive && inR(garudaPriestBoss.pos, 3.6)) damageGarudaPriestBoss(d, true);
+      garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.4)) damageGarudaGuard(gg, d, true); });
       elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 1.8)) damageElderClone(cl, d, true); });
       ancientWaterSouls.forEach((as) => { if (as.alive && inR(as.pos, 1.2)) damageAncientWaterSoul(as, d, true); });
     }
@@ -9907,7 +9934,9 @@
     hitSingleBoss(sectMasterBoss, damageSectMasterBoss, 3.0);
     hitSingleBoss(berserkApeBoss, damageBerserkApeBoss, 3.6);
     hitSingleBoss(redScorpionBoss, damageRedScorpionBoss, 3.2);
-    if (sandwormKingBoss && !sandwormKingBoss.underground) hitSingleBoss(sandwormKingBoss, damageSandwormKingBoss, 22.0);
+    if (sandwormKingBoss && !sandwormKingBoss.underground) hitSingleBoss(sandwormKingBoss, damageSandwormKingBoss, 14.0);
+    hitSingleBoss(garudaPriestBoss, damageGarudaPriestBoss, 3.6);
+    garudaSummonedGuards.forEach((gg) => { if (gg.alive && Math.hypot(gg.pos.x - centerPos.x, gg.pos.z - centerPos.z) <= radius + 2.2) { if (dmg > 0) damageGarudaGuard(gg, dmg, isCrit); } });
     elderClones.forEach((cl) => {
       if (cl.alive && Math.hypot(cl.pos.x - centerPos.x, cl.pos.z - centerPos.z) <= radius + 1.4) {
         if (dmg > 0) damageElderClone(cl, dmg, isCrit);
@@ -10282,12 +10311,13 @@
     const list = [];
     mobs.forEach((m) => { if (m.alive) list.push({ pos: m.pos, ref: m, hit: (d) => damageMob(m, d, true), atk: (m.cfg && m.cfg.damage) || 80 }); });
     elderClones.forEach((cl) => { if (cl.alive) list.push({ pos: cl.pos, ref: cl, hit: (d) => damageElderClone(cl, d, true), atk: cl.damage || 500 }); });
+    garudaSummonedGuards.forEach((gg) => { if (gg.alive) list.push({ pos: gg.pos, ref: gg, hit: (d) => damageGarudaGuard(gg, d, true), atk: 1000 }); });
     const bosses = [
       [boss, damageBoss, 60], [corpseDaoist, damageCorpseDaoist, 80], [bloodWolfKing, damageBloodWolfKing, 120],
       [bloodWolfGod, damageBloodWolfGod, 250], [thousandFaces, damageThousandFaces, 100], [poisonWidow, damagePoisonWidow, 120],
       [ironPalmBoss, damageIronPalmBoss, 180], [giantTurtleBoss, damageGiantTurtleBoss, 260], [waterKingBoss, damageWaterKingBoss, 300],
       [zhaoWujiBoss, damageZhaoWujiBoss, 500], [namelessSoulBoss, damageNamelessSoulBoss, 600], [arrayElderBoss, damageArrayElderBoss, 450],
-      [gateGolemBoss, damageGateGolemBoss, 700], [secondElderBoss, damageSecondElderBoss, 550], [firstElderBoss, damageFirstElderBoss, 650], [sectMasterBoss, damageSectMasterBoss, 750], [berserkApeBoss, damageBerserkApeBoss, 850], [redScorpionBoss, damageRedScorpionBoss, 1000], [sandwormKingBoss, damageSandwormKingBoss, 1500]
+      [gateGolemBoss, damageGateGolemBoss, 700], [secondElderBoss, damageSecondElderBoss, 550], [firstElderBoss, damageFirstElderBoss, 650], [sectMasterBoss, damageSectMasterBoss, 750], [berserkApeBoss, damageBerserkApeBoss, 850], [redScorpionBoss, damageRedScorpionBoss, 1000], [sandwormKingBoss, damageSandwormKingBoss, 1500], [garudaPriestBoss, damageGarudaPriestBoss, 1200]
     ];
     bosses.forEach(([b, fn, atk]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, hit: (d) => fn(d, true), atk }); });
     return list;
@@ -11178,7 +11208,7 @@
       return;
     }
     // 太古沙海盆地／沙蟲王戰場：巨蟲體型過於龐大、太古荒壓撐爆結界 → 領域一展開立刻龜裂崩碎成漫天 3D 晶體碎片！
-    const inSandwormBasin = player.pos.z < -5150 && player.pos.z > -6850;
+    const inSandwormBasin = player.pos.z < -5150 && player.pos.z > -6280;
     const fightingSandworm = Boolean(sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged);
     if (inSandwormBasin || fightingSandworm) {
       player[cfg.cdKey] = 2.2;
@@ -12085,7 +12115,9 @@
     if (sectMasterBoss && sectMasterBoss.alive) hitTarget('sect_master', sectMasterBoss.pos, 3.0, () => damageSectMasterBoss(dmg, true));
     if (berserkApeBoss && berserkApeBoss.alive) hitTarget('berserk_ape', berserkApeBoss.pos, 3.6, () => damageBerserkApeBoss(dmg, true));
     if (redScorpionBoss && redScorpionBoss.alive) hitTarget('red_scorpion', redScorpionBoss.pos, 3.2, () => damageRedScorpionBoss(dmg, true));
-    if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground) hitTarget('sandworm_king', sandwormKingBoss.pos, 22.0, () => damageSandwormKingBoss(dmg, true));
+    if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground) hitTarget('sandworm_king', sandwormKingBoss.pos, 14.0, () => damageSandwormKingBoss(dmg, true));
+    if (garudaPriestBoss && garudaPriestBoss.alive) hitTarget('garuda_priest', garudaPriestBoss.pos, 3.8, () => damageGarudaPriestBoss(dmg, true));
+    garudaSummonedGuards.forEach((gg, gi) => { if (gg.alive) hitTarget('garuda_guard_' + gi, gg.pos, 2.5, () => damageGarudaGuard(gg, dmg, true)); });
     elderClones.forEach((cl, ci) => { if (cl.alive) hitTarget('elder_clone_' + ci, cl.pos, 2.2, () => damageElderClone(cl, dmg, true)); });
   }
 
@@ -16640,7 +16672,10 @@
       else aim = new THREE.Vector3(player.pos.x + Math.sin(player.rotY) * 26, player.pos.y, player.pos.z + Math.cos(player.rotY) * 26);
     }
     aim.y = world.getHeightAt(aim.x, aim.z);
-    const mesh = window.Entities3D.createPlayerHeavenlyFireMesh(14.0);
+    const isMasteredHF = Boolean(state.heavenlyFireMastered);
+    const hfVisualRad = isMasteredHF ? 28.0 : 14.0;
+    const hfHitRad = isMasteredHF ? 35.0 : 17.5;
+    const mesh = window.Entities3D.createPlayerHeavenlyFireMesh(hfVisualRad);
     mesh.position.copy(aim);
     scene.add(mesh);
     playerHeavenlyFires.push({
@@ -16649,12 +16684,17 @@
       timer: 5.0,
       duration: 5.0,
       tick: 0.05,
-      radius: 17.5
+      radius: hfHitRad
     });
     AUDIO.heavenSplitExplosion(true);
-    camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.35);
-    spawnRingVfx(aim, 3.0, 26.0, 0xff5a1f, 0.9, 0.35);
-    showToast('☄️ 施展焚天神通【火・天火】！貫天巨大火光柱自九霄轟然降臨，每秒造成 2 倍基傷持續 5 秒！', 'gold');
+    camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, isMasteredHF ? 1.85 : 1.35);
+    spawnRingVfx(aim, isMasteredHF ? 6.0 : 3.0, isMasteredHF ? 52.0 : 26.0, 0xff5a1f, 0.95, 0.4);
+    showToast(
+      isMasteredHF
+        ? '☄️ 施展【火・天火大成】！體積翻倍的超巨型焚天光柱自九霄轟然降臨，每秒造成 2 倍基傷持續 5 秒！！'
+        : '☄️ 施展焚天神通【火・天火】！貫天巨大火光柱自九霄轟然降臨，每秒造成 2 倍基傷持續 5 秒！',
+      'gold'
+    );
     updateHUD();
   }
 
@@ -18593,7 +18633,7 @@
 
     const sk = b.cfg.skills;
     const distHome = Math.hypot(player.pos.x - b.home.x, player.pos.z - b.home.z);
-    const inPlayerDom = playerDomainState.active && player.pos.z <= -6900;
+    const inPlayerDom = playerDomainState.active && player.pos.z <= -7450;
 
     if (!b.engaged) {
       if (!player.dead && !inPlayerDom && distHome <= b.cfg.aggroRange) {
@@ -19018,6 +19058,814 @@
       updateBossHUD();
     }
   }
+
+  // ============================================================================
+  // 沙洞底下【地下古國遺跡・壁畫神殿】小 Boss：【古國祭司・迦樓羅】(100 萬血！)
+  // ============================================================================
+  let garudaPriestBoss = null;
+  const garudaSummonedGuards = [];
+  const garudaBlades = [];
+  const garudaTornadoes = [];
+  const garudaWindWaves = [];
+  const garudaSandHoles = [];
+  let garudaBeamMesh = null;
+  let garudaSandstormMesh = null;
+
+  function _spawnGarudaSandHole(x, z, life = 1.6, rad = 3.2) {
+    const m = window.Entities3D.createSandHoleMesh(rad);
+    m.position.set(x, world.getHeightAt(x, z) + 0.12, z);
+    scene.add(m);
+    garudaSandHoles.push({ mesh: m, life });
+  }
+
+  function _spawnGarudaBlade(origin, dir, damage, speed = 42.0) {
+    const mesh = window.Entities3D.createSandBladeProjMesh(true);
+    mesh.position.copy(origin);
+    mesh.lookAt(origin.x + dir.x * 10, origin.y + dir.y * 10, origin.z + dir.z * 10);
+    scene.add(mesh);
+    garudaBlades.push({
+      mesh,
+      pos: origin.clone(),
+      dir: dir.clone().normalize(),
+      speed,
+      damage,
+      life: 3.4
+    });
+  }
+
+  function clearGarudaEffects() {
+    while (garudaSummonedGuards.length > 0) {
+      const gg = garudaSummonedGuards.pop();
+      if (gg.meshData && gg.meshData.root) scene.remove(gg.meshData.root);
+    }
+    while (garudaBlades.length > 0) {
+      const b = garudaBlades.pop();
+      if (b.mesh) scene.remove(b.mesh);
+    }
+    while (garudaTornadoes.length > 0) {
+      const t = garudaTornadoes.pop();
+      if (t.mesh) scene.remove(t.mesh);
+    }
+    while (garudaWindWaves.length > 0) {
+      const w = garudaWindWaves.pop();
+      if (w.mesh) scene.remove(w.mesh);
+    }
+    while (garudaSandHoles.length > 0) {
+      const h = garudaSandHoles.pop();
+      if (h.mesh) scene.remove(h.mesh);
+    }
+    if (garudaBeamMesh) garudaBeamMesh.visible = false;
+    if (garudaSandstormMesh) garudaSandstormMesh.visible = false;
+  }
+
+  function initGarudaPriestBoss() {
+    const cfg = DATA.ENEMIES.boss_garuda_priest;
+    if (!cfg) return;
+    const ctr = world.GARUDA_SANCTUM_CENTER || { x: 0, z: -6790 };
+    const gy = world.getHeightAt(ctr.x, ctr.z);
+    const meshData = window.Entities3D.createGarudaPriestMesh();
+    meshData.root.position.set(ctr.x, gy, ctr.z);
+    scene.add(meshData.root);
+
+    garudaBeamMesh = window.Entities3D.createSandwormSandBeamMesh(240, cfg.skills.sandBeam.beamRadius);
+    garudaBeamMesh.visible = false;
+    scene.add(garudaBeamMesh);
+
+    garudaSandstormMesh = window.Entities3D.createSandTornadoMesh(28.0, 26.0);
+    garudaSandstormMesh.visible = false;
+    scene.add(garudaSandstormMesh);
+
+    garudaPriestBoss = {
+      id: 'boss_garuda_priest',
+      cfg,
+      meshData,
+      home: new THREE.Vector3(ctr.x, gy, ctr.z),
+      pos: new THREE.Vector3(ctr.x, gy, ctr.z),
+      rotY: 0,
+      hp: cfg.maxHp,
+      maxHp: cfg.maxHp,
+      alive: true,
+      engaged: false,
+      invincible: false,
+      summonStageIdx: 0,
+      state: 'idle',
+      subPhase: 'none',
+      stateTimer: 0,
+      skillCooldown: 2.0,
+      basicSaberCd: 1.4,
+      skillOrderIdx: 0,
+      beamAimPos: new THREE.Vector3(ctr.x, gy, ctr.z),
+      beamTick: 0,
+      bladeRemaining: 0,
+      bladeTick: 0,
+      stormTick: 0,
+      hitFlash: 0,
+      respawnTimer: 0,
+      rootedTimer: 0,
+      slowTimer: 0
+    };
+  }
+
+  function resetGarudaPriestBoss() {
+    if (!garudaPriestBoss) return;
+    clearGarudaEffects();
+    const b = garudaPriestBoss;
+    b.hp = b.maxHp;
+    b.alive = true;
+    b.engaged = false;
+    b.invincible = false;
+    b.summonStageIdx = 0;
+    b.state = 'idle';
+    b.subPhase = 'none';
+    b.stateTimer = 0;
+    b.skillCooldown = 2.0;
+    b.basicSaberCd = 1.4;
+    b.skillOrderIdx = 0;
+    b.hitFlash = 0;
+    b.rootedTimer = 0;
+    b.slowTimer = 0;
+    b.pos.copy(b.home);
+    b.rotY = 0;
+    if (b.meshData) {
+      b.meshData.root.visible = true;
+      b.meshData.root.position.copy(b.home);
+      b.meshData.root.rotation.set(0, 0, 0);
+      if (b.meshData.invulnShieldMesh) b.meshData.invulnShieldMesh.visible = false;
+    }
+    updateBossHUD();
+  }
+
+  function _summonFiveGarudaGuards(b) {
+    const guardCfg = DATA.ENEMIES.desert_priest_guard;
+    const count = (b.cfg.skills.summonGuards && b.cfg.skills.summonGuards.count) || 5;
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2;
+      const gx = Math.max(-62, Math.min(62, b.pos.x + Math.cos(ang) * 16.5));
+      const gz = Math.max(-6890, Math.min(-6670, b.pos.z + Math.sin(ang) * 16.5));
+      const gy = world.getHeightAt(gx, gz);
+      const md = window.Entities3D.createDesertPriestGuardMesh();
+      md.root.position.set(gx, gy, gz);
+      scene.add(md.root);
+      _spawnGarudaSandHole(gx, gz, 1.5, 3.0);
+      garudaSummonedGuards.push({
+        cfg: guardCfg,
+        meshData: md,
+        pos: new THREE.Vector3(gx, gy, gz),
+        rotY: Math.atan2(player.pos.x - gx, player.pos.z - gz),
+        hp: guardCfg.maxHp,
+        maxHp: guardCfg.maxHp,
+        alive: true,
+        bladeCd: 1.5 + i * 0.35,
+        burrowCd: 4.5 + i * 0.8,
+        meleeCd: 1.2,
+        hitFlash: 0,
+        rootedTimer: 0,
+        slowTimer: 0
+      });
+    }
+    b.invincible = true;
+    if (b.meshData && b.meshData.invulnShieldMesh) b.meshData.invulnShieldMesh.visible = true;
+    AUDIO.bossCharge(true);
+    AUDIO.bossHeavySlam();
+    spawnRingVfx(b.pos, 2.0, 26.0, 0xffd24d, 0.9, 0.35);
+    showToast('🛡️ 【古國祭司・迦樓羅】召喚出 5 名 50,000 血沙漠保鑣並進入【無敵狀態】！須先全殲保鑣才能破除無敵護盾！', 'warn');
+    updateBossHUD();
+  }
+
+  function damageGarudaGuard(gg, amount, isCrit = false) {
+    if (!gg || !gg.alive) return;
+    const dmg = Math.max(1, Math.round(amount));
+    gg.hp = Math.max(0, gg.hp - dmg);
+    gg.hitFlash = 0.14;
+    AUDIO.hit(isCrit);
+    addFloatingText(new THREE.Vector3(gg.pos.x, gg.pos.y + 3.6, gg.pos.z), `-${dmg.toLocaleString()}`, isCrit ? '#ffd859' : '#fff3d6', isCrit ? 20 : 16);
+    spawnSparkBurst(new THREE.Vector3(gg.pos.x, gg.pos.y + 2.0, gg.pos.z), 0xffcc4d, 7, 6.0);
+    if (gg.hp <= 0) {
+      gg.alive = false;
+      if (gg.meshData && gg.meshData.root) scene.remove(gg.meshData.root);
+      spawnRingVfx(gg.pos, 0.8, 6.5, 0x45ffdc, 0.55, 0.2);
+      gainExp(gg.cfg.exp || 6500, gg.cfg.name);
+      gainSpiritStones(gg.cfg.spiritStones || 8000, gg.pos);
+      const aliveCnt = garudaSummonedGuards.filter((x) => x.alive).length;
+      if (aliveCnt === 0 && garudaPriestBoss && garudaPriestBoss.alive && garudaPriestBoss.invincible) {
+        garudaPriestBoss.invincible = false;
+        if (garudaPriestBoss.meshData && garudaPriestBoss.meshData.invulnShieldMesh) {
+          garudaPriestBoss.meshData.invulnShieldMesh.visible = false;
+        }
+        AUDIO.bossHeavySlam();
+        spawnRingVfx(garudaPriestBoss.pos, 2.0, 22.0, 0x45ffdc, 0.8, 0.32);
+        addFloatingText(new THREE.Vector3(garudaPriestBoss.pos.x, garudaPriestBoss.pos.y + 5.6, garudaPriestBoss.pos.z), '💥 無敵護盾破碎！！', '#6effdf', 26);
+        showToast('💥 五名沙漠保鑣已全數斬殺！【古國祭司・迦樓羅】的無敵護盾徹底破碎，快趁機進攻！', 'gold');
+        updateBossHUD();
+      }
+    }
+  }
+
+  function damageGarudaPriestBoss(rawAmount, isCrit = false) {
+    const b = garudaPriestBoss;
+    if (!b || !b.alive) return;
+    b.engaged = true;
+
+    const aliveGuards = garudaSummonedGuards.filter((x) => x.alive).length;
+    if (b.invincible && aliveGuards > 0) {
+      addFloatingText(
+        new THREE.Vector3(b.pos.x, b.pos.y + 5.6, b.pos.z),
+        `🛡️ 無敵護盾（剩 ${aliveGuards} 保鑣）`,
+        '#ffe066',
+        18
+      );
+      AUDIO.uiClick();
+      return;
+    } else if (b.invincible && aliveGuards === 0) {
+      b.invincible = false;
+      if (b.meshData && b.meshData.invulnShieldMesh) b.meshData.invulnShieldMesh.visible = false;
+    }
+
+    const dmg = Math.max(1, Math.round(rawAmount));
+    b.hp = Math.max(0, b.hp - dmg);
+    b.hitFlash = 0.14;
+    if (b.meshData && b.meshData.flashMaterials) {
+      b.meshData.flashMaterials.forEach((fm) => {
+        fm.mat.emissive.setHex(0x4effd6);
+        fm.mat.emissiveIntensity = 1.5;
+      });
+    }
+    AUDIO.hit(isCrit);
+    addFloatingText(new THREE.Vector3(b.pos.x, b.pos.y + 5.2, b.pos.z), `-${dmg.toLocaleString()}${isCrit ? '!' : ''}`, isCrit ? '#ffd859' : '#fff2d6', isCrit ? 24 : 18);
+    spawnSparkBurst(new THREE.Vector3(b.pos.x, b.pos.y + 2.8, b.pos.z), 0x45ffdc, 9, 7.5);
+
+    if (b.hp <= 0) {
+      b.alive = false;
+      b.engaged = false;
+      b.invincible = false;
+      b.respawnTimer = b.cfg.respawnTime || 110;
+      const deathPos = b.pos.clone();
+      clearGarudaEffects();
+
+      const firstClear = !state.garudaShackleBroken;
+      state.garudaDefeated = (state.garudaDefeated || 0) + 1;
+      state.fireElementUnlocked = true;
+      state.heavenlyFireUnlocked = true;
+      state.heavenlyFireMastered = true;
+      state.shackleSecretRevealed = true;
+      unlockAbility('heavenly_fire', true);
+
+      AUDIO.bossVictory();
+      gainExp(b.cfg.exp, b.cfg.name);
+      gainSpiritStones(b.cfg.spiritStones || 220000, player.pos);
+      for (let d = 0; d < 2; d++) {
+        spawnLootOrb(new THREE.Vector3(player.pos.x + (d - 0.5) * 3.0, player.pos.y + 0.5, player.pos.z), DATA.rollBossDrop());
+      }
+      markUnsaved();
+      updateHUD();
+      updateBossHUD();
+
+      const showRewards = () => {
+        showBossRewardsModal({
+          bossName: '🏛️ 古國祭司・迦樓羅（地下古國遺跡 Boss）',
+          subtitle: '亡靈祭司於你的太古沙蟲巨口下灰飛煙滅！神殿盡頭的太古壁畫金光大盛，一道塵封萬年的驚天真相終於在你眼前揭開……',
+          items: [
+            {
+              icon: '📜',
+              title: '【驚天秘密揭曉】八十一道金光＝八十一道枷鎖！',
+              tag: '核心真相首度曝光',
+              desc: '壁畫上清晰刻著：昔日測靈球爆出的「八十一道金光」根本不是天驕靈根，而是封鎖於你體內的【八十一道禁忌枷鎖】！你直到這一刻才恍然大悟——原來自己一路以來每次絕境變強，全都是因為體內枷鎖一道道崩斷解放了本源之力！'
+            },
+            {
+              icon: '🔓',
+              title: '突破單道枷鎖（第 28 道 · 全屬性 +20%）',
+              tag: '共破 28 道枷鎖',
+              desc: '看透枷鎖真相的瞬間，體內第二十八道禁忌枷鎖應聲震碎，周身靈力再次暴漲！'
+            },
+            {
+              icon: '☄️',
+              title: '火行絕學晉升：【火・天火】達大成（體積變大兩倍！）',
+              tag: '2 倍巨型焚天光柱 · 2倍基傷/s × 5s',
+              desc: '【火・天火】從九霄降下的貫天火光柱體積與灼燒範圍直接翻倍（半徑 14m → 28m），遮天蔽日焚盡八荒！',
+              abilityId: 'heavenly_fire'
+            }
+          ]
+        });
+      };
+
+      startGarudaDeathCutscene(deathPos, () => {
+        if (firstClear) {
+          startShackleBreakCutscene('garuda_single', () => {
+            showToast('🏛️ 擊敗【古國祭司・迦樓羅】！破開第 28 道枷鎖、【火・天火】達大成（體積 2 倍），並揭開「八十一道金光實為枷鎖」之真相！', 'gold');
+            showRewards();
+          });
+        } else {
+          showToast('🏛️ 再次斬殺【古國祭司・迦樓羅】！獲得 85,000 修為、220,000 靈石與極品神裝！', 'gold');
+        }
+      });
+      return;
+    }
+    updateBossHUD();
+  }
+
+  const garudaDeathAnim = {
+    active: false,
+    timer: 0,
+    duration: 5.1,
+    garudaPos: new THREE.Vector3(),
+    playerPos: new THREE.Vector3(),
+    wormMeshData: null,
+    crater: null,
+    wormSummoned: false,
+    garudaSmashed: false,
+    onComplete: null
+  };
+
+  function _cleanupGarudaDeathAnim() {
+    if (garudaDeathAnim.wormMeshData && garudaDeathAnim.wormMeshData.root) {
+      scene.remove(garudaDeathAnim.wormMeshData.root);
+      garudaDeathAnim.wormMeshData = null;
+    }
+    if (garudaDeathAnim.crater) {
+      scene.remove(garudaDeathAnim.crater);
+      garudaDeathAnim.crater = null;
+    }
+  }
+
+  function startGarudaDeathCutscene(gPos, onDone) {
+    clearHeldInputs();
+    closeModals();
+    _cleanupGarudaDeathAnim();
+
+    const gy = world.getHeightAt(gPos.x, gPos.z);
+    garudaDeathAnim.active = true;
+    garudaDeathAnim.timer = 0;
+    garudaDeathAnim.wormSummoned = false;
+    garudaDeathAnim.garudaSmashed = false;
+    garudaDeathAnim.onComplete = onDone || null;
+    garudaDeathAnim.garudaPos.set(gPos.x, gy, gPos.z);
+    garudaDeathAnim.playerPos.set(gPos.x, gy, gPos.z + 18.0);
+
+    player.pos.copy(garudaDeathAnim.playerPos);
+    player.swordFlight = false;
+    player.swordFlightAlt = 0;
+    player.rotY = Math.PI;
+    if (player.meshData && player.meshData.root) {
+      player.meshData.root.position.copy(player.pos);
+      player.meshData.root.rotation.y = player.rotY;
+    }
+    if (garudaPriestBoss && garudaPriestBoss.meshData && garudaPriestBoss.meshData.root) {
+      garudaPriestBoss.meshData.root.visible = true;
+      garudaPriestBoss.meshData.root.position.copy(garudaDeathAnim.garudaPos);
+      garudaPriestBoss.meshData.root.rotation.set(0, 0, 0);
+    }
+
+    const wm = window.Entities3D.createGiantSandwormMesh();
+    wm.root.position.set(0, 0, 0);
+    wm.root.rotation.set(0, 0, 0);
+    wm.root.visible = false;
+    scene.add(wm.root);
+    garudaDeathAnim.wormMeshData = wm;
+
+    const cinema = document.getElementById('cinema-overlay');
+    const topBar = document.querySelector('#cinema-overlay .cinema-bar.top');
+    const sub = document.getElementById('cinema-subtitle');
+    if (cinema) cinema.classList.remove('hidden');
+    if (topBar) topBar.textContent = '✦ 古 國 終 焉 ・ 「 你 說 的 是 這 個 嗎 ？ 」 ✦';
+    if (sub) sub.textContent = '迦樓羅重傷單膝跪於壁畫前，瘋狂舉杖高喊：「太古沙蟲王！！聽本祭司血脈號令，快出來碾碎這個外來者！！」';
+    AUDIO.bossCharge(true);
+  }
+
+  function updateGarudaDeathCutscene(dt, elapsed) {
+    const a = garudaDeathAnim;
+    a.timer += dt;
+    const t = a.timer;
+    const sub = document.getElementById('cinema-subtitle');
+    const gp = a.garudaPos;
+    const pp = a.playerPos;
+    const wm = a.wormMeshData;
+
+    if (a.crater && a.crater.userData && a.crater.userData.swirl) {
+      a.crater.userData.swirl.rotation.z += dt * 6.5;
+    }
+
+    if (t < 1.55) {
+      if (garudaPriestBoss && garudaPriestBoss.meshData) {
+        garudaPriestBoss.meshData.root.position.set(gp.x + Math.sin(elapsed * 28) * 0.12, gp.y - 0.6, gp.z);
+        garudaPriestBoss.meshData.rightArm.rotation.x = -1.6 + Math.sin(elapsed * 10) * 0.2;
+      }
+      if (t > 1.05 && sub) {
+        sub.textContent = '……神殿死寂一片，沙海深處竟毫無回應。迦樓羅臉色驟變：「怎、怎麼回事？沙蟲王為何不聽召喚？！」';
+      }
+    } else if (t < 3.35) {
+      const p = (t - 1.55) / 1.80;
+      if (!a.wormSummoned) {
+        a.wormSummoned = true;
+        const c = window.Entities3D.createSandHoleMesh(14.5);
+        c.position.set(pp.x, pp.y + 0.12, pp.z + 16.0);
+        scene.add(c);
+        a.crater = c;
+        AUDIO.bossHeavySlam();
+        AUDIO.wolfHowl();
+        camCtrl.shakeIntensity = 1.65;
+        spawnRingVfx(new THREE.Vector3(pp.x, pp.y + 0.5, pp.z + 16.0), 3.0, 30.0, 0xffc84a, 0.9, 0.35);
+        if (sub) sub.textContent = '你神色淡然地抬手一指，身後轟然破土竄出一條 15 公尺寬的太古巨型沙蟲——你淡淡問道：「你說的是這個嗎？」';
+      }
+      if (wm && wm.segments) {
+        wm.root.visible = true;
+        const originZ = pp.z + 16.0;
+        const evalRise = (u) => {
+          const cu = Math.max(-0.5, u);
+          const y = pp.y - 18.0 + Math.sin(Math.min(1, Math.max(0, cu)) * Math.PI * 0.5) * 52.0 + (cu < 0 ? cu * 65.0 : 0);
+          const z = originZ - Math.pow(Math.max(0, cu), 1.6) * 8.0;
+          return new THREE.Vector3(pp.x, y, z);
+        };
+        const pts = [];
+        for (let i = 0; i < wm.segments.length; i++) {
+          const pt = evalRise(p - i * 0.055);
+          pts.push(pt);
+          wm.segments[i].position.copy(pt);
+        }
+        const ahead = new THREE.Vector3(gp.x, gp.y + 6.0, gp.z);
+        for (let i = 0; i < wm.segments.length; i++) {
+          wm.segments[i].lookAt(i === 0 ? ahead : pts[i - 1]);
+        }
+        if (wm.jaws) wm.jaws.forEach((j) => { j.rotation.x = -(0.55 + Math.sin(p * Math.PI) * 0.55); });
+      }
+    } else if (t < a.duration) {
+      const p = (t - 3.35) / (a.duration - 3.35);
+      if (p < 0.25 && sub) {
+        sub.textContent = '迦樓羅瞳孔驟縮、魂飛魄散：「什、什麼？！太古蟲王竟已被你收服——不可能！！啊——！！」';
+      }
+      if (wm && wm.segments) {
+        const originZ = pp.z + 16.0;
+        const evalStrike = (u) => {
+          const cu = Math.max(0, u);
+          const z = (originZ - 8.0) + (gp.z - (originZ - 8.0)) * Math.min(1.15, cu * 1.45);
+          const y = pp.y + 34.0 * Math.max(0, 1 - cu * 1.35) + Math.sin(Math.min(1, cu) * Math.PI) * 6.0 - Math.max(0, cu - 0.72) * 55.0;
+          return new THREE.Vector3(pp.x, y, z);
+        };
+        const pts = [];
+        for (let i = 0; i < wm.segments.length; i++) {
+          const pt = evalStrike(p - i * 0.048);
+          pts.push(pt);
+          wm.segments[i].position.copy(pt);
+        }
+        const ahead = evalStrike(p + 0.04);
+        for (let i = 0; i < wm.segments.length; i++) {
+          wm.segments[i].lookAt(i === 0 ? ahead : pts[i - 1]);
+        }
+        if (wm.jaws) wm.jaws.forEach((j) => { j.rotation.x = -(p < 0.45 ? 1.1 : 0.12); });
+      }
+      if (!a.garudaSmashed && p >= 0.44) {
+        a.garudaSmashed = true;
+        if (garudaPriestBoss && garudaPriestBoss.meshData && garudaPriestBoss.meshData.root) {
+          garudaPriestBoss.meshData.root.visible = false;
+        }
+        AUDIO.heavenSplitExplosion(true);
+        camCtrl.shakeIntensity = 2.0;
+        spawnRingVfx(gp, 3.0, 38.0, 0xffd24d, 1.0, 0.42);
+        spawnSparkBurst(new THREE.Vector3(gp.x, gp.y + 5.0, gp.z), 0x45ffdc, 40, 22.0);
+        if (sub) sub.textContent = '轟隆——！！太古巨型沙蟲一口將亡靈祭司吞噬碾碎，神殿盡頭的【八十一道金光壁畫】隨即綻放出耀眼金芒……';
+      }
+    }
+
+    const camTarget = new THREE.Vector3(
+      gp.x + (t < 1.55 ? 20.0 : 42.0),
+      gp.y + (t < 1.55 ? 10.0 : 20.0),
+      gp.z + (t < 1.55 ? 24.0 : 12.0)
+    );
+    if (camCtrl.shakeIntensity > 0.01) {
+      camTarget.x += (Math.random() - 0.5) * camCtrl.shakeIntensity * 1.1;
+      camTarget.y += (Math.random() - 0.5) * camCtrl.shakeIntensity * 1.1;
+      camCtrl.shakeIntensity = Math.max(0, camCtrl.shakeIntensity - dt * 1.6);
+    }
+    camera.position.lerp(camTarget, Math.min(1, dt * 5.5));
+    camera.lookAt(gp.x, gp.y + (t >= 1.55 && t < 3.8 ? 14.0 : 6.0), gp.z + 8.0);
+
+    if (t >= a.duration) {
+      a.active = false;
+      _cleanupGarudaDeathAnim();
+      const cinema = document.getElementById('cinema-overlay');
+      if (cinema) cinema.classList.add('hidden');
+      const cb = a.onComplete;
+      a.onComplete = null;
+      if (cb) cb();
+    }
+  }
+
+  function updateGarudaPriestBoss(dt, elapsed) {
+    for (let i = garudaSandHoles.length - 1; i >= 0; i--) {
+      const h = garudaSandHoles[i];
+      h.life -= dt;
+      if (h.mesh.userData && h.mesh.userData.swirl) h.mesh.userData.swirl.rotation.z += dt * 6.5;
+      if (h.life <= 0) { scene.remove(h.mesh); garudaSandHoles.splice(i, 1); }
+    }
+    for (let i = garudaBlades.length - 1; i >= 0; i--) {
+      const bl = garudaBlades[i];
+      bl.life -= dt;
+      bl.pos.addScaledVector(bl.dir, bl.speed * dt);
+      bl.mesh.position.copy(bl.pos);
+      if (!player.dead && Math.hypot(player.pos.x - bl.pos.x, player.pos.z - bl.pos.z) <= 2.8 && Math.abs((player.pos.y + 1.4) - bl.pos.y) <= 3.6) {
+        damagePlayer(bl.damage, '⚔️ 古國沙刃');
+        spawnSparkBurst(bl.pos, 0xffc857, 8, 6.0);
+        scene.remove(bl.mesh);
+        garudaBlades.splice(i, 1);
+        continue;
+      }
+      if (bl.life <= 0) { scene.remove(bl.mesh); garudaBlades.splice(i, 1); }
+    }
+    for (let i = garudaTornadoes.length - 1; i >= 0; i--) {
+      const tor = garudaTornadoes[i];
+      tor.life -= dt;
+      const dx = player.pos.x - tor.pos.x, dz = player.pos.z - tor.pos.z;
+      const dl = Math.hypot(dx, dz) || 1;
+      tor.pos.x += (dx / dl) * tor.speed * dt;
+      tor.pos.z += (dz / dl) * tor.speed * dt;
+      tor.pos.y = world.getHeightAt(tor.pos.x, tor.pos.z);
+      tor.mesh.position.copy(tor.pos);
+      if (tor.mesh.userData && tor.mesh.userData.outer) tor.mesh.userData.outer.rotation.y += dt * 7.5;
+      tor.tick -= dt;
+      if (tor.tick <= 0 && !player.dead) {
+        tor.tick = 0.25;
+        if (Math.hypot(player.pos.x - tor.pos.x, player.pos.z - tor.pos.z) <= tor.radius) {
+          damagePlayer(Math.round(tor.dps * 0.25), '🌪️ 古國沙龍捲');
+        }
+      }
+      if (tor.life <= 0) { scene.remove(tor.mesh); garudaTornadoes.splice(i, 1); }
+    }
+    for (let i = garudaWindWaves.length - 1; i >= 0; i--) {
+      const w = garudaWindWaves[i];
+      w.life -= dt;
+      w.pos.addScaledVector(w.dir, 56.0 * dt);
+      w.mesh.position.copy(w.pos);
+      w.mesh.scale.addScalar(dt * 2.2);
+      if (w.life <= 0) { scene.remove(w.mesh); garudaWindWaves.splice(i, 1); }
+    }
+
+    for (let i = garudaSummonedGuards.length - 1; i >= 0; i--) {
+      const gg = garudaSummonedGuards[i];
+      if (!gg.alive) { garudaSummonedGuards.splice(i, 1); continue; }
+      if (gg.hitFlash > 0) gg.hitFlash = Math.max(0, gg.hitFlash - dt);
+      if (gg.rootedTimer > 0) gg.rootedTimer = Math.max(0, gg.rootedTimer - dt);
+      if (gg.slowTimer > 0) gg.slowTimer = Math.max(0, gg.slowTimer - dt);
+      gg.bladeCd -= dt;
+      gg.burrowCd -= dt;
+      gg.meleeCd -= dt;
+      const dx = player.pos.x - gg.pos.x, dz = player.pos.z - gg.pos.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      gg.rotY = Math.atan2(dx, dz);
+      if (gg.rootedTimer <= 0 && dist > 6.5) {
+        const spd = (gg.cfg.moveSpeed || 9.2) * (gg.slowTimer > 0 ? 0.5 : 1.0);
+        gg.pos.x = Math.max(-68, Math.min(68, gg.pos.x + (dx / dist) * spd * dt));
+        gg.pos.z = Math.max(-6905, Math.min(-6665, gg.pos.z + (dz / dist) * spd * dt));
+      }
+      gg.pos.y = world.getHeightAt(gg.pos.x, gg.pos.z);
+      if (gg.burrowCd <= 0 && !player.dead && dist > 9.0) {
+        gg.burrowCd = 6.5;
+        _spawnGarudaSandHole(gg.pos.x, gg.pos.z, 1.3, 2.5);
+        const ang = Math.random() * Math.PI * 2;
+        gg.pos.x = Math.max(-66, Math.min(66, player.pos.x + Math.cos(ang) * 9.5));
+        gg.pos.z = Math.max(-6900, Math.min(-6668, player.pos.z + Math.sin(ang) * 9.5));
+        gg.pos.y = world.getHeightAt(gg.pos.x, gg.pos.z);
+        _spawnGarudaSandHole(gg.pos.x, gg.pos.z, 1.3, 2.5);
+      }
+      if (gg.bladeCd <= 0 && !player.dead && dist <= 56) {
+        gg.bladeCd = 2.6;
+        const orig = new THREE.Vector3(gg.pos.x, gg.pos.y + 2.2, gg.pos.z);
+        const dir = new THREE.Vector3(player.pos.x - orig.x, (player.pos.y + 1.5) - orig.y, player.pos.z - orig.z).normalize();
+        _spawnGarudaBlade(orig, dir, 1000, 40.0);
+      }
+      if (gg.meleeCd <= 0 && !player.dead && dist <= 5.5) {
+        gg.meleeCd = 1.6;
+        damagePlayer(1000, '⚔️ 沙漠保鑣');
+      }
+      if (gg.meshData && gg.meshData.root) {
+        gg.meshData.root.position.copy(gg.pos);
+        gg.meshData.root.rotation.y = gg.rotY;
+        gg.meshData.armR.rotation.x = Math.sin(elapsed * 6 + i) * 0.35;
+      }
+    }
+
+    const b = garudaPriestBoss;
+    if (!b) return;
+    if (!b.alive) {
+      b.respawnTimer -= dt;
+      if (b.respawnTimer <= 0) resetGarudaPriestBoss();
+      return;
+    }
+
+    if (b.hitFlash > 0) {
+      b.hitFlash = Math.max(0, b.hitFlash - dt);
+      if (b.hitFlash <= 0 && b.meshData && b.meshData.flashMaterials) {
+        b.meshData.flashMaterials.forEach((fm) => {
+          fm.mat.emissive.copy(fm.baseEmissive);
+          fm.mat.emissiveIntensity = fm.baseIntensity;
+        });
+      }
+    }
+    if (b.rootedTimer > 0) b.rootedTimer = Math.max(0, b.rootedTimer - dt);
+    if (b.slowTimer > 0) b.slowTimer = Math.max(0, b.slowTimer - dt);
+    if (b.basicSaberCd > 0) b.basicSaberCd = Math.max(0, b.basicSaberCd - dt);
+
+    if (b.meshData) {
+      b.meshData.body.position.y = 0.65 + Math.sin(elapsed * 2.8) * 0.35;
+      b.meshData.haloGrp.rotation.z += dt * 1.8;
+      if (b.meshData.invulnShieldMesh && b.meshData.invulnShieldMesh.visible) {
+        const su = b.meshData.invulnShieldMesh.userData;
+        su.shRing1.rotation.z += dt * 3.8;
+        su.shRing2.rotation.y -= dt * 4.4;
+      }
+    }
+
+    const sk = b.cfg.skills;
+    const distHome = Math.hypot(player.pos.x - b.home.x, player.pos.z - b.home.z);
+    const inPlayerDom = playerDomainState.active && player.pos.z <= -7450;
+
+    if (!b.engaged) {
+      if (!player.dead && !inPlayerDom && distHome <= b.cfg.aggroRange) {
+        b.engaged = true;
+        AUDIO.bossCharge(true);
+        showToast('🏛️ 【古國祭司・迦樓羅】自壁畫祭壇甦醒！「擅闖古國聖殿者，皆化黃沙！！」', 'warn');
+        updateBossHUD();
+      }
+      return;
+    }
+
+    if (player.dead || (!inPlayerDom && distHome > b.cfg.leashRange)) {
+      resetGarudaPriestBoss();
+      return;
+    }
+
+    const triggers = sk.summonGuards.hpTriggers || [0.85, 0.42];
+    if (b.summonStageIdx < triggers.length && b.hp <= b.maxHp * triggers[b.summonStageIdx] && garudaSummonedGuards.length === 0) {
+      b.summonStageIdx += 1;
+      _summonFiveGarudaGuards(b);
+    }
+
+    const dx = player.pos.x - b.pos.x, dz = player.pos.z - b.pos.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    b.rotY = Math.atan2(dx, dz);
+
+    if (b.state === 'sand_beam') {
+      b.stateTimer -= dt;
+      if (b.subPhase === 'windup') {
+        if (b.stateTimer <= 0) {
+          b.subPhase = 'fire';
+          b.stateTimer = sk.sandBeam.duration;
+          b.beamAimPos.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z) + 1.5, player.pos.z);
+          b.beamTick = 0.05;
+          if (garudaBeamMesh) garudaBeamMesh.visible = true;
+          AUDIO.bossHeavySlam();
+        }
+      } else {
+        const tx = player.pos.x - b.beamAimPos.x, tz = player.pos.z - b.beamAimPos.z;
+        const td = Math.hypot(tx, tz);
+        const mv = Math.min(td, (sk.sandBeam.maxTrackSpeed || 60.0) * dt);
+        if (td > 0.01) { b.beamAimPos.x += (tx / td) * mv; b.beamAimPos.z += (tz / td) * mv; }
+        b.beamAimPos.y = world.getHeightAt(b.beamAimPos.x, b.beamAimPos.z) + 1.5;
+        const mouthPos = new THREE.Vector3(b.pos.x, b.pos.y + 3.6, b.pos.z);
+        if (garudaBeamMesh) {
+          garudaBeamMesh.visible = true;
+          garudaBeamMesh.position.copy(mouthPos);
+          garudaBeamMesh.lookAt(b.beamAimPos);
+          const bu = garudaBeamMesh.userData;
+          if (bu) { bu.outer.rotation.y += dt * 7.5; bu.mid.rotation.y -= dt * 9.5; }
+        }
+        b.beamTick -= dt;
+        if (b.beamTick <= 0 && !player.dead) {
+          b.beamTick = 0.25;
+          const hLen = Math.hypot(b.beamAimPos.x - mouthPos.x, b.beamAimPos.z - mouthPos.z) || 1;
+          const hnx = (b.beamAimPos.x - mouthPos.x) / hLen, hnz = (b.beamAimPos.z - mouthPos.z) / hLen;
+          const apx = player.pos.x - mouthPos.x, apz = player.pos.z - mouthPos.z;
+          const proj = apx * hnx + apz * hnz;
+          const perp = Math.abs(apx * hnz - apz * hnx);
+          if (proj >= 0 && proj <= hLen + 8 && perp <= sk.sandBeam.beamRadius + 1.2) {
+            damagePlayer(Math.round(sk.sandBeam.dps * 0.25), '🌪️ 迦樓羅沙漠光束');
+          }
+        }
+        if (b.stateTimer <= 0) {
+          if (garudaBeamMesh) garudaBeamMesh.visible = false;
+          b.state = 'chase';
+          b.skillCooldown = 2.0;
+        }
+      }
+      b.meshData.root.position.copy(b.pos);
+      b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    if (b.state === 'sand_blades') {
+      b.bladeTick -= dt;
+      while (b.bladeRemaining > 0 && b.bladeTick <= 0) {
+        b.bladeTick += 0.1;
+        b.bladeRemaining -= 1;
+        const orig = new THREE.Vector3(b.pos.x + (Math.random() - 0.5) * 6, b.pos.y + 3.0, b.pos.z + (Math.random() - 0.5) * 6);
+        const dir = new THREE.Vector3(player.pos.x - orig.x, (player.pos.y + 1.5) - orig.y, player.pos.z - orig.z).normalize();
+        _spawnGarudaBlade(orig, dir, sk.sandBlades.damage, sk.sandBlades.speed);
+      }
+      if (b.bladeRemaining <= 0) { b.state = 'chase'; b.skillCooldown = 1.9; }
+    } else if (b.state === 'sandstorm') {
+      b.stateTimer -= dt;
+      if (garudaSandstormMesh) {
+        garudaSandstormMesh.visible = true;
+        garudaSandstormMesh.position.copy(b.pos);
+        if (garudaSandstormMesh.userData && garudaSandstormMesh.userData.outer) garudaSandstormMesh.userData.outer.rotation.y += dt * 6.5;
+      }
+      b.stormTick -= dt;
+      if (b.stormTick <= 0 && !player.dead) {
+        b.stormTick = 0.25;
+        if (dist <= sk.sandstorm.radius) damagePlayer(Math.round(sk.sandstorm.dps * 0.25), '🌪️ 古國沙塵暴');
+      }
+      if (b.stateTimer <= 0) {
+        if (garudaSandstormMesh) garudaSandstormMesh.visible = false;
+        b.state = 'chase';
+        b.skillCooldown = 2.0;
+      }
+    }
+
+    if (b.rootedTimer <= 0 && dist > 8.5) {
+      const spd = b.cfg.moveSpeed * (b.slowTimer > 0 ? 0.55 : 1.0);
+      b.pos.x = Math.max(-68, Math.min(68, b.pos.x + (dx / dist) * spd * dt));
+      b.pos.z = Math.max(-6905, Math.min(-6665, b.pos.z + (dz / dist) * spd * dt));
+    }
+    b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
+    if (b.basicSaberCd <= 0 && dist <= sk.basicSandSaber.range && !player.dead) {
+      b.basicSaberCd = sk.basicSandSaber.cooldown;
+      damagePlayer(sk.basicSandSaber.damage, '⚔️ 迦樓羅沙漠刀');
+      AUDIO.bossHeavySlam();
+      spawnRingVfx(b.pos, 1.5, 11.0, 0xffb838, 0.45, 0.22);
+      b.meshData.rightArm.rotation.x = -1.6;
+    } else {
+      b.meshData.rightArm.rotation.x += (0 - b.meshData.rightArm.rotation.x) * Math.min(1, dt * 6.0);
+    }
+
+    b.meshData.root.position.copy(b.pos);
+    b.meshData.root.rotation.y = b.rotY;
+
+    if (b.state !== 'sand_blades' && b.state !== 'sandstorm') {
+      b.skillCooldown -= dt;
+      if (b.skillCooldown <= 0) {
+        const cycle = ['wind_push', 'sand_beam', 'sand_blades', 'sand_burrow', 'sand_tornado', 'sandstorm'];
+        const nextSk = cycle[b.skillOrderIdx % cycle.length];
+        b.skillOrderIdx += 1;
+
+        if (nextSk === 'wind_push') {
+          const wm = window.Entities3D.createWindGaleVfxMesh();
+          wm.position.copy(b.pos);
+          wm.rotation.y = b.rotY;
+          scene.add(wm);
+          const dir = new THREE.Vector3(dx / dist, 0, dz / dist);
+          garudaWindWaves.push({ mesh: wm, pos: b.pos.clone(), dir, life: 0.95 });
+          AUDIO.dash();
+          AUDIO.bossHeavySlam();
+          if (dist <= sk.windPush.range && !player.dead) {
+            damagePlayer(sk.windPush.damage, '🌬️ 迦樓羅喚風');
+            player.knockbackTimer = sk.windPush.pushDur;
+            player.knockbackVel.set(dir.x * sk.windPush.pushSpeed, 0, dir.z * sk.windPush.pushSpeed);
+            showToast('🌬️ 【迦樓羅・喚風】狂沙勁風呼嘯襲來，將你猛力吹退！！', 'warn');
+          }
+          b.skillCooldown = 2.3;
+        } else if (nextSk === 'sand_beam') {
+          b.state = 'sand_beam';
+          b.subPhase = 'windup';
+          b.stateTimer = sk.sandBeam.windup;
+          AUDIO.bossCharge(true);
+          showToast('⚠️ 迦樓羅施展【沙漠光束】（沙蟲同款 60m/s 追擊光柱 · 1,600傷/s）！', 'warn');
+        } else if (nextSk === 'sand_blades') {
+          b.state = 'sand_blades';
+          b.bladeRemaining = sk.sandBlades.count;
+          b.bladeTick = 0.05;
+          showToast('⚔️ 迦樓羅揮杖召出【萬沙月刃】連射！', 'warn');
+        } else if (nextSk === 'sand_burrow') {
+          _spawnGarudaSandHole(b.pos.x, b.pos.z, 1.8, 3.6);
+          const ang = Math.random() * Math.PI * 2;
+          b.pos.x = Math.max(-62, Math.min(62, player.pos.x + Math.cos(ang) * 18.0));
+          b.pos.z = Math.max(-6895, Math.min(-6675, player.pos.z + Math.sin(ang) * 18.0));
+          b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
+          _spawnGarudaSandHole(b.pos.x, b.pos.z, 1.8, 3.6);
+          AUDIO.dash();
+          showToast('🕳️ 迦樓羅施展【沙洞】遁地閃現至你側翼！', 'warn');
+          b.skillCooldown = 2.0;
+        } else if (nextSk === 'sand_tornado') {
+          for (let k = 0; k < sk.sandTornado.count; k++) {
+            const a = b.rotY + (k - 1) * 0.55;
+            const tx = b.pos.x + Math.sin(a) * 10, tz = b.pos.z + Math.cos(a) * 10;
+            const m = window.Entities3D.createSandTornadoMesh(5.2, 22.0);
+            m.position.set(tx, world.getHeightAt(tx, tz), tz);
+            scene.add(m);
+            garudaTornadoes.push({ mesh: m, pos: new THREE.Vector3(tx, world.getHeightAt(tx, tz), tz), speed: sk.sandTornado.speed, life: sk.sandTornado.duration, dps: sk.sandTornado.dps, radius: sk.sandTornado.radius, tick: 0.1 });
+          }
+          AUDIO.wolfHowl();
+          showToast('🌪️ 迦樓羅捲起三道【古國沙龍捲】席捲神殿！', 'warn');
+          b.skillCooldown = 2.4;
+        } else if (nextSk === 'sandstorm') {
+          b.state = 'sandstorm';
+          b.stateTimer = sk.sandstorm.duration;
+          b.stormTick = 0.1;
+          AUDIO.bossCharge(true);
+          showToast('🌪️ 迦樓羅釋放【古國沙塵暴】籠罩整座祭壇！', 'warn');
+        }
+        updateBossHUD();
+      }
+    }
+  }
+
 
   function clearSectMasterEffects() {
     for (let i = sectMasterProjs.length - 1; i >= 0; i--) {
@@ -20916,6 +21764,8 @@
         if (berserkApeBoss && berserkApeBoss.alive && inR(berserkApeBoss.pos, 3.6)) damageBerserkApeBoss(dmg, true);
         if (redScorpionBoss && redScorpionBoss.alive && inR(redScorpionBoss.pos, 3.2)) damageRedScorpionBoss(dmg, true);
         if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && inR(sandwormKingBoss.pos, 14.0)) damageSandwormKingBoss(dmg, true);
+        if (garudaPriestBoss && garudaPriestBoss.alive && inR(garudaPriestBoss.pos, 3.8)) damageGarudaPriestBoss(dmg, true);
+        garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.5)) damageGarudaGuard(gg, dmg, true); });
         elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 2.2)) damageElderClone(cl, dmg, true); });
       }
 
@@ -21373,7 +22223,9 @@
       if (sectMasterBoss && sectMasterBoss.alive) tryBeamHit(sectMasterBoss.pos, () => damageSectMasterBoss(tickDmg, false), 0.8);
       if (berserkApeBoss && berserkApeBoss.alive) tryBeamHit(berserkApeBoss.pos, () => damageBerserkApeBoss(tickDmg, false), 1.1);
       if (redScorpionBoss && redScorpionBoss.alive) tryBeamHit(redScorpionBoss.pos, () => damageRedScorpionBoss(tickDmg, false), 0.9);
-      if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground) tryBeamHit(sandwormKingBoss.pos, () => damageSandwormKingBoss(tickDmg, false), 16.5);
+      if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground) tryBeamHit(sandwormKingBoss.pos, () => damageSandwormKingBoss(tickDmg, false), 12.0);
+      if (garudaPriestBoss && garudaPriestBoss.alive) tryBeamHit(garudaPriestBoss.pos, () => damageGarudaPriestBoss(tickDmg, false), 1.4);
+      garudaSummonedGuards.forEach((gg) => { if (gg.alive) tryBeamHit(gg.pos, () => damageGarudaGuard(gg, tickDmg, false), 1.0); });
       elderClones.forEach((cl) => { if (cl.alive) tryBeamHit(cl.pos, () => damageElderClone(cl, tickDmg, false), 0.7); });
     }
   }
@@ -22036,6 +22888,8 @@
           if (berserkApeBoss && berserkApeBoss.alive && hitAt(berserkApeBoss.pos, 3.6)) damageBerserkApeBoss(fb.damage, true);
           if (redScorpionBoss && redScorpionBoss.alive && hitAt(redScorpionBoss.pos, 3.2)) damageRedScorpionBoss(fb.damage, true);
           if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && hitAt(sandwormKingBoss.pos, 13.0)) damageSandwormKingBoss(fb.damage, true);
+          if (garudaPriestBoss && garudaPriestBoss.alive && hitAt(garudaPriestBoss.pos, 3.6)) damageGarudaPriestBoss(fb.damage, true);
+          garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitAt(gg.pos, 2.4)) damageGarudaGuard(gg, fb.damage, true); });
           elderClones.forEach((cl) => { if (cl.alive && hitAt(cl.pos, 2.0)) damageElderClone(cl, fb.damage, true); });
           ancientWaterSouls.forEach((as) => { if (as.alive && hitAt(as.pos, 1.3)) damageAncientWaterSoul(as, fb.damage, true); });
           summonedBloodWolves.forEach((sw) => { if (sw.alive && hitAt(sw.pos, 1.0)) damageSummonedBloodWolf(sw, fb.damage, true); });
@@ -25345,6 +26199,8 @@
             if (berserkApeBoss && berserkApeBoss.alive && hitR(berserkApeBoss.pos, 3.6)) damageBerserkApeBoss(bp.damage, true);
             if (redScorpionBoss && redScorpionBoss.alive && hitR(redScorpionBoss.pos, 3.2)) damageRedScorpionBoss(bp.damage, true);
             if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && hitR(sandwormKingBoss.pos, 13.0)) damageSandwormKingBoss(bp.damage, true);
+            if (garudaPriestBoss && garudaPriestBoss.alive && hitR(garudaPriestBoss.pos, 3.6)) damageGarudaPriestBoss(bp.damage, true);
+            garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitR(gg.pos, 2.4)) damageGarudaGuard(gg, bp.damage, true); });
             elderClones.forEach((cl) => { if (cl.alive && hitR(cl.pos, 2.0)) damageElderClone(cl, bp.damage, true); });
             ancientWaterSouls.forEach((as) => { if (as.alive && hitR(as.pos, 1.3)) damageAncientWaterSoul(as, bp.damage, true); });
             summonedBloodWolves.forEach((sw) => { if (sw.alive && hitR(sw.pos, 1.0)) damageSummonedBloodWolf(sw, bp.damage, true); });
@@ -25571,6 +26427,9 @@
     if (sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged) {
       resetSandwormKingBoss();
     }
+    if (garudaPriestBoss && garudaPriestBoss.alive && garudaPriestBoss.engaged) {
+      resetGarudaPriestBoss();
+    }
     clearEnemyProjectilesAndPrisons();
 
     const overlay = document.getElementById('death-overlay');
@@ -25731,8 +26590,14 @@
       checkHit(redScorpionBoss.pos, 3.4, () => damageRedScorpionBoss(dmg, isThirdHit));
     }
     if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground) {
-      checkHit(sandwormKingBoss.pos, 24.0, () => damageSandwormKingBoss(dmg, isThirdHit));
+      checkHit(sandwormKingBoss.pos, 14.0, () => damageSandwormKingBoss(dmg, isThirdHit));
     }
+    if (garudaPriestBoss && garudaPriestBoss.alive) {
+      checkHit(garudaPriestBoss.pos, 3.8, () => damageGarudaPriestBoss(dmg, isThirdHit));
+    }
+    garudaSummonedGuards.forEach((gg) => {
+      if (gg.alive) checkHit(gg.pos, 2.6, () => damageGarudaGuard(gg, dmg, isThirdHit));
+    });
     elderClones.forEach((cl) => {
       if (cl.alive) checkHit(cl.pos, 2.0, () => damageElderClone(cl, dmg, isThirdHit));
     });
@@ -25896,6 +26761,8 @@
     if (berserkApeBoss && berserkApeBoss.alive && Math.hypot(berserkApeBoss.pos.x - player.pos.x, berserkApeBoss.pos.z - player.pos.z) <= radius + 3.2) damageBerserkApeBoss(dmg, true);
     if (redScorpionBoss && redScorpionBoss.alive && Math.hypot(redScorpionBoss.pos.x - player.pos.x, redScorpionBoss.pos.z - player.pos.z) <= radius + 3.0) damageRedScorpionBoss(dmg, true);
     if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && Math.hypot(sandwormKingBoss.pos.x - player.pos.x, sandwormKingBoss.pos.z - player.pos.z) <= radius + 13.0) damageSandwormKingBoss(dmg, true);
+    if (garudaPriestBoss && garudaPriestBoss.alive && Math.hypot(garudaPriestBoss.pos.x - player.pos.x, garudaPriestBoss.pos.z - player.pos.z) <= radius + 3.6) damageGarudaPriestBoss(dmg, true);
+    garudaSummonedGuards.forEach((gg) => { if (gg.alive && Math.hypot(gg.pos.x - player.pos.x, gg.pos.z - player.pos.z) <= radius + 2.4) damageGarudaGuard(gg, dmg, true); });
     ancientWaterSouls.forEach((as) => {
       if (as.alive && Math.abs(as.pos.y - player.pos.y) <= 5.5 && Math.hypot(as.pos.x - player.pos.x, as.pos.z - player.pos.z) <= radius + 1.2) {
         damageAncientWaterSoul(as, dmg, true);
@@ -26465,6 +27332,13 @@
             bestTarget = { kind: 'sandworm_king', ref: sandwormKingBoss };
           }
         }
+        if (garudaPriestBoss && garudaPriestBoss.alive && (garudaPriestBoss.engaged || Math.hypot(garudaPriestBoss.pos.x - player.pos.x, garudaPriestBoss.pos.z - player.pos.z) < 75)) {
+          const d = Math.hypot(garudaPriestBoss.pos.x - z.pos.x, garudaPriestBoss.pos.z - z.pos.z);
+          if (d < bestDist + 16) {
+            bestDist = d;
+            bestTarget = { kind: 'garuda_priest', ref: garudaPriestBoss };
+          }
+        }
 
         if (bestTarget) {
           const tx = bestTarget.ref.pos.x;
@@ -26511,6 +27385,7 @@
             else if (bestTarget.kind === 'berserk_ape') damageBerserkApeBoss(z.damage, false);
             else if (bestTarget.kind === 'red_scorpion') damageRedScorpionBoss(z.damage, false);
             else if (bestTarget.kind === 'sandworm_king') damageSandwormKingBoss(z.damage, false);
+            else if (bestTarget.kind === 'garuda_priest') damageGarudaPriestBoss(z.damage, false);
             else if (bestTarget.kind === 'elder_clone') damageElderClone(bestTarget.ref, z.damage, false);
             else if (bestTarget.kind === 'ancient_soul') damageAncientWaterSoul(bestTarget.ref, z.damage, false);
           }
@@ -27392,7 +28267,7 @@
       const locEl = document.getElementById('minimap-loc-label');
       if (locEl) locEl.textContent = curLoc;
       const regSubEl = document.getElementById('hud-region-sub');
-      if (regSubEl) regSubEl.textContent = getCurrentRegionKey() === 'qingyun' ? '第二域・青雲篇' : '第一域・青石荒野';
+      if (regSubEl) { const rk = getCurrentRegionKey(); regSubEl.textContent = rk === 'desert' ? '第三域・西漠罪土' : (rk === 'qingyun' ? '第二域・青雲篇' : '第一域・青石荒野'); }
     }
 
     if (!sealHintShown) {
@@ -27457,7 +28332,51 @@
       const isScorpion = m.enemyKey === 'desert_scorpion';
       const isSandGang = m.enemyKey === 'sand_gang_thug';
       const isSandworm = m.enemyKey === 'desert_sandworm';
+      const isPriestGuard = m.enemyKey === 'desert_priest_guard';
       if (m.swordQiCd > 0) m.swordQiCd -= dt;
+
+      if (isPriestGuard) {
+        const dxG = player.pos.x - m.pos.x, dzG = player.pos.z - m.pos.z;
+        const distG = Math.hypot(dxG, dzG) || 1;
+        const fromHomeG = Math.hypot(m.pos.x - m.home.x, m.pos.z - m.home.z);
+        if (m.guardBladeCd === undefined) m.guardBladeCd = 1.4;
+        if (m.guardBurrowCd === undefined) m.guardBurrowCd = 5.5;
+        m.guardBladeCd -= dt;
+        m.guardBurrowCd -= dt;
+        if (!player.dead && distG <= (m.cfg.aggroRange || 52) && fromHomeG < (m.cfg.leashRange || 105)) {
+          m.rotY = Math.atan2(dxG, dzG);
+          if (m.rootedTimer <= 0 && distG > 6.0) {
+            const spd = (m.cfg.moveSpeed || 9.2) * (m.slowTimer > 0 ? 0.5 : 1.0);
+            m.pos.x += (dxG / distG) * spd * dt;
+            m.pos.z += (dzG / distG) * spd * dt;
+            world.resolveCollision(m.pos, 1.0);
+          }
+          m.pos.y = world.getHeightAt(m.pos.x, m.pos.z);
+          if (m.guardBurrowCd <= 0 && distG > 10.0) {
+            m.guardBurrowCd = 6.5;
+            _spawnGarudaSandHole(m.pos.x, m.pos.z, 1.3, 2.5);
+            const ang = Math.random() * Math.PI * 2;
+            m.pos.x = Math.max(-64, Math.min(64, player.pos.x + Math.cos(ang) * 9.5));
+            m.pos.z = Math.max(-6645, Math.min(-6435, player.pos.z + Math.sin(ang) * 9.5));
+            m.pos.y = world.getHeightAt(m.pos.x, m.pos.z);
+            _spawnGarudaSandHole(m.pos.x, m.pos.z, 1.3, 2.5);
+          }
+          if (m.guardBladeCd <= 0 && distG <= 52) {
+            m.guardBladeCd = 2.6;
+            const orig = new THREE.Vector3(m.pos.x, m.pos.y + 2.2, m.pos.z);
+            const dir = new THREE.Vector3(player.pos.x - orig.x, (player.pos.y + 1.5) - orig.y, player.pos.z - orig.z).normalize();
+            _spawnGarudaBlade(orig, dir, 1000, 40.0);
+          }
+          if (m.attackCd <= 0 && distG <= 5.5) {
+            m.attackCd = 1.5;
+            damagePlayer(1000, '⚔️ 大祭司沙漠保鑣');
+          }
+        }
+        m.meshData.root.position.copy(m.pos);
+        m.meshData.root.rotation.y = m.rotY;
+        if (m.meshData.armR) m.meshData.armR.rotation.x = Math.sin(elapsed * 5.5) * 0.3;
+        continue;
+      }
 
       // 【小沙蟲】(15000血 · 粗2倍長3倍)：平時藏在地板裡 → 玩家靠近 0.5s 預警破土猛咬 (1000傷) → 地面蠕動時不時咬人 (700傷)！
       if (isSandworm) {
@@ -28500,6 +29419,19 @@
           damageSandwormKingBoss(p.damage, true);
         }
       }
+      if (garudaPriestBoss && garudaPriestBoss.alive && !p.hitIds.has('garuda_priest')) {
+        if (Math.abs((garudaPriestBoss.pos.y + 2.5) - p.pos.y) <= 5.5 && Math.hypot(garudaPriestBoss.pos.x - p.pos.x, garudaPriestBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 2.8) {
+          p.hitIds.add('garuda_priest');
+          damageGarudaPriestBoss(p.damage, true);
+        }
+      }
+      garudaSummonedGuards.forEach((gg, gi) => {
+        const key = 'garuda_guard_' + gi;
+        if (gg.alive && !p.hitIds.has(key) && Math.hypot(gg.pos.x - p.pos.x, gg.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 1.8) {
+          p.hitIds.add(key);
+          damageGarudaGuard(gg, p.damage, true);
+        }
+      });
       elderClones.forEach((cl, ci) => {
         const key = 'elder_clone_' + ci;
         if (cl.alive && !p.hitIds.has(key) && Math.hypot(cl.pos.x - p.pos.x, cl.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 1.1) {
@@ -28639,6 +29571,9 @@
       } else if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && Math.abs((sandwormKingBoss.pos.y + 6.0) - sp.pos.y) <= 16.0 && Math.hypot(sandwormKingBoss.pos.x - sp.pos.x, sandwormKingBoss.pos.z - sp.pos.z) <= 12.5) {
         damageSandwormKingBoss(sp.damage, true);
         hit = true;
+      } else if (garudaPriestBoss && garudaPriestBoss.alive && Math.abs((garudaPriestBoss.pos.y + 2.5) - sp.pos.y) <= 5.0 && Math.hypot(garudaPriestBoss.pos.x - sp.pos.x, garudaPriestBoss.pos.z - sp.pos.z) <= 3.6) {
+        damageGarudaPriestBoss(sp.damage, true);
+        hit = true;
       } else if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs((namelessSoulBoss.pos.y + 1.6) - sp.pos.y) <= 3.2 && Math.hypot(namelessSoulBoss.pos.x - sp.pos.x, namelessSoulBoss.pos.z - sp.pos.z) < 2.6) {
         damageNamelessSoulBoss(sp.damage, true);
         hit = true;
@@ -28775,7 +29710,8 @@
       target.z = target.z * (1 - fb) + heavenCamZoom.focusPos.z * fb;
     }
     // 進入太古沙海盆地／與【太古噬沙巨蟲王】激戰時，大幅拉遠視距 (far=1250) 並平滑拉高拉遠戰場鏡頭！
-    const inSandwormBasin = player.pos.z < -5150 && player.pos.z > -6850;
+    const inSandwormBasin = player.pos.z < -5150 && player.pos.z > -6350;
+    const inAncientRuins = player.pos.z <= -6350 && player.pos.z > -7200;
     const fightingSandworm = Boolean(sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged);
     const summoningWorm = playerSummonedSandworms.length > 0;
     camCtrl.maxDist = inSandwormBasin ? 58 : 26;
@@ -28783,7 +29719,7 @@
     const goalSwDist = summoningWorm ? Math.max(36.0, fightingSandworm ? 40.0 : 36.0) : (fightingSandworm ? 30.0 : (inSandwormBasin ? 11.0 : 0));
     const goalSwH = summoningWorm ? 15.5 : (fightingSandworm ? 12.0 : (inSandwormBasin ? 4.2 : 0));
     const goalFov = (fightingSandworm || summoningWorm) ? 64 : (inSandwormBasin ? 60 : 56);
-    const goalFar = (inSandwormBasin || fightingSandworm) ? 1250 : (summoningWorm ? 750 : 220);
+    const goalFar = (inSandwormBasin || fightingSandworm) ? 1250 : (summoningWorm ? 750 : (inAncientRuins ? 460 : 220));
     camCtrl.sandwormExtraDist += (goalSwDist - camCtrl.sandwormExtraDist) * Math.min(1, dt * 2.4);
     camCtrl.sandwormExtraHeight += (goalSwH - camCtrl.sandwormExtraHeight) * Math.min(1, dt * 2.4);
     camCtrl.sandwormFov += (goalFov - camCtrl.sandwormFov) * Math.min(1, dt * 2.4);
@@ -29123,6 +30059,28 @@
       overlayCtx.fillText(bannerTxt, bx, by);
       overlayCtx.restore();
     }
+    if (garudaPriestBoss && garudaPriestBoss.alive && Math.hypot(garudaPriestBoss.pos.x - player.pos.x, garudaPriestBoss.pos.z - player.pos.z) < 140) {
+      const gp = projectToScreen(new THREE.Vector3(garudaPriestBoss.pos.x, garudaPriestBoss.pos.y + 6.2, garudaPriestBoss.pos.z));
+      if (gp) {
+        overlayCtx.font = 'bold 15px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        overlayCtx.textAlign = 'center';
+        const gTag = garudaPriestBoss.invincible ? '【🛡️無敵・先殺保鑣】' : '';
+        const gTxt = `🏛️ 古國祭司・迦樓羅${gTag}（HP ${Math.ceil(garudaPriestBoss.hp).toLocaleString()} / ${garudaPriestBoss.maxHp.toLocaleString()}）`;
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.86)'; overlayCtx.fillText(gTxt, gp.x + 1, gp.y + 1);
+        overlayCtx.fillStyle = garudaPriestBoss.invincible ? '#ffe066' : '#58ffd8'; overlayCtx.fillText(gTxt, gp.x, gp.y);
+      }
+    }
+    garudaSummonedGuards.forEach((gg) => {
+      if (!gg.alive) return;
+      const p2 = projectToScreen(new THREE.Vector3(gg.pos.x, gg.pos.y + 4.4, gg.pos.z));
+      if (p2) {
+        overlayCtx.font = 'bold 13px "PingFang TC", sans-serif';
+        overlayCtx.textAlign = 'center';
+        const t = `🛡️ 沙漠保鑣（${Math.ceil(gg.hp).toLocaleString()} / ${gg.maxHp.toLocaleString()}）`;
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.85)'; overlayCtx.fillText(t, p2.x + 1, p2.y + 1);
+        overlayCtx.fillStyle = '#ffd269'; overlayCtx.fillText(t, p2.x, p2.y);
+      }
+    });
     if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && Math.hypot(sandwormKingBoss.pos.x - player.pos.x, sandwormKingBoss.pos.z - player.pos.z) < 420) {
       const spPos = sandwormKingBoss.coreExposed && sandwormKingBoss.segPositions[2]
         ? new THREE.Vector3(sandwormKingBoss.segPositions[2].x, sandwormKingBoss.segPositions[2].y + 13.0, sandwormKingBoss.segPositions[2].z)
@@ -30090,7 +31048,7 @@
         if (btnEl) btnEl.classList.toggle('active-flight', playerFireBreath.active);
       } else if (abId === 'heavenly_fire') {
         setSlotCd(player.skillHeavenlyFireCooldown, 26.0);
-        if (costEl) costEl.textContent = playerHeavenlyFires.length > 0 ? '天火降世焚燒中' : '耗220·2倍/s×5s';
+        if (costEl) costEl.textContent = playerHeavenlyFires.length > 0 ? (state.heavenlyFireMastered ? '大成巨天火焚燒中' : '天火降世焚燒中') : (state.heavenlyFireMastered ? '大成·2倍巨柱·2倍/s' : '耗220·2倍/s×5s');
       } else if (abId === 'summon_sandworm') {
         setSlotCd(player.skillSummonSandwormCooldown, 18.0);
         if (costEl) costEl.textContent = '耗160·破土咬5倍傷';
@@ -30212,7 +31170,7 @@
             : `<div class="ab-extra">雙側法陣噴火 <strong>8 秒</strong>，每秒造成 <strong>${Math.round(atk * 0.5).toLocaleString()} 傷害（0.5 倍基傷）</strong>（擊敗太古沙蟲王達大成）｜ 冷卻 16 秒</div>`;
         } else if (ab.id === 'heavenly_fire' && unlocked) {
           const hfD = Math.round(getComputedStats().attack * 2);
-          extraInfo = `<div class="ab-extra">自九霄降下貫天巨大火光柱持續 <strong>5 秒</strong>，每秒造成 <strong>${hfD.toLocaleString()} 傷害（2 倍基傷 · 累計 10 倍）</strong>｜ 耗 220 能量 · 冷卻 26 秒</div>`;
+          extraInfo = `<div class="ab-extra">${state.heavenlyFireMastered ? '【大成・體積翻倍 2× 焚天巨柱】' : ''}自九霄降下貫天巨大火光柱持續 <strong>5 秒</strong>，每秒造成 <strong>${hfD.toLocaleString()} 傷害（2 倍基傷 · 累計 10 倍）</strong>｜ 耗 220 能量 · 冷卻 26 秒</div>`;
         } else if (ab.id === 'summon_sandworm' && unlocked) {
           const swD = Math.round(getComputedStats().attack * 5);
           extraInfo = `<div class="ab-extra">召喚太古巨型沙蟲破土猛咬敵人一口，造成 <strong>${swD.toLocaleString()} 傷害（5 倍基傷）</strong>｜ 耗 160 能量 · 冷卻 18 秒</div>`;
@@ -30255,6 +31213,7 @@
     const barWrap = document.getElementById('boss-hud');
     if (!barWrap) return;
 
+    const showGaruda = garudaPriestBoss && garudaPriestBoss.alive && garudaPriestBoss.engaged;
     const showSandwormKing = sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged;
     const showRedScorpion = redScorpionBoss && redScorpionBoss.alive && redScorpionBoss.engaged;
     const showBerserkApe = berserkApeBoss && berserkApeBoss.alive && berserkApeBoss.engaged;
@@ -30284,7 +31243,7 @@
       }
     };
 
-    if (!showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       if (AUDIO.setBgmMode) AUDIO.setBgmMode('calm');
       syncBgmBtn('calm');
@@ -30299,6 +31258,30 @@
     const castWrap = document.getElementById('boss-cast-wrap');
     const castName = document.getElementById('boss-cast-name');
     const castFill = document.getElementById('boss-cast-fill');
+
+    if (showGaruda) {
+      const gb = garudaPriestBoss;
+      const aliveG = garudaSummonedGuards.filter((x) => x.alive).length;
+      if (tagEl) tagEl.textContent = (gb.invincible && aliveG > 0)
+        ? `🛡️ 無敵護盾生效中！！請先擊殺剩餘 ${aliveG} 名沙漠保鑣破盾！`
+        : '🏛️ 地下古國壁畫神殿・亡靈大祭司（守護八十一道金光壁畫）';
+      if (nameEl) nameEl.textContent = gb.cfg.name;
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(gb.hp).toLocaleString()} / ${gb.maxHp.toLocaleString()}`;
+      document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (gb.hp / gb.maxHp) * 100)}%`;
+      if (castWrap) {
+        castWrap.classList.remove('hidden');
+        const gm = {
+          sand_beam: '🌪️ 【沙漠光束】沙蟲同款 60m/s 追擊沙柱（1,600傷/s）！',
+          sand_blades: '⚔️ 【萬沙月刃】連環月牙沙刃狂射（1,000傷）！',
+          sandstorm: '🌪️ 【古國沙塵暴】全祭壇狂沙肆虐！'
+        };
+        if (castName) castName.textContent = (gb.invincible && aliveG > 0)
+          ? `🛡️ 無敵護主中：剩餘 ${aliveG} / 5 名沙漠保鑣（50,000血）！`
+          : (gm[gb.state] || '⚔️ 沙漠刀 (3,000傷) · 喚風 · 沙洞 · 沙龍捲');
+        if (castFill) castFill.style.width = `${(gb.invincible && aliveG > 0) ? (aliveG / 5) * 100 : 100}%`;
+      }
+      return;
+    }
 
     if (showSandwormKing) {
       const swb = sandwormKingBoss;
@@ -31117,10 +32100,12 @@
 
   const regionMapImages = {
     qingshi: new Image(),
-    qingyun: new Image()
+    qingyun: new Image(),
+    desert: new Image()
   };
   regionMapImages.qingshi.src = 'assets/maps/region1_qingshi_map.jpg?v=20261216j';
   regionMapImages.qingyun.src = 'assets/maps/region2_qingyun_map.jpg?v=20261216j';
+  regionMapImages.desert.src = 'assets/maps/region3_desert_map.jpg?v=20261216dg';
   Object.values(regionMapImages).forEach((img) => {
     img.onload = () => {
       if (activeModal === 'region-map') renderRegionMapModal();
@@ -31129,7 +32114,9 @@
 
   // 區域劃分：抵達青雲篇前 (z >= -866) 全部屬於【第一域：青石荒野～百毒地宮】；踏上青雲山路起 (z < -866) 屬於【第二域：青雲篇・煙雨大河】
   function getCurrentRegionKey() {
-    return player.pos.z < -866 ? 'qingyun' : 'qingshi';
+    if (player.pos.z < -2680) return 'desert';
+    if (player.pos.z < -866) return 'qingyun';
+    return 'qingshi';
   }
 
   function renderRegionMapModal(forcedRegion) {
@@ -31144,7 +32131,9 @@
     });
     const pill = document.getElementById('region-current-pill');
     if (pill) {
-      pill.textContent = curRegion === 'qingyun'
+      pill.textContent = curRegion === 'desert'
+        ? `📍 目前位於：第三域（西漠）・${getCurrentLocationName()}`
+        : curRegion === 'qingyun'
         ? `📍 目前位於：第二域・${getCurrentLocationName()}`
         : `📍 目前位於：第一域・${getCurrentLocationName()}`;
     }
@@ -31201,7 +32190,7 @@
       }
       ctx.restore();
     };
-    drawSeal(region === 'qingyun' ? '青雲輿圖' : '青石輿圖');
+    drawSeal(region === 'desert' ? '西漠輿圖' : (region === 'qingyun' ? '青雲輿圖' : '青石輿圖'));
 
     // 3. 右下角古風羅盤方位徽記
     const drawCompass = () => {
@@ -31422,6 +32411,56 @@
         `).join('');
       }
     } else {
+      if (region === 'desert') {
+        if (titleEl) titleEl.textContent = '🏜️ 第三域：西漠罪土・無盡沙海～地下古國遺跡';
+        if (descEl) {
+          descEl.innerHTML = '轟破青雲宗宗主大殿後門踏入的無邊西漠：橫越<strong>無盡沙海</strong>、殺穿罪修盤踞的<strong>無主之城（混混聚集地＆黑市鬥獸場）</strong>、迎戰流沙地帶<strong>沙盜之王・赤蠍</strong>、穿過<strong>流沙蟲原</strong>挑戰 250 公尺<strong>太古噬沙巨蟲王</strong>，並深入北方沙洞底下的<strong>地下古國遺跡</strong>揭開【八十一道金光】之秘密！';
+        }
+        drawScrollPin(0.50, 0.92, 'rgba(130, 232, 185, 1)', 5, '↓ 無盡沙海（毒巨蠍群）', '宗主殿後門出口', 'top');
+        drawScrollPin(0.32, 0.74, state.sandGangWavesCleared ? 'rgba(92, 224, 148, 1)' : 'rgba(255, 168, 72, 1)', 6, '無主之城・混混幫', state.sandGangWavesCleared ? '120人已全殲' : '4波×30人沙幫', 'right');
+        drawScrollPin(0.68, 0.67, berserkApeBoss && berserkApeBoss.alive ? 'rgba(255, 96, 62, 1)' : 'rgba(92, 224, 148, 1)', 6.5, '黑市鬥獸場', 'Boss·狂戰魔猿', 'left');
+        drawScrollPin(0.50, 0.50, redScorpionBoss && redScorpionBoss.alive ? 'rgba(255, 72, 52, 1)' : 'rgba(92, 224, 148, 1)', 6.5, '流沙地帶', 'Boss·沙盜赤蠍', 'right');
+        drawScrollPin(0.50, 0.39, 'rgba(239, 200, 120, 1)', 5.5, '流沙蟲原', '12隻伏地小沙蟲', 'left');
+        drawScrollPin(0.50, 0.25, sandwormKingBoss && sandwormKingBoss.alive ? 'rgba(255, 142, 42, 1)' : 'rgba(92, 224, 148, 1)', 7.5, '太古沙海盆地', '巨獸·太古噬沙巨蟲王', 'right');
+        drawScrollPin(0.50, 0.10, garudaPriestBoss && garudaPriestBoss.alive ? 'rgba(82, 255, 220, 1)' : 'rgba(92, 224, 148, 1)', 7, '🏛️ 沙洞・地下古國遺跡', garudaPriestBoss && garudaPriestBoss.alive ? 'Boss·古國祭司迦樓羅' : '✅ 八十一道金光真相已破', 'bottom');
+
+        if (curRegion === 'desert') {
+          const anchors3 = [
+            { z: -2740, nx: 0.50, ny: 0.92 },
+            { z: -3850, nx: 0.45, ny: 0.72 },
+            { z: -4055, nx: 0.58, ny: 0.66 },
+            { z: -4650, nx: 0.50, ny: 0.50 },
+            { z: -4980, nx: 0.50, ny: 0.39 },
+            { z: -5780, nx: 0.50, ny: 0.25 },
+            { z: -6790, nx: 0.50, ny: 0.10 }
+          ];
+          const posMap = interpAnchors(player.pos.z, anchors3);
+          posMap.nx += Math.max(-0.22, Math.min(0.22, player.pos.x * 0.00045));
+          drawPlayerMarker(posMap.nx, posMap.ny);
+        }
+
+        if (listEl) {
+          const items = [
+            { name: '🦂 無盡沙海（毒巨蠍群）', tag: '入口沙海', cls: 'info', sub: '10 隻 8,000 血毒巨蠍，長尾劇毒泛紫 20 秒！' },
+            { name: '🏙️ 無主之城・商鋪／餐館／混混幫', tag: state.sandGangWavesCleared ? '✅ 已清剿' : '⚔️ 120人', cls: state.sandGangWavesCleared ? 'done' : 'alive', sub: '可購【沙龍捲】【沙洞】與三間餐館美食；全殲 4 波×30 沙幫混混解鎖鬥獸場情報！' },
+            { name: '🦍 黑市鬥獸場・狂戰魔猿', tag: berserkApeBoss && berserkApeBoss.alive ? '👹 80萬血' : '✅ 已破', cls: berserkApeBoss && berserkApeBoss.alive ? 'alive' : 'done', sub: '百勝半妖冠軍｜森林領域大圓滿（召刺 1.5 倍速）並送上赤蠍情報！' },
+            { name: '🦂 流沙地帶・沙盜之王赤蠍', tag: redScorpionBoss && redScorpionBoss.alive ? '👹 115萬血' : '✅ 已破', cls: redScorpionBoss && redScorpionBoss.alive ? 'alive' : 'done', sub: '領域沙漠之海｜掉普攻沙刃、沙刃、覺醒【火・噴火】！' },
+            { name: '🪱 流沙蟲原（小沙蟲群）', tag: '12 隻伏地', cls: 'info', sub: '15,000 血伏地小沙蟲｜0.5s 預警破土猛咬 1,000 傷！' },
+            { name: '👑 太古沙海盆地・太古噬沙巨蟲王', tag: sandwormKingBoss && sandwormKingBoss.alive ? '🐉 1,000萬血' : '✅ 已破', cls: sandwormKingBoss && sandwormKingBoss.alive ? 'alive' : 'done', sub: '15m×250m 起伏沙丘巨獸｜每 5 招過熱露核心 10 倍傷｜掉噴火大成、【火・天火】＆【召喚沙蟲】！' },
+            { name: '🏛️ 沙洞・地下古國遺跡（迦樓羅）', tag: garudaPriestBoss && garudaPriestBoss.alive ? '💀 100萬血' : '✅ 真相大白', cls: garudaPriestBoss && garudaPriestBoss.alive ? 'alive' : 'done', sub: `前殿 5 名 50,000 血精英保鑣 → 亡靈大祭司迦樓羅｜破第 28 鎖、天火大成 2 倍體積｜${state.shackleSecretRevealed ? '📜 已揭曉「八十一道金光＝枷鎖」真相！' : '🔒 壁畫藏有八十一道金光之秘……'}` }
+          ];
+          listEl.innerHTML = items.map((it) => `
+            <div class="region-lm-row">
+              <div class="region-lm-head">
+                <span class="region-lm-name">${it.name}</span>
+                <span class="region-lm-tag ${it.cls}">${it.tag}</span>
+              </div>
+              <div class="region-lm-sub">${it.sub}</div>
+            </div>
+          `).join('');
+        }
+        return;
+      }
       if (titleEl) titleEl.textContent = '🌊 第二域：青雲篇・煙雨江湖與浩瀚大河';
       if (descEl) {
         descEl.innerHTML = '打穿百毒地宮天花板後踏入的全新篇章：攀登<strong>青雲古鐘山頂</strong>，下山進入<strong>青雲水鄉與漕幫大碼頭</strong>，再由<strong>大河河岸</strong>施展輕功水上飄（按 H）橫渡<strong>浩瀚大河水域</strong>挑戰千年巨鼋！';
@@ -31523,6 +32562,7 @@
     if (berserkApeBoss && berserkApeBoss.alive && berserkApeBoss.engaged) resetBerserkApeBoss();
     if (redScorpionBoss && redScorpionBoss.alive && redScorpionBoss.engaged) resetRedScorpionBoss();
     if (sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged) resetSandwormKingBoss();
+    if (garudaPriestBoss && garudaPriestBoss.alive && garudaPriestBoss.engaged) resetGarudaPriestBoss();
     spiritBoatSailAnim.active = true;
     spiritBoatSailAnim.timer = 0;
     spiritBoatSailAnim.duration = 1.55;
@@ -31765,6 +32805,7 @@
     } else if (abId === 'heavenly_fire') {
       state.fireElementUnlocked = true;
       state.heavenlyFireUnlocked = true;
+      if (master) state.heavenlyFireMastered = true;
     } else if (abId === 'summon_sandworm') {
       state.summonSandwormUnlocked = true;
     } else if (abId === 'one_sword_opens_heaven') {
@@ -32185,7 +33226,7 @@
         }
         return;
       }
-      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active) return;
+      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active) return;
 
       const digitMap = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4 };
       if (e.code === 'Space') {
@@ -32806,6 +33847,7 @@
         resetWaterKingBoss();
         resetRedScorpionBoss();
         resetSandwormKingBoss();
+        resetGarudaPriestBoss();
         AUDIO.bossCharge(false);
         showToast('🔄 已將全圖 8 位 Boss 全部滿血重生刷新！', 'gold');
         return;
@@ -32982,6 +34024,17 @@
           if (playerDomainState.active) endPlayerDomainExpansion(true);
           resetSandwormKingBoss();
           tx = 0; tz = -5550; rotY = Math.PI; yaw = 0; msg = '🪱 已傳送至【太古沙海盆地】！前方為體寬 15m × 體長 250m 的 1,000 萬血【太古噬沙巨蟲王】！'; col = 0xffaa33;
+        } else if (dest === 'ancient_ruins') {
+          unlockAllGates();
+          state.waterElementUnlocked = true;
+          state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
+          state.sectMasterDefeated = Math.max(1, state.sectMasterDefeated || 0);
+          state.spiritBoatUnlocked = true;
+          if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
+          if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
+          if (playerDomainState.active) endPlayerDomainExpansion(true);
+          resetGarudaPriestBoss();
+          tx = 0; tz = -6445; rotY = Math.PI; yaw = 0; msg = '🏛️ 已傳送至沙洞底下【地下古國遺跡豪宅】！前殿有 5 名 50,000 血精英保鑣，深處壁畫神殿為 100 萬血【古國祭司・迦樓羅】！'; col = 0x58ffd8;
         }
         closeModals();
         player.pos.set(tx, world.getHeightAt(tx, tz), tz);
@@ -33719,6 +34772,11 @@
     ];
     sandwormSpots.forEach(([wx, wz]) => mobs.push(createMob({ x: wx, z: wz }, 'desert_sandworm')));
 
+    const ruinsGuardSpots = [
+      [-16, -6490], [16, -6490], [0, -6535], [-20, -6585], [20, -6585]
+    ];
+    ruinsGuardSpots.forEach(([gx, gz]) => mobs.push(createMob({ x: gx, z: gz }, 'desert_priest_guard')));
+
     initBoss();
     initCorpseDaoist();
     initBloodWolfKing();
@@ -33742,6 +34800,7 @@
     initBerserkApeBoss();
     initRedScorpionBoss();
     initSandwormKingBoss();
+    initGarudaPriestBoss();
     if (world && world.setRearWallBroken) {
       world.setRearWallBroken(Boolean(state.rearWallBroken));
     }
@@ -33891,6 +34950,12 @@
         updateRedScorpionDeathCutscene(dt, simElapsed);
         updateProjectilesAndVfx(dt, simElapsed);
         render2DOverlay(dt);
+      } else if (garudaDeathAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.45, simElapsed, player.pos);
+        updateGarudaDeathCutscene(dt, simElapsed);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
       } else if (shackleAnim.active) {
         simElapsed += dt;
         world.update(dt * 0.5, simElapsed, player.pos);
@@ -33956,6 +35021,7 @@
         if (_bossShouldTick(berserkApeBoss, 220) || berserkApeQuakeRings.length > 0 || berserkApeWindStreams.length > 0 || berserkApeCraters.length > 0 || berserkApeDebris.length > 0 || berserkApeGrabClaws.length > 0) updateBerserkApeBoss(effDt, simElapsed);
         if (_bossShouldTick(redScorpionBoss, 260) || apeIntelCutscene.active || redScorpionBlades.length > 0 || redScorpionSabers.length > 0 || redScorpionTornadoes.length > 0 || redScorpionHoles.length > 0 || (redScorpionBoss && redScorpionBoss.inDesertSeaDomain)) updateRedScorpionBoss(effDt, simElapsed);
         if (_bossShouldTick(sandwormKingBoss, 560) || sandwormKingTornadoes.length > 0 || (sandwormKingBoss && sandwormKingBoss.engaged)) updateSandwormKingBoss(effDt, simElapsed);
+        if (_bossShouldTick(garudaPriestBoss, 260) || garudaSummonedGuards.length > 0 || garudaBlades.length > 0 || garudaTornadoes.length > 0 || garudaWindWaves.length > 0 || garudaSandHoles.length > 0 || (garudaPriestBoss && garudaPriestBoss.engaged)) updateGarudaPriestBoss(effDt, simElapsed);
         updatePlayerSandAndFireSkills(dt);
         if (domainShatterVfxList.length > 0) updateDomainShatterVfx(dt);
       if (player.meshData && player.meshData.pAxeBladeMat && isPlayerWieldingPanguAxe()) {

@@ -1211,6 +1211,49 @@ window.GAME_DATA = (() => {
         overheatCore: { name: '過熱・核心外露', triggerEverySkills: 5, duration: 9.0, dmgMult: 10.0 }
       }
     },
+    desert_priest_guard: {
+      id: 'desert_priest_guard',
+      name: '大祭司沙漠保鑣',
+      shortName: '沙漠保鑣',
+      title: '古國地下遺跡豪宅精英護衛（50,000 血 · 精通沙洞＆1,000 傷沙刃！）',
+      maxHp: 50000,
+      damage: 1000,
+      exp: 6500,
+      spiritStones: 8000,
+      moveSpeed: 9.2,
+      aggroRange: 52,
+      leashRange: 105,
+      attackRange: 5.5,
+      respawnTime: 35,
+      isElite: true,
+      skills: {
+        sandBlade: { damage: 1000, speed: 40, cooldown: 2.6 },
+        sandBurrow: { cooldown: 6.5 }
+      }
+    },
+    boss_garuda_priest: {
+      id: 'boss_garuda_priest',
+      name: '古國祭司・迦樓羅',
+      shortName: '迦樓羅',
+      title: '守護大漠古國「八十一道金光」壁畫的亡靈大祭司（100 萬血 · 召五保鑣無敵／喚風／沙漠光束／3000 沙漠刀！）',
+      maxHp: 1000000,
+      exp: 85000,
+      spiritStones: 220000,
+      moveSpeed: 10.2,
+      aggroRange: 72,
+      leashRange: 155,
+      respawnTime: 110,
+      skills: {
+        basicSandSaber: { name: '沙漠刀', damage: 3000, range: 11.5, cooldown: 1.75 },
+        summonGuards: { name: '喚靈・五保鑣護主無敵', count: 5, hpTriggers: [0.85, 0.42] },
+        windPush: { name: '喚風・狂沙斥退', damage: 1200, pushSpeed: 72.0, pushDur: 0.72, range: 58.0 },
+        sandBeam: { name: '沙漠光束', windup: 0.75, duration: 4.5, maxTrackSpeed: 60.0, dps: 1600, beamRadius: 4.6 },
+        sandBlades: { name: '萬沙月刃', count: 14, damage: 1000, speed: 42.0 },
+        sandBurrow: { name: '沙洞遁影', teleportDist: 28.0 },
+        sandTornado: { name: '三連沙龍捲', count: 3, speed: 22.0, duration: 6.5, dps: 650, radius: 6.5 },
+        sandstorm: { name: '古國沙塵暴', duration: 4.5, dps: 750, radius: 42.0 }
+      }
+    },
     boss_array_elder: {
       id: 'boss_array_elder',
       name: '護宗陣道古師・陣法老者',
@@ -1783,7 +1826,7 @@ window.GAME_DATA = (() => {
       icon: '☄️',
       category: '火行絕學',
       costText: '耗220·貫天巨火柱·2倍基傷/s·5s·CD26s',
-      desc: '擊敗【太古噬沙巨蟲王】再破兩鎖解鎖的焚天神通！從九霄蒼穹降下一道巨大無比的貫天烈焰火光柱，對範圍內敵人持續焚燒 5 秒，每秒造成基礎傷害 2 倍（共 10 倍基傷）！（冷卻 26 秒）'
+      desc: '擊敗【太古噬沙巨蟲王】再破兩鎖解鎖的焚天神通！從九霄蒼穹降下一道巨大無比的貫天烈焰火光柱，對範圍內敵人持續焚燒 5 秒，每秒造成基礎傷害 2 倍（共 10 倍基傷）！擊敗【古國祭司・迦樓羅】後達【大成】，火光柱體積與範圍直接變大 2 倍！（冷卻 26 秒）'
     },
     summon_sandworm: {
       id: 'summon_sandworm',
@@ -1844,7 +1887,8 @@ window.GAME_DATA = (() => {
     { id: 'colosseum', region: '第四域・西漠罪土', name: '無主之城・黑市鬥獸場', desc: '百勝冠軍・狂戰魔猿（80萬血）擂台下', x: 0, z: -4055, radius: 140 },
     { id: 'quicksand_zone', region: '第四域・西漠罪土', name: '流沙地帶（沙盜之王・赤蠍）', desc: '無主之城北門外沙幫哨道盡頭・115萬血小 Boss 赤蠍', x: 0, z: -4565, radius: 160 },
     { id: 'sandworm_plains', region: '第四域・西漠罪土', name: '流沙蟲原（小沙蟲棲地）', desc: '赤蠍戰場北方・潛伏地底的 15000 血小沙蟲群', x: 0, z: -4805, radius: 160 },
-    { id: 'sandworm_basin', region: '第四域・西漠罪土', name: '太古沙海盆地（沙蟲王）', desc: '起伏大漠沙丘盆地・體寬 15m 長 250m 的 1,000 萬血太古噬沙巨蟲王', x: 0, z: -5450, radius: 260 }
+    { id: 'sandworm_basin', region: '第四域・西漠罪土', name: '太古沙海盆地（沙蟲王）', desc: '起伏大漠沙丘盆地・體寬 15m 長 250m 的 1,000 萬血太古噬沙巨蟲王', x: 0, z: -5450, radius: 260 },
+    { id: 'ancient_ruins', region: '第四域・西漠罪土', name: '沙洞・地下古國遺跡（迦樓羅）', desc: '沙海盡頭巨型沙洞底下的地下古國豪宅遺跡・五名精英保鑣與亡靈大祭司迦樓羅（八十一道金光壁畫）', x: 0, z: -6445, radius: 180 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)

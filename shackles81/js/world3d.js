@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -660, maxX: 660, minZ: -8100, maxZ: 122 };
+  const WORLD_BOUNDS = { minX: -660, maxX: 660, minZ: -8800, maxZ: 122 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -69,11 +69,16 @@ window.World3D = (() => {
   const ANCIENT_RUINS_HALL_CENTER = { x: 0, z: -6540 };
   const GARUDA_SANCTUM_CENTER = { x: 0, z: -6790 };
   const MURAL_WALL_Z = -6905;
-  // 四大獨立領域空間戰場（移至 z = -7750，與地下古國遺跡完全隔離、零穿模！）
-  const FIRE_PRISON_ARENA = { x: 0, z: -7750, y: 10.0, radius: 74 };
-  const SWORD_PRISON_ARENA = { x: -220, z: -7750, y: 10.0, radius: 74 };
-  const FOREST_DOMAIN_ARENA = { x: 220, z: -7750, y: 10.0, radius: 74 };
-  const DESERT_SEA_ARENA = { x: 440, z: -7750, y: 10.0, radius: 76 };
+  const RUINS_NORTH_WALL_Z = -6925;
+  // 轟碎地下古國北牆衝出後 → 遭冰龍咬飛一百公尺抵達的【寒霜冰原・太一巡察戰場】（區域守關：聖地巡察使・冷無霜）
+  const FROST_CANYON_CENTER = { x: 0, z: -7240 };
+  const LENG_WUSHUANG_CENTER = { x: 0, z: -7265 };
+  // 五大獨立領域空間戰場（移至 z = -8400，與寒霜冰原戰場完全隔離、零穿模！）
+  const FIRE_PRISON_ARENA = { x: 0, z: -8400, y: 10.0, radius: 74 };
+  const SWORD_PRISON_ARENA = { x: -220, z: -8400, y: 10.0, radius: 74 };
+  const FOREST_DOMAIN_ARENA = { x: 220, z: -8400, y: 10.0, radius: 74 };
+  const DESERT_SEA_ARENA = { x: 440, z: -8400, y: 10.0, radius: 76 };
+  const FROST_WORLD_ARENA = { x: -440, z: -8400, y: 10.0, radius: 76 };
   const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
   const RIVERBANK_CENTER = { x: 0, z: -1288 };
   const GREAT_RIVER_CENTER = { x: 0, z: -1450 };
@@ -132,11 +137,21 @@ window.World3D = (() => {
       }
     }
 
-    // -14. 四大獨立領域空間戰場 (z <= -7450)：平坦領域地坪 y = 10.0m
-    if (z <= -7450) {
+    // -14. 五大獨立領域空間戰場 (z <= -8100)：平坦領域地坪 y = 10.0m
+    if (z <= -8100) {
       return 10.0;
     }
-    // -13. 沙洞底下【地下古國遺跡豪宅】(z: -6420 .. -7040) 平坦古國地坪 y = -16.0m！
+    // -13c. 寒霜冰原・太一巡察戰場 (z <= -7045)：極寒鏡面冰原平坪 y = 6.0m！
+    if (z <= -7045) {
+      return 6.0;
+    }
+    // -13b. 轟碎地下古國北牆後的登出冰岩隧道斜坡 (-7045 < z < -6925)：由地下遺跡 (-16.0) 平順爬升至地表寒霜冰原 (+6.0)！
+    if (z < -6925) {
+      const upT = Math.max(0, Math.min(1, (-6925 - z) / 120));
+      const upSm = upT * upT * (3 - 2 * upT);
+      return -16.0 + upSm * 22.0;
+    }
+    // -13. 沙洞底下【地下古國遺跡豪宅】(z: -6420 .. -6925) 平坦古國地坪 y = -16.0m！
     if (z <= -6420) {
       return -16.0;
     }
@@ -5164,10 +5179,44 @@ window.World3D = (() => {
         ancientRuinsGroup.add(sw);
         boxWalls.push({ minX: side * 76 - 4.5, maxX: side * 76 + 4.5, minZ: -6936, maxZ: -6418 });
       }
-      const northBackWall = new THREE.Mesh(new THREE.BoxGeometry(160, 56, 8), ruinsDarkStoneMat);
-      northBackWall.position.set(0, floorY + 28, -6925);
-      ancientRuinsGroup.add(northBackWall);
-      boxWalls.push({ minX: -80, maxX: 80, minZ: -6932, maxZ: -6912 });
+      // 北側牆壁左右翼永久實體＋中央可轟碎冰裂石牆 (x: -16..+16, h: 22m)，上方高懸【八十一道金光太古壁畫】！
+      for (const side of [-1, 1]) {
+        const nwWing = new THREE.Mesh(new THREE.BoxGeometry(64, 56, 8), ruinsDarkStoneMat);
+        nwWing.position.set(side * 48, floorY + 28, -6925);
+        ancientRuinsGroup.add(nwWing);
+        boxWalls.push({ minX: side * 48 - 32, maxX: side * 48 + 32, minZ: -6932, maxZ: -6912 });
+      }
+      const nwUpper = new THREE.Mesh(new THREE.BoxGeometry(36, 34, 8), ruinsDarkStoneMat);
+      nwUpper.position.set(0, floorY + 39, -6925);
+      ancientRuinsGroup.add(nwUpper);
+
+      const ruinsWallIntactGroup = new THREE.Group();
+      const ruinsWallCenter = new THREE.Mesh(new THREE.BoxGeometry(34, 23, 8.2), ruinsDarkStoneMat);
+      ruinsWallCenter.position.set(0, floorY + 11.5, -6925);
+      ruinsWallIntactGroup.add(ruinsWallCenter);
+      const frostSeamMat = new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false });
+      for (let c = 0; c < 6; c++) {
+        const crack = new THREE.Mesh(new THREE.BoxGeometry(0.45 + (c % 2) * 0.25, 13 + (c % 3) * 3, 0.3), frostSeamMat);
+        crack.position.set((c - 2.5) * 4.8, floorY + 11 + (c % 2) * 2, -6920.6);
+        crack.rotation.z = (c % 2 === 0 ? 0.24 : -0.28);
+        ruinsWallIntactGroup.add(crack);
+      }
+      ancientRuinsGroup.add(ruinsWallIntactGroup);
+
+      const ruinsWallBrokenGroup = new THREE.Group();
+      ruinsWallBrokenGroup.visible = false;
+      const frostPortalGlow = new THREE.Mesh(new THREE.PlaneGeometry(31, 21), new THREE.MeshBasicMaterial({ color: 0x9befff, transparent: true, opacity: 0.24, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      frostPortalGlow.position.set(0, floorY + 10.5, -6925);
+      ruinsWallBrokenGroup.add(frostPortalGlow);
+      for (let rb = 0; rb < 10; rb++) {
+        const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4 + (rb % 3) * 0.7, 0), ruinsDarkStoneMat);
+        chunk.position.set((rb < 5 ? -18.5 : 18.5) + (rb % 3 - 1) * 2.2, floorY + 1.2, -6924 - (rb % 5) * 2.6);
+        ruinsWallBrokenGroup.add(chunk);
+      }
+      ancientRuinsGroup.add(ruinsWallBrokenGroup);
+      scene.userData.ruinsWallIntactGroup = ruinsWallIntactGroup;
+      scene.userData.ruinsWallBrokenGroup = ruinsWallBrokenGroup;
+      boxWalls.push({ minX: -17, maxX: 17, minZ: -6932, maxZ: -6912, tag: 'ruins_north_wall', active: true });
       for (const side of [-1, 1]) {
         const swin = new THREE.Mesh(new THREE.BoxGeometry(44, 56, 8), ruinsDarkStoneMat);
         swin.position.set(side * 56, floorY + 28, -6420);
@@ -5259,12 +5308,12 @@ window.World3D = (() => {
       mg.font = 'bold 34px serif'; mg.textAlign = 'center';
       mg.fillText('太 古 秘 錄 ・ 八 十 一 道 金 光 即 八 十 一 枷 鎖', 512, 68);
       const muralTex = new THREE.CanvasTexture(muralCanvas);
-      const muralMesh = new THREE.Mesh(new THREE.PlaneGeometry(76, 38), new THREE.MeshBasicMaterial({ map: muralTex }));
-      muralMesh.position.set(0, floorY + 21, MURAL_WALL_Z);
-      const muralFrame = new THREE.Mesh(new THREE.BoxGeometry(80, 42, 2.4), ruinsGoldMat);
-      muralFrame.position.set(0, floorY + 21, MURAL_WALL_Z - 1.5);
+      const muralMesh = new THREE.Mesh(new THREE.PlaneGeometry(72, 26), new THREE.MeshBasicMaterial({ map: muralTex }));
+      muralMesh.position.set(0, floorY + 37, MURAL_WALL_Z);
+      const muralFrame = new THREE.Mesh(new THREE.BoxGeometry(76, 29, 2.4), ruinsGoldMat);
+      muralFrame.position.set(0, floorY + 37, MURAL_WALL_Z - 1.5);
       const muralLight = new THREE.PointLight(0xffd266, 2.2, 95);
-      muralLight.position.set(0, floorY + 20, MURAL_WALL_Z + 18);
+      muralLight.position.set(0, floorY + 32, MURAL_WALL_Z + 18);
       const hallLight1 = new THREE.PointLight(0xffcb78, 1.8, 140);
       hallLight1.position.set(0, floorY + 28, ANCIENT_RUINS_HALL_CENTER.z);
       const hallLight2 = new THREE.PointLight(0x52ffd8, 1.5, 130);
@@ -5274,6 +5323,149 @@ window.World3D = (() => {
       desertRegionGroup.add(ancientRuinsGroup);
       scene.userData.ancientRuinsGroup = ancientRuinsGroup;
       scene.userData.extraCullables.push({ obj: ancientRuinsGroup, x: 0, z: -6600, halfX: 140, halfZ: 420 });
+      }
+
+      // ----------------------------------------------------------------------
+      // 5j. 轟碎地下遺跡北牆衝出 → 【寒霜冰原・太一巡察戰場】（區域守關：聖地巡察使・冷無霜）
+      // ----------------------------------------------------------------------
+      {
+      const frostCanyonGroup = new THREE.Group();
+      const iceFloorY = 6.0;
+      const frostRockMat = new THREE.MeshLambertMaterial({ color: 0x204868 });
+      const frostCrystalMat = new THREE.MeshStandardMaterial({
+        color: 0x8ef2ff,
+        emissive: 0x1a78a8,
+        emissiveIntensity: 0.62,
+        roughness: 0.16,
+        metalness: 0.35,
+        transparent: true,
+        opacity: 0.9
+      });
+      const frostGlowMat = new THREE.MeshBasicMaterial({
+        color: 0xc4fbff,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      // A. 登出斜坡冰岩隧道 (z: -6925 .. -7045)
+      const exitRampGeo = new THREE.PlaneGeometry(36, 126, 6, 18);
+      exitRampGeo.rotateX(-Math.PI * 0.5);
+      const erPos = exitRampGeo.attributes.position;
+      for (let i = 0; i < erPos.count; i++) {
+        const gz = -6985 + erPos.getZ(i);
+        const upT = Math.max(0, Math.min(1, (-6925 - gz) / 120));
+        const upSm = upT * upT * (3 - 2 * upT);
+        erPos.setY(i, -16.0 + upSm * 22.0);
+      }
+      exitRampGeo.computeVertexNormals();
+      const exitRampMesh = new THREE.Mesh(exitRampGeo, frostRockMat);
+      exitRampMesh.position.set(0, 0, -6985);
+      frostCanyonGroup.add(exitRampMesh);
+      for (const side of [-1, 1]) {
+        const tw = new THREE.Mesh(new THREE.BoxGeometry(8, 36, 126), frostRockMat);
+        tw.position.set(side * 22, -4, -6985);
+        frostCanyonGroup.add(tw);
+        boxWalls.push({ minX: side * 22 - 4.5, maxX: side * 22 + 4.5, minZ: -7048, maxZ: -6924 });
+      }
+
+      // B. 廣闊極寒鏡面冰原決戰場 (360m × 480m, z: -7045 .. -7525, y = 6.0m)
+      const fcCanvas = document.createElement('canvas'); fcCanvas.width = fcCanvas.height = 512;
+      const fcg = fcCanvas.getContext('2d');
+      const fcGrad = fcg.createRadialGradient(256, 256, 20, 256, 256, 256);
+      fcGrad.addColorStop(0, '#c8f5ff');
+      fcGrad.addColorStop(0.35, '#72c8ea');
+      fcGrad.addColorStop(0.75, '#2b6b99');
+      fcGrad.addColorStop(1, '#12314d');
+      fcg.fillStyle = fcGrad; fcg.fillRect(0, 0, 512, 512);
+      for (let rr = 42; rr <= 238; rr += 38) {
+        fcg.strokeStyle = rr % 76 === 0 ? 'rgba(224,252,255,0.68)' : 'rgba(125,232,255,0.42)';
+        fcg.lineWidth = rr % 76 === 0 ? 4.5 : 2.2;
+        fcg.beginPath(); fcg.arc(256, 256, rr, 0, Math.PI * 2); fcg.stroke();
+      }
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        fcg.strokeStyle = 'rgba(210,250,255,0.42)'; fcg.lineWidth = 2.4;
+        fcg.beginPath(); fcg.moveTo(256 + Math.cos(a) * 32, 256 + Math.sin(a) * 32);
+        fcg.lineTo(256 + Math.cos(a) * 244, 256 + Math.sin(a) * 244); fcg.stroke();
+      }
+      const fcFloorTex = new THREE.CanvasTexture(fcCanvas);
+      const fcFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(360, 480),
+        new THREE.MeshStandardMaterial({ map: fcFloorTex, roughness: 0.22, metalness: 0.28 })
+      );
+      fcFloor.rotation.x = -Math.PI * 0.5;
+      fcFloor.position.set(0, iceFloorY - 0.04, -7285);
+      frostCanyonGroup.add(fcFloor);
+
+      // 太一聖地極寒戰陣環印
+      const taiyiRing = new THREE.Mesh(new THREE.RingGeometry(46, 52, 48), frostGlowMat);
+      taiyiRing.rotation.x = -Math.PI * 0.5;
+      taiyiRing.position.set(0, iceFloorY + 0.08, LENG_WUSHUANG_CENTER.z);
+      const taiyiInnerRing = new THREE.Mesh(new THREE.RingGeometry(20, 23, 36), frostGlowMat);
+      taiyiInnerRing.rotation.x = -Math.PI * 0.5;
+      taiyiInnerRing.position.set(0, iceFloorY + 0.1, LENG_WUSHUANG_CENTER.z);
+      frostCanyonGroup.add(taiyiRing, taiyiInnerRing);
+
+      // C. 環繞決戰場的 28 座聳立巨型冰川晶峰與太一極冰碑陣
+      const spireGeo = new THREE.ConeGeometry(12, 62, 6);
+      const subSpireGeo = new THREE.ConeGeometry(6.5, 34, 5);
+      for (let i = 0; i < 28; i++) {
+        const ang = (i / 28) * Math.PI * 2;
+        const rx = Math.cos(ang) * 168;
+        const rz = -7265 + Math.sin(ang) * 212;
+        if (rz > -7068 && Math.abs(rx) < 38) continue; // 保留南側出口通道
+        const sp = new THREE.Mesh(spireGeo, i % 2 === 0 ? frostCrystalMat : frostRockMat);
+        sp.position.set(rx, iceFloorY + 26 + (i % 3) * 6, rz);
+        sp.rotation.z = (i % 2 === 0 ? 0.14 : -0.14);
+        sp.scale.set(1.0 + (i % 3) * 0.25, 0.85 + (i % 4) * 0.2, 1.0 + (i % 2) * 0.25);
+        const sub = new THREE.Mesh(subSpireGeo, frostCrystalMat);
+        sub.position.set(rx * 0.91, iceFloorY + 14, rz + (i % 2 === 0 ? 6 : -6));
+        frostCanyonGroup.add(sp, sub);
+      }
+      // 8 座懸浮太一寒霜晶碑
+      const obGeo = new THREE.OctahedronGeometry(5.5, 0);
+      const frostObelisks = [];
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        const ox = Math.cos(ang) * 92;
+        const oz = LENG_WUSHUANG_CENTER.z + Math.sin(ang) * 92;
+        const ob = new THREE.Mesh(obGeo, frostCrystalMat);
+        ob.scale.set(0.65, 2.2, 0.65);
+        ob.position.set(ox, iceFloorY + 16, oz);
+        frostCanyonGroup.add(ob);
+        frostObelisks.push({ mesh: ob, baseY: iceFloorY + 16, phase: i * 0.85 });
+      }
+      // 戰場四邊不可越出之寒冰絕壁碰撞牆
+      boxWalls.push({ minX: -178, maxX: -168, minZ: -7515, maxZ: -7045 });
+      boxWalls.push({ minX: 168, maxX: 178, minZ: -7515, maxZ: -7045 });
+      boxWalls.push({ minX: -178, maxX: 178, minZ: -7525, maxZ: -7508 });
+      for (const side of [-1, 1]) {
+        boxWalls.push({ minX: side * 102 - 76, maxX: side * 102 + 76, minZ: -7052, maxZ: -7042 });
+      }
+
+      // 240 粒寒霜戰場漫天飛雪微塵
+      const fcSnowCnt = 240;
+      const fcSnowPos = new Float32Array(fcSnowCnt * 3);
+      for (let i = 0; i < fcSnowCnt; i++) {
+        fcSnowPos[i * 3] = (Math.random() - 0.5) * 320;
+        fcSnowPos[i * 3 + 1] = iceFloorY + 1.0 + Math.random() * 44;
+        fcSnowPos[i * 3 + 2] = -7055 - Math.random() * 440;
+      }
+      const fcSnowGeo = new THREE.BufferGeometry();
+      fcSnowGeo.setAttribute('position', new THREE.BufferAttribute(fcSnowPos, 3));
+      const fcSnowPts = new THREE.Points(fcSnowGeo, new THREE.PointsMaterial({ color: 0xe0fbff, size: 1.05, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false }));
+      frostCanyonGroup.add(fcSnowPts);
+
+      const frostLight1 = new THREE.PointLight(0x88eaff, 2.0, 220);
+      frostLight1.position.set(0, iceFloorY + 42, LENG_WUSHUANG_CENTER.z);
+      frostCanyonGroup.add(frostLight1);
+
+      desertRegionGroup.add(frostCanyonGroup);
+      scene.userData.frostCanyonGroup = frostCanyonGroup;
+      scene.userData.frostCanyonAnim = { taiyiRing, taiyiInnerRing, frostObelisks, fcSnowGeo, fcSnowCnt };
+      scene.userData.extraCullables.push({ obj: frostCanyonGroup, x: 0, z: -7240, halfX: 220, halfZ: 340 });
       }
 
 
@@ -5692,6 +5884,84 @@ window.World3D = (() => {
 
       scene.userData.desertSeaAnim = { dsFloor, dsWall, dsWallTex, dsSkyHalo, dsInnerHalo, dsMotes };
       scene.add(desertSeaArenaGroup);
+
+      // ⑤ 【領域・冰封世界】(-440, 10, -8400, r = 76m)：聖地巡察使・冷無霜專屬極寒領域！
+      const frostWorldArenaGroup = new THREE.Group();
+      frostWorldArenaGroup.position.set(FROST_WORLD_ARENA.x, FROST_WORLD_ARENA.y, FROST_WORLD_ARENA.z);
+      const fwCanvas = document.createElement('canvas'); fwCanvas.width = fwCanvas.height = 512;
+      const fwg = fwCanvas.getContext('2d');
+      fwg.translate(256, 256);
+      const fwRad = fwg.createRadialGradient(0, 0, 14, 0, 0, 254);
+      fwRad.addColorStop(0, '#e8fcff'); fwRad.addColorStop(0.32, '#7ce4ff');
+      fwRad.addColorStop(0.72, '#1f6499'); fwRad.addColorStop(1, '#081c36');
+      fwg.fillStyle = fwRad; fwg.fillRect(-256, -256, 512, 512);
+      for (let rr = 28; rr <= 240; rr += 26) {
+        fwg.strokeStyle = rr % 52 === 0 ? 'rgba(232,253,255,0.88)' : 'rgba(116,225,255,0.58)';
+        fwg.lineWidth = rr % 52 === 0 ? 4.5 : 2.5;
+        fwg.beginPath(); fwg.arc(0, 0, rr, 0, Math.PI * 2); fwg.stroke();
+      }
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        fwg.strokeStyle = 'rgba(218,252,255,0.72)'; fwg.lineWidth = 3.2;
+        fwg.beginPath(); fwg.moveTo(0, 0); fwg.lineTo(Math.cos(a) * 246, Math.sin(a) * 246); fwg.stroke();
+      }
+      const fwFloorTex = new THREE.CanvasTexture(fwCanvas);
+      const fwFloor = new THREE.Mesh(new THREE.CircleGeometry(78, 44), new THREE.MeshBasicMaterial({ map: fwFloorTex, side: THREE.DoubleSide }));
+      fwFloor.rotation.x = -Math.PI / 2;
+      const fwBase = new THREE.Mesh(new THREE.CylinderGeometry(79, 81, 4.0, 28), new THREE.MeshLambertMaterial({ color: 0x0b2540 }));
+      fwBase.position.y = -2.06;
+
+      const fwWallCanvas = document.createElement('canvas'); fwWallCanvas.width = fwWallCanvas.height = 256;
+      const fwwg = fwWallCanvas.getContext('2d');
+      fwwg.clearRect(0, 0, 256, 256);
+      for (let i = 0; i < 36; i++) {
+        const y = (i / 36) * 256;
+        fwwg.strokeStyle = i % 3 === 0 ? 'rgba(230,252,255,0.82)' : (i % 2 === 0 ? 'rgba(110,224,255,0.68)' : 'rgba(56,162,235,0.52)');
+        fwwg.lineWidth = 4 + (i % 4) * 2.5;
+        fwwg.beginPath(); fwwg.moveTo(-20, y); fwwg.bezierCurveTo(90, y - 18, 170, y + 18, 276, y - 10); fwwg.stroke();
+      }
+      const fwWallTex = new THREE.CanvasTexture(fwWallCanvas);
+      fwWallTex.wrapS = fwWallTex.wrapT = THREE.RepeatWrapping;
+      fwWallTex.repeat.set(6, 2);
+      const fwWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(77, 74, 40, 40, 1, true),
+        new THREE.MeshBasicMaterial({ map: fwWallTex, color: 0xaef6ff, transparent: true, opacity: 0.66, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      fwWall.position.y = 20.0;
+      const fwSkyHalo = new THREE.Mesh(new THREE.TorusGeometry(68, 1.8, 8, 40), new THREE.MeshBasicMaterial({ color: 0x9ef6ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      fwSkyHalo.rotation.x = Math.PI / 2; fwSkyHalo.position.y = 38;
+      const fwInnerHalo = new THREE.Mesh(new THREE.TorusGeometry(44, 1.2, 8, 36), new THREE.MeshBasicMaterial({ color: 0x52c8ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false }));
+      fwInnerHalo.rotation.x = Math.PI / 2; fwInnerHalo.position.y = 45;
+      const fwMoon = new THREE.Mesh(new THREE.CircleGeometry(17, 28), new THREE.MeshBasicMaterial({ color: 0xdcfaff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      fwMoon.rotation.x = Math.PI / 2; fwMoon.position.y = 60;
+      const fwMoonRing = new THREE.Mesh(new THREE.RingGeometry(17.5, 24.5, 32), new THREE.MeshBasicMaterial({ color: 0x62d9ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      fwMoonRing.rotation.x = Math.PI / 2; fwMoonRing.position.y = 59.6;
+      frostWorldArenaGroup.add(fwFloor, fwBase, fwWall, fwSkyHalo, fwInnerHalo, fwMoon, fwMoonRing);
+
+      const fwSpireGeo = new THREE.ConeGeometry(4.6, 36, 6);
+      const fwSpireMat = new THREE.MeshStandardMaterial({ color: 0x9cf4ff, emissive: 0x1d7eb3, emissiveIntensity: 0.65, roughness: 0.15, metalness: 0.3 });
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const sp = new THREE.Mesh(fwSpireGeo, fwSpireMat);
+        sp.position.set(Math.cos(a) * 73, 17, Math.sin(a) * 73);
+        sp.rotation.z = (i % 2 === 0 ? 0.2 : -0.2);
+        frostWorldArenaGroup.add(sp);
+      }
+      const fwMoteCount = 260;
+      const fwMotePos = new Float32Array(fwMoteCount * 3);
+      for (let i = 0; i < fwMoteCount; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 6 + Math.random() * 66;
+        fwMotePos[i * 3] = Math.cos(a) * r;
+        fwMotePos[i * 3 + 1] = 1.0 + Math.random() * 34;
+        fwMotePos[i * 3 + 2] = Math.sin(a) * r;
+      }
+      const fwMoteGeo = new THREE.BufferGeometry();
+      fwMoteGeo.setAttribute('position', new THREE.BufferAttribute(fwMotePos, 3));
+      const fwMotes = new THREE.Points(fwMoteGeo, new THREE.PointsMaterial({ color: 0xe6fbff, size: 1.05, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+      frostWorldArenaGroup.add(fwMotes);
+      scene.userData.frostWorldAnim = { fwFloor, fwWall, fwWallTex, fwSkyHalo, fwInnerHalo, fwMotes };
+      scene.add(frostWorldArenaGroup);
 
       // 核心廣場外圍城牆碰撞（配合四座角樓與連接城牆）
       boxWalls.push({ minX: -162, maxX: -154, minZ: -2598, maxZ: -2529, minY: 9.0, maxY: 42.0 });
@@ -6342,6 +6612,16 @@ window.World3D = (() => {
       }
     }
 
+    function setRuinsNorthWallBroken(broken) {
+      if (scene.userData.ruinsWallIntactGroup) scene.userData.ruinsWallIntactGroup.visible = !broken;
+      if (scene.userData.ruinsWallBrokenGroup) scene.userData.ruinsWallBrokenGroup.visible = !!broken;
+      for (let i = 0; i < boxWalls.length; i++) {
+        if (boxWalls[i].tag === 'ruins_north_wall') {
+          boxWalls[i].active = !broken;
+        }
+      }
+    }
+
     function setGreenGateAwakened(awakened) {
       if (scene.userData.greenGatePortalVeil) {
         scene.userData.greenGatePortalVeil.visible = !!awakened;
@@ -6410,9 +6690,9 @@ window.World3D = (() => {
         }
       }
 
-      // 四大領域空間圓形邊界碰撞（火獄 / 劍獄 / 森林 / 沙漠之海，絕不掉出領域！）
-      if (posObj.z <= -7550) {
-        const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA];
+      // 五大領域空間圓形邊界碰撞（火獄 / 劍獄 / 森林 / 沙漠之海 / 冰封世界，絕不掉出領域！）
+      if (posObj.z <= -8200) {
+        const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA, FROST_WORLD_ARENA];
         for (let i = 0; i < arenas.length; i++) {
           const ar = arenas[i];
           if (Math.abs(posObj.x - ar.x) <= 95) {
@@ -6747,6 +7027,39 @@ window.World3D = (() => {
         }
       }
 
+      // 身處【冰封世界領域】時，驅動冰晶冰壁旋轉與暴雪旋風微塵！
+      const fwa = scene.userData.frostWorldAnim;
+      if (fwa && Math.abs(fz - FROST_WORLD_ARENA.z) < 120 && Math.abs(fx - FROST_WORLD_ARENA.x) < 120) {
+        fwa.fwFloor.rotation.z += dt * 0.16;
+        fwa.fwWall.rotation.y -= dt * 0.42;
+        if (fwa.fwWallTex) fwa.fwWallTex.offset.x = (fwa.fwWallTex.offset.x - dt * 0.28) % 1;
+        fwa.fwSkyHalo.rotation.z -= dt * 0.36;
+        if (fwa.fwInnerHalo) fwa.fwInnerHalo.rotation.z += dt * 0.58;
+        if (fwa.fwMotes) fwa.fwMotes.rotation.y -= dt * 0.65;
+      }
+
+      // 身處【寒霜冰原戰場】時，浮動太一寒霜晶碑與漫天飛雪！
+      const fca = scene.userData.frostCanyonAnim;
+      if (fca && fz < -6950 && fz > -7620) {
+        fca.taiyiRing.rotation.z += dt * 0.22;
+        fca.taiyiInnerRing.rotation.z -= dt * 0.38;
+        for (let i = 0; i < fca.frostObelisks.length; i++) {
+          const ob = fca.frostObelisks[i];
+          ob.mesh.position.y = ob.baseY + Math.sin(elapsed * 2.1 + ob.phase) * 1.4;
+          ob.mesh.rotation.y += dt * 0.9;
+        }
+        const spAttr = fca.fcSnowGeo.attributes.position;
+        if (spAttr && spAttr.array) {
+          const arr = spAttr.array;
+          for (let i = 0; i < fca.fcSnowCnt; i++) {
+            let ny = arr[i * 3 + 1] - (5.5 + (i % 5) * 1.2) * dt;
+            if (ny < 6.4) ny = 50.0;
+            arr[i * 3 + 1] = ny;
+          }
+          spAttr.needsUpdate = true;
+        }
+      }
+
       // 身處【沙漠之海領域】時，緩慢旋轉翻湧流沙海、滾動沙暴巨壁與漫天金沙微塵！
       const dsa = scene.userData.desertSeaAnim;
       if (dsa && Math.abs(fz - DESERT_SEA_ARENA.z) < 120 && Math.abs(fx - DESERT_SEA_ARENA.x) < 120) {
@@ -6977,10 +7290,14 @@ window.World3D = (() => {
       ANCIENT_RUINS_HALL_CENTER,
       GARUDA_SANCTUM_CENTER,
       MURAL_WALL_Z,
+      RUINS_NORTH_WALL_Z,
+      FROST_CANYON_CENTER,
+      LENG_WUSHUANG_CENTER,
       FIRE_PRISON_ARENA,
       SWORD_PRISON_ARENA,
       FOREST_DOMAIN_ARENA,
       DESERT_SEA_ARENA,
+      FROST_WORLD_ARENA,
       IRON_PALM_ARENA_CENTER,
       RIVERBANK_CENTER,
       GREAT_RIVER_CENTER,
@@ -7014,6 +7331,7 @@ window.World3D = (() => {
       setFirstElderCeilingState,
       setSectMasterCeilingState,
       setSectMasterBackGateOpened,
+      setRuinsNorthWallBroken,
       refreshVisibility,
       triggerBellStrike,
       resolveCollision,

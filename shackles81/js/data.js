@@ -392,6 +392,17 @@ window.GAME_DATA = (() => {
       glow: 'rgba(110, 245, 255, 0.9)',
       isRainbow: true,
       decomposeExp: 100
+    },
+    ice_special: {
+      key: 'ice_special',
+      name: '特級・冰特種',
+      tier: 7,
+      minBonus: 155,
+      maxBonus: 185,
+      color: '#8cf4ff',
+      glow: 'rgba(125, 249, 255, 0.95)',
+      isIceSpecial: true,
+      decomposeExp: 180
     }
   };
 
@@ -1540,6 +1551,97 @@ window.GAME_DATA = (() => {
           radius: 17.5
         }
       }
+    },
+    boss_leng_wushuang: {
+      id: 'boss_leng_wushuang',
+      name: '聖地巡察使・冷無霜',
+      shortName: '冷無霜',
+      title: '區域守關・中州太一聖地頂級天驕（曾測出三道金光的大帝之姿）',
+      maxHp: 3000000,         // 血量 300 萬！
+      exp: 180000,
+      spiritStones: 550000,
+      moveSpeed: 12.2,
+      aggroRange: 95,
+      leashRange: 280,
+      respawnTime: 130,
+      skills: {
+        basicIceSlash: {
+          name: '冰劍氣',
+          damage: 3000,        // 普攻冰劍氣 3,000 傷
+          cooldown: 1.55,
+          speed: 52.0,
+          range: 78.0
+        },
+        iceAge: {
+          name: '冰河時代',
+          windup: 0.85,
+          maxRadius: 56.0,
+          expandSpeed: 48.0,
+          damage: 2500,
+          freezeDuration: 2.5  // 手碰地板冰塊快速散開，冰封玩家 2.5 秒！
+        },
+        frostBeam: {
+          name: '冰凍光',
+          windup: 0.75,
+          duration: 4.5,
+          dps: 1500,           // 與沙蟲同款追蹤光柱，每秒 1,500 傷
+          maxTrackSpeed: 58.0,
+          beamRadius: 3.6
+        },
+        giantIceBlock: {
+          name: '大冰塊',
+          windup: 1.35,        // 50×50 公尺超巨型冰塊預警落下
+          size: 50.0,
+          damage: 7000         // 傷害 7,000！
+        },
+        iceSwordShatter: {
+          name: '冰劍・瞬斬碎身',
+          behindWarn: 0.38,    // 瞬移到玩家背後極短示警後 0.1 秒砍出！
+          slashDelay: 0.1,     // 0.1 秒極速拔劍砍出
+          hitRange: 10.5,
+          energyCost: 1000,    // 玩家用法力凝聚身體消耗 1,000 能量（不足 1,000 直接死亡！）
+          damage: 6000         // 凝聚肉身仍受 6,000 傷
+        },
+        iceDragonBite: {
+          name: '冰龍咬殺',
+          windup: 0.72,
+          speed: 62.0,
+          hitRadius: 7.5,
+          damage: 7000,        // 傷害 7,000
+          knockbackDist: 100.0 // 咬飛一百公尺！
+        },
+        frostGale: {
+          name: '冰氣',
+          windup: 0.82,
+          width: 48.0,
+          speed: 44.0,
+          damage: 6000,        // 單面冰風，衝刺閃躲！沒閃到受 6,000 傷＋凍住
+          freezeDuration: 2.2
+        },
+        tenIceSwords: {
+          name: '十劍天降',
+          count: 10,           // 十把冰劍依次從天上掉下來
+          interval: 0.34,
+          fallTime: 0.65,
+          hitRadius: 5.2,
+          damage: 5000         // 每把 5,000 傷！
+        },
+        iceSpikeRing: {
+          name: '冰刺圍殺',
+          ringRadius: 11.5,
+          escapeTime: 1.45,    // 一圈冰刺圍住玩家，須按衝刺逃出！
+          damage: 7000         // 沒衝出去被大冰刺刺穿，受 7,000 傷！
+        },
+        frostWorldDomain: {
+          name: '領域・冰封世界',
+          hpTrigger: 0.6,      // 血量 ≤ 60% 展開【領域・冰封世界】
+          duration: 34.0,
+          spikePerSec: 3.0,    // 整個領域每秒約 3 根天降冰刺
+          spikeDamage: 3000,   // 每根 3,000 傷
+          windInterval: 4.5,   // 領域內不斷有冰風吹來
+          windPushSpeed: 22.0
+        }
+      }
     }
   };
 
@@ -1835,6 +1937,22 @@ window.GAME_DATA = (() => {
       category: '沙蟲傳承',
       costText: '耗160·破土猛咬5倍基傷·CD18s',
       desc: '擊敗【太古噬沙巨蟲王】奪得的西漠霸主秘術！於目標敵人腳下召喚太古巨型沙蟲破土衝出猛咬一口，造成基礎傷害 5 倍的恐怖重創與漫天沙爆！（冷卻 18 秒）'
+    },
+    meteor_fall: {
+      id: 'meteor_fall',
+      name: '火・流星降落',
+      icon: '🟣',
+      category: '火行大圓滿',
+      costText: '耗280·3顆50×50m紫隕·每顆5倍基傷·CD32s',
+      desc: '擊敗【聖地巡察使・冷無霜】連開三道枷鎖覺醒的火行最終能力大圓滿！自九天星穹引下 3 顆直徑 50×50 公尺的超巨型毀滅紫色隕石接連砸落，每顆皆造成基礎傷害 5 倍的滅世爆擊與最頂級星爆衝擊波！（冷卻 32 秒）'
+    },
+    summon_ice_dragon: {
+      id: 'summon_ice_dragon',
+      name: '太一冰龍',
+      icon: '🐉',
+      category: '極冰聖術',
+      costText: '耗180·召喚冰龍衝咬擊飛＋冰封·CD20s',
+      desc: '擊敗中州太一聖地天驕【冷無霜】奪得的極冰龍術！抬手召出太古寒霜冰龍咆哮衝向敵陣，狠咬並擊飛沿途敵人，造成基礎傷害 5.5 倍的極寒重創與 2.5 秒冰封！（冷卻 20 秒）'
     }
   };
 
@@ -1888,7 +2006,8 @@ window.GAME_DATA = (() => {
     { id: 'quicksand_zone', region: '第四域・西漠罪土', name: '流沙地帶（沙盜之王・赤蠍）', desc: '無主之城北門外沙幫哨道盡頭・115萬血小 Boss 赤蠍', x: 0, z: -4565, radius: 160 },
     { id: 'sandworm_plains', region: '第四域・西漠罪土', name: '流沙蟲原（小沙蟲棲地）', desc: '赤蠍戰場北方・潛伏地底的 15000 血小沙蟲群', x: 0, z: -4805, radius: 160 },
     { id: 'sandworm_basin', region: '第四域・西漠罪土', name: '太古沙海盆地（沙蟲王）', desc: '起伏大漠沙丘盆地・體寬 15m 長 250m 的 1,000 萬血太古噬沙巨蟲王', x: 0, z: -5450, radius: 260 },
-    { id: 'ancient_ruins', region: '第四域・西漠罪土', name: '沙洞・地下古國遺跡（迦樓羅）', desc: '沙海盡頭巨型沙洞底下的地下古國豪宅遺跡・五名精英保鑣與亡靈大祭司迦樓羅（八十一道金光壁畫）', x: 0, z: -6445, radius: 180 }
+    { id: 'ancient_ruins', region: '第四域・西漠罪土', name: '沙洞・地下古國遺跡（迦樓羅）', desc: '沙海盡頭巨型沙洞底下的地下古國豪宅遺跡・五名精英保鑣與亡靈大祭司迦樓羅（八十一道金光壁畫）', x: 0, z: -6445, radius: 180 },
+    { id: 'frost_canyon', region: '第四域・西漠罪土', name: '寒霜冰原・太一巡察戰場（冷無霜）', desc: '擊碎地下古國北牆衝出後遭冰龍咬飛抵達的極寒決戰場・區域守關 300 萬血聖地巡察使冷無霜', x: 0, z: -7130, radius: 220 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)
@@ -1930,6 +2049,19 @@ window.GAME_DATA = (() => {
     };
   }
 
+  function createIceSpecialSword() {
+    return {
+      id: 'relic_ice_special_sword',
+      name: '冰劍・太一寒霜',
+      slot: 'weapon',
+      rarity: 'ice_special',
+      bonus: 165,
+      isIceSpecialSword: true,
+      locked: true,
+      desc: '【特級・冰特種神器】擊敗太一聖地巡察使・冷無霜獲得的極冰帝器（非彩虹品階，攻擊 +165%）！裝備後身旁懸浮【四座極冰法陣】，持續朝附近敵人噴射 4 道冰凍光束（每道每秒造成 0.25 倍基傷），且每一次揮擊皆會激射 3 枚極寒冰刺貫穿敵陣！'
+    };
+  }
+
   return {
     PROLOGUE_CHAPTERS,
     REALM_STAGES,
@@ -1958,6 +2090,7 @@ window.GAME_DATA = (() => {
     createPanguHeavenAxe,
     createWanHuoSword,
     createReviveAmulet,
+    createIceSpecialSword,
     rollEquipment,
     rollMobDrop,
     rollBossDrop,

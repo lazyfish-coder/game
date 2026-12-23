@@ -589,6 +589,63 @@ window.Entities3D = (() => {
     playerWanHuoBackArray.userData = { spinGrp: whArrSpin, outerRing: whArrOuter };
     spine.add(playerWanHuoBackArray);
 
+    // 專屬【特級・冰特種：冰劍・太一寒霜】（非彩虹，極致菱面冰晶神器！）
+    const playerIceSpecialSwordGroup = new THREE.Group();
+    playerIceSpecialSwordGroup.position.set(0, -0.34, 0.08);
+    playerIceSpecialSwordGroup.rotation.x = Math.PI * 0.45;
+    playerIceSpecialSwordGroup.visible = false;
+    const iceGripMat = new THREE.MeshStandardMaterial({ color: 0xdcf8ff, emissive: 0x38bdf8, emissiveIntensity: 0.45, metalness: 0.85, roughness: 0.16 });
+    const iceBladeMat = new THREE.MeshStandardMaterial({ color: 0xbef8ff, emissive: 0x45d6ff, emissiveIntensity: 0.95, metalness: 0.35, roughness: 0.08, transparent: true, opacity: 0.92 });
+    const iceCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const iceAuraMat = new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const isGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.34, 8), iceGripMat);
+    const isPommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), iceBladeMat);
+    isPommel.position.y = -0.2;
+    const isGuardL = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.42, 4), iceBladeMat);
+    isGuardL.position.set(-0.18, 0.18, 0); isGuardL.rotation.z = 1.18;
+    const isGuardR = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.42, 4), iceBladeMat);
+    isGuardR.position.set(0.18, 0.18, 0); isGuardR.rotation.z = -1.18;
+    const isGuardGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), iceCoreMat);
+    isGuardGem.position.set(0, 0.16, 0);
+    const isBlade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.72, 0.042), iceBladeMat);
+    isBlade.position.y = 1.04;
+    const isTip = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.44, 4), iceBladeMat);
+    isTip.position.y = 2.12; isTip.rotation.y = Math.PI * 0.25;
+    const isSpine = new THREE.Mesh(new THREE.BoxGeometry(0.044, 1.64, 0.056), iceCoreMat);
+    isSpine.position.y = 1.04;
+    const isAura = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 2.04, 8, 1, true), iceAuraMat);
+    isAura.position.y = 1.14;
+    playerIceSpecialSwordGroup.add(isGrip, isPommel, isGuardL, isGuardR, isGuardGem, isBlade, isTip, isSpine, isAura);
+    armR.elbow.add(playerIceSpecialSwordGroup);
+
+    // 裝備【冰劍・太一寒霜】時身旁懸浮【四座寒霜法陣】（可各噴射一道冰凍光束！）
+    const playerFourIceArraysGroup = new THREE.Group();
+    playerFourIceArraysGroup.visible = false;
+    const fourIceArrays = [];
+    const iceArrRingGeo = new THREE.TorusGeometry(0.56, 0.026, 8, 28);
+    const iceArrInnerGeo = new THREE.RingGeometry(0.28, 0.36, 18);
+    const iceArrCrystalGeo = new THREE.OctahedronGeometry(0.12, 0);
+    const iceArrRingMat = new THREE.MeshBasicMaterial({ color: 0x8ef7ff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+    const iceArrInnerMat = new THREE.MeshBasicMaterial({ color: 0xd8fcff, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const iceArrOffs = [
+      { x: -1.45, y: 2.05, z: -0.35 },
+      { x: 1.45, y: 2.05, z: -0.35 },
+      { x: -1.15, y: 1.05, z: 0.38 },
+      { x: 1.15, y: 1.05, z: 0.38 }
+    ];
+    for (let k = 0; k < 4; k++) {
+      const ag = new THREE.Group();
+      ag.position.set(iceArrOffs[k].x, iceArrOffs[k].y, iceArrOffs[k].z);
+      const r1 = new THREE.Mesh(iceArrRingGeo, iceArrRingMat);
+      const r2 = new THREE.Mesh(iceArrInnerGeo, iceArrInnerMat);
+      const cr = new THREE.Mesh(iceArrCrystalGeo, iceCoreMat);
+      ag.add(r1, r2, cr);
+      playerFourIceArraysGroup.add(ag);
+      fourIceArrays.push({ grp: ag, basePos: iceArrOffs[k], phase: k * 1.57 });
+    }
+    playerFourIceArraysGroup.userData = { arrays: fourIceArrays };
+    root.add(playerFourIceArraysGroup);
+
     // ========================================================================
     // 玩家身上實體顯現的四部位裝備視覺模組（純外觀美化，零數值增減！）
     // ========================================================================
@@ -1038,6 +1095,8 @@ window.Entities3D = (() => {
       playerPanguAxeGroup,
       playerWanHuoSwordGroup,
       playerWanHuoBackArray,
+      playerIceSpecialSwordGroup,
+      playerFourIceArraysGroup,
       pAxeBladeMat,
       bladeMat,
       flyBladeMat,
@@ -1166,6 +1225,15 @@ window.Entities3D = (() => {
       aura: 0x70f8ff,
       robeTint: 0x261a44,
       tier: 6
+    },
+    ice_special: {
+      main: 0xbaf7ff,
+      emissive: 0x45d6ff,
+      trim: 0xe6fbff,
+      vein: 0xffffff,
+      aura: 0x7df9ff,
+      robeTint: 0x0b2e4a,
+      tier: 7
     }
   };
 
@@ -1173,11 +1241,12 @@ window.Entities3D = (() => {
     if (!md || !md.eqVisuals || !equipped) return;
     const eq = md.eqVisuals;
 
-    // 1. ⚔️ 武器外觀（劍身色澤、劍氣光膜、華麗護手、劍穗流蘇、傳說翻江鎮雲劍／海皇傳奇三叉戟專屬外觀）
+    // 1. ⚔️ 武器外觀（劍身色澤、劍氣光膜、華麗護手、劍穗流蘇、傳說翻江鎮雲劍／海皇傳奇三叉戟／特級冰劍專屬外觀）
     const wp = equipped.weapon;
     const isTrident = Boolean(wp && (wp.isTrident || wp.id === 'relic_water_trident' || (wp.name && wp.name.includes('三叉戟'))));
     const isPanguAxe = Boolean(wp && (wp.isPanguAxe || wp.id === 'relic_pangu_axe' || (wp.name && wp.name.includes('開天斧'))));
     const isWanHuoSword = Boolean(wp && (wp.isWanHuoSword || wp.id === 'relic_wan_huo_sword' || (wp.name && wp.name.includes('萬火劍'))));
+    const isIceSpecialSword = Boolean(wp && (wp.isIceSpecialSword || wp.id === 'relic_ice_special_sword' || wp.rarity === 'ice_special'));
     if (md.playerTridentGroup) {
       md.playerTridentGroup.visible = isTrident;
     }
@@ -1190,7 +1259,13 @@ window.Entities3D = (() => {
     if (md.playerWanHuoBackArray) {
       md.playerWanHuoBackArray.visible = isWanHuoSword;
     }
-    md.swordGroup.visible = !isTrident && !isPanguAxe && !isWanHuoSword;
+    if (md.playerIceSpecialSwordGroup) {
+      md.playerIceSpecialSwordGroup.visible = isIceSpecialSword;
+    }
+    if (md.playerFourIceArraysGroup) {
+      md.playerFourIceArraysGroup.visible = isIceSpecialSword;
+    }
+    md.swordGroup.visible = !isTrident && !isPanguAxe && !isWanHuoSword && !isIceSpecialSword;
     if (!wp) {
       md.swordGroup.scale.set(1, 1, 1);
       md.bladeMat.color.setHex(0xeff7ff);
@@ -11977,6 +12052,387 @@ window.Entities3D = (() => {
     return grp;
   }
 
+  // ==========================================================================
+  // 【區域守關】聖地巡察使・冷無霜（三道金光帝姿・太一極冰仙尊）＋ 全套極冰招式 & 紫隕究極爆炸 VFX！
+  // ==========================================================================
+  function createLengWushuangMesh() {
+    const root = new THREE.Group();
+    const body = new THREE.Group();
+    body.position.y = 0.8;
+    root.add(body);
+
+    const flashMaterials = [];
+    const track = (mat) => {
+      flashMaterials.push({ mat, baseEmissive: mat.emissive ? mat.emissive.clone() : new THREE.Color(0), baseIntensity: mat.emissiveIntensity || 0 });
+      return mat;
+    };
+
+    const robeMat = track(new THREE.MeshStandardMaterial({ color: 0xe6f8ff, emissive: 0x165278, emissiveIntensity: 0.42, roughness: 0.35, metalness: 0.28 }));
+    const azureTrimMat = track(new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.65, roughness: 0.22, metalness: 0.65 }));
+    const crystalMat = track(new THREE.MeshStandardMaterial({ color: 0xbaf8ff, emissive: 0x5ae2ff, emissiveIntensity: 0.92, roughness: 0.1, metalness: 0.42, transparent: true, opacity: 0.92 }));
+    const skinMat = track(new THREE.MeshStandardMaterial({ color: 0xf7ece6, roughness: 0.55 }));
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0xcfe9ff, emissive: 0x1f5c8a, emissiveIntensity: 0.35, roughness: 0.4 });
+    const goldThreeMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 1.38, 2.75, 14), robeMat);
+    skirt.position.y = 1.38;
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.42, 1.25, 12), robeMat);
+    torso.position.y = 3.15;
+    const sash = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.09, 8, 20), azureTrimMat);
+    sash.rotation.x = Math.PI * 0.5; sash.position.y = 2.65;
+    const pauldronsL = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.72, 5), crystalMat);
+    pauldronsL.position.set(-0.74, 3.68, 0); pauldronsL.rotation.z = 0.85;
+    const pauldronsR = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.72, 5), crystalMat);
+    pauldronsR.position.set(0.74, 3.68, 0); pauldronsR.rotation.z = -0.85;
+    body.add(skirt, torso, sash, pauldronsL, pauldronsR);
+
+    const cape = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 3.1), new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+    cape.position.set(0, 2.25, -0.58); cape.rotation.x = 0.14;
+    body.add(cape);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), skinMat);
+    head.position.y = 4.18;
+    const hairBack = new THREE.Mesh(new THREE.ConeGeometry(0.56, 2.2, 8), hairMat);
+    hairBack.position.set(0, 3.35, -0.28); hairBack.rotation.x = 0.18;
+    const crownBase = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.045, 6, 16), crystalMat);
+    crownBase.rotation.x = Math.PI * 0.5; crownBase.position.y = 4.46;
+    const crownSpire = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.78, 4), crystalMat);
+    crownSpire.position.set(0, 4.86, 0.08);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x9ef9ff });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), eyeMat); eyeL.position.set(-0.14, 4.22, 0.34);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), eyeMat); eyeR.position.set(0.14, 4.22, 0.34);
+    body.add(head, hairBack, crownBase, crownSpire, eyeL, eyeR);
+
+    // 背後【三道金光帝印】＋太一極冰仙環！
+    const threeBeamsGrp = new THREE.Group();
+    threeBeamsGrp.position.set(0, 3.65, -0.82);
+    for (let i = -1; i <= 1; i++) {
+      const beam = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 3.4), goldThreeMat);
+      beam.position.set(i * 0.75, 0.45, 0);
+      beam.rotation.z = -i * 0.22;
+      threeBeamsGrp.add(beam);
+    }
+    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.06, 8, 32), new THREE.MeshBasicMaterial({ color: 0x8cf4ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    threeBeamsGrp.add(haloRing);
+    body.add(threeBeamsGrp);
+
+    const leftArm = new THREE.Group(); leftArm.position.set(-0.72, 3.5, 0);
+    const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.24, 1.35, 8), robeMat); lSleeve.position.y = -0.6;
+    leftArm.add(lSleeve);
+    const rightArm = new THREE.Group(); rightArm.position.set(0.72, 3.5, 0);
+    const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.24, 1.35, 8), robeMat); rSleeve.position.y = -0.6;
+    const bossSword = new THREE.Group();
+    bossSword.position.set(0, -1.2, 0.25); bossSword.rotation.x = Math.PI * 0.42;
+    const bsBlade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.9, 0.07), crystalMat); bsBlade.position.y = 1.45;
+    const bsTip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.65, 4), crystalMat); bsTip.position.y = 3.2;
+    const bsGuard = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.14, 0.14), azureTrimMat); bsGuard.position.y = 0.08;
+    bossSword.add(bsBlade, bsTip, bsGuard);
+    rightArm.add(rSleeve, bossSword);
+    body.add(leftArm, rightArm);
+
+    const footRing = new THREE.Mesh(new THREE.RingGeometry(1.8, 2.35, 32), new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.65, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    footRing.rotation.x = -Math.PI * 0.5; footRing.position.y = 0.12;
+    root.add(footRing);
+
+    return { root, body, leftArm, rightArm, threeBeamsGrp, haloRing, footRing, flashMaterials };
+  }
+
+  function createIceDragonMesh(scale = 1.0) {
+    const root = new THREE.Group();
+    const scaleMat = new THREE.MeshStandardMaterial({ color: 0x9ef6ff, emissive: 0x1d88c4, emissiveIntensity: 0.72, roughness: 0.16, metalness: 0.45 });
+    const crystalMat = new THREE.MeshStandardMaterial({ color: 0xe6fbff, emissive: 0x67e8f9, emissiveIntensity: 0.95, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.92 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const auraMat = new THREE.MeshBasicMaterial({ color: 0x62d9ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+
+    const headGrp = new THREE.Group();
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.8, 4.2), scaleMat);
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 3.6), scaleMat);
+    jaw.position.set(0, -1.15, 0.3); jaw.rotation.x = 0.28;
+    const throatGlow = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xc2fbff }));
+    throatGlow.position.set(0, -0.3, 0.9);
+    for (const side of [-1, 1]) {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.38, 3.6, 5), crystalMat);
+      horn.position.set(side * 1.15, 1.75, -1.35); horn.rotation.x = -0.82; horn.rotation.z = -side * 0.25;
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), eyeMat);
+      eye.position.set(side * 1.18, 0.48, 0.75);
+      const fang = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.1, 4), crystalMat);
+      fang.position.set(side * 0.88, -0.85, 1.75); fang.rotation.x = Math.PI;
+      headGrp.add(horn, eye, fang);
+    }
+    headGrp.add(snout, jaw, throatGlow);
+    root.add(headGrp);
+
+    const segments = [];
+    for (let i = 0; i < 14; i++) {
+      const seg = new THREE.Group();
+      const t = i / 13;
+      const r = (1.65 - t * 1.15);
+      const bodySeg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r, 2.4, 8), scaleMat);
+      bodySeg.rotation.x = Math.PI * 0.5;
+      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.35 * (1 - t * 0.45), 2.2 * (1 - t * 0.4), 4), crystalMat);
+      fin.position.set(0, r + 0.65, 0); fin.rotation.x = -0.35;
+      seg.add(bodySeg, fin);
+      if (i === 2 || i === 7) {
+        for (const side of [-1, 1]) {
+          const claw = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.2, 5), crystalMat);
+          claw.position.set(side * (r + 0.8), -0.9, 0); claw.rotation.z = side * 0.65;
+          seg.add(claw);
+        }
+      }
+      seg.position.set(0, 0, -2.4 - i * 2.15);
+      root.add(seg);
+      segments.push(seg);
+    }
+    const frostAura = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 1.4, 28, 10, 1, true), auraMat);
+    frostAura.rotation.x = Math.PI * 0.5; frostAura.position.z = -13;
+    root.add(frostAura);
+    root.scale.setScalar(scale);
+    root.userData = { headGrp, jaw, segments };
+    return root;
+  }
+
+  function createGiantIceBlockMesh() {
+    const grp = new THREE.Group();
+    const iceMat = new THREE.MeshStandardMaterial({
+      color: 0xa5f3fc,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.55,
+      roughness: 0.12,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.86
+    });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xe0fbff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false });
+    const mainBlock = new THREE.Mesh(new THREE.BoxGeometry(50, 24, 50), iceMat);
+    const innerCore = new THREE.Mesh(new THREE.BoxGeometry(40, 16, 40), coreMat);
+    const edgeFrame = new THREE.Mesh(new THREE.BoxGeometry(50.6, 24.4, 50.6), new THREE.MeshBasicMaterial({ color: 0xc2fbff, wireframe: true, transparent: true, opacity: 0.42 }));
+    grp.add(mainBlock, innerCore, edgeFrame);
+    const icicleGeo = new THREE.ConeGeometry(2.8, 10, 5);
+    for (let ix = -1; ix <= 1; ix++) {
+      for (let iz = -1; iz <= 1; iz++) {
+        const ic = new THREE.Mesh(icicleGeo, iceMat);
+        ic.position.set(ix * 15, -16, iz * 15);
+        ic.rotation.x = Math.PI;
+        grp.add(ic);
+      }
+    }
+    return grp;
+  }
+
+  function createIceSwordProjMesh(isGiant = false) {
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: 0xbaf8ff, emissive: 0x38bdf8, emissiveIntensity: 0.9, roughness: 0.12, metalness: 0.4, transparent: true, opacity: 0.92 });
+    const core = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const s = isGiant ? 2.6 : 1.15;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.46 * s, 4.6 * s, 0.16 * s), mat);
+    blade.position.y = 2.3 * s;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.36 * s, 1.3 * s, 4), mat);
+    tip.position.y = 5.1 * s;
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.14 * s, 4.4 * s, 0.2 * s), core);
+    spine.position.y = 2.3 * s;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(1.5 * s, 0.25 * s, 0.25 * s), mat);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.12 * s, 0.14 * s, 1.1 * s, 6), mat);
+    grip.position.y = -0.6 * s;
+    grp.add(blade, tip, spine, guard, grip);
+    return grp;
+  }
+
+  function createFrostBeamMesh() {
+    const grp = new THREE.Group();
+    const len = 110;
+    const outer = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.6, 3.8, len, 14, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    outer.rotation.x = Math.PI * 0.5; outer.position.z = len * 0.5;
+    const mid = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.4, 2.2, len, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x9ef7ff, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    mid.rotation.x = Math.PI * 0.5; mid.position.z = len * 0.5;
+    const core = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.85, len, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    core.rotation.x = Math.PI * 0.5; core.position.z = len * 0.5;
+    const muzzle = new THREE.Mesh(
+      new THREE.TorusGeometry(3.2, 0.28, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xc8fbff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    grp.add(outer, mid, core, muzzle);
+    grp.userData = { outer, mid, core, muzzle };
+    return grp;
+  }
+
+  function createFrostGaleWallMesh() {
+    const grp = new THREE.Group();
+    const wall = new THREE.Mesh(
+      new THREE.BoxGeometry(48, 12, 2.2),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    wall.position.y = 6.0;
+    const coreLine = new THREE.Mesh(
+      new THREE.BoxGeometry(48, 1.4, 2.6),
+      new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    coreLine.position.y = 4.2;
+    grp.add(wall, coreLine);
+    const shardGeo = new THREE.ConeGeometry(0.85, 5.2, 4);
+    const shardMat = new THREE.MeshBasicMaterial({ color: 0xbaf8ff, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (let i = 0; i < 12; i++) {
+      const sh = new THREE.Mesh(shardGeo, shardMat);
+      sh.rotation.x = Math.PI * 0.5;
+      sh.position.set(-22 + i * 4.0, 2.0 + (i % 4) * 2.4, 0.8);
+      grp.add(sh);
+    }
+    return grp;
+  }
+
+  function createIceSpikeMesh(scale = 1.0) {
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: 0xb8f8ff, emissive: 0x22b8f0, emissiveIntensity: 0.85, roughness: 0.1, metalness: 0.38, transparent: true, opacity: 0.92 });
+    const core = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.65 * scale, 4.2 * scale, 5), mat);
+    cone.position.y = 2.1 * scale;
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.28 * scale, 3.6 * scale, 4), core);
+    inner.position.y = 2.0 * scale;
+    grp.add(cone, inner);
+    return grp;
+  }
+
+  function createPlayerIceFreezeBlockMesh() {
+    const grp = new THREE.Group();
+    const iceMat = new THREE.MeshStandardMaterial({ color: 0xa5f3fc, emissive: 0x38bdf8, emissiveIntensity: 0.65, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.58 });
+    const block = new THREE.Mesh(new THREE.OctahedronGeometry(1.75, 0), iceMat);
+    block.scale.set(0.95, 1.55, 0.95);
+    block.position.y = 1.65;
+    const wire = new THREE.Mesh(new THREE.OctahedronGeometry(1.82, 0), new THREE.MeshBasicMaterial({ color: 0xe6fbff, wireframe: true, transparent: true, opacity: 0.72 }));
+    wire.scale.set(0.95, 1.55, 0.95);
+    wire.position.y = 1.65;
+    grp.add(block, wire);
+    return grp;
+  }
+
+  function createPurpleMeteorMesh() {
+    const grp = new THREE.Group();
+    const rockGeo = new THREE.IcosahedronGeometry(25.0, 2);
+    const rockMat = new THREE.MeshStandardMaterial({
+      color: 0x2c0a4a,
+      emissive: 0x9b1dff,
+      emissiveIntensity: 1.15,
+      roughness: 0.58,
+      metalness: 0.25
+    });
+    const meteorCore = new THREE.Mesh(rockGeo, rockMat);
+    const veinShell = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(25.6, 1),
+      new THREE.MeshBasicMaterial({ color: 0xe879f9, wireframe: true, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const plasmaShell = new THREE.Mesh(
+      new THREE.SphereGeometry(27.8, 22, 16),
+      new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    const tailOuter = new THREE.Mesh(
+      new THREE.ConeGeometry(27.0, 96.0, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x9333ea, transparent: true, opacity: 0.44, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    tailOuter.position.y = 52.0;
+    const tailInner = new THREE.Mesh(
+      new THREE.ConeGeometry(16.0, 74.0, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xf5d0fe, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    tailInner.position.y = 42.0;
+    const ring1 = new THREE.Mesh(
+      new THREE.TorusGeometry(30.5, 1.5, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    ring1.rotation.x = Math.PI * 0.45;
+    const ring2 = new THREE.Mesh(
+      new THREE.TorusGeometry(33.0, 1.1, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    ring2.rotation.y = Math.PI * 0.38;
+
+    grp.add(meteorCore, veinShell, plasmaShell, tailOuter, tailInner, ring1, ring2);
+    grp.userData = { meteorCore, veinShell, plasmaShell, tailOuter, tailInner, ring1, ring2 };
+    return grp;
+  }
+
+  function createPurpleMeteorExplosionMesh() {
+    const grp = new THREE.Group();
+    const flashCore = new THREE.Mesh(
+      new THREE.SphereGeometry(14, 18, 14),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1.0, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const plasmaDome = new THREE.Mesh(
+      new THREE.SphereGeometry(22, 22, 16),
+      new THREE.MeshBasicMaterial({ color: 0xc026d3, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    const outerDome = new THREE.Mesh(
+      new THREE.SphereGeometry(28, 22, 16),
+      new THREE.MeshBasicMaterial({ color: 0x7e22ce, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    const mushroomPillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(16, 26, 86, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    mushroomPillar.position.y = 43;
+    const mushroomCap = new THREE.Mesh(
+      new THREE.SphereGeometry(34, 20, 14),
+      new THREE.MeshBasicMaterial({ color: 0xd946ef, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    mushroomCap.scale.set(1.35, 0.55, 1.35);
+    mushroomCap.position.y = 82;
+
+    const rings = [];
+    const ringColors = [0xf5d0fe, 0xe879f9, 0x9333ea];
+    for (let i = 0; i < 3; i++) {
+      const r = new THREE.Mesh(
+        new THREE.TorusGeometry(24 + i * 6, 2.2 - i * 0.4, 8, 40),
+        new THREE.MeshBasicMaterial({ color: ringColors[i], transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      r.rotation.x = Math.PI * 0.5 + (i - 1) * 0.24;
+      r.position.y = 3.0 + i * 5.0;
+      grp.add(r);
+      rings.push(r);
+    }
+
+    const bolts = [];
+    const boltMat = new THREE.MeshBasicMaterial({ color: 0xf5d0fe, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.2, 54, 5), boltMat);
+      b.position.set(Math.cos(a) * 26, 26, Math.sin(a) * 26);
+      b.rotation.z = Math.cos(a) * 0.52;
+      b.rotation.x = -Math.sin(a) * 0.52;
+      grp.add(b);
+      bolts.push(b);
+    }
+
+    const debris = [];
+    const debGeo = new THREE.DodecahedronGeometry(3.2, 0);
+    const debMat = new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (let i = 0; i < 28; i++) {
+      const d = new THREE.Mesh(debGeo, debMat);
+      const a = (i / 28) * Math.PI * 2 + (i % 3) * 0.18;
+      const spd = 28 + (i % 5) * 14;
+      const vy = 22 + (i % 4) * 14;
+      d.position.set(Math.cos(a) * 10, 4, Math.sin(a) * 10);
+      grp.add(d);
+      debris.push({ mesh: d, vx: Math.cos(a) * spd, vy, vz: Math.sin(a) * spd });
+    }
+
+    const crater = new THREE.Mesh(
+      new THREE.RingGeometry(12, 48, 36),
+      new THREE.MeshBasicMaterial({ color: 0xc026d3, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    crater.rotation.x = -Math.PI * 0.5; crater.position.y = 0.25;
+
+    grp.add(flashCore, plasmaDome, outerDome, mushroomPillar, mushroomCap, crater);
+    grp.userData = { flashCore, plasmaDome, outerDome, mushroomPillar, mushroomCap, rings, bolts, debris, crater };
+    return grp;
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -12091,6 +12547,16 @@ window.Entities3D = (() => {
     createDesertPriestGuardMesh,
     createGarudaPriestMesh,
     createWindGaleVfxMesh,
+    createLengWushuangMesh,
+    createIceDragonMesh,
+    createGiantIceBlockMesh,
+    createIceSwordProjMesh,
+    createFrostBeamMesh,
+    createFrostGaleWallMesh,
+    createIceSpikeMesh,
+    createPlayerIceFreezeBlockMesh,
+    createPurpleMeteorMesh,
+    createPurpleMeteorExplosionMesh,
     createSmallSandwormMesh,
     animateSmallSandworm,
     createLootOrbMesh

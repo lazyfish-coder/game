@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261216df" />
+  <link rel="stylesheet" href="css/style.css?v=20261216dh" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 
@@ -19,6 +19,7 @@
     <!-- 3D 渲染容器與 2D 螢幕投影層 -->
     <div id="webgl-container"></div>
     <canvas id="overlay-canvas"></canvas>
+    <div id="frost-freeze-overlay"></div>
 
     <!-- 說書人開場序章 -->
     <div id="storyteller-overlay" class="overlay storyteller-overlay active">
@@ -660,6 +661,14 @@
                 <span class="tp-title">👑 太古沙海盆地・沙蟲王（1,000萬血）</span>
                 <span class="tp-sub">起伏大漠沙丘！體寬 15m×體長 250m · 甩尾打飛100m／300m衝刺咬／60速吐沙柱／20沙龍捲／每5招過熱10倍核心！</span>
               </button>
+              <button class="auth-tp-card danger" data-auth-tp="ancient_ruins">
+                <span class="tp-title">🏛️ 沙洞地下・古國遺跡（迦樓羅・100萬血）</span>
+                <span class="tp-sub">前殿 5 名 50,000 血精英沙漠保鑣 → 深處壁畫神殿【古國祭司・迦樓羅】（召保鑣無敵／喚風／沙漠光束／3000刀）！</span>
+              </button>
+              <button class="auth-tp-card danger" data-auth-tp="frost_canyon">
+                <span class="tp-title">❄️ 區域守關・聖地巡察使冷無霜（300萬血）</span>
+                <span class="tp-sub">轟碎遺跡北牆遭冰龍咬飛抵達的寒霜戰場 · 10大極冰絕學＋領域冰封世界 · 破三鎖獲紫隕流星＆冰龍＆特級冰劍！</span>
+              </button>
             </div>
           </div>
         </div>
@@ -696,8 +705,10 @@
               <button id="btn-auth-give-trident" class="mini-btn synth">🔱 獲得傳奇三叉戟</button>
               <button id="btn-auth-give-pangu-axe" class="mini-btn rarity-artifact">🪓 賜予神器開天斧</button>
               <button id="btn-auth-give-wan-huo-sword" class="mini-btn rarity-artifact">🔥 賜予神器萬火劍</button>
+              <button id="btn-auth-give-ice-sword" class="mini-btn rarity-ice_special">❄️ 賜予特級冰劍（冰特種）</button>
               <button id="btn-auth-give-spirit-boat" class="mini-btn rarity-legendary">⛵ 賜予神舟＆全航點</button>
               <button id="btn-auth-replay-gate-smash" class="mini-btn rarity-artifact">💥 播放「轟爛宗主後門」動畫</button>
+              <button id="btn-auth-replay-ruins-wall" class="mini-btn rarity-ice_special">🐉 播放「轟碎地下北牆→冰龍咬飛」動畫</button>
               <button id="btn-auth-give-revive-amulet" class="mini-btn rarity-artifact">🔮 賜予彩色回魂飾</button>
             </div>
           </div>
@@ -1047,8 +1058,7 @@
           <div class="upgrade-row">
             <div>
               <div class="up-title">💊 體修丹 <span class="up-step">前 5 顆遞減 +10/8/6/4/2%（上限 +30%，超過當點心）</span></div>
-              <div id="shop-body-pill-detail" class="up-detail">擊敗青雲宗守門傀儡掉落！前 5 顆永久遞減強化全屬性共 +30%（第 6 顆起當小點心微回 5%），或賣千面鬼換
-                100,000 靈石！
+              <div id="shop-body-pill-detail" class="up-detail">擊敗青雲宗守門傀儡掉落！前 5 顆永久遞減強化全屬性共 +30%（第 6 顆起當小點心微回 5%），或賣千面鬼換 100,000 靈石！
               </div>
             </div>
             <div class="shop-multi-btns">
@@ -1137,6 +1147,7 @@
         <div class="author-tabs" id="region-map-tabs">
           <button class="author-tab-btn active" data-region-tab="qingshi">🗺️ 第一域：青石荒野～百毒地宮</button>
           <button class="author-tab-btn" data-region-tab="qingyun">🌊 第二域：青雲篇・煙雨大河</button>
+          <button class="author-tab-btn" data-region-tab="desert">🏜️ 第三域：西漠罪土・大漠遺跡</button>
           <span id="region-current-pill" class="region-current-pill">📍 目前位於：第一域</span>
         </div>
 
@@ -1242,14 +1253,14 @@
   </div>
 
   <!-- 遊戲腳本依序載入 -->
-  <script src="js/data.js?v=20261216df"></script>
-  <script src="js/audio.js?v=20261216df"></script>
-  <script src="js/boss_vfx_sfx.js?v=20261216df"></script>
-  <script src="js/boss_models3d.js?v=20261216df"></script>
-  <script src="js/storyteller.js?v=20261216df"></script>
-  <script src="js/world3d.js?v=20261216df"></script>
-  <script src="js/entities3d.js?v=20261216df"></script>
-  <script src="js/main.js?v=20261216df"></script>
+  <script src="js/data.js?v=20261216dh"></script>
+  <script src="js/audio.js?v=20261216dh"></script>
+  <script src="js/boss_vfx_sfx.js?v=20261216dh"></script>
+  <script src="js/boss_models3d.js?v=20261216dh"></script>
+  <script src="js/storyteller.js?v=20261216dh"></script>
+  <script src="js/world3d.js?v=20261216dh"></script>
+  <script src="js/entities3d.js?v=20261216dh"></script>
+  <script src="js/main.js?v=20261216dh"></script>
 </body>
 
 </html>

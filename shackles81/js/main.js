@@ -6457,7 +6457,7 @@
       if (sectMasterBoss && sectMasterBoss.alive && inR(sectMasterBoss.pos, 2.8)) damageSectMasterBoss(d, true);
       if (berserkApeBoss && berserkApeBoss.alive && inR(berserkApeBoss.pos, 3.4)) damageBerserkApeBoss(d, true);
       if (redScorpionBoss && redScorpionBoss.alive && inR(redScorpionBoss.pos, 3.2)) damageRedScorpionBoss(d, true);
-      if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && inR(sandwormKingBoss.pos, 22.0)) damageSandwormKingBoss(d, true);
+      if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && inR(sandwormKingBoss.pos, 13.0)) damageSandwormKingBoss(d, true);
       elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 1.8)) damageElderClone(cl, d, true); });
       ancientWaterSouls.forEach((as) => { if (as.alive && inR(as.pos, 1.2)) damageAncientWaterSoul(as, d, true); });
     }
@@ -16530,7 +16530,7 @@
         let hit = false;
         for (let k = 0; k < targets.length; k++) {
           const t = targets[k];
-          const swExtra = (t.ref === sandwormKingBoss) ? 18.0 : 0;
+          const swExtra = (t.ref === sandwormKingBoss) ? 11.0 : 0;
           if (Math.hypot(t.pos.x - sb.pos.x, t.pos.z - sb.pos.z) <= sb.hitRadius + 1.5 + swExtra && Math.abs((t.pos.y + 1.5) - sb.pos.y) <= 4.5 + swExtra) {
             t.hit(sb.damage);
             spawnSparkBurst(sb.pos, 0xffb84d, 5, 5.0);
@@ -16584,7 +16584,7 @@
           const targets = _getAllAliveCombatTargets();
           for (let i = 0; i < targets.length; i++) {
             const t = targets[i];
-            const extraR = (t.ref === sandwormKingBoss) ? 18.0 : 2.5;
+            const extraR = (t.ref === sandwormKingBoss) ? 11.0 : 2.5;
             const dAim = Math.hypot(t.pos.x - aim.x, t.pos.z - aim.z);
             const rx = t.pos.x - player.pos.x, rz = t.pos.z - player.pos.z;
             const proj = rx * nx + rz * nz;
@@ -16614,7 +16614,7 @@
           const targets = _getAllAliveCombatTargets();
           for (let i = 0; i < targets.length; i++) {
             const t = targets[i];
-            const extraR = (t.ref === sandwormKingBoss) ? 18.0 : 0;
+            const extraR = (t.ref === sandwormKingBoss) ? 11.0 : 0;
             const rx = t.pos.x - player.pos.x;
             const rz = t.pos.z - player.pos.z;
             const proj = rx * fwdX + rz * fwdZ;
@@ -16652,7 +16652,7 @@
         const targets = _getAllAliveCombatTargets();
         for (let k = 0; k < targets.length; k++) {
           const t = targets[k];
-          const extraR = (t.ref === sandwormKingBoss) ? 18.0 : 2.5;
+          const extraR = (t.ref === sandwormKingBoss) ? 11.0 : 2.5;
           if (Math.hypot(t.pos.x - hf.pos.x, t.pos.z - hf.pos.z) <= hf.radius + extraR) {
             t.hit(tickDmg);
             spawnSparkBurst(new THREE.Vector3(t.pos.x, t.pos.y + 3.0, t.pos.z), 0xff4d18, 6, 8.5);
@@ -16691,7 +16691,7 @@
         const targets = _getAllAliveCombatTargets();
         for (let k = 0; k < targets.length; k++) {
           const t = targets[k];
-          const extraR = (t.ref === sandwormKingBoss) ? 18.0 : 2.5;
+          const extraR = (t.ref === sandwormKingBoss) ? 11.0 : 2.5;
           if (Math.hypot(t.pos.x - sw.pos.x, t.pos.z - sw.pos.z) <= sw.radius + extraR) {
             t.hit(biteDmg);
           }
@@ -17102,15 +17102,15 @@
     let d = Math.hypot(awayX, awayZ);
     if (d < 0.5) { awayX = 0; awayZ = 1; d = 1; }
     awayX /= d; awayZ /= d;
-    const startDist = Math.max(16.0, Math.min(22.0, d));
+    const startDist = Math.max(12.0, Math.min(16.0, d));
     const psx = scorpPos.x + awayX * startDist;
     const psz = scorpPos.z + awayZ * startDist;
     redScorpionDeathAnim.playerStart.set(psx, world.getHeightAt(psx, psz), psz);
-    const prx = scorpPos.x + awayX * (startDist + 30.0);
-    const prz = scorpPos.z + awayZ * (startDist + 30.0);
+    const prx = scorpPos.x + awayX * (startDist + 24.0);
+    const prz = scorpPos.z + awayZ * (startDist + 24.0);
     redScorpionDeathAnim.playerRetreat.set(prx, world.getHeightAt(prx, prz), prz);
-    const dvx = scorpPos.x + awayX * (startDist + 6.5);
-    const dvz = scorpPos.z + awayZ * (startDist + 6.5);
+    const dvx = scorpPos.x + awayX * (startDist + 4.5);
+    const dvz = scorpPos.z + awayZ * (startDist + 4.5);
     redScorpionDeathAnim.divePos.set(dvx, world.getHeightAt(dvx, dvz), dvz);
 
     player.pos.copy(redScorpionDeathAnim.playerStart);
@@ -17127,14 +17127,15 @@
       redScorpionBoss.meshData.root.position.copy(redScorpionDeathAnim.scorpPos);
     }
 
-    const cIn = window.Entities3D.createSandHoleMesh(21.5);
+    const cIn = window.Entities3D.createSandHoleMesh(12.5);
     cIn.position.set(scorpPos.x, gy + 0.1, scorpPos.z);
     cIn.scale.setScalar(0.15);
     scene.add(cIn);
     redScorpionDeathAnim.craterIn = cIn;
 
     const wm = window.Entities3D.createGiantSandwormMesh();
-    wm.root.position.set(scorpPos.x, gy - 48, scorpPos.z);
+    wm.root.position.set(0, 0, 0);
+    wm.root.rotation.set(0, 0, 0);
     wm.root.visible = false;
     scene.add(wm.root);
     redScorpionDeathAnim.wormMeshData = wm;
@@ -17164,7 +17165,56 @@
     const nz = dirZ / dirLen;
     const sideX = -nz;
     const sideZ = nx;
-    const wormYaw = Math.atan2(nx, nz);
+    const diveDist = Math.hypot(a.divePos.x - sp.x, a.divePos.z - sp.z);
+    // 真正的 3D 垂直破土 → 高空拋物線拱撲 → 垂直鑽地軌跡函數（徹底根治歐拉角平行飛來問題！）
+    const evalCutsceneWormPos = (st) => {
+      if (st <= 0.90) {
+        // 潛伏於赤蠍正下方地底，筆直向上準備破土
+        return new THREE.Vector3(sp.x, sp.y - 16.0 - (0.90 - st) * 44.0, sp.z);
+      }
+      if (st <= 2.05) {
+        // 垂直破土沖天（先從地底筆直向上衝出 28 公尺吞掉赤蠍，絕不平行飛來！）
+        const u = (st - 0.90) / 1.15;
+        const y = sp.y - 16.0 + u * 44.0;
+        const fwd = Math.pow(u, 2.2) * 3.0;
+        return new THREE.Vector3(sp.x + nx * fwd, y, sp.z + nz * fwd);
+      }
+      if (st <= 3.05) {
+        // 從高空 28m 處畫出巨大垂直拱弧朝玩家猛撲並扎向 divePos！
+        const u = (st - 2.05) / 1.0;
+        const fwd = 3.0 + u * (diveDist - 3.0);
+        const y = sp.y + 28.0 * (1 - u * u) + Math.sin(u * Math.PI) * 6.5 - u * 4.0;
+        return new THREE.Vector3(sp.x + nx * fwd, y, sp.z + nz * fwd);
+      }
+      // 一頭垂直鑽進 divePos 沙坑深處消失！
+      const u = (st - 3.05) / Math.max(0.1, a.duration - 3.05);
+      const y = a.divePos.y - 4.0 - u * 78.0;
+      return new THREE.Vector3(a.divePos.x, y, a.divePos.z);
+    };
+
+    const poseCutsceneWorm = (curT, jawOpen) => {
+      if (!wm || !wm.segments) return;
+      wm.root.visible = true;
+      wm.root.position.set(0, 0, 0);
+      wm.root.rotation.set(0, 0, 0);
+      const dtSeg = 0.085;
+      const pts = [];
+      for (let i = 0; i < wm.segments.length; i++) {
+        const pt = evalCutsceneWormPos(curT - i * dtSeg);
+        // 輕微扭動更像活體巨蟲
+        const wriggle = Math.sin(elapsed * 7.5 - i * 0.5) * (i === 0 ? 0.15 : 0.45);
+        pt.x += sideX * wriggle;
+        pt.z += sideZ * wriggle;
+        pts.push(pt);
+        wm.segments[i].position.copy(pt);
+      }
+      const ahead = evalCutsceneWormPos(curT + 0.05);
+      for (let i = 0; i < wm.segments.length; i++) {
+        const target = i === 0 ? ahead : pts[i - 1];
+        wm.segments[i].lookAt(target);
+      }
+      for (let j = 0; j < wm.jaws.length; j++) wm.jaws[j].rotation.x = -Math.max(0.08, jawOpen);
+    };
 
     if (a.craterIn && a.craterIn.userData && a.craterIn.userData.swirl) {
       a.craterIn.userData.swirl.rotation.z += dt * 5.2;
@@ -17186,22 +17236,9 @@
       camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.55 + p * 0.65);
     } else if (t < 2.05) {
       const p = (t - 0.90) / 1.15;
-      if (wm) {
-        wm.root.visible = true;
-        wm.root.rotation.set(0, wormYaw, 0);
-        const headY = sp.y - 12.0 + Math.sin(Math.min(1, p * 1.05) * Math.PI * 0.5) * 44.0;
-        const headFwd = p * 4.5;
-        wm.root.position.set(sp.x + nx * headFwd, headY, sp.z + nz * headFwd);
-        wm.root.rotation.x = -Math.PI * 0.46 + p * 0.32;
-        for (let i = 0; i < wm.segments.length; i++) {
-          const seg = wm.segments[i];
-          seg.position.x = Math.sin(elapsed * 8.0 - i * 0.55) * (0.45 + i * 0.08);
-          seg.position.y = Math.cos(elapsed * 6.5 - i * 0.45) * 0.35;
-        }
-        const jawOpen = p < 0.46 ? (0.35 + p * 1.45) : Math.max(0.08, 1.02 - (p - 0.46) * 2.4);
-        for (let j = 0; j < wm.jaws.length; j++) wm.jaws[j].rotation.x = -jawOpen;
-      }
-      if (!a.swallowed && t >= 1.42) {
+      const jawOpen = p < 0.46 ? (0.35 + p * 1.45) : Math.max(0.08, 1.02 - (p - 0.46) * 2.4);
+      poseCutsceneWorm(t, jawOpen);
+      if (!a.swallowed && t >= 1.32) {
         a.swallowed = true;
         if (redScorpionBoss && redScorpionBoss.meshData && redScorpionBoss.meshData.root) {
           redScorpionBoss.meshData.root.visible = false;
@@ -17210,9 +17247,9 @@
         AUDIO.bossHeavySlam();
         AUDIO.wolfHowl();
         camCtrl.shakeIntensity = 1.7;
-        spawnRingVfx(new THREE.Vector3(sp.x, sp.y + 1.0, sp.z), 2.5, 24.0, 0xff8a2b, 0.9, 0.35);
+        spawnRingVfx(new THREE.Vector3(sp.x, sp.y + 1.0, sp.z), 2.5, 22.0, 0xff8a2b, 0.9, 0.35);
         spawnSparkBurst(new THREE.Vector3(sp.x, sp.y + 5.0, sp.z), 0xff451c, 28, 16.0);
-        if (sub) sub.textContent = '吼——！！一隻太古超大沙蟲破土沖天，張開血盆巨口竟然一口把【沙盜之王・赤蠍】整個吞了下去！！';
+        if (sub) sub.textContent = '吼——！！一隻太古巨型沙蟲從赤蠍腳下筆直破土沖天，張開血盆巨口一口將【沙盜之王・赤蠍】吞了下去！！';
       }
     } else if (t < 3.05) {
       const p = (t - 2.05) / 1.0;
@@ -17220,7 +17257,7 @@
         a.retreatTriggered = true;
         AUDIO.dash();
         spawnRingVfx(player.pos, 0.6, 5.5, 0x6ef8ff, 0.48, 0.18);
-        if (sub) sub.textContent = '超大沙蟲吞完赤蠍竟轉頭朝你猛撲咬來——還好你及時騰身大後撤，千鈞一髮閃過血盆大口！';
+        if (sub) sub.textContent = '巨型沙蟲吞完赤蠍竟在半空拱身朝你猛撲咬來——還好你及時騰身大後撤，千鈞一髮閃過血盆大口！';
       }
       const rp = Math.min(1, p * 1.25);
       const easeR = 1 - Math.pow(1 - rp, 3);
@@ -17232,34 +17269,23 @@
         player.meshData.root.rotation.y = player.rotY;
       }
 
-      if (wm) {
-        const lungeFwd = 4.5 + p * (dirLen + 2.0);
-        const lungeY = sp.y + 32.0 * (1 - p * 0.72) + Math.sin(p * Math.PI) * 7.0;
-        wm.root.position.set(sp.x + nx * lungeFwd, lungeY, sp.z + nz * lungeFwd);
-        wm.root.rotation.set(-0.14 + p * 0.85, wormYaw, 0);
-        for (let i = 0; i < wm.segments.length; i++) {
-          const seg = wm.segments[i];
-          seg.position.x = Math.sin(elapsed * 10 - i * 0.5) * 0.55;
-          seg.position.y = Math.sin(i * 0.35) * 2.2 * (1 - p * 0.4);
-        }
-        const jawOpen = 0.85 - Math.max(0, p - 0.65) * 1.8;
-        for (let j = 0; j < wm.jaws.length; j++) wm.jaws[j].rotation.x = -Math.max(0.1, jawOpen);
-      }
+      const jawOpen = 0.85 - Math.max(0, p - 0.65) * 1.8;
+      poseCutsceneWorm(t, jawOpen);
       if (p > 0.72 && !a.craterOut) {
         AUDIO.bossHeavySlam();
         camCtrl.shakeIntensity = 1.45;
-        const cOut = window.Entities3D.createSandHoleMesh(23.5);
+        const cOut = window.Entities3D.createSandHoleMesh(13.8);
         cOut.position.set(a.divePos.x, a.divePos.y + 0.08, a.divePos.z);
         scene.add(cOut);
         a.craterOut = cOut;
-        spawnRingVfx(a.divePos, 2.5, 22.0, 0xefc878, 0.85, 0.3);
+        spawnRingVfx(a.divePos, 2.5, 20.0, 0xefc878, 0.85, 0.3);
         spawnSparkBurst(new THREE.Vector3(a.divePos.x, a.divePos.y + 2.5, a.divePos.z), 0xf3cf86, 26, 15.0);
       }
     } else if (t < a.duration) {
       const p = (t - 3.05) / (a.duration - 3.05);
       if (!a.diveBurstDone) {
         a.diveBurstDone = true;
-        if (sub) sub.textContent = '超大沙蟲咬空後一頭鑽進地板深處隱沒無蹤……再往前走，恐怕正是成群沙蟲潛伏的巢穴！';
+        if (sub) sub.textContent = '巨型沙蟲咬空後一頭鑽進地板深處隱沒無蹤……再往前走，恐怕正是成群沙蟲潛伏的巢穴！';
       }
       player.pos.copy(a.playerRetreat);
       player.pos.y = world.getHeightAt(player.pos.x, player.pos.z);
@@ -17267,17 +17293,10 @@
         player.meshData.root.position.copy(player.pos);
         player.meshData.root.rotation.y = Math.atan2(a.divePos.x - player.pos.x, a.divePos.z - player.pos.z);
       }
-      if (wm) {
-        const diveDepth = -6.0 - p * 82.0;
-        const diveFwd = (dirLen + 3.0) + p * 3.8;
-        wm.root.position.set(sp.x + nx * diveFwd, sp.y + diveDepth, sp.z + nz * diveFwd);
-        wm.root.rotation.set(Math.PI * 0.42, wormYaw, 0);
-        for (let i = 0; i < wm.segments.length; i++) {
-          const seg = wm.segments[i];
-          seg.position.x = Math.sin(elapsed * 9.5 - i * 0.6) * 0.65;
-          seg.position.y = Math.cos(elapsed * 7.0 - i * 0.5) * 0.45;
-        }
-        if (p > 0.86) wm.root.visible = false;
+      if (p > 0.90) {
+        if (wm) wm.root.visible = false;
+      } else {
+        poseCutsceneWorm(t, 0.14);
       }
       if (a.craterOut) {
         const sc = p > 0.7 ? Math.max(0.05, 1 - (p - 0.7) / 0.3) : 1.0;
@@ -17311,9 +17330,9 @@
     const midX = (sp.x + player.pos.x) * 0.5;
     const midZ = (sp.z + player.pos.z) * 0.5;
     const camTarget = new THREE.Vector3(
-      midX + sideX * 58.0 + nx * 24.0,
-      sp.y + (t < 2.1 ? 22.0 : 27.0),
-      midZ + sideZ * 58.0 + nz * 24.0
+      midX + sideX * 42.0 + nx * 16.0,
+      sp.y + (t < 2.1 ? 15.0 : 18.0),
+      midZ + sideZ * 42.0 + nz * 16.0
     );
     if (camCtrl.shakeIntensity > 0.01) {
       camTarget.x += (Math.random() - 0.5) * camCtrl.shakeIntensity * 1.1;
@@ -17321,7 +17340,7 @@
       camCtrl.shakeIntensity = Math.max(0, camCtrl.shakeIntensity - dt * 1.6);
     }
     camera.position.lerp(camTarget, Math.min(1, dt * 6.5));
-    const lookY = sp.y + (t >= 0.9 && t < 2.8 ? 16.5 : 6.0);
+    const lookY = sp.y + (t >= 0.9 && t < 2.8 ? 13.0 : 4.5);
     camera.lookAt(midX, lookY, midZ);
 
     if (t >= a.duration) {
@@ -17901,7 +17920,7 @@
     if (!b || !b.meshData || !b.meshData.segments) return;
     const segs = b.meshData.segments;
     const n = segs.length;
-    const spacing = 16.0;
+    const spacing = 8.0;
     const hx = headPos.x, hy = headPos.y, hz = headPos.z;
     const fx = headDir.x, fy = headDir.y, fz = headDir.z;
     const fLen = Math.hypot(fx, fy, fz) || 1;
@@ -17920,26 +17939,26 @@
         pz = hz + sideZ * sway;
       } else if (mode === 'tail_whip') {
         const sweepAng = b.tailSweepAngle || 0;
-        const arc = sweepAng + i * 0.075;
+        const arc = sweepAng + i * 0.065;
         const rad = i * spacing;
         px = hx + Math.sin(arc) * rad;
         pz = hz + Math.cos(arc) * rad;
-        py = world.getHeightAt(px, pz) + s.baseRad + Math.sin(i * 0.35 + elapsed * 7) * 5.5;
+        py = world.getHeightAt(px, pz) + s.baseRad + Math.sin(i * 0.35 + elapsed * 7) * 3.2;
       } else if (mode === 'overheat_flat') {
-        const backDist = i <= 2 ? i * 9.5 : 19.0 + (i - 2) * spacing;
-        const wave = Math.sin(i * 0.42) * 14.0;
+        const backDist = i <= 2 ? i * 5.2 : 10.4 + (i - 2) * spacing;
+        const wave = Math.sin(i * 0.42) * 7.5;
         px = hx - dfx * backDist + sideX * wave;
         pz = hz - dfz * backDist + sideZ * wave;
         py = world.getHeightAt(px, pz) + s.baseRad * 0.82;
       } else {
         const backDist = i * spacing;
-        const slither = Math.sin(elapsed * 3.4 - i * 0.45) * Math.min(26.0, i * 1.45);
+        const slither = Math.sin(elapsed * 3.4 - i * 0.45) * Math.min(13.0, i * 0.78);
         px = hx - dfx * backDist + sideX * slither;
         pz = hz - dfz * backDist + sideZ * slither;
         const groundY = world.getHeightAt(px, pz);
         py = (i < 3)
-          ? Math.max(groundY + s.baseRad * 0.85, hy - i * 2.8)
-          : groundY + s.baseRad * 0.88 + Math.max(0, Math.sin(elapsed * 2.5 - i * 0.5)) * 4.5;
+          ? Math.max(groundY + s.baseRad * 0.85, hy - i * 1.5)
+          : groundY + s.baseRad * 0.88 + Math.max(0, Math.sin(elapsed * 2.5 - i * 0.5)) * 2.4;
       }
       b.segPositions[i].set(px, py, pz);
       s.group.position.set(px, py, pz);
@@ -17972,7 +17991,7 @@
 
     const segPositions = [];
     for (let i = 0; i < meshData.segments.length; i++) {
-      segPositions.push(new THREE.Vector3(ctr.x, gy - 45 - i * 16, ctr.z));
+      segPositions.push(new THREE.Vector3(ctr.x, gy - 26 - i * 8, ctr.z));
     }
 
     sandwormKingBoss = {
@@ -18107,8 +18126,8 @@
 
       const showRewards = () => {
         showBossRewardsModal({
-          bossName: '🪱 太古噬沙巨蟲王（體寬30m × 體長500m · 西漠霸主）',
-          subtitle: '五百米太古巨獸轟然崩潰化作漫天金沙！你體內第二十六、第二十七道枷鎖齊齊崩斷，火行大道驟然登峰造極！',
+          bossName: '🪱 太古噬沙巨蟲王（體寬15m × 體長250m · 西漠霸主）',
+          subtitle: '二百五十米太古巨獸轟然崩潰化作漫天金沙！你體內第二十六、第二十七道枷鎖齊齊崩斷，火行大道驟然登峰造極！',
           items: [
             {
               icon: '🔥',
@@ -18160,12 +18179,12 @@
     }
     b.warnPos.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
     if (sandwormKingWarnCrater) scene.remove(sandwormKingWarnCrater);
-    sandwormKingWarnCrater = window.Entities3D.createSandHoleMesh(24.0);
+    sandwormKingWarnCrater = window.Entities3D.createSandHoleMesh(13.5);
     sandwormKingWarnCrater.position.set(b.warnPos.x, b.warnPos.y + 0.14, b.warnPos.z);
     scene.add(sandwormKingWarnCrater);
     AUDIO.bossCharge(true);
     camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.9);
-    showToast('⚠️ 腳下沙海劇烈塌陷！30 公尺寬【太古噬沙巨蟲王】即將破土衝天咬（8,000 傷）——快跑出沙坑！', 'warn');
+    showToast('⚠️ 腳下沙海劇烈塌陷！15 公尺寬【太古噬沙巨蟲王】即將破土衝天咬（8,000 傷）——快跑出沙坑！', 'warn');
   }
 
   function _finishSandwormKingSkill(b) {
@@ -18269,7 +18288,7 @@
       if (b.subPhase === 'burrow') {
         b.stateTimer -= dt;
         const p = 1 - Math.max(0, b.stateTimer / sk.burrowEmerge.burrowTime);
-        const curY = world.getHeightAt(b.pos.x, b.pos.z) + 18.0 - p * 95.0;
+        const curY = world.getHeightAt(b.pos.x, b.pos.z) + 10.0 - p * 54.0;
         b.headDir.set(0, -1, 0.12).normalize();
         _layoutSandwormKingSegments(b, new THREE.Vector3(b.pos.x, curY, b.pos.z), b.headDir, 'vertical_emerge', elapsed);
         if (b.stateTimer <= 0) {
@@ -18307,9 +18326,9 @@
       if (b.subPhase === 'burst') {
         b.stateTimer -= dt;
         const p = 1 - Math.max(0, b.stateTimer / 1.55);
-        const riseY = b.warnPos.y + Math.sin(Math.min(1, p * 1.15) * Math.PI * 0.72) * 86.0;
+        const riseY = b.warnPos.y + Math.sin(Math.min(1, p * 1.15) * Math.PI * 0.72) * 46.0;
         b.headDir.set(Math.sin(elapsed * 2) * 0.12, 1.0 - p * 0.65, Math.cos(elapsed * 2) * 0.12).normalize();
-        _layoutSandwormKingSegments(b, new THREE.Vector3(b.warnPos.x, Math.max(b.warnPos.y + 15.0, riseY), b.warnPos.z), b.headDir, 'vertical_emerge', elapsed);
+        _layoutSandwormKingSegments(b, new THREE.Vector3(b.warnPos.x, Math.max(b.warnPos.y + 8.0, riseY), b.warnPos.z), b.headDir, 'vertical_emerge', elapsed);
         if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -(0.85 - p * 0.55); });
         if (b.stateTimer <= 0) {
           if (sandwormKingWarnCrater) { scene.remove(sandwormKingWarnCrater); sandwormKingWarnCrater = null; }
@@ -18342,7 +18361,7 @@
           b.tailDidHit = false;
           AUDIO.bossHeavySlam();
           camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.75);
-          spawnRingVfx(b.pos, 15.0, 220.0, 0xff5a26, 0.9, 0.45);
+          spawnRingVfx(b.pos, 8.0, 145.0, 0xff5a26, 0.9, 0.45);
         }
         return;
       }
@@ -18392,7 +18411,7 @@
           b.pos.z += toRet.z * step;
           b.headDir.set(toRet.x, 0.08, toRet.z).normalize();
         }
-        b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 17.5;
+        b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 9.2;
         _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', elapsed);
         if (b.stateTimer <= 0 || dRet <= 12.0) {
           b.subPhase = 'aim';
@@ -18401,7 +18420,7 @@
           const tx = player.pos.x - b.pos.x, tz = player.pos.z - b.pos.z;
           const tl = Math.hypot(tx, tz) || 1;
           b.headDir.set(tx / tl, 0, tz / tl);
-          b.chargeEnd.set(player.pos.x + (tx / tl) * 75, world.getHeightAt(player.pos.x, player.pos.z) + 16, player.pos.z + (tz / tl) * 75);
+          b.chargeEnd.set(player.pos.x + (tx / tl) * 55, world.getHeightAt(player.pos.x, player.pos.z) + 8.5, player.pos.z + (tz / tl) * 55);
           AUDIO.bossCharge(true);
           showToast('⚠️ 沙蟲王退至 300 公尺外轉頭鎖定——即將極速【衝刺咬】！！', 'warn');
         }
@@ -18411,7 +18430,7 @@
         const tx = player.pos.x - b.pos.x, tz = player.pos.z - b.pos.z;
         const tl = Math.hypot(tx, tz) || 1;
         b.headDir.set(tx / tl, 0.06, tz / tl).normalize();
-        b.chargeEnd.set(player.pos.x + (tx / tl) * 75, world.getHeightAt(player.pos.x, player.pos.z) + 16, player.pos.z + (tz / tl) * 75);
+        b.chargeEnd.set(player.pos.x + (tx / tl) * 55, world.getHeightAt(player.pos.x, player.pos.z) + 8.5, player.pos.z + (tz / tl) * 55);
         _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', elapsed);
         if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -0.95; });
         if (b.stateTimer <= 0) {
@@ -18432,7 +18451,7 @@
         b.pos.z += nz * spd * dt;
         b.pos.x = Math.max(-620, Math.min(620, b.pos.x));
         b.pos.z = Math.max(-6650, Math.min(-5230, b.pos.z));
-        b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 16.0;
+        b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 8.5;
         b.headDir.set(nx, 0, nz);
         _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', elapsed);
         if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -1.05; });
@@ -18454,7 +18473,7 @@
       if (b.subPhase === 'windup') {
         const dx = player.pos.x - b.pos.x, dz = player.pos.z - b.pos.z;
         const dl = Math.hypot(dx, dz) || 1;
-        b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 26.0;
+        b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 14.0;
         b.headDir.set(dx / dl, -0.1, dz / dl).normalize();
         _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', elapsed);
         if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -1.1; });
@@ -18561,7 +18580,7 @@
     if (b.state === 'overheat_core') {
       b.stateTimer -= dt;
       b.coreExposed = true;
-      b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 12.5;
+      b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 6.5;
       _layoutSandwormKingSegments(b, b.pos, b.headDir, 'overheat_flat', elapsed);
       if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -0.18; });
       if (b.stateTimer <= 0) {
@@ -18579,12 +18598,12 @@
     b.meshData.root.visible = true;
     const dx = player.pos.x - b.pos.x, dz = player.pos.z - b.pos.z;
     const dist = Math.hypot(dx, dz) || 1;
-    if (b.rootedTimer <= 0 && dist > 36) {
+    if (b.rootedTimer <= 0 && dist > 22) {
       const spd = b.cfg.moveSpeed * (b.slowTimer > 0 ? 0.55 : 1.0);
       b.pos.x += (dx / dist) * spd * dt;
       b.pos.z += (dz / dist) * spd * dt;
     }
-    b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 17.5;
+    b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 9.0;
     b.headDir.set(dx / dist, 0.05, dz / dist).normalize();
     _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', elapsed);
     if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -(0.22 + Math.sin(elapsed * 4.5) * 0.12); });
@@ -18602,14 +18621,14 @@
         b.tailDidHit = false;
         if (sandwormKingTailRing) scene.remove(sandwormKingTailRing);
         sandwormKingTailRing = new THREE.Mesh(
-          new THREE.RingGeometry(18.0, 220.0, 48),
+          new THREE.RingGeometry(10.0, 145.0, 48),
           new THREE.MeshBasicMaterial({ color: 0xff5a26, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
         );
         sandwormKingTailRing.rotation.x = -Math.PI * 0.5;
         sandwormKingTailRing.position.set(b.pos.x, world.getHeightAt(b.pos.x, b.pos.z) + 0.35, b.pos.z);
         scene.add(sandwormKingTailRing);
         AUDIO.bossCharge(true);
-        showToast('⚠️ 沙蟲王施展【五百米狂尾橫掃】！請立刻按衝刺（Shift/空白鍵）閃避，否則受 7,000 傷並擊飛 100 公尺！', 'warn');
+        showToast('⚠️ 沙蟲王施展【二百五十米狂尾橫掃】！請立刻按衝刺（Shift/空白鍵）閃避，否則受 7,000 傷並擊飛 100 公尺！', 'warn');
       } else if (nextSkill === 'charge_bite') {
         b.state = 'charge_bite';
         b.subPhase = 'retreat';
@@ -18618,14 +18637,14 @@
         const rDist = sk.chargeBite.retreatDist || 300.0;
         const rx = Math.max(-560, Math.min(560, player.pos.x + Math.sin(awayAng) * rDist));
         const rz = Math.max(-6550, Math.min(-5300, player.pos.z + Math.cos(awayAng) * rDist));
-        b.retreatTarget.set(rx, world.getHeightAt(rx, rz) + 17.5, rz);
+        b.retreatTarget.set(rx, world.getHeightAt(rx, rz) + 9.0, rz);
         showToast('⚠️ 沙蟲王轉頭急退 300 公尺蓄力——準備發動極速【衝刺咬】！', 'warn');
       } else if (nextSkill === 'sand_beam') {
         b.state = 'sand_beam';
         b.subPhase = 'windup';
         b.stateTimer = sk.sandBeam.windup;
         AUDIO.bossCharge(true);
-        showToast('⚠️ 沙蟲王張開 30 公尺血盆巨口施展【滅世吐沙巨柱】（最快 60m/s · 1,600傷/s）！', 'warn');
+        showToast('⚠️ 沙蟲王張開 15 公尺血盆巨口施展【滅世吐沙巨柱】（最快 60m/s · 1,600傷/s）！', 'warn');
       } else if (nextSkill === 'burrow_emerge') {
         b.state = 'burrow_emerge';
         b.subPhase = 'burrow';
@@ -20541,7 +20560,7 @@
         if (sectMasterBoss && sectMasterBoss.alive && inR(sectMasterBoss.pos, 3.2)) damageSectMasterBoss(dmg, true);
         if (berserkApeBoss && berserkApeBoss.alive && inR(berserkApeBoss.pos, 3.6)) damageBerserkApeBoss(dmg, true);
         if (redScorpionBoss && redScorpionBoss.alive && inR(redScorpionBoss.pos, 3.2)) damageRedScorpionBoss(dmg, true);
-        if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && inR(sandwormKingBoss.pos, 24.0)) damageSandwormKingBoss(dmg, true);
+        if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && inR(sandwormKingBoss.pos, 14.0)) damageSandwormKingBoss(dmg, true);
         elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 2.2)) damageElderClone(cl, dmg, true); });
       }
 
@@ -21661,7 +21680,7 @@
           if (sectMasterBoss && sectMasterBoss.alive && hitAt(sectMasterBoss.pos, 3.0)) damageSectMasterBoss(fb.damage, true);
           if (berserkApeBoss && berserkApeBoss.alive && hitAt(berserkApeBoss.pos, 3.6)) damageBerserkApeBoss(fb.damage, true);
           if (redScorpionBoss && redScorpionBoss.alive && hitAt(redScorpionBoss.pos, 3.2)) damageRedScorpionBoss(fb.damage, true);
-          if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && hitAt(sandwormKingBoss.pos, 22.0)) damageSandwormKingBoss(fb.damage, true);
+          if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && hitAt(sandwormKingBoss.pos, 13.0)) damageSandwormKingBoss(fb.damage, true);
           elderClones.forEach((cl) => { if (cl.alive && hitAt(cl.pos, 2.0)) damageElderClone(cl, fb.damage, true); });
           ancientWaterSouls.forEach((as) => { if (as.alive && hitAt(as.pos, 1.3)) damageAncientWaterSoul(as, fb.damage, true); });
           summonedBloodWolves.forEach((sw) => { if (sw.alive && hitAt(sw.pos, 1.0)) damageSummonedBloodWolf(sw, fb.damage, true); });
@@ -24970,7 +24989,7 @@
             if (sectMasterBoss && sectMasterBoss.alive && hitR(sectMasterBoss.pos, 3.0)) damageSectMasterBoss(bp.damage, true);
             if (berserkApeBoss && berserkApeBoss.alive && hitR(berserkApeBoss.pos, 3.6)) damageBerserkApeBoss(bp.damage, true);
             if (redScorpionBoss && redScorpionBoss.alive && hitR(redScorpionBoss.pos, 3.2)) damageRedScorpionBoss(bp.damage, true);
-            if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && hitR(sandwormKingBoss.pos, 22.0)) damageSandwormKingBoss(bp.damage, true);
+            if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && hitR(sandwormKingBoss.pos, 13.0)) damageSandwormKingBoss(bp.damage, true);
             elderClones.forEach((cl) => { if (cl.alive && hitR(cl.pos, 2.0)) damageElderClone(cl, bp.damage, true); });
             ancientWaterSouls.forEach((as) => { if (as.alive && hitR(as.pos, 1.3)) damageAncientWaterSoul(as, bp.damage, true); });
             summonedBloodWolves.forEach((sw) => { if (sw.alive && hitR(sw.pos, 1.0)) damageSummonedBloodWolf(sw, bp.damage, true); });
@@ -25521,7 +25540,7 @@
     if (sectMasterBoss && sectMasterBoss.alive && Math.hypot(sectMasterBoss.pos.x - player.pos.x, sectMasterBoss.pos.z - player.pos.z) <= radius + 2.6) damageSectMasterBoss(dmg, true);
     if (berserkApeBoss && berserkApeBoss.alive && Math.hypot(berserkApeBoss.pos.x - player.pos.x, berserkApeBoss.pos.z - player.pos.z) <= radius + 3.2) damageBerserkApeBoss(dmg, true);
     if (redScorpionBoss && redScorpionBoss.alive && Math.hypot(redScorpionBoss.pos.x - player.pos.x, redScorpionBoss.pos.z - player.pos.z) <= radius + 3.0) damageRedScorpionBoss(dmg, true);
-    if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && Math.hypot(sandwormKingBoss.pos.x - player.pos.x, sandwormKingBoss.pos.z - player.pos.z) <= radius + 22.0) damageSandwormKingBoss(dmg, true);
+    if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && Math.hypot(sandwormKingBoss.pos.x - player.pos.x, sandwormKingBoss.pos.z - player.pos.z) <= radius + 13.0) damageSandwormKingBoss(dmg, true);
     ancientWaterSouls.forEach((as) => {
       if (as.alive && Math.abs(as.pos.y - player.pos.y) <= 5.5 && Math.hypot(as.pos.x - player.pos.x, as.pos.z - player.pos.z) <= radius + 1.2) {
         damageAncientWaterSoul(as, dmg, true);
@@ -28121,7 +28140,7 @@
         }
       }
       if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && !p.hitIds.has('sandworm_king')) {
-        if (Math.abs((sandwormKingBoss.pos.y + 12.0) - p.pos.y) <= 28.0 && Math.hypot(sandwormKingBoss.pos.x - p.pos.x, sandwormKingBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 20.0) {
+        if (Math.abs((sandwormKingBoss.pos.y + 6.0) - p.pos.y) <= 18.0 && Math.hypot(sandwormKingBoss.pos.x - p.pos.x, sandwormKingBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 12.0) {
           p.hitIds.add('sandworm_king');
           damageSandwormKingBoss(p.damage, true);
         }
@@ -28262,7 +28281,7 @@
       } else if (redScorpionBoss && redScorpionBoss.alive && Math.abs((redScorpionBoss.pos.y + 1.8) - sp.pos.y) <= 4.0 && Math.hypot(redScorpionBoss.pos.x - sp.pos.x, redScorpionBoss.pos.z - sp.pos.z) <= 3.2) {
         damageRedScorpionBoss(sp.damage, true);
         hit = true;
-      } else if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && Math.abs((sandwormKingBoss.pos.y + 12.0) - sp.pos.y) <= 26.0 && Math.hypot(sandwormKingBoss.pos.x - sp.pos.x, sandwormKingBoss.pos.z - sp.pos.z) <= 21.0) {
+      } else if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && Math.abs((sandwormKingBoss.pos.y + 6.0) - sp.pos.y) <= 16.0 && Math.hypot(sandwormKingBoss.pos.x - sp.pos.x, sandwormKingBoss.pos.z - sp.pos.z) <= 12.5) {
         damageSandwormKingBoss(sp.damage, true);
         hit = true;
       } else if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs((namelessSoulBoss.pos.y + 1.6) - sp.pos.y) <= 3.2 && Math.hypot(namelessSoulBoss.pos.x - sp.pos.x, namelessSoulBoss.pos.z - sp.pos.z) < 2.6) {
@@ -28732,8 +28751,8 @@
     }
     if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && Math.hypot(sandwormKingBoss.pos.x - player.pos.x, sandwormKingBoss.pos.z - player.pos.z) < 420) {
       const spPos = sandwormKingBoss.coreExposed && sandwormKingBoss.segPositions[2]
-        ? new THREE.Vector3(sandwormKingBoss.segPositions[2].x, sandwormKingBoss.segPositions[2].y + 24.0, sandwormKingBoss.segPositions[2].z)
-        : new THREE.Vector3(sandwormKingBoss.pos.x, sandwormKingBoss.pos.y + 22.0, sandwormKingBoss.pos.z);
+        ? new THREE.Vector3(sandwormKingBoss.segPositions[2].x, sandwormKingBoss.segPositions[2].y + 13.0, sandwormKingBoss.segPositions[2].z)
+        : new THREE.Vector3(sandwormKingBoss.pos.x, sandwormKingBoss.pos.y + 12.0, sandwormKingBoss.pos.z);
       const sp = projectToScreen(spPos);
       if (sp) {
         overlayCtx.font = 'bold 16px "PingFang TC", "Microsoft JhengHei", sans-serif';
@@ -29911,15 +29930,15 @@
       const swb = sandwormKingBoss;
       if (tagEl) tagEl.textContent = swb.coreExposed
         ? '🔥 過熱核心大開！！現在攻擊造成【10 倍傷害】！！'
-        : `🪱 太古沙海巨獸（30m×500m · 蓄熱 ${swb.skillsUsedCount}/5 招後露核心）`;
+        : `🪱 太古沙海巨獸（15m×250m · 蓄熱 ${swb.skillsUsedCount}/5 招後露核心）`;
       if (nameEl) nameEl.textContent = swb.cfg.name;
       document.getElementById('boss-hp-text').textContent = `${Math.ceil(swb.hp).toLocaleString()} / ${swb.maxHp.toLocaleString()}`;
       document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (swb.hp / swb.maxHp) * 100)}%`;
       if (castWrap) {
         castWrap.classList.remove('hidden');
         const sm = {
-          emerge_up: '🪱 【破土衝天咬】30 公尺巨口破土衝刺（8,000 傷）！',
-          tail_whip: '💥 【五百米狂尾橫掃】按衝刺閃避，否則 7,000 傷＋擊飛 100 公尺！',
+          emerge_up: '🪱 【破土衝天咬】15 公尺巨口破土衝刺（8,000 傷）！',
+          tail_whip: '💥 【二百五十米狂尾橫掃】按衝刺閃避，否則 7,000 傷＋擊飛 100 公尺！',
           charge_bite: '⚡ 【三百米極速衝刺咬】拉開 300 公尺轉頭衝刺撕咬（800 傷）！',
           sand_beam: '🌪️ 【滅世吐沙巨柱】最高 60m/s 追擊吐沙（1,600 傷/秒）！',
           burrow_emerge: '🕳️ 【鑽沙・破土衝天咬】潛入沙底再度破土衝刺（8,000 傷）！',
@@ -32588,7 +32607,7 @@
           if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
           if (playerDomainState.active) endPlayerDomainExpansion(true);
           resetSandwormKingBoss();
-          tx = 0; tz = -5550; rotY = Math.PI; yaw = 0; msg = '🪱 已傳送至【太古沙海盆地】！前方為體寬 30m × 體長 500m 的 1,000 萬血【太古噬沙巨蟲王】！'; col = 0xffaa33;
+          tx = 0; tz = -5550; rotY = Math.PI; yaw = 0; msg = '🪱 已傳送至【太古沙海盆地】！前方為體寬 15m × 體長 250m 的 1,000 萬血【太古噬沙巨蟲王】！'; col = 0xffaa33;
         }
         closeModals();
         player.pos.set(tx, world.getHeightAt(tx, tz), tz);

@@ -1193,7 +1193,7 @@ window.GAME_DATA = (() => {
       id: 'boss_sandworm_king',
       name: '太古噬沙巨蟲王',
       shortName: '沙蟲王',
-      title: '體寬 30 公尺・體長 500 公尺的西漠霸主（1,000 萬血 · 每 5 招過熱露核心受 10 倍傷！）',
+      title: '體寬 15 公尺・體長 250 公尺的西漠霸主（1,000 萬血 · 每 5 招過熱露核心受 10 倍傷！）',
       maxHp: 10000000,         // 1,000 萬血量！
       exp: 60000,
       spiritStones: 180000,
@@ -1202,11 +1202,11 @@ window.GAME_DATA = (() => {
       leashRange: 540,
       respawnTime: 120,
       skills: {
-        emergeUp: { name: '破土衝天咬', warnTime: 1.05, damage: 8000, radius: 22.0 },
-        tailWhip: { name: '五百米狂尾橫掃', windup: 1.05, damage: 7000, knockbackDist: 100.0, radius: 220.0 },
-        chargeBite: { name: '三百米極速衝刺咬', retreatDist: 300.0, windup: 0.95, speed: 230.0, damage: 800, hitWidth: 20.0 },
-        sandBeam: { name: '滅世吐沙巨柱', windup: 0.8, duration: 5.0, maxTrackSpeed: 60.0, dps: 1600, beamRadius: 8.5 },
-        burrowEmerge: { name: '鑽沙・破土衝天咬', burrowTime: 0.95, warnTime: 1.0, damage: 8000, radius: 22.0 },
+        emergeUp: { name: '破土衝天咬', warnTime: 1.05, damage: 8000, radius: 13.5 },
+        tailWhip: { name: '二百五十米狂尾橫掃', windup: 1.05, damage: 7000, knockbackDist: 100.0, radius: 145.0 },
+        chargeBite: { name: '三百米極速衝刺咬', retreatDist: 300.0, windup: 0.95, speed: 230.0, damage: 800, hitWidth: 11.5 },
+        sandBeam: { name: '滅世吐沙巨柱', windup: 0.8, duration: 5.0, maxTrackSpeed: 60.0, dps: 1600, beamRadius: 4.8 },
+        burrowEmerge: { name: '鑽沙・破土衝天咬', burrowTime: 0.95, warnTime: 1.0, damage: 8000, radius: 13.5 },
         twentyTornadoes: { name: '二十連狂沙龍捲', count: 20, speed: 26.0, duration: 7.5, dps: 650, radius: 7.5 },
         overheatCore: { name: '過熱・核心外露', triggerEverySkills: 5, duration: 9.0, dmgMult: 10.0 }
       }
@@ -1844,7 +1844,7 @@ window.GAME_DATA = (() => {
     { id: 'colosseum', region: '第四域・西漠罪土', name: '無主之城・黑市鬥獸場', desc: '百勝冠軍・狂戰魔猿（80萬血）擂台下', x: 0, z: -4055, radius: 140 },
     { id: 'quicksand_zone', region: '第四域・西漠罪土', name: '流沙地帶（沙盜之王・赤蠍）', desc: '無主之城北門外沙幫哨道盡頭・115萬血小 Boss 赤蠍', x: 0, z: -4565, radius: 160 },
     { id: 'sandworm_plains', region: '第四域・西漠罪土', name: '流沙蟲原（小沙蟲棲地）', desc: '赤蠍戰場北方・潛伏地底的 15000 血小沙蟲群', x: 0, z: -4805, radius: 160 },
-    { id: 'sandworm_basin', region: '第四域・西漠罪土', name: '太古沙海盆地（沙蟲王）', desc: '起伏大漠沙丘盆地・體寬 30m 長 500m 的 1,000 萬血太古噬沙巨蟲王', x: 0, z: -5450, radius: 260 }
+    { id: 'sandworm_basin', region: '第四域・西漠罪土', name: '太古沙海盆地（沙蟲王）', desc: '起伏大漠沙丘盆地・體寬 15m 長 250m 的 1,000 萬血太古噬沙巨蟲王', x: 0, z: -5450, radius: 260 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)

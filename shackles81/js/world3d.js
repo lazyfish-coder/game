@@ -5342,10 +5342,10 @@ window.World3D = (() => {
         opacity: 0.9
       });
       const frostGlowMat = new THREE.MeshBasicMaterial({
-        color: 0xc4fbff,
+        color: 0x56c8f5,
         transparent: true,
-        opacity: 0.85,
-        blending: THREE.AdditiveBlending,
+        opacity: 0.52,
+        side: THREE.DoubleSide,
         depthWrite: false
       });
 
@@ -5370,30 +5370,30 @@ window.World3D = (() => {
         boxWalls.push({ minX: side * 22 - 4.5, maxX: side * 22 + 4.5, minZ: -7048, maxZ: -6924 });
       }
 
-      // B. 廣闊極寒鏡面冰原決戰場 (360m × 480m, z: -7045 .. -7525, y = 6.0m)
+      // B. 廣闊極寒冰原決戰場 (360m × 480m, z: -7045 .. -7525, y = 6.0m · 深藍高對比不刺眼！)
       const fcCanvas = document.createElement('canvas'); fcCanvas.width = fcCanvas.height = 512;
       const fcg = fcCanvas.getContext('2d');
       const fcGrad = fcg.createRadialGradient(256, 256, 20, 256, 256, 256);
-      fcGrad.addColorStop(0, '#c8f5ff');
-      fcGrad.addColorStop(0.35, '#72c8ea');
-      fcGrad.addColorStop(0.75, '#2b6b99');
-      fcGrad.addColorStop(1, '#12314d');
+      fcGrad.addColorStop(0, '#366f96');
+      fcGrad.addColorStop(0.35, '#25557a');
+      fcGrad.addColorStop(0.75, '#163854');
+      fcGrad.addColorStop(1, '#0b1e30');
       fcg.fillStyle = fcGrad; fcg.fillRect(0, 0, 512, 512);
       for (let rr = 42; rr <= 238; rr += 38) {
-        fcg.strokeStyle = rr % 76 === 0 ? 'rgba(224,252,255,0.68)' : 'rgba(125,232,255,0.42)';
-        fcg.lineWidth = rr % 76 === 0 ? 4.5 : 2.2;
+        fcg.strokeStyle = rr % 76 === 0 ? 'rgba(130,218,250,0.48)' : 'rgba(82,185,235,0.3)';
+        fcg.lineWidth = rr % 76 === 0 ? 4.0 : 2.0;
         fcg.beginPath(); fcg.arc(256, 256, rr, 0, Math.PI * 2); fcg.stroke();
       }
       for (let k = 0; k < 12; k++) {
         const a = (k / 12) * Math.PI * 2;
-        fcg.strokeStyle = 'rgba(210,250,255,0.42)'; fcg.lineWidth = 2.4;
+        fcg.strokeStyle = 'rgba(125,212,248,0.32)'; fcg.lineWidth = 2.2;
         fcg.beginPath(); fcg.moveTo(256 + Math.cos(a) * 32, 256 + Math.sin(a) * 32);
         fcg.lineTo(256 + Math.cos(a) * 244, 256 + Math.sin(a) * 244); fcg.stroke();
       }
       const fcFloorTex = new THREE.CanvasTexture(fcCanvas);
       const fcFloor = new THREE.Mesh(
         new THREE.PlaneGeometry(360, 480),
-        new THREE.MeshStandardMaterial({ map: fcFloorTex, roughness: 0.22, metalness: 0.28 })
+        new THREE.MeshStandardMaterial({ map: fcFloorTex, roughness: 0.82, metalness: 0.06 })
       );
       fcFloor.rotation.x = -Math.PI * 0.5;
       fcFloor.position.set(0, iceFloorY - 0.04, -7285);
@@ -5458,7 +5458,7 @@ window.World3D = (() => {
       const fcSnowPts = new THREE.Points(fcSnowGeo, new THREE.PointsMaterial({ color: 0xe0fbff, size: 1.05, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false }));
       frostCanyonGroup.add(fcSnowPts);
 
-      const frostLight1 = new THREE.PointLight(0x88eaff, 2.0, 220);
+      const frostLight1 = new THREE.PointLight(0x52b8e8, 0.45, 190);
       frostLight1.position.set(0, iceFloorY + 42, LENG_WUSHUANG_CENTER.z);
       frostCanyonGroup.add(frostLight1);
 
@@ -5892,17 +5892,17 @@ window.World3D = (() => {
       const fwg = fwCanvas.getContext('2d');
       fwg.translate(256, 256);
       const fwRad = fwg.createRadialGradient(0, 0, 14, 0, 0, 254);
-      fwRad.addColorStop(0, '#e8fcff'); fwRad.addColorStop(0.32, '#7ce4ff');
-      fwRad.addColorStop(0.72, '#1f6499'); fwRad.addColorStop(1, '#081c36');
+      fwRad.addColorStop(0, '#2e6c99'); fwRad.addColorStop(0.32, '#1e5078');
+      fwRad.addColorStop(0.72, '#113252'); fwRad.addColorStop(1, '#071526');
       fwg.fillStyle = fwRad; fwg.fillRect(-256, -256, 512, 512);
       for (let rr = 28; rr <= 240; rr += 26) {
-        fwg.strokeStyle = rr % 52 === 0 ? 'rgba(232,253,255,0.88)' : 'rgba(116,225,255,0.58)';
-        fwg.lineWidth = rr % 52 === 0 ? 4.5 : 2.5;
+        fwg.strokeStyle = rr % 52 === 0 ? 'rgba(135,222,255,0.58)' : 'rgba(72,185,240,0.36)';
+        fwg.lineWidth = rr % 52 === 0 ? 4.0 : 2.2;
         fwg.beginPath(); fwg.arc(0, 0, rr, 0, Math.PI * 2); fwg.stroke();
       }
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
-        fwg.strokeStyle = 'rgba(218,252,255,0.72)'; fwg.lineWidth = 3.2;
+        fwg.strokeStyle = 'rgba(128,216,252,0.42)'; fwg.lineWidth = 2.6;
         fwg.beginPath(); fwg.moveTo(0, 0); fwg.lineTo(Math.cos(a) * 246, Math.sin(a) * 246); fwg.stroke();
       }
       const fwFloorTex = new THREE.CanvasTexture(fwCanvas);

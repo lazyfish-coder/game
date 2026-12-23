@@ -12451,24 +12451,24 @@ window.Entities3D = (() => {
     return root;
   }
 
-  // 【冰河時代】高精細裂冰星陣擴散冰原＋24 根環形破土冰脊（正常混合不刺眼！）
+  // 【冰河時代】高精細裂冰星陣擴散冰原＋24 根環形破土冰脊（深冰藍柔光，絕不刺眼！）
   function createIceAgeSheetMesh() {
     const grp = new THREE.Group();
     const runeDisc = new THREE.Mesh(
       new THREE.CircleGeometry(1.0, 44),
-      new THREE.MeshBasicMaterial({ map: _getTaiyiFrostRuneTex(), transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.MeshBasicMaterial({ map: _getTaiyiFrostRuneTex(), transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false })
     );
     runeDisc.rotation.x = -Math.PI * 0.5;
     const solidSheet = new THREE.Mesh(
       new THREE.CircleGeometry(0.98, 40),
-      new THREE.MeshStandardMaterial({ color: 0x2b8ec4, emissive: 0x0d4f7a, emissiveIntensity: 0.35, roughness: 0.18, metalness: 0.35, transparent: true, opacity: 0.36 })
+      new THREE.MeshLambertMaterial({ color: 0x1b5c8a, transparent: true, opacity: 0.32, depthWrite: false })
     );
-    solidSheet.rotation.x = -Math.PI * 0.5; solidSheet.position.y = -0.02;
+    solidSheet.rotation.x = -Math.PI * 0.5; solidSheet.position.y = -0.004;
     const rimRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.92, 1.03, 44),
-      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.RingGeometry(0.94, 1.02, 44),
+      new THREE.MeshBasicMaterial({ color: 0x56c8f5, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false })
     );
-    rimRing.rotation.x = -Math.PI * 0.5; rimRing.position.y = 0.04;
+    rimRing.rotation.x = -Math.PI * 0.5; rimRing.position.y = 0.005;
     grp.add(runeDisc, solidSheet, rimRing);
     const spGeo = new THREE.ConeGeometry(0.055, 0.24, 4);
     const spMat = new THREE.MeshStandardMaterial({ color: 0xc2fbff, emissive: 0x38bdf8, emissiveIntensity: 0.85, roughness: 0.1, transparent: true, opacity: 0.92 });

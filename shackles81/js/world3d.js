@@ -5326,10 +5326,10 @@ window.World3D = (() => {
       dsSkyHalo.rotation.x = Math.PI / 2; dsSkyHalo.position.y = 36;
       const dsInnerHalo = new THREE.Mesh(new THREE.TorusGeometry(46, 1.1, 8, 36), new THREE.MeshBasicMaterial({ color: 0xff5a26, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }));
       dsInnerHalo.rotation.x = Math.PI / 2; dsInnerHalo.position.y = 42;
-      // 穹頂赤金沙蝕烈日
-      const dsEclipse = new THREE.Mesh(new THREE.CircleGeometry(18, 28), new THREE.MeshBasicMaterial({ color: 0x260804, side: THREE.DoubleSide }));
+      // 穹頂赤金沙海烈日（熾熱赤金日輪，避免出現黑塊）
+      const dsEclipse = new THREE.Mesh(new THREE.CircleGeometry(16, 28), new THREE.MeshBasicMaterial({ color: 0xd9561c, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
       dsEclipse.rotation.x = Math.PI / 2; dsEclipse.position.y = 58;
-      const dsEclipseRing = new THREE.Mesh(new THREE.RingGeometry(17.5, 22.5, 32), new THREE.MeshBasicMaterial({ color: 0xff9a2e, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const dsEclipseRing = new THREE.Mesh(new THREE.RingGeometry(15.5, 22.5, 32), new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
       dsEclipseRing.rotation.x = Math.PI / 2; dsEclipseRing.position.y = 57.6;
       desertSeaArenaGroup.add(dsFloor, dsBase, dsWall, dsSkyHalo, dsInnerHalo, dsEclipse, dsEclipseRing);
 
@@ -6379,9 +6379,12 @@ window.World3D = (() => {
       const fy = focusPos ? focusPos.y : 2;
       const fz = focusPos ? focusPos.z : 50;
 
-      // 天空穹頂與月亮平滑跟隨玩家 Z 座標，確保走到最北端地下黑市也絕不穿幫
+      // 天空穹頂與月亮平滑跟隨玩家 X / Z 座標，確保進入沙漠之海 (+440) 等偏東／偏西領域時天空球絕不切進戰場！
+      skyMesh.position.x = fx;
       skyMesh.position.z = fz;
+      moon.position.x = fx - 76;
       moon.position.z = fz - 220;
+      moonHalo.position.x = fx - 76;
       moonHalo.position.z = fz - 220;
 
       // 身處【西漠無盡沙海／無主之城】時驅動漫天飄散風沙（離開即停、零開銷）

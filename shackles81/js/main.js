@@ -11177,6 +11177,18 @@
       showToast(`【${cfg.title}】冷卻中（剩餘 ${player[cfg.cdKey].toFixed(1)} 秒）`, 'warn');
       return;
     }
+    // 太古沙海盆地／沙蟲王戰場：巨蟲體型過於龐大、太古荒壓撐爆結界 → 領域一展開立刻龜裂崩碎成漫天 3D 晶體碎片！
+    const inSandwormBasin = player.pos.z < -5150 && player.pos.z > -6850;
+    const fightingSandworm = Boolean(sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged);
+    if (inSandwormBasin || fightingSandworm) {
+      player[cfg.cdKey] = 2.2;
+      player.castingTimer = 0.42;
+      spawnDomainShatterVfx(player.pos, cfg.col, cfg.title);
+      showToast(`💥 太古噬沙巨蟲王體型過於龐大、荒壓撐爆結界——【${cfg.title}】剛一成形便寸寸碎裂！（此處無法展開領域，已返還靈氣）`, 'warn');
+      updateHUD();
+      return;
+    }
+
     if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy) && player.energy < cfg.cost) {
       showToast(`靈氣不足！施展【${cfg.title}】需要 ${cfg.cost} 能量。`, 'warn');
       return;
@@ -11195,6 +11207,209 @@
       isBoss: false,
       onTeleport: () => _commitPlayerDomainTeleport(kind, cfg)
     });
+  }
+
+  // 領域結界被太古巨蟲荒壓撐爆的 3D 龜裂＋漫天碎晶特效！
+  const domainShatterVfxList = [];
+  function spawnDomainShatterVfx(origin, colorHex, titleText) {
+    const grp = new THREE.Group();
+    const cx = origin.x, cy = origin.y + 1.0, cz = origin.z;
+    grp.position.set(cx, cy, cz);
+
+    const domeGeo = new THREE.SphereGeometry(19.5, 14, 10);
+    const domeMat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.34,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const dome = new THREE.Mesh(domeGeo, domeMat);
+
+    const edgeGeo = new THREE.EdgesGeometry(domeGeo);
+    const edgeMat = new THREE.LineBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const domeWire = new THREE.LineSegments(edgeGeo, edgeMat);
+
+    const sealMat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const sealRing = new THREE.Mesh(new THREE.RingGeometry(16.5, 20.5, 36), sealMat);
+    sealRing.rotation.x = -Math.PI * 0.5;
+    sealRing.position.y = -0.7;
+
+    // 龜裂閃光裂紋（於爆碎前瞬間閃現！）
+    const crackGrp = new THREE.Group();
+    const crackMat = new THREE.MeshBasicMaterial({
+      color: 0xfff8d6,
+      transparent: true,
+      opacity: 0.96,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    for (let c = 0; c < 14; c++) {
+      const th = (c / 14) * Math.PI * 2 + (c % 3) * 0.17;
+      const ph = 0.25 + (c % 5) * 0.24;
+      const crack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 12.5 + (c % 3) * 4.5, 0.28), crackMat);
+      crack.position.set(
+        Math.sin(ph) * Math.cos(th) * 19.2,
+        Math.cos(ph) * 19.2,
+        Math.sin(ph) * Math.sin(th) * 19.2
+      );
+      crack.rotation.set(c * 0.7, th, (c % 2 ? 0.55 : -0.55));
+      crackGrp.add(crack);
+    }
+    crackGrp.visible = false;
+
+    grp.add(dome, domeWire, sealRing, crackGrp);
+    grp.scale.setScalar(0.08);
+    scene.add(grp);
+
+    AUDIO.bossCharge(true);
+    addFloatingText(new THREE.Vector3(cx, cy + 4.5, cz), `⚠️ ${titleText}？`, '#ffe98a', 20);
+
+    domainShatterVfxList.push({
+      grp,
+      dome,
+      domeMat,
+      domeWire,
+      edgeMat,
+      sealRing,
+      sealMat,
+      crackGrp,
+      origin: new THREE.Vector3(cx, cy, cz),
+      colorHex,
+      timer: 0,
+      shatterTime: 0.36,
+      duration: 1.75,
+      shattered: false,
+      shards: []
+    });
+  }
+
+  function updateDomainShatterVfx(dt) {
+    for (let i = domainShatterVfxList.length - 1; i >= 0; i--) {
+      const fx = domainShatterVfxList[i];
+      fx.timer += dt;
+
+      if (!fx.shattered) {
+        const p = Math.min(1, fx.timer / fx.shatterTime);
+        const sc = 0.08 + Math.sin(p * Math.PI * 0.5) * 0.94;
+        fx.grp.scale.setScalar(sc);
+        fx.dome.rotation.y += dt * 3.2;
+        fx.domeWire.rotation.y -= dt * 2.5;
+        fx.sealRing.rotation.z += dt * 4.8;
+
+        if (p >= 0.52) {
+          fx.crackGrp.visible = true;
+          const jitter = (p - 0.52) * 1.6;
+          fx.grp.position.set(
+            fx.origin.x + (Math.random() - 0.5) * jitter,
+            fx.origin.y + (Math.random() - 0.5) * jitter,
+            fx.origin.z + (Math.random() - 0.5) * jitter
+          );
+          fx.edgeMat.color.setHex(0xfff4b8);
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.45);
+        }
+
+        if (fx.timer >= fx.shatterTime) {
+          fx.shattered = true;
+          fx.dome.visible = false;
+          fx.domeWire.visible = false;
+          fx.crackGrp.visible = false;
+          fx.grp.position.copy(fx.origin);
+          fx.grp.scale.setScalar(1.0);
+
+          // 爆碎瞬間：48 片立體晶體碎片四散飛濺＋雙重衝擊波＋強烈震屏！
+          const shardGeo = new THREE.OctahedronGeometry(1.0, 0);
+          const shardMatMain = new THREE.MeshBasicMaterial({
+            color: fx.colorHex,
+            transparent: true,
+            opacity: 0.92,
+            side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          const shardMatBright = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.95,
+            side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          for (let s = 0; s < 48; s++) {
+            const u = Math.random();
+            const v = Math.random();
+            const theta = u * Math.PI * 2;
+            const phi = Math.acos(1 - v * 1.05); // 上半球結界殼面
+            const nx = Math.sin(phi) * Math.cos(theta);
+            const ny = Math.max(0.06, Math.cos(phi));
+            const nz = Math.sin(phi) * Math.sin(theta);
+
+            const m = new THREE.Mesh(shardGeo, s % 4 === 0 ? shardMatBright : shardMatMain);
+            const sz = 0.85 + Math.random() * 1.95;
+            m.scale.set(sz * 1.25, sz * 0.22, sz * 0.9);
+            m.position.set(nx * 18.8, ny * 18.8, nz * 18.8);
+            m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+            fx.grp.add(m);
+            const burstSpd = 12 + Math.random() * 24;
+            fx.shards.push({
+              mesh: m,
+              vel: new THREE.Vector3(nx * burstSpd, ny * burstSpd * 0.75 + 4.5, nz * burstSpd),
+              spin: new THREE.Vector3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14)
+            });
+          }
+          fx.shardMats = [shardMatMain, shardMatBright];
+
+          AUDIO.bossHeavySlam();
+          AUDIO.hit(true);
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.45);
+          spawnRingVfx(fx.origin, 2.5, 32.0, fx.colorHex, 0.75, 0.35);
+          spawnRingVfx(new THREE.Vector3(fx.origin.x, fx.origin.y + 4.0, fx.origin.z), 4.0, 26.0, 0xfff6d6, 0.55, 0.25);
+          spawnSparkBurst(new THREE.Vector3(fx.origin.x, fx.origin.y + 6.0, fx.origin.z), fx.colorHex, 30, 18.0);
+          addFloatingText(new THREE.Vector3(fx.origin.x, fx.origin.y + 5.8, fx.origin.z), '💥 領域結界崩碎！！', '#ffdf6b', 28);
+        }
+      } else {
+        const sp = Math.min(1, (fx.timer - fx.shatterTime) / Math.max(0.1, fx.duration - fx.shatterTime));
+        fx.sealMat.opacity = Math.max(0, 0.78 * (1 - sp * 1.8));
+        fx.sealRing.scale.setScalar(1.0 + sp * 0.45);
+        for (let s = 0; s < fx.shards.length; s++) {
+          const sh = fx.shards[s];
+          sh.vel.y -= 32.0 * dt;
+          sh.mesh.position.addScaledVector(sh.vel, dt);
+          if (sh.mesh.position.y < -0.5) {
+            sh.mesh.position.y = -0.5;
+            sh.vel.y *= -0.35;
+            sh.vel.x *= 0.75;
+            sh.vel.z *= 0.75;
+          }
+          sh.mesh.rotation.x += sh.spin.x * dt;
+          sh.mesh.rotation.y += sh.spin.y * dt;
+          sh.mesh.rotation.z += sh.spin.z * dt;
+        }
+        if (fx.shardMats) {
+          const fade = Math.max(0, 1 - Math.pow(sp, 1.5));
+          fx.shardMats.forEach((mm) => { mm.opacity = 0.92 * fade; });
+        }
+      }
+
+      if (fx.timer >= fx.duration) {
+        scene.remove(fx.grp);
+        domainShatterVfxList.splice(i, 1);
+      }
+    }
   }
 
   function performFirePrisonDomain() { _startPlayerDomain('fire'); }
@@ -33671,6 +33886,7 @@
         if (_bossShouldTick(redScorpionBoss, 260) || apeIntelCutscene.active || redScorpionBlades.length > 0 || redScorpionSabers.length > 0 || redScorpionTornadoes.length > 0 || redScorpionHoles.length > 0 || (redScorpionBoss && redScorpionBoss.inDesertSeaDomain)) updateRedScorpionBoss(effDt, simElapsed);
         if (_bossShouldTick(sandwormKingBoss, 560) || sandwormKingTornadoes.length > 0 || (sandwormKingBoss && sandwormKingBoss.engaged)) updateSandwormKingBoss(effDt, simElapsed);
         updatePlayerSandAndFireSkills(dt);
+        if (domainShatterVfxList.length > 0) updateDomainShatterVfx(dt);
       if (player.meshData && player.meshData.pAxeBladeMat && isPlayerWieldingPanguAxe()) {
         player.meshData.pAxeBladeMat.emissiveIntensity = 0.72 + Math.sin(simElapsed * 3.8) * 0.22;
       }

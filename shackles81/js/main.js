@@ -1299,7 +1299,10 @@
     lockBehind: false,
     lastX: 0,
     lastY: 0,
-    shakeIntensity: 0
+    shakeIntensity: 0,
+    sandwormExtraDist: 0,
+    sandwormExtraHeight: 0,
+    sandwormFov: 56
   };
 
   function toggleCameraLockBehind() {
@@ -17916,7 +17919,37 @@
     }
   }
 
-  function _layoutSandwormKingSegments(b, headPos, headDir, mode, elapsed) {
+  // 平滑角速度轉向：杜絕 250 公尺沙蟲王任何瞬間轉身！
+  function _steerSandwormDir(curDir, targetDir, maxRadStep) {
+    const cx = curDir.x, cy = curDir.y, cz = curDir.z;
+    const cLen = Math.hypot(cx, cy, cz) || 1;
+    const ux = cx / cLen, uy = cy / cLen, uz = cz / cLen;
+    const tx = targetDir.x, ty = targetDir.y, tz = targetDir.z;
+    const tLen = Math.hypot(tx, ty, tz) || 1;
+    const vx = tx / tLen, vy = ty / tLen, vz = tz / tLen;
+    const dot = Math.max(-1, Math.min(1, ux * vx + uy * vy + uz * vz));
+    const ang = Math.acos(dot);
+    if (ang <= 0.0005 || ang <= maxRadStep) {
+      curDir.set(vx, vy, vz);
+      return ang;
+    }
+    const ratio = maxRadStep / ang;
+    let rx = ux + (vx - ux) * ratio;
+    let ry = uy + (vy - uy) * ratio;
+    let rz = uz + (vz - uz) * ratio;
+    const rLen = Math.hypot(rx, ry, rz);
+    if (rLen < 0.01) {
+      rx = -uz; ry = 0; rz = ux;
+      const sl = Math.hypot(rx, rz) || 1;
+      curDir.set(rx / sl, 0, rz / sl);
+    } else {
+      curDir.set(rx / rLen, ry / rLen, rz / rLen);
+    }
+    return ang;
+  }
+
+  // 真正的 Follow-The-Leader 250m 巨蟒連鎖動力學：每一節沿著前一節走過的軌跡拖曳彎曲，絕不瞬間甩動 250 公尺長身！
+  function _layoutSandwormKingSegments(b, headPos, headDir, mode, dt, elapsed) {
     if (!b || !b.meshData || !b.meshData.segments) return;
     const segs = b.meshData.segments;
     const n = segs.length;
@@ -17925,47 +17958,65 @@
     const fx = headDir.x, fy = headDir.y, fz = headDir.z;
     const fLen = Math.hypot(fx, fy, fz) || 1;
     const dfx = fx / fLen, dfy = fy / fLen, dfz = fz / fLen;
-    let sideX = -dfz, sideZ = dfx;
-    const sLen = Math.hypot(sideX, sideZ);
-    if (sLen < 0.01) { sideX = 1; sideZ = 0; } else { sideX /= sLen; sideZ /= sLen; }
+    const stepDt = Math.max(0.001, Math.min(0.08, dt || 0.025));
 
-    for (let i = 0; i < n; i++) {
-      const s = segs[i];
-      let px, py, pz;
-      if (mode === 'vertical_emerge') {
-        const sway = Math.sin(elapsed * 5.2 - i * 0.35) * (1.2 + i * 0.25);
-        px = hx + sideX * sway;
-        py = hy - i * spacing;
-        pz = hz + sideZ * sway;
-      } else if (mode === 'tail_whip') {
-        const sweepAng = b.tailSweepAngle || 0;
-        const arc = sweepAng + i * 0.065;
-        const rad = i * spacing;
-        px = hx + Math.sin(arc) * rad;
-        pz = hz + Math.cos(arc) * rad;
-        py = world.getHeightAt(px, pz) + s.baseRad + Math.sin(i * 0.35 + elapsed * 7) * 3.2;
-      } else if (mode === 'overheat_flat') {
-        const backDist = i <= 2 ? i * 5.2 : 10.4 + (i - 2) * spacing;
-        const wave = Math.sin(i * 0.42) * 7.5;
-        px = hx - dfx * backDist + sideX * wave;
-        pz = hz - dfz * backDist + sideZ * wave;
-        py = world.getHeightAt(px, pz) + s.baseRad * 0.82;
-      } else {
-        const backDist = i * spacing;
-        const slither = Math.sin(elapsed * 3.4 - i * 0.45) * Math.min(13.0, i * 0.78);
-        px = hx - dfx * backDist + sideX * slither;
-        pz = hz - dfz * backDist + sideZ * slither;
-        const groundY = world.getHeightAt(px, pz);
-        py = (i < 3)
-          ? Math.max(groundY + s.baseRad * 0.85, hy - i * 1.5)
-          : groundY + s.baseRad * 0.88 + Math.max(0, Math.sin(elapsed * 2.5 - i * 0.5)) * 2.4;
+    if (mode === 'vertical_emerge_init') {
+      for (let i = 0; i < n; i++) {
+        b.segPositions[i].set(hx, hy - i * spacing, hz);
+        segs[i].group.position.copy(b.segPositions[i]);
       }
-      b.segPositions[i].set(px, py, pz);
-      s.group.position.set(px, py, pz);
+    } else if (mode === 'tail_whip_windup' || mode === 'tail_whip_sweep') {
+      b.segPositions[0].set(hx, hy, hz);
+      const blendRate = mode === 'tail_whip_windup' ? Math.min(1, stepDt * 3.4) : Math.min(1, stepDt * 8.5);
+      const sweepAng = b.tailSweepAngle || 0;
+      for (let i = 1; i < n; i++) {
+        const s = segs[i];
+        const arc = sweepAng + i * 0.055;
+        const rad = i * spacing;
+        const tx = hx + Math.sin(arc) * rad;
+        const tz = hz + Math.cos(arc) * rad;
+        const ty = world.getHeightAt(tx, tz) + s.baseRad + Math.sin(i * 0.35 + elapsed * 7) * 2.8;
+        const cur = b.segPositions[i];
+        cur.x += (tx - cur.x) * blendRate;
+        cur.y += (ty - cur.y) * blendRate;
+        cur.z += (tz - cur.z) * blendRate;
+        const prev = b.segPositions[i - 1];
+        const dx = cur.x - prev.x, dy = cur.y - prev.y, dz = cur.z - prev.z;
+        const d = Math.hypot(dx, dy, dz) || 1;
+        cur.set(prev.x + (dx / d) * spacing, prev.y + (dy / d) * spacing, prev.z + (dz / d) * spacing);
+      }
+    } else {
+      b.segPositions[0].set(hx, hy, hz);
+      for (let i = 1; i < n; i++) {
+        const s = segs[i];
+        const prev = b.segPositions[i - 1];
+        const cur = b.segPositions[i];
+
+        if (mode === 'overheat_flat') {
+          const gy = world.getHeightAt(cur.x, cur.z) + s.baseRad * 0.78;
+          cur.y += (gy - cur.y) * Math.min(1, stepDt * 3.8);
+        } else if (mode === 'slither') {
+          const gy = world.getHeightAt(cur.x, cur.z) + s.baseRad * 0.86 + Math.max(0, Math.sin(elapsed * 2.4 - i * 0.45)) * 1.8;
+          if (cur.y > gy - 14.0) {
+            cur.y += (gy - cur.y) * Math.min(1, stepDt * 4.2);
+          }
+        }
+
+        let dx = cur.x - prev.x;
+        let dy = cur.y - prev.y;
+        let dz = cur.z - prev.z;
+        let d = Math.hypot(dx, dy, dz);
+        if (d < 0.001) {
+          dx = -dfx; dy = -dfy; dz = -dfz; d = 1;
+        }
+        const segLen = (mode === 'overheat_flat' && i <= 2) ? 6.2 : spacing;
+        cur.set(prev.x + (dx / d) * segLen, prev.y + (dy / d) * segLen, prev.z + (dz / d) * segLen);
+      }
     }
 
     for (let i = 0; i < n; i++) {
       const s = segs[i];
+      s.group.position.copy(b.segPositions[i]);
       if (i === 0) {
         s.group.lookAt(hx + dfx * 30, hy + dfy * 30, hz + dfz * 30);
       } else {
@@ -18288,9 +18339,9 @@
       if (b.subPhase === 'burrow') {
         b.stateTimer -= dt;
         const p = 1 - Math.max(0, b.stateTimer / sk.burrowEmerge.burrowTime);
-        const curY = world.getHeightAt(b.pos.x, b.pos.z) + 10.0 - p * 54.0;
-        b.headDir.set(0, -1, 0.12).normalize();
-        _layoutSandwormKingSegments(b, new THREE.Vector3(b.pos.x, curY, b.pos.z), b.headDir, 'vertical_emerge', elapsed);
+        const curY = b.pos.y - 62.0 * dt;
+        _steerSandwormDir(b.headDir, new THREE.Vector3(0, -1, 0.12), 2.8 * dt);
+        _layoutSandwormKingSegments(b, new THREE.Vector3(b.pos.x, curY, b.pos.z), b.headDir, 'burrow', dt, elapsed);
         if (b.stateTimer <= 0) {
           _startSandwormKingEmergeWarn(b, 'burrow_emerge', sk.burrowEmerge.warnTime);
         }
@@ -18310,6 +18361,8 @@
           b.stateTimer = 1.55;
           b.underground = false;
           b.meshData.root.visible = true;
+          b.headDir.set(0, 1, 0.08).normalize();
+          _layoutSandwormKingSegments(b, new THREE.Vector3(b.warnPos.x, b.warnPos.y - 4.0, b.warnPos.z), b.headDir, 'vertical_emerge_init', dt, elapsed);
           AUDIO.bossHeavySlam();
           AUDIO.wolfHowl();
           camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.85);
@@ -18327,8 +18380,12 @@
         b.stateTimer -= dt;
         const p = 1 - Math.max(0, b.stateTimer / 1.55);
         const riseY = b.warnPos.y + Math.sin(Math.min(1, p * 1.15) * Math.PI * 0.72) * 46.0;
-        b.headDir.set(Math.sin(elapsed * 2) * 0.12, 1.0 - p * 0.65, Math.cos(elapsed * 2) * 0.12).normalize();
-        _layoutSandwormKingSegments(b, new THREE.Vector3(b.warnPos.x, Math.max(b.warnPos.y + 8.0, riseY), b.warnPos.z), b.headDir, 'vertical_emerge', elapsed);
+        const toPx = player.pos.x - b.warnPos.x, toPz = player.pos.z - b.warnPos.z;
+        const toPl = Math.hypot(toPx, toPz) || 1;
+        const targetDir = new THREE.Vector3((toPx / toPl) * p * 0.85, Math.max(0.1, 1.0 - p * 0.85), (toPz / toPl) * p * 0.85);
+        _steerSandwormDir(b.headDir, targetDir, 2.2 * dt);
+        const fwdArc = p * p * 18.0;
+        _layoutSandwormKingSegments(b, new THREE.Vector3(b.warnPos.x + (toPx / toPl) * fwdArc, Math.max(b.warnPos.y + 8.5, riseY), b.warnPos.z + (toPz / toPl) * fwdArc), b.headDir, 'vertical_emerge', dt, elapsed);
         if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -(0.85 - p * 0.55); });
         if (b.stateTimer <= 0) {
           if (sandwormKingWarnCrater) { scene.remove(sandwormKingWarnCrater); sandwormKingWarnCrater = null; }
@@ -18349,8 +18406,12 @@
       b.stateTimer -= dt;
       if (b.subPhase === 'windup') {
         const p = 1 - Math.max(0, b.stateTimer / sk.tailWhip.windup);
-        b.tailSweepAngle = -Math.PI * 0.65;
-        _layoutSandwormKingSegments(b, b.pos, b.headDir, 'tail_whip', elapsed);
+        if (b.tailBaseAngle === undefined || b.tailBaseAngle === null) {
+          const tailSeg = b.segPositions[b.segPositions.length - 1] || b.pos;
+          b.tailBaseAngle = Math.atan2(tailSeg.x - b.pos.x, tailSeg.z - b.pos.z);
+        }
+        b.tailSweepAngle = b.tailBaseAngle - p * 0.45;
+        _layoutSandwormKingSegments(b, b.pos, b.headDir, 'tail_whip_windup', dt, elapsed);
         if (sandwormKingTailRing) {
           sandwormKingTailRing.position.set(b.pos.x, world.getHeightAt(b.pos.x, b.pos.z) + 0.35, b.pos.z);
           sandwormKingTailRing.scale.setScalar(0.35 + p * 0.65);
@@ -18367,8 +18428,9 @@
       }
       if (b.subPhase === 'sweep') {
         const p = 1 - Math.max(0, b.stateTimer / 0.72);
-        b.tailSweepAngle = -Math.PI * 0.65 + p * Math.PI * 1.95;
-        _layoutSandwormKingSegments(b, b.pos, b.headDir, 'tail_whip', elapsed);
+        const baseA = b.tailBaseAngle || 0;
+        b.tailSweepAngle = (baseA - 0.45) + p * Math.PI * 1.65;
+        _layoutSandwormKingSegments(b, b.pos, b.headDir, 'tail_whip_sweep', dt, elapsed);
         if (!b.tailDidHit && p >= 0.25) {
           b.tailDidHit = true;
           if (sandwormKingTailRing) { scene.remove(sandwormKingTailRing); sandwormKingTailRing = null; }
@@ -18392,6 +18454,7 @@
           }
         }
         if (b.stateTimer <= 0) {
+          b.tailBaseAngle = null;
           if (sandwormKingTailRing) { scene.remove(sandwormKingTailRing); sandwormKingTailRing = null; }
           _finishSandwormKingSkill(b);
         }
@@ -18406,37 +18469,43 @@
         const dRet = toRet.length();
         if (dRet > 2.0) {
           toRet.divideScalar(dRet);
-          const step = Math.min(dRet, 240.0 * dt);
-          b.pos.x += toRet.x * step;
-          b.pos.z += toRet.z * step;
-          b.headDir.set(toRet.x, 0.08, toRet.z).normalize();
+          _steerSandwormDir(b.headDir, new THREE.Vector3(toRet.x, 0.04, toRet.z), 1.95 * dt);
+          const hLen = Math.hypot(b.headDir.x, b.headDir.z) || 1;
+          const step = Math.min(Math.max(dRet, 28.0), 195.0 * dt);
+          b.pos.x = Math.max(-610, Math.min(610, b.pos.x + (b.headDir.x / hLen) * step));
+          b.pos.z = Math.max(-6630, Math.min(-5240, b.pos.z + (b.headDir.z / hLen) * step));
         }
         b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 9.2;
-        _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', elapsed);
-        if (b.stateTimer <= 0 || dRet <= 12.0) {
+        _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', dt, elapsed);
+        if (b.stateTimer <= 0 || dRet <= 24.0) {
           b.subPhase = 'aim';
-          b.stateTimer = sk.chargeBite.windup;
+          b.stateTimer = Math.max(1.35, sk.chargeBite.windup);
           b.chargeStart.copy(b.pos);
-          const tx = player.pos.x - b.pos.x, tz = player.pos.z - b.pos.z;
-          const tl = Math.hypot(tx, tz) || 1;
-          b.headDir.set(tx / tl, 0, tz / tl);
-          b.chargeEnd.set(player.pos.x + (tx / tl) * 55, world.getHeightAt(player.pos.x, player.pos.z) + 8.5, player.pos.z + (tz / tl) * 55);
           AUDIO.bossCharge(true);
-          showToast('⚠️ 沙蟲王退至 300 公尺外轉頭鎖定——即將極速【衝刺咬】！！', 'warn');
+          showToast('⚠️ 沙蟲王退至 300 公尺外大弧線轉頭鎖定——即將極速【衝刺咬】！！', 'warn');
         }
         return;
       }
       if (b.subPhase === 'aim') {
         const tx = player.pos.x - b.pos.x, tz = player.pos.z - b.pos.z;
         const tl = Math.hypot(tx, tz) || 1;
-        b.headDir.set(tx / tl, 0.06, tz / tl).normalize();
+        const remAng = _steerSandwormDir(b.headDir, new THREE.Vector3(tx / tl, 0.04, tz / tl), 2.35 * dt);
+        const hLen = Math.hypot(b.headDir.x, b.headDir.z) || 1;
+        b.pos.x = Math.max(-610, Math.min(610, b.pos.x + (b.headDir.x / hLen) * 34.0 * dt));
+        b.pos.z = Math.max(-6630, Math.min(-5240, b.pos.z + (b.headDir.z / hLen) * 34.0 * dt));
+        b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 9.2;
         b.chargeEnd.set(player.pos.x + (tx / tl) * 55, world.getHeightAt(player.pos.x, player.pos.z) + 8.5, player.pos.z + (tz / tl) * 55);
-        _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', elapsed);
+        _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', dt, elapsed);
         if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -0.95; });
-        if (b.stateTimer <= 0) {
+        if (b.stateTimer <= 0 && remAng < 0.35) {
           b.subPhase = 'charge';
           const totalDist = Math.hypot(b.chargeEnd.x - b.pos.x, b.chargeEnd.z - b.pos.z);
           b.stateTimer = Math.max(0.8, Math.min(2.2, totalDist / (sk.chargeBite.speed || 230.0)));
+          b.chargeDidHit = false;
+          AUDIO.wolfHowl();
+        } else if (b.stateTimer <= -0.9) {
+          b.subPhase = 'charge';
+          b.stateTimer = 1.4;
           b.chargeDidHit = false;
           AUDIO.wolfHowl();
         }
@@ -18447,13 +18516,14 @@
         const dl = Math.hypot(dx, dz) || 1;
         const spd = sk.chargeBite.speed || 230.0;
         const nx = dx / dl, nz = dz / dl;
-        b.pos.x += nx * spd * dt;
-        b.pos.z += nz * spd * dt;
+        _steerSandwormDir(b.headDir, new THREE.Vector3(nx, 0, nz), 3.0 * dt);
+        const hLen = Math.hypot(b.headDir.x, b.headDir.z) || 1;
+        b.pos.x += (b.headDir.x / hLen) * spd * dt;
+        b.pos.z += (b.headDir.z / hLen) * spd * dt;
         b.pos.x = Math.max(-620, Math.min(620, b.pos.x));
         b.pos.z = Math.max(-6650, Math.min(-5230, b.pos.z));
         b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 8.5;
-        b.headDir.set(nx, 0, nz);
-        _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', elapsed);
+        _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', dt, elapsed);
         if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -1.05; });
         if (!b.chargeDidHit && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= sk.chargeBite.hitWidth) {
           b.chargeDidHit = true;
@@ -18473,9 +18543,9 @@
       if (b.subPhase === 'windup') {
         const dx = player.pos.x - b.pos.x, dz = player.pos.z - b.pos.z;
         const dl = Math.hypot(dx, dz) || 1;
-        b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 14.0;
-        b.headDir.set(dx / dl, -0.1, dz / dl).normalize();
-        _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', elapsed);
+        b.pos.y += ((world.getHeightAt(b.pos.x, b.pos.z) + 14.0) - b.pos.y) * Math.min(1, dt * 4.5);
+        _steerSandwormDir(b.headDir, new THREE.Vector3(dx / dl, -0.1, dz / dl), 1.8 * dt);
+        _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', dt, elapsed);
         if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -1.1; });
         if (b.stateTimer <= 0) {
           b.subPhase = 'fire';
@@ -18501,9 +18571,8 @@
 
         const mouthPos = new THREE.Vector3(b.pos.x, b.pos.y, b.pos.z);
         const aimVec = new THREE.Vector3().subVectors(b.beamAimPos, mouthPos);
-        const aimLen = aimVec.length() || 1;
-        b.headDir.copy(aimVec).divideScalar(aimLen);
-        _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', elapsed);
+        _steerSandwormDir(b.headDir, aimVec, 2.0 * dt);
+        _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', dt, elapsed);
         if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -1.15; });
 
         if (sandwormKingBeamMesh) {
@@ -18546,8 +18615,8 @@
       b.tornadoTick -= dt;
       const dx = player.pos.x - b.pos.x, dz = player.pos.z - b.pos.z;
       const dl = Math.hypot(dx, dz) || 1;
-      b.headDir.set(dx / dl, 0.22, dz / dl).normalize();
-      _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', elapsed);
+      _steerSandwormDir(b.headDir, new THREE.Vector3(dx / dl, 0.2, dz / dl), 1.35 * dt);
+      _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', dt, elapsed);
       if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -0.92; });
       const totalTor = sk.twentyTornadoes.count || 20;
       while (b.tornadoSpawned < totalTor && b.tornadoTick <= 0) {
@@ -18580,8 +18649,8 @@
     if (b.state === 'overheat_core') {
       b.stateTimer -= dt;
       b.coreExposed = true;
-      b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 6.5;
-      _layoutSandwormKingSegments(b, b.pos, b.headDir, 'overheat_flat', elapsed);
+      b.pos.y += ((world.getHeightAt(b.pos.x, b.pos.z) + 6.5) - b.pos.y) * Math.min(1, dt * 3.5);
+      _layoutSandwormKingSegments(b, b.pos, b.headDir, 'overheat_flat', dt, elapsed);
       if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -0.18; });
       if (b.stateTimer <= 0) {
         b.coreExposed = false;
@@ -18598,14 +18667,15 @@
     b.meshData.root.visible = true;
     const dx = player.pos.x - b.pos.x, dz = player.pos.z - b.pos.z;
     const dist = Math.hypot(dx, dz) || 1;
+    _steerSandwormDir(b.headDir, new THREE.Vector3(dx / dist, 0.04, dz / dist), 1.15 * dt);
     if (b.rootedTimer <= 0 && dist > 22) {
       const spd = b.cfg.moveSpeed * (b.slowTimer > 0 ? 0.55 : 1.0);
-      b.pos.x += (dx / dist) * spd * dt;
-      b.pos.z += (dz / dist) * spd * dt;
+      const hLen = Math.hypot(b.headDir.x, b.headDir.z) || 1;
+      b.pos.x += (b.headDir.x / hLen) * spd * dt;
+      b.pos.z += (b.headDir.z / hLen) * spd * dt;
     }
-    b.pos.y = world.getHeightAt(b.pos.x, b.pos.z) + 9.0;
-    b.headDir.set(dx / dist, 0.05, dz / dist).normalize();
-    _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', elapsed);
+    b.pos.y += ((world.getHeightAt(b.pos.x, b.pos.z) + 9.0) - b.pos.y) * Math.min(1, dt * 4.5);
+    _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', dt, elapsed);
     if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -(0.22 + Math.sin(elapsed * 4.5) * 0.12); });
 
     b.skillCooldown -= dt;
@@ -18632,7 +18702,7 @@
       } else if (nextSkill === 'charge_bite') {
         b.state = 'charge_bite';
         b.subPhase = 'retreat';
-        b.stateTimer = 1.5;
+        b.stateTimer = 2.15;
         const awayAng = Math.atan2(b.pos.x - player.pos.x, b.pos.z - player.pos.z) + (Math.random() - 0.5) * 0.5;
         const rDist = sk.chargeBite.retreatDist || 300.0;
         const rx = Math.max(-560, Math.min(560, player.pos.x + Math.sin(awayAng) * rDist));
@@ -28419,8 +28489,26 @@
       target.y = target.y * (1 - fb) + (heavenCamZoom.focusPos.y + 4.5) * fb;
       target.z = target.z * (1 - fb) + heavenCamZoom.focusPos.z * fb;
     }
+    // 進入太古沙海盆地／與【太古噬沙巨蟲王】激戰時，大幅拉遠視距 (far=1250) 並平滑拉高拉遠戰場鏡頭！
+    const inSandwormBasin = player.pos.z < -5150 && player.pos.z > -6850;
+    const fightingSandworm = Boolean(sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged);
+    camCtrl.maxDist = inSandwormBasin ? 58 : 26;
+    if (!inSandwormBasin && camCtrl.distance > 26) camCtrl.distance = 26;
+    const goalSwDist = fightingSandworm ? 30.0 : (inSandwormBasin ? 11.0 : 0);
+    const goalSwH = fightingSandworm ? 12.0 : (inSandwormBasin ? 4.2 : 0);
+    const goalFov = fightingSandworm ? 64 : (inSandwormBasin ? 60 : 56);
+    const goalFar = (inSandwormBasin || fightingSandworm) ? 1250 : 220;
+    camCtrl.sandwormExtraDist += (goalSwDist - camCtrl.sandwormExtraDist) * Math.min(1, dt * 2.4);
+    camCtrl.sandwormExtraHeight += (goalSwH - camCtrl.sandwormExtraHeight) * Math.min(1, dt * 2.4);
+    camCtrl.sandwormFov += (goalFov - camCtrl.sandwormFov) * Math.min(1, dt * 2.4);
+    if (camera && (Math.abs(camera.far - goalFar) > 1 || Math.abs(camera.fov - camCtrl.sandwormFov) > 0.15)) {
+      camera.far = goalFar;
+      camera.fov = camCtrl.sandwormFov;
+      camera.updateProjectionMatrix();
+    }
+
     const inHall = world.isInsideGrandHall(player.pos.x, player.pos.z, -1.0);
-    const baseDist = inHall ? Math.min(camCtrl.distance, 19.0) : camCtrl.distance;
+    const baseDist = inHall ? Math.min(camCtrl.distance, 19.0) : (camCtrl.distance + camCtrl.sandwormExtraDist);
     const effectiveDist = baseDist + (inHall ? Math.min(heavenCamZoom.extraDist, 10.0) : heavenCamZoom.extraDist);
     let effectivePitch = inHall ? Math.min(camCtrl.pitch, 0.56) : camCtrl.pitch;
     if (heavenCamZoom.extraDist > 1.5 && !inHall) {
@@ -28429,7 +28517,7 @@
     }
 
     const horizDist = Math.cos(effectivePitch) * effectiveDist;
-    const vertDist = Math.sin(effectivePitch) * effectiveDist + (inHall ? Math.min(heavenCamZoom.extraHeight, 3.5) : heavenCamZoom.extraHeight);
+    const vertDist = Math.sin(effectivePitch) * effectiveDist + (inHall ? Math.min(heavenCamZoom.extraHeight, 3.5) : (heavenCamZoom.extraHeight + camCtrl.sandwormExtraHeight));
     const desiredPos = new THREE.Vector3(
       target.x + Math.sin(camCtrl.yaw) * horizDist,
       target.y + vertDist,

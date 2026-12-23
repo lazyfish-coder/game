@@ -6514,9 +6514,11 @@ window.World3D = (() => {
       moonHalo.position.x = fx - 76;
       moonHalo.position.z = fz - 220;
 
-      // 進入太古沙海盆地（500m 沙蟲王戰場）時大幅拉遠能見度，讓整條 500 公尺沙蟲清晰震撼可見！
+      // 進入太古沙海盆地（250m 沙蟲王戰場）時大幅拉遠能見度並放大天空穹頂，讓 300m 遠處的巨蟲與沙丘一覽無遺！
+      const inSandwormBasin = (fz < -5150 && fz > -6850);
+      skyMesh.scale.setScalar(inSandwormBasin ? 2.45 : 1.0);
       if (scene.fog) {
-        const targetDensity = (fz < -5200 && fz > -6750) ? 0.0019 : 0.0074;
+        const targetDensity = inSandwormBasin ? 0.00072 : 0.0074;
         scene.fog.density += (targetDensity - scene.fog.density) * Math.min(1, dt * 3.0);
       }
 

@@ -11345,82 +11345,293 @@ window.Entities3D = (() => {
   }
 
   // ==========================================================================
-  // 太古巨型沙蟲（赤蠍死亡動畫專用：粗 7.6m / 長 32m 多節重甲巨蟲＋18 根旋轉利齒血盆大口！）
+  // 太古巨型沙蟲（赤蠍死亡動畫升級超大版：粗 26m / 體長超巨多節重甲巨蟲＋22 根旋轉利齒血盆大口！）
   // ==========================================================================
   function createGiantSandwormMesh() {
     const root = new THREE.Group();
     const shellMat = new THREE.MeshLambertMaterial({ color: 0x9c6838, emissive: 0x331406, emissiveIntensity: 0.35 });
     const ringDarkMat = new THREE.MeshLambertMaterial({ color: 0x5c3318, emissive: 0x1c0804, emissiveIntensity: 0.3 });
     const ridgeMat = new THREE.MeshLambertMaterial({ color: 0xc99652, emissive: 0x452008, emissiveIntensity: 0.35 });
-    const gulletMat = new THREE.MeshBasicMaterial({ color: 0x2a0508, side: THREE.DoubleSide });
+    const gulletMat = new THREE.MeshBasicMaterial({ color: 0x240406, side: THREE.DoubleSide });
     const gumMat = new THREE.MeshLambertMaterial({ color: 0x8f1d1d, emissive: 0x4a0808, emissiveIntensity: 0.65 });
     const toothMat = new THREE.MeshStandardMaterial({ color: 0xfff2d6, emissive: 0x442a10, emissiveIntensity: 0.25, roughness: 0.35 });
     const glowEyeMat = new THREE.MeshBasicMaterial({ color: 0xffa62b });
 
     const segments = [];
-    const segCount = 14;
+    const segCount = 18;
     for (let i = 0; i < segCount; i++) {
       const frac = i / (segCount - 1);
-      const rad = i === 0 ? 3.85 : (3.95 - frac * 1.65);
+      // 體寬放大至 ~26 公尺直徑 (半徑 13m)，壓迫感徹底炸裂！
+      const rad = i === 0 ? 12.8 : (13.4 - frac * 4.5);
       const seg = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.94, rad, 2.75, 14), i % 2 === 0 ? shellMat : ringDarkMat);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.94, rad, 8.8, 16), i % 2 === 0 ? shellMat : ringDarkMat);
       body.rotation.x = Math.PI * 0.5;
       seg.add(body);
 
-      const band = new THREE.Mesh(new THREE.TorusGeometry(rad * 0.98, 0.28, 6, 16), ridgeMat);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(rad * 0.98, 0.85, 6, 18), ridgeMat);
       seg.add(band);
       if (i > 0 && i < segCount - 1) {
-        const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.9, 5), ridgeMat);
-        dorsal.position.set(0, rad + 0.55, 0);
+        const dorsal = new THREE.Mesh(new THREE.ConeGeometry(1.65, 5.4, 5), ridgeMat);
+        dorsal.position.set(0, rad + 1.4, 0);
         dorsal.rotation.x = -0.35;
         seg.add(dorsal);
       }
       if (i === 0) {
-        const throat = new THREE.Mesh(new THREE.CylinderGeometry(3.15, 2.2, 3.2, 16, 1, true), gulletMat);
-        throat.rotation.x = Math.PI * 0.5; throat.position.z = 0.6;
-        const gumRing = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.52, 8, 20), gumMat);
-        gumRing.position.z = 1.45;
+        const throat = new THREE.Mesh(new THREE.CylinderGeometry(10.4, 7.2, 9.6, 18, 1, true), gulletMat);
+        throat.rotation.x = Math.PI * 0.5; throat.position.z = 1.6;
+        const gumRing = new THREE.Mesh(new THREE.TorusGeometry(11.0, 1.6, 8, 22), gumMat);
+        gumRing.position.z = 4.4;
         seg.add(throat, gumRing);
 
-        const toothGeo = new THREE.ConeGeometry(0.32, 1.85, 5);
-        for (let t = 0; t < 18; t++) {
-          const a = (t / 18) * Math.PI * 2;
+        const toothGeo = new THREE.ConeGeometry(0.95, 5.4, 5);
+        for (let t = 0; t < 22; t++) {
+          const a = (t / 22) * Math.PI * 2;
           const th = new THREE.Mesh(toothGeo, toothMat);
-          const tr = t % 2 === 0 ? 3.05 : 2.35;
-          th.position.set(Math.cos(a) * tr, Math.sin(a) * tr, 1.85);
+          const tr = t % 2 === 0 ? 10.2 : 7.8;
+          th.position.set(Math.cos(a) * tr, Math.sin(a) * tr, 5.4);
           th.rotation.z = a + Math.PI * 0.5;
           th.rotation.x = 0.45;
           seg.add(th);
         }
         const jaws = [];
-        const jawGeo = new THREE.ConeGeometry(1.45, 4.4, 5);
-        jawGeo.translate(0, 2.0, 0);
-        for (let j = 0; j < 4; j++) {
-          const ja = (j / 4) * Math.PI * 2 + Math.PI * 0.25;
+        const jawGeo = new THREE.ConeGeometry(4.4, 13.5, 5);
+        jawGeo.translate(0, 6.2, 0);
+        for (let j = 0; j < 6; j++) {
+          const ja = (j / 6) * Math.PI * 2;
           const jp = new THREE.Group();
-          jp.position.set(Math.cos(ja) * 3.1, Math.sin(ja) * 3.1, 1.35);
+          jp.position.set(Math.cos(ja) * 10.4, Math.sin(ja) * 10.4, 4.0);
           jp.rotation.z = ja - Math.PI * 0.5;
           const jm = new THREE.Mesh(jawGeo, shellMat);
           jm.rotation.x = Math.PI * 0.5;
-          const jTip = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.6, 4), toothMat);
-          jTip.position.set(0, 0, 3.6); jTip.rotation.x = Math.PI * 0.5;
+          const jTip = new THREE.Mesh(new THREE.ConeGeometry(1.3, 4.8, 4), toothMat);
+          jTip.position.set(0, 0, 11.2); jTip.rotation.x = Math.PI * 0.5;
           jp.add(jm, jTip);
           seg.add(jp);
           jaws.push(jp);
         }
-        for (let e = 0; e < 6; e++) {
-          const ea = (e / 6) * Math.PI * 2;
-          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), glowEyeMat);
-          eye.position.set(Math.cos(ea) * 3.85, Math.sin(ea) * 3.85, 0.25);
+        for (let e = 0; e < 8; e++) {
+          const ea = (e / 8) * Math.PI * 2;
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.82, 6, 6), glowEyeMat);
+          eye.position.set(Math.cos(ea) * 12.8, Math.sin(ea) * 12.8, 0.8);
           seg.add(eye);
         }
         seg.userData.jaws = jaws;
       }
-      seg.position.set(0, 0, -i * 2.35);
+      seg.position.set(0, 0, -i * 7.6);
       root.add(seg);
       segments.push(seg);
     }
     return { root, segments, jaws: segments[0].userData.jaws };
+  }
+
+  // ==========================================================================
+  // 史上最巨型 Boss：【太古噬沙巨蟲王】體寬 30 公尺的圓 (r=15m) × 體長 500 公尺！
+  // 32 節共享幾何超省效能巨龍沙蟲＋6 片開合大顎＋24 根巨齒＋過熱外露 10 倍弱點核心！
+  // ==========================================================================
+  function createSandwormKingMesh() {
+    const root = new THREE.Group();
+    const shellMat = new THREE.MeshLambertMaterial({ color: 0xa16c3a, emissive: 0x3b1606, emissiveIntensity: 0.35 });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x573016, emissive: 0x1e0904, emissiveIntensity: 0.3 });
+    const ridgeMat = new THREE.MeshLambertMaterial({ color: 0xd9a458, emissive: 0x522508, emissiveIntensity: 0.35 });
+    const gulletMat = new THREE.MeshBasicMaterial({ color: 0x1c0305, side: THREE.DoubleSide });
+    const gumMat = new THREE.MeshLambertMaterial({ color: 0x9e1b1b, emissive: 0x5c0808, emissiveIntensity: 0.72 });
+    const toothMat = new THREE.MeshLambertMaterial({ color: 0xfff2d6, emissive: 0x543412, emissiveIntensity: 0.25 });
+    const ventMat = new THREE.MeshBasicMaterial({ color: 0xff7b1c, transparent: true, opacity: 0.85 });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffea70, transparent: true, opacity: 0.96 });
+    const coreRingMat = new THREE.MeshBasicMaterial({ color: 0xff3b0f, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    // 共享單位圓柱／環／骨刺幾何，透過各節 scale 達成精準 30m 體寬 × 500m 總長，60 FPS 毫無壓力！
+    const segCount = 32;
+    const segSpacing = 16.0; // 31 * 16 + head ≈ 500 公尺！
+    const unitBodyGeo = new THREE.CylinderGeometry(0.95, 1.0, 17.4, 16);
+    unitBodyGeo.rotateX(Math.PI * 0.5);
+    const unitBandGeo = new THREE.TorusGeometry(1.0, 0.095, 6, 18);
+    const unitSpikeGeo = new THREE.ConeGeometry(0.14, 0.42, 5);
+    const unitVentGeo = new THREE.SphereGeometry(0.12, 6, 5);
+
+    const segments = [];
+    const jaws = [];
+    let coreGroup = null;
+
+    for (let i = 0; i < segCount; i++) {
+      const frac = i / (segCount - 1);
+      // 體寬 30 公尺的圓（前中段半徑 15.0m → 直徑 30.0m，最後段漸收成巨型甩尾尖尾）
+      const rad = i < 14 ? 15.0 : Math.max(3.6, 15.0 * (1 - ((i - 14) / (segCount - 14)) * 0.76));
+      const seg = new THREE.Group();
+      const body = new THREE.Mesh(unitBodyGeo, i % 2 === 0 ? shellMat : darkMat);
+      body.scale.set(rad, rad, 1.0);
+      const band = new THREE.Mesh(unitBandGeo, ridgeMat);
+      band.scale.set(rad, rad, rad);
+      seg.add(body, band);
+
+      if (i > 0 && i < segCount - 1) {
+        const sp = new THREE.Mesh(unitSpikeGeo, ridgeMat);
+        sp.scale.set(rad, rad, rad);
+        sp.position.set(0, rad * 1.12, 0);
+        sp.rotation.x = -0.35;
+        seg.add(sp);
+        if (i % 2 === 0) {
+          [-1, 1].forEach((side) => {
+            const vt = new THREE.Mesh(unitVentGeo, ventMat);
+            vt.scale.setScalar(rad * 0.8);
+            vt.position.set(side * rad * 0.96, rad * 0.25, 0);
+            seg.add(vt);
+          });
+        }
+      }
+
+      if (i === 0) {
+        // 30 公尺吞天巨口：深淵血盆咽喉＋24 根巨齒＋6 片開合巨顎
+        const throat = new THREE.Mesh(new THREE.CylinderGeometry(12.2, 8.2, 13.0, 18, 1, true), gulletMat);
+        throat.rotation.x = Math.PI * 0.5; throat.position.z = 3.5;
+        const gumRing = new THREE.Mesh(new THREE.TorusGeometry(13.0, 1.9, 8, 24), gumMat);
+        gumRing.position.z = 8.4;
+        seg.add(throat, gumRing);
+
+        const toothGeo = new THREE.ConeGeometry(1.15, 6.6, 5);
+        for (let t = 0; t < 24; t++) {
+          const a = (t / 24) * Math.PI * 2;
+          const th = new THREE.Mesh(toothGeo, toothMat);
+          const tr = t % 2 === 0 ? 12.2 : 9.4;
+          th.position.set(Math.cos(a) * tr, Math.sin(a) * tr, 9.6);
+          th.rotation.z = a + Math.PI * 0.5;
+          th.rotation.x = 0.45;
+          seg.add(th);
+        }
+        const jawGeo = new THREE.ConeGeometry(5.2, 16.5, 5);
+        jawGeo.translate(0, 7.6, 0);
+        for (let j = 0; j < 6; j++) {
+          const ja = (j / 6) * Math.PI * 2;
+          const jp = new THREE.Group();
+          jp.position.set(Math.cos(ja) * 12.4, Math.sin(ja) * 12.4, 7.8);
+          jp.rotation.z = ja - Math.PI * 0.5;
+          const jm = new THREE.Mesh(jawGeo, shellMat);
+          jm.rotation.x = Math.PI * 0.5;
+          const jTip = new THREE.Mesh(new THREE.ConeGeometry(1.5, 5.5, 4), toothMat);
+          jTip.position.set(0, 0, 13.8); jTip.rotation.x = Math.PI * 0.5;
+          jp.add(jm, jTip);
+          seg.add(jp);
+          jaws.push(jp);
+        }
+      }
+
+      if (i === 2) {
+        // 過熱開啟的【10 倍傷害弱點核心】（平時閉合隱藏，每 5 招過熱倒地時爆裂外露！）
+        coreGroup = new THREE.Group();
+        coreGroup.position.set(0, 14.5, 0);
+        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(7.2, 1), coreMat);
+        const halo1 = new THREE.Mesh(new THREE.TorusGeometry(11.5, 0.85, 6, 24), coreRingMat);
+        const halo2 = new THREE.Mesh(new THREE.TorusGeometry(14.5, 0.65, 6, 24), coreRingMat);
+        halo2.rotation.x = Math.PI * 0.5;
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 7.5, 75, 14, 1, true), coreRingMat);
+        pillar.position.y = 36;
+        coreGroup.add(crystal, halo1, halo2, pillar);
+        coreGroup.visible = false;
+        coreGroup.userData = { crystal, halo1, halo2 };
+        seg.add(coreGroup);
+      }
+
+      seg.position.set(0, rad, -i * segSpacing);
+      root.add(seg);
+      segments.push({ group: seg, baseRad: rad, index: i, spacing: segSpacing });
+    }
+
+    const flashMaterials = [
+      { mat: shellMat, baseEmissive: shellMat.emissive.clone(), baseIntensity: shellMat.emissiveIntensity },
+      { mat: darkMat, baseEmissive: darkMat.emissive.clone(), baseIntensity: darkMat.emissiveIntensity },
+      { mat: ridgeMat, baseEmissive: ridgeMat.emissive.clone(), baseIntensity: ridgeMat.emissiveIntensity }
+    ];
+    return { root, segments, jaws, coreGroup, ventMat, flashMaterials, totalLength: segCount * segSpacing };
+  }
+
+  // 【太古沙蟲王・滅世吐沙巨柱】(張開 30m 大嘴吐出的超巨型高壓流沙光柱！)
+  function createSandwormSandBeamMesh(length = 340, radius = 8.5) {
+    const tex = _getApeVfxTextures();
+    const grp = new THREE.Group();
+    const outerMat = new THREE.MeshBasicMaterial({ map: tex.sandstormTex, color: 0xd99642, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
+    const midMat = new THREE.MeshBasicMaterial({ map: tex.windStreakTex, color: 0xffcc66, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff6d6, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    const outer = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.65, length, 16, 1, true), outerMat);
+    outer.rotation.x = Math.PI * 0.5; outer.position.z = length * 0.5;
+    const mid = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.62, radius * 0.42, length, 14, 1, true), midMat);
+    mid.rotation.x = Math.PI * 0.5; mid.position.z = length * 0.5;
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.28, radius * 0.22, length, 10, 1, true), coreMat);
+    core.rotation.x = Math.PI * 0.5; core.position.z = length * 0.5;
+    grp.add(outer, mid, core);
+    grp.userData = { outer, mid, core, outerMat, midMat };
+    return grp;
+  }
+
+  // 【玩家新絕學・天火】：從九霄降下的巨大無比焚天火光柱（直徑 24m × 高 165m！）
+  function createPlayerHeavenlyFireMesh(radius = 12.5) {
+    const tex = _getApeVfxTextures();
+    const grp = new THREE.Group();
+    const outerMat = new THREE.MeshBasicMaterial({ map: tex.sandstormTex, color: 0xff3b0f, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const midMat = new THREE.MeshBasicMaterial({ map: tex.windStreakTex, color: 0xff9d24, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff8d6, transparent: true, opacity: 0.96, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffc84a, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    const h = 165;
+    const outer = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.15, radius, h, 22, 1, true), outerMat);
+    outer.position.y = h * 0.5;
+    const mid = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.68, radius * 0.62, h, 18, 1, true), midMat);
+    mid.position.y = h * 0.5;
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.3, radius * 0.28, h, 14, 1, true), coreMat);
+    core.position.y = h * 0.5;
+
+    const baseRing = new THREE.Mesh(new THREE.RingGeometry(radius * 0.85, radius * 1.42, 32), ringMat);
+    baseRing.rotation.x = -Math.PI * 0.5; baseRing.position.y = 0.22;
+    const skySeal = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.35, 0.65, 6, 32), ringMat);
+    skySeal.rotation.x = Math.PI * 0.5; skySeal.position.y = 58;
+    const midSeal = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.1, 0.45, 6, 28), ringMat);
+    midSeal.rotation.x = Math.PI * 0.5; midSeal.position.y = 26;
+    grp.add(outer, mid, core, baseRing, skySeal, midSeal);
+    grp.userData = { outer, mid, core, outerMat, midMat, ringMat, skySeal, midSeal };
+    return grp;
+  }
+
+  // 【玩家新能力・噴火大成】：雙側法陣化為超熾熱集中火柱，直貫並聚集到滑鼠指向之處！
+  function createMasteredFirePillarMesh() {
+    const tex = _getApeVfxTextures();
+    const grp = new THREE.Group();
+    const outerMat = new THREE.MeshBasicMaterial({ map: tex.windStreakTex, color: 0xff3b0f, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const midMat = new THREE.MeshBasicMaterial({ map: tex.sandstormTex, color: 0xff9a26, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff5c0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    // 從玩家連到滑鼠落點的伸縮火柱 (基準長度 1.0，動態 scale.z = dist)
+    const beamGrp = new THREE.Group();
+    const bOut = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 1.35, 1.0, 14, 1, true), outerMat);
+    bOut.rotation.x = Math.PI * 0.5; bOut.position.z = 0.5;
+    const bMid = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 0.85, 1.0, 12, 1, true), midMat);
+    bMid.rotation.x = Math.PI * 0.5; bMid.position.z = 0.5;
+    const bCore = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.42, 1.0, 10, 1, true), coreMat);
+    bCore.rotation.x = Math.PI * 0.5; bCore.position.z = 0.5;
+    beamGrp.add(bOut, bMid, bCore);
+
+    // 滑鼠落點聚集升騰的熾烈旋渦火柱！
+    const impactGrp = new THREE.Group();
+    const iCol = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 3.6, 22.0, 16, 1, true), outerMat);
+    iCol.position.y = 11.0;
+    const iCore = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 1.8, 20.0, 12, 1, true), coreMat);
+    iCore.position.y = 10.0;
+    const iRing = new THREE.Mesh(new THREE.RingGeometry(4.2, 6.8, 24), midMat);
+    iRing.rotation.x = -Math.PI * 0.5; iRing.position.y = 0.25;
+    impactGrp.add(iCol, iCore, iRing);
+
+    grp.add(beamGrp, impactGrp);
+    grp.userData = { beamGrp, impactGrp, outerMat, midMat, iCol, iRing };
+    return grp;
+  }
+
+  // 【玩家新能力・召喚沙蟲】：於敵人腳下召喚 16m 太古沙蟲破土衝出猛咬一口（5 倍基傷）！
+  function createPlayerSummonSandwormMesh() {
+    const m = createSmallSandwormMesh();
+    m.root.scale.setScalar(2.6);
+    m.burrowMound.visible = false;
+    m.warnGroup.visible = false;
+    m.bodyGroup.visible = true;
+    return m;
   }
 
   // ==========================================================================
@@ -11705,6 +11916,11 @@ window.Entities3D = (() => {
     createDesertSoftenVfxMesh,
     createPlayerTwinFireArraysMesh,
     createGiantSandwormMesh,
+    createSandwormKingMesh,
+    createSandwormSandBeamMesh,
+    createPlayerHeavenlyFireMesh,
+    createMasteredFirePillarMesh,
+    createPlayerSummonSandwormMesh,
     createSmallSandwormMesh,
     animateSmallSandworm,
     createLootOrbMesh

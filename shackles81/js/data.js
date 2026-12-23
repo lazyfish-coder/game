@@ -1189,6 +1189,28 @@ window.GAME_DATA = (() => {
       leashRange: 64,
       respawnTime: 22
     },
+    boss_sandworm_king: {
+      id: 'boss_sandworm_king',
+      name: '太古噬沙巨蟲王',
+      shortName: '沙蟲王',
+      title: '體寬 30 公尺・體長 500 公尺的西漠霸主（1,000 萬血 · 每 5 招過熱露核心受 10 倍傷！）',
+      maxHp: 10000000,         // 1,000 萬血量！
+      exp: 60000,
+      spiritStones: 180000,
+      moveSpeed: 28.0,
+      aggroRange: 210,
+      leashRange: 540,
+      respawnTime: 120,
+      skills: {
+        emergeUp: { name: '破土衝天咬', warnTime: 1.05, damage: 8000, radius: 22.0 },
+        tailWhip: { name: '五百米狂尾橫掃', windup: 1.05, damage: 7000, knockbackDist: 100.0, radius: 220.0 },
+        chargeBite: { name: '三百米極速衝刺咬', retreatDist: 300.0, windup: 0.95, speed: 230.0, damage: 800, hitWidth: 20.0 },
+        sandBeam: { name: '滅世吐沙巨柱', windup: 0.8, duration: 5.0, maxTrackSpeed: 60.0, dps: 1600, beamRadius: 8.5 },
+        burrowEmerge: { name: '鑽沙・破土衝天咬', burrowTime: 0.95, warnTime: 1.0, damage: 8000, radius: 22.0 },
+        twentyTornadoes: { name: '二十連狂沙龍捲', count: 20, speed: 26.0, duration: 7.5, dps: 650, radius: 7.5 },
+        overheatCore: { name: '過熱・核心外露', triggerEverySkills: 5, duration: 9.0, dmgMult: 10.0 }
+      }
+    },
     boss_array_elder: {
       id: 'boss_array_elder',
       name: '護宗陣道古師・陣法老者',
@@ -1752,8 +1774,24 @@ window.GAME_DATA = (() => {
       name: '火・噴火',
       icon: '🔥',
       category: '火行神通',
-      costText: '耗120·雙側法陣噴火·每秒0.5倍基傷·CD16s',
-      desc: '擊敗赤蠍再破兩道枷鎖覺醒的【火】之神通！於身體左右兩側展開熾烈赤炎法陣，持續 8 秒朝前方噴出雙道烈焰火柱，每秒對火柱內所有敵人造成基礎傷害一半（0.5 倍）的灼燒傷害！（冷卻 16 秒）'
+      costText: '耗120·法陣噴火(大成匯聚火柱跟鼠)·CD16s',
+      desc: '擊敗赤蠍再破兩道枷鎖覺醒的【火】之神通！初開於身體兩側法陣噴火（每秒 0.5 倍基傷）；擊敗【太古噬沙巨蟲王】達【大成】後，烈焰化為超熾熱聚能火柱，即時聚集轟向滑鼠所指之處（每秒 1.2 倍基傷＋落點爆炎火柱）！（冷卻 16 秒）'
+    },
+    heavenly_fire: {
+      id: 'heavenly_fire',
+      name: '火・天火',
+      icon: '☄️',
+      category: '火行絕學',
+      costText: '耗220·貫天巨火柱·2倍基傷/s·5s·CD26s',
+      desc: '擊敗【太古噬沙巨蟲王】再破兩鎖解鎖的焚天神通！從九霄蒼穹降下一道巨大無比的貫天烈焰火光柱，對範圍內敵人持續焚燒 5 秒，每秒造成基礎傷害 2 倍（共 10 倍基傷）！（冷卻 26 秒）'
+    },
+    summon_sandworm: {
+      id: 'summon_sandworm',
+      name: '召喚沙蟲',
+      icon: '🪱',
+      category: '沙蟲傳承',
+      costText: '耗160·破土猛咬5倍基傷·CD18s',
+      desc: '擊敗【太古噬沙巨蟲王】奪得的西漠霸主秘術！於目標敵人腳下召喚太古巨型沙蟲破土衝出猛咬一口，造成基礎傷害 5 倍的恐怖重創與漫天沙爆！（冷卻 18 秒）'
     }
   };
 
@@ -1805,7 +1843,8 @@ window.GAME_DATA = (() => {
     { id: 'sand_gang_turf', region: '第四域・西漠罪土', name: '無主之城・混混聚集地', desc: '120人4波沙幫混混（沙洞＆沙塵暴）', x: -155, z: -3855, radius: 140 },
     { id: 'colosseum', region: '第四域・西漠罪土', name: '無主之城・黑市鬥獸場', desc: '百勝冠軍・狂戰魔猿（80萬血）擂台下', x: 0, z: -4055, radius: 140 },
     { id: 'quicksand_zone', region: '第四域・西漠罪土', name: '流沙地帶（沙盜之王・赤蠍）', desc: '無主之城北門外沙幫哨道盡頭・115萬血小 Boss 赤蠍', x: 0, z: -4565, radius: 160 },
-    { id: 'sandworm_plains', region: '第四域・西漠罪土', name: '流沙蟲原（小沙蟲棲地）', desc: '赤蠍戰場北方・潛伏地底的 15000 血小沙蟲群', x: 0, z: -4805, radius: 160 }
+    { id: 'sandworm_plains', region: '第四域・西漠罪土', name: '流沙蟲原（小沙蟲棲地）', desc: '赤蠍戰場北方・潛伏地底的 15000 血小沙蟲群', x: 0, z: -4805, radius: 160 },
+    { id: 'sandworm_basin', region: '第四域・西漠罪土', name: '太古沙海盆地（沙蟲王）', desc: '起伏大漠沙丘盆地・體寬 30m 長 500m 的 1,000 萬血太古噬沙巨蟲王', x: 0, z: -5450, radius: 260 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)

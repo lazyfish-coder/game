@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -430, maxX: 560, minZ: -5820, maxZ: 122 };
+  const WORLD_BOUNDS = { minX: -660, maxX: 660, minZ: -7450, maxZ: 122 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -62,11 +62,13 @@ window.World3D = (() => {
   const RED_SCORPION_CENTER = { x: 0, z: -4650 };
   // 赤蠍戰場更北方：【流沙蟲原・小沙蟲棲地】(z: -4780 .. -5200)
   const SANDWORM_PLAINS_CENTER = { x: 0, z: -4980 };
-  // 四大獨立領域空間戰場（z = -5650，與無主之城及流沙地帶完全隔離、零穿模！）
-  const FIRE_PRISON_ARENA = { x: 0, z: -5650, y: 10.0, radius: 74 };
-  const SWORD_PRISON_ARENA = { x: -220, z: -5650, y: 10.0, radius: 74 };
-  const FOREST_DOMAIN_ARENA = { x: 220, z: -5650, y: 10.0, radius: 74 };
-  const DESERT_SEA_ARENA = { x: 440, z: -5650, y: 10.0, radius: 76 };
+  // 第四域終極巨型沙漠地形：【太古沙海盆地・沙蟲王巢穴】(z: -5220 .. -6480, 1200m×1200m 起伏沙丘！)
+  const SANDWORM_BOSS_CENTER = { x: 0, z: -5780 };
+  // 四大獨立領域空間戰場（移至 z = -7200，與 500 公尺沙蟲王大漠盆地完全隔離、零穿模！）
+  const FIRE_PRISON_ARENA = { x: 0, z: -7200, y: 10.0, radius: 74 };
+  const SWORD_PRISON_ARENA = { x: -220, z: -7200, y: 10.0, radius: 74 };
+  const FOREST_DOMAIN_ARENA = { x: 220, z: -7200, y: 10.0, radius: 74 };
+  const DESERT_SEA_ARENA = { x: 440, z: -7200, y: 10.0, radius: 76 };
   const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
   const RIVERBANK_CENTER = { x: 0, z: -1288 };
   const GREAT_RIVER_CENTER = { x: 0, z: -1450 };
@@ -125,9 +127,24 @@ window.World3D = (() => {
       }
     }
 
-    // -13. 三大獨立領域空間戰場 (z <= -5450)：平坦領域地坪 y = 10.0m
-    if (z <= -5450) {
+    // -13. 四大獨立領域空間戰場 (z <= -6900)：平坦領域地坪 y = 10.0m
+    if (z <= -6900) {
       return 10.0;
+    }
+    // -12b. 太古沙海盆地・真實 3D 起伏沙漠地形 (-6900 < z < -5180)：平順過渡至連綿金色沙丘與環形盆地山脊！
+    if (z < -5180) {
+      const blend = Math.max(0, Math.min(1, (-5180 - z) / 140));
+      const sm = blend * blend * (3 - 2 * blend);
+      const dx = x - SANDWORM_BOSS_CENTER.x;
+      const dz = z - SANDWORM_BOSS_CENTER.z;
+      const dist = Math.hypot(dx, dz);
+      // 連綿自然沙丘波浪（核心盆地柔和起伏 ±2.2m，外圍 340m 起漸昇為壯闊 18~36m 沙漠沙脊！）
+      const wave = Math.sin(x * 0.015 + z * 0.012) * 2.1 + Math.cos(x * 0.024 - z * 0.018) * 1.15 + Math.sin((x + z) * 0.008) * 1.4;
+      const rimT = Math.max(0, Math.min(1, (dist - 340) / 210));
+      const rimH = rimT * rimT * (26.0 + Math.sin(Math.atan2(dz, dx) * 7.0) * 7.5);
+      // 南方入口大道 (|x| < 65, z > -5500) 壓低保持順暢通行
+      const entryFlat = (z > -5500 && Math.abs(x) < 70) ? (1 - Math.max(0, Math.min(1, (70 - Math.abs(x)) / 70)) * 0.85) : 1.0;
+      return 6.0 + sm * (wave * 0.72 + rimH * entryFlat);
     }
     // -12. 第四域・西漠罪土（無盡沙海、地下古國遺跡、風蝕魔窟、無主之城, z <= -2745）：金色大漠地坪 y = 6.0m
     if (z <= -2745) {
@@ -4986,6 +5003,79 @@ window.World3D = (() => {
       desertRegionGroup.add(wormPlainsG);
       scene.userData.extraCullables.push({ obj: wormPlainsG, x: SANDWORM_PLAINS_CENTER.x, z: SANDWORM_PLAINS_CENTER.z, halfX: 135, halfZ: 245 });
 
+      // ⑦ 【太古沙海盆地・真實 3D 起伏沙漠地形】(z: -5180 .. -6620, 寬 1320m × 深 1440m)：
+      //    連綿起伏沙丘＋高聳赤岩台地＋巨型風蝕拱門＋45m 太古巨獸白骨群，供 30m×500m 沙蟲王盤踞！
+      const duneBasinGroup = new THREE.Group();
+      const duneGeo = new THREE.PlaneGeometry(1320, 1440, 60, 64);
+      duneGeo.rotateX(-Math.PI / 2);
+      duneGeo.translate(0, 0, -5900);
+      const dPos = duneGeo.attributes.position;
+      const dColors = new Float32Array(dPos.count * 3);
+      const cLow = new THREE.Color(0xb07436);
+      const cMid = new THREE.Color(0xd9a255);
+      const cHigh = new THREE.Color(0xf0c97a);
+      const cTmp = new THREE.Color();
+      for (let i = 0; i < dPos.count; i++) {
+        const vx = dPos.getX(i);
+        const vz = dPos.getZ(i);
+        const vy = getHeightAt(vx, vz);
+        dPos.setY(i, vy);
+        const ht = Math.max(0, Math.min(1, (vy - 4.0) / 26.0));
+        if (ht < 0.4) cTmp.copy(cLow).lerp(cMid, ht / 0.4);
+        else cTmp.copy(cMid).lerp(cHigh, (ht - 0.4) / 0.6);
+        dColors[i * 3] = cTmp.r; dColors[i * 3 + 1] = cTmp.g; dColors[i * 3 + 2] = cTmp.b;
+      }
+      duneGeo.setAttribute('color', new THREE.BufferAttribute(dColors, 3));
+      duneGeo.computeVertexNormals();
+      const duneMat = new THREE.MeshLambertMaterial({ map: desertSandMat.map, vertexColors: true });
+      const duneMesh = new THREE.Mesh(duneGeo, duneMat);
+      duneBasinGroup.add(duneMesh);
+
+      // 盆地周緣壯闊赤岩台地 (Mesas)、巨大自然砂岩拱門與太古巨獸白骨（圍繞 r = 330..450m）
+      const mesaTopGeo = new THREE.CylinderGeometry(24, 38, 34, 8);
+      const mesaCapGeo = new THREE.CylinderGeometry(22, 25, 8, 8);
+      const giantRibGeo = new THREE.TorusGeometry(24, 1.8, 7, 18, Math.PI * 0.72);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        if (Math.abs(Math.sin(a) - 1) < 0.18 && Math.abs(Math.cos(a)) < 0.35) continue; // 保留正南入口大道！
+        const dist = 365 + (i % 3) * 35;
+        const mx = SANDWORM_BOSS_CENTER.x + Math.cos(a) * dist;
+        const mz = SANDWORM_BOSS_CENTER.z + Math.sin(a) * dist;
+        const my = getHeightAt(mx, mz);
+        const mg = new THREE.Group();
+        mg.position.set(mx, my - 2.0, mz);
+        mg.rotation.y = a * 1.7;
+        const sc = 0.85 + (i % 3) * 0.35;
+        mg.scale.set(sc, sc * (0.9 + (i % 2) * 0.4), sc);
+        const mBot = new THREE.Mesh(mesaTopGeo, desertRockMat); mBot.position.y = 16;
+        const mCap = new THREE.Mesh(mesaCapGeo, desertDarkRockMat); mCap.position.y = 35;
+        mg.add(mBot, mCap);
+        duneBasinGroup.add(mg);
+      }
+      // 3 組 45m 高太古巨蟲遠古白骨拱肋散落於沙漠盆地邊緣
+      [[-240, -5620, 0.4], [250, -5760, -0.5], [-190, -6040, 0.9]].forEach(([bx, bz, ry]) => {
+        const bg = new THREE.Group();
+        bg.position.set(bx, getHeightAt(bx, bz) - 3.0, bz);
+        bg.rotation.y = ry;
+        for (let r = 0; r < 4; r++) {
+          const rib = new THREE.Mesh(giantRibGeo, fossilBoneMat);
+          rib.position.set(0, 0, r * 14 - 21);
+          rib.rotation.z = -0.2 + r * 0.08;
+          bg.add(rib);
+        }
+        duneBasinGroup.add(bg);
+      });
+      // 4 座 38m 風蝕天然石拱門點綴大漠天際線
+      const archGeo = new THREE.TorusGeometry(28, 4.2, 7, 16, Math.PI);
+      [[-280, -5480, 0.3], [285, -5520, -0.4], [-310, -5920, 0.8], [300, -5990, -0.7]].forEach(([ax, az, ry]) => {
+        const ar = new THREE.Mesh(archGeo, desertRockMat);
+        ar.position.set(ax, getHeightAt(ax, az) - 2.0, az);
+        ar.rotation.y = ry;
+        duneBasinGroup.add(ar);
+      });
+      desertRegionGroup.add(duneBasinGroup);
+      scene.userData.extraCullables.push({ obj: duneBasinGroup, x: SANDWORM_BOSS_CENTER.x, z: SANDWORM_BOSS_CENTER.z, halfX: 680, halfZ: 740 });
+
       // 沙海與無主之城飄散黃沙微塵（240 粒，離開即停零開銷！）
       const dsCount = 240;
       const dsPos = new Float32Array(dsCount * 3);
@@ -6120,7 +6210,7 @@ window.World3D = (() => {
       }
 
       // 四大領域空間圓形邊界碰撞（火獄 / 劍獄 / 森林 / 沙漠之海，絕不掉出領域！）
-      if (posObj.z <= -5520) {
+      if (posObj.z <= -7000) {
         const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA];
         for (let i = 0; i < arenas.length; i++) {
           const ar = arenas[i];
@@ -6424,8 +6514,14 @@ window.World3D = (() => {
       moonHalo.position.x = fx - 76;
       moonHalo.position.z = fz - 220;
 
+      // 進入太古沙海盆地（500m 沙蟲王戰場）時大幅拉遠能見度，讓整條 500 公尺沙蟲清晰震撼可見！
+      if (scene.fog) {
+        const targetDensity = (fz < -5200 && fz > -6750) ? 0.0019 : 0.0074;
+        scene.fog.density += (targetDensity - scene.fog.density) * Math.min(1, dt * 3.0);
+      }
+
       // 身處【西漠無盡沙海／無主之城】時驅動漫天飄散風沙（離開即停、零開銷）
-      if (fz < -2680 && fz > -5300 && scene.userData.desertSandGeo) {
+      if (fz < -2680 && fz > -6650 && scene.userData.desertSandGeo) {
         const dpAttr = scene.userData.desertSandGeo.attributes.position;
         if (dpAttr && dpAttr.array) {
           const arr = dpAttr.array;
@@ -6670,6 +6766,7 @@ window.World3D = (() => {
       LAWLESS_RESTAURANTS,
       RED_SCORPION_CENTER,
       SANDWORM_PLAINS_CENTER,
+      SANDWORM_BOSS_CENTER,
       FIRE_PRISON_ARENA,
       SWORD_PRISON_ARENA,
       FOREST_DOMAIN_ARENA,

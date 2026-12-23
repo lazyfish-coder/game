@@ -20730,14 +20730,14 @@
     warn.position.set(tx, gy + 0.18, tz);
     const sq = new THREE.Mesh(
       new THREE.PlaneGeometry(sk.size, sk.size),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0x0b4c7a, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })
     );
     sq.rotation.x = -Math.PI * 0.5;
     const seal = window.Entities3D.createTaiyiFrostPortalMesh(sk.size * 0.48);
     seal.rotation.x = -Math.PI * 0.5; seal.position.y = 0.08;
     warn.add(sq, seal);
     const cornerGeo = new THREE.ConeGeometry(1.4, 8.5, 4);
-    const cornerMat = new THREE.MeshBasicMaterial({ color: 0x9ef6ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+    const cornerMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78, depthWrite: false });
     for (const cx of [-1, 1]) {
       for (const cz of [-1, 1]) {
         const bc = new THREE.Mesh(cornerGeo, cornerMat);

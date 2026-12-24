@@ -22599,7 +22599,8 @@
         AUDIO.bossHeavySlam();
         AUDIO.bossCharge(true);
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 3.0);
-        spawnRingVfx(expPos, 5.0, 56.0, 0x39ff88, 0.9, 0.45);
+        spawnRingVfx(expPos, 5.0, 60.0, 0xffc82b, 0.95, 0.48);
+        spawnRingVfx(expPos, 2.5, 42.0, 0xfff099, 0.9, 0.36);
 
         // 精準兩段傷害：能量球本體命中 (r <= 10m) 傷害 8,000；其餘 100×100 公尺爆炸範圍內傷害 1,000！
         if (!player.dead) {
@@ -22623,8 +22624,12 @@
         const sc = 0.6 + p * 2.5;
         u.dome.scale.setScalar(sc); u.dome.material.opacity = Math.max(0, (1 - p) * 0.45);
         u.innerDome.scale.setScalar(sc * 0.85); u.innerDome.material.opacity = Math.max(0, (1 - p * 1.2) * 0.55);
-        u.pillar.scale.set(1 + p * 0.9, 0.4 + Math.min(1.0, p * 2.2), 1 + p * 0.9);
-        u.pillar.material.opacity = Math.max(0, (1 - p) * 0.48);
+        u.pillar.scale.set(1 + p * 0.95, 0.4 + Math.min(1.1, p * 2.2), 1 + p * 0.95);
+        u.pillar.material.opacity = Math.max(0, (1 - p) * 0.8);
+        if (u.cap) {
+          u.cap.scale.set(1.2 + p * 1.3, 0.55 + p * 0.45, 1.2 + p * 1.3);
+          u.cap.material.opacity = Math.max(0, (1 - p) * 0.68);
+        }
         u.rings.forEach((r, idx) => { r.scale.setScalar(0.8 + p * (2.5 + idx * 0.6)); r.rotation.z += dt * (2.2 + idx); r.material.opacity = Math.max(0, (1 - p) * 0.85); });
         u.chunks.forEach((ch) => {
           ch.vy -= 30 * dt;
@@ -22670,7 +22675,7 @@
         b.meshData.tailSegments.forEach((sg, idx) => { sg.position.x = Math.sin(elapsed * 4.2 - idx * 0.45) * (0.25 + idx * 0.08); });
       }
     }
-    if (swampLungeConeMesh && b.state !== 'sword_lunge' && b.state !== 'skewer_slam') {
+    if (swampLungeConeMesh && b.state !== 'sword_lunge' && b.state !== 'horizontal_bisect' && b.state !== 'skewer_slam') {
       swampLungeConeMesh.visible = false;
     }
 
@@ -22731,39 +22736,68 @@
     const dist = Math.hypot(dx, dz) || 1;
     b.rotY = Math.atan2(dx, dz);
 
-    // 技能 1：【劍刺】後跳起飛 → 空中高速衝刺刺向玩家 (7,500 傷) → 再飛回去！
+    // 技能 1：【劍刺】先飛起來 → 慢慢往遠處後滑 (56m) → 極速爆衝從遠處飛刺過來 (7,500 傷) → 再飛回！
     if (b.state === 'sword_lunge') {
       b.stateTimer += dt;
-      if (b.subPhase === 'backhop') {
-        const p = Math.min(1, b.stateTimer / 0.55);
-        b.pos.lerpVectors(b.lungeStart, b.lungeTarget, p);
-        b.flyAlt = p * 18.0;
-        if (b.meshData) b.meshData.swordPivot.rotation.x = 0.9;
+      if (b.subPhase === 'rise') {
+        const p = Math.min(1, b.stateTimer / 0.45);
+        b.flyAlt = p * 20.0;
+        if (b.meshData) b.meshData.swordPivot.rotation.x = 0.5 * p;
+        if (p >= 1) {
+          b.subPhase = 'glide_back';
+          b.stateTimer = 0;
+          b.lungeStart.copy(b.pos);
+          const backDirX = -dx / dist, backDirZ = -dz / dist;
+          const domAr = b.inMyriadFireDomain ? world.MYRIAD_FIRE_ARENA : (inPlayerDom && playerDomainState.arena ? playerDomainState.arena : null);
+          const farX = domAr ? (domAr.x + Math.max(-60, Math.min(60, (player.pos.x - domAr.x) + backDirX * 56))) : Math.max(-155, Math.min(155, player.pos.x + backDirX * 58));
+          const farZ = domAr ? (domAr.z + Math.max(-60, Math.min(60, (player.pos.z - domAr.z) + backDirZ * 56))) : Math.max(-8465, Math.min(-7990, player.pos.z + backDirZ * 58));
+          b.lungeTarget.set(farX, world.getHeightAt(farX, farZ), farZ);
+        }
+      } else if (b.subPhase === 'glide_back') {
+        // 慢慢往遠處滑退蓄勢！
+        const p = Math.min(1, b.stateTimer / 0.85);
+        const sm = p * p * (3 - 2 * p);
+        b.pos.lerpVectors(b.lungeStart, b.lungeTarget, sm);
+        b.flyAlt = 20.0 + Math.sin(p * Math.PI) * 3.0;
+        if (b.meshData) b.meshData.swordPivot.rotation.x = 1.05;
         if (p >= 1) {
           b.subPhase = 'dash';
           b.stateTimer = 0;
           b.lungeStart.copy(b.pos);
-          b.lungeTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
+          const aimDx = player.pos.x - b.pos.x, aimDz = player.pos.z - b.pos.z;
+          const aimD = Math.hypot(aimDx, aimDz) || 1;
+          const domAr2 = b.inMyriadFireDomain ? world.MYRIAD_FIRE_ARENA : (inPlayerDom && playerDomainState.arena ? playerDomainState.arena : null);
+          let overX = player.pos.x + (aimDx / aimD) * 14.0;
+          let overZ = player.pos.z + (aimDz / aimD) * 14.0;
+          if (domAr2) {
+            overX = domAr2.x + Math.max(-64, Math.min(64, overX - domAr2.x));
+            overZ = domAr2.z + Math.max(-64, Math.min(64, overZ - domAr2.z));
+          }
+          b.lungeTarget.set(overX, world.getHeightAt(overX, overZ), overZ);
           b.lungeHit = false;
           AUDIO.dash();
+          AUDIO.bossHeavySlam();
+          spawnRingVfx(new THREE.Vector3(b.pos.x, b.pos.y + b.flyAlt, b.pos.z), 2.5, 22.0, 0x39ff88, 0.9, 0.25);
         }
       } else if (b.subPhase === 'dash') {
-        const p = Math.min(1, b.stateTimer / 0.5);
+        // 極速超音速衝刺（0.26 秒橫跨 70+ 公尺！）
+        const p = Math.min(1, b.stateTimer / 0.26);
         b.pos.lerpVectors(b.lungeStart, b.lungeTarget, p);
-        b.flyAlt = 18.0 * (1 - p);
-        if (b.meshData) b.meshData.swordPivot.rotation.x = 1.35;
+        b.flyAlt = 20.0 * (1 - p);
+        if (b.meshData) b.meshData.swordPivot.rotation.x = 1.38;
         if (swampLungeConeMesh) {
           swampLungeConeMesh.visible = true;
           swampLungeConeMesh.position.set(b.pos.x, b.pos.y + b.flyAlt + 5.0, b.pos.z);
           swampLungeConeMesh.lookAt(b.lungeTarget.x, b.lungeTarget.y + 2.0, b.lungeTarget.z);
-          swampLungeConeMesh.rotation.z += dt * 12.0;
+          swampLungeConeMesh.rotation.z += dt * 18.0;
         }
-        if (!b.lungeHit && !player.dead && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= (sk.swordLunge.hitRadius || 7.5)) {
+        if (!b.lungeHit && !player.dead && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= (sk.swordLunge.hitRadius || 7.5) + 3.5) {
           b.lungeHit = true;
-          damagePlayer(sk.swordLunge.damage || 7500, '⚔️ 沼澤毒蛟・劍刺');
-          spawnRingVfx(player.pos, 1.5, 16.0, 0x39ff88, 0.85, 0.28);
+          damagePlayer(sk.swordLunge.damage || 7500, '⚔️ 沼澤毒蛟・極速劍刺');
+          spawnRingVfx(player.pos, 1.5, 20.0, 0x39ff88, 0.92, 0.28);
         }
         if (p >= 1) {
+          if (swampLungeConeMesh) swampLungeConeMesh.visible = false;
           b.subPhase = 'flyback';
           b.stateTimer = 0;
           b.lungeTarget.copy(b.lungeStart);
@@ -22772,7 +22806,8 @@
       } else {
         const p = Math.min(1, b.stateTimer / 0.55);
         b.pos.lerpVectors(b.lungeStart, b.lungeTarget, p);
-        b.flyAlt = Math.sin(p * Math.PI) * 16.0;
+        b.flyAlt = Math.sin(p * Math.PI) * 18.0;
+        if (b.meshData) b.meshData.swordPivot.rotation.x = 0.25 * (1 - p);
         if (p >= 1) {
           b.flyAlt = 0;
           b.state = 'chase';
@@ -22784,21 +22819,58 @@
       return;
     }
 
-    // 技能 2：【橫砍】飛起 → 閃至玩家左側或右側 → 一記橫砍把玩家砍成兩半 (7,500傷＋2,000能恢復)！
+    // 技能 2：【橫砍（平砍）】先飛起來 → 慢慢往遠處後滑 (56m) → 極速爆衝飛至玩家左/右側瞬間腰斬成兩半 (7,500傷＋2,000能恢復)！
     if (b.state === 'horizontal_bisect') {
       b.stateTimer += dt;
-      if (b.subPhase === 'fly_flank') {
-        const p = Math.min(1, b.stateTimer / 0.62);
-        b.pos.lerpVectors(b.flankStart, b.flankPos, p);
-        b.flyAlt = Math.sin(p * Math.PI) * 14.0;
-        if (b.meshData) b.meshData.swordPivot.rotation.z = b.flankSide * 1.1;
+      if (b.subPhase === 'rise') {
+        const p = Math.min(1, b.stateTimer / 0.45);
+        b.flyAlt = p * 20.0;
+        if (b.meshData) b.meshData.swordPivot.rotation.z = b.flankSide * 0.9 * p;
         if (p >= 1) {
+          b.subPhase = 'glide_back';
+          b.stateTimer = 0;
+          b.flankStart.copy(b.pos);
+          const backDirX = -dx / dist, backDirZ = -dz / dist;
+          const domAr = b.inMyriadFireDomain ? world.MYRIAD_FIRE_ARENA : (inPlayerDom && playerDomainState.arena ? playerDomainState.arena : null);
+          const farX = domAr ? (domAr.x + Math.max(-60, Math.min(60, (player.pos.x - domAr.x) + backDirX * 54))) : Math.max(-155, Math.min(155, player.pos.x + backDirX * 56));
+          const farZ = domAr ? (domAr.z + Math.max(-60, Math.min(60, (player.pos.z - domAr.z) + backDirZ * 54))) : Math.max(-8465, Math.min(-7990, player.pos.z + backDirZ * 56));
+          b.flankPos.set(farX, world.getHeightAt(farX, farZ), farZ);
+        }
+      } else if (b.subPhase === 'glide_back') {
+        const p = Math.min(1, b.stateTimer / 0.85);
+        const sm = p * p * (3 - 2 * p);
+        b.pos.lerpVectors(b.flankStart, b.flankPos, sm);
+        b.flyAlt = 20.0 + Math.sin(p * Math.PI) * 3.0;
+        if (b.meshData) b.meshData.swordPivot.rotation.z = b.flankSide * 1.25;
+        if (p >= 1) {
+          b.subPhase = 'dash_flank';
+          b.stateTimer = 0;
+          b.flankStart.copy(b.pos);
+          const sideX = Math.cos(player.rotY) * b.flankSide * 8.0;
+          const sideZ = -Math.sin(player.rotY) * b.flankSide * 8.0;
+          b.flankPos.set(player.pos.x + sideX, world.getHeightAt(player.pos.x + sideX, player.pos.z + sideZ), player.pos.z + sideZ);
+          AUDIO.dash();
+          AUDIO.bossHeavySlam();
+          spawnRingVfx(new THREE.Vector3(b.pos.x, b.pos.y + b.flyAlt, b.pos.z), 2.5, 22.0, 0x39ff88, 0.9, 0.25);
+        }
+      } else if (b.subPhase === 'dash_flank') {
+        // 極速超音速飛至玩家側翼（0.26 秒橫跨 60 公尺！）
+        const p = Math.min(1, b.stateTimer / 0.26);
+        b.pos.lerpVectors(b.flankStart, b.flankPos, p);
+        b.flyAlt = 20.0 * (1 - p);
+        if (swampLungeConeMesh) {
+          swampLungeConeMesh.visible = true;
+          swampLungeConeMesh.position.set(b.pos.x, b.pos.y + b.flyAlt + 5.0, b.pos.z);
+          swampLungeConeMesh.lookAt(b.flankPos.x, b.flankPos.y + 2.0, b.flankPos.z);
+          swampLungeConeMesh.rotation.z += dt * 18.0;
+        }
+        if (p >= 1) {
+          if (swampLungeConeMesh) swampLungeConeMesh.visible = false;
           b.subPhase = 'cleave';
           b.stateTimer = 0;
           b.flyAlt = 0;
-          AUDIO.dash();
         }
-      } else if (b.stateTimer >= 0.22) {
+      } else if (b.stateTimer >= 0.14) {
         b.state = 'chase';
         b.skillCooldown = 2.5;
         if (b.meshData) b.meshData.swordPivot.rotation.z = 0;
@@ -22807,7 +22879,7 @@
         cwMesh.rotation.y = b.rotY;
         scene.add(cwMesh);
         swampCleaveWaves.push({ mesh: cwMesh, timer: 0, duration: 0.42 });
-        spawnRingVfx(b.pos, 2.0, 18.0, 0x39ff88, 0.9, 0.28);
+        spawnRingVfx(b.pos, 2.0, 20.0, 0x39ff88, 0.9, 0.28);
         if (!player.dead && player.dashTimer <= 0 && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= (sk.horizontalBisect.hitRange || 13.5)) {
           startSwampBisectExecAnim();
           return;
@@ -22955,21 +23027,14 @@
       b.skillIdx += 1;
 
       if (chosen === 'sword_lunge') {
-        b.state = 'sword_lunge'; b.subPhase = 'backhop'; b.stateTimer = 0;
-        b.lungeStart.copy(b.pos);
-        const backDirX = -dx / dist, backDirZ = -dz / dist;
-        b.lungeTarget.set(b.pos.x + backDirX * 26, b.pos.y, b.pos.z + backDirZ * 26);
+        b.state = 'sword_lunge'; b.subPhase = 'rise'; b.stateTimer = 0;
         AUDIO.bossCharge(true);
-        showToast('⚔️ 【沼澤毒蛟・劍刺】後跳騰空蓄勢，即將高速衝刺刺向你（7,500 傷）！', 'warn');
+        showToast('⚔️ 【沼澤毒蛟・劍刺】振翅飛起並向遠處緩慢後滑蓄勢——即將極速飛刺而來（7,500 傷）！！', 'warn');
       } else if (chosen === 'horizontal_bisect') {
-        b.state = 'horizontal_bisect'; b.subPhase = 'fly_flank'; b.stateTimer = 0;
+        b.state = 'horizontal_bisect'; b.subPhase = 'rise'; b.stateTimer = 0;
         b.flankSide = Math.random() < 0.5 ? -1 : 1;
-        const sideX = Math.cos(player.rotY) * b.flankSide * 8.5;
-        const sideZ = -Math.sin(player.rotY) * b.flankSide * 8.5;
-        b.flankStart.copy(b.pos);
-        b.flankPos.set(player.pos.x + sideX, world.getHeightAt(player.pos.x + sideX, player.pos.z + sideZ), player.pos.z + sideZ);
         AUDIO.bossCharge(true);
-        showToast(`⚔️ 【沼澤毒蛟・橫砍】振翅閃向你的${b.flankSide > 0 ? '右側' : '左側'}！快按 [Shift 衝刺] 閃避，否則被砍成兩半（7,500傷＋耗2000能恢復）！`, 'warn');
+        showToast(`⚔️ 【沼澤毒蛟・橫砍】振翅飛起遠滑蓄勢，即將極速閃至你的${b.flankSide > 0 ? '右側' : '左側'}腰斬成兩半（7,500傷＋耗2000能恢復）！！`, 'warn');
       } else if (chosen === 'breath_orb') {
         b.state = 'breath_orb'; b.stateTimer = 0;
         b.breathTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);

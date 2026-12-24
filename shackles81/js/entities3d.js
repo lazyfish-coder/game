@@ -13128,27 +13128,60 @@ window.Entities3D = (() => {
     }
     body.add(tail);
 
-    // 6. 【雙手持劍】真正雙手緊握於胸前（左右臂＋雙黃金龍爪護手上下疊握劍柄，絕不卡在腰部！）
+    // 6. 【雙手持劍】橫斜持於右側（平著、拿在右邊、微斜 17° 上揚＋21° 前傾，雙臂以精準關節緊握劍柄絕不穿模！）
     const swordPivot = new THREE.Group();
-    swordPivot.position.set(0, 7.15, 0.55);
-    for (const side of [-1, 1]) {
-      // 上臂自肩部自然前伸
-      const upperA = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.38, 2.25, 8), scaleArmorMat);
-      upperA.position.set(side * 1.92, -0.25, 0.72);
-      upperA.rotation.x = 1.05; upperA.rotation.z = -side * 0.32;
-      // 前臂向胸前雙手握柄處收束
-      const foreA = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.3, 2.35, 8), obsidianMat);
-      foreA.position.set(side * 0.92, -0.28, 2.02);
-      foreA.rotation.x = 1.48; foreA.rotation.z = -side * 0.62;
-      // 黃金龍爪護手直接緊緊包住劍柄（右手在上、左手在下！）
-      const gaunt = new THREE.Mesh(new THREE.DodecahedronGeometry(0.44, 0), goldTrimMat);
-      gaunt.position.set(side * 0.14, side > 0 ? 0.18 : -0.46, 2.92);
-      swordPivot.add(upperA, foreA, gaunt);
-    }
+    swordPivot.position.set(0, 7.0, 0.35);
+
+    // 精準起訖點連桿輔助函式（以純 Euler 角對齊任意兩點，確保雙臂、手肘、龍爪護手與劍柄 100% 密合！）
+    const addDragonLimb = (p1, p2, rTop, rBot, mat) => {
+      const dx = p2[0] - p1[0], dy = p2[1] - p1[1], dz = p2[2] - p1[2];
+      const len = Math.hypot(dx, dy, dz) || 0.001;
+      const ux = dx / len, uy = dy / len, uz = dz / len;
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, len, 8), mat);
+      mesh.position.set((p1[0] + p2[0]) * 0.5, (p1[1] + p2[1]) * 0.5, (p1[2] + p2[2]) * 0.5);
+      mesh.rotation.set(Math.atan2(uz, uy), 0, Math.asin(Math.max(-1, Math.min(1, -ux))));
+      swordPivot.add(mesh);
+      return mesh;
+    };
+
+    // 劍身方向向量（平著朝右 +X、微斜向上 16.7°、微向前傾 20.6°，絕不碰觸背後龍翼！）
+    // 對應 greatsword.rotation.set(0, -0.36, -1.28) => D = (+0.897, +0.287, +0.337)
+    const hiltCenter = [2.05, -0.80, 2.15];
+    const bladeDir = [0.897, 0.287, 0.337];
+    const handOuter = [
+      hiltCenter[0] + bladeDir[0] * 0.58,
+      hiltCenter[1] + bladeDir[1] * 0.58,
+      hiltCenter[2] + bladeDir[2] * 0.58
+    ];
+    const handInner = [
+      hiltCenter[0] - bladeDir[0] * 0.68,
+      hiltCenter[1] - bladeDir[1] * 0.68,
+      hiltCenter[2] - bladeDir[2] * 0.68
+    ];
+
+    // 右側臂（肩 → 肘 → 靠近護手之上握點）
+    const shR = [2.35, 0.60, -0.35], elR = [2.85, -0.10, 0.95];
+    addDragonLimb(shR, elR, 0.46, 0.38, scaleArmorMat);
+    addDragonLimb(elR, handOuter, 0.36, 0.30, obsidianMat);
+    const elbowCapR = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), goldTrimMat);
+    elbowCapR.position.set(elR[0], elR[1], elR[2]);
+    const gauntR = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), goldTrimMat);
+    gauntR.position.set(handOuter[0], handOuter[1], handOuter[2]);
+    swordPivot.add(elbowCapR, gauntR);
+
+    // 左側臂（橫越胸前，肩 → 肘 → 靠近劍尾之下握點，完全在胸鎧前方不穿模！）
+    const shL = [-2.35, 0.60, -0.35], elL = [-1.20, -0.55, 1.55];
+    addDragonLimb(shL, elL, 0.46, 0.38, scaleArmorMat);
+    addDragonLimb(elL, handInner, 0.36, 0.30, obsidianMat);
+    const elbowCapL = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), goldTrimMat);
+    elbowCapL.position.set(elL[0], elL[1], elL[2]);
+    const gauntL = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), goldTrimMat);
+    gauntL.position.set(handInner[0], handInner[1], handInner[2]);
+    swordPivot.add(elbowCapL, gauntL);
 
     const greatsword = new THREE.Group();
-    greatsword.position.set(0, -0.14, 2.92);
-    greatsword.rotation.x = 0.24;
+    greatsword.position.set(hiltCenter[0], hiltCenter[1], hiltCenter[2]);
+    greatsword.rotation.set(0, -0.36, -1.28);
     const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 2.4, 8), goldTrimMat);
     const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), venomGlowMat); pommel.position.y = -1.38;
     const guardCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), venomGlowMat); guardCore.position.y = 1.25;

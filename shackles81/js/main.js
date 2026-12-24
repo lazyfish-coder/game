@@ -22328,13 +22328,13 @@
       if (b && b.meshData) {
         b.meshData.wingL.rotation.y = Math.sin(elapsed * 16) * 0.65;
         b.meshData.wingR.rotation.y = -Math.sin(elapsed * 16) * 0.65;
-        b.meshData.swordPivot.rotation.x = -0.75;
+        b.meshData.swordPivot.rotation.set(-0.45, -1.18, 0);
       }
     } else if (t < 2.25) {
       // 階段二：從 42 公尺高空垂直猛衝砸下地面！
       const p = (t - 1.45) / 0.8;
       alt = 42.0 * (1 - p * p);
-      if (b && b.meshData) b.meshData.swordPivot.rotation.x = 1.25;
+      if (b && b.meshData) b.meshData.swordPivot.rotation.set(0.65, -1.18, 0);
       if (sub) sub.textContent = '🔥 沼澤毒蛟於高空翻身倒衝——帶著劍尖上的你狠狠砸向沼澤大地！！';
     } else {
       alt = 0;
@@ -22742,7 +22742,7 @@
       if (b.subPhase === 'rise') {
         const p = Math.min(1, b.stateTimer / 0.45);
         b.flyAlt = p * 20.0;
-        if (b.meshData) b.meshData.swordPivot.rotation.x = 0.5 * p;
+        if (b.meshData) b.meshData.swordPivot.rotation.set(0.06 * p, 0.35 * p, -0.08 * p);
         if (p >= 1) {
           b.subPhase = 'glide_back';
           b.stateTimer = 0;
@@ -22759,7 +22759,7 @@
         const sm = p * p * (3 - 2 * p);
         b.pos.lerpVectors(b.lungeStart, b.lungeTarget, sm);
         b.flyAlt = 20.0 + Math.sin(p * Math.PI) * 3.0;
-        if (b.meshData) b.meshData.swordPivot.rotation.x = 1.05;
+        if (b.meshData) b.meshData.swordPivot.rotation.set(0.08, 0.52, -0.12);
         if (p >= 1) {
           b.subPhase = 'dash';
           b.stateTimer = 0;
@@ -22784,7 +22784,7 @@
         const p = Math.min(1, b.stateTimer / 0.26);
         b.pos.lerpVectors(b.lungeStart, b.lungeTarget, p);
         b.flyAlt = 20.0 * (1 - p);
-        if (b.meshData) b.meshData.swordPivot.rotation.x = 1.38;
+        if (b.meshData) b.meshData.swordPivot.rotation.set(0.22, -1.18, 0);
         if (swampLungeConeMesh) {
           swampLungeConeMesh.visible = true;
           swampLungeConeMesh.position.set(b.pos.x, b.pos.y + b.flyAlt + 5.0, b.pos.z);
@@ -22807,7 +22807,7 @@
         const p = Math.min(1, b.stateTimer / 0.55);
         b.pos.lerpVectors(b.lungeStart, b.lungeTarget, p);
         b.flyAlt = Math.sin(p * Math.PI) * 18.0;
-        if (b.meshData) b.meshData.swordPivot.rotation.x = 0.25 * (1 - p);
+        if (b.meshData) b.meshData.swordPivot.rotation.set(0.22 * (1 - p), -1.18 * (1 - p), 0);
         if (p >= 1) {
           b.flyAlt = 0;
           b.state = 'chase';
@@ -22825,7 +22825,7 @@
       if (b.subPhase === 'rise') {
         const p = Math.min(1, b.stateTimer / 0.45);
         b.flyAlt = p * 20.0;
-        if (b.meshData) b.meshData.swordPivot.rotation.z = b.flankSide * 0.9 * p;
+        if (b.meshData) b.meshData.swordPivot.rotation.set(0, 0.48 * p, -0.06 * p);
         if (p >= 1) {
           b.subPhase = 'glide_back';
           b.stateTimer = 0;
@@ -22841,7 +22841,7 @@
         const sm = p * p * (3 - 2 * p);
         b.pos.lerpVectors(b.flankStart, b.flankPos, sm);
         b.flyAlt = 20.0 + Math.sin(p * Math.PI) * 3.0;
-        if (b.meshData) b.meshData.swordPivot.rotation.z = b.flankSide * 1.25;
+        if (b.meshData) b.meshData.swordPivot.rotation.set(0, 0.72, -0.08);
         if (p >= 1) {
           b.subPhase = 'dash_flank';
           b.stateTimer = 0;
@@ -22873,7 +22873,7 @@
       } else if (b.stateTimer >= 0.14) {
         b.state = 'chase';
         b.skillCooldown = 2.5;
-        if (b.meshData) b.meshData.swordPivot.rotation.z = 0;
+        if (b.meshData) b.meshData.swordPivot.rotation.set(0, 0, 0);
         const cwMesh = window.Entities3D.createSwampCleaveWaveMesh();
         cwMesh.position.set(b.pos.x, b.pos.y + 2.2, b.pos.z);
         cwMesh.rotation.y = b.rotY;
@@ -22942,7 +22942,7 @@
     // 技能 4：【劍氣】瘋狂揮劍連射 30 道巨型劍氣（每道 2,000 傷！）
     if (b.state === 'sword_qi_flurry') {
       b.qiTick -= dt;
-      if (b.meshData) b.meshData.swordPivot.rotation.z = Math.sin(elapsed * 26) * 1.15;
+      if (b.meshData) b.meshData.swordPivot.rotation.set(0.1, -0.52 + Math.sin(elapsed * 26) * 0.92, Math.cos(elapsed * 13) * 0.16);
       while (b.qiRemaining > 0 && b.qiTick <= 0) {
         b.qiTick += (sk.swordQiFlurry.interval || 0.13);
         b.qiRemaining -= 1;
@@ -22958,7 +22958,7 @@
         swampSwordQis.push({ mesh: qm, pos: orig, dir, speed: sk.swordQiFlurry.speed || 58.0, damage: sk.swordQiFlurry.damage || 2000, life: 3.0 });
       }
       if (b.qiRemaining <= 0) {
-        if (b.meshData) b.meshData.swordPivot.rotation.z = 0;
+        if (b.meshData) b.meshData.swordPivot.rotation.set(0, 0, 0);
         b.state = 'chase';
         b.skillCooldown = 2.2;
       }
@@ -22973,7 +22973,7 @@
       const p = Math.min(1, b.stateTimer / 0.65);
       b.pos.lerpVectors(b.skewerStart, b.skewerTarget, p);
       b.flyAlt = (1 - p) * 20.0;
-      if (b.meshData) b.meshData.swordPivot.rotation.x = 1.35;
+      if (b.meshData) b.meshData.swordPivot.rotation.set(0.36, -1.18, 0);
       if (swampLungeConeMesh) {
         swampLungeConeMesh.visible = true;
         swampLungeConeMesh.position.set(b.pos.x, b.pos.y + b.flyAlt + 4.5, b.pos.z);
@@ -22984,7 +22984,7 @@
         b.flyAlt = 0;
         b.state = 'chase';
         b.skillCooldown = 2.5;
-        if (b.meshData) b.meshData.swordPivot.rotation.x = 0;
+        if (b.meshData) b.meshData.swordPivot.rotation.set(0, 0, 0);
         if (!player.dead && player.dashTimer <= 0 && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= (sk.skewerSlam.hitRadius || 8.5)) {
           startSwampSkewerExecAnim();
           return;

@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -660, maxX: 660, minZ: -8800, maxZ: 122 };
+  const WORLD_BOUNDS = { minX: -760, maxX: 760, minZ: -9600, maxZ: 122 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -73,12 +73,17 @@ window.World3D = (() => {
   // 轟碎地下古國北牆衝出後 → 遭冰龍咬飛一百公尺抵達的【寒霜冰原・太一巡察戰場】（區域守關：聖地巡察使・冷無霜）
   const FROST_CANYON_CENTER = { x: 0, z: -7240 };
   const LENG_WUSHUANG_CENTER = { x: 0, z: -7265 };
-  // 五大獨立領域空間戰場（移至 z = -8400，與寒霜冰原戰場完全隔離、零穿模！）
-  const FIRE_PRISON_ARENA = { x: 0, z: -8400, y: 10.0, radius: 74 };
-  const SWORD_PRISON_ARENA = { x: -220, z: -8400, y: 10.0, radius: 74 };
-  const FOREST_DOMAIN_ARENA = { x: 220, z: -8400, y: 10.0, radius: 74 };
-  const DESERT_SEA_ARENA = { x: 440, z: -8400, y: 10.0, radius: 76 };
-  const FROST_WORLD_ARENA = { x: -440, z: -8400, y: 10.0, radius: 76 };
+  // 第四章：萬妖山脈・十萬大山【迷霧毒瘴沼澤】（小妖棲地 ＋ 10m 龍翼巨劍 Boss：沼澤毒蛟）
+  const SWAMP_ENTRY_POS = { x: 0, z: -7620 };
+  const SWAMP_MOB_CENTER = { x: 0, z: -7830 };
+  const SWAMP_DRAGON_CENTER = { x: 0, z: -8220 };
+  // 六大獨立領域空間戰場（移至 z = -9200，與萬妖山脈迷霧沼澤完全隔離、零穿模！）
+  const FIRE_PRISON_ARENA = { x: 0, z: -9200, y: 10.0, radius: 74 };
+  const SWORD_PRISON_ARENA = { x: -220, z: -9200, y: 10.0, radius: 74 };
+  const FOREST_DOMAIN_ARENA = { x: 220, z: -9200, y: 10.0, radius: 74 };
+  const DESERT_SEA_ARENA = { x: 440, z: -9200, y: 10.0, radius: 76 };
+  const FROST_WORLD_ARENA = { x: -440, z: -9200, y: 10.0, radius: 76 };
+  const MYRIAD_FIRE_ARENA = { x: 640, z: -9200, y: 10.0, radius: 78 };
   const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
   const RIVERBANK_CENTER = { x: 0, z: -1288 };
   const GREAT_RIVER_CENTER = { x: 0, z: -1450 };
@@ -137,9 +142,13 @@ window.World3D = (() => {
       }
     }
 
-    // -14. 五大獨立領域空間戰場 (z <= -8100)：平坦領域地坪 y = 10.0m
-    if (z <= -8100) {
+    // -14. 六大獨立領域空間戰場 (z <= -8900)：平坦領域地坪 y = 10.0m
+    if (z <= -8900) {
       return 10.0;
+    }
+    // -13d. 第四章・萬妖山脈【迷霧毒瘴沼澤】(z <= -7525)：毒瘴沼澤平坪 y = 6.0m
+    if (z <= -7525) {
+      return 6.0;
     }
     // -13c. 寒霜冰原・太一巡察戰場 (z <= -7045)：極寒鏡面冰原平坪 y = 6.0m！
     if (z <= -7045) {
@@ -5437,10 +5446,11 @@ window.World3D = (() => {
         frostCanyonGroup.add(ob);
         frostObelisks.push({ mesh: ob, baseY: iceFloorY + 16, phase: i * 0.85 });
       }
-      // 戰場四邊不可越出之寒冰絕壁碰撞牆
+      // 戰場四邊不可越出之寒冰絕壁碰撞牆（正北中央 x:-26..+26 敞開直通第四章・萬妖山脈迷霧沼澤！）
       boxWalls.push({ minX: -178, maxX: -168, minZ: -7515, maxZ: -7045 });
       boxWalls.push({ minX: 168, maxX: 178, minZ: -7515, maxZ: -7045 });
-      boxWalls.push({ minX: -178, maxX: 178, minZ: -7525, maxZ: -7508 });
+      boxWalls.push({ minX: -178, maxX: -26, minZ: -7525, maxZ: -7508 });
+      boxWalls.push({ minX: 26, maxX: 178, minZ: -7525, maxZ: -7508 });
       for (const side of [-1, 1]) {
         boxWalls.push({ minX: side * 102 - 76, maxX: side * 102 + 76, minZ: -7052, maxZ: -7042 });
       }
@@ -5466,6 +5476,128 @@ window.World3D = (() => {
       scene.userData.frostCanyonGroup = frostCanyonGroup;
       scene.userData.frostCanyonAnim = { taiyiRing, taiyiInnerRing, frostObelisks, fcSnowGeo, fcSnowCnt };
       scene.userData.extraCullables.push({ obj: frostCanyonGroup, x: 0, z: -7240, halfX: 220, halfZ: 340 });
+      }
+
+      // ----------------------------------------------------------------------
+      // 5k. 第四章：萬妖山脈・十萬大山【迷霧毒瘴沼澤】（小妖棲地 ＋ 10m 龍翼巨劍 Boss：沼澤毒蛟）
+      // ----------------------------------------------------------------------
+      {
+      const mistySwampGroup = new THREE.Group();
+      const swY = 6.0;
+      const barkMat = new THREE.MeshLambertMaterial({ color: 0x261f18 });
+      const mossStoneMat = new THREE.MeshLambertMaterial({ color: 0x2a3b30 });
+      const canopyMat = new THREE.MeshLambertMaterial({ color: 0x153b2c });
+      const poisonGlowMat = new THREE.MeshBasicMaterial({ color: 0x39ff88, transparent: true, opacity: 0.72, depthWrite: false });
+      const violetMushMat = new THREE.MeshStandardMaterial({ color: 0x8b3dff, emissive: 0x4c1d95, emissiveIntensity: 0.65, roughness: 0.35 });
+
+      // A. 廣闊迷霧毒瘴沼澤地形 (380m × 980m, z: -7525 .. -8505, 深墨綠幽紫毒澤不刺眼！)
+      const swCanvas = document.createElement('canvas'); swCanvas.width = swCanvas.height = 512;
+      const swg = swCanvas.getContext('2d');
+      swg.fillStyle = '#11261e'; swg.fillRect(0, 0, 512, 512);
+      for (let p = 0; p < 24; p++) {
+        const px = (p * 97) % 512, py = (p * 151) % 512, pr = 35 + (p % 5) * 24;
+        const g = swg.createRadialGradient(px, py, 4, px, py, pr);
+        if (p % 3 === 0) {
+          g.addColorStop(0, 'rgba(72, 220, 128, 0.34)');
+          g.addColorStop(0.6, 'rgba(24, 96, 62, 0.22)');
+          g.addColorStop(1, 'rgba(17, 38, 30, 0)');
+        } else {
+          g.addColorStop(0, 'rgba(118, 56, 178, 0.28)');
+          g.addColorStop(0.6, 'rgba(42, 26, 66, 0.18)');
+          g.addColorStop(1, 'rgba(17, 38, 30, 0)');
+        }
+        swg.fillStyle = g; swg.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+      }
+      const swFloorTex = new THREE.CanvasTexture(swCanvas);
+      swFloorTex.wrapS = swFloorTex.wrapT = THREE.RepeatWrapping;
+      swFloorTex.repeat.set(4, 8);
+      const swFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(380, 980),
+        new THREE.MeshLambertMaterial({ map: swFloorTex })
+      );
+      swFloor.rotation.x = -Math.PI * 0.5;
+      swFloor.position.set(0, swY - 0.04, -8015);
+      mistySwampGroup.add(swFloor);
+
+      // B. 邊境【萬妖山脈古石門樓】＋ 太一聖地通緝石碑 (z = -7565)
+      for (const side of [-1, 1]) {
+        const gp = new THREE.Mesh(new THREE.BoxGeometry(8, 28, 8), mossStoneMat);
+        gp.position.set(side * 24, swY + 14, -7565);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(6.5, 8, 4), mossStoneMat);
+        cap.position.set(side * 24, swY + 31, -7565);
+        mistySwampGroup.add(gp, cap);
+      }
+      const gateBeam = new THREE.Mesh(new THREE.BoxGeometry(58, 5.5, 7), mossStoneMat);
+      gateBeam.position.set(0, swY + 26.5, -7565);
+      mistySwampGroup.add(gateBeam);
+
+      // C. 青苔古石浮島（點綴於小妖棲地與毒蛟戰場）
+      const islandGeo = new THREE.CylinderGeometry(11, 13, 1.1, 12);
+      const islandCoords = [
+        [-28, -7720], [26, -7760], [-14, -7840], [34, -7890], [-36, -7935],
+        [-58, -8120], [58, -8120], [-66, -8260], [66, -8260], [0, -8220]
+      ];
+      islandCoords.forEach(([ix, iz], idx) => {
+        const isl = new THREE.Mesh(islandGeo, mossStoneMat);
+        isl.scale.set(idx === 9 ? 2.4 : 1.0, 1.0, idx === 9 ? 2.4 : 1.0);
+        isl.position.set(ix, swY + 0.35, iz);
+        mistySwampGroup.add(isl);
+      });
+
+      // 毒蛟戰場中央幽綠毒瘴龍印
+      const swampBossRing = new THREE.Mesh(new THREE.RingGeometry(46, 52, 44), poisonGlowMat);
+      swampBossRing.rotation.x = -Math.PI * 0.5;
+      swampBossRing.position.set(0, swY + 0.12, SWAMP_DRAGON_CENTER.z);
+      mistySwampGroup.add(swampBossRing);
+
+      // D. 參天巨木、枯藤毒樹與巨型發光紫毒菇環繞山脈邊界！
+      const trunkGeo = new THREE.CylinderGeometry(3.2, 5.2, 54, 7);
+      const crownGeo = new THREE.DodecahedronGeometry(16, 0);
+      const mushStemGeo = new THREE.CylinderGeometry(1.1, 1.5, 4.8, 6);
+      const mushCapGeo = new THREE.ConeGeometry(4.2, 2.8, 8);
+      for (let i = 0; i < 34; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const tz = -7580 - Math.floor(i / 2) * 54;
+        const tx = side * (135 + (i % 3) * 18);
+        const tr = new THREE.Mesh(trunkGeo, barkMat);
+        tr.position.set(tx, swY + 26, tz);
+        const cr = new THREE.Mesh(crownGeo, canopyMat);
+        cr.position.set(tx, swY + 52, tz);
+        mistySwampGroup.add(tr, cr);
+        if (i % 2 === 0) {
+          const ms = new THREE.Mesh(mushStemGeo, mossStoneMat);
+          const mc = new THREE.Mesh(mushCapGeo, violetMushMat);
+          ms.position.set(tx - side * 24, swY + 2.4, tz + 10);
+          mc.position.set(tx - side * 24, swY + 5.2, tz + 10);
+          mistySwampGroup.add(ms, mc);
+        }
+      }
+      // 迷霧沼澤四邊界限牆
+      boxWalls.push({ minX: -186, maxX: -176, minZ: -8495, maxZ: -7525 });
+      boxWalls.push({ minX: 176, maxX: 186, minZ: -8495, maxZ: -7525 });
+      boxWalls.push({ minX: -186, maxX: 186, minZ: -8505, maxZ: -8488 });
+
+      // 260 粒飄蕩於迷霧沼澤的幽綠毒瘴孢子微塵
+      const swMoteCnt = 260;
+      const swMotePos = new Float32Array(swMoteCnt * 3);
+      for (let i = 0; i < swMoteCnt; i++) {
+        swMotePos[i * 3] = (Math.random() - 0.5) * 340;
+        swMotePos[i * 3 + 1] = swY + 1.0 + Math.random() * 26;
+        swMotePos[i * 3 + 2] = -7560 - Math.random() * 900;
+      }
+      const swMoteGeo = new THREE.BufferGeometry();
+      swMoteGeo.setAttribute('position', new THREE.BufferAttribute(swMotePos, 3));
+      const swMotePts = new THREE.Points(swMoteGeo, new THREE.PointsMaterial({ color: 0x62ff9b, size: 1.15, transparent: true, opacity: 0.72, depthWrite: false }));
+      mistySwampGroup.add(swMotePts);
+
+      const swampLight = new THREE.PointLight(0x38d878, 0.55, 220);
+      swampLight.position.set(0, swY + 38, SWAMP_DRAGON_CENTER.z);
+      mistySwampGroup.add(swampLight);
+
+      desertRegionGroup.add(mistySwampGroup);
+      scene.userData.mistySwampGroup = mistySwampGroup;
+      scene.userData.mistySwampAnim = { swampBossRing, swMoteGeo, swMoteCnt };
+      scene.userData.extraCullables.push({ obj: mistySwampGroup, x: 0, z: -8015, halfX: 240, halfZ: 560 });
       }
 
 
@@ -5962,6 +6094,65 @@ window.World3D = (() => {
       frostWorldArenaGroup.add(fwMotes);
       scene.userData.frostWorldAnim = { fwFloor, fwWall, fwWallTex, fwSkyHalo, fwInnerHalo, fwMotes };
       scene.add(frostWorldArenaGroup);
+
+      // ⑥ 【領域・萬火】(+640, 10, -9200, r = 78m)：沼澤毒蛟血量 ≤ 50% 展開之十柱焚天萬火領域！
+      const myriadFireArenaGroup = new THREE.Group();
+      myriadFireArenaGroup.position.set(MYRIAD_FIRE_ARENA.x, MYRIAD_FIRE_ARENA.y, MYRIAD_FIRE_ARENA.z);
+      const mfCanvas = document.createElement('canvas'); mfCanvas.width = mfCanvas.height = 512;
+      const mfg = mfCanvas.getContext('2d');
+      mfg.translate(256, 256);
+      const mfRad = mfg.createRadialGradient(0, 0, 14, 0, 0, 254);
+      mfRad.addColorStop(0, '#5c190a'); mfRad.addColorStop(0.45, '#3b1108');
+      mfRad.addColorStop(0.8, '#210a06'); mfRad.addColorStop(1, '#0e0403');
+      mfg.fillStyle = mfRad; mfg.fillRect(-256, -256, 512, 512);
+      for (let rr = 34; rr <= 240; rr += 34) {
+        mfg.strokeStyle = rr % 68 === 0 ? 'rgba(255,112,38,0.68)' : 'rgba(255,190,62,0.42)';
+        mfg.lineWidth = rr % 68 === 0 ? 4.5 : 2.5;
+        mfg.beginPath(); mfg.arc(0, 0, rr, 0, Math.PI * 2); mfg.stroke();
+      }
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        mfg.strokeStyle = 'rgba(255,96,32,0.48)'; mfg.lineWidth = 3.0;
+        mfg.beginPath(); mfg.moveTo(0, 0); mfg.lineTo(Math.cos(a) * 246, Math.sin(a) * 246); mfg.stroke();
+      }
+      const mfFloorTex = new THREE.CanvasTexture(mfCanvas);
+      const mfFloor = new THREE.Mesh(new THREE.CircleGeometry(80, 44), new THREE.MeshBasicMaterial({ map: mfFloorTex, side: THREE.DoubleSide }));
+      mfFloor.rotation.x = -Math.PI / 2;
+      const mfBase = new THREE.Mesh(new THREE.CylinderGeometry(81, 83, 4.0, 28), new THREE.MeshLambertMaterial({ color: 0x1c0805 }));
+      mfBase.position.y = -2.06;
+      const mfWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(79, 76, 40, 40, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
+      );
+      mfWall.position.y = 20.0;
+      const mfSkyHalo = new THREE.Mesh(new THREE.TorusGeometry(68, 2.0, 8, 40), new THREE.MeshBasicMaterial({ color: 0xff8c2b, transparent: true, opacity: 0.78, depthWrite: false }));
+      mfSkyHalo.rotation.x = Math.PI / 2; mfSkyHalo.position.y = 38;
+      myriadFireArenaGroup.add(mfFloor, mfBase, mfWall, mfSkyHalo);
+
+      const mfSpireGeo = new THREE.ConeGeometry(5.0, 34, 6);
+      const mfSpireMat = new THREE.MeshStandardMaterial({ color: 0x3b1812, emissive: 0xc2340a, emissiveIntensity: 0.65, roughness: 0.45 });
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const sp = new THREE.Mesh(mfSpireGeo, mfSpireMat);
+        sp.position.set(Math.cos(a) * 75, 16, Math.sin(a) * 75);
+        sp.rotation.z = (i % 2 === 0 ? 0.2 : -0.2);
+        myriadFireArenaGroup.add(sp);
+      }
+      const mfEmberCnt = 240;
+      const mfEmberPos = new Float32Array(mfEmberCnt * 3);
+      for (let i = 0; i < mfEmberCnt; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 6 + Math.random() * 68;
+        mfEmberPos[i * 3] = Math.cos(a) * r;
+        mfEmberPos[i * 3 + 1] = 1.0 + Math.random() * 34;
+        mfEmberPos[i * 3 + 2] = Math.sin(a) * r;
+      }
+      const mfEmberGeo = new THREE.BufferGeometry();
+      mfEmberGeo.setAttribute('position', new THREE.BufferAttribute(mfEmberPos, 3));
+      const mfEmbers = new THREE.Points(mfEmberGeo, new THREE.PointsMaterial({ color: 0xffa838, size: 1.1, transparent: true, opacity: 0.85, depthWrite: false }));
+      myriadFireArenaGroup.add(mfEmbers);
+      scene.userData.myriadFireAnim = { mfFloor, mfWall, mfSkyHalo, mfEmbers };
+      scene.add(myriadFireArenaGroup);
 
       // 核心廣場外圍城牆碰撞（配合四座角樓與連接城牆）
       boxWalls.push({ minX: -162, maxX: -154, minZ: -2598, maxZ: -2529, minY: 9.0, maxY: 42.0 });
@@ -6690,9 +6881,9 @@ window.World3D = (() => {
         }
       }
 
-      // 五大領域空間圓形邊界碰撞（火獄 / 劍獄 / 森林 / 沙漠之海 / 冰封世界，絕不掉出領域！）
-      if (posObj.z <= -8200) {
-        const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA, FROST_WORLD_ARENA];
+      // 六大領域空間圓形邊界碰撞（火獄 / 劍獄 / 森林 / 沙漠之海 / 冰封世界 / 萬火，絕不掉出領域！）
+      if (posObj.z <= -9000) {
+        const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA, FROST_WORLD_ARENA, MYRIAD_FIRE_ARENA];
         for (let i = 0; i < arenas.length; i++) {
           const ar = arenas[i];
           if (Math.abs(posObj.x - ar.x) <= 95) {
@@ -7027,6 +7218,31 @@ window.World3D = (() => {
         }
       }
 
+      // 身處【萬火領域】時，緩慢旋轉焦炎法陣與漫天火星！
+      const mfa = scene.userData.myriadFireAnim;
+      if (mfa && Math.abs(fz - MYRIAD_FIRE_ARENA.z) < 120 && Math.abs(fx - MYRIAD_FIRE_ARENA.x) < 120) {
+        mfa.mfFloor.rotation.z -= dt * 0.22;
+        mfa.mfWall.rotation.y += dt * 0.32;
+        mfa.mfSkyHalo.rotation.z += dt * 0.45;
+        if (mfa.mfEmbers) mfa.mfEmbers.rotation.y += dt * 0.55;
+      }
+
+      // 身處【迷霧毒瘴沼澤】時，浮動毒瘴孢子微塵與毒蛟龍印！
+      const msa = scene.userData.mistySwampAnim;
+      if (msa && fz < -7520 && fz > -8550) {
+        msa.swampBossRing.rotation.z += dt * 0.25;
+        const spAttr = msa.swMoteGeo.attributes.position;
+        if (spAttr && spAttr.array) {
+          const arr = spAttr.array;
+          for (let i = 0; i < msa.swMoteCnt; i++) {
+            let ny = arr[i * 3 + 1] + (1.4 + (i % 4) * 0.45) * dt;
+            if (ny > 33.0) ny = 6.8;
+            arr[i * 3 + 1] = ny;
+          }
+          spAttr.needsUpdate = true;
+        }
+      }
+
       // 身處【冰封世界領域】時，驅動冰晶冰壁旋轉與暴雪旋風微塵！
       const fwa = scene.userData.frostWorldAnim;
       if (fwa && Math.abs(fz - FROST_WORLD_ARENA.z) < 120 && Math.abs(fx - FROST_WORLD_ARENA.x) < 120) {
@@ -7293,11 +7509,15 @@ window.World3D = (() => {
       RUINS_NORTH_WALL_Z,
       FROST_CANYON_CENTER,
       LENG_WUSHUANG_CENTER,
+      SWAMP_ENTRY_POS,
+      SWAMP_MOB_CENTER,
+      SWAMP_DRAGON_CENTER,
       FIRE_PRISON_ARENA,
       SWORD_PRISON_ARENA,
       FOREST_DOMAIN_ARENA,
       DESERT_SEA_ARENA,
       FROST_WORLD_ARENA,
+      MYRIAD_FIRE_ARENA,
       IRON_PALM_ARENA_CENTER,
       RIVERBANK_CENTER,
       GREAT_RIVER_CENTER,

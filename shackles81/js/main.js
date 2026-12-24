@@ -108,6 +108,7 @@
     meteorFallUnlocked: false,        // 火行最終能力大圓滿：【火・流星降落】（3顆 50×50m 紫色隕石 · 5倍基傷！）
     summonIceDragonUnlocked: false,   // 極冰聖術：【太一冰龍】
     hasIceSpecialSword: false,        // 特級冰特種神器：【冰劍・太一寒霜】
+    swampDragonDefeated: 0,           // 擊敗第四章迷霧沼澤 Boss【沼澤毒蛟】次數
     foodFullness: 0,              // 無主之城餐館飽食度（0~5，吃滿 5 次即吃飽，隨時間慢慢消化！）
     foodBuffs: { attackPct: 0, hpPct: 0, energyPct: 0, speedPct: 0, timer: 0 }, // 餐館美食增益（各項上限皆 ≤ 1%）
     bodyPills: 0,                 // 持有【體修丹】數量（可賣千面鬼 10 萬靈石或服用全屬性 +10%）
@@ -600,14 +601,17 @@
     if (!world) return '青石鎮廢墟';
     if (world.isInSwordTomb && world.isInSwordTomb(player.pos.x, player.pos.z)) return '青雲宗秘境・萬古劍冢';
     if (player.pos.x <= -54 && player.pos.z <= -2016 && player.pos.z >= -2054) return '青雲禁地小徑（通往萬古劍冢）';
-    if (player.pos.z <= -8100) {
+    if (player.pos.z <= -8900) {
+      if (player.pos.x > 540) return '毒蛟領域・萬火';
       if (player.pos.x < -330) return '冷無霜領域・冰封世界';
       if (player.pos.x > 330) return '赤蠍領域・沙漠之海';
       if (player.pos.x < -110) return '領域展開・劍獄煉獄';
       if (player.pos.x > 110) return '領域展開・太古森林';
       return '領域展開・焦炎火獄';
     }
-    if (player.pos.z <= -7045 && player.pos.z > -8100) return '寒霜冰原・太一巡察戰場（冷無霜）';
+    if (player.pos.z <= -8000 && player.pos.z > -8900) return '萬妖山脈・迷霧毒瘴沼澤（沼澤毒蛟）';
+    if (player.pos.z <= -7525 && player.pos.z > -8000) return '萬妖山脈・迷霧毒瘴沼澤（小妖棲地）';
+    if (player.pos.z <= -7045 && player.pos.z > -7525) return '寒霜冰原・太一巡察戰場（冷無霜）';
     if (player.pos.z <= -6925 && player.pos.z > -7045) return '地下古國北牆・登出寒冰通道';
     if (player.pos.z <= -6655 && player.pos.z > -6925) return '西漠罪土・古國壁畫神殿（迦樓羅）';
     if (player.pos.z <= -6420 && player.pos.z > -6655) return '西漠罪土・地下古國遺跡豪宅（前殿）';
@@ -3050,6 +3054,8 @@
         ? window.Entities3D.createSmallSandwormMesh()
         : enemyKey === 'desert_priest_guard'
         ? window.Entities3D.createDesertPriestGuardMesh()
+        : enemyKey === 'swamp_minor_demon'
+        ? window.Entities3D.createSwampMinorDemonMesh()
         : enemyKey === 'sand_gang_thug'
         ? window.Entities3D.createSandGangThugMesh()
         : enemyKey === 'qingyun_disciple' || enemyKey === 'qingyun_captain'
@@ -6527,6 +6533,7 @@
       if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && inR(sandwormKingBoss.pos, 13.0)) damageSandwormKingBoss(d, true);
       if (garudaPriestBoss && garudaPriestBoss.alive && inR(garudaPriestBoss.pos, 3.6)) damageGarudaPriestBoss(d, true);
       if (lengWushuangBoss && lengWushuangBoss.alive && inR(lengWushuangBoss.pos, 4.0)) damageLengWushuangBoss(d, true);
+      if (swampDragonBoss && swampDragonBoss.alive && inR(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(d, true);
       garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.4)) damageGarudaGuard(gg, d, true); });
       elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 1.8)) damageElderClone(cl, d, true); });
       ancientWaterSouls.forEach((as) => { if (as.alive && inR(as.pos, 1.2)) damageAncientWaterSoul(as, d, true); });
@@ -10362,7 +10369,7 @@
       [bloodWolfGod, damageBloodWolfGod, 250], [thousandFaces, damageThousandFaces, 100], [poisonWidow, damagePoisonWidow, 120],
       [ironPalmBoss, damageIronPalmBoss, 180], [giantTurtleBoss, damageGiantTurtleBoss, 260], [waterKingBoss, damageWaterKingBoss, 300],
       [zhaoWujiBoss, damageZhaoWujiBoss, 500], [namelessSoulBoss, damageNamelessSoulBoss, 600], [arrayElderBoss, damageArrayElderBoss, 450],
-      [gateGolemBoss, damageGateGolemBoss, 700], [secondElderBoss, damageSecondElderBoss, 550], [firstElderBoss, damageFirstElderBoss, 650], [sectMasterBoss, damageSectMasterBoss, 750], [berserkApeBoss, damageBerserkApeBoss, 850], [redScorpionBoss, damageRedScorpionBoss, 1000], [sandwormKingBoss, damageSandwormKingBoss, 1500], [garudaPriestBoss, damageGarudaPriestBoss, 1200], [lengWushuangBoss, damageLengWushuangBoss, 3000]
+      [gateGolemBoss, damageGateGolemBoss, 700], [secondElderBoss, damageSecondElderBoss, 550], [firstElderBoss, damageFirstElderBoss, 650], [sectMasterBoss, damageSectMasterBoss, 750], [berserkApeBoss, damageBerserkApeBoss, 850], [redScorpionBoss, damageRedScorpionBoss, 1000], [sandwormKingBoss, damageSandwormKingBoss, 1500], [garudaPriestBoss, damageGarudaPriestBoss, 1200], [lengWushuangBoss, damageLengWushuangBoss, 3000], [swampDragonBoss, damageSwampDragonBoss, 3500]
     ];
     bosses.forEach(([b, fn, atk]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, hit: (d) => fn(d, true), atk }); });
     return list;
@@ -11184,6 +11191,12 @@
       lengWushuangBoss.domainTimer = 0;
       clearLengWushuangEffects();
       playerDomainState.playerReturnPos.set(world.LENG_WUSHUANG_CENTER.x, 6.0, world.LENG_WUSHUANG_CENTER.z + 45);
+    } else if (swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.inMyriadFireDomain) {
+      clashedEnemyDomain = '萬火';
+      swampDragonBoss.inMyriadFireDomain = false;
+      swampDragonBoss.domainTimer = 0;
+      clearSwampDragonEffects();
+      playerDomainState.playerReturnPos.set(world.SWAMP_DRAGON_CENTER.x, 6.0, world.SWAMP_DRAGON_CENTER.z + 45);
     } else {
       playerDomainState.playerReturnPos.copy(player.pos);
     }
@@ -12169,6 +12182,7 @@
     if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground) hitTarget('sandworm_king', sandwormKingBoss.pos, 14.0, () => damageSandwormKingBoss(dmg, true));
     if (garudaPriestBoss && garudaPriestBoss.alive) hitTarget('garuda_priest', garudaPriestBoss.pos, 3.8, () => damageGarudaPriestBoss(dmg, true));
     if (lengWushuangBoss && lengWushuangBoss.alive) hitTarget('leng_wushuang', lengWushuangBoss.pos, 4.0, () => damageLengWushuangBoss(dmg, true));
+    if (swampDragonBoss && swampDragonBoss.alive) hitTarget('swamp_dragon', swampDragonBoss.pos, 5.5, () => damageSwampDragonBoss(dmg, true));
     garudaSummonedGuards.forEach((gg, gi) => { if (gg.alive) hitTarget('garuda_guard_' + gi, gg.pos, 2.5, () => damageGarudaGuard(gg, dmg, true)); });
     elderClones.forEach((cl, ci) => { if (cl.alive) hitTarget('elder_clone_' + ci, cl.pos, 2.2, () => damageElderClone(cl, dmg, true)); });
   }
@@ -18685,7 +18699,7 @@
 
     const sk = b.cfg.skills;
     const distHome = Math.hypot(player.pos.x - b.home.x, player.pos.z - b.home.z);
-    const inPlayerDom = playerDomainState.active && player.pos.z <= -8100;
+    const inPlayerDom = playerDomainState.active && player.pos.z <= -8900;
 
     if (!b.engaged) {
       if (!player.dead && !inPlayerDom && distHome <= b.cfg.aggroRange) {
@@ -19727,7 +19741,7 @@
 
     const sk = b.cfg.skills;
     const distHome = Math.hypot(player.pos.x - b.home.x, player.pos.z - b.home.z);
-    const inPlayerDom = playerDomainState.active && player.pos.z <= -8100;
+    const inPlayerDom = playerDomainState.active && player.pos.z <= -8900;
 
     if (!b.engaged) {
       if (!player.dead && !inPlayerDom && distHome <= b.cfg.aggroRange) {
@@ -20078,7 +20092,7 @@
     b.inFrostWorldDomain = false;
     b.domainTimer = 0;
     clearLengWushuangEffects();
-    if (!player.dead && !playerDomainState.active && player.pos.z <= -8100) {
+    if (!player.dead && !playerDomainState.active && player.pos.z <= -8900) {
       player.pos.copy(b.playerReturnPos);
       player.pos.y = world.getHeightAt(player.pos.x, player.pos.z);
     }
@@ -21385,7 +21399,7 @@
 
     const sk = b.cfg.skills;
     const distHome = Math.hypot(player.pos.x - b.home.x, player.pos.z - b.home.z);
-    const inPlayerDom = playerDomainState.active && player.pos.z <= -8100;
+    const inPlayerDom = playerDomainState.active && player.pos.z <= -8900;
 
     if (!b.engaged) {
       if (!player.dead && !inPlayerDom && distHome <= b.cfg.aggroRange) {
@@ -21996,6 +22010,958 @@
         u.crater.material.opacity = Math.max(0, (1 - p) * 0.85);
       }
       if (ex.timer >= ex.duration) { scene.remove(ex.mesh); playerPurpleExplosions.splice(i, 1); }
+    }
+  }
+
+
+  // ==========================================================================
+  // 第四章：萬妖山脈・迷霧沼澤野外 Boss【沼澤毒蛟】（10m 龍翼雙持巨劍 · 320 萬血）
+  //   6 大能力：劍刺(7500) / 橫砍成兩半(7500＋2000能恢復) / 吐息(10m球8000＋100×100爆1000)
+  //            / 劍氣(30道×2000) / 叉燒飛天砸地(7500) / 領域・萬火(≤50%開 · 10道火焰1000傷/s)
+  // ==========================================================================
+  let swampDragonBoss = null;
+  const swampSwordQis = [];
+  const swampBreathOrbs = [];
+  const swampBreathExplosions = [];
+  const swampFlamePillars = [];
+  let swampChargeOrbMesh = null;
+  let swampBreathWarnMesh = null;
+
+  function initSwampDragonBoss() {
+    if (!world || !world.SWAMP_DRAGON_CENTER) return;
+    const cfg = DATA.ENEMIES.boss_swamp_dragon;
+    const home = new THREE.Vector3(
+      world.SWAMP_DRAGON_CENTER.x,
+      world.getHeightAt(world.SWAMP_DRAGON_CENTER.x, world.SWAMP_DRAGON_CENTER.z),
+      world.SWAMP_DRAGON_CENTER.z
+    );
+    const md = window.Entities3D.createSwampDragonBossMesh();
+    md.root.position.copy(home);
+    scene.add(md.root);
+
+    swampChargeOrbMesh = window.Entities3D.createSwampBreathOrbMesh();
+    swampChargeOrbMesh.visible = false;
+    scene.add(swampChargeOrbMesh);
+
+    swampDragonBoss = {
+      cfg,
+      meshData: md,
+      home: home.clone(),
+      pos: home.clone(),
+      rotY: 0,
+      hp: cfg.maxHp,
+      maxHp: cfg.maxHp,
+      alive: true,
+      engaged: false,
+      state: 'chase',
+      subPhase: '',
+      stateTimer: 0,
+      skillCooldown: 2.0,
+      skillIdx: 0,
+      meleeCd: 1.5,
+      hitFlash: 0,
+      rootedTimer: 0,
+      slowTimer: 0,
+      respawnTimer: 0,
+      flyAlt: 0,
+      lungeStart: new THREE.Vector3(),
+      lungeTarget: new THREE.Vector3(),
+      lungeHit: false,
+      flankSide: 1,
+      flankStart: new THREE.Vector3(),
+      flankPos: new THREE.Vector3(),
+      breathTarget: new THREE.Vector3(),
+      qiRemaining: 0,
+      qiTick: 0,
+      skewerStart: new THREE.Vector3(),
+      skewerTarget: new THREE.Vector3(),
+      domainTriggered: false,
+      inMyriadFireDomain: false,
+      domainTimer: 0,
+      returnPos: home.clone(),
+      playerReturnPos: new THREE.Vector3(0, 6.0, -8120)
+    };
+  }
+
+  function clearSwampDragonEffects() {
+    if (swampChargeOrbMesh) swampChargeOrbMesh.visible = false;
+    if (swampBreathWarnMesh) { scene.remove(swampBreathWarnMesh); swampBreathWarnMesh = null; }
+    while (swampSwordQis.length > 0) { const x = swampSwordQis.pop(); if (x.mesh) scene.remove(x.mesh); }
+    while (swampBreathOrbs.length > 0) { const x = swampBreathOrbs.pop(); if (x.mesh) scene.remove(x.mesh); if (x.warn) scene.remove(x.warn); }
+    while (swampBreathExplosions.length > 0) { const x = swampBreathExplosions.pop(); if (x.mesh) scene.remove(x.mesh); }
+    while (swampFlamePillars.length > 0) { const x = swampFlamePillars.pop(); if (x.mesh) scene.remove(x.mesh); }
+  }
+
+  function exitSwampMyriadFireDomain(silent = false) {
+    const b = swampDragonBoss;
+    if (!b || !b.inMyriadFireDomain) return;
+    b.inMyriadFireDomain = false;
+    b.domainTimer = 0;
+    clearSwampDragonEffects();
+    if (!player.dead && !playerDomainState.active && player.pos.z <= -8900) {
+      player.pos.copy(b.playerReturnPos);
+      player.pos.y = world.getHeightAt(player.pos.x, player.pos.z);
+    }
+    if (b.alive) {
+      b.pos.copy(b.returnPos);
+      b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
+    }
+    if (!silent) {
+      spawnRingVfx(player.pos, 2.0, 26.0, 0xff7722, 0.8, 0.3);
+      showToast('🔥 【領域・萬火】散去，戰場重返迷霧毒瘴沼澤！', 'info');
+    }
+    updateBossHUD();
+  }
+
+  function resetSwampDragonBoss() {
+    const b = swampDragonBoss;
+    if (!b) return;
+    if (b.inMyriadFireDomain) exitSwampMyriadFireDomain(true);
+    clearSwampDragonEffects();
+    b.hp = b.maxHp;
+    b.alive = true;
+    b.engaged = false;
+    b.state = 'chase';
+    b.subPhase = '';
+    b.stateTimer = 0;
+    b.skillCooldown = 2.0;
+    b.skillIdx = 0;
+    b.flyAlt = 0;
+    b.domainTriggered = false;
+    b.inMyriadFireDomain = false;
+    b.pos.copy(b.home);
+    if (b.meshData && b.meshData.root) {
+      b.meshData.root.visible = true;
+      b.meshData.root.position.copy(b.home);
+      b.meshData.root.rotation.set(0, 0, 0);
+    }
+    updateBossHUD();
+  }
+
+  // --------------------------------------------------------------------------
+  // 【沼澤毒蛟・橫砍】處決動畫：一劍把玩家腰斬成兩半 → 耗 2,000 能量黏合恢復（受 7,500 傷；不足 2,000 直接死亡！）
+  // --------------------------------------------------------------------------
+  const swampBisectExecAnim = {
+    active: false,
+    timer: 0,
+    duration: 3.4,
+    centerPos: new THREE.Vector3(),
+    upperHalf: null,
+    lowerHalf: null,
+    slashRing: null
+  };
+
+  function _cleanupSwampBisectExec() {
+    if (swampBisectExecAnim.upperHalf) { scene.remove(swampBisectExecAnim.upperHalf); swampBisectExecAnim.upperHalf = null; }
+    if (swampBisectExecAnim.lowerHalf) { scene.remove(swampBisectExecAnim.lowerHalf); swampBisectExecAnim.lowerHalf = null; }
+    if (swampBisectExecAnim.slashRing) { scene.remove(swampBisectExecAnim.slashRing); swampBisectExecAnim.slashRing = null; }
+    if (player.meshData && player.meshData.root) player.meshData.root.visible = true;
+  }
+
+  function startSwampBisectExecAnim() {
+    if (swampBisectExecAnim.active || player.dead) return;
+    clearHeldInputs();
+    _cleanupSwampBisectExec();
+    const a = swampBisectExecAnim;
+    a.active = true;
+    a.timer = 0;
+    a.centerPos.copy(player.pos);
+
+    if (player.meshData && player.meshData.root) player.meshData.root.visible = false;
+
+    const robeMat = new THREE.MeshStandardMaterial({ color: 0x263245, emissive: 0x162436, emissiveIntensity: 0.4 });
+    const cutGlowMat = new THREE.MeshBasicMaterial({ color: 0x39ff88 });
+    const up = new THREE.Group();
+    const upTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 1.05, 10), robeMat); upTorso.position.y = 0.52;
+    const upHead = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), new THREE.MeshLambertMaterial({ color: 0xf5d6c6 })); upHead.position.y = 1.32;
+    const upCut = new THREE.Mesh(new THREE.CircleGeometry(0.38, 12), cutGlowMat); upCut.rotation.x = Math.PI * 0.5;
+    up.add(upTorso, upHead, upCut);
+    up.position.set(a.centerPos.x, a.centerPos.y + 1.0, a.centerPos.z);
+    scene.add(up);
+    a.upperHalf = up;
+
+    const lo = new THREE.Group();
+    const loLegs = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 1.0, 10), robeMat); loLegs.position.y = 0.5;
+    const loCut = new THREE.Mesh(new THREE.CircleGeometry(0.38, 12), cutGlowMat); loCut.rotation.x = -Math.PI * 0.5; loCut.position.y = 1.0;
+    lo.add(loLegs, loCut);
+    lo.position.set(a.centerPos.x, a.centerPos.y, a.centerPos.z);
+    scene.add(lo);
+    a.lowerHalf = lo;
+
+    const sr = new THREE.Mesh(
+      new THREE.RingGeometry(1.0, 14.0, 32),
+      new THREE.MeshBasicMaterial({ color: 0x39ff88, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+    );
+    sr.rotation.x = -Math.PI * 0.5;
+    sr.position.set(a.centerPos.x, a.centerPos.y + 1.1, a.centerPos.z);
+    scene.add(sr);
+    a.slashRing = sr;
+
+    const cinema = document.getElementById('cinema-overlay');
+    const topBar = document.querySelector('#cinema-overlay .cinema-bar.top');
+    const sub = document.getElementById('cinema-subtitle');
+    if (cinema) cinema.classList.remove('hidden');
+    if (topBar) topBar.textContent = '⚔️ 沼 澤 毒 蛟 ・ 橫 砍 腰 斬 兩 半 ⚔️';
+    if (sub) sub.textContent = '💥 唰——！！10 公尺巨劍側翼閃電橫砍，竟直接將你整個人攔腰斬成兩半！！';
+    AUDIO.bossHeavySlam();
+    camCtrl.shakeIntensity = 2.4;
+  }
+
+  function updateSwampBisectExecAnim(dt) {
+    const a = swampBisectExecAnim;
+    a.timer += dt;
+    const t = a.timer;
+    const cp = a.centerPos;
+    const sub = document.getElementById('cinema-subtitle');
+    camera.position.set(cp.x + Math.sin(t * 0.5) * 14, cp.y + 6.5, cp.z + Math.cos(t * 0.5) * 14);
+    camera.lookAt(cp.x, cp.y + 1.5, cp.z);
+
+    if (a.slashRing) {
+      a.slashRing.scale.setScalar(1 + t * 0.9);
+      a.slashRing.material.opacity = Math.max(0, 0.85 - t * 0.7);
+    }
+
+    if (t < 1.55) {
+      // 上半身沿著切口滑落分離！
+      const p = Math.min(1, t / 1.4);
+      if (a.upperHalf) {
+        a.upperHalf.position.set(cp.x + p * 3.2, cp.y + 1.0 - p * 0.72, cp.z + p * 1.4);
+        a.upperHalf.rotation.z = -p * 1.25;
+      }
+      if (a.lowerHalf) {
+        a.lowerHalf.position.set(cp.x - p * 0.9, cp.y, cp.z - p * 0.4);
+        a.lowerHalf.rotation.z = p * 0.25;
+      }
+    } else {
+      const hasEnough = Boolean((state.authorOverrides && (state.authorOverrides.infiniteEnergy || state.authorOverrides.godMode)) || player.energy >= 2000);
+      if (hasEnough) {
+        if (a.upperHalf) {
+          a.upperHalf.position.lerp(new THREE.Vector3(cp.x, cp.y + 1.0, cp.z), Math.min(1, dt * 6.5));
+          a.upperHalf.rotation.z *= Math.max(0, 1 - dt * 6.5);
+        }
+        if (a.lowerHalf) {
+          a.lowerHalf.position.lerp(new THREE.Vector3(cp.x, cp.y, cp.z), Math.min(1, dt * 6.5));
+          a.lowerHalf.rotation.z *= Math.max(0, 1 - dt * 6.5);
+        }
+        if (sub) sub.textContent = '✨ 你瘋狂燃燒 2,000 點法力強行將被砍成兩半的肉身拉回黏合恢復（承受 7,500 傷）！！';
+      } else {
+        if (a.upperHalf) a.upperHalf.scale.multiplyScalar(Math.max(0.05, 1 - dt * 1.5));
+        if (a.lowerHalf) a.lowerHalf.scale.multiplyScalar(Math.max(0.05, 1 - dt * 1.5));
+        if (sub) sub.textContent = `💀 當前法力不足 2,000（僅剩 ${Math.floor(player.energy)}）！無法黏合被斬成兩半的肉身——當場身亡！！`;
+      }
+    }
+
+    if (t >= a.duration) {
+      a.active = false;
+      _cleanupSwampBisectExec();
+      const cinema = document.getElementById('cinema-overlay');
+      if (cinema) cinema.classList.add('hidden');
+      const sk = DATA.ENEMIES.boss_swamp_dragon.skills.horizontalBisect;
+      const god = Boolean(state.authorOverrides && state.authorOverrides.godMode);
+      const infEn = Boolean(state.authorOverrides && state.authorOverrides.infiniteEnergy);
+      if (!god && !infEn && player.energy < sk.energyCost) {
+        player.energy = 0;
+        player.hp = 0;
+        damagePlayer(9999999, '⚔️ 沼澤毒蛟・橫砍腰斬（法力不足2000恢復失敗）');
+        showToast('💀 法力不足 2,000，無法恢復被砍成兩半的肉身——直接身亡！', 'warn');
+      } else {
+        if (!infEn) player.energy = Math.max(0, player.energy - sk.energyCost);
+        spawnRingVfx(player.pos, 1.0, 14.0, 0x39ff88, 0.85, 0.28);
+        damagePlayer(sk.damage, '⚔️ 沼澤毒蛟・橫砍（耗2000能恢復）');
+        showToast('✨ 消耗 2,000 能量勉強將兩半肉身黏合恢復，受到 7,500 傷！', 'warn');
+      }
+      updateHUD();
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 【沼澤毒蛟・叉燒】處決動畫：巨劍直接把玩家叉在劍尖 → 振翅高飛 42 公尺 → 倒轉猛衝砸地 7,500 傷！
+  // --------------------------------------------------------------------------
+  const swampSkewerExecAnim = {
+    active: false,
+    timer: 0,
+    duration: 3.15,
+    basePos: new THREE.Vector3(),
+    slammed: false
+  };
+
+  function startSwampSkewerExecAnim() {
+    if (swampSkewerExecAnim.active || player.dead) return;
+    clearHeldInputs();
+    const a = swampSkewerExecAnim;
+    a.active = true;
+    a.timer = 0;
+    a.slammed = false;
+    a.basePos.copy(player.pos);
+
+    const cinema = document.getElementById('cinema-overlay');
+    const topBar = document.querySelector('#cinema-overlay .cinema-bar.top');
+    const sub = document.getElementById('cinema-subtitle');
+    if (cinema) cinema.classList.remove('hidden');
+    if (topBar) topBar.textContent = '🍖 沼 澤 毒 蛟 ・ 叉 燒 飛 天 砸 地 🍖';
+    if (sub) sub.textContent = '💥 糟了！！沼澤毒蛟一劍直接將你當成叉燒貫穿挑起，振開 18 公尺龍翼直衝高空！！';
+    AUDIO.bossHeavySlam();
+    camCtrl.shakeIntensity = 2.0;
+  }
+
+  function updateSwampSkewerExecAnim(dt, elapsed) {
+    const a = swampSkewerExecAnim;
+    const b = swampDragonBoss;
+    a.timer += dt;
+    const t = a.timer;
+    const bp = a.basePos;
+    const sub = document.getElementById('cinema-subtitle');
+
+    let alt = 0;
+    if (t < 1.45) {
+      // 階段一：插著玩家直衝 42 公尺高空！
+      const p = t / 1.45;
+      alt = Math.sin(p * Math.PI * 0.5) * 42.0;
+      if (b && b.meshData) {
+        b.meshData.wingL.rotation.y = Math.sin(elapsed * 16) * 0.65;
+        b.meshData.wingR.rotation.y = -Math.sin(elapsed * 16) * 0.65;
+        b.meshData.swordPivot.rotation.x = -0.75;
+      }
+    } else if (t < 2.25) {
+      // 階段二：從 42 公尺高空垂直猛衝砸下地面！
+      const p = (t - 1.45) / 0.8;
+      alt = 42.0 * (1 - p * p);
+      if (b && b.meshData) b.meshData.swordPivot.rotation.x = 1.25;
+      if (sub) sub.textContent = '🔥 沼澤毒蛟於高空翻身倒衝——帶著劍尖上的你狠狠砸向沼澤大地！！';
+    } else {
+      alt = 0;
+      if (!a.slammed) {
+        a.slammed = true;
+        AUDIO.bossHeavySlam();
+        AUDIO.bossCharge(true);
+        camCtrl.shakeIntensity = 3.2;
+        spawnRingVfx(bp, 3.0, 38.0, 0x39ff88, 0.95, 0.4);
+        spawnRingVfx(bp, 1.5, 24.0, 0xff7722, 0.88, 0.32);
+        spawnSparkBurst(new THREE.Vector3(bp.x, bp.y + 3.0, bp.z), 0x62ff9b, 28, 18.0);
+        if (sub) sub.textContent = '💥 轟隆隆——！！大地龜裂，你被狠狠砸入深坑承受 7,500 劇烈重創！！';
+      }
+    }
+
+    if (b && b.meshData) {
+      b.pos.set(bp.x, bp.y + alt, bp.z - 4.0);
+      b.meshData.root.position.copy(b.pos);
+    }
+    player.pos.set(bp.x, bp.y + alt + (t < 2.25 ? 4.8 : 0), bp.z);
+    if (player.meshData) player.meshData.root.position.copy(player.pos);
+    camera.position.set(bp.x + 28, bp.y + alt * 0.65 + 14, bp.z + 32);
+    camera.lookAt(bp.x, bp.y + alt + 3.5, bp.z);
+
+    if (t >= a.duration) {
+      a.active = false;
+      const cinema = document.getElementById('cinema-overlay');
+      if (cinema) cinema.classList.add('hidden');
+      const sk = DATA.ENEMIES.boss_swamp_dragon.skills.skewerSlam;
+      damagePlayer(sk.damage || 7500, '🍖 沼澤毒蛟・叉燒砸地');
+      showToast('🍖 慘遭沼澤毒蛟【叉燒】飛天砸地，受到 7,500 傷！', 'warn');
+      updateHUD();
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 【沼澤毒蛟・領域展開：萬火】專屬過場動畫（血量 ≤ 50% 開啟，領域內 10 道烈焰每秒 1,000 傷！）
+  // --------------------------------------------------------------------------
+  const swampDomainExpandAnim = {
+    active: false,
+    timer: 0,
+    duration: 3.0,
+    teleported: false,
+    bossPos: new THREE.Vector3(),
+    sphereMesh: null,
+    ringMesh: null
+  };
+
+  function _cleanupSwampDomainExpandAnim() {
+    if (swampDomainExpandAnim.sphereMesh) { scene.remove(swampDomainExpandAnim.sphereMesh); swampDomainExpandAnim.sphereMesh = null; }
+    if (swampDomainExpandAnim.ringMesh) { scene.remove(swampDomainExpandAnim.ringMesh); swampDomainExpandAnim.ringMesh = null; }
+  }
+
+  function startSwampDomainExpandCutscene() {
+    const b = swampDragonBoss;
+    if (!b || !b.alive || swampDomainExpandAnim.active) return;
+    clearHeldInputs();
+    closeModals();
+    _cleanupSwampDomainExpandAnim();
+
+    const a = swampDomainExpandAnim;
+    a.active = true;
+    a.timer = 0;
+    a.teleported = false;
+    a.bossPos.copy(b.pos);
+
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1.0, 26, 18),
+      new THREE.MeshBasicMaterial({ color: 0x9a2008, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
+    );
+    sphere.position.set(b.pos.x, b.pos.y + 5.0, b.pos.z);
+    sphere.scale.setScalar(0.1);
+    sphere.visible = false;
+    scene.add(sphere);
+    a.sphereMesh = sphere;
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.02, 0.04, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0xff8c2b, transparent: true, opacity: 0.85, depthWrite: false })
+    );
+    ring.position.copy(sphere.position); ring.rotation.x = Math.PI * 0.5; ring.visible = false;
+    scene.add(ring);
+    a.ringMesh = ring;
+
+    const cinema = document.getElementById('cinema-overlay');
+    const topBar = document.querySelector('#cinema-overlay .cinema-bar.top');
+    const sub = document.getElementById('cinema-subtitle');
+    if (cinema) cinema.classList.remove('hidden');
+    if (topBar) topBar.textContent = '🔥 領 域 展 開 ・ 萬 火 🔥';
+    if (sub) sub.textContent = '🔥 沼澤毒蛟雙翼大張、巨劍插地仰天狂吼：「本蛟半血已怒——領域展開・萬火！！」';
+    AUDIO.bossCharge(true);
+    camCtrl.shakeIntensity = 1.8;
+  }
+
+  function updateSwampDomainExpandCutscene(dt, elapsed) {
+    const a = swampDomainExpandAnim;
+    const b = swampDragonBoss;
+    a.timer += dt;
+    const t = a.timer;
+    const bp = a.bossPos;
+    const sub = document.getElementById('cinema-subtitle');
+
+    if (b && b.meshData) {
+      b.meshData.wingL.rotation.y = Math.sin(elapsed * 10) * 0.5;
+      b.meshData.wingR.rotation.y = -Math.sin(elapsed * 10) * 0.5;
+    }
+
+    if (t < 1.1) {
+      const p = t / 1.1;
+      camera.position.set(bp.x + Math.sin(p * 0.8) * 20, bp.y + 9 + p * 4, bp.z + Math.cos(p * 0.8) * 22);
+      camera.lookAt(bp.x, bp.y + 6.5, bp.z);
+    } else if (t < 2.35) {
+      const p = (t - 1.1) / 1.25;
+      const rad = 3.0 + p * p * 98.0;
+      if (a.sphereMesh) { a.sphereMesh.visible = true; a.sphereMesh.scale.setScalar(rad); }
+      if (a.ringMesh) { a.ringMesh.visible = true; a.ringMesh.scale.setScalar(rad); a.ringMesh.rotation.z += dt * 3.5; }
+      if (p < 0.08) {
+        AUDIO.bossHeavySlam();
+        camCtrl.shakeIntensity = 2.6;
+        spawnRingVfx(bp, 3.0, 50.0, 0xff6218, 0.9, 0.38);
+      }
+      camera.position.set(bp.x + 24 + p * 26, bp.y + 14 + p * 16, bp.z + 28 + p * 26);
+      camera.lookAt(bp.x, bp.y + 6.5, bp.z);
+      if (sub) sub.textContent = '🔥 焚天赤炎穹頂合攏！十道萬火巨柱自火山領域中轟然沖天而起（每秒 1,000 傷）！！';
+    } else {
+      const p = (t - 2.35) / 0.65;
+      if (!a.teleported && b && world.MYRIAD_FIRE_ARENA) {
+        a.teleported = true;
+        const sk = b.cfg.skills.myriadFireDomain;
+        b.inMyriadFireDomain = true;
+        b.domainTimer = sk.duration || 36.0;
+        b.returnPos.copy(b.pos);
+        b.playerReturnPos.copy(player.pos);
+        const ar = world.MYRIAD_FIRE_ARENA;
+        player.pos.set(ar.x, ar.y, ar.z + 32);
+        b.pos.set(ar.x, ar.y, ar.z - 22);
+        b.flyAlt = 0;
+        b.state = 'chase';
+        b.skillCooldown = 1.6;
+        if (b.meshData) b.meshData.root.position.copy(b.pos);
+        if (player.meshData) player.meshData.root.position.copy(player.pos);
+        // 生成領域內 10 道游走焚天烈焰火柱（每秒 1,000 傷！）
+        while (swampFlamePillars.length > 0) { const x = swampFlamePillars.pop(); if (x.mesh) scene.remove(x.mesh); }
+        const cnt = sk.pillarCount || 10;
+        for (let k = 0; k < cnt; k++) {
+          const ang = (k / cnt) * Math.PI * 2;
+          const rad = 18 + (k % 3) * 18;
+          const fm = window.Entities3D.createSwampFlamePillarMesh();
+          const fx = ar.x + Math.cos(ang) * rad;
+          const fz = ar.z + Math.sin(ang) * rad;
+          fm.position.set(fx, ar.y, fz);
+          scene.add(fm);
+          swampFlamePillars.push({ mesh: fm, angle: ang, radius: rad, orbitSpeed: (k % 2 === 0 ? 0.42 : -0.36), tick: 0.1 * k });
+        }
+        AUDIO.bossHeavySlam();
+        showToast('🔥 【沼澤毒蛟・領域展開：萬火】！！場上出現 10 道焚天火焰（每道每秒 1,000 傷 · 可開自身領域對轟！）', 'warn');
+        updateBossHUD();
+      }
+      if (a.sphereMesh) a.sphereMesh.material.opacity = Math.max(0, (1 - p) * 0.42);
+      const ar = world.MYRIAD_FIRE_ARENA;
+      camera.position.set(ar.x, ar.y + 18, ar.z + 56);
+      camera.lookAt(ar.x, ar.y + 6, ar.z - 10);
+    }
+
+    if (t >= a.duration) {
+      a.active = false;
+      _cleanupSwampDomainExpandAnim();
+      const cinema = document.getElementById('cinema-overlay');
+      if (cinema) cinema.classList.add('hidden');
+      camCtrl.yaw = 0;
+    }
+  }
+
+  function damageSwampDragonBoss(rawAmount, isCrit = false) {
+    const b = swampDragonBoss;
+    if (!b || !b.alive) return;
+    b.engaged = true;
+
+    const dmg = Math.max(1, Math.round(rawAmount));
+    b.hp = Math.max(0, b.hp - dmg);
+    b.hitFlash = 0.14;
+    if (b.meshData && b.meshData.flashMaterials) {
+      b.meshData.flashMaterials.forEach((fm) => {
+        fm.mat.emissive.setHex(0x62ff9b);
+        fm.mat.emissiveIntensity = 1.5;
+      });
+    }
+    AUDIO.hit(isCrit);
+    addFloatingText(new THREE.Vector3(b.pos.x, b.pos.y + 10.6, b.pos.z), `-${dmg.toLocaleString()}${isCrit ? '!' : ''}`, isCrit ? '#62ff9b' : '#e6ffea', isCrit ? 26 : 19);
+    spawnSparkBurst(new THREE.Vector3(b.pos.x, b.pos.y + 5.5, b.pos.z), 0x39ff88, 10, 8.5);
+
+    if (b.hp <= 0) {
+      b.alive = false;
+      b.engaged = false;
+      b.respawnTimer = b.cfg.respawnTime || 135;
+      if (b.inMyriadFireDomain) exitSwampMyriadFireDomain(true);
+      clearSwampDragonEffects();
+      if (b.meshData && b.meshData.root) b.meshData.root.visible = false;
+
+      state.swampDragonDefeated = (state.swampDragonDefeated || 0) + 1;
+      AUDIO.bossVictory();
+      gainExp(b.cfg.exp, b.cfg.name);
+      gainSpiritStones(b.cfg.spiritStones || 650000, player.pos);
+      for (let d = 0; d < 3; d++) {
+        spawnLootOrb(new THREE.Vector3(player.pos.x + (d - 1) * 3.0, player.pos.y + 0.5, player.pos.z), DATA.rollBossDrop());
+      }
+      spawnRingVfx(b.pos, 3.0, 42.0, 0x39ff88, 0.95, 0.4);
+      markUnsaved();
+      updateHUD();
+      updateBossHUD();
+      showToast('🐉 斬殺第四章迷霧沼澤野外 Boss【沼澤毒蛟（320 萬血）】！獲得 220,000 修為、650,000 靈石與 3 件極品掉落，前往妖族聖殿的天塹已破！', 'gold');
+      return;
+    }
+    updateBossHUD();
+  }
+
+  function updateSwampDragonBoss(dt, elapsed) {
+    // 1. 更新 30 連劍氣、10m 吐息能量球與 100×100 大爆炸特效
+    for (let i = swampSwordQis.length - 1; i >= 0; i--) {
+      const q = swampSwordQis[i];
+      q.life -= dt;
+      q.pos.addScaledVector(q.dir, q.speed * dt);
+      q.mesh.position.copy(q.pos);
+      if (!player.dead && Math.hypot(player.pos.x - q.pos.x, player.pos.z - q.pos.z) <= 4.2 && Math.abs((player.pos.y + 1.5) - q.pos.y) <= 5.5) {
+        damagePlayer(q.damage, '⚔️ 沼澤毒蛟・劍氣');
+        spawnSparkBurst(q.pos, 0x39ff88, 8, 7.0);
+        scene.remove(q.mesh); swampSwordQis.splice(i, 1);
+        continue;
+      }
+      if (q.life <= 0) { scene.remove(q.mesh); swampSwordQis.splice(i, 1); }
+    }
+
+    for (let i = swampBreathOrbs.length - 1; i >= 0; i--) {
+      const o = swampBreathOrbs[i];
+      o.timer += dt;
+      const p = Math.min(1, o.timer / o.flightTime);
+      o.pos.lerpVectors(o.startPos, o.targetPos, p);
+      o.mesh.position.copy(o.pos);
+      if (o.mesh.userData) {
+        o.mesh.userData.ring1.rotation.z += dt * 5.0;
+        o.mesh.userData.ring2.rotation.y -= dt * 6.0;
+      }
+      if (p >= 1) {
+        scene.remove(o.mesh);
+        if (o.warn) scene.remove(o.warn);
+        swampBreathOrbs.splice(i, 1);
+
+        const expPos = new THREE.Vector3(o.targetPos.x, o.groundY, o.targetPos.z);
+        const expMesh = window.Entities3D.createSwampBreathExplosionMesh();
+        expMesh.position.copy(expPos);
+        scene.add(expMesh);
+        swampBreathExplosions.push({ mesh: expMesh, timer: 0, duration: 2.0 });
+
+        AUDIO.bossHeavySlam();
+        AUDIO.bossCharge(true);
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 3.0);
+        spawnRingVfx(expPos, 5.0, 56.0, 0x39ff88, 0.9, 0.45);
+
+        // 精準兩段傷害：能量球本體命中 (r <= 10m) 傷害 8,000；其餘 100×100 公尺爆炸範圍內傷害 1,000！
+        if (!player.dead) {
+          const dDirect = Math.hypot(player.pos.x - expPos.x, player.pos.z - expPos.z);
+          if (dDirect <= 10.0) {
+            damagePlayer(o.directDamage, '🟢 沼澤毒蛟・吐息能量球本體命中');
+            showToast('💥 慘遭 10 公尺巨型吐息能量球本體正面擊中（8,000 傷）！', 'warn');
+          } else if (Math.abs(player.pos.x - expPos.x) <= o.halfBlast && Math.abs(player.pos.z - expPos.z) <= o.halfBlast) {
+            damagePlayer(o.blastDamage, '💥 沼澤毒蛟・吐息100×100大爆炸');
+          }
+        }
+      }
+    }
+
+    for (let i = swampBreathExplosions.length - 1; i >= 0; i--) {
+      const ex = swampBreathExplosions[i];
+      ex.timer += dt;
+      const p = Math.min(1, ex.timer / ex.duration);
+      const u = ex.mesh.userData;
+      if (u) {
+        const sc = 0.6 + p * 2.5;
+        u.dome.scale.setScalar(sc); u.dome.material.opacity = Math.max(0, (1 - p) * 0.45);
+        u.innerDome.scale.setScalar(sc * 0.85); u.innerDome.material.opacity = Math.max(0, (1 - p * 1.2) * 0.55);
+        u.pillar.scale.set(1 + p * 0.9, 0.4 + Math.min(1.0, p * 2.2), 1 + p * 0.9);
+        u.pillar.material.opacity = Math.max(0, (1 - p) * 0.48);
+        u.rings.forEach((r, idx) => { r.scale.setScalar(0.8 + p * (2.5 + idx * 0.6)); r.rotation.z += dt * (2.2 + idx); r.material.opacity = Math.max(0, (1 - p) * 0.85); });
+        u.chunks.forEach((ch) => {
+          ch.vy -= 30 * dt;
+          ch.mesh.position.x += ch.vx * dt;
+          ch.mesh.position.y = Math.max(0.5, ch.mesh.position.y + ch.vy * dt);
+          ch.mesh.position.z += ch.vz * dt;
+          ch.mesh.rotation.x += dt * 5;
+          ch.mesh.scale.setScalar(Math.max(0.05, 1 - p));
+        });
+      }
+      if (ex.timer >= ex.duration) { scene.remove(ex.mesh); swampBreathExplosions.splice(i, 1); }
+    }
+
+    const b = swampDragonBoss;
+    if (!b) return;
+    if (!b.alive) {
+      b.respawnTimer -= dt;
+      if (b.respawnTimer <= 0) resetSwampDragonBoss();
+      return;
+    }
+
+    if (b.hitFlash > 0) {
+      b.hitFlash = Math.max(0, b.hitFlash - dt);
+      if (b.hitFlash <= 0 && b.meshData && b.meshData.flashMaterials) {
+        b.meshData.flashMaterials.forEach((fm) => {
+          fm.mat.emissive.copy(fm.baseEmissive);
+          fm.mat.emissiveIntensity = fm.baseIntensity;
+        });
+      }
+    }
+    if (b.rootedTimer > 0) b.rootedTimer = Math.max(0, b.rootedTimer - dt);
+    if (b.slowTimer > 0) b.slowTimer = Math.max(0, b.slowTimer - dt);
+    if (b.meleeCd > 0) b.meleeCd = Math.max(0, b.meleeCd - dt);
+
+    // 10m 龍翼雙持巨劍常駐動畫（振翅＋龍尾擺動！）
+    if (b.meshData) {
+      const flapSpd = b.flyAlt > 1.0 ? 13.0 : 3.2;
+      const flapAmp = b.flyAlt > 1.0 ? 0.62 : 0.24;
+      b.meshData.wingL.rotation.y = Math.sin(elapsed * flapSpd) * flapAmp;
+      b.meshData.wingR.rotation.y = -Math.sin(elapsed * flapSpd) * flapAmp;
+      b.meshData.tail.rotation.y = Math.sin(elapsed * 2.8) * 0.35;
+    }
+
+    const sk = b.cfg.skills;
+    const distHome = Math.hypot(player.pos.x - b.home.x, player.pos.z - b.home.z);
+    const inPlayerDom = playerDomainState.active && player.pos.z <= -8900;
+
+    if (!b.engaged) {
+      if (!player.dead && !inPlayerDom && distHome <= b.cfg.aggroRange) {
+        b.engaged = true;
+        AUDIO.bossCharge(true);
+        showToast('🐉 10 公尺龍翼巨劍亞龍【沼澤毒蛟（320 萬血）】自迷霧毒澤現身！「欲往妖族聖殿，先過本蛟巨劍！！」', 'warn');
+        updateBossHUD();
+      }
+      return;
+    }
+
+    if (player.dead || (!inPlayerDom && !b.inMyriadFireDomain && distHome > b.cfg.leashRange)) {
+      resetSwampDragonBoss();
+      return;
+    }
+
+    // 血量 <= 50% 開啟【領域・萬火】！
+    if (!b.domainTriggered && !b.inMyriadFireDomain && !inPlayerDom && b.hp <= b.maxHp * (sk.myriadFireDomain.hpTrigger || 0.5)) {
+      b.domainTriggered = true;
+      startSwampDomainExpandCutscene();
+      return;
+    }
+
+    // 【領域・萬火】持續運轉 10 道焚天火焰（每道每秒 1,000 傷！）
+    if (b.inMyriadFireDomain && world.MYRIAD_FIRE_ARENA) {
+      const ar = world.MYRIAD_FIRE_ARENA;
+      b.domainTimer -= dt;
+      for (let i = 0; i < swampFlamePillars.length; i++) {
+        const fp = swampFlamePillars[i];
+        fp.angle += fp.orbitSpeed * dt;
+        const px = ar.x + Math.cos(fp.angle) * fp.radius;
+        const pz = ar.z + Math.sin(fp.angle) * fp.radius;
+        fp.mesh.position.set(px, ar.y, pz);
+        if (fp.mesh.userData) {
+          fp.mesh.userData.outer.rotation.y += dt * 4.5;
+          fp.mesh.userData.inner.rotation.y -= dt * 6.5;
+        }
+        fp.tick -= dt;
+        if (fp.tick <= 0 && !player.dead) {
+          fp.tick = 0.25;
+          if (Math.hypot(player.pos.x - px, player.pos.z - pz) <= 5.8) {
+            damagePlayer(Math.round((sk.myriadFireDomain.dps || 1000) * 0.25), '🔥 領域・萬火（10道火焰）');
+          }
+        }
+      }
+      if (b.domainTimer <= 0) exitSwampMyriadFireDomain(false);
+    }
+
+    const dx = player.pos.x - b.pos.x, dz = player.pos.z - b.pos.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    b.rotY = Math.atan2(dx, dz);
+
+    // 技能 1：【劍刺】後跳起飛 → 空中高速衝刺刺向玩家 (7,500 傷) → 再飛回去！
+    if (b.state === 'sword_lunge') {
+      b.stateTimer += dt;
+      if (b.subPhase === 'backhop') {
+        const p = Math.min(1, b.stateTimer / 0.55);
+        b.pos.lerpVectors(b.lungeStart, b.lungeTarget, p);
+        b.flyAlt = p * 18.0;
+        if (b.meshData) b.meshData.swordPivot.rotation.x = 0.9;
+        if (p >= 1) {
+          b.subPhase = 'dash';
+          b.stateTimer = 0;
+          b.lungeStart.copy(b.pos);
+          b.lungeTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
+          b.lungeHit = false;
+          AUDIO.dash();
+        }
+      } else if (b.subPhase === 'dash') {
+        const p = Math.min(1, b.stateTimer / 0.5);
+        b.pos.lerpVectors(b.lungeStart, b.lungeTarget, p);
+        b.flyAlt = 18.0 * (1 - p);
+        if (b.meshData) b.meshData.swordPivot.rotation.x = 1.35;
+        if (!b.lungeHit && !player.dead && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= (sk.swordLunge.hitRadius || 7.5)) {
+          b.lungeHit = true;
+          damagePlayer(sk.swordLunge.damage || 7500, '⚔️ 沼澤毒蛟・劍刺');
+          spawnRingVfx(player.pos, 1.5, 16.0, 0x39ff88, 0.85, 0.28);
+        }
+        if (p >= 1) {
+          b.subPhase = 'flyback';
+          b.stateTimer = 0;
+          b.lungeTarget.copy(b.lungeStart);
+          b.lungeStart.copy(b.pos);
+        }
+      } else {
+        const p = Math.min(1, b.stateTimer / 0.55);
+        b.pos.lerpVectors(b.lungeStart, b.lungeTarget, p);
+        b.flyAlt = Math.sin(p * Math.PI) * 16.0;
+        if (p >= 1) {
+          b.flyAlt = 0;
+          b.state = 'chase';
+          b.skillCooldown = 2.0;
+        }
+      }
+      b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+      b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    // 技能 2：【橫砍】飛起 → 閃至玩家左側或右側 → 一記橫砍把玩家砍成兩半 (7,500傷＋2,000能恢復)！
+    if (b.state === 'horizontal_bisect') {
+      b.stateTimer += dt;
+      if (b.subPhase === 'fly_flank') {
+        const p = Math.min(1, b.stateTimer / 0.62);
+        b.pos.lerpVectors(b.flankStart, b.flankPos, p);
+        b.flyAlt = Math.sin(p * Math.PI) * 14.0;
+        if (b.meshData) b.meshData.swordPivot.rotation.z = b.flankSide * 1.1;
+        if (p >= 1) {
+          b.subPhase = 'cleave';
+          b.stateTimer = 0;
+          b.flyAlt = 0;
+          AUDIO.dash();
+        }
+      } else if (b.stateTimer >= 0.22) {
+        b.state = 'chase';
+        b.skillCooldown = 2.5;
+        if (b.meshData) b.meshData.swordPivot.rotation.z = 0;
+        spawnRingVfx(b.pos, 2.0, 18.0, 0x39ff88, 0.9, 0.28);
+        if (!player.dead && player.dashTimer <= 0 && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= (sk.horizontalBisect.hitRange || 13.5)) {
+          startSwampBisectExecAnim();
+          return;
+        } else {
+          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '✨ 閃過橫砍腰斬！', '#62ff9b', 22);
+        }
+      }
+      b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+      b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    // 技能 3：【吐息】飛起蓄力 1 秒凝聚 10m 能量球 → 吐向地板引發 100×100 大爆炸 (球本體 8,000 / 爆炸 1,000)！
+    if (b.state === 'breath_orb') {
+      b.stateTimer += dt;
+      const chargeT = sk.breathOrb.chargeTime || 1.0;
+      const p = Math.min(1, b.stateTimer / chargeT);
+      b.flyAlt = Math.min(22.0, b.flyAlt + dt * 38.0);
+      if (swampChargeOrbMesh) {
+        swampChargeOrbMesh.visible = true;
+        swampChargeOrbMesh.position.set(b.pos.x + Math.sin(b.rotY) * 4.5, b.pos.y + b.flyAlt + 8.2, b.pos.z + Math.cos(b.rotY) * 4.5);
+        swampChargeOrbMesh.scale.setScalar(0.15 + p * 0.85);
+        if (swampChargeOrbMesh.userData) {
+          swampChargeOrbMesh.userData.ring1.rotation.z += dt * 5.0;
+          swampChargeOrbMesh.userData.ring2.rotation.y -= dt * 6.0;
+        }
+      }
+      if (b.stateTimer >= chargeT) {
+        if (swampChargeOrbMesh) swampChargeOrbMesh.visible = false;
+        const orbMesh = window.Entities3D.createSwampBreathOrbMesh();
+        const startPos = new THREE.Vector3(b.pos.x + Math.sin(b.rotY) * 4.5, b.pos.y + b.flyAlt + 8.2, b.pos.z + Math.cos(b.rotY) * 4.5);
+        orbMesh.position.copy(startPos);
+        scene.add(orbMesh);
+        const warn = swampBreathWarnMesh;
+        swampBreathWarnMesh = null;
+        const gy = world.getHeightAt(b.breathTarget.x, b.breathTarget.z);
+        swampBreathOrbs.push({
+          mesh: orbMesh,
+          warn,
+          startPos,
+          targetPos: new THREE.Vector3(b.breathTarget.x, gy + 5.0, b.breathTarget.z),
+          groundY: gy,
+          pos: startPos.clone(),
+          timer: 0,
+          flightTime: 0.92,
+          directDamage: sk.breathOrb.directDamage || 8000,
+          blastDamage: sk.breathOrb.blastDamage || 1000,
+          halfBlast: (sk.breathOrb.blastSize || 100.0) * 0.5
+        });
+        AUDIO.bossHeavySlam();
+        b.flyAlt = 0;
+        b.state = 'chase';
+        b.skillCooldown = 2.4;
+      }
+      b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+      b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    // 技能 4：【劍氣】瘋狂揮劍連射 30 道巨型劍氣（每道 2,000 傷！）
+    if (b.state === 'sword_qi_flurry') {
+      b.qiTick -= dt;
+      if (b.meshData) b.meshData.swordPivot.rotation.z = Math.sin(elapsed * 26) * 1.15;
+      while (b.qiRemaining > 0 && b.qiTick <= 0) {
+        b.qiTick += (sk.swordQiFlurry.interval || 0.13);
+        b.qiRemaining -= 1;
+        const orig = new THREE.Vector3(b.pos.x, b.pos.y + 5.2, b.pos.z);
+        const spread = (Math.random() - 0.5) * 0.16;
+        const baseAng = Math.atan2(player.pos.x - orig.x, player.pos.z - orig.z) + spread;
+        const dir = new THREE.Vector3(Math.sin(baseAng), ((player.pos.y + 1.5) - orig.y) / Math.max(12, dist), Math.cos(baseAng)).normalize();
+        const qm = window.Entities3D.createSwampSwordQiMesh();
+        qm.position.copy(orig);
+        qm.lookAt(orig.clone().add(dir));
+        qm.rotateX(Math.PI * 0.5);
+        scene.add(qm);
+        swampSwordQis.push({ mesh: qm, pos: orig, dir, speed: sk.swordQiFlurry.speed || 58.0, damage: sk.swordQiFlurry.damage || 2000, life: 3.0 });
+      }
+      if (b.qiRemaining <= 0) {
+        if (b.meshData) b.meshData.swordPivot.rotation.z = 0;
+        b.state = 'chase';
+        b.skillCooldown = 2.2;
+      }
+      b.meshData.root.position.set(b.pos.x, b.pos.y, b.pos.z);
+      b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    // 技能 5：【叉燒】飛撲下來叉著玩家 → 飛上高空再俯衝砸地 (7,500 傷)！
+    if (b.state === 'skewer_slam') {
+      b.stateTimer += dt;
+      const p = Math.min(1, b.stateTimer / 0.65);
+      b.pos.lerpVectors(b.skewerStart, b.skewerTarget, p);
+      b.flyAlt = (1 - p) * 20.0;
+      if (b.meshData) b.meshData.swordPivot.rotation.x = 1.35;
+      if (p >= 1) {
+        b.flyAlt = 0;
+        b.state = 'chase';
+        b.skillCooldown = 2.5;
+        if (b.meshData) b.meshData.swordPivot.rotation.x = 0;
+        if (!player.dead && player.dashTimer <= 0 && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= (sk.skewerSlam.hitRadius || 8.5)) {
+          startSwampSkewerExecAnim();
+          return;
+        } else {
+          spawnRingVfx(b.pos, 1.5, 16.0, 0x39ff88, 0.85, 0.28);
+          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '✨ 閃過叉燒俯衝！', '#62ff9b', 22);
+        }
+      }
+      b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+      b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    // 平常追擊與大劍揮砍
+    b.flyAlt = Math.max(0, b.flyAlt - dt * 24.0);
+    if (b.rootedTimer <= 0 && dist > 11.0) {
+      const spd = (b.cfg.moveSpeed || 12.6) * (b.slowTimer > 0 ? 0.55 : 1.0);
+      b.pos.x += (dx / dist) * spd * dt;
+      b.pos.z += (dz / dist) * spd * dt;
+      if (b.inMyriadFireDomain && world.MYRIAD_FIRE_ARENA) {
+        const ar = world.MYRIAD_FIRE_ARENA;
+        const dd = Math.hypot(b.pos.x - ar.x, b.pos.z - ar.z);
+        if (dd > ar.radius - 7) { b.pos.x = ar.x + ((b.pos.x - ar.x) / dd) * (ar.radius - 7); b.pos.z = ar.z + ((b.pos.z - ar.z) / dd) * (ar.radius - 7); }
+      } else if (!inPlayerDom) {
+        b.pos.x = Math.max(-164, Math.min(164, b.pos.x));
+        b.pos.z = Math.max(-8475, Math.min(-7980, b.pos.z));
+      }
+      b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
+    }
+    if (b.meleeCd <= 0 && dist <= 13.0) {
+      b.meleeCd = 1.65;
+      damagePlayer(3200, '⚔️ 沼澤毒蛟・巨劍重斬');
+    }
+
+    // 循環施放全部 5 大主動招式（外加 ≤ 50% 自動展開第 6 招【領域・萬火】！）
+    b.skillCooldown -= dt;
+    if (b.skillCooldown <= 0) {
+      const cycle = ['sword_lunge', 'horizontal_bisect', 'breath_orb', 'sword_qi_flurry', 'skewer_slam'];
+      const chosen = cycle[b.skillIdx % cycle.length];
+      b.skillIdx += 1;
+
+      if (chosen === 'sword_lunge') {
+        b.state = 'sword_lunge'; b.subPhase = 'backhop'; b.stateTimer = 0;
+        b.lungeStart.copy(b.pos);
+        const backDirX = -dx / dist, backDirZ = -dz / dist;
+        b.lungeTarget.set(b.pos.x + backDirX * 26, b.pos.y, b.pos.z + backDirZ * 26);
+        AUDIO.bossCharge(true);
+        showToast('⚔️ 【沼澤毒蛟・劍刺】後跳騰空蓄勢，即將高速衝刺刺向你（7,500 傷）！', 'warn');
+      } else if (chosen === 'horizontal_bisect') {
+        b.state = 'horizontal_bisect'; b.subPhase = 'fly_flank'; b.stateTimer = 0;
+        b.flankSide = Math.random() < 0.5 ? -1 : 1;
+        const sideX = Math.cos(player.rotY) * b.flankSide * 8.5;
+        const sideZ = -Math.sin(player.rotY) * b.flankSide * 8.5;
+        b.flankStart.copy(b.pos);
+        b.flankPos.set(player.pos.x + sideX, world.getHeightAt(player.pos.x + sideX, player.pos.z + sideZ), player.pos.z + sideZ);
+        AUDIO.bossCharge(true);
+        showToast(`⚔️ 【沼澤毒蛟・橫砍】振翅閃向你的${b.flankSide > 0 ? '右側' : '左側'}！快按 [Shift 衝刺] 閃避，否則被砍成兩半（7,500傷＋耗2000能恢復）！`, 'warn');
+      } else if (chosen === 'breath_orb') {
+        b.state = 'breath_orb'; b.stateTimer = 0;
+        b.breathTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
+        if (swampBreathWarnMesh) scene.remove(swampBreathWarnMesh);
+        swampBreathWarnMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(sk.breathOrb.blastSize || 100.0, sk.breathOrb.blastSize || 100.0),
+          new THREE.MeshBasicMaterial({ color: 0x166534, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
+        );
+        swampBreathWarnMesh.rotation.x = -Math.PI * 0.5;
+        swampBreathWarnMesh.position.set(b.breathTarget.x, b.breathTarget.y + 0.16, b.breathTarget.z);
+        scene.add(swampBreathWarnMesh);
+        AUDIO.bossCharge(true);
+        showToast('🟢 【沼澤毒蛟・吐息】騰空蓄力 1 秒凝聚 10 公尺巨型能量球！本體命中 8,000 傷，100×100 公尺大爆炸 1,000 傷！', 'warn');
+      } else if (chosen === 'sword_qi_flurry') {
+        b.state = 'sword_qi_flurry';
+        b.qiRemaining = sk.swordQiFlurry.count || 30;
+        b.qiTick = 0.05;
+        AUDIO.bossCharge(true);
+        showToast('⚔️ 【沼澤毒蛟・劍氣】瘋狂揮舞雙手巨劍，狂射 30 道巨型劍氣（每道 2,000 傷）！！', 'warn');
+      } else if (chosen === 'skewer_slam') {
+        b.state = 'skewer_slam'; b.stateTimer = 0;
+        b.flyAlt = 20.0;
+        b.skewerStart.copy(b.pos);
+        b.skewerTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
+        AUDIO.bossCharge(true);
+        showToast('🍖 【沼澤毒蛟・叉燒】高空俯衝直插而來！快按 [Shift 衝刺] 閃開，否則被叉上天再砸地受 7,500 傷！', 'warn');
+      }
+      updateBossHUD();
+    }
+
+    if (b.meshData && b.meshData.root) {
+      b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+      b.meshData.root.rotation.y = b.rotY;
     }
   }
 
@@ -23861,6 +24827,7 @@
         if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && inR(sandwormKingBoss.pos, 14.0)) damageSandwormKingBoss(dmg, true);
         if (garudaPriestBoss && garudaPriestBoss.alive && inR(garudaPriestBoss.pos, 3.8)) damageGarudaPriestBoss(dmg, true);
         if (lengWushuangBoss && lengWushuangBoss.alive && inR(lengWushuangBoss.pos, 4.0)) damageLengWushuangBoss(dmg, true);
+        if (swampDragonBoss && swampDragonBoss.alive && inR(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(dmg, true);
         garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.5)) damageGarudaGuard(gg, dmg, true); });
         elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 2.2)) damageElderClone(cl, dmg, true); });
       }
@@ -24322,6 +25289,7 @@
       if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground) tryBeamHit(sandwormKingBoss.pos, () => damageSandwormKingBoss(tickDmg, false), 12.0);
       if (garudaPriestBoss && garudaPriestBoss.alive) tryBeamHit(garudaPriestBoss.pos, () => damageGarudaPriestBoss(tickDmg, false), 1.4);
       if (lengWushuangBoss && lengWushuangBoss.alive) tryBeamHit(lengWushuangBoss.pos, () => damageLengWushuangBoss(tickDmg, false), 1.6);
+      if (swampDragonBoss && swampDragonBoss.alive) tryBeamHit(swampDragonBoss.pos, () => damageSwampDragonBoss(tickDmg, false), 2.2);
       garudaSummonedGuards.forEach((gg) => { if (gg.alive) tryBeamHit(gg.pos, () => damageGarudaGuard(gg, tickDmg, false), 1.0); });
       elderClones.forEach((cl) => { if (cl.alive) tryBeamHit(cl.pos, () => damageElderClone(cl, tickDmg, false), 0.7); });
     }
@@ -24987,6 +25955,7 @@
           if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && hitAt(sandwormKingBoss.pos, 13.0)) damageSandwormKingBoss(fb.damage, true);
           if (garudaPriestBoss && garudaPriestBoss.alive && hitAt(garudaPriestBoss.pos, 3.6)) damageGarudaPriestBoss(fb.damage, true);
           if (lengWushuangBoss && lengWushuangBoss.alive && hitAt(lengWushuangBoss.pos, 4.0)) damageLengWushuangBoss(fb.damage, true);
+          if (swampDragonBoss && swampDragonBoss.alive && hitAt(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(fb.damage, true);
           garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitAt(gg.pos, 2.4)) damageGarudaGuard(gg, fb.damage, true); });
           elderClones.forEach((cl) => { if (cl.alive && hitAt(cl.pos, 2.0)) damageElderClone(cl, fb.damage, true); });
           ancientWaterSouls.forEach((as) => { if (as.alive && hitAt(as.pos, 1.3)) damageAncientWaterSoul(as, fb.damage, true); });
@@ -28299,6 +29268,7 @@
             if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && hitR(sandwormKingBoss.pos, 13.0)) damageSandwormKingBoss(bp.damage, true);
             if (garudaPriestBoss && garudaPriestBoss.alive && hitR(garudaPriestBoss.pos, 3.6)) damageGarudaPriestBoss(bp.damage, true);
             if (lengWushuangBoss && lengWushuangBoss.alive && hitR(lengWushuangBoss.pos, 4.0)) damageLengWushuangBoss(bp.damage, true);
+            if (swampDragonBoss && swampDragonBoss.alive && hitR(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(bp.damage, true);
             garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitR(gg.pos, 2.4)) damageGarudaGuard(gg, bp.damage, true); });
             elderClones.forEach((cl) => { if (cl.alive && hitR(cl.pos, 2.0)) damageElderClone(cl, bp.damage, true); });
             ancientWaterSouls.forEach((as) => { if (as.alive && hitR(as.pos, 1.3)) damageAncientWaterSoul(as, bp.damage, true); });
@@ -28699,6 +29669,9 @@
     if (lengWushuangBoss && lengWushuangBoss.alive) {
       checkHit(lengWushuangBoss.pos, 4.0, () => damageLengWushuangBoss(dmg, isThirdHit));
     }
+    if (swampDragonBoss && swampDragonBoss.alive) {
+      checkHit(swampDragonBoss.pos, 5.5, () => damageSwampDragonBoss(dmg, isThirdHit));
+    }
     garudaSummonedGuards.forEach((gg) => {
       if (gg.alive) checkHit(gg.pos, 2.6, () => damageGarudaGuard(gg, dmg, isThirdHit));
     });
@@ -28867,6 +29840,7 @@
     if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground && Math.hypot(sandwormKingBoss.pos.x - player.pos.x, sandwormKingBoss.pos.z - player.pos.z) <= radius + 13.0) damageSandwormKingBoss(dmg, true);
     if (garudaPriestBoss && garudaPriestBoss.alive && Math.hypot(garudaPriestBoss.pos.x - player.pos.x, garudaPriestBoss.pos.z - player.pos.z) <= radius + 3.6) damageGarudaPriestBoss(dmg, true);
     if (lengWushuangBoss && lengWushuangBoss.alive && Math.hypot(lengWushuangBoss.pos.x - player.pos.x, lengWushuangBoss.pos.z - player.pos.z) <= radius + 4.0) damageLengWushuangBoss(dmg, true);
+    if (swampDragonBoss && swampDragonBoss.alive && Math.hypot(swampDragonBoss.pos.x - player.pos.x, swampDragonBoss.pos.z - player.pos.z) <= radius + 5.5) damageSwampDragonBoss(dmg, true);
     garudaSummonedGuards.forEach((gg) => { if (gg.alive && Math.hypot(gg.pos.x - player.pos.x, gg.pos.z - player.pos.z) <= radius + 2.4) damageGarudaGuard(gg, dmg, true); });
     ancientWaterSouls.forEach((as) => {
       if (as.alive && Math.abs(as.pos.y - player.pos.y) <= 5.5 && Math.hypot(as.pos.x - player.pos.x, as.pos.z - player.pos.z) <= radius + 1.2) {
@@ -31091,6 +32065,12 @@
         window.Entities3D.animateSandGangThug(md, moving, m.attackAnim, elapsed, m.home.x * 0.25);
       } else if (isDisciple) {
         window.Entities3D.animateQingyunDisciple(md, { moving, flying: false, attackAnim: m.attackAnim }, dt, elapsed);
+      } else if (m.enemyKey === 'swamp_minor_demon') {
+        const sw = moving ? Math.sin(elapsed * 9.0 + m.home.x) * 0.55 : 0;
+        if (md.legL) md.legL.rotation.x = sw;
+        if (md.legR) md.legR.rotation.x = -sw;
+        if (md.armL) md.armL.rotation.x = -sw * 0.8;
+        if (md.armR) md.armR.rotation.x = m.attackAnim > 0 ? -1.45 * Math.sin((1 - m.attackAnim / 0.35) * Math.PI) : sw * 0.8;
       } else {
         window.Entities3D.animateThug(md, { moving, attackAnim: m.attackAnim, hitFlash: m.hitFlash }, dt, elapsed);
       }
@@ -31565,6 +32545,12 @@
           damageLengWushuangBoss(p.damage, true);
         }
       }
+      if (swampDragonBoss && swampDragonBoss.alive && !p.hitIds.has('swamp_dragon')) {
+        if (Math.abs((swampDragonBoss.pos.y + 4.5) - p.pos.y) <= 9.0 && Math.hypot(swampDragonBoss.pos.x - p.pos.x, swampDragonBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 4.8) {
+          p.hitIds.add('swamp_dragon');
+          damageSwampDragonBoss(p.damage, true);
+        }
+      }
       garudaSummonedGuards.forEach((gg, gi) => {
         const key = 'garuda_guard_' + gi;
         if (gg.alive && !p.hitIds.has(key) && Math.hypot(gg.pos.x - p.pos.x, gg.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 1.8) {
@@ -31717,6 +32703,9 @@
       } else if (lengWushuangBoss && lengWushuangBoss.alive && Math.abs((lengWushuangBoss.pos.y + 2.5) - sp.pos.y) <= 5.0 && Math.hypot(lengWushuangBoss.pos.x - sp.pos.x, lengWushuangBoss.pos.z - sp.pos.z) <= 4.0) {
         damageLengWushuangBoss(sp.damage, true);
         hit = true;
+      } else if (swampDragonBoss && swampDragonBoss.alive && Math.abs((swampDragonBoss.pos.y + 4.5) - sp.pos.y) <= 8.5 && Math.hypot(swampDragonBoss.pos.x - sp.pos.x, swampDragonBoss.pos.z - sp.pos.z) <= 5.2) {
+        damageSwampDragonBoss(sp.damage, true);
+        hit = true;
       } else if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs((namelessSoulBoss.pos.y + 1.6) - sp.pos.y) <= 3.2 && Math.hypot(namelessSoulBoss.pos.x - sp.pos.x, namelessSoulBoss.pos.z - sp.pos.z) < 2.6) {
         damageNamelessSoulBoss(sp.damage, true);
         hit = true;
@@ -31855,7 +32844,9 @@
     // 進入太古沙海盆地／與【太古噬沙巨蟲王】激戰時，大幅拉遠視距 (far=1250) 並平滑拉高拉遠戰場鏡頭！
     const inSandwormBasin = player.pos.z < -5150 && player.pos.z > -6350;
     const inAncientRuins = player.pos.z <= -6350 && player.pos.z > -7045;
-    const inFrostCanyon = player.pos.z <= -7045 && player.pos.z > -7620;
+    const inFrostCanyon = player.pos.z <= -7045 && player.pos.z > -7525;
+    const inMistySwamp = player.pos.z <= -7525 && player.pos.z > -8550;
+    const fightingSwampDragon = Boolean(swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.engaged);
     const fightingSandworm = Boolean(sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged);
     const summoningWorm = playerSummonedSandworms.length > 0;
     const castingPurpleMeteors = playerPurpleMeteors.length > 0 || playerPurpleExplosions.length > 0;
@@ -31864,7 +32855,11 @@
     let goalSwDist = summoningWorm ? Math.max(36.0, fightingSandworm ? 40.0 : 36.0) : (fightingSandworm ? 30.0 : (inSandwormBasin ? 11.0 : 0));
     let goalSwH = summoningWorm ? 15.5 : (fightingSandworm ? 12.0 : (inSandwormBasin ? 4.2 : 0));
     let goalFov = (fightingSandworm || summoningWorm) ? 64 : (inSandwormBasin ? 60 : 56);
-    let goalFar = (inSandwormBasin || fightingSandworm) ? 1250 : (summoningWorm ? 750 : (inFrostCanyon ? 540 : (inAncientRuins ? 460 : 220)));
+    let goalFar = (inSandwormBasin || fightingSandworm) ? 1250 : (summoningWorm ? 750 : ((inFrostCanyon || inMistySwamp) ? 620 : (inAncientRuins ? 460 : 220)));
+    if (fightingSwampDragon) {
+      goalSwDist = Math.max(goalSwDist, 14.0);
+      goalSwH = Math.max(goalSwH, 6.5);
+    }
     if (castingPurpleMeteors) {
       goalSwDist = Math.max(goalSwDist, 68.0);
       goalSwH = Math.max(goalSwH, 34.0);
@@ -32210,6 +33205,17 @@
       overlayCtx.fillStyle = '#ffd87a';
       overlayCtx.fillText(bannerTxt, bx, by);
       overlayCtx.restore();
+    }
+    if (swampDragonBoss && swampDragonBoss.alive && Math.hypot(swampDragonBoss.pos.x - player.pos.x, swampDragonBoss.pos.z - player.pos.z) < 190) {
+      const sp = projectToScreen(new THREE.Vector3(swampDragonBoss.pos.x, swampDragonBoss.pos.y + swampDragonBoss.flyAlt + 11.4, swampDragonBoss.pos.z));
+      if (sp) {
+        overlayCtx.font = 'bold 16px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        overlayCtx.textAlign = 'center';
+        const dTag = swampDragonBoss.inMyriadFireDomain ? '【🔥領域・萬火】' : '【10m 龍翼巨劍】';
+        const sTxt = `🐉 迷霧沼澤・沼澤毒蛟${dTag}（HP ${Math.ceil(swampDragonBoss.hp).toLocaleString()} / ${swampDragonBoss.maxHp.toLocaleString()}）`;
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.88)'; overlayCtx.fillText(sTxt, sp.x + 1, sp.y + 1);
+        overlayCtx.fillStyle = '#62ff9b'; overlayCtx.fillText(sTxt, sp.x, sp.y);
+      }
     }
     if (lengWushuangBoss && lengWushuangBoss.alive && Math.hypot(lengWushuangBoss.pos.x - player.pos.x, lengWushuangBoss.pos.z - player.pos.z) < 160) {
       const lp = projectToScreen(new THREE.Vector3(lengWushuangBoss.pos.x, lengWushuangBoss.pos.y + 6.4, lengWushuangBoss.pos.z));
@@ -33392,6 +34398,7 @@
     const barWrap = document.getElementById('boss-hud');
     if (!barWrap) return;
 
+    const showSwampDragon = swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.engaged;
     const showLeng = lengWushuangBoss && lengWushuangBoss.alive && lengWushuangBoss.engaged;
     const showGaruda = garudaPriestBoss && garudaPriestBoss.alive && garudaPriestBoss.engaged;
     const showSandwormKing = sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged;
@@ -33423,7 +34430,7 @@
       }
     };
 
-    if (!showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       if (AUDIO.setBgmMode) AUDIO.setBgmMode('calm');
       syncBgmBtn('calm');
@@ -33438,6 +34445,29 @@
     const castWrap = document.getElementById('boss-cast-wrap');
     const castName = document.getElementById('boss-cast-name');
     const castFill = document.getElementById('boss-cast-fill');
+
+    if (showSwampDragon) {
+      const sb = swampDragonBoss;
+      if (tagEl) tagEl.textContent = sb.inMyriadFireDomain
+        ? '🔥 【領域展開・萬火】10 道焚天烈焰火柱肆虐（每道 1,000 傷/秒）！！'
+        : '🐉 第四章・迷霧沼澤野外 Boss（10m 雙持龍翼亞龍劍魔 · 50%開領域萬火）';
+      if (nameEl) nameEl.textContent = sb.cfg.name;
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(sb.hp).toLocaleString()} / ${sb.maxHp.toLocaleString()}`;
+      document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (sb.hp / sb.maxHp) * 100)}%`;
+      if (castWrap) {
+        castWrap.classList.remove('hidden');
+        const sm = {
+          sword_lunge: '⚔️ 【劍刺】後跳騰空→高速衝刺突刺（7,500 傷）再飛回！',
+          horizontal_bisect: '⚔️ 【橫砍】飛閃側翼一刀腰斬成兩半（7,500 傷 · 需 2,000 能量恢復）！',
+          breath_orb: '🟢 【吐息】騰空蓄力 1 秒→10m 能量球（本體 8,000 / 100×100 爆 1,000 傷）！',
+          sword_qi_flurry: '⚔️ 【劍氣】瘋狂揮劍連射 30 道巨型劍氣（2,000 傷/道）！',
+          skewer_slam: '🍖 【叉燒】飛撲貫穿玩家→飛上高空再俯衝砸地（7,500 傷）！'
+        };
+        if (castName) castName.textContent = sm[sb.state] || '🐉 10m 龍翼雙持巨劍蓄勢待發（劍刺/橫砍/吐息/30劍氣/叉燒/50%萬火領域）';
+        if (castFill) castFill.style.width = `${sb.inMyriadFireDomain ? Math.max(0, (sb.domainTimer / 36.0) * 100) : 100}%`;
+      }
+      return;
+    }
 
     if (showLeng) {
       const lb = lengWushuangBoss;
@@ -34769,6 +35799,7 @@
     if (sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged) resetSandwormKingBoss();
     if (garudaPriestBoss && garudaPriestBoss.alive && garudaPriestBoss.engaged) resetGarudaPriestBoss();
     if (lengWushuangBoss && lengWushuangBoss.alive && lengWushuangBoss.engaged) resetLengWushuangBoss();
+    if (swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.engaged) resetSwampDragonBoss();
     spiritBoatSailAnim.active = true;
     spiritBoatSailAnim.timer = 0;
     spiritBoatSailAnim.duration = 1.55;
@@ -35437,7 +36468,7 @@
         }
         return;
       }
-      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active || ruinsWallAmbushAnim.active || lengShatterExecAnim.active || lengDomainExpandAnim.active || lengDefeatAnim.active) return;
+      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active || ruinsWallAmbushAnim.active || lengShatterExecAnim.active || lengDomainExpandAnim.active || lengDefeatAnim.active || swampBisectExecAnim.active || swampSkewerExecAnim.active || swampDomainExpandAnim.active) return;
 
       const digitMap = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4 };
       if (e.code === 'Space') {
@@ -36286,6 +37317,20 @@
           if (playerDomainState.active) endPlayerDomainExpansion(true);
           resetLengWushuangBoss();
           tx = 0; tz = -7155; rotY = Math.PI; yaw = 0; msg = '❄️ 已傳送至【寒霜冰原・太一巡察戰場】！前方為區域守關 300 萬血【聖地巡察使・冷無霜】！'; col = 0x9ef6ff;
+        } else if (dest === 'swamp_dragon') {
+          unlockAllGates();
+          state.waterElementUnlocked = true;
+          state.arrayElderDefeated = Math.max(1, state.arrayElderDefeated || 0);
+          state.sectMasterDefeated = Math.max(1, state.sectMasterDefeated || 0);
+          state.garudaDefeated = Math.max(1, state.garudaDefeated || 0);
+          state.ruinsWallBroken = true;
+          state.spiritBoatUnlocked = true;
+          if (world && world.setInnerGateOpened) world.setInnerGateOpened(true);
+          if (world && world.setSectMasterBackGateOpened) world.setSectMasterBackGateOpened(true);
+          if (world && world.setRuinsNorthWallBroken) world.setRuinsNorthWallBroken(true);
+          if (playerDomainState.active) endPlayerDomainExpansion(true);
+          resetSwampDragonBoss();
+          tx = 0; tz = -7720; rotY = Math.PI; yaw = 0; msg = '🐉 已傳送至第四章【萬妖山脈・迷霧毒瘴沼澤】！前方有 10 隻 15,000 血小妖，深處為 320 萬血 10m 龍翼巨劍【沼澤毒蛟】！'; col = 0x39ff88;
         }
         closeModals();
         player.pos.set(tx, world.getHeightAt(tx, tz), tz);
@@ -37028,6 +38073,12 @@
     ];
     ruinsGuardSpots.forEach(([gx, gz]) => mobs.push(createMob({ x: gx, z: gz }, 'desert_priest_guard')));
 
+    const swampDemonSpots = [
+      [-28, -7725], [28, -7735], [-16, -7775], [22, -7790], [-42, -7830],
+      [42, -7840], [-18, -7880], [26, -7895], [-34, -7940], [34, -7945]
+    ];
+    swampDemonSpots.forEach(([sx, sz]) => mobs.push(createMob({ x: sx, z: sz }, 'swamp_minor_demon')));
+
     initBoss();
     initCorpseDaoist();
     initBloodWolfKing();
@@ -37053,6 +38104,7 @@
     initSandwormKingBoss();
     initGarudaPriestBoss();
     initLengWushuangBoss();
+    initSwampDragonBoss();
     if (world && world.setRuinsNorthWallBroken) {
       world.setRuinsNorthWallBroken(Boolean(state.ruinsWallBroken));
     }
@@ -37235,6 +38287,24 @@
         updateLengDefeatCutscene(dt, simElapsed);
         updateProjectilesAndVfx(dt, simElapsed);
         render2DOverlay(dt);
+      } else if (swampBisectExecAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.35, simElapsed, player.pos);
+        updateSwampBisectExecAnim(dt);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
+      } else if (swampSkewerExecAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.4, simElapsed, player.pos);
+        updateSwampSkewerExecAnim(dt, simElapsed);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
+      } else if (swampDomainExpandAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.35, simElapsed, player.pos);
+        updateSwampDomainExpandCutscene(dt, simElapsed);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
       } else if (shackleAnim.active) {
         simElapsed += dt;
         world.update(dt * 0.5, simElapsed, player.pos);
@@ -37302,6 +38372,7 @@
         if (_bossShouldTick(sandwormKingBoss, 560) || sandwormKingTornadoes.length > 0 || (sandwormKingBoss && sandwormKingBoss.engaged)) updateSandwormKingBoss(effDt, simElapsed);
         if (_bossShouldTick(garudaPriestBoss, 260) || garudaSummonedGuards.length > 0 || garudaBlades.length > 0 || garudaTornadoes.length > 0 || garudaWindWaves.length > 0 || garudaSandHoles.length > 0 || (garudaPriestBoss && garudaPriestBoss.engaged)) updateGarudaPriestBoss(effDt, simElapsed);
         if (_bossShouldTick(lengWushuangBoss, 340) || player.pos.z <= -6870 || lengIceProjectiles.length > 0 || lengGiantIceBlocks.length > 0 || lengTenSwords.length > 0 || lengIceDragons.length > 0 || lengFrostGales.length > 0 || lengSpikeRings.length > 0 || lengIceAgeZones.length > 0 || lengIceBlockExplosions.length > 0 || (lengWushuangBoss && (lengWushuangBoss.engaged || lengWushuangBoss.inFrostWorldDomain))) updateLengWushuangBoss(effDt, simElapsed);
+        if (_bossShouldTick(swampDragonBoss, 360) || swampSwordQis.length > 0 || swampBreathOrbs.length > 0 || swampBreathExplosions.length > 0 || (swampDragonBoss && (swampDragonBoss.engaged || swampDragonBoss.inMyriadFireDomain))) updateSwampDragonBoss(effDt, simElapsed);
         updateLengRewardSkillsAndIceSword(dt, simElapsed);
         updatePlayerSandAndFireSkills(dt);
         if (domainShatterVfxList.length > 0) updateDomainShatterVfx(dt);

@@ -1642,6 +1642,74 @@ window.GAME_DATA = (() => {
           windPushSpeed: 22.0
         }
       }
+    },
+    swamp_minor_demon: {
+      id: 'swamp_minor_demon',
+      name: '迷霧小妖',
+      title: '萬妖山脈・迷霧沼澤小妖',
+      maxHp: 15000,          // 血量 15,000
+      damage: 1500,          // 傷害 1,500
+      attackCooldown: 1.75,
+      exp: 3600,
+      spiritStones: 4500,
+      moveSpeed: 8.6,
+      aggroRange: 30,
+      attackRange: 3.8,
+      leashRange: 65,
+      respawnTime: 18
+    },
+    boss_swamp_dragon: {
+      id: 'boss_swamp_dragon',
+      name: '沼澤毒蛟',
+      shortName: '沼澤毒蛟',
+      title: '第四章・迷霧沼澤野外 Boss（10m 雙持龍翼亞龍劍魔）',
+      maxHp: 3200000,        // 血量 320 萬！
+      exp: 220000,
+      spiritStones: 650000,
+      moveSpeed: 12.6,
+      aggroRange: 98,
+      leashRange: 300,
+      respawnTime: 135,
+      skills: {
+        swordLunge: {
+          name: '劍刺',
+          damage: 7500,        // 從地面後跳飛起再衝刺衝向玩家 7,500 傷再飛回去
+          hitRadius: 7.5
+        },
+        horizontalBisect: {
+          name: '橫砍',
+          damage: 7500,        // 飛起來衝刺到左/右側橫砍：砍成兩半、傷害 7,500、恢復需 2,000 能量！
+          energyCost: 2000,
+          hitRange: 13.5
+        },
+        breathOrb: {
+          name: '吐息',
+          chargeTime: 1.0,     // 飛起來蓄力 1 秒，凝聚 10m 能量球
+          orbRadius: 5.2,      // 直徑 ~10 公尺（跟自己一樣大！）
+          directDamage: 8000,  // 能量球本身命中傷害 8,000！
+          blastSize: 100.0,    // 落地爆炸範圍 100×100 公尺
+          blastDamage: 1000    // 爆炸波及傷害 1,000！
+        },
+        swordQiFlurry: {
+          name: '劍氣',
+          count: 30,           // 瘋狂揮劍射出 30 個劍氣
+          damage: 2000,        // 每個 2,000 傷
+          interval: 0.13,
+          speed: 58.0
+        },
+        skewerSlam: {
+          name: '叉燒',
+          damage: 7500,        // 飛下來叉著玩家 → 飛上高空再猛衝砸地，7,500 傷！
+          hitRadius: 8.5
+        },
+        myriadFireDomain: {
+          name: '領域・萬火',
+          hpTrigger: 0.5,      // 血量剩餘 50% 時開啟！
+          duration: 36.0,
+          pillarCount: 10,     // 領域中有 10 道火焰
+          dps: 1000            // 每道火焰每秒傷害 1,000！
+        }
+      }
     }
   };
 
@@ -2007,7 +2075,8 @@ window.GAME_DATA = (() => {
     { id: 'sandworm_plains', region: '第四域・西漠罪土', name: '流沙蟲原（小沙蟲棲地）', desc: '赤蠍戰場北方・潛伏地底的 15000 血小沙蟲群', x: 0, z: -4805, radius: 160 },
     { id: 'sandworm_basin', region: '第四域・西漠罪土', name: '太古沙海盆地（沙蟲王）', desc: '起伏大漠沙丘盆地・體寬 15m 長 250m 的 1,000 萬血太古噬沙巨蟲王', x: 0, z: -5450, radius: 260 },
     { id: 'ancient_ruins', region: '第四域・西漠罪土', name: '沙洞・地下古國遺跡（迦樓羅）', desc: '沙海盡頭巨型沙洞底下的地下古國豪宅遺跡・五名精英保鑣與亡靈大祭司迦樓羅（八十一道金光壁畫）', x: 0, z: -6445, radius: 180 },
-    { id: 'frost_canyon', region: '第四域・西漠罪土', name: '寒霜冰原・太一巡察戰場（冷無霜）', desc: '擊碎地下古國北牆衝出後遭冰龍咬飛抵達的極寒決戰場・區域守關 300 萬血聖地巡察使冷無霜', x: 0, z: -7130, radius: 220 }
+    { id: 'frost_canyon', region: '第四域・西漠罪土', name: '寒霜冰原・太一巡察戰場（冷無霜）', desc: '擊碎地下古國北牆衝出後遭冰龍咬飛抵達的極寒決戰場・區域守關 300 萬血聖地巡察使冷無霜', x: 0, z: -7130, radius: 220 },
+    { id: 'swamp_dragon', region: '第四章・萬妖山脈', name: '迷霧毒瘴沼澤（沼澤毒蛟）', desc: '萬妖山脈十萬大山第一道天塹・10隻 15,000 血小妖與 320 萬血 10m 龍翼巨劍 Boss【沼澤毒蛟】', x: 0, z: -7720, radius: 220 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)

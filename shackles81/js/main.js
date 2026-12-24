@@ -22026,6 +22026,8 @@
   const swampFlamePillars = [];
   let swampChargeOrbMesh = null;
   let swampBreathWarnMesh = null;
+  let swampLungeConeMesh = null;
+  const swampCleaveWaves = [];
 
   function initSwampDragonBoss() {
     if (!world || !world.SWAMP_DRAGON_CENTER) return;
@@ -22042,6 +22044,10 @@
     swampChargeOrbMesh = window.Entities3D.createSwampBreathOrbMesh();
     swampChargeOrbMesh.visible = false;
     scene.add(swampChargeOrbMesh);
+
+    swampLungeConeMesh = window.Entities3D.createSwampLungeConeMesh();
+    swampLungeConeMesh.visible = false;
+    scene.add(swampLungeConeMesh);
 
     swampDragonBoss = {
       cfg,
@@ -22085,7 +22091,9 @@
 
   function clearSwampDragonEffects() {
     if (swampChargeOrbMesh) swampChargeOrbMesh.visible = false;
+    if (swampLungeConeMesh) swampLungeConeMesh.visible = false;
     if (swampBreathWarnMesh) { scene.remove(swampBreathWarnMesh); swampBreathWarnMesh = null; }
+    while (swampCleaveWaves.length > 0) { const x = swampCleaveWaves.pop(); if (x.mesh) scene.remove(x.mesh); }
     while (swampSwordQis.length > 0) { const x = swampSwordQis.pop(); if (x.mesh) scene.remove(x.mesh); }
     while (swampBreathOrbs.length > 0) { const x = swampBreathOrbs.pop(); if (x.mesh) scene.remove(x.mesh); if (x.warn) scene.remove(x.warn); }
     while (swampBreathExplosions.length > 0) { const x = swampBreathExplosions.pop(); if (x.mesh) scene.remove(x.mesh); }
@@ -22544,7 +22552,15 @@
   }
 
   function updateSwampDragonBoss(dt, elapsed) {
-    // 1. 更新 30 連劍氣、10m 吐息能量球與 100×100 大爆炸特效
+    // 1. 更新 26m 巨型橫砍波、30 連劍氣、10m 吐息能量球與 100×100 大爆炸特效
+    for (let i = swampCleaveWaves.length - 1; i >= 0; i--) {
+      const cw = swampCleaveWaves[i];
+      cw.timer += dt;
+      const p = Math.min(1, cw.timer / cw.duration);
+      cw.mesh.scale.setScalar(0.75 + p * 1.45);
+      cw.mesh.rotation.y += dt * 4.5;
+      if (cw.timer >= cw.duration) { scene.remove(cw.mesh); swampCleaveWaves.splice(i, 1); }
+    }
     for (let i = swampSwordQis.length - 1; i >= 0; i--) {
       const q = swampSwordQis[i];
       q.life -= dt;
@@ -22643,13 +22659,19 @@
     if (b.slowTimer > 0) b.slowTimer = Math.max(0, b.slowTimer - dt);
     if (b.meleeCd > 0) b.meleeCd = Math.max(0, b.meleeCd - dt);
 
-    // 10m 龍翼雙持巨劍常駐動畫（振翅＋龍尾擺動！）
+    // 10m 龍翼雙持巨劍常駐動畫（22m 真龍翼振翅＋10節棘刺龍尾蛇行擺動！）
     if (b.meshData) {
-      const flapSpd = b.flyAlt > 1.0 ? 13.0 : 3.2;
-      const flapAmp = b.flyAlt > 1.0 ? 0.62 : 0.24;
+      const flapSpd = b.flyAlt > 1.0 ? 13.5 : 3.2;
+      const flapAmp = b.flyAlt > 1.0 ? 0.68 : 0.25;
       b.meshData.wingL.rotation.y = Math.sin(elapsed * flapSpd) * flapAmp;
       b.meshData.wingR.rotation.y = -Math.sin(elapsed * flapSpd) * flapAmp;
-      b.meshData.tail.rotation.y = Math.sin(elapsed * 2.8) * 0.35;
+      b.meshData.tail.rotation.y = Math.sin(elapsed * 2.8) * 0.32;
+      if (b.meshData.tailSegments) {
+        b.meshData.tailSegments.forEach((sg, idx) => { sg.position.x = Math.sin(elapsed * 4.2 - idx * 0.45) * (0.25 + idx * 0.08); });
+      }
+    }
+    if (swampLungeConeMesh && b.state !== 'sword_lunge' && b.state !== 'skewer_slam') {
+      swampLungeConeMesh.visible = false;
     }
 
     const sk = b.cfg.skills;
@@ -22691,6 +22713,8 @@
         if (fp.mesh.userData) {
           fp.mesh.userData.outer.rotation.y += dt * 4.5;
           fp.mesh.userData.inner.rotation.y -= dt * 6.5;
+          if (fp.mesh.userData.fTex) fp.mesh.userData.fTex.offset.y = (fp.mesh.userData.fTex.offset.y - dt * 2.8) % 1;
+          if (fp.mesh.userData.fireRings) fp.mesh.userData.fireRings.forEach((fr, rIdx) => { fr.rotation.z += dt * (rIdx % 2 === 0 ? 5.5 : -5.5); });
         }
         fp.tick -= dt;
         if (fp.tick <= 0 && !player.dead) {
@@ -22728,6 +22752,12 @@
         b.pos.lerpVectors(b.lungeStart, b.lungeTarget, p);
         b.flyAlt = 18.0 * (1 - p);
         if (b.meshData) b.meshData.swordPivot.rotation.x = 1.35;
+        if (swampLungeConeMesh) {
+          swampLungeConeMesh.visible = true;
+          swampLungeConeMesh.position.set(b.pos.x, b.pos.y + b.flyAlt + 5.0, b.pos.z);
+          swampLungeConeMesh.lookAt(b.lungeTarget.x, b.lungeTarget.y + 2.0, b.lungeTarget.z);
+          swampLungeConeMesh.rotation.z += dt * 12.0;
+        }
         if (!b.lungeHit && !player.dead && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= (sk.swordLunge.hitRadius || 7.5)) {
           b.lungeHit = true;
           damagePlayer(sk.swordLunge.damage || 7500, '⚔️ 沼澤毒蛟・劍刺');
@@ -22772,6 +22802,11 @@
         b.state = 'chase';
         b.skillCooldown = 2.5;
         if (b.meshData) b.meshData.swordPivot.rotation.z = 0;
+        const cwMesh = window.Entities3D.createSwampCleaveWaveMesh();
+        cwMesh.position.set(b.pos.x, b.pos.y + 2.2, b.pos.z);
+        cwMesh.rotation.y = b.rotY;
+        scene.add(cwMesh);
+        swampCleaveWaves.push({ mesh: cwMesh, timer: 0, duration: 0.42 });
         spawnRingVfx(b.pos, 2.0, 18.0, 0x39ff88, 0.9, 0.28);
         if (!player.dead && player.dashTimer <= 0 && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= (sk.horizontalBisect.hitRange || 13.5)) {
           startSwampBisectExecAnim();
@@ -22867,6 +22902,12 @@
       b.pos.lerpVectors(b.skewerStart, b.skewerTarget, p);
       b.flyAlt = (1 - p) * 20.0;
       if (b.meshData) b.meshData.swordPivot.rotation.x = 1.35;
+      if (swampLungeConeMesh) {
+        swampLungeConeMesh.visible = true;
+        swampLungeConeMesh.position.set(b.pos.x, b.pos.y + b.flyAlt + 4.5, b.pos.z);
+        swampLungeConeMesh.lookAt(b.skewerTarget.x, b.skewerTarget.y + 1.5, b.skewerTarget.z);
+        swampLungeConeMesh.rotation.z += dt * 14.0;
+      }
       if (p >= 1) {
         b.flyAlt = 0;
         b.state = 'chase';
@@ -22933,12 +22974,8 @@
         b.state = 'breath_orb'; b.stateTimer = 0;
         b.breathTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
         if (swampBreathWarnMesh) scene.remove(swampBreathWarnMesh);
-        swampBreathWarnMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(sk.breathOrb.blastSize || 100.0, sk.breathOrb.blastSize || 100.0),
-          new THREE.MeshBasicMaterial({ color: 0x166534, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
-        );
-        swampBreathWarnMesh.rotation.x = -Math.PI * 0.5;
-        swampBreathWarnMesh.position.set(b.breathTarget.x, b.breathTarget.y + 0.16, b.breathTarget.z);
+        swampBreathWarnMesh = window.Entities3D.createSwampBreathWarnMesh(sk.breathOrb.blastSize || 100.0);
+        swampBreathWarnMesh.position.set(b.breathTarget.x, b.breathTarget.y + 0.18, b.breathTarget.z);
         scene.add(swampBreathWarnMesh);
         AUDIO.bossCharge(true);
         showToast('🟢 【沼澤毒蛟・吐息】騰空蓄力 1 秒凝聚 10 公尺巨型能量球！本體命中 8,000 傷，100×100 公尺大爆炸 1,000 傷！', 'warn');

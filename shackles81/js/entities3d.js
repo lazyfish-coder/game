@@ -12866,41 +12866,104 @@ window.Entities3D = (() => {
   }
 
   // ==========================================================================
-  // 第四章：萬妖山脈・迷霧沼澤【迷霧小妖】＆ 10 公尺高雙持龍翼 Boss【沼澤毒蛟】全套模型！
+  // 第四章：萬妖山脈・迷霧沼澤【迷霧小妖】＆ AAA 10 公尺高雙持龍翼劍魔【沼澤毒蛟】全套精雕模型！
   // ==========================================================================
+  let _dragonWingTexCache = null;
+  function _getDragonWingTex() {
+    if (_dragonWingTexCache) return _dragonWingTexCache;
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d');
+    const bg = g.createLinearGradient(0, 0, 512, 512);
+    bg.addColorStop(0, '#0c241b'); bg.addColorStop(0.55, '#194a34'); bg.addColorStop(1, '#2a163d');
+    g.fillStyle = bg; g.fillRect(0, 0, 512, 512);
+    // 龍翼血管與幽綠毒脈紋理
+    for (let i = 0; i < 18; i++) {
+      g.strokeStyle = i % 3 === 0 ? 'rgba(68, 255, 146, 0.52)' : 'rgba(20, 82, 54, 0.65)';
+      g.lineWidth = i % 3 === 0 ? 4 : 2.5;
+      g.beginPath(); g.moveTo(0, i * 28); g.quadraticCurveTo(220, i * 26 + 40, 512, i * 32 - 30); g.stroke();
+    }
+    _dragonWingTexCache = new THREE.CanvasTexture(c);
+    return _dragonWingTexCache;
+  }
+
+  let _swampFlameTexCache = null;
+  function _getSwampFlameTex() {
+    if (_swampFlameTexCache) return _swampFlameTexCache;
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 256, 256);
+    for (let i = 0; i < 26; i++) {
+      const x = (i / 26) * 256;
+      const gr = g.createLinearGradient(x, 256, x, 0);
+      gr.addColorStop(0, 'rgba(255, 224, 92, 0.95)');
+      gr.addColorStop(0.42, 'rgba(255, 92, 24, 0.85)');
+      gr.addColorStop(0.82, 'rgba(180, 28, 12, 0.45)');
+      gr.addColorStop(1, 'rgba(120, 12, 8, 0)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.moveTo(x - 10, 256);
+      g.quadraticCurveTo(x + (i % 2 === 0 ? 18 : -18), 130, x, 10 + (i % 4) * 24);
+      g.quadraticCurveTo(x + (i % 2 === 0 ? -10 : 12), 140, x + 12, 256);
+      g.closePath();
+      g.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    _swampFlameTexCache = tex;
+    return tex;
+  }
+
+  // 精雕【迷霧小妖】（佝僂狂暴沼澤妖鬼：雙彎角、獠牙、骨甲護肩、脊刺、鋸齒骨刃！）
   function createSwampMinorDemonMesh() {
     const root = new THREE.Group();
-    const skinMat = new THREE.MeshLambertMaterial({ color: 0x2c4a34 });
-    const clothMat = new THREE.MeshLambertMaterial({ color: 0x3b261c });
-    const boneMat = new THREE.MeshLambertMaterial({ color: 0xc8c2aa });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0x264430, roughness: 0.78 });
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.82 });
+    const boneMat = new THREE.MeshStandardMaterial({ color: 0xd2cbb0, roughness: 0.55 });
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xb8ff3b });
 
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.25, 0.62), skinMat);
-    torso.position.y = 1.55;
-    const loin = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.62, 0.65, 8), clothMat);
-    loin.position.y = 0.85;
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.38, 1.18, 8), skinMat);
+    torso.position.set(0, 1.52, 0.08); torso.rotation.x = 0.16;
+    const chestBelt = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.58), armorMat);
+    chestBelt.position.set(0, 1.56, 0.08); chestBelt.rotation.z = 0.35;
+    const loin = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.85, 7, 1, true), armorMat);
+    loin.position.y = 0.92;
     const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), skinMat);
-    head.position.set(0, 2.42, 0.14);
-    for (const side of [-1, 1]) {
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.68, 5), boneMat);
-      horn.position.set(side * 0.28, 2.82, 0.05); horn.rotation.z = -side * 0.48; horn.rotation.x = -0.25;
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), eyeMat);
-      eye.position.set(side * 0.16, 2.48, 0.48);
-      root.add(horn, eye);
+    head.scale.set(0.95, 0.9, 1.15); head.position.set(0, 2.38, 0.24);
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.38), skinMat);
+    jaw.position.set(0, 2.16, 0.42);
+    for (let sp = 0; sp < 3; sp++) {
+      const spine = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.48, 4), boneMat);
+      spine.position.set(0, 1.98 - sp * 0.36, -0.32); spine.rotation.x = -1.05;
+      root.add(spine);
     }
-    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.95, 6), skinMat); legL.position.set(-0.26, 0.48, 0);
-    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.95, 6), skinMat); legR.position.set(0.26, 0.48, 0);
-    const armL = new THREE.Group(); armL.position.set(-0.62, 2.02, 0);
-    const armLM = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.95, 6), skinMat); armLM.position.y = -0.45; armL.add(armLM);
-    const armR = new THREE.Group(); armR.position.set(0.62, 2.02, 0);
-    const armRM = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.95, 6), skinMat); armRM.position.y = -0.45;
-    const cleaver = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.35, 0.36), boneMat); cleaver.position.set(0, -0.85, 0.48); cleaver.rotation.x = Math.PI * 0.35;
+    for (const side of [-1, 1]) {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.78, 5), boneMat);
+      horn.position.set(side * 0.3, 2.78, 0.12); horn.rotation.z = -side * 0.52; horn.rotation.x = -0.3;
+      const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.28, 4), boneMat);
+      tusk.position.set(side * 0.16, 2.26, 0.62); tusk.rotation.x = 0.3;
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.072, 6, 6), eyeMat);
+      eye.position.set(side * 0.17, 2.45, 0.58);
+      const paul = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), boneMat);
+      paul.position.set(side * 0.62, 2.02, 0.05);
+      root.add(horn, tusk, eye, paul);
+    }
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.98, 7), skinMat); legL.position.set(-0.26, 0.49, 0);
+    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.98, 7), skinMat); legR.position.set(0.26, 0.49, 0);
+    const armL = new THREE.Group(); armL.position.set(-0.62, 1.98, 0.08);
+    const armLM = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.98, 6), skinMat); armLM.position.y = -0.46; armL.add(armLM);
+    const armR = new THREE.Group(); armR.position.set(0.62, 1.98, 0.08);
+    const armRM = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.98, 6), skinMat); armRM.position.y = -0.46;
+    const cleaver = new THREE.Group(); cleaver.position.set(0, -0.88, 0.32); cleaver.rotation.x = Math.PI * 0.36;
+    const cBlade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.45, 0.42), boneMat); cBlade.position.y = 0.6;
+    const cEdge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.35, 0.12), eyeMat); cEdge.position.set(0, 0.6, 0.24);
+    cleaver.add(cBlade, cEdge);
     armR.add(armRM, cleaver);
-    root.add(torso, loin, head, legL, legR, armL, armR);
+    root.add(torso, chestBelt, loin, head, jaw, legL, legR, armL, armR);
     return { root, legL, legR, armL, armR };
   }
 
-  // 【沼澤毒蛟】：高度 10 公尺！雙手持巨劍、背後展開巨大雙龍翼的亞龍人型劍魔！
+  // AAA 精雕【沼澤毒蛟】：高度 10 公尺！雙手持 10.5m 鋸齒龍骨巨劍、背後展開 22m 翼展真・鋸齒蝙蝠龍翼的暗黑仙俠龍騎士！
   function createSwampDragonBossMesh() {
     const root = new THREE.Group();
     const body = new THREE.Group();
@@ -12912,213 +12975,352 @@ window.Entities3D = (() => {
       return mat;
     };
 
-    const scaleArmorMat = track(new THREE.MeshStandardMaterial({ color: 0x16382b, emissive: 0x0b291d, emissiveIntensity: 0.45, roughness: 0.34, metalness: 0.58 }));
-    const darkScaleMat = track(new THREE.MeshStandardMaterial({ color: 0x0f1f1b, emissive: 0x163626, emissiveIntensity: 0.35, roughness: 0.42, metalness: 0.65 }));
-    const venomGlowMat = track(new THREE.MeshStandardMaterial({ color: 0x39ff88, emissive: 0x1ee672, emissiveIntensity: 0.92, roughness: 0.15, metalness: 0.35 }));
-    const goldTrimMat = track(new THREE.MeshStandardMaterial({ color: 0xd4a644, emissive: 0x6b470c, emissiveIntensity: 0.4, roughness: 0.25, metalness: 0.82 }));
-    const wingMemMat = new THREE.MeshStandardMaterial({ color: 0x1e4d3a, emissive: 0x1a5e3b, emissiveIntensity: 0.48, roughness: 0.45, side: THREE.DoubleSide, transparent: true, opacity: 0.88 });
+    const scaleArmorMat = track(new THREE.MeshStandardMaterial({ color: 0x16382b, emissive: 0x0b2a1e, emissiveIntensity: 0.48, roughness: 0.3, metalness: 0.68 }));
+    const obsidianMat = track(new THREE.MeshStandardMaterial({ color: 0x0e1918, emissive: 0x132b22, emissiveIntensity: 0.38, roughness: 0.36, metalness: 0.78 }));
+    const venomGlowMat = track(new THREE.MeshStandardMaterial({ color: 0x39ff88, emissive: 0x1ee672, emissiveIntensity: 0.96, roughness: 0.12, metalness: 0.38 }));
+    const goldTrimMat = track(new THREE.MeshStandardMaterial({ color: 0xe2b34c, emissive: 0x73490a, emissiveIntensity: 0.45, roughness: 0.22, metalness: 0.88 }));
+    const wingMemMat = new THREE.MeshStandardMaterial({ map: _getDragonWingTex(), color: 0x38a872, emissive: 0x134a2e, emissiveIntensity: 0.52, roughness: 0.42, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffd23f });
+    const auraMat = new THREE.MeshBasicMaterial({ color: 0x39ff88, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false });
 
-    // 1. 雙腿 (y: 0 .. 4.0m)
-    const legL = new THREE.Group(); legL.position.set(-1.1, 4.0, 0);
-    const legR = new THREE.Group(); legR.position.set(1.1, 4.0, 0);
+    // 1. 龍鱗重甲雙腿與龍爪戰靴 (y: 0 .. 4.1m)
+    const legL = new THREE.Group(); legL.position.set(-1.15, 4.1, 0);
+    const legR = new THREE.Group(); legR.position.set(1.15, 4.1, 0);
     for (const lg of [legL, legR]) {
-      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.54, 2.2, 8), scaleArmorMat); thigh.position.y = -1.1;
-      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.42, 2.0, 8), darkScaleMat); shin.position.y = -3.0;
-      const kneeSpike = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.85, 4), venomGlowMat); kneeSpike.position.set(0, -2.0, 0.58); kneeSpike.rotation.x = 0.85;
-      const boot = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.55, 1.65), darkScaleMat); boot.position.set(0, -3.75, 0.28);
-      lg.add(thigh, shin, kneeSpike, boot);
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.56, 2.25, 10), scaleArmorMat); thigh.position.y = -1.12;
+      const thighPlate = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.65, 0.42), obsidianMat); thighPlate.position.set(0, -1.05, 0.48);
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.44, 2.05, 10), obsidianMat); shin.position.y = -3.05;
+      const kneeGuard = new THREE.Mesh(new THREE.OctahedronGeometry(0.54, 0), goldTrimMat); kneeGuard.position.set(0, -2.05, 0.55);
+      const kneeSpike = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.15, 4), venomGlowMat); kneeSpike.position.set(0, -1.9, 0.88); kneeSpike.rotation.x = 0.72;
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.62, 1.85), obsidianMat); boot.position.set(0, -3.78, 0.35);
+      for (let cl = -1; cl <= 1; cl++) {
+        const talon = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.72, 4), goldTrimMat);
+        talon.position.set(cl * 0.36, -3.88, 1.38); talon.rotation.x = Math.PI * 0.45;
+        lg.add(talon);
+      }
+      lg.add(thigh, thighPlate, shin, kneeGuard, kneeSpike, boot);
     }
     body.add(legL, legR);
 
-    // 2. 雄壯龍鱗軀幹與胸口毒蛟龍核 (y: 4.0 .. 7.8m)
-    const waist = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.25, 1.35, 10), darkScaleMat); waist.position.y = 4.65;
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.22, 8, 20), goldTrimMat); belt.rotation.x = Math.PI * 0.5; belt.position.y = 4.45;
-    const chest = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 1.48, 2.65, 10), scaleArmorMat); chest.position.y = 6.5;
-    const chestCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), venomGlowMat); chestCore.position.set(0, 6.65, 1.65);
-    const skirtPlate = new THREE.Mesh(new THREE.ConeGeometry(1.85, 2.2, 6, 1, true), darkScaleMat); skirtPlate.position.y = 3.6;
-    body.add(waist, belt, chest, chestCore, skirtPlate);
+    // 2. 雄壯龍鱗胸甲、六片戰甲裙擺與雙層發光【毒蛟龍心】 (y: 4.1 .. 7.9m)
+    const waist = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.28, 1.38, 12), obsidianMat); waist.position.y = 4.72;
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.24, 8, 24), goldTrimMat); belt.rotation.x = Math.PI * 0.5; belt.position.y = 4.45;
+    const buckle = new THREE.Mesh(new THREE.OctahedronGeometry(0.52, 0), venomGlowMat); buckle.position.set(0, 4.45, 1.56);
+    for (let ts = 0; ts < 6; ts++) {
+      const ang = (ts / 6) * Math.PI * 2 + 0.52;
+      const tasset = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.15, 0.22), ts % 2 === 0 ? scaleArmorMat : obsidianMat);
+      tasset.position.set(Math.cos(ang) * 1.48, 3.45, Math.sin(ang) * 1.48);
+      tasset.rotation.y = -ang + Math.PI * 0.5;
+      tasset.rotation.x = -0.22;
+      body.add(tasset);
+    }
+    const chest = new THREE.Mesh(new THREE.CylinderGeometry(2.18, 1.52, 2.75, 12), scaleArmorMat); chest.position.y = 6.55;
+    for (let rib = 0; rib < 3; rib++) {
+      const rp = new THREE.Mesh(new THREE.TorusGeometry(1.85 - rib * 0.14, 0.14, 6, 18, Math.PI), obsidianMat);
+      rp.rotation.x = Math.PI * 0.5; rp.position.set(0, 7.25 - rib * 0.62, 0.35);
+      body.add(rp);
+    }
+    const chestCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), venomGlowMat); chestCore.position.set(0, 6.65, 1.85);
+    const chestHalo = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.08, 6, 20), goldTrimMat); chestHalo.position.set(0, 6.65, 1.82);
+    body.add(waist, belt, buckle, chest, chestCore, chestHalo);
 
+    // 雙肩三層疊加【展翼龍鱗巨肩甲】
     for (const side of [-1, 1]) {
-      const paul = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), scaleArmorMat);
-      paul.position.set(side * 2.35, 7.55, 0);
-      const pSpike = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.65, 5), venomGlowMat);
-      pSpike.position.set(side * 2.85, 8.2, 0); pSpike.rotation.z = -side * 0.55;
-      body.add(paul, pSpike);
+      const shGrp = new THREE.Group(); shGrp.position.set(side * 2.38, 7.65, 0);
+      for (let tier = 0; tier < 3; tier++) {
+        const plate = new THREE.Mesh(new THREE.ConeGeometry(0.82 - tier * 0.14, 1.85 + tier * 0.38, 5), tier === 1 ? obsidianMat : scaleArmorMat);
+        plate.position.set(side * (0.28 + tier * 0.34), 0.35 - tier * 0.35, -tier * 0.1);
+        plate.rotation.z = -side * (0.95 + tier * 0.25);
+        shGrp.add(plate);
+      }
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.28, 2.2, 5), venomGlowMat);
+      sp.position.set(side * 0.65, 1.35, 0.15); sp.rotation.z = -side * 0.42;
+      shGrp.add(sp);
+      body.add(shGrp);
     }
 
-    // 3. 龍首人面威嚴頭顱＋雙彎龍角直達 10.0 公尺高度！
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.78, 0.85, 8), darkScaleMat); neck.position.y = 7.95;
-    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.92, 0), scaleArmorMat); head.scale.set(0.95, 1.1, 1.15); head.position.set(0, 8.75, 0.22);
-    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.58, 1.1), darkScaleMat); snout.position.set(0, 8.55, 0.98);
-    const crownCrest = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.15, 4), venomGlowMat); crownCrest.position.set(0, 9.55, -0.05); crownCrest.rotation.x = -0.35;
+    // 3. 精雕威嚴【龍角戰首】（雙分叉彎龍角直達 10.0 公尺高度、獠牙龍顎、熾金龍瞳！）
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.85, 0.92, 10), obsidianMat); neck.position.y = 8.05;
+    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), scaleArmorMat); head.scale.set(0.95, 1.08, 1.2); head.position.set(0, 8.85, 0.22);
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.58, 1.25), obsidianMat); snout.position.set(0, 8.65, 1.05);
+    const lowerJaw = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.36, 1.05), scaleArmorMat); lowerJaw.position.set(0, 8.26, 0.98); lowerJaw.rotation.x = 0.18;
+    const crownCrest = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.45, 4), venomGlowMat); crownCrest.position.set(0, 9.75, -0.08); crownCrest.rotation.x = -0.35;
     for (const side of [-1, 1]) {
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.24, 2.15, 6), goldTrimMat);
-      horn.position.set(side * 0.72, 9.65, -0.35); horn.rotation.x = -0.58; horn.rotation.z = -side * 0.35;
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), eyeMat);
-      eye.position.set(side * 0.42, 8.88, 0.92);
-      body.add(horn, eye);
+      const hornBase = new THREE.Mesh(new THREE.ConeGeometry(0.26, 2.45, 6), goldTrimMat);
+      hornBase.position.set(side * 0.78, 9.72, -0.45); hornBase.rotation.x = -0.65; hornBase.rotation.z = -side * 0.42;
+      const hornTip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.55, 5), venomGlowMat);
+      hornTip.position.set(side * 1.42, 10.2, -1.25); hornTip.rotation.x = -0.32; hornTip.rotation.z = -side * 0.22;
+      const cheekSpine = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.25, 4), obsidianMat);
+      cheekSpine.position.set(side * 0.96, 8.55, 0.22); cheekSpine.rotation.z = -side * 1.15;
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), eyeMat);
+      eye.position.set(side * 0.45, 8.98, 0.96);
+      const fang = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.42, 4), goldTrimMat);
+      fang.position.set(side * 0.36, 8.38, 1.48); fang.rotation.x = Math.PI;
+      body.add(hornBase, hornTip, cheekSpine, eye, fang);
     }
-    body.add(neck, head, snout, crownCrest);
+    body.add(neck, head, snout, lowerJaw, crownCrest);
 
-    // 4. 背後巨大展開之【雙龍翼】（總翼展 ~18 公尺，實時揮動！）
+    // 4. 22 公尺翼展【真・鋸齒蝙蝠龍翼】（ShapeGeometry 弧形翼膜＋5 根放射狀骨翼指＋翼尖利爪！）
     const buildDragonWing = (side) => {
       const wGrp = new THREE.Group();
-      wGrp.position.set(side * 1.1, 7.1, -1.25);
-      const armBone = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 5.2, 6), darkScaleMat);
-      armBone.position.set(side * 2.4, 1.2, -0.8); armBone.rotation.z = -side * 1.08; armBone.rotation.y = -side * 0.28;
-      const tipBone = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.22, 6.2, 6), darkScaleMat);
-      tipBone.position.set(side * 6.4, 2.0, -1.6); tipBone.rotation.z = -side * 1.45; tipBone.rotation.y = -side * 0.22;
-      const mem1 = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 4.6), wingMemMat);
-      mem1.position.set(side * 3.1, 0.2, -1.1); mem1.rotation.y = -side * 0.26; mem1.rotation.z = side * 0.22;
-      const mem2 = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 3.8), wingMemMat);
-      mem2.position.set(side * 7.2, 0.8, -1.8); mem2.rotation.y = -side * 0.22; mem2.rotation.z = -side * 0.15;
-      const wClaw = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.35, 4), venomGlowMat);
-      wClaw.position.set(side * 4.5, 2.8, -1.1); wClaw.rotation.z = -side * 0.35;
-      wGrp.add(armBone, tipBone, mem1, mem2, wClaw);
+      wGrp.position.set(side * 1.15, 7.25, -1.35);
+      // 翼膜輪廓（真實三連弧形蝙蝠龍翼邊緣！）
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0);
+      sh.lineTo(side * 4.4, 3.8);
+      sh.lineTo(side * 10.6, 5.2);
+      sh.quadraticCurveTo(side * 9.2, 1.8, side * 8.4, -0.4);
+      sh.quadraticCurveTo(side * 6.4, 0.8, side * 5.2, -2.2);
+      sh.quadraticCurveTo(side * 2.8, -0.8, side * 1.4, -3.2);
+      sh.closePath();
+      const memMesh = new THREE.Mesh(new THREE.ShapeGeometry(sh, 10), wingMemMat);
+      memMesh.position.z = -0.35;
+      memMesh.rotation.y = -side * 0.22;
+      wGrp.add(memMesh);
+
+      // 主臂骨＋肘部翼爪＋4 根放射狀翼指骨
+      const upperBone = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.36, 5.8, 7), obsidianMat);
+      upperBone.position.set(side * 2.2, 1.9, -0.3); upperBone.rotation.z = -side * 0.85;
+      const foreBone = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 6.4, 7), obsidianMat);
+      foreBone.position.set(side * 7.5, 4.5, -1.0); foreBone.rotation.z = -side * 1.35;
+      const thumbClaw = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.85, 5), goldTrimMat);
+      thumbClaw.position.set(side * 4.4, 4.4, -0.5); thumbClaw.rotation.z = -side * 0.25;
+      wGrp.add(upperBone, foreBone, thumbClaw);
+
+      const fingerEnds = [
+        [side * 10.6, 5.2], [side * 8.4, -0.4], [side * 5.2, -2.2], [side * 1.4, -3.2]
+      ];
+      fingerEnds.forEach(([fx, fy]) => {
+        const dx = fx - side * 4.4, dy = fy - 3.8;
+        const len = Math.hypot(dx, dy);
+        const fBone = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.16, len, 6), obsidianMat);
+        fBone.position.set(side * 4.4 + dx * 0.5, 3.8 + dy * 0.5, -0.42);
+        fBone.rotation.z = Math.atan2(dy, dx) - Math.PI * 0.5;
+        wGrp.add(fBone);
+      });
       return wGrp;
     };
     const wingL = buildDragonWing(-1);
     const wingR = buildDragonWing(1);
     body.add(wingL, wingR);
 
-    // 5. 背後擺動長龍尾
+    // 5. 10 節可動棘刺毒龍尾（尾端帶發光毒矢尾刃！）
     const tail = new THREE.Group();
-    tail.position.set(0, 4.1, -1.25);
-    for (let t = 0; t < 6; t++) {
-      const r = 0.65 * (1 - t * 0.12);
-      const ts = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r, 1.35, 7), t % 2 === 0 ? scaleArmorMat : darkScaleMat);
-      ts.rotation.x = Math.PI * 0.42;
-      ts.position.set(0, -t * 0.38, -0.7 - t * 1.15);
-      tail.add(ts);
+    tail.position.set(0, 4.1, -1.35);
+    const tailSegments = [];
+    for (let t = 0; t < 10; t++) {
+      const sg = new THREE.Group();
+      const frac = t / 9;
+      const r = 0.72 * (1 - frac * 0.75);
+      const ts = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.86, r, 1.25, 8), t % 2 === 0 ? scaleArmorMat : obsidianMat);
+      ts.rotation.x = Math.PI * 0.45;
+      const tSpike = new THREE.Mesh(new THREE.ConeGeometry(0.18 * (1 - frac * 0.4), 0.95 * (1 - frac * 0.3), 4), venomGlowMat);
+      tSpike.position.set(0, r + 0.35, 0); tSpike.rotation.x = -0.35;
+      sg.add(ts, tSpike);
+      if (t === 9) {
+        const tipBlade = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.2, 4), venomGlowMat);
+        tipBlade.rotation.x = -Math.PI * 0.5; tipBlade.position.z = -1.2;
+        sg.add(tipBlade);
+      }
+      sg.position.set(0, -t * 0.32, -0.7 - t * 1.05);
+      tail.add(sg);
+      tailSegments.push(sg);
     }
     body.add(tail);
 
-    // 6. 【雙手持劍】核心樞軸（左右雙臂緊握一把 9.5 公尺長的太古毒蛟雙手巨劍！）
+    // 6. 【雙手持劍】精雕關節雙臂＋10.5 公尺太古鋸齒龍骨巨劍！
     const swordPivot = new THREE.Group();
-    swordPivot.position.set(0, 6.8, 0.6);
-    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 2.8, 8), scaleArmorMat);
-    armL.position.set(-1.35, -0.45, 1.1); armL.rotation.x = 1.2; armL.rotation.z = 0.45;
-    const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 2.8, 8), scaleArmorMat);
-    armR.position.set(1.35, -0.45, 1.1); armR.rotation.x = 1.2; armR.rotation.z = -0.45;
+    swordPivot.position.set(0, 6.85, 0.65);
+    for (const side of [-1, 1]) {
+      const upperA = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.38, 2.1, 8), scaleArmorMat);
+      upperA.position.set(side * 1.85, -0.35, 0.45); upperA.rotation.x = 0.85; upperA.rotation.z = -side * 0.45;
+      const foreA = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.32, 2.0, 8), obsidianMat);
+      foreA.position.set(side * 0.95, -0.82, 1.65); foreA.rotation.x = 1.38; foreA.rotation.z = -side * 0.65;
+      const gaunt = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), goldTrimMat);
+      gaunt.position.set(side * 0.22, -0.88, 2.25);
+      swordPivot.add(upperA, foreA, gaunt);
+    }
 
     const greatsword = new THREE.Group();
-    greatsword.position.set(0, -0.85, 2.25);
-    greatsword.rotation.x = 0.38;
-    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 2.2, 8), goldTrimMat);
-    const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), venomGlowMat); pommel.position.y = -1.25;
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.42, 0.48), goldTrimMat); guard.position.y = 1.1;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.88, 7.6, 0.24), darkScaleMat); blade.position.y = 5.0;
-    const bladeVein = new THREE.Mesh(new THREE.BoxGeometry(0.28, 7.1, 0.32), venomGlowMat); bladeVein.position.y = 5.0;
-    const bladeTip = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.85, 4), venomGlowMat); bladeTip.position.y = 9.65; bladeTip.rotation.y = Math.PI * 0.25;
-    greatsword.add(hilt, pommel, guard, blade, bladeVein, bladeTip);
-    swordPivot.add(armL, armR, greatsword);
+    greatsword.position.set(0, -0.9, 2.35);
+    greatsword.rotation.x = 0.36;
+    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 2.5, 8), goldTrimMat);
+    const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), venomGlowMat); pommel.position.y = -1.42;
+    const guardCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), venomGlowMat); guardCore.position.y = 1.25;
+    for (const side of [-1, 1]) {
+      const gHorn = new THREE.Mesh(new THREE.ConeGeometry(0.32, 2.25, 5), goldTrimMat);
+      gHorn.position.set(side * 1.15, 1.55, 0); gHorn.rotation.z = -side * 1.18;
+      greatsword.add(gHorn);
+    }
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(1.05, 8.2, 0.26), obsidianMat); blade.position.y = 5.4;
+    const bladeVein = new THREE.Mesh(new THREE.BoxGeometry(0.34, 7.6, 0.34), venomGlowMat); bladeVein.position.y = 5.4;
+    const bladeTip = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.2, 4), venomGlowMat); bladeTip.position.y = 10.6; bladeTip.rotation.y = Math.PI * 0.25;
+    const bladeAura = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.85, 9.6, 8, 1, true), auraMat); bladeAura.position.y = 5.8;
+    // 劍鋒兩側鋸齒龍牙！
+    for (let t = 0; t < 5; t++) {
+      for (const side of [-1, 1]) {
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.72, 4), goldTrimMat);
+        tooth.position.set(side * 0.68, 2.4 + t * 1.45, 0); tooth.rotation.z = -side * 1.25;
+        greatsword.add(tooth);
+      }
+    }
+    greatsword.add(hilt, pommel, guardCore, blade, bladeVein, bladeTip, bladeAura);
+    swordPivot.add(greatsword);
     body.add(swordPivot);
 
-    return { root, body, legL, legR, wingL, wingR, tail, swordPivot, greatsword, flashMaterials };
+    return { root, body, legL, legR, wingL, wingR, tail, tailSegments, swordPivot, greatsword, flashMaterials };
   }
 
-  // 【沼澤毒蛟・吐息】直徑 10 公尺（跟自己一樣大！）巨型蓄力毒炎能量球！
-  function createSwampBreathOrbMesh() {
+  // 【沼澤毒蛟・吐息 100×100 公尺高對比毒炎星陣預警】（中央 10m 紅金必死核心區 ＋ 外圍 100×100m 毒綠爆炸區！）
+  function createSwampBreathWarnMesh(size = 100.0) {
     const grp = new THREE.Group();
-    const core = new THREE.Mesh(
-      new THREE.SphereGeometry(4.2, 20, 14),
-      new THREE.MeshBasicMaterial({ color: 0xb8ff78 })
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(12, 46, 26, 0.34)'; g.fillRect(0, 0, 512, 512);
+    g.strokeStyle = 'rgba(74, 222, 128, 0.85)'; g.lineWidth = 8; g.strokeRect(8, 8, 496, 496);
+    g.strokeStyle = 'rgba(74, 222, 128, 0.42)'; g.lineWidth = 3;
+    for (let r = 80; r <= 230; r += 50) { g.beginPath(); g.arc(256, 256, r, 0, Math.PI * 2); g.stroke(); }
+    // 中央 10m 能量球直擊區 (8,000 傷高危紅金標示！)
+    const cr = g.createRadialGradient(256, 256, 4, 256, 256, 56);
+    cr.addColorStop(0, 'rgba(255, 82, 32, 0.72)'); cr.addColorStop(1, 'rgba(255, 82, 32, 0)');
+    g.fillStyle = cr; g.beginPath(); g.arc(256, 256, 56, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255, 196, 62, 0.95)'; g.lineWidth = 5;
+    g.beginPath(); g.arc(256, 256, 52, 0, Math.PI * 2); g.stroke();
+    const disc = new THREE.Mesh(
+      new THREE.PlaneGeometry(size, size),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false })
     );
-    const mid = new THREE.Mesh(
-      new THREE.SphereGeometry(5.1, 20, 14),
-      new THREE.MeshStandardMaterial({ color: 0x22e868, emissive: 0x16a34a, emissiveIntensity: 1.0, transparent: true, opacity: 0.72, roughness: 0.2 })
-    );
-    const ring1 = new THREE.Mesh(
-      new THREE.TorusGeometry(6.0, 0.42, 8, 32),
-      new THREE.MeshBasicMaterial({ color: 0xff6b2b, transparent: true, opacity: 0.85, depthWrite: false })
-    );
-    const ring2 = new THREE.Mesh(
-      new THREE.TorusGeometry(6.4, 0.34, 8, 32),
-      new THREE.MeshBasicMaterial({ color: 0x39ff88, transparent: true, opacity: 0.8, depthWrite: false })
-    );
-    ring2.rotation.x = Math.PI * 0.5;
-    grp.add(core, mid, ring1, ring2);
-    grp.userData = { core, mid, ring1, ring2 };
+    disc.rotation.x = -Math.PI * 0.5;
+    grp.add(disc);
+    const beaconGeo = new THREE.ConeGeometry(2.0, 12, 4);
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0x39ff88, transparent: true, opacity: 0.75, depthWrite: false });
+    for (const cx of [-1, 1]) {
+      for (const cz of [-1, 1]) {
+        const b = new THREE.Mesh(beaconGeo, beaconMat);
+        b.position.set(cx * size * 0.48, 6.0, cz * size * 0.48);
+        grp.add(b);
+      }
+    }
     return grp;
   }
 
-  // 💥 【吐息落地 100×100 公尺大爆炸特效】（毒炎擴散衝擊罩＋三環震波＋55m 菇柱＋28 塊噴飛毒岩！）
+  // 【沼澤毒蛟・吐息】直徑 10 公尺巨型雙重等離子毒炎能量球！
+  function createSwampBreathOrbMesh() {
+    const grp = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.SphereGeometry(3.8, 20, 14), new THREE.MeshBasicMaterial({ color: 0xd9ff78 }));
+    const mid = new THREE.Mesh(
+      new THREE.SphereGeometry(5.0, 22, 16),
+      new THREE.MeshStandardMaterial({ color: 0x22e868, emissive: 0x16a34a, emissiveIntensity: 1.05, transparent: true, opacity: 0.76, roughness: 0.18 })
+    );
+    const wire = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(5.45, 1),
+      new THREE.MeshBasicMaterial({ color: 0xff8a2b, wireframe: true, transparent: true, opacity: 0.65, depthWrite: false })
+    );
+    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(6.3, 0.46, 8, 36), new THREE.MeshBasicMaterial({ color: 0xff6b2b, transparent: true, opacity: 0.88, depthWrite: false }));
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.36, 8, 36), new THREE.MeshBasicMaterial({ color: 0x39ff88, transparent: true, opacity: 0.82, depthWrite: false }));
+    ring2.rotation.x = Math.PI * 0.5;
+    const ring3 = new THREE.Mesh(new THREE.TorusGeometry(7.2, 0.28, 8, 36), new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.72, depthWrite: false }));
+    ring3.rotation.y = Math.PI * 0.45;
+    grp.add(core, mid, wire, ring1, ring2, ring3);
+    grp.userData = { core, mid, wire, ring1, ring2, ring3 };
+    return grp;
+  }
+
+  // 💥 【吐息落地 100×100 公尺大爆炸特效】（毒炎擴散衝擊罩＋三環震波＋58m 菇柱＋36 塊噴飛毒岩！）
   function createSwampBreathExplosionMesh() {
     const grp = new THREE.Group();
-    const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(22, 22, 16),
-      new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
-    );
-    const innerDome = new THREE.Mesh(
-      new THREE.SphereGeometry(14, 18, 14),
-      new THREE.MeshBasicMaterial({ color: 0xff6b2b, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
-    );
-    const pillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(14, 26, 56, 16, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
-    );
-    pillar.position.y = 28;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(22, 22, 16), new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }));
+    const innerDome = new THREE.Mesh(new THREE.SphereGeometry(14, 18, 14), new THREE.MeshBasicMaterial({ color: 0xff6b2b, transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: false }));
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(14, 28, 58, 16, 1, true), new THREE.MeshBasicMaterial({ map: _getSwampFlameTex(), color: 0x4ade80, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false }));
+    pillar.position.y = 29;
     const rings = [];
     const cols = [0x4ade80, 0xff7a2f, 0xa855f7];
     for (let i = 0; i < 3; i++) {
-      const r = new THREE.Mesh(
-        new THREE.TorusGeometry(24 + i * 8, 1.8 - i * 0.3, 8, 40),
-        new THREE.MeshBasicMaterial({ color: cols[i], transparent: true, opacity: 0.82, depthWrite: false })
-      );
-      r.rotation.x = Math.PI * 0.5 + (i - 1) * 0.16;
-      r.position.y = 2.0 + i * 3.5;
-      grp.add(r);
-      rings.push(r);
+      const r = new THREE.Mesh(new THREE.TorusGeometry(24 + i * 8, 1.8 - i * 0.3, 8, 40), new THREE.MeshBasicMaterial({ color: cols[i], transparent: true, opacity: 0.85, depthWrite: false }));
+      r.rotation.x = Math.PI * 0.5 + (i - 1) * 0.16; r.position.y = 2.0 + i * 3.5;
+      grp.add(r); rings.push(r);
     }
     const chunks = [];
     const chGeo = new THREE.DodecahedronGeometry(2.8, 0);
-    const chMat = new THREE.MeshStandardMaterial({ color: 0x39ff88, emissive: 0x15803d, emissiveIntensity: 0.7 });
-    for (let i = 0; i < 28; i++) {
+    const chMat = new THREE.MeshStandardMaterial({ color: 0x39ff88, emissive: 0x15803d, emissiveIntensity: 0.72 });
+    for (let i = 0; i < 36; i++) {
       const ch = new THREE.Mesh(chGeo, chMat);
-      const a = (i / 28) * Math.PI * 2;
-      const spd = 26 + (i % 5) * 14;
-      const vy = 18 + (i % 4) * 10;
+      const a = (i / 36) * Math.PI * 2;
+      const spd = 24 + (i % 6) * 12;
+      const vy = 16 + (i % 5) * 9;
       ch.position.set(Math.cos(a) * 10, 3, Math.sin(a) * 10);
-      grp.add(ch);
-      chunks.push({ mesh: ch, vx: Math.cos(a) * spd, vy, vz: Math.sin(a) * spd });
+      grp.add(ch); chunks.push({ mesh: ch, vx: Math.cos(a) * spd, vy, vz: Math.sin(a) * spd });
     }
     grp.add(dome, innerDome, pillar);
     grp.userData = { dome, innerDome, pillar, rings, chunks };
     return grp;
   }
 
-  // 【沼澤毒蛟・30連巨型毒炎彎月劍氣】（鋒利凸弧朝前、凹面朝毒蛟！）
+  // 【沼澤毒蛟・30連巨型鋸齒毒炎彎月劍氣】（鋒利凸弧朝前、凹面朝毒蛟！）
   function createSwampSwordQiMesh() {
     const grp = new THREE.Group();
-    const arcOuter = new THREE.Mesh(new THREE.RingGeometry(2.4, 4.6, 22, 1, -0.88, 1.76), new THREE.MeshBasicMaterial({ color: 0x22e868, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
-    const arcCore = new THREE.Mesh(new THREE.RingGeometry(3.0, 3.9, 22, 1, -0.78, 1.56), new THREE.MeshBasicMaterial({ color: 0xd9ff7a, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false }));
-    arcOuter.rotation.z = Math.PI * 0.5;
-    arcCore.rotation.z = Math.PI * 0.5;
-    grp.add(arcOuter, arcCore);
+    const arcOuter = new THREE.Mesh(new THREE.RingGeometry(2.2, 5.1, 24, 1, -0.92, 1.84), new THREE.MeshBasicMaterial({ color: 0x16c764, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }));
+    const arcMid = new THREE.Mesh(new THREE.RingGeometry(2.8, 4.4, 24, 1, -0.84, 1.68), new THREE.MeshBasicMaterial({ color: 0x62ff9b, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    const arcCore = new THREE.Mesh(new THREE.RingGeometry(3.25, 3.9, 24, 1, -0.74, 1.48), new THREE.MeshBasicMaterial({ color: 0xeeff9e, transparent: true, opacity: 0.98, side: THREE.DoubleSide, depthWrite: false }));
+    arcOuter.rotation.z = Math.PI * 0.5; arcMid.rotation.z = Math.PI * 0.5; arcCore.rotation.z = Math.PI * 0.5;
+    grp.add(arcOuter, arcMid, arcCore);
     return grp;
   }
 
-  // 【領域・萬火】10 道高聳旋轉烈焰火柱（每秒 1,000 傷！）
+  // 【劍刺 / 叉燒】高速俯衝音爆鑽風氣旋罩！
+  function createSwampLungeConeMesh() {
+    const grp = new THREE.Group();
+    const cone1 = new THREE.Mesh(new THREE.ConeGeometry(5.5, 16.0, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0x39ff88, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
+    cone1.rotation.x = Math.PI * 0.5;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.35, 8, 28), new THREE.MeshBasicMaterial({ color: 0xd9ff78, transparent: true, opacity: 0.85, depthWrite: false }));
+    grp.add(cone1, ring);
+    return grp;
+  }
+
+  // 【橫砍】26 公尺寬巨型毒炎橫斬刀弧衝擊波！
+  function createSwampCleaveWaveMesh() {
+    const grp = new THREE.Group();
+    const arc1 = new THREE.Mesh(new THREE.RingGeometry(7.0, 13.5, 28, 1, -1.1, 2.2), new THREE.MeshBasicMaterial({ color: 0x22e868, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false }));
+    const arc2 = new THREE.Mesh(new THREE.RingGeometry(9.5, 12.2, 28, 1, -0.95, 1.9), new THREE.MeshBasicMaterial({ color: 0xf4ff9e, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }));
+    arc1.rotation.x = -Math.PI * 0.5; arc2.rotation.x = -Math.PI * 0.5;
+    grp.add(arc1, arc2);
+    return grp;
+  }
+
+  // 【領域・萬火】10 道捲動烈焰火柱龍捲（捲動火焰貼圖＋白金核心＋3 道螺旋火環＋熔岩焦土陣！）
   function createSwampFlamePillarMesh() {
     const grp = new THREE.Group();
+    const fTex = _getSwampFlameTex().clone();
+    fTex.wrapS = fTex.wrapT = THREE.RepeatWrapping;
+    fTex.repeat.set(2, 2);
     const outer = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.8, 5.2, 34, 14, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xff4514, transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.CylinderGeometry(4.4, 5.8, 36, 16, 1, true),
+      new THREE.MeshBasicMaterial({ map: fTex, color: 0xff5a1f, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false })
     );
-    outer.position.y = 17;
+    outer.position.y = 18;
     const inner = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.0, 3.2, 32, 12, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xffb833, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.CylinderGeometry(1.9, 3.0, 34, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffd24d, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
     );
-    inner.position.y = 16;
+    inner.position.y = 17;
+    const fireRings = [];
+    for (let r = 0; r < 3; r++) {
+      const fr = new THREE.Mesh(
+        new THREE.TorusGeometry(4.6 + r * 0.6, 0.34, 6, 24),
+        new THREE.MeshBasicMaterial({ color: r === 1 ? 0xffe066 : 0xff6218, transparent: true, opacity: 0.82, depthWrite: false })
+      );
+      fr.rotation.x = Math.PI * 0.5 + (r - 1) * 0.22;
+      fr.position.y = 6 + r * 10;
+      grp.add(fr);
+      fireRings.push(fr);
+    }
     const baseRing = new THREE.Mesh(
-      new THREE.RingGeometry(3.6, 5.6, 24),
-      new THREE.MeshBasicMaterial({ color: 0xff7722, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.RingGeometry(3.8, 6.2, 24),
+      new THREE.MeshBasicMaterial({ color: 0xff7722, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
     );
     baseRing.rotation.x = -Math.PI * 0.5; baseRing.position.y = 0.2;
     grp.add(outer, inner, baseRing);
-    grp.userData = { outer, inner, baseRing };
+    grp.userData = { outer, fTex, inner, fireRings, baseRing };
     return grp;
   }
 
@@ -13251,9 +13453,12 @@ window.Entities3D = (() => {
     createPurpleMeteorExplosionMesh,
     createSwampMinorDemonMesh,
     createSwampDragonBossMesh,
+    createSwampBreathWarnMesh,
     createSwampBreathOrbMesh,
     createSwampBreathExplosionMesh,
     createSwampSwordQiMesh,
+    createSwampLungeConeMesh,
+    createSwampCleaveWaveMesh,
     createSwampFlamePillarMesh,
     createSmallSandwormMesh,
     animateSmallSandworm,

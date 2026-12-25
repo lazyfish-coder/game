@@ -22091,10 +22091,11 @@
     }
     if (player.goldBootsFlight && !player.dead && !player.swordFlight) {
       player.goldBootsTileTick -= dt;
-      const movedD = Math.hypot(player.pos.x - player.lastGoldTilePos.x, player.pos.z - player.lastGoldTilePos.z);
-      if (movedD >= 2.1 || player.goldBootsTileTick <= 0) {
-        player.goldBootsTileTick = 0.22;
-        _spawnGoldBootSkyTile(player.pos.x, player.pos.y + player.flightAltOffset, player.pos.z);
+      const footY = world.getHeightAt(player.pos.x, player.pos.z) + player.flightAltOffset;
+      const movedD = Math.hypot(player.pos.x - player.lastGoldTilePos.x, footY - player.lastGoldTilePos.y, player.pos.z - player.lastGoldTilePos.z);
+      if (movedD >= 1.85 || player.goldBootsTileTick <= 0) {
+        player.goldBootsTileTick = 0.20;
+        _spawnGoldBootSkyTile(player.pos.x, footY, player.pos.z);
       }
     }
     // 2. 更新【樹妖・樹捆】纏身藤蔓 3D 特效
@@ -33433,16 +33434,20 @@
         player.flightAltOffset = Math.max(1.6, Math.min(maxAlt, player.flightAltOffset));
       } else if (player.goldBootsFlight) {
         const inHall = world.isInsideGrandHall(player.pos.x, player.pos.z, 0);
-        const maxAlt = inHall ? world.HALL_BOUNDS.wallH - 4.2 : 32;
+        const maxAlt = inHall ? world.HALL_BOUNDS.wallH - 4.2 : 75;
+        if (keys['Space']) {
+          player.goldBootsAlt += 13.5 * dt;
+        }
         if (keys['KeyC'] || keys['ControlLeft']) {
-          player.goldBootsAlt -= 12.0 * dt;
+          player.goldBootsAlt -= 15.0 * dt;
           if (player.goldBootsAlt <= 0.4) {
             player.goldBootsAlt = 0;
             player.goldBootsFlight = false;
+            showToast('🥾 收起金靴金階，落回地面！', 'info');
           }
         }
         player.goldBootsAlt = Math.max(0, Math.min(maxAlt, player.goldBootsAlt));
-        player.flightAltOffset += (player.goldBootsAlt - player.flightAltOffset) * Math.min(1, dt * 10);
+        player.flightAltOffset += (player.goldBootsAlt - player.flightAltOffset) * Math.min(1, dt * 12);
       } else if (player.flightAltOffset > 0) {
         // 收劍／收金靴平滑落地
         player.flightAltOffset = Math.max(0, player.flightAltOffset - 18 * dt);
@@ -33451,7 +33456,7 @@
 
     // 高空御劍可越過地面房屋與低矮障礙，但仍保留大殿牆壁與整張大地圖邊界限制
     const inHallNow = world.isInsideGrandHall(player.pos.x, player.pos.z, -2);
-    if (!player.swordFlight || player.flightAltOffset < 6.0 || inHallNow) {
+    if ((!player.swordFlight && !player.goldBootsFlight) || player.flightAltOffset < 6.0 || inHallNow) {
       world.resolveCollision(player.pos, 0.5);
     } else {
       const wb = world.WORLD_BOUNDS;
@@ -38971,26 +38976,34 @@
         if ((player.goldIronStunTimer || 0) > 0) {
           showToast(`⛓️ 正被【金鐵陣】控制（剩餘 ${player.goldIronStunTimer.toFixed(1)} 秒）！`, 'warn');
         } else {
-          // 🥾✨ 【金靴】連按兩下空格起飛踏金履空（再次雙擊或按 C 落地）！
-          if (state.goldBootsUnlocked && !player.swordFlight && !e.repeat) {
-            const nowTap = performance.now();
-            if (nowTap - (player.lastSpaceTapTime || 0) <= 360) {
-              player.lastSpaceTapTime = 0;
-              player.goldBootsFlight = !player.goldBootsFlight;
-              if (player.goldBootsFlight) {
-                player.goldBootsAlt = Math.max(9.5, player.flightAltOffset || 9.5);
-                player.flightAltOffset = player.goldBootsAlt;
-                _spawnGoldBootSkyTile(player.pos.x, player.pos.y + player.flightAltOffset, player.pos.z);
+          // 🥾✨ 【金靴】地面連按兩下空格起飛；飛起來後繼續按／長按空格可一路踩金階越飛越高，按 C 下降落地！
+          if (state.goldBootsUnlocked && !player.swordFlight) {
+            if (player.goldBootsFlight) {
+              if (!e.repeat) {
+                const inHall = world.isInsideGrandHall(player.pos.x, player.pos.z, 0);
+                const maxAlt = inHall ? world.HALL_BOUNDS.wallH - 4.2 : 75;
+                player.goldBootsAlt = Math.min(maxAlt, (player.goldBootsAlt || player.flightAltOffset) + 2.4);
+                const footY = world.getHeightAt(player.pos.x, player.pos.z) + player.flightAltOffset;
+                _spawnGoldBootSkyTile(player.pos.x, footY, player.pos.z);
                 AUDIO.dash();
-                showToast('🥾✨ 【金靴踏空】連按兩下空格騰空而起！腳下不斷凝結純金地板漫步雲霄（按 C 下降或再連按兩下空格落地）！', 'gold');
-                return;
-              } else {
-                player.goldBootsAlt = 0;
-                showToast('🥾 收起金靴金階，緩緩落回地面！', 'info');
+              }
+              return;
+            }
+            if (!e.repeat) {
+              const nowTap = performance.now();
+              if (nowTap - (player.lastSpaceTapTime || 0) <= 380) {
+                player.lastSpaceTapTime = 0;
+                player.goldBootsFlight = true;
+                player.goldBootsAlt = Math.max(4.5, player.flightAltOffset || 4.5);
+                player.flightAltOffset = player.goldBootsAlt;
+                const footY = world.getHeightAt(player.pos.x, player.pos.z) + player.flightAltOffset;
+                _spawnGoldBootSkyTile(player.pos.x, footY, player.pos.z);
+                AUDIO.dash();
+                showToast('🥾✨ 【金靴踏空】連按兩下空格騰空而起！繼續按空白鍵可踏金階越飛越高，按 C 下降落地（左鍵仍可揮劍）！', 'gold');
                 return;
               }
+              player.lastSpaceTapTime = nowTap;
             }
-            player.lastSpaceTapTime = nowTap;
           }
           if (!player.swordFlight) performBasicAttack();
         }

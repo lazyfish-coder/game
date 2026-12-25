@@ -14219,80 +14219,342 @@ window.Entities3D = (() => {
     return { root, body, wingL, wingR, talonL, talonR, legL, legR, tail: backHalo, solarCore, flashMaterials };
   }
 
-  // 【金翅大鵬王・炙熱吐息光線】（5 秒持續射出的炙熱純金太陽激光束！）
+  // 【金翅大鵬王・炙熱吐息光線】（多層太陽螺旋光柱：口前雙旋轉法陣＋三層雷射柱＋雙螺旋烈焰光帶＋高速前衝能量環！）
   function createRocSolarBeamMesh() {
     const grp = new THREE.Group();
+
+    // 1. 三層同軸高能光柱（熾白核心 ＋ 亮金電漿層 ＋ 熾橙外暈）
     const core = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.15, 1.55, 1.0, 12, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xfffce0, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.CylinderGeometry(0.95, 1.35, 1.0, 14, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xfffef0, transparent: true, opacity: 0.98, side: THREE.DoubleSide, depthWrite: false })
     );
     core.rotation.x = Math.PI * 0.5; core.position.z = 0.5;
+
+    const mid = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.0, 2.8, 1.0, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
+    );
+    mid.rotation.x = Math.PI * 0.5; mid.position.z = 0.5;
+
     const outer = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.6, 3.6, 1.0, 14, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xffa818, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.CylinderGeometry(3.3, 4.6, 1.0, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xff6b08, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
     );
     outer.rotation.x = Math.PI * 0.5; outer.position.z = 0.5;
-    const muzzle = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.45, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.9 }));
-    grp.add(core, outer, muzzle);
-    grp.userData = { core, outer, muzzle };
+
+    // 2. 雙螺旋烈焰能量絲帶（隨光柱高速旋轉纏繞，超有動畫大招質感！）
+    const helixGroup = new THREE.Group();
+    const helixMatA = new THREE.MeshBasicMaterial({ color: 0xfff5b8, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
+    const helixMatB = new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false });
+    for (let strand = 0; strand < 2; strand++) {
+      const phase0 = strand * Math.PI;
+      const mat = strand === 0 ? helixMatA : helixMatB;
+      for (let s = 0; s < 14; s++) {
+        const t = (s + 0.5) / 14;
+        const ang = phase0 + t * Math.PI * 6.0;
+        const rad = 2.1 + t * 1.1;
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.085), mat);
+        seg.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad, t);
+        seg.rotation.z = ang + Math.PI * 0.5;
+        helixGroup.add(seg);
+      }
+    }
+
+    // 3. 5 道沿光柱向前奔湧的高壓能量衝擊環
+    const pulseRings = [];
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffe875, transparent: true, opacity: 0.82, depthWrite: false });
+    for (let r = 0; r < 5; r++) {
+      const rg = new THREE.Mesh(new THREE.TorusGeometry(2.6 + r * 0.25, 0.22, 6, 20), ringMat);
+      rg.position.z = (r + 0.5) / 5;
+      rg.scale.z = 0.04;
+      grp.add(rg);
+      pulseRings.push({ mesh: rg, phase: r / 5 });
+    }
+
+    // 4. 口前雙層逆向旋轉太陽法陣＋烈日核心球（保持恆定比例不隨光柱拉長變形）
+    const muzzleGrp = new THREE.Group();
+    const muzzleCore = new THREE.Mesh(new THREE.SphereGeometry(2.2, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfffbe6, transparent: true, opacity: 0.94, depthWrite: false }));
+    const muzzleRing1 = new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.32, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.92, depthWrite: false }));
+    const muzzleRing2 = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.22, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff7b14, transparent: true, opacity: 0.8, depthWrite: false }));
+    muzzleGrp.add(muzzleCore, muzzleRing1, muzzleRing2);
+    muzzleGrp.scale.z = 0.04;
+
+    grp.add(core, mid, outer, helixGroup, muzzleGrp);
+    grp.userData = { core, mid, outer, helixGroup, pulseRings, muzzleGrp, muzzleRing1, muzzleRing2 };
     return grp;
   }
 
-  // 【狂風】（大鵬王 10,000 傷吹飛 100m ＆ 玩家狂風神通共用升級版金色颶風巨浪！）
+  // 【吐息落點焦炎爆裂特效】（光線掃過地面時持續噴湧的焦金岩漿裂縫＋火柱＋飛濺火星！）
+  function createRocBeamImpactMesh() {
+    const grp = new THREE.Group();
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.translate(128, 128);
+    const rad = g.createRadialGradient(0, 0, 8, 0, 0, 122);
+    rad.addColorStop(0, 'rgba(255, 252, 210, 0.95)');
+    rad.addColorStop(0.35, 'rgba(255, 178, 30, 0.78)');
+    rad.addColorStop(0.7, 'rgba(255, 72, 12, 0.42)');
+    rad.addColorStop(1, 'rgba(60, 16, 0, 0)');
+    g.fillStyle = rad; g.fillRect(-128, -128, 256, 256);
+    g.strokeStyle = 'rgba(255, 240, 140, 0.85)'; g.lineWidth = 4;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      g.beginPath(); g.moveTo(Math.cos(a) * 18, Math.sin(a) * 18); g.lineTo(Math.cos(a) * 112, Math.sin(a) * 112); g.stroke();
+    }
+    const scorch = new THREE.Mesh(
+      new THREE.PlaneGeometry(18, 18),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
+    );
+    scorch.rotation.x = -Math.PI * 0.5; scorch.position.y = 0.22;
+
+    const plume = new THREE.Mesh(
+      new THREE.ConeGeometry(4.8, 14.5, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffb824, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false })
+    );
+    plume.rotation.x = Math.PI; plume.position.y = 7.2;
+
+    const shockRing = new THREE.Mesh(
+      new THREE.TorusGeometry(6.2, 0.48, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffe878, transparent: true, opacity: 0.85, depthWrite: false })
+    );
+    shockRing.rotation.x = Math.PI * 0.5; shockRing.position.y = 0.6;
+
+    const sparks = [];
+    const spMat = new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: 0.9, depthWrite: false });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.32, 2.2, 4), spMat);
+      sp.position.set(Math.cos(a) * 3.5, 2.0 + (i % 3) * 1.8, Math.sin(a) * 3.5);
+      sp.rotation.z = -Math.cos(a) * 0.5;
+      sp.rotation.x = Math.sin(a) * 0.5;
+      grp.add(sp);
+      sparks.push({ mesh: sp, angle: a, phase: i * 0.62 });
+    }
+    grp.add(scorch, plume, shockRing);
+    grp.userData = { scorch, plume, shockRing, sparks };
+    return grp;
+  }
+
+  // 【狂風】（大鵬王 10,000 傷吹飛 100m ＆ 玩家狂風神通共用：遮天立體弧形金色颶風氣牆＋螺旋風帶＋14道金鵬飛羽風刃！）
   function createRocGaleWaveMesh(scale = 1.0) {
     const grp = new THREE.Group();
-    const wall = new THREE.Mesh(
-      new THREE.RingGeometry(6.0 * scale, 14.5 * scale, 26, 1, -1.05, 2.1),
-      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
+    const s = scale;
+
+    // 1. 三層弧形立體高聳風牆（高度達 13*scale，真正像遮天狂風牆壓境，絕非扁平圓環！）
+    const wallOuter = new THREE.Mesh(
+      new THREE.CylinderGeometry(11.5 * s, 14.2 * s, 12.5 * s, 24, 1, true, -Math.PI * 0.42, Math.PI * 0.84),
+      new THREE.MeshBasicMaterial({ color: 0xffa818, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
     );
-    wall.rotation.x = Math.PI * 0.5;
-    const core = new THREE.Mesh(
-      new THREE.RingGeometry(8.5 * scale, 12.2 * scale, 26, 1, -0.9, 1.8),
-      new THREE.MeshBasicMaterial({ color: 0xfff8cc, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
+    wallOuter.position.set(0, 5.5 * s, -4.5 * s);
+
+    const wallMid = new THREE.Mesh(
+      new THREE.CylinderGeometry(9.8 * s, 12.0 * s, 9.6 * s, 24, 1, true, -Math.PI * 0.38, Math.PI * 0.76),
+      new THREE.MeshBasicMaterial({ color: 0xffdc52, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false })
     );
-    core.rotation.x = Math.PI * 0.5; core.position.y = 0.4;
-    const torus = new THREE.Mesh(
-      new THREE.TorusGeometry(9.0 * scale, 0.55 * scale, 6, 24),
-      new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.72, depthWrite: false })
+    wallMid.position.set(0, 4.4 * s, -3.5 * s);
+
+    const wallCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(8.6 * s, 9.8 * s, 5.4 * s, 22, 1, true, -Math.PI * 0.34, Math.PI * 0.68),
+      new THREE.MeshBasicMaterial({ color: 0xfffce0, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false })
     );
-    torus.rotation.x = Math.PI * 0.5; torus.position.y = 2.2 * scale;
-    grp.add(wall, core, torus);
-    grp.userData = { wall, core, torus };
+    wallCore.position.set(0, 3.0 * s, -2.5 * s);
+
+    // 2. 四層交錯傾斜的高速氣流漩渦弧環
+    const vortexRings = new THREE.Group();
+    const vrMat = new THREE.MeshBasicMaterial({ color: 0xfff2a6, transparent: true, opacity: 0.78, depthWrite: false });
+    for (let v = 0; v < 4; v++) {
+      const vr = new THREE.Mesh(new THREE.TorusGeometry((9.2 + v * 1.4) * s, (0.36 - v * 0.04) * s, 6, 28, Math.PI * 0.92), vrMat);
+      vr.rotation.x = Math.PI * 0.5 + (v % 2 === 0 ? 0.14 : -0.14);
+      vr.rotation.z = -Math.PI * 0.46;
+      vr.position.set(0, (1.6 + v * 2.8) * s, -3.5 * s);
+      vortexRings.add(vr);
+    }
+
+    // 3. 14 道在颶風牆中狂嘯的【金鵬利羽與彎月風刃】
+    const feathersGroup = new THREE.Group();
+    const featherGoldMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
+    const featherRedMat = new THREE.MeshBasicMaterial({ color: 0xff5a22, transparent: true, opacity: 0.86, side: THREE.DoubleSide, depthWrite: false });
+    for (let f = 0; f < 14; f++) {
+      const a = ((f / 13) - 0.5) * Math.PI * 0.78;
+      const rad = (10.5 + (f % 3) * 1.8) * s;
+      const fm = new THREE.Mesh(new THREE.ConeGeometry(0.42 * s, 3.6 * s, 4), f % 3 === 0 ? featherRedMat : featherGoldMat);
+      fm.position.set(Math.sin(a) * rad, (1.4 + (f % 5) * 2.2) * s, Math.cos(a) * rad - 4.0 * s);
+      fm.rotation.x = Math.PI * 0.5;
+      fm.rotation.z = -a * 0.6;
+      feathersGroup.add(fm);
+    }
+
+    // 4. 貼地捲起的金色沙雲氣浪尾跡
+    const groundWake = new THREE.Mesh(
+      new THREE.RingGeometry(6.5 * s, 15.0 * s, 26, 1, -1.0, 2.0),
+      new THREE.MeshBasicMaterial({ color: 0xffe07d, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false })
+    );
+    groundWake.rotation.x = Math.PI * 0.5; groundWake.position.set(0, 0.35, -3.5 * s);
+
+    grp.add(wallOuter, wallMid, wallCore, vortexRings, feathersGroup, groundWake);
+    grp.userData = { wallOuter, wallMid, wallCore, torus: vortexRings, feathersGroup, groundWake };
     return grp;
   }
 
-  // 【極限】300m 高空 500 速轟砸預警陣（100×100m 外圈 2,000 傷 ＋ 中央 10×10m 紅金致命核心 12,000 傷！）
+  // 【超音速破空音爆錐】（衝刺 300 速 / 炙熱 300 速俯衝 / 極限 500 速隕落時包覆大鵬王全身的激波光錐！）
+  function createRocSonicConeMesh(scale = 1.0) {
+    const grp = new THREE.Group();
+    const s = scale;
+    const innerCone = new THREE.Mesh(
+      new THREE.ConeGeometry(3.8 * s, 16.0 * s, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xfffce6, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })
+    );
+    innerCone.rotation.x = Math.PI * 0.5; innerCone.position.z = -2.0 * s;
+
+    const midCone = new THREE.Mesh(
+      new THREE.ConeGeometry(6.8 * s, 22.0 * s, 18, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffcc2e, transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: false })
+    );
+    midCone.rotation.x = Math.PI * 0.5; midCone.position.z = -5.0 * s;
+
+    const outerCone = new THREE.Mesh(
+      new THREE.ConeGeometry(9.6 * s, 28.0 * s, 18, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
+    );
+    outerCone.rotation.x = Math.PI * 0.5; outerCone.position.z = -8.0 * s;
+
+    const boomRings = [];
+    for (let i = 0; i < 3; i++) {
+      const br = new THREE.Mesh(
+        new THREE.TorusGeometry((4.4 + i * 2.5) * s, (0.34 - i * 0.06) * s, 8, 24),
+        new THREE.MeshBasicMaterial({ color: i === 0 ? 0xfff9cc : 0xffd23f, transparent: true, opacity: 0.85 - i * 0.18, depthWrite: false })
+      );
+      br.position.z = -(3.5 + i * 5.8) * s;
+      grp.add(br);
+      boomRings.push(br);
+    }
+
+    // 12 道高速破空金色流光尾線
+    const streaks = new THREE.Group();
+    const stMat = new THREE.MeshBasicMaterial({ color: 0xfff2a8, transparent: true, opacity: 0.84, depthWrite: false });
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const rad = (3.4 + (k % 3) * 1.9) * s;
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.18 * s, 0.18 * s, (10 + (k % 4) * 4) * s), stMat);
+      st.position.set(Math.cos(a) * rad, Math.sin(a) * rad, -(7 + (k % 3) * 4) * s);
+      streaks.add(st);
+    }
+
+    grp.add(innerCone, midCone, outerCone, streaks);
+    grp.userData = { innerCone, midCone, outerCone, boomRings, streaks };
+    return grp;
+  }
+
+  // 【極速衝刺鎖定光道預警線】（衝刺 200m 後撤蓄勢 ＆ 炙熱 0.45s 蓄勢時的筆直金紅衝刺軌跡線！）
+  function createRocDashLineMesh() {
+    const grp = new THREE.Group();
+    const coreLine = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 1.0),
+      new THREE.MeshBasicMaterial({ color: 0xfff6b8, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false })
+    );
+    coreLine.rotation.x = -Math.PI * 0.5; coreLine.position.z = 0.5;
+    const outerBand = new THREE.Mesh(
+      new THREE.PlaneGeometry(9.5, 1.0),
+      new THREE.MeshBasicMaterial({ color: 0xff6218, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
+    );
+    outerBand.rotation.x = -Math.PI * 0.5; outerBand.position.set(0, -0.04, 0.5);
+    grp.add(outerBand, coreLine);
+    grp.userData = { coreLine, outerBand };
+    return grp;
+  }
+
+  // 【盤旋俯衝鎖定準星】（盤旋 10 秒每次降襲前精準鎖定落地的鷹眼金紅陣＋垂直光束！）
+  function createRocDiveReticleMesh() {
+    const grp = new THREE.Group();
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.translate(128, 128);
+    g.fillStyle = 'rgba(255, 86, 18, 0.24)'; g.beginPath(); g.arc(0, 0, 114, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255, 224, 90, 0.96)'; g.lineWidth = 7; g.beginPath(); g.arc(0, 0, 112, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = 'rgba(255, 72, 24, 0.92)'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 62, 0, Math.PI * 2); g.stroke();
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI * 0.5;
+      g.strokeStyle = 'rgba(255, 248, 170, 0.95)'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(Math.cos(a) * 34, Math.sin(a) * 34); g.lineTo(Math.cos(a) * 122, Math.sin(a) * 122); g.stroke();
+    }
+    const disc = new THREE.Mesh(
+      new THREE.PlaneGeometry(23, 23),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
+    );
+    disc.rotation.x = -Math.PI * 0.5; disc.position.y = 0.25;
+    const pillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.1, 2.4, 34, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
+    );
+    pillar.position.y = 17.0;
+    grp.add(disc, pillar);
+    grp.userData = { disc, pillar };
+    return grp;
+  }
+
+  // 【極限】300m 高空 500 速轟砸預警陣（100×100m 外圈 2,000 傷 ＋ 中央 10×10m 紅金致命核心 12,000 傷 ＋ 沖天鎖定光柱！）
   function createRocExtremeWarnMesh() {
     const grp = new THREE.Group();
     const c = document.createElement('canvas'); c.width = c.height = 512;
     const g = c.getContext('2d');
-    g.fillStyle = 'rgba(80, 46, 6, 0.34)'; g.fillRect(0, 0, 512, 512);
-    g.strokeStyle = 'rgba(255, 210, 64, 0.92)'; g.lineWidth = 8; g.strokeRect(8, 8, 496, 496);
-    g.strokeStyle = 'rgba(255, 178, 36, 0.48)'; g.lineWidth = 3;
+    g.fillStyle = 'rgba(80, 46, 6, 0.36)'; g.fillRect(0, 0, 512, 512);
+    g.strokeStyle = 'rgba(255, 210, 64, 0.94)'; g.lineWidth = 8; g.strokeRect(8, 8, 496, 496);
+    g.strokeStyle = 'rgba(255, 178, 36, 0.52)'; g.lineWidth = 3;
     for (let r = 80; r <= 230; r += 50) { g.beginPath(); g.arc(256, 256, r, 0, Math.PI * 2); g.stroke(); }
-    // 中央 10×10m（佔 100m 的 1/10 => 52×52 px）血紅烈金核心區！
-    g.fillStyle = 'rgba(255, 42, 24, 0.72)'; g.fillRect(230, 230, 52, 52);
+    g.fillStyle = 'rgba(255, 42, 24, 0.78)'; g.fillRect(230, 230, 52, 52);
     g.strokeStyle = 'rgba(255, 245, 140, 0.98)'; g.lineWidth = 5; g.strokeRect(230, 230, 52, 52);
     const disc = new THREE.Mesh(
       new THREE.PlaneGeometry(100, 100),
-      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })
     );
     disc.rotation.x = -Math.PI * 0.5;
-    grp.add(disc);
+    // 中央 10×10 致命核心沖天紅金警示光柱
+    const centerBeacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.2, 5.2, 160, 14, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xff4518, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+    );
+    centerBeacon.position.y = 80;
+    grp.add(disc, centerBeacon);
+    grp.userData = { disc, centerBeacon };
     return grp;
   }
 
-  // 【爪擊】背後 3 秒瘋狂金色利爪交叉撕裂特效！
+  // 【爪擊】背後 3 秒瘋狂金色利爪交叉撕裂特效（5 道雙層漸細彎月爪刃＋十字爆閃＋10 道飛濺金紅火花針！）
   function createRocClawSlashMesh() {
     const grp = new THREE.Group();
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
-    for (let i = -1; i <= 1; i++) {
-      const s = new THREE.Mesh(new THREE.RingGeometry(1.8, 2.5, 14, 1, -0.95, 1.9), mat);
-      s.position.set(i * 0.65, 0, 0);
-      s.rotation.set(0.35, Math.PI * 0.5, i * 0.18);
-      grp.add(s);
+    const outerMat = new THREE.MeshBasicMaterial({ color: 0xff6b14, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff8cc, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false });
+    const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.92, depthWrite: false });
+
+    // 5 道平行彎月裂空利爪痕（中間最長、兩側漸短，每道皆有赤金外刃＋熾白內刃！）
+    for (let i = -2; i <= 2; i++) {
+      const lenScale = 1.0 - Math.abs(i) * 0.14;
+      const sh = new THREE.Shape();
+      sh.moveTo(-4.4 * lenScale, -0.35);
+      sh.quadraticCurveTo(0, 1.35 * lenScale, 4.4 * lenScale, -0.35);
+      sh.quadraticCurveTo(0, 0.55 * lenScale, -4.4 * lenScale, -0.35);
+      const outerArc = new THREE.Mesh(new THREE.ShapeGeometry(sh, 10), outerMat);
+      outerArc.position.set(0, i * 0.68, 0);
+      outerArc.scale.set(1.06, 1.25, 1.0);
+
+      const innerArc = new THREE.Mesh(new THREE.ShapeGeometry(sh, 10), coreMat);
+      innerArc.position.set(0, i * 0.68, 0.06);
+      innerArc.scale.set(0.92, 0.58, 1.0);
+      grp.add(outerArc, innerArc);
     }
-    grp.userData = { mat };
+
+    // 撕裂爆發星芒衝擊環＋10 道飛濺火花針
+    const burstRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.16, 6, 20), sparkMat);
+    grp.add(burstRing);
+    for (let s = 0; s < 10; s++) {
+      const a = (s / 10) * Math.PI * 2;
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.14, 2.4 + (s % 3) * 0.8, 4), s % 2 === 0 ? coreMat : sparkMat);
+      sp.position.set(Math.cos(a) * 2.2, Math.sin(a) * 2.2, 0.1);
+      sp.rotation.z = a - Math.PI * 0.5;
+      grp.add(sp);
+    }
+
+    grp.userData = { mat: outerMat, coreMat, sparkMat, burstRing };
     return grp;
   }
 
@@ -14453,7 +14715,11 @@ window.Entities3D = (() => {
     createPlayerThousandHandsPrisonMesh,
     createRocKingBossMesh,
     createRocSolarBeamMesh,
+    createRocBeamImpactMesh,
     createRocGaleWaveMesh,
+    createRocSonicConeMesh,
+    createRocDashLineMesh,
+    createRocDiveReticleMesh,
     createRocExtremeWarnMesh,
     createRocClawSlashMesh,
     createSmallSandwormMesh,

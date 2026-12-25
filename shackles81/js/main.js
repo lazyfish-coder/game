@@ -25209,10 +25209,116 @@
   let rocKingBoss = null;
   const rocGaleWaves = [];           // Boss 狂風巨浪
   const rocExtremeExplosions = [];   // Boss 極限大爆炸
-  const rocClawVfxList = [];         // Boss 爪擊殘影
+  const rocClawVfxList = [];         // Boss 爪擊五刃裂空特效
   const playerRocGaleWaves = [];     // 玩家獎勵能力【風・狂風】
   let rocSolarBeamMesh = null;
+  let rocBeamImpactMesh = null;
+  let rocSonicConeMesh = null;
+  let rocDashLineMesh = null;
+  let rocDiveReticleMesh = null;
   let rocExtremeWarnMesh = null;
+  let _rocTrailAccum = 0;
+
+  function _animateRocSolarBeam(beam, impactMesh, origin, target, dt, elapsed) {
+    if (!beam) return;
+    beam.visible = true;
+    beam.position.copy(origin);
+    beam.lookAt(target);
+    const len = Math.max(4, origin.distanceTo(target));
+    beam.scale.set(1, 1, len);
+    const u = beam.userData;
+    if (u) {
+      if (u.helixGroup) u.helixGroup.rotation.z += dt * 11.5;
+      if (u.muzzleGrp) {
+        u.muzzleGrp.scale.z = 1.0 / Math.max(1, len);
+        if (u.muzzleRing1) u.muzzleRing1.rotation.z += dt * 7.5;
+        if (u.muzzleRing2) u.muzzleRing2.rotation.z -= dt * 9.5;
+      }
+      const pulse = 1.0 + Math.sin(elapsed * 32) * 0.14;
+      if (u.core) u.core.scale.set(pulse, 1, pulse);
+      if (u.mid) u.mid.scale.set(1.0 + Math.cos(elapsed * 24) * 0.12, 1, 1.0 + Math.cos(elapsed * 24) * 0.12);
+      if (u.pulseRings) {
+        for (let i = 0; i < u.pulseRings.length; i++) {
+          const pr = u.pulseRings[i];
+          pr.phase = (pr.phase + dt * 2.2) % 1.0;
+          pr.mesh.position.z = pr.phase;
+          pr.mesh.scale.set(0.85 + pr.phase * 0.55, 0.85 + pr.phase * 0.55, 1.0 / Math.max(1, len));
+        }
+      }
+    }
+    if (impactMesh) {
+      impactMesh.visible = true;
+      impactMesh.position.set(target.x, world.getHeightAt(target.x, target.z), target.z);
+      const iu = impactMesh.userData;
+      if (iu) {
+        if (iu.scorch) iu.scorch.rotation.z += dt * 3.8;
+        if (iu.plume) {
+          iu.plume.rotation.y += dt * 9.0;
+          const ps = 0.85 + Math.sin(elapsed * 26) * 0.25;
+          iu.plume.scale.set(ps, 0.9 + Math.cos(elapsed * 20) * 0.25, ps);
+        }
+        if (iu.shockRing) {
+          const rp = (elapsed * 3.2) % 1.0;
+          iu.shockRing.scale.setScalar(0.6 + rp * 1.45);
+          iu.shockRing.material.opacity = 0.88 * (1 - rp);
+        }
+        if (iu.sparks) {
+          for (let i = 0; i < iu.sparks.length; i++) {
+            const sp = iu.sparks[i];
+            const cyc = (elapsed * 2.8 + sp.phase) % 1.0;
+            const r = 2.2 + cyc * 7.2;
+            sp.mesh.position.set(Math.cos(sp.angle + elapsed * 2.4) * r, 1.2 + cyc * 9.5, Math.sin(sp.angle + elapsed * 2.4) * r);
+          }
+        }
+      }
+    }
+  }
+
+  function _updateRocSonicCone(visible, pos, lookTarget, scaleVal, dt) {
+    if (!visible) {
+      if (rocSonicConeMesh) rocSonicConeMesh.visible = false;
+      return;
+    }
+    if (!rocSonicConeMesh) {
+      rocSonicConeMesh = window.Entities3D.createRocSonicConeMesh(1.0);
+      scene.add(rocSonicConeMesh);
+    }
+    rocSonicConeMesh.visible = true;
+    rocSonicConeMesh.position.copy(pos);
+    rocSonicConeMesh.lookAt(lookTarget);
+    rocSonicConeMesh.scale.setScalar(scaleVal);
+    const u = rocSonicConeMesh.userData;
+    if (u) {
+      if (u.streaks) u.streaks.rotation.z += dt * 16.0;
+      if (u.innerCone) u.innerCone.rotation.y += dt * 12.0;
+      if (u.boomRings) {
+        for (let i = 0; i < u.boomRings.length; i++) {
+          const s = 0.92 + Math.sin(performance.now() * 0.025 + i * 2.0) * 0.16;
+          u.boomRings[i].scale.setScalar(s);
+        }
+      }
+    }
+  }
+
+  function _updateRocDashLine(visible, fromPos, toPos, elapsed) {
+    if (!visible) {
+      if (rocDashLineMesh) rocDashLineMesh.visible = false;
+      return;
+    }
+    if (!rocDashLineMesh) {
+      rocDashLineMesh = window.Entities3D.createRocDashLineMesh();
+      scene.add(rocDashLineMesh);
+    }
+    rocDashLineMesh.visible = true;
+    const p1 = new THREE.Vector3(fromPos.x, world.getHeightAt(fromPos.x, fromPos.z) + 0.45, fromPos.z);
+    const p2 = new THREE.Vector3(toPos.x, world.getHeightAt(toPos.x, toPos.z) + 0.45, toPos.z);
+    rocDashLineMesh.position.copy(p1);
+    rocDashLineMesh.lookAt(p2);
+    const len = Math.max(4, p1.distanceTo(p2));
+    rocDashLineMesh.scale.set(1, 1, len);
+    const u = rocDashLineMesh.userData;
+    if (u && u.coreLine) u.coreLine.material.opacity = 0.6 + Math.sin(elapsed * 28) * 0.3;
+  }
   let rocAmbushAnim = { active: false, timer: 0, startPos: new THREE.Vector3(), endPos: new THREE.Vector3(), galeMesh: null };
   let rocSearingCarryAnim = { active: false, timer: 0, basePos: new THREE.Vector3(), beamed: false, beamMesh: null };
 
@@ -25293,7 +25399,9 @@
       g.life -= dt;
       g.pos.addScaledVector(g.dir, g.speed * dt);
       g.mesh.position.copy(g.pos);
-      if (g.mesh.userData && g.mesh.userData.torus) g.mesh.userData.torus.rotation.z += dt * 12.0;
+      const gAge = 1.0 - Math.max(0, g.life / 1.65);
+      g.mesh.scale.setScalar(0.85 + gAge * 0.48);
+      if (g.mesh.userData && g.mesh.userData.feathersGroup) g.mesh.userData.feathersGroup.position.y = Math.sin(gAge * 18) * 0.65;
       for (let k = 0; k < targets.length; k++) {
         const t = targets[k];
         if (!t || !t.ref || !t.ref.alive || g.hitSet.has(t.ref)) continue;
@@ -25359,6 +25467,10 @@
     while (rocExtremeExplosions.length) { const e = rocExtremeExplosions.pop(); if (e.mesh) scene.remove(e.mesh); }
     while (rocClawVfxList.length) { const c = rocClawVfxList.pop(); if (c.mesh) scene.remove(c.mesh); }
     if (rocSolarBeamMesh) rocSolarBeamMesh.visible = false;
+    if (rocBeamImpactMesh) rocBeamImpactMesh.visible = false;
+    if (rocSonicConeMesh) rocSonicConeMesh.visible = false;
+    if (rocDashLineMesh) rocDashLineMesh.visible = false;
+    if (rocDiveReticleMesh) rocDiveReticleMesh.visible = false;
     if (rocExtremeWarnMesh) { scene.remove(rocExtremeWarnMesh); rocExtremeWarnMesh = null; }
   }
 
@@ -25543,28 +25655,33 @@
       const alt = p * 88.0;
       player.pos.set(a.basePos.x, gy + alt, a.basePos.z);
       if (b) { b.pos.set(a.basePos.x, gy, a.basePos.z); b.flyAlt = alt + 6.0; }
+      _rocTrailAccum += dt;
+      if (_rocTrailAccum >= 0.08) {
+        _rocTrailAccum = 0;
+        spawnRingVfx(new THREE.Vector3(a.basePos.x, gy + alt, a.basePos.z), 2.5, 13.0, 0xffd23f, 0.85, 0.22);
+        spawnSparkBurst(new THREE.Vector3(a.basePos.x, gy + alt, a.basePos.z), 0xff8c1a, 6, 12.0);
+      }
     } else if (t < 2.05) {
       const p = (t - 1.1) / 0.95;
       const alt = 88.0 * (1 - p * p);
       player.pos.set(a.basePos.x, gy + alt, a.basePos.z);
       if (b) { b.pos.set(a.basePos.x, gy, a.basePos.z); b.flyAlt = 94.0; }
-      if (a.beamMesh) {
-        a.beamMesh.visible = true;
-        const mouth = new THREE.Vector3(a.basePos.x, gy + 94.0, a.basePos.z);
-        a.beamMesh.position.copy(mouth);
-        a.beamMesh.lookAt(player.pos);
-        a.beamMesh.scale.set(1.2, 1.2, Math.max(4, mouth.distanceTo(player.pos)));
-      }
-      if (sub) sub.textContent = '☀️ 金翅大鵬王於高空張喙噴出炙熱太陽金光——把你從百米高空狠狠轟墜大地（共計 10,000 傷）！！';
+      if (!rocBeamImpactMesh) { rocBeamImpactMesh = window.Entities3D.createRocBeamImpactMesh(); scene.add(rocBeamImpactMesh); }
+      const mouth = new THREE.Vector3(a.basePos.x, gy + 94.0, a.basePos.z);
+      _animateRocSolarBeam(a.beamMesh, rocBeamImpactMesh, mouth, player.pos, dt, elapsed);
+      if (sub) sub.textContent = '☀️ 金翅大鵬王於九十米高空張開太陽法陣噴射炙熱烈焰光柱——把你從高空狠狠轟墜大地（共計 10,000 傷）！！';
     } else {
       player.pos.set(a.basePos.x, gy, a.basePos.z);
       if (!a.beamed) {
         a.beamed = true;
         if (a.beamMesh) a.beamMesh.visible = false;
+        if (rocBeamImpactMesh) rocBeamImpactMesh.visible = false;
         damagePlayer((b && b.cfg.skills.searingCarry.totalDamage) || 10000, '🔥 金翅大鵬王・炙熱高空轟落');
         AUDIO.bossHeavySlam();
-        camCtrl.shakeIntensity = 3.2;
-        spawnRingVfx(player.pos, 2.0, 28.0, 0xffb820, 0.95, 0.35);
+        camCtrl.shakeIntensity = 3.5;
+        spawnRingVfx(player.pos, 2.5, 34.0, 0xffb820, 0.96, 0.42);
+        spawnRingVfx(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), 1.5, 22.0, 0xff5a18, 0.92, 0.32);
+        spawnSparkBurst(player.pos, 0xffe066, 18, 22.0);
       }
     }
     if (player.meshData) player.meshData.root.position.copy(player.pos);
@@ -25650,7 +25767,9 @@
       g.life -= dt;
       g.pos.addScaledVector(g.dir, g.speed * dt);
       g.mesh.position.copy(g.pos);
-      if (g.mesh.userData && g.mesh.userData.torus) g.mesh.userData.torus.rotation.z += dt * 12.0;
+      const gAge = 1.0 - Math.max(0, g.life / 2.2);
+      g.mesh.scale.setScalar(0.88 + gAge * 0.52);
+      if (g.mesh.userData && g.mesh.userData.feathersGroup) g.mesh.userData.feathersGroup.position.y = Math.sin(gAge * 20) * 0.85;
       if (!g.hit && !player.dead && Math.hypot(player.pos.x - g.pos.x, player.pos.z - g.pos.z) <= 18.0) {
         g.hit = true;
         if (player.dashTimer <= 0) {
@@ -25685,7 +25804,17 @@
     for (let i = rocClawVfxList.length - 1; i >= 0; i--) {
       const cl = rocClawVfxList[i];
       cl.life -= dt;
-      if (cl.mesh.userData && cl.mesh.userData.mat) cl.mesh.userData.mat.opacity = Math.max(0, cl.life / 0.25);
+      const p = 1.0 - Math.max(0, cl.life / (cl.maxLife || 0.3));
+      const sc = 0.55 + Math.sin(Math.min(1, p * 1.4) * Math.PI * 0.5) * 0.98;
+      cl.mesh.scale.setScalar(sc);
+      const fade = Math.max(0, 1.0 - p * p);
+      const u = cl.mesh.userData;
+      if (u) {
+        if (u.mat) u.mat.opacity = 0.88 * fade;
+        if (u.coreMat) u.coreMat.opacity = 0.96 * fade;
+        if (u.sparkMat) u.sparkMat.opacity = 0.92 * fade;
+        if (u.burstRing) u.burstRing.scale.setScalar(0.8 + p * 1.4);
+      }
       if (cl.life <= 0) { scene.remove(cl.mesh); rocClawVfxList.splice(i, 1); }
     }
 
@@ -25755,63 +25884,84 @@
     const dist = Math.hypot(dx, dz) || 1;
     b.rotY = Math.atan2(dx, dz);
 
-    // 技能 1：【衝刺 → 銜接吐息】後飛 200m → 300 速衝撞 (8,500傷) → 直飛上天噴射 5 秒炙熱光線 (3,500傷/秒)！
+    // 技能 1：【衝刺 → 銜接吐息】後飛 200m（拉出金紅衝刺光道）→ 300 速破空音爆衝撞 (8,500傷) → 直飛高空噴射 5 秒太陽螺旋光柱＋落點焦炎爆裂 (3,500傷/秒)！
     if (b.state === 'dash_and_breath') {
       b.stateTimer += dt;
       if (b.subPhase === 'retreat') {
-        const p = Math.min(1, b.stateTimer / 0.85);
+        const p = Math.min(1, b.stateTimer / 0.9);
         b.pos.lerpVectors(b.dashStart, b.dashTarget, p);
-        b.flyAlt = 22.0 + Math.sin(p * Math.PI) * 12.0;
+        b.flyAlt = 20.0 + Math.sin(p * Math.PI) * 14.0;
+        _updateRocDashLine(true, b.pos, player.pos, elapsed);
+        _updateRocSonicCone(false);
+        _rocTrailAccum += dt;
+        if (_rocTrailAccum >= 0.09) {
+          _rocTrailAccum = 0;
+          spawnRingVfx(new THREE.Vector3(b.pos.x, b.pos.y + b.flyAlt + 5.0, b.pos.z), 2.2, 11.5, 0xffd23f, 0.75, 0.22);
+        }
         if (p >= 1) {
           b.subPhase = 'dash';
           b.stateTimer = 0;
           b.dashStart.copy(b.pos);
           const adx = player.pos.x - b.pos.x, adz = player.pos.z - b.pos.z;
           const ad = Math.hypot(adx, adz) || 1;
-          b.dashTarget.set(player.pos.x + (adx / ad) * 18, b.home.y, player.pos.z + (adz / ad) * 18);
+          b.dashTarget.set(player.pos.x + (adx / ad) * 20, b.home.y, player.pos.z + (adz / ad) * 20);
           b.dashHit = false;
           AUDIO.dash();
           AUDIO.bossHeavySlam();
+          spawnRingVfx(new THREE.Vector3(b.pos.x, b.pos.y + b.flyAlt + 5.0, b.pos.z), 4.0, 26.0, 0xfff3a8, 0.92, 0.26);
         }
       } else if (b.subPhase === 'dash') {
         const totalD = Math.max(10, b.dashStart.distanceTo(b.dashTarget));
         const dur = totalD / (sk.dashAndBreath.dashSpeed || 300.0); // 300 m/s 極速衝撞！
-        const p = Math.min(1, b.stateTimer / Math.max(0.18, dur));
+        const p = Math.min(1, b.stateTimer / Math.max(0.22, dur));
         b.pos.lerpVectors(b.dashStart, b.dashTarget, p);
-        b.flyAlt = 22.0 * (1 - p) + 3.0;
+        b.flyAlt = 20.0 * (1 - p) + 3.0;
+        _updateRocDashLine(true, b.dashStart, b.dashTarget, elapsed);
+        const coneOrigin = new THREE.Vector3(b.pos.x, b.pos.y + b.flyAlt + 5.5, b.pos.z);
+        const coneLook = new THREE.Vector3(b.dashTarget.x, b.dashTarget.y + 4.5, b.dashTarget.z);
+        _updateRocSonicCone(true, coneOrigin, coneLook, 1.15, dt);
+        _rocTrailAccum += dt;
+        if (_rocTrailAccum >= 0.045) {
+          _rocTrailAccum = 0;
+          spawnRingVfx(coneOrigin, 2.5, 15.0, 0xffe066, 0.86, 0.2);
+          spawnSparkBurst(coneOrigin, 0xffaa22, 6, 16.0);
+        }
         if (!b.dashHit && !player.dead && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= 10.5) {
           b.dashHit = true;
           if (player.dashTimer <= 0) {
             damagePlayer(sk.dashAndBreath.dashDamage || 8500, '🦅 金翅大鵬王・300速衝刺');
-            spawnRingVfx(player.pos, 2.0, 22.0, 0xffd23f, 0.92, 0.28);
+            spawnRingVfx(player.pos, 2.5, 26.0, 0xffd23f, 0.95, 0.32);
+            spawnSparkBurst(player.pos, 0xfff3a8, 16, 20.0);
+            camCtrl.shakeIntensity = 2.4;
           }
         }
         if (p >= 1) {
+          _updateRocSonicCone(false);
+          _updateRocDashLine(false);
           b.subPhase = 'breath';
           b.stateTimer = 0;
           b.breathTick = 0.05;
           b.breathAim.copy(player.pos);
-          if (!rocSolarBeamMesh) {
-            rocSolarBeamMesh = window.Entities3D.createRocSolarBeamMesh();
-            scene.add(rocSolarBeamMesh);
-          }
+          if (!rocSolarBeamMesh) { rocSolarBeamMesh = window.Entities3D.createRocSolarBeamMesh(); scene.add(rocSolarBeamMesh); }
+          if (!rocBeamImpactMesh) { rocBeamImpactMesh = window.Entities3D.createRocBeamImpactMesh(); scene.add(rocBeamImpactMesh); }
           rocSolarBeamMesh.visible = true;
+          rocBeamImpactMesh.visible = true;
           AUDIO.bossCharge(true);
-          showToast('☀️ 【金翅大鵬王・銜接吐息】衝撞後直衝天際，嘴中噴出 5 秒炙熱金光線（3,500 傷/秒）！！', 'warn');
+          showToast('☀️ 【金翅大鵬王・銜接吐息】衝撞後直衝天際，口前展開太陽法陣噴出 5 秒炙熱螺旋光柱（3,500 傷/秒）！！', 'warn');
         }
       } else {
-        // 衝上高空並持續 5 秒追蹤噴射炙熱光線！
-        b.flyAlt = Math.min(34.0, b.flyAlt + dt * 55.0);
+        // 衝上高空並持續 5 秒追蹤噴射多層太陽螺旋光柱＋落點焦炎爆裂！
+        b.flyAlt = Math.min(32.0, b.flyAlt + dt * 55.0);
         const tx = player.pos.x - b.breathAim.x, tz = player.pos.z - b.breathAim.z;
         const td = Math.hypot(tx, tz);
         if (td > 0.1) { const mv = Math.min(td, 46.0 * dt); b.breathAim.x += (tx / td) * mv; b.breathAim.z += (tz / td) * mv; }
-        b.breathAim.y = world.getHeightAt(b.breathAim.x, b.breathAim.z) + 1.5;
-        const mouth = new THREE.Vector3(b.pos.x, b.pos.y + b.flyAlt + 11.5, b.pos.z);
-        if (rocSolarBeamMesh) {
-          rocSolarBeamMesh.visible = true;
-          rocSolarBeamMesh.position.copy(mouth);
-          rocSolarBeamMesh.lookAt(b.breathAim);
-          rocSolarBeamMesh.scale.set(1, 1, Math.max(4, mouth.distanceTo(b.breathAim)));
+        b.breathAim.y = world.getHeightAt(b.breathAim.x, b.breathAim.z) + 1.2;
+        const mouth = new THREE.Vector3(b.pos.x, b.pos.y + b.flyAlt + 9.2, b.pos.z);
+        _animateRocSolarBeam(rocSolarBeamMesh, rocBeamImpactMesh, mouth, b.breathAim, dt, elapsed);
+        _rocTrailAccum += dt;
+        if (_rocTrailAccum >= 0.14) {
+          _rocTrailAccum = 0;
+          spawnSparkBurst(b.breathAim, 0xffa818, 5, 14.0);
         }
         b.breathTick -= dt;
         if (b.breathTick <= 0 && !player.dead) {
@@ -25822,9 +25972,10 @@
         }
         if (b.stateTimer >= (sk.dashAndBreath.breathDuration || 5.0)) {
           if (rocSolarBeamMesh) rocSolarBeamMesh.visible = false;
-          b.flyAlt = b.cfg.hoverAlt || 18.0;
+          if (rocBeamImpactMesh) rocBeamImpactMesh.visible = false;
+          b.flyAlt = b.cfg.hoverAlt || 11.5;
           b.state = 'hover';
-          b.skillCooldown = 2.4;
+          b.skillCooldown = 2.8;
         }
       }
       b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
@@ -25846,10 +25997,13 @@
         }
       } else {
         const diveDur = (sk.extremeDive.skyHeight || 300.0) / (sk.extremeDive.diveSpeed || 500.0); // 0.6s 500 速垂直轟砸！
-        const p = Math.min(1, b.stateTimer / Math.max(0.25, diveDur));
+        const p = Math.min(1, b.stateTimer / Math.max(0.28, diveDur));
         b.flyAlt = (sk.extremeDive.skyHeight || 300.0) * (1 - p);
+        const diveHead = new THREE.Vector3(b.pos.x, b.pos.y + b.flyAlt + 3.0, b.pos.z);
+        _updateRocSonicCone(true, diveHead, new THREE.Vector3(b.pos.x, b.pos.y - 40.0, b.pos.z), 1.4, dt);
         if (p >= 1) {
-          b.flyAlt = b.cfg.hoverAlt || 18.0;
+          _updateRocSonicCone(false);
+          b.flyAlt = b.cfg.hoverAlt || 11.5;
           if (rocExtremeWarnMesh) { scene.remove(rocExtremeWarnMesh); rocExtremeWarnMesh = null; }
           const exMesh = window.Entities3D.createSwampBreathExplosionMesh();
           exMesh.scale.setScalar(1.25);
@@ -25878,17 +26032,19 @@
       return;
     }
 
-    // 技能 4：【炙熱】先收翅蓄勢 0.45 秒 → 以 300 速朝玩家俯衝直刺 → 刺中帶到高空再用光線打下來（共 10,000 傷！）
+    // 技能 4：【炙熱】先收翅蓄勢 0.45 秒（拉出金紅衝刺軌跡）→ 化作烈焰音爆光矛以 300 速俯衝直刺 → 刺中抓飛高空光柱轟落（共 10,000 傷！）
     if (b.state === 'searing_carry') {
       b.stateTimer += dt;
       if (b.subPhase === 'windup') {
         b.flyAlt = 20.0;
+        _updateRocDashLine(true, b.pos, player.pos, elapsed);
         if (b.stateTimer >= 0.45) {
           b.subPhase = 'dive';
           b.stateTimer = 0;
           b.dashStart.copy(b.pos);
           b.dashTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
           AUDIO.dash();
+          spawnRingVfx(new THREE.Vector3(b.pos.x, b.pos.y + b.flyAlt + 5.0, b.pos.z), 3.0, 20.0, 0xff8c1a, 0.92, 0.25);
         }
       } else {
         const totalD = Math.max(8, b.dashStart.distanceTo(b.dashTarget));
@@ -25896,12 +26052,23 @@
         const p = Math.min(1, b.stateTimer / Math.max(0.24, dur));
         b.pos.lerpVectors(b.dashStart, b.dashTarget, p);
         b.flyAlt = 20.0 * (1 - p) + 1.5;
+        const spearOrigin = new THREE.Vector3(b.pos.x, b.pos.y + b.flyAlt + 4.5, b.pos.z);
+        _updateRocSonicCone(true, spearOrigin, new THREE.Vector3(b.dashTarget.x, b.dashTarget.y + 1.5, b.dashTarget.z), 1.05, dt);
+        _updateRocDashLine(true, b.dashStart, b.dashTarget, elapsed);
+        _rocTrailAccum += dt;
+        if (_rocTrailAccum >= 0.05) {
+          _rocTrailAccum = 0;
+          spawnSparkBurst(spearOrigin, 0xff6b14, 7, 15.0);
+        }
         if (p >= 1) {
+          _updateRocSonicCone(false);
+          _updateRocDashLine(false);
           if (!player.dead && player.dashTimer <= 0 && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= 11.5) {
             startRocSearingCarryAnim();
             return;
           } else {
             addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '✨ 閃過炙熱俯衝！', '#7dffbe', 22);
+            spawnRingVfx(b.dashTarget, 1.5, 16.0, 0xffb820, 0.82, 0.25);
             b.flyAlt = b.cfg.hoverAlt || 11.5;
             b.state = 'hover';
             b.skillCooldown = 2.8;
@@ -25913,72 +26080,110 @@
       return;
     }
 
-    // 技能 5：【爪擊】瞬移到玩家背後 → 瘋狂爪擊 3 秒（每秒 3,500 傷！）
+    // 技能 5：【爪擊】瞬移到玩家背後左右鬼魅閃動 → 瘋狂五刃交叉利爪連斬 3 秒（每秒 3,500 傷！）
     if (b.state === 'back_claw_frenzy') {
       b.stateTimer += dt;
       b.clawTick -= dt;
-      const backX = player.pos.x - Math.sin(player.rotY) * 5.2;
-      const backZ = player.pos.z - Math.cos(player.rotY) * 5.2;
+      const sideJitter = Math.sin(b.stateTimer * 10.5) * 3.8;
+      const perpX = Math.cos(player.rotY), perpZ = -Math.sin(player.rotY);
+      const backX = player.pos.x - Math.sin(player.rotY) * 5.8 + perpX * sideJitter;
+      const backZ = player.pos.z - Math.cos(player.rotY) * 5.8 + perpZ * sideJitter;
       b.pos.set(backX, world.getHeightAt(backX, backZ), backZ);
-      b.flyAlt = 3.0;
+      b.flyAlt = 1.8;
       if (b.clawTick <= 0 && !player.dead) {
         b.clawTick = 0.25;
+        b._clawFlip = !(b._clawFlip);
         const cm = window.Entities3D.createRocClawSlashMesh();
-        cm.position.set(player.pos.x, player.pos.y + 1.8, player.pos.z);
-        cm.rotation.y = Math.random() * Math.PI * 2;
+        cm.position.set(player.pos.x + (Math.random() - 0.5) * 1.6, player.pos.y + 2.2 + (Math.random() - 0.5) * 1.0, player.pos.z + (Math.random() - 0.5) * 1.6);
+        cm.rotation.set((Math.random() - 0.5) * 0.35, b.rotY + (Math.random() - 0.5) * 0.5, b._clawFlip ? 0.58 : -0.58);
+        cm.scale.setScalar(0.55);
         scene.add(cm);
-        rocClawVfxList.push({ mesh: cm, life: 0.25 });
+        rocClawVfxList.push({ mesh: cm, life: 0.3, maxLife: 0.3 });
+        spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 2.0, player.pos.z), 0xffd23f, 8, 15.0);
+        spawnRingVfx(new THREE.Vector3(b.pos.x, b.pos.y + 2.5, b.pos.z), 1.2, 7.5, 0xffe066, 0.68, 0.18);
         AUDIO.hit(true);
         if (Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= 10.5 && player.dashTimer <= 0) {
           damagePlayer(Math.round((sk.backClawFrenzy.dps || 3500) * 0.25), '🦅 金翅大鵬王・背後爪擊');
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.9);
         }
       }
       if (b.stateTimer >= (sk.backClawFrenzy.duration || 3.0)) {
-        b.flyAlt = b.cfg.hoverAlt || 18.0;
+        b.flyAlt = b.cfg.hoverAlt || 11.5;
         b.state = 'hover';
-        b.skillCooldown = 2.4;
+        b.skillCooldown = 2.8;
       }
       b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
       b.meshData.root.rotation.y = b.rotY;
       return;
     }
 
-    // 技能 6：【盤旋】飛到玩家上空瘋狂盤旋 10 秒 → 共降下來 5 次攻擊玩家（每次 8,000 傷！）
+    // 技能 6：【盤旋】高空畫出金色颶風軌跡瘋狂盤旋 10 秒 → 鷹眼準星鎖定地面俯衝降襲 5 次（每次 8,000 傷！）
     if (b.state === 'sky_circle_dive') {
       b.stateTimer += dt;
       const totalDur = sk.skyCircleDive.duration || 10.0;
       const slotDur = totalDur / (sk.skyCircleDive.diveCount || 5); // 每 2.0 秒一次俯衝！
       const localT = b.stateTimer % slotDur;
-      b.circleAngle += dt * 4.2;
-      if (localT < slotDur * 0.68) {
+      b.circleAngle += dt * 4.5;
+      if (!rocDiveReticleMesh) {
+        rocDiveReticleMesh = window.Entities3D.createRocDiveReticleMesh();
+        scene.add(rocDiveReticleMesh);
+      }
+      if (localT < slotDur * 0.65) {
         b.circleDiveHit = false;
-        const ox = player.pos.x + Math.cos(b.circleAngle) * 30.0;
-        const oz = player.pos.z + Math.sin(b.circleAngle) * 30.0;
+        const ox = player.pos.x + Math.cos(b.circleAngle) * 32.0;
+        const oz = player.pos.z + Math.sin(b.circleAngle) * 32.0;
         b.pos.set(ox, world.getHeightAt(ox, oz), oz);
         b.flyAlt = 30.0;
-        b.circleDiveTarget.copy(player.pos);
+        b.circleDiveTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
+        _updateRocSonicCone(false);
+        // 高空盤旋撒下金色光環＋飛羽軌跡
+        _rocTrailAccum += dt;
+        if (_rocTrailAccum >= 0.1) {
+          _rocTrailAccum = 0;
+          const airPos = new THREE.Vector3(b.pos.x, b.pos.y + b.flyAlt + 4.5, b.pos.z);
+          spawnRingVfx(airPos, 1.8, 9.5, 0xffd23f, 0.72, 0.25);
+          spawnSparkBurst(airPos, 0xfff3a8, 4, 10.0);
+        }
+        // 俯衝前 0.5 秒亮出地面鷹眼鎖定準星！
+        const warnP = Math.max(0, (localT - slotDur * 0.35) / (slotDur * 0.3));
+        rocDiveReticleMesh.visible = warnP > 0;
+        if (warnP > 0) {
+          rocDiveReticleMesh.position.copy(b.circleDiveTarget);
+          const ru = rocDiveReticleMesh.userData;
+          if (ru && ru.disc) { ru.disc.rotation.z += dt * 5.0; ru.disc.scale.setScalar(1.35 - warnP * 0.35); }
+          if (ru && ru.pillar) ru.pillar.material.opacity = 0.2 + warnP * 0.45;
+        }
       } else {
-        // 俯衝降下猛擊！
-        const dp = (localT - slotDur * 0.68) / (slotDur * 0.32);
+        // 化作音爆金芒俯衝降下猛擊！
+        const dp = (localT - slotDur * 0.65) / (slotDur * 0.35);
         const tri = dp < 0.5 ? (dp * 2) : ((1 - dp) * 2);
-        const ox = b.circleDiveTarget.x + Math.cos(b.circleAngle) * 30.0 * (1 - tri);
-        const oz = b.circleDiveTarget.z + Math.sin(b.circleAngle) * 30.0 * (1 - tri);
+        const ox = b.circleDiveTarget.x + Math.cos(b.circleAngle) * 32.0 * (1 - tri);
+        const oz = b.circleDiveTarget.z + Math.sin(b.circleAngle) * 32.0 * (1 - tri);
         b.pos.set(ox, world.getHeightAt(ox, oz), oz);
         b.flyAlt = 30.0 * (1 - tri) + 2.0;
+        rocDiveReticleMesh.visible = dp < 0.52;
+        if (rocDiveReticleMesh.visible) rocDiveReticleMesh.position.copy(b.circleDiveTarget);
+        const divePos = new THREE.Vector3(b.pos.x, b.pos.y + b.flyAlt + 4.0, b.pos.z);
+        _updateRocSonicCone(dp < 0.5, divePos, b.circleDiveTarget, 0.95, dt);
         if (!b.circleDiveHit && dp >= 0.45) {
           b.circleDiveHit = true;
           b.circleDivesDone += 1;
           AUDIO.bossHeavySlam();
-          spawnRingVfx(b.circleDiveTarget, 1.5, 16.0, 0xffd23f, 0.9, 0.25);
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.2);
+          spawnRingVfx(b.circleDiveTarget, 2.0, 22.0, 0xffd23f, 0.96, 0.32);
+          spawnRingVfx(new THREE.Vector3(b.circleDiveTarget.x, b.circleDiveTarget.y + 1.0, b.circleDiveTarget.z), 1.5, 14.0, 0xff5a18, 0.9, 0.25);
+          spawnSparkBurst(b.circleDiveTarget, 0xffe066, 14, 18.0);
           if (!player.dead && player.dashTimer <= 0 && Math.hypot(player.pos.x - b.circleDiveTarget.x, player.pos.z - b.circleDiveTarget.z) <= 11.5) {
             damagePlayer(sk.skyCircleDive.diveDamage || 8000, `🦅 金翅大鵬王・盤旋第 ${b.circleDivesDone} 撲`);
           }
         }
       }
       if (b.stateTimer >= totalDur) {
-        b.flyAlt = b.cfg.hoverAlt || 18.0;
+        _updateRocSonicCone(false);
+        if (rocDiveReticleMesh) rocDiveReticleMesh.visible = false;
+        b.flyAlt = b.cfg.hoverAlt || 11.5;
         b.state = 'hover';
-        b.skillCooldown = 2.6;
+        b.skillCooldown = 2.8;
       }
       b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
       b.meshData.root.rotation.y = b.rotY;

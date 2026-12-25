@@ -14500,65 +14500,208 @@ window.Entities3D = (() => {
     return grp;
   }
 
-  // 【狂風】（大鵬王 10,000 傷吹飛 100m ＆ 玩家狂風神通共用：遮天立體弧形金色颶風氣牆＋螺旋風帶＋14道金鵬飛羽風刃！）
+  // 【狂風】（會動、會翻湧的遮天黃金颶風牆！流動風紋貼圖＋獨立翻飛金羽＋高速抽離風切絲帶＋翻滾漩渦弧環！）
+  let _rocGaleWindTexCache = null;
+  function _getRocGaleWindTex() {
+    if (_rocGaleWindTexCache) return _rocGaleWindTexCache;
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 512, 256);
+    // 多層流動斜向氣流條紋與亮白風壓切痕
+    for (let i = 0; i < 28; i++) {
+      const y = (i / 28) * 256;
+      const h = 4 + (i % 4) * 4;
+      const grad = g.createLinearGradient(0, y, 512, y);
+      grad.addColorStop(0, 'rgba(255, 224, 96, 0.04)');
+      grad.addColorStop(0.25, i % 3 === 0 ? 'rgba(255, 252, 220, 0.88)' : 'rgba(255, 212, 72, 0.62)');
+      grad.addColorStop(0.55, 'rgba(255, 168, 32, 0.18)');
+      grad.addColorStop(0.8, i % 2 === 0 ? 'rgba(255, 246, 170, 0.78)' : 'rgba(255, 196, 52, 0.5)');
+      grad.addColorStop(1, 'rgba(255, 224, 96, 0.04)');
+      g.fillStyle = grad;
+      g.fillRect(0, y, 512, h);
+    }
+    // 細銳高速氣流白線
+    g.strokeStyle = 'rgba(255, 255, 235, 0.92)';
+    g.lineWidth = 2.5;
+    for (let k = 0; k < 16; k++) {
+      const y0 = (k / 16) * 256;
+      g.beginPath();
+      g.moveTo((k * 73) % 512, y0);
+      g.quadraticCurveTo(((k * 73 + 140) % 512), y0 + 14, ((k * 73 + 280) % 512), y0 - 8);
+      g.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2.2, 1.5);
+    _rocGaleWindTexCache = tex;
+    return tex;
+  }
+
   function createRocGaleWaveMesh(scale = 1.0) {
     const grp = new THREE.Group();
     const s = scale;
+    const baseTex = _getRocGaleWindTex();
+    const outerTex = baseTex.clone ? baseTex.clone() : baseTex;
+    outerTex.needsUpdate = true;
+    const midTex = baseTex.clone ? baseTex.clone() : baseTex;
+    midTex.needsUpdate = true;
+    const coreTex = baseTex.clone ? baseTex.clone() : baseTex;
+    coreTex.needsUpdate = true;
 
-    // 1. 三層弧形立體高聳風牆（高度達 13*scale，真正像遮天狂風牆壓境，絕非扁平圓環！）
+    // 1. 三層弧形立體高聳風牆（綁定流動風紋貼圖，每一幀像真實狂風壓境般翻騰捲動！）
     const wallOuter = new THREE.Mesh(
-      new THREE.CylinderGeometry(11.5 * s, 14.2 * s, 12.5 * s, 24, 1, true, -Math.PI * 0.42, Math.PI * 0.84),
-      new THREE.MeshBasicMaterial({ color: 0xffa818, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.CylinderGeometry(11.6 * s, 14.4 * s, 13.0 * s, 24, 1, true, -Math.PI * 0.44, Math.PI * 0.88),
+      new THREE.MeshBasicMaterial({ map: outerTex, color: 0xffa818, transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: false })
     );
-    wallOuter.position.set(0, 5.5 * s, -4.5 * s);
+    wallOuter.position.set(0, 5.8 * s, -4.6 * s);
 
     const wallMid = new THREE.Mesh(
-      new THREE.CylinderGeometry(9.8 * s, 12.0 * s, 9.6 * s, 24, 1, true, -Math.PI * 0.38, Math.PI * 0.76),
-      new THREE.MeshBasicMaterial({ color: 0xffdc52, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.CylinderGeometry(9.8 * s, 12.2 * s, 9.8 * s, 24, 1, true, -Math.PI * 0.4, Math.PI * 0.8),
+      new THREE.MeshBasicMaterial({ map: midTex, color: 0xffe066, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false })
     );
-    wallMid.position.set(0, 4.4 * s, -3.5 * s);
+    wallMid.position.set(0, 4.5 * s, -3.5 * s);
 
     const wallCore = new THREE.Mesh(
-      new THREE.CylinderGeometry(8.6 * s, 9.8 * s, 5.4 * s, 22, 1, true, -Math.PI * 0.34, Math.PI * 0.68),
-      new THREE.MeshBasicMaterial({ color: 0xfffce0, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.CylinderGeometry(8.6 * s, 9.9 * s, 5.8 * s, 22, 1, true, -Math.PI * 0.35, Math.PI * 0.7),
+      new THREE.MeshBasicMaterial({ map: coreTex, color: 0xfffef0, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false })
     );
-    wallCore.position.set(0, 3.0 * s, -2.5 * s);
+    wallCore.position.set(0, 3.1 * s, -2.4 * s);
 
-    // 2. 四層交錯傾斜的高速氣流漩渦弧環
+    // 2. 四層獨立翻滾脈動的氣流漩渦弧環
     const vortexRings = new THREE.Group();
-    const vrMat = new THREE.MeshBasicMaterial({ color: 0xfff2a6, transparent: true, opacity: 0.78, depthWrite: false });
+    const vortexList = [];
+    const vrMat = new THREE.MeshBasicMaterial({ color: 0xfff2a6, transparent: true, opacity: 0.82, depthWrite: false });
     for (let v = 0; v < 4; v++) {
-      const vr = new THREE.Mesh(new THREE.TorusGeometry((9.2 + v * 1.4) * s, (0.36 - v * 0.04) * s, 6, 28, Math.PI * 0.92), vrMat);
-      vr.rotation.x = Math.PI * 0.5 + (v % 2 === 0 ? 0.14 : -0.14);
-      vr.rotation.z = -Math.PI * 0.46;
-      vr.position.set(0, (1.6 + v * 2.8) * s, -3.5 * s);
+      const vr = new THREE.Mesh(new THREE.TorusGeometry((9.2 + v * 1.45) * s, (0.36 - v * 0.04) * s, 6, 28, Math.PI * 0.95), vrMat);
+      const baseY = (1.6 + v * 2.9) * s;
+      vr.rotation.x = Math.PI * 0.5 + (v % 2 === 0 ? 0.16 : -0.16);
+      vr.rotation.z = -Math.PI * 0.47;
+      vr.position.set(0, baseY, -3.5 * s);
       vortexRings.add(vr);
+      vortexList.push({ mesh: vr, baseY, idx: v, phase: v * 1.55 });
     }
 
-    // 3. 14 道在颶風牆中狂嘯的【金鵬利羽與彎月風刃】
+    // 3. 16 片各自在狂風中翻滾螺旋狂飆的【精雕金紅利羽】
     const feathersGroup = new THREE.Group();
-    const featherGoldMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
-    const featherRedMat = new THREE.MeshBasicMaterial({ color: 0xff5a22, transparent: true, opacity: 0.86, side: THREE.DoubleSide, depthWrite: false });
-    for (let f = 0; f < 14; f++) {
-      const a = ((f / 13) - 0.5) * Math.PI * 0.78;
-      const rad = (10.5 + (f % 3) * 1.8) * s;
-      const fm = new THREE.Mesh(new THREE.ConeGeometry(0.42 * s, 3.6 * s, 4), f % 3 === 0 ? featherRedMat : featherGoldMat);
-      fm.position.set(Math.sin(a) * rad, (1.4 + (f % 5) * 2.2) * s, Math.cos(a) * rad - 4.0 * s);
-      fm.rotation.x = Math.PI * 0.5;
-      fm.rotation.z = -a * 0.6;
+    const feathersList = [];
+    const fSh = new THREE.Shape();
+    fSh.moveTo(0, 0); fSh.quadraticCurveTo(0.42 * s, 1.0 * s, 0.32 * s, 2.3 * s); fSh.lineTo(0, 3.4 * s);
+    fSh.lineTo(-0.32 * s, 2.3 * s); fSh.quadraticCurveTo(-0.42 * s, 1.0 * s, 0, 0); fSh.closePath();
+    const fGeo = new THREE.ShapeGeometry(fSh, 6);
+    const featherGoldMat = new THREE.MeshBasicMaterial({ color: 0xffe875, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false });
+    const featherRedMat = new THREE.MeshBasicMaterial({ color: 0xff5a22, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
+    for (let f = 0; f < 16; f++) {
+      const a0 = ((f / 15) - 0.5) * Math.PI * 0.82;
+      const rad = (9.8 + (f % 4) * 1.4) * s;
+      const baseY = (1.2 + (f % 5) * 2.3) * s;
+      const fm = new THREE.Mesh(fGeo, f % 3 === 0 ? featherRedMat : featherGoldMat);
+      fm.position.set(Math.sin(a0) * rad, baseY, Math.cos(a0) * rad - 4.0 * s);
       feathersGroup.add(fm);
+      feathersList.push({ mesh: fm, a0, rad, baseY, phase: f * 0.78, spin: (f % 2 === 0 ? 1 : -1) * (8.0 + (f % 4) * 2.5) });
     }
 
-    // 4. 貼地捲起的金色沙雲氣浪尾跡
+    // 4. 12 道高速向後抽離的【白色破空風切流光線】（讓狂風速度感與流動感瞬間爆棚！）
+    const windStreaksGroup = new THREE.Group();
+    const windStreaksList = [];
+    const streakMat = new THREE.MeshBasicMaterial({ color: 0xfffce6, transparent: true, opacity: 0.82, depthWrite: false });
+    for (let k = 0; k < 12; k++) {
+      const a = ((k / 11) - 0.5) * Math.PI * 0.78;
+      const rad = (9.4 + (k % 3) * 1.9) * s;
+      const y = (1.1 + (k % 4) * 2.8) * s;
+      const len = (5.5 + (k % 3) * 2.6) * s;
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.18 * s, 0.22 * s, len), streakMat);
+      st.position.set(Math.sin(a) * rad, y, Math.cos(a) * rad - 4.0 * s);
+      windStreaksGroup.add(st);
+      windStreaksList.push({ mesh: st, baseX: Math.sin(a) * rad, baseY: y, baseZ: Math.cos(a) * rad - 3.5 * s, phase: k / 12, travel: 11.5 * s });
+    }
+
+    // 5. 貼地翻湧捲起的金色沙雲氣浪尾跡
     const groundWake = new THREE.Mesh(
-      new THREE.RingGeometry(6.5 * s, 15.0 * s, 26, 1, -1.0, 2.0),
-      new THREE.MeshBasicMaterial({ color: 0xffe07d, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.RingGeometry(6.5 * s, 15.2 * s, 28, 1, -1.05, 2.1),
+      new THREE.MeshBasicMaterial({ map: outerTex, color: 0xffe07d, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
     );
     groundWake.rotation.x = Math.PI * 0.5; groundWake.position.set(0, 0.35, -3.5 * s);
 
-    grp.add(wallOuter, wallMid, wallCore, vortexRings, feathersGroup, groundWake);
-    grp.userData = { wallOuter, wallMid, wallCore, torus: vortexRings, feathersGroup, groundWake };
+    grp.add(wallOuter, wallMid, wallCore, vortexRings, feathersGroup, windStreaksGroup, groundWake);
+    grp.userData = {
+      scale: s, wallOuter, wallMid, wallCore, outerTex, midTex, coreTex,
+      torus: vortexRings, vortexList, feathersGroup, feathersList, windStreaksList, groundWake
+    };
     return grp;
+  }
+
+  // 【動態驅動狂風颶風牆】（每幀讓風紋高速滾動、氣流弧環翻湧、16片羽毛翻飛、12道風切流光抽離！）
+  function animateRocGaleWaveMesh(grp, dt, elapsed, age01 = 0) {
+    if (!grp || !grp.userData) return;
+    const u = grp.userData;
+    const s = u.scale || 1.0;
+
+    // 1. 三層風牆紋理錯速滾動＋呼吸起伏（活生生的狂風壓境！）
+    if (u.outerTex && u.outerTex.offset) { u.outerTex.offset.x -= dt * 2.4; u.outerTex.offset.y += dt * 1.1; }
+    if (u.midTex && u.midTex.offset) { u.midTex.offset.x += dt * 3.6; u.midTex.offset.y -= dt * 1.6; }
+    if (u.coreTex && u.coreTex.offset) { u.coreTex.offset.x -= dt * 5.2; u.coreTex.offset.y += dt * 2.2; }
+
+    if (u.wallOuter) {
+      u.wallOuter.rotation.y = Math.sin(elapsed * 7.5) * 0.08;
+      u.wallOuter.scale.y = 0.94 + Math.sin(elapsed * 14.0) * 0.1;
+    }
+    if (u.wallMid) {
+      u.wallMid.rotation.y = -Math.sin(elapsed * 9.5) * 0.1;
+      u.wallMid.scale.y = 0.95 + Math.cos(elapsed * 16.0) * 0.12;
+    }
+    if (u.wallCore) {
+      u.wallCore.rotation.y = Math.sin(elapsed * 12.5) * 0.12;
+    }
+
+    // 2. 四層漩渦弧環錯頻前湧翻滾
+    if (u.vortexList) {
+      for (let i = 0; i < u.vortexList.length; i++) {
+        const v = u.vortexList[i];
+        v.mesh.position.y = v.baseY + Math.sin(elapsed * 11.0 + v.phase) * 1.05 * s;
+        v.mesh.position.z = -3.5 * s + Math.cos(elapsed * 13.0 + v.phase) * 1.35 * s;
+        v.mesh.rotation.x = Math.PI * 0.5 + Math.sin(elapsed * 8.5 + v.phase) * 0.24;
+        const sc = 0.94 + Math.sin(elapsed * 14.0 + v.phase) * 0.11;
+        v.mesh.scale.set(sc, sc, 1);
+      }
+    }
+
+    // 3. 16 片金紅大鵬利羽在狂風牆中各自翻滾、螺旋上下狂飆！
+    if (u.feathersList) {
+      for (let i = 0; i < u.feathersList.length; i++) {
+        const f = u.feathersList[i];
+        const a = f.a0 + Math.sin(elapsed * 5.5 + f.phase) * 0.24;
+        const r = f.rad + Math.cos(elapsed * 9.0 + f.phase) * 1.15 * s;
+        f.mesh.position.set(
+          Math.sin(a) * r,
+          f.baseY + Math.sin(elapsed * 10.5 + f.phase) * 1.65 * s,
+          Math.cos(a) * r - 4.0 * s + Math.sin(elapsed * 12.0 + f.phase) * 1.2 * s
+        );
+        f.mesh.rotation.x += f.spin * dt;
+        f.mesh.rotation.y += f.spin * 0.7 * dt;
+        f.mesh.rotation.z = -a + Math.sin(elapsed * 8.0 + f.phase) * 0.6;
+      }
+    }
+
+    // 4. 12 道高速破空風切絲帶持續由前沿向後飛掠抽離！
+    if (u.windStreaksList) {
+      for (let i = 0; i < u.windStreaksList.length; i++) {
+        const st = u.windStreaksList[i];
+        const cyc = (st.phase + elapsed * 3.8) % 1.0;
+        st.mesh.position.set(
+          st.baseX + Math.sin(elapsed * 15 + i) * 0.5 * s,
+          st.baseY + Math.cos(elapsed * 12 + i) * 0.55 * s,
+          st.baseZ + (0.35 - cyc) * st.travel
+        );
+      }
+    }
+
+    // 5. 貼地氣浪隨推進自然擴張並微幅翻湧
+    const grow = 0.86 + age01 * 0.5;
+    grp.scale.set(grow, grow * (0.96 + Math.sin(elapsed * 12) * 0.06), grow);
+    if (u.groundWake) {
+      u.groundWake.rotation.z = Math.sin(elapsed * 10) * 0.14;
+    }
   }
 
   // 【超音速破空音爆錐】（衝刺 300 速 / 炙熱 300 速俯衝 / 極限 500 速隕落時包覆大鵬王全身的激波光錐！）
@@ -14884,6 +15027,7 @@ window.Entities3D = (() => {
     createRocSolarBeamMesh,
     createRocBeamImpactMesh,
     createRocGaleWaveMesh,
+    animateRocGaleWaveMesh,
     createRocSonicConeMesh,
     createRocDashLineMesh,
     createRocDiveReticleMesh,

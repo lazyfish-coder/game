@@ -25401,8 +25401,9 @@
       g.pos.addScaledVector(g.dir, g.speed * dt);
       g.mesh.position.copy(g.pos);
       const gAge = 1.0 - Math.max(0, g.life / 1.65);
-      g.mesh.scale.setScalar(0.85 + gAge * 0.48);
-      if (g.mesh.userData && g.mesh.userData.feathersGroup) g.mesh.userData.feathersGroup.position.y = Math.sin(gAge * 18) * 0.65;
+      if (window.Entities3D.animateRocGaleWaveMesh) window.Entities3D.animateRocGaleWaveMesh(g.mesh, dt, simElapsed, gAge);
+      g._wakeAcc = (g._wakeAcc || 0) + dt;
+      if (g._wakeAcc >= 0.09) { g._wakeAcc = 0; spawnSparkBurst(new THREE.Vector3(g.pos.x, g.pos.y + 3.0, g.pos.z), 0xffe46b, 4, 12.0); }
       for (let k = 0; k < targets.length; k++) {
         const t = targets[k];
         if (!t || !t.ref || !t.ref.alive || g.hitSet.has(t.ref)) continue;
@@ -25573,7 +25574,7 @@
         a.galeMesh.visible = true;
         a.galeMesh.position.set(player.pos.x - 4, player.pos.y + 1.5, player.pos.z);
         a.galeMesh.rotation.y = Math.PI * 0.5;
-        a.galeMesh.scale.setScalar(1.0 + p * 1.3);
+        if (window.Entities3D.animateRocGaleWaveMesh) window.Entities3D.animateRocGaleWaveMesh(a.galeMesh, dt, elapsed, p);
       }
       if (sub) sub.textContent = '🌪️ 金翅大鵬王雙翅一拍掀起遮天狂風——你被直接吹飛越過整座大山，拋向萬丈雲海之上的【懸空山巔】！！';
       const curX = a.startPos.x + (a.endPos.x - a.startPos.x) * sm;
@@ -25987,8 +25988,9 @@
       g.pos.addScaledVector(g.dir, g.speed * dt);
       g.mesh.position.copy(g.pos);
       const gAge = 1.0 - Math.max(0, g.life / 2.2);
-      g.mesh.scale.setScalar(0.88 + gAge * 0.52);
-      if (g.mesh.userData && g.mesh.userData.feathersGroup) g.mesh.userData.feathersGroup.position.y = Math.sin(gAge * 20) * 0.85;
+      if (window.Entities3D.animateRocGaleWaveMesh) window.Entities3D.animateRocGaleWaveMesh(g.mesh, dt, elapsed, gAge);
+      g._wakeAcc = (g._wakeAcc || 0) + dt;
+      if (g._wakeAcc >= 0.08) { g._wakeAcc = 0; spawnSparkBurst(new THREE.Vector3(g.pos.x, g.pos.y + 3.5, g.pos.z), 0xffe066, 5, 14.0); }
       if (!g.hit && !player.dead && Math.hypot(player.pos.x - g.pos.x, player.pos.z - g.pos.z) <= 18.0) {
         g.hit = true;
         if (player.dashTimer <= 0) {
@@ -26048,7 +26050,26 @@
     // 人型金翅大鵬王雙翼振翅＋雙臂爪擊動態（收翅俯衝緊收雙翼，平時威嚴振翅懸空！）
     const tucked = (b.state === 'dash_and_breath' && b.subPhase === 'dash') || (b.state === 'extreme_dive' && b.subPhase === 'dive') || (b.state === 'searing_carry' && b.subPhase !== 'windup');
     if (b.meshData) {
-      if (tucked) {
+      if (b.state === 'gale_clap') {
+        const gp = Math.min(1, b.stateTimer / 0.36);
+        if (gp < 0.72) {
+          // 雙翼蓄力大張向後拉開！
+          const pull = gp / 0.72;
+          b.meshData.wingL.rotation.y = 0.85 * pull;
+          b.meshData.wingR.rotation.y = -0.85 * pull;
+          b.meshData.wingL.rotation.z = 0.28 * pull;
+          b.meshData.wingR.rotation.z = -0.28 * pull;
+          b.meshData.body.rotation.x = -0.18 * pull;
+        } else {
+          // 雙翅猛力向前合拍掀出狂風！
+          const slam = (gp - 0.72) / 0.28;
+          b.meshData.wingL.rotation.y = 0.85 - slam * 1.95;
+          b.meshData.wingR.rotation.y = -0.85 + slam * 1.95;
+          b.meshData.wingL.rotation.z = 0.28 - slam * 0.48;
+          b.meshData.wingR.rotation.z = -0.28 + slam * 0.48;
+          b.meshData.body.rotation.x = -0.18 + slam * 0.42;
+        }
+      } else if (tucked) {
         b.meshData.wingL.rotation.y = 1.05;
         b.meshData.wingR.rotation.y = -1.05;
         b.meshData.wingL.rotation.z = -0.55;
@@ -26196,6 +26217,31 @@
           b.state = 'hover';
           b.skillCooldown = 2.8;
         }
+      }
+      b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+      b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    // 技能 2：【狂風】雙翅蓄力張開 → 猛力合拍掀出翻湧黃金颶風牆（10,000傷＋吹飛 100 公尺！）
+    if (b.state === 'gale_clap') {
+      b.stateTimer += dt;
+      if (!b.galeFired && b.stateTimer >= 0.28) {
+        b.galeFired = true;
+        const dir = new THREE.Vector3(dx / dist, 0, dz / dist);
+        const orig = new THREE.Vector3(b.pos.x + dir.x * 4.0, player.pos.y + 1.2, b.pos.z + dir.z * 4.0);
+        const gm = window.Entities3D.createRocGaleWaveMesh(2.2);
+        gm.position.copy(orig); gm.lookAt(orig.clone().add(dir));
+        scene.add(gm);
+        rocGaleWaves.push({ mesh: gm, pos: orig, dir, speed: 78.0, damage: sk.galeGust.damage || 10000, knockDist: sk.galeGust.knockbackDist || 100.0, hit: false, life: 2.2 });
+        AUDIO.bossHeavySlam();
+        AUDIO.swordWave();
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.0);
+        spawnRingVfx(new THREE.Vector3(b.pos.x, b.pos.y + b.flyAlt + 5.0, b.pos.z), 3.0, 26.0, 0xffe46b, 0.92, 0.28);
+      }
+      if (b.stateTimer >= 0.46) {
+        b.state = 'hover';
+        b.skillCooldown = 2.6;
       }
       b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
       b.meshData.root.rotation.y = b.rotY;
@@ -26442,15 +26488,9 @@
         AUDIO.dash();
         showToast('🦅 【金翅大鵬王・衝刺】先往後狂飛 200 公尺蓄勢，即將以 300 速撞擊（8,500傷）並銜接 5 秒炙熱光線吐息！！', 'warn');
       } else if (chosen === 'gale_gust') {
-        const dir = new THREE.Vector3(dx / dist, 0, dz / dist);
-        const orig = new THREE.Vector3(b.pos.x, player.pos.y + 1.5, b.pos.z);
-        const gm = window.Entities3D.createRocGaleWaveMesh(2.2);
-        gm.position.copy(orig); gm.lookAt(orig.clone().add(dir));
-        scene.add(gm);
-        rocGaleWaves.push({ mesh: gm, pos: orig, dir, speed: 78.0, damage: sk.galeGust.damage || 10000, knockDist: sk.galeGust.knockbackDist || 100.0, hit: false, life: 2.2 });
-        b.skillCooldown = 2.4;
-        AUDIO.bossHeavySlam();
-        showToast('🌪️ 【金翅大鵬王・狂風】雙翅一拍掀起遮天狂風！快衝刺閃避（否則受 10,000 傷並吹飛 100 公尺）！！', 'warn');
+        b.state = 'gale_clap'; b.stateTimer = 0; b.galeFired = false;
+        AUDIO.bossCharge(true);
+        showToast('🌪️ 【金翅大鵬王・狂風】雙翅大張猛力合拍，掀起翻湧遮天黃金狂風！快衝刺閃避（否則受 10,000 傷並吹飛 100 公尺）！！', 'warn');
       } else if (chosen === 'extreme_dive') {
         b.state = 'extreme_dive'; b.subPhase = 'ascend'; b.stateTimer = 0;
         b.extremeTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);

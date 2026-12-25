@@ -10361,17 +10361,20 @@
 
   function _getAllAliveCombatTargets() {
     const list = [];
-    mobs.forEach((m) => { if (m.alive) list.push({ pos: m.pos, ref: m, hit: (d) => damageMob(m, d, true), atk: (m.cfg && m.cfg.damage) || 80 }); });
-    elderClones.forEach((cl) => { if (cl.alive) list.push({ pos: cl.pos, ref: cl, hit: (d) => damageElderClone(cl, d, true), atk: cl.damage || 500 }); });
-    garudaSummonedGuards.forEach((gg) => { if (gg.alive) list.push({ pos: gg.pos, ref: gg, hit: (d) => damageGarudaGuard(gg, d, true), atk: 1000 }); });
+    mobs.forEach((m) => { if (m.alive) list.push({ pos: m.pos, ref: m, isBoss: false, radius: m.enemyKey === 'desert_sandworm' ? 2.4 : 1.15, hit: (d) => damageMob(m, d, true), atk: (m.cfg && m.cfg.damage) || 80 }); });
+    elderClones.forEach((cl) => { if (cl.alive) list.push({ pos: cl.pos, ref: cl, isBoss: false, radius: 1.8, hit: (d) => damageElderClone(cl, d, true), atk: cl.damage || 500 }); });
+    garudaSummonedGuards.forEach((gg) => { if (gg.alive) list.push({ pos: gg.pos, ref: gg, isBoss: false, radius: 2.2, hit: (d) => damageGarudaGuard(gg, d, true), atk: 1000 }); });
     const bosses = [
-      [boss, damageBoss, 60], [corpseDaoist, damageCorpseDaoist, 80], [bloodWolfKing, damageBloodWolfKing, 120],
-      [bloodWolfGod, damageBloodWolfGod, 250], [thousandFaces, damageThousandFaces, 100], [poisonWidow, damagePoisonWidow, 120],
-      [ironPalmBoss, damageIronPalmBoss, 180], [giantTurtleBoss, damageGiantTurtleBoss, 260], [waterKingBoss, damageWaterKingBoss, 300],
-      [zhaoWujiBoss, damageZhaoWujiBoss, 500], [namelessSoulBoss, damageNamelessSoulBoss, 600], [arrayElderBoss, damageArrayElderBoss, 450],
-      [gateGolemBoss, damageGateGolemBoss, 700], [secondElderBoss, damageSecondElderBoss, 550], [firstElderBoss, damageFirstElderBoss, 650], [sectMasterBoss, damageSectMasterBoss, 750], [berserkApeBoss, damageBerserkApeBoss, 850], [redScorpionBoss, damageRedScorpionBoss, 1000], [sandwormKingBoss, damageSandwormKingBoss, 1500], [garudaPriestBoss, damageGarudaPriestBoss, 1200], [lengWushuangBoss, damageLengWushuangBoss, 3000], [swampDragonBoss, damageSwampDragonBoss, 3500]
+      [boss, damageBoss, 60, 1.8], [corpseDaoist, damageCorpseDaoist, 80, 1.5], [bloodWolfKing, damageBloodWolfKing, 120, 2.3],
+      [bloodWolfGod, damageBloodWolfGod, 250, 3.6], [thousandFaces, damageThousandFaces, 100, 1.6], [poisonWidow, damagePoisonWidow, 120, 1.6],
+      [ironPalmBoss, damageIronPalmBoss, 180, 2.2], [giantTurtleBoss, damageGiantTurtleBoss, 260, 4.6], [waterKingBoss, damageWaterKingBoss, 300, 2.6],
+      [zhaoWujiBoss, damageZhaoWujiBoss, 500, 2.4], [namelessSoulBoss, damageNamelessSoulBoss, 600, 2.5], [arrayElderBoss, damageArrayElderBoss, 450, 2.5],
+      [gateGolemBoss, damageGateGolemBoss, 700, 2.9], [secondElderBoss, damageSecondElderBoss, 550, 2.8], [firstElderBoss, damageFirstElderBoss, 650, 2.8],
+      [sectMasterBoss, damageSectMasterBoss, 750, 3.0], [berserkApeBoss, damageBerserkApeBoss, 850, 3.8], [redScorpionBoss, damageRedScorpionBoss, 1000, 3.4],
+      [sandwormKingBoss, damageSandwormKingBoss, 1500, 14.0], [garudaPriestBoss, damageGarudaPriestBoss, 1200, 3.8],
+      [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8]
     ];
-    bosses.forEach(([b, fn, atk]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, hit: (d) => fn(d, true), atk }); });
+    bosses.forEach(([b, fn, atk, radius]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, isBoss: true, radius, hit: (d) => fn(d, true), atk }); });
     return list;
   }
 
@@ -21812,21 +21815,157 @@
     updateHUD();
   }
 
+  // ❄️ 【寒冰劍・冰封系統】小怪一刀立即冰凍 2.5 秒 · Boss 累計命中 10 次強制冰凍 2.5 秒！
+  const iceFrozenBlocks = new Map(); // entityRef -> { mesh, scale }
+  const iceFrostTrackedBosses = new Set();
+
+  function _isIceTargetTrackable(t) {
+    if (!t || !t.ref || !t.ref.alive) return false;
+    if (t.ref === thousandFaces && (!thousandFaces.engaged || thousandFaces.vanished)) return false;
+    if (t.ref === ironPalmBoss && ironPalmBoss.inSky) return false;
+    if (t.ref === sandwormKingBoss && sandwormKingBoss.underground) return false;
+    return true;
+  }
+
+  function _getIceTargetAimPoint(t, outVec) {
+    const r = t.ref;
+    const alt = (r && typeof r.flyAlt === 'number') ? r.flyAlt : 0;
+    let h = 1.6;
+    if (r === swampDragonBoss) h = 5.2;
+    else if (r === sandwormKingBoss) h = 8.0;
+    else if (r === giantTurtleBoss || r === berserkApeBoss) h = 3.2;
+    else if (t.isBoss) h = 2.4;
+    return outVec.set(t.pos.x, t.pos.y + alt + h, t.pos.z);
+  }
+
+  function _attachOrRefreshIceBlock(ref, pos, scale) {
+    let rec = iceFrozenBlocks.get(ref);
+    if (!rec) {
+      const mesh = window.Entities3D.createPlayerIceFreezeBlockMesh();
+      mesh.scale.setScalar(scale);
+      const alt = (typeof ref.flyAlt === 'number') ? ref.flyAlt : 0;
+      mesh.position.set(pos.x, pos.y + alt, pos.z);
+      scene.add(mesh);
+      rec = { mesh, scale };
+      iceFrozenBlocks.set(ref, rec);
+    }
+    return rec;
+  }
+
+  function applyIceSwordFrostHit(targetRef, isBoss, targetPos, radiusHint = 1.6) {
+    if (!targetRef || !targetRef.alive) return;
+    const now = performance.now();
+    const alt = (typeof targetRef.flyAlt === 'number') ? targetRef.flyAlt : 0;
+    const vfxPos = new THREE.Vector3(targetPos.x, targetPos.y + alt + (isBoss ? 2.6 : 1.5), targetPos.z);
+
+    if (!isBoss) {
+      // 小怪一刀立即冰凍 2.5 秒！
+      const wasFrozen = (targetRef.iceFreezeTimer || 0) > 0;
+      targetRef.iceFreezeTimer = 2.5;
+      const sc = Math.max(0.85, Math.min(2.0, (radiusHint || 1.1) * 0.88));
+      _attachOrRefreshIceBlock(targetRef, targetPos, sc);
+      if (!wasFrozen || !targetRef._lastIceFloatAt || now - targetRef._lastIceFloatAt > 450) {
+        targetRef._lastIceFloatAt = now;
+        spawnSparkBurst(vfxPos, 0x9ef6ff, 10, 6.5);
+        addFloatingText(new THREE.Vector3(vfxPos.x, vfxPos.y + 1.2, vfxPos.z), '❄️ 冰封 2.5s', '#7dd3fc', 20);
+      }
+      return;
+    }
+
+    // Boss：若已在冰凍中不再疊層；未冰凍時每次命中 +1 層，達 10 次強制冰凍 2.5 秒！
+    if ((targetRef.iceFreezeTimer || 0) > 0) return;
+    targetRef.iceFrostStacks = (targetRef.iceFrostStacks || 0) + 1;
+    targetRef.iceFrostDecayTimer = 8.0;
+    iceFrostTrackedBosses.add(targetRef);
+
+    if (targetRef.iceFrostStacks >= 10) {
+      targetRef.iceFrostStacks = 0;
+      targetRef.iceFreezeTimer = 2.5;
+      let bossScale = Math.max(1.55, Math.min(6.2, (radiusHint || 2.8) * 0.72));
+      if (targetRef === swampDragonBoss) bossScale = 3.4;
+      else if (targetRef === sandwormKingBoss) bossScale = 6.2;
+      _attachOrRefreshIceBlock(targetRef, targetPos, bossScale);
+      AUDIO.bossCharge(false);
+      spawnRingVfx(new THREE.Vector3(targetPos.x, targetPos.y + alt + 0.3, targetPos.z), 1.5, bossScale * 4.5, 0x7dd3fc, 0.85, 0.32);
+      spawnSparkBurst(vfxPos, 0xe0faff, 24, 13.0);
+      addFloatingText(new THREE.Vector3(vfxPos.x, vfxPos.y + bossScale * 1.4, vfxPos.z), '🧊 寒冰凍結！2.5秒', '#a5f3fc', 30);
+      showToast('❄️ 【寒冰劍・十擊凝霜】累計命中 Boss 10 次，強制冰凍 Boss 2.5 秒！！', 'gold');
+    } else {
+      spawnSparkBurst(vfxPos, 0x7dd3fc, 5, 5.0);
+      addFloatingText(new THREE.Vector3(vfxPos.x, vfxPos.y + 1.8, vfxPos.z), `❄️ 寒霜 ${targetRef.iceFrostStacks}/10`, '#bae6fd', 18);
+    }
+  }
+
+  function updateIceSwordFrozenEntities(dt, elapsed) {
+    // 1. 遞減所有冰凍目標的冰凍時間並同步冰塊特效，解凍或死亡時碎裂消散！
+    iceFrozenBlocks.forEach((rec, ref) => {
+      if (ref.iceFreezeTimer > 0) ref.iceFreezeTimer = Math.max(0, ref.iceFreezeTimer - dt);
+      if (!ref.alive || ref.iceFreezeTimer <= 0) {
+        scene.remove(rec.mesh);
+        iceFrozenBlocks.delete(ref);
+        if (ref.pos) {
+          const alt = (typeof ref.flyAlt === 'number') ? ref.flyAlt : 0;
+          spawnSparkBurst(new THREE.Vector3(ref.pos.x, ref.pos.y + alt + 1.6, ref.pos.z), 0x9ef6ff, 12, 8.5);
+        }
+        return;
+      }
+      if (ref.pos) {
+        const alt = (typeof ref.flyAlt === 'number') ? ref.flyAlt : 0;
+        rec.mesh.position.set(ref.pos.x, ref.pos.y + alt, ref.pos.z);
+        rec.mesh.rotation.y += dt * 0.55;
+        const pulse = rec.scale * (1 + Math.sin(elapsed * 9) * 0.025);
+        rec.mesh.scale.setScalar(pulse);
+      }
+    });
+    // 2. Boss 寒霜印記若 8 秒無再命中則自然消退
+    iceFrostTrackedBosses.forEach((bRef) => {
+      if (!bRef || !bRef.alive) {
+        if (bRef) bRef.iceFrostStacks = 0;
+        iceFrostTrackedBosses.delete(bRef);
+        return;
+      }
+      if ((bRef.iceFreezeTimer || 0) > 0) return;
+      if ((bRef.iceFrostDecayTimer || 0) > 0) {
+        bRef.iceFrostDecayTimer -= dt;
+        if (bRef.iceFrostDecayTimer <= 0) {
+          bRef.iceFrostStacks = 0;
+          iceFrostTrackedBosses.delete(bRef);
+        }
+      }
+    });
+  }
+
   function spawnIceSwordTripleSpikes(stats) {
     const baseDir = new THREE.Vector3(Math.sin(player.rotY), 0, Math.cos(player.rotY)).normalize();
     const baseAng = Math.atan2(baseDir.x, baseDir.z);
-    const angles = [-0.22, 0, 0.22];
+    const angles = [-0.34, 0, 0.34];
     const dmg = Math.max(10, Math.round(stats.attack * 0.85));
-    angles.forEach((off) => {
+
+    // 搜尋 135m 內可追蹤敵人（依距離排序，優先鎖定近處目標／Boss！）
+    const nearby = _getAllAliveCombatTargets()
+      .filter((t) => _isIceTargetTrackable(t) && Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z) <= 135.0)
+      .sort((a, b) => Math.hypot(a.pos.x - player.pos.x, a.pos.z - player.pos.z) - Math.hypot(b.pos.x - player.pos.x, b.pos.z - player.pos.z));
+
+    angles.forEach((off, idx) => {
       const a = baseAng + off;
-      const d = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)).normalize();
-      const orig = new THREE.Vector3(player.pos.x + d.x * 1.5, player.pos.y + 1.6, player.pos.z + d.z * 1.5);
-      const m = window.Entities3D.createIceSpikeMesh(0.75);
+      const d = new THREE.Vector3(Math.sin(a), 0.1 + (idx === 1 ? 0.04 : 0), Math.cos(a)).normalize();
+      const orig = new THREE.Vector3(player.pos.x + d.x * 1.5, player.pos.y + 1.65, player.pos.z + d.z * 1.5);
+      const m = window.Entities3D.createIceSpikeMesh(0.78);
       m.position.copy(orig);
       m.lookAt(orig.clone().add(d));
       m.rotateX(Math.PI * 0.5);
       scene.add(m);
-      playerIceSwordSpikes.push({ mesh: m, pos: orig.clone(), dir: d, speed: 52.0, damage: dmg, life: 1.55, hitSet: new Set() });
+      const lockedTarget = nearby.length > 0 ? nearby[idx % nearby.length] : null;
+      playerIceSwordSpikes.push({
+        mesh: m,
+        pos: orig.clone(),
+        dir: d,
+        target: lockedTarget,
+        speed: 60.0,
+        damage: dmg,
+        life: 2.8,
+        hitSet: new Set()
+      });
     });
   }
 
@@ -21877,21 +22016,53 @@
       }
     }
 
-    // 2. 特級冰劍每擊飛射的 3 枚冰刺
+    // 2. 特級冰劍每擊飛射的 3 枚【自動追蹤】極寒冰刺（命中即觸發小怪一刀冰封 / Boss 十次冰凍 2.5 秒！）
+    const _spikeAimTmp = new THREE.Vector3();
+    const _spikeDesiredTmp = new THREE.Vector3();
     for (let i = playerIceSwordSpikes.length - 1; i >= 0; i--) {
       const sp = playerIceSwordSpikes[i];
       sp.life -= dt;
+      const targets = _getAllAliveCombatTargets();
+
+      // 動態追蹤：若原鎖定目標已陣亡或消失，即時重鎖 135m 內最近敵人！
+      if (!sp.target || !_isIceTargetTrackable(sp.target) || sp.hitSet.has(sp.target.ref)) {
+        sp.target = null;
+        let bestD = 135.0;
+        for (let k = 0; k < targets.length; k++) {
+          const t = targets[k];
+          if (!_isIceTargetTrackable(t) || sp.hitSet.has(t.ref)) continue;
+          const d = Math.hypot(t.pos.x - sp.pos.x, t.pos.z - sp.pos.z);
+          if (d < bestD) { bestD = d; sp.target = t; }
+        }
+      }
+      if (sp.target) {
+        _getIceTargetAimPoint(sp.target, _spikeAimTmp);
+        _spikeDesiredTmp.subVectors(_spikeAimTmp, sp.pos);
+        if (_spikeDesiredTmp.lengthSq() > 0.001) {
+          _spikeDesiredTmp.normalize();
+          const turn = Math.min(1, dt * 12.5);
+          sp.dir.lerp(_spikeDesiredTmp, turn).normalize();
+        }
+      }
+
       sp.pos.addScaledVector(sp.dir, sp.speed * dt);
       sp.mesh.position.copy(sp.pos);
-      const targets = _getAllAliveCombatTargets();
+      sp.mesh.lookAt(sp.pos.x + sp.dir.x * 10, sp.pos.y + sp.dir.y * 10, sp.pos.z + sp.dir.z * 10);
+      sp.mesh.rotateX(Math.PI * 0.5);
+
       let consumed = false;
       for (let k = 0; k < targets.length; k++) {
         const t = targets[k];
-        if (!t || !t.ref || !t.ref.alive || sp.hitSet.has(t.ref)) continue;
-        if (Math.hypot(t.pos.x - sp.pos.x, t.pos.z - sp.pos.z) <= (t.radius || 2.0) + 1.8) {
+        if (!_isIceTargetTrackable(t) || sp.hitSet.has(t.ref)) continue;
+        const alt = (typeof t.ref.flyAlt === 'number') ? t.ref.flyAlt : 0;
+        const hitR = (t.radius || 2.0) + 1.9;
+        const horizD = Math.hypot(t.pos.x - sp.pos.x, t.pos.z - sp.pos.z);
+        const vertD = Math.abs((t.pos.y + alt + (t.isBoss ? 2.8 : 1.4)) - sp.pos.y);
+        if (horizD <= hitR && vertD <= Math.max(4.5, hitR * 1.35)) {
           sp.hitSet.add(t.ref);
           t.hit(sp.damage, false);
-          spawnSparkBurst(sp.pos, 0x9ef6ff, 6, 5.5);
+          if (t.ref.alive) applyIceSwordFrostHit(t.ref, t.isBoss, t.pos, t.radius || 1.8);
+          spawnSparkBurst(sp.pos, 0x9ef6ff, 7, 6.0);
           consumed = true;
           break;
         }
@@ -29689,99 +29860,103 @@
     const reach = isThirdHit ? 4.4 : 3.7;
     let hitAny = false;
 
-    const checkHit = (targetPos, targetRadius, onHit) => {
+    const wieldingIceSword = isPlayerWieldingIceSpecialSword();
+    const checkHit = (targetPos, targetRadius, onHit, targetRef = null, isBoss = false) => {
       if (Math.abs(targetPos.y - player.pos.y) > 3.2) return;
       const toTarget = new THREE.Vector3(targetPos.x - player.pos.x, 0, targetPos.z - player.pos.z);
       const dist = toTarget.length();
       if (dist <= reach + targetRadius) {
         if (dist < 1.3 || forward.dot(toTarget.normalize()) > -0.18) {
           onHit();
+          if (wieldingIceSword && targetRef && targetRef.alive) {
+            applyIceSwordFrostHit(targetRef, isBoss, targetPos, targetRadius);
+          }
           hitAny = true;
         }
       }
     };
 
     mobs.forEach((m) => {
-      if (m.alive) checkHit(m.pos, 0.88, () => damageMob(m, dmg, isThirdHit));
+      if (m.alive) checkHit(m.pos, 0.88, () => damageMob(m, dmg, isThirdHit), m, false);
     });
     summonedCorpses.forEach((c) => {
-      if (c.alive) checkHit(c.pos, 0.85, () => damageSummonedCorpse(c, dmg, isThirdHit));
+      if (c.alive) checkHit(c.pos, 0.85, () => damageSummonedCorpse(c, dmg, isThirdHit), c, false);
     });
 
     if (boss && boss.alive) {
-      checkHit(boss.pos, 1.75, () => damageBoss(dmg, isThirdHit));
+      checkHit(boss.pos, 1.75, () => damageBoss(dmg, isThirdHit), boss, true);
     }
     if (corpseDaoist && corpseDaoist.alive) {
-      checkHit(corpseDaoist.pos, 1.35, () => damageCorpseDaoist(dmg, isThirdHit));
+      checkHit(corpseDaoist.pos, 1.35, () => damageCorpseDaoist(dmg, isThirdHit), corpseDaoist, true);
     }
     if (bloodWolfKing && bloodWolfKing.alive) {
-      checkHit(bloodWolfKing.pos, 2.2, () => damageBloodWolfKing(dmg, isThirdHit));
+      checkHit(bloodWolfKing.pos, 2.2, () => damageBloodWolfKing(dmg, isThirdHit), bloodWolfKing, true);
     }
     if (thousandFaces && thousandFaces.alive && !thousandFaces.vanished) {
-      checkHit(thousandFaces.pos, 1.45, () => damageThousandFaces(dmg, isThirdHit));
+      checkHit(thousandFaces.pos, 1.45, () => damageThousandFaces(dmg, isThirdHit), thousandFaces, true);
     }
     if (poisonWidow && poisonWidow.alive) {
-      checkHit(poisonWidow.pos, 1.45, () => damagePoisonWidow(dmg, isThirdHit));
+      checkHit(poisonWidow.pos, 1.45, () => damagePoisonWidow(dmg, isThirdHit), poisonWidow, true);
     }
     if (ironPalmBoss && ironPalmBoss.alive && !ironPalmBoss.inSky) {
-      checkHit(ironPalmBoss.pos, 2.0, () => damageIronPalmBoss(dmg, isThirdHit));
+      checkHit(ironPalmBoss.pos, 2.0, () => damageIronPalmBoss(dmg, isThirdHit), ironPalmBoss, true);
     }
     if (bloodWolfGod && bloodWolfGod.alive) {
-      checkHit(bloodWolfGod.pos, 3.6, () => damageBloodWolfGod(dmg, isThirdHit));
+      checkHit(bloodWolfGod.pos, 3.6, () => damageBloodWolfGod(dmg, isThirdHit), bloodWolfGod, true);
     }
     if (giantTurtleBoss && giantTurtleBoss.alive) {
-      checkHit(giantTurtleBoss.pos, 4.4, () => damageGiantTurtleBoss(dmg, isThirdHit));
+      checkHit(giantTurtleBoss.pos, 4.4, () => damageGiantTurtleBoss(dmg, isThirdHit), giantTurtleBoss, true);
     }
     if (waterKingBoss && waterKingBoss.alive) {
-      checkHit(waterKingBoss.pos, 2.5, () => damageWaterKingBoss(dmg, isThirdHit));
+      checkHit(waterKingBoss.pos, 2.5, () => damageWaterKingBoss(dmg, isThirdHit), waterKingBoss, true);
     }
     if (zhaoWujiBoss && zhaoWujiBoss.alive) {
-      checkHit(zhaoWujiBoss.pos, 2.2, () => damageZhaoWujiBoss(dmg, isThirdHit));
+      checkHit(zhaoWujiBoss.pos, 2.2, () => damageZhaoWujiBoss(dmg, isThirdHit), zhaoWujiBoss, true);
     }
     if (namelessSoulBoss && namelessSoulBoss.alive) {
-      checkHit(namelessSoulBoss.pos, 2.4, () => damageNamelessSoulBoss(dmg, isThirdHit));
+      checkHit(namelessSoulBoss.pos, 2.4, () => damageNamelessSoulBoss(dmg, isThirdHit), namelessSoulBoss, true);
     }
     if (arrayElderBoss && arrayElderBoss.alive) {
-      checkHit(arrayElderBoss.pos, 2.4, () => damageArrayElderBoss(dmg, isThirdHit));
+      checkHit(arrayElderBoss.pos, 2.4, () => damageArrayElderBoss(dmg, isThirdHit), arrayElderBoss, true);
     }
     if (gateGolemBoss && gateGolemBoss.alive) {
-      checkHit(gateGolemBoss.pos, 2.8, () => damageGateGolemBoss(dmg, isThirdHit));
+      checkHit(gateGolemBoss.pos, 2.8, () => damageGateGolemBoss(dmg, isThirdHit), gateGolemBoss, true);
     }
     if (secondElderBoss && secondElderBoss.alive) {
-      checkHit(secondElderBoss.pos, 2.8, () => damageSecondElderBoss(dmg, isThirdHit));
+      checkHit(secondElderBoss.pos, 2.8, () => damageSecondElderBoss(dmg, isThirdHit), secondElderBoss, true);
     }
     if (firstElderBoss && firstElderBoss.alive) {
-      checkHit(firstElderBoss.pos, 2.8, () => damageFirstElderBoss(dmg, isThirdHit));
+      checkHit(firstElderBoss.pos, 2.8, () => damageFirstElderBoss(dmg, isThirdHit), firstElderBoss, true);
     }
     if (sectMasterBoss && sectMasterBoss.alive) {
-      checkHit(sectMasterBoss.pos, 3.0, () => damageSectMasterBoss(dmg, isThirdHit));
+      checkHit(sectMasterBoss.pos, 3.0, () => damageSectMasterBoss(dmg, isThirdHit), sectMasterBoss, true);
     }
     if (berserkApeBoss && berserkApeBoss.alive) {
-      checkHit(berserkApeBoss.pos, 3.8, () => damageBerserkApeBoss(dmg, isThirdHit));
+      checkHit(berserkApeBoss.pos, 3.8, () => damageBerserkApeBoss(dmg, isThirdHit), berserkApeBoss, true);
     }
     if (redScorpionBoss && redScorpionBoss.alive) {
-      checkHit(redScorpionBoss.pos, 3.4, () => damageRedScorpionBoss(dmg, isThirdHit));
+      checkHit(redScorpionBoss.pos, 3.4, () => damageRedScorpionBoss(dmg, isThirdHit), redScorpionBoss, true);
     }
     if (sandwormKingBoss && sandwormKingBoss.alive && !sandwormKingBoss.underground) {
-      checkHit(sandwormKingBoss.pos, 14.0, () => damageSandwormKingBoss(dmg, isThirdHit));
+      checkHit(sandwormKingBoss.pos, 14.0, () => damageSandwormKingBoss(dmg, isThirdHit), sandwormKingBoss, true);
     }
     if (garudaPriestBoss && garudaPriestBoss.alive) {
-      checkHit(garudaPriestBoss.pos, 3.8, () => damageGarudaPriestBoss(dmg, isThirdHit));
+      checkHit(garudaPriestBoss.pos, 3.8, () => damageGarudaPriestBoss(dmg, isThirdHit), garudaPriestBoss, true);
     }
     if (lengWushuangBoss && lengWushuangBoss.alive) {
-      checkHit(lengWushuangBoss.pos, 4.0, () => damageLengWushuangBoss(dmg, isThirdHit));
+      checkHit(lengWushuangBoss.pos, 4.0, () => damageLengWushuangBoss(dmg, isThirdHit), lengWushuangBoss, true);
     }
     if (swampDragonBoss && swampDragonBoss.alive) {
-      checkHit(swampDragonBoss.pos, 5.5, () => damageSwampDragonBoss(dmg, isThirdHit));
+      checkHit(swampDragonBoss.pos, 5.5, () => damageSwampDragonBoss(dmg, isThirdHit), swampDragonBoss, true);
     }
     garudaSummonedGuards.forEach((gg) => {
-      if (gg.alive) checkHit(gg.pos, 2.6, () => damageGarudaGuard(gg, dmg, isThirdHit));
+      if (gg.alive) checkHit(gg.pos, 2.6, () => damageGarudaGuard(gg, dmg, isThirdHit), gg, false);
     });
     elderClones.forEach((cl) => {
-      if (cl.alive) checkHit(cl.pos, 2.0, () => damageElderClone(cl, dmg, isThirdHit));
+      if (cl.alive) checkHit(cl.pos, 2.0, () => damageElderClone(cl, dmg, isThirdHit), cl, false);
     });
     ancientWaterSouls.forEach((as) => {
-      if (as.alive) checkHit(as.pos, 1.2, () => damageAncientWaterSoul(as, dmg, isThirdHit));
+      if (as.alive) checkHit(as.pos, 1.2, () => damageAncientWaterSoul(as, dmg, isThirdHit), as, false);
     });
     // 揮劍敲響山頂【青雲古鐘】！
     if (world && world.BELL_PEAK_CENTER) {
@@ -29791,7 +29966,7 @@
       }
     }
     summonedBloodWolves.forEach((sw) => {
-      if (sw.alive) checkHit(sw.pos, 0.95, () => damageSummonedBloodWolf(sw, dmg, isThirdHit));
+      if (sw.alive) checkHit(sw.pos, 0.95, () => damageSummonedBloodWolf(sw, dmg, isThirdHit), sw, false);
     });
 
     updateHUD();
@@ -31522,6 +31697,7 @@
 
       if (m.attackCd > 0) m.attackCd -= dt;
       if (m.attackAnim > 0) m.attackAnim -= dt;
+      if (m.iceFreezeTimer > 0) continue; // ❄️ 寒冰劍冰封中：無法移動與攻擊！
       if (m.rootedTimer > 0) m.rootedTimer = Math.max(0, m.rootedTimer - dt);
       if (m.slowTimer > 0) m.slowTimer = Math.max(0, m.slowTimer - dt);
       if (m.blinkCd > 0) m.blinkCd -= dt;
@@ -38445,36 +38621,37 @@
         updatePlayer(worldSlowMoTimer > 0 ? dt * 0.72 : dt, simElapsed);
         updateMobs(dt, simElapsed);
         syncDistantBossCulling(dt);
-        if (_bossShouldTick(boss)) updateBoss(dt, simElapsed);
-        if (_bossShouldTick(corpseDaoist) || summonedCorpses.length > 0) updateCorpseDaoistAndSummons(dt, simElapsed);
-        if (_bossShouldTick(bloodWolfKing)) updateBloodWolfKing(dt, simElapsed);
+        if (!(boss && boss.iceFreezeTimer > 0) && _bossShouldTick(boss)) updateBoss(dt, simElapsed);
+        if (!(corpseDaoist && corpseDaoist.iceFreezeTimer > 0) && (_bossShouldTick(corpseDaoist) || summonedCorpses.length > 0)) updateCorpseDaoistAndSummons(dt, simElapsed);
+        if (!(bloodWolfKing && bloodWolfKing.iceFreezeTimer > 0) && _bossShouldTick(bloodWolfKing)) updateBloodWolfKing(dt, simElapsed);
         updateSpaceSlashVfx(dt);
-        if (_bossShouldTick(bloodWolfGod) || summonedBloodWolves.length > 0) updateBloodWolfGod(dt, simElapsed);
+        if (!(bloodWolfGod && bloodWolfGod.iceFreezeTimer > 0) && (_bossShouldTick(bloodWolfGod) || summonedBloodWolves.length > 0)) updateBloodWolfGod(dt, simElapsed);
         updatePlayerBloodQiStorm(dt);
         updateMarketCitizens(dt, simElapsed);
         updateQingyunPasserbyDisciples(dt, simElapsed);
         updateLawlessCityNpcs(dt, simElapsed);
-        if (_bossShouldTick(thousandFaces)) updateThousandFaces(dt, simElapsed);
-        if (_bossShouldTick(poisonWidow)) updatePoisonWidow(dt, simElapsed);
-        if (_bossShouldTick(ironPalmBoss)) updateIronPalmBoss(dt, simElapsed);
-        if (_bossShouldTick(giantTurtleBoss) || ancientWaterSouls.length > 0 || tsunamiWaves.length > 0 || fountainZones.length > 0) updateGiantTurtleBoss(dt, simElapsed);
+        if (!(thousandFaces && thousandFaces.iceFreezeTimer > 0) && _bossShouldTick(thousandFaces)) updateThousandFaces(dt, simElapsed);
+        if (!(poisonWidow && poisonWidow.iceFreezeTimer > 0) && _bossShouldTick(poisonWidow)) updatePoisonWidow(dt, simElapsed);
+        if (!(ironPalmBoss && ironPalmBoss.iceFreezeTimer > 0) && _bossShouldTick(ironPalmBoss)) updateIronPalmBoss(dt, simElapsed);
+        if (!(giantTurtleBoss && giantTurtleBoss.iceFreezeTimer > 0) && (_bossShouldTick(giantTurtleBoss) || ancientWaterSouls.length > 0 || tsunamiWaves.length > 0 || fountainZones.length > 0)) updateGiantTurtleBoss(dt, simElapsed);
         updateHeavenSplitVfx(dt);
         updatePlayerHeavenSplitAnim(dt);
-        if (_bossShouldTick(waterKingBoss) || kingThrownTrident) updateWaterKingBoss(dt, simElapsed);
-        if (_bossShouldTick(zhaoWujiBoss) || zhaoDebrisList.length > 0 || zhaoAfterimages.length > 0) updateZhaoWujiBoss(dt, simElapsed);
-        if (_bossShouldTick(namelessSoulBoss) || namelessSkyWaves.length > 0 || namelessGodSlashes.length > 0 || namelessRainBolts.length > 0 || namelessRainState.active) updateNamelessSoulBoss(dt, simElapsed);
-        if (_bossShouldTick(arrayElderBoss) || elderClones.length > 0) updateArrayElderBoss(dt, simElapsed);
-        if (_bossShouldTick(gateGolemBoss, 210)) updateGateGolemBoss(effDt, simElapsed);
-        if (_bossShouldTick(secondElderBoss, 210) || secondElderProjs.length > 0) updateSecondElderBoss(effDt, simElapsed);
-        if (_bossShouldTick(firstElderBoss, 210) || firstElderProjs.length > 0 || firstElderFirePatches.length > 0 || firstElderFirePillars.length > 0 || firstElderMeteors.length > 0 || firstElderHellHand.active) updateFirstElderBoss(effDt, simElapsed);
-        if (_bossShouldTick(sectMasterBoss, 210) || sectMasterProjs.length > 0 || sectMasterFirePatches.length > 0 || sectMasterSwordPillars.length > 0 || sectMasterDomainSwords.length > 0 || sectMasterMeteors.length > 0) updateSectMasterBoss(effDt, simElapsed);
+        if (!(waterKingBoss && waterKingBoss.iceFreezeTimer > 0) && (_bossShouldTick(waterKingBoss) || kingThrownTrident)) updateWaterKingBoss(dt, simElapsed);
+        if (!(zhaoWujiBoss && zhaoWujiBoss.iceFreezeTimer > 0) && (_bossShouldTick(zhaoWujiBoss) || zhaoDebrisList.length > 0 || zhaoAfterimages.length > 0)) updateZhaoWujiBoss(dt, simElapsed);
+        if (!(namelessSoulBoss && namelessSoulBoss.iceFreezeTimer > 0) && (_bossShouldTick(namelessSoulBoss) || namelessSkyWaves.length > 0 || namelessGodSlashes.length > 0 || namelessRainBolts.length > 0 || namelessRainState.active)) updateNamelessSoulBoss(dt, simElapsed);
+        if (!(arrayElderBoss && arrayElderBoss.iceFreezeTimer > 0) && (_bossShouldTick(arrayElderBoss) || elderClones.length > 0)) updateArrayElderBoss(dt, simElapsed);
+        if (!(gateGolemBoss && gateGolemBoss.iceFreezeTimer > 0) && _bossShouldTick(gateGolemBoss, 210)) updateGateGolemBoss(effDt, simElapsed);
+        if (!(secondElderBoss && secondElderBoss.iceFreezeTimer > 0) && (_bossShouldTick(secondElderBoss, 210) || secondElderProjs.length > 0)) updateSecondElderBoss(effDt, simElapsed);
+        if (!(firstElderBoss && firstElderBoss.iceFreezeTimer > 0) && (_bossShouldTick(firstElderBoss, 210) || firstElderProjs.length > 0 || firstElderFirePatches.length > 0 || firstElderFirePillars.length > 0 || firstElderMeteors.length > 0 || firstElderHellHand.active)) updateFirstElderBoss(effDt, simElapsed);
+        if (!(sectMasterBoss && sectMasterBoss.iceFreezeTimer > 0) && (_bossShouldTick(sectMasterBoss, 210) || sectMasterProjs.length > 0 || sectMasterFirePatches.length > 0 || sectMasterSwordPillars.length > 0 || sectMasterDomainSwords.length > 0 || sectMasterMeteors.length > 0)) updateSectMasterBoss(effDt, simElapsed);
         updateSandGangEffects(effDt);
-        if (_bossShouldTick(berserkApeBoss, 220) || berserkApeQuakeRings.length > 0 || berserkApeWindStreams.length > 0 || berserkApeCraters.length > 0 || berserkApeDebris.length > 0 || berserkApeGrabClaws.length > 0) updateBerserkApeBoss(effDt, simElapsed);
-        if (_bossShouldTick(redScorpionBoss, 260) || apeIntelCutscene.active || redScorpionBlades.length > 0 || redScorpionSabers.length > 0 || redScorpionTornadoes.length > 0 || redScorpionHoles.length > 0 || (redScorpionBoss && redScorpionBoss.inDesertSeaDomain)) updateRedScorpionBoss(effDt, simElapsed);
-        if (_bossShouldTick(sandwormKingBoss, 560) || sandwormKingTornadoes.length > 0 || (sandwormKingBoss && sandwormKingBoss.engaged)) updateSandwormKingBoss(effDt, simElapsed);
-        if (_bossShouldTick(garudaPriestBoss, 260) || garudaSummonedGuards.length > 0 || garudaBlades.length > 0 || garudaTornadoes.length > 0 || garudaWindWaves.length > 0 || garudaSandHoles.length > 0 || (garudaPriestBoss && garudaPriestBoss.engaged)) updateGarudaPriestBoss(effDt, simElapsed);
-        if (_bossShouldTick(lengWushuangBoss, 340) || player.pos.z <= -6870 || lengIceProjectiles.length > 0 || lengGiantIceBlocks.length > 0 || lengTenSwords.length > 0 || lengIceDragons.length > 0 || lengFrostGales.length > 0 || lengSpikeRings.length > 0 || lengIceAgeZones.length > 0 || lengIceBlockExplosions.length > 0 || (lengWushuangBoss && (lengWushuangBoss.engaged || lengWushuangBoss.inFrostWorldDomain))) updateLengWushuangBoss(effDt, simElapsed);
-        if (_bossShouldTick(swampDragonBoss, 360) || swampSwordQis.length > 0 || swampBreathOrbs.length > 0 || swampBreathExplosions.length > 0 || (swampDragonBoss && (swampDragonBoss.engaged || swampDragonBoss.inMyriadFireDomain))) updateSwampDragonBoss(effDt, simElapsed);
+        if (!(berserkApeBoss && berserkApeBoss.iceFreezeTimer > 0) && (_bossShouldTick(berserkApeBoss, 220) || berserkApeQuakeRings.length > 0 || berserkApeWindStreams.length > 0 || berserkApeCraters.length > 0 || berserkApeDebris.length > 0 || berserkApeGrabClaws.length > 0)) updateBerserkApeBoss(effDt, simElapsed);
+        if (!(redScorpionBoss && redScorpionBoss.iceFreezeTimer > 0) && (_bossShouldTick(redScorpionBoss, 260) || apeIntelCutscene.active || redScorpionBlades.length > 0 || redScorpionSabers.length > 0 || redScorpionTornadoes.length > 0 || redScorpionHoles.length > 0 || (redScorpionBoss && redScorpionBoss.inDesertSeaDomain))) updateRedScorpionBoss(effDt, simElapsed);
+        if (!(sandwormKingBoss && sandwormKingBoss.iceFreezeTimer > 0) && (_bossShouldTick(sandwormKingBoss, 560) || sandwormKingTornadoes.length > 0 || (sandwormKingBoss && sandwormKingBoss.engaged))) updateSandwormKingBoss(effDt, simElapsed);
+        if (!(garudaPriestBoss && garudaPriestBoss.iceFreezeTimer > 0) && (_bossShouldTick(garudaPriestBoss, 260) || garudaSummonedGuards.length > 0 || garudaBlades.length > 0 || garudaTornadoes.length > 0 || garudaWindWaves.length > 0 || garudaSandHoles.length > 0 || (garudaPriestBoss && garudaPriestBoss.engaged))) updateGarudaPriestBoss(effDt, simElapsed);
+        if (!(lengWushuangBoss && lengWushuangBoss.iceFreezeTimer > 0) && (_bossShouldTick(lengWushuangBoss, 340) || player.pos.z <= -6870 || lengIceProjectiles.length > 0 || lengGiantIceBlocks.length > 0 || lengTenSwords.length > 0 || lengIceDragons.length > 0 || lengFrostGales.length > 0 || lengSpikeRings.length > 0 || lengIceAgeZones.length > 0 || lengIceBlockExplosions.length > 0 || (lengWushuangBoss && (lengWushuangBoss.engaged || lengWushuangBoss.inFrostWorldDomain)))) updateLengWushuangBoss(effDt, simElapsed);
+        if (!(swampDragonBoss && swampDragonBoss.iceFreezeTimer > 0) && (_bossShouldTick(swampDragonBoss, 360) || swampSwordQis.length > 0 || swampBreathOrbs.length > 0 || swampBreathExplosions.length > 0 || (swampDragonBoss && (swampDragonBoss.engaged || swampDragonBoss.inMyriadFireDomain)))) updateSwampDragonBoss(effDt, simElapsed);
+        updateIceSwordFrozenEntities(dt, simElapsed);
         updateLengRewardSkillsAndIceSword(dt, simElapsed);
         updatePlayerSandAndFireSkills(dt);
         if (domainShatterVfxList.length > 0) updateDomainShatterVfx(dt);

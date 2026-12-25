@@ -22798,7 +22798,7 @@
 
   function startSwampDomainExpandCutscene() {
     const b = swampDragonBoss;
-    if (!b || !b.alive || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active || rocAmbushAnim.active || rocSearingCarryAnim.active) return;
+    if (!b || !b.alive || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active || rocAmbushAnim.active || rocSearingCarryAnim.active || rocDefeatAnim.active) return;
     clearHeldInputs();
     closeModals();
     _cleanupSwampDomainExpandAnim();
@@ -25321,6 +25321,7 @@
   }
   let rocAmbushAnim = { active: false, timer: 0, startPos: new THREE.Vector3(), endPos: new THREE.Vector3(), galeMesh: null };
   let rocSearingCarryAnim = { active: false, timer: 0, basePos: new THREE.Vector3(), beamed: false, beamMesh: null };
+  let rocDefeatAnim = { active: false, timer: 0, startPos: new THREE.Vector3(), startAlt: 12, feathers: [], clockRing: null, wingsOrb: null, knelt: false, dissolved: false, shackleBurst: false };
 
   function isPlayerWearingRocWingsArmor() {
     const arm = state.equipped && state.equipped.armor;
@@ -25698,6 +25699,258 @@
     }
   }
 
+
+  // 🎬 【金翅大鵬王死亡動畫】（5.4 秒四段式史詩演出：神輪碎裂漫天金羽 → 墜落神台單膝跪地遺言 → 化羽消散贈神翼＋時間星輪破雙鎖！）
+  function finalizeRocKingDefeatRewards() {
+    const b = rocKingBoss;
+    if (!b) return;
+    state.rocKingDefeated = (state.rocKingDefeated || 0) + 1;
+
+    // 戰後獎勵 1：再開兩道枷鎖（#36・#37，解開時間之力！）
+    if (!state.rocKingShacklesBroken) {
+      state.rocKingShacklesBroken = true;
+      state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 37);
+      if (state._hiddenShackles) {
+        state._hiddenShackles.unlockedCount = Math.max(state._hiddenShackles.unlockedCount || 0, state.shacklesBrokenCount);
+        if (!state._hiddenShackles.unlockedElements.includes('time')) state._hiddenShackles.unlockedElements.push('time');
+      }
+      spawnGoldenBreakthroughVfx(player.pos);
+    }
+    // 戰後獎勵 2：解開時間之力 → 能力【時間・時間緩速】（全世界 0.5 倍速 10 秒 / CD 30 秒！）
+    state.timeSlowUnlocked = true;
+    unlockAbility('time_slow', true);
+    // 戰後獎勵 3：獲得能力【風・狂風】
+    state.rocGaleUnlocked = true;
+    unlockAbility('roc_gale', true);
+    // 戰後獎勵 4：獲得翅膀裝甲【金鵬神翼（翅膀）】（裝備即長出金翼，絲滑直接飛起來！）
+    const wingsArmor = DATA.createRocWingsArmor();
+    const hasWings = state.inventory.some((it) => it && it.id === wingsArmor.id) || (state.equipped.armor && state.equipped.armor.id === wingsArmor.id);
+    if (!hasWings) state.inventory.push(wingsArmor);
+
+    AUDIO.bossVictory();
+    gainExp(b.cfg.exp, b.cfg.name);
+    gainSpiritStones(b.cfg.spiritStones || 1600000, player.pos);
+    for (let i = 0; i < 4; i++) {
+      spawnLootOrb(new THREE.Vector3(player.pos.x + (i - 1.5) * 3.0, player.pos.y + 0.5, player.pos.z), DATA.rollBossDrop());
+    }
+    spawnRingVfx(player.pos, 3.0, 56.0, 0x7df9ff, 0.95, 0.48);
+    markUnsaved();
+    updateHUD();
+    updateBossHUD();
+    showToast(`🦅 斬殺懸空山巔速度之王【金翅大鵬王（750 萬血）】！再開兩道枷鎖（共破 ${state.shacklesBrokenCount} 道）解開時間之力！獲得【時間緩速（0.5倍速×10s）】、【風・狂風】與翅膀裝甲【金鵬神翼（裝備後按 F 或雙擊空白絲滑飛翔）】！！`, 'gold');
+  }
+
+  function startRocDefeatCutscene() {
+    const b = rocKingBoss;
+    const a = rocDefeatAnim;
+    clearHeldInputs();
+    closeModals();
+    a.active = true;
+    a.timer = 0;
+    a.knelt = false;
+    a.dissolved = false;
+    a.shackleBurst = false;
+    const dst = world.ROC_PEAK_CENTER || { x: player.pos.x, z: player.pos.z };
+    const gy = world.getHeightAt(dst.x, dst.z);
+    // 把大鵬王收束到懸空山巔中央上空、玩家面向他，確保死亡演出絕不穿模或飛出鏡頭！
+    if (b) {
+      b.pos.set(dst.x, gy, dst.z - 14);
+      b.flyAlt = 14.0;
+      b.rotY = 0;
+      a.startPos.copy(b.pos);
+      a.startAlt = b.flyAlt;
+      if (b.meshData) {
+        b.meshData.root.visible = true;
+        b.meshData.root.scale.setScalar(1.0);
+        b.meshData.body.rotation.set(0, 0, 0);
+        if (b.meshData.tail) { b.meshData.tail.visible = true; b.meshData.tail.scale.setScalar(1.0); }
+      }
+    }
+    player.pos.set(dst.x, gy, dst.z + 18);
+    player.rotY = Math.PI;
+    if (player.meshData) {
+      player.meshData.root.position.copy(player.pos);
+      player.meshData.root.rotation.set(0, player.rotY, 0);
+    }
+
+    // 清理殘留並生成 30 片漫天飄落金紅大鵬羽毛！
+    while (a.feathers.length) { const f = a.feathers.pop(); if (f.mesh) scene.remove(f.mesh); }
+    for (let i = 0; i < 30; i++) {
+      const fm = window.Entities3D.createRocFallingFeatherMesh(i % 3 === 0);
+      const ang = (i / 30) * Math.PI * 2;
+      const rad = 2.0 + Math.random() * 14.0;
+      fm.position.set(dst.x + Math.cos(ang) * rad, gy + 14.0 + Math.random() * 14.0, dst.z - 14 + Math.sin(ang) * rad);
+      fm.rotation.set(Math.random() * 3, Math.random() * 6, Math.random() * 3);
+      scene.add(fm);
+      a.feathers.push({
+        mesh: fm,
+        vx: Math.cos(ang) * (4.0 + Math.random() * 9.0),
+        vy: 3.5 + Math.random() * 7.0,
+        vz: Math.sin(ang) * (4.0 + Math.random() * 9.0),
+        rotSpd: (Math.random() - 0.5) * 5.0
+      });
+    }
+    if (a.clockRing) { scene.remove(a.clockRing); a.clockRing = null; }
+    a.clockRing = window.Entities3D.createRocTimeClockRingMesh();
+    a.clockRing.visible = false;
+    scene.add(a.clockRing);
+
+    if (a.wingsOrb) { scene.remove(a.wingsOrb); a.wingsOrb = null; }
+    a.wingsOrb = new THREE.Group();
+    const orbCore = new THREE.Mesh(new THREE.OctahedronGeometry(1.6, 0), new THREE.MeshBasicMaterial({ color: 0xfff6b8, transparent: true, opacity: 0.95 }));
+    const orbRing = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.25, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.88 }));
+    a.wingsOrb.add(orbCore, orbRing);
+    a.wingsOrb.visible = false;
+    scene.add(a.wingsOrb);
+
+    const cine = document.getElementById('cinema-bars');
+    if (cine) cine.classList.remove('hidden');
+    const sub = document.getElementById('cinema-subtitle');
+    if (sub) sub.textContent = '🦅 【金翅大鵬王】「不可能……本王縱橫十萬大山的速度，竟然會敗在一個築基人族手裡……！」';
+    AUDIO.bossHeavySlam();
+    camCtrl.shakeIntensity = 2.8;
+    spawnRingVfx(new THREE.Vector3(dst.x, gy + 20, dst.z - 14), 3.0, 34.0, 0xffe46b, 0.96, 0.42);
+    spawnSparkBurst(new THREE.Vector3(dst.x, gy + 20, dst.z - 14), 0xff8c1a, 24, 24.0);
+  }
+
+  function updateRocDefeatCutscene(dt, elapsed) {
+    const a = rocDefeatAnim;
+    const b = rocKingBoss;
+    a.timer += dt;
+    const t = a.timer;
+    const sub = document.getElementById('cinema-subtitle');
+    const gy = a.startPos.y;
+
+    // 漫天飄落金羽物理飄蕩
+    for (let i = 0; i < a.feathers.length; i++) {
+      const f = a.feathers[i];
+      f.vy -= 5.8 * dt;
+      if (f.vy < -3.2) f.vy = -3.2;
+      f.mesh.position.x += (f.vx + Math.sin(elapsed * 3.5 + i) * 2.2) * dt;
+      f.mesh.position.y += f.vy * dt;
+      f.mesh.position.z += (f.vz + Math.cos(elapsed * 3.1 + i) * 2.2) * dt;
+      f.vx *= Math.exp(-dt * 1.1);
+      f.vz *= Math.exp(-dt * 1.1);
+      f.mesh.rotation.x += f.rotSpd * dt;
+      f.mesh.rotation.y += f.rotSpd * 0.7 * dt;
+      if (f.mesh.position.y < gy + 0.35) f.mesh.position.y = gy + 0.35;
+    }
+
+    if (t < 1.55) {
+      // 第一段：半空僵直震顫、背後烈陽神輪炸裂、金羽四散！
+      const p = t / 1.55;
+      if (b && b.meshData) {
+        b.meshData.root.position.set(a.startPos.x + Math.sin(elapsed * 42) * 0.45, gy + a.startAlt, a.startPos.z);
+        b.meshData.wingL.rotation.y = 0.65 + Math.sin(elapsed * 18) * 0.12;
+        b.meshData.wingR.rotation.y = -0.65 - Math.sin(elapsed * 18) * 0.12;
+        b.meshData.wingL.rotation.z = -0.35 * p;
+        b.meshData.wingR.rotation.z = 0.35 * p;
+        b.meshData.body.rotation.x = 0.25 * p;
+        if (b.meshData.tail) {
+          b.meshData.tail.scale.setScalar(1.0 + p * 2.8);
+          b.meshData.tail.rotation.z += dt * 10.0;
+          if (p > 0.72) b.meshData.tail.visible = false;
+        }
+        b.meshData.flashMaterials.forEach((m) => m.emissive.setHex(Math.sin(elapsed * 36) > 0 ? 0xfff5b8 : 0xb06506));
+      }
+      camera.position.set(a.startPos.x + 16 - p * 4, gy + a.startAlt + 8, a.startPos.z + 24);
+      camera.lookAt(a.startPos.x, gy + a.startAlt + 6.5, a.startPos.z);
+    } else if (t < 3.15) {
+      // 第二段：雙翼無力下垂、墜落懸空神台單膝跪地，孤傲交代遺言！
+      const p = Math.min(1, (t - 1.55) / 0.65);
+      const curAlt = a.startAlt * (1 - p * p);
+      if (p >= 1 && !a.knelt) {
+        a.knelt = true;
+        AUDIO.bossHeavySlam();
+        camCtrl.shakeIntensity = 2.4;
+        spawnRingVfx(new THREE.Vector3(a.startPos.x, gy + 0.4, a.startPos.z), 2.0, 28.0, 0xffd23f, 0.92, 0.38);
+      }
+      if (b && b.meshData) {
+        b.meshData.root.position.set(a.startPos.x, gy + curAlt - (p >= 1 ? 1.8 : 0), a.startPos.z);
+        b.meshData.body.rotation.x = 0.32;
+        b.meshData.wingL.rotation.z = -0.68;
+        b.meshData.wingR.rotation.z = 0.68;
+        b.meshData.wingL.rotation.y = 0.42;
+        b.meshData.wingR.rotation.y = -0.42;
+        b.meshData.flashMaterials.forEach((m) => m.emissive.setHex(0xb06506));
+      }
+      if (sub) sub.textContent = '🦅 「……呵，好快的劍。你體內竟隱隱有『時間』與上古大能的氣息……若想見妖皇，便帶著本王這雙神翼飛越雲海吧！」';
+      const orbitA = (t - 1.55) * 0.42;
+      camera.position.set(a.startPos.x + Math.sin(orbitA) * 24, gy + 11, a.startPos.z + Math.cos(orbitA) * 24);
+      camera.lookAt(a.startPos.x, gy + 5.5, a.startPos.z);
+    } else if (t < 4.55) {
+      // 第三段：化作漫天金羽消散雲海，金鵬神翼光球飛入玩家身軀，青金【時間星輪】展開崩碎雙道枷鎖！
+      const p = (t - 3.15) / 1.4;
+      if (!a.dissolved) {
+        a.dissolved = true;
+        AUDIO.bellToll();
+        spawnRingVfx(new THREE.Vector3(a.startPos.x, gy + 4.0, a.startPos.z), 3.0, 44.0, 0xffe46b, 0.96, 0.5);
+        spawnSparkBurst(new THREE.Vector3(a.startPos.x, gy + 5.0, a.startPos.z), 0xffe46b, 32, 26.0);
+        if (sub) sub.textContent = '⏳✨ 金翅大鵬王化作漫天金羽消散雲海——【金鵬神翼】飛落化甲，雙道枷鎖應聲崩碎，時間之力覺醒！！';
+      }
+      if (b && b.meshData) {
+        const shrink = Math.max(0.01, 1.0 - p * 1.45);
+        b.meshData.root.scale.set(shrink, 1.0 + p * 0.6, shrink);
+        b.meshData.root.position.y = gy + p * 18.0;
+        b.meshData.root.rotation.y += dt * 7.5;
+        if (p > 0.68) b.meshData.root.visible = false;
+      }
+      if (a.wingsOrb) {
+        a.wingsOrb.visible = true;
+        const orbX = a.startPos.x + (player.pos.x - a.startPos.x) * p;
+        const orbZ = a.startPos.z + (player.pos.z - a.startPos.z) * p;
+        const orbY = gy + 6.0 + Math.sin(p * Math.PI) * 12.0;
+        a.wingsOrb.position.set(orbX, orbY, orbZ);
+        a.wingsOrb.rotation.y += dt * 10.0;
+        a.wingsOrb.rotation.x += dt * 6.0;
+      }
+      if (a.clockRing) {
+        a.clockRing.visible = true;
+        a.clockRing.position.set(player.pos.x, gy + 0.8 + p * 16.0, player.pos.z);
+        a.clockRing.scale.setScalar(0.35 + p * 1.65);
+        a.clockRing.rotation.y += dt * 2.2;
+        if (a.clockRing.userData && a.clockRing.userData.handLong) a.clockRing.userData.handLong.rotation.y -= dt * 6.0;
+      }
+      if (p >= 0.85 && !a.shackleBurst) {
+        a.shackleBurst = true;
+        AUDIO.bossHeavySlam();
+        spawnRingVfx(player.pos, 2.0, 48.0, 0x7df9ff, 0.96, 0.48);
+        spawnGoldenBreakthroughVfx(player.pos);
+        camCtrl.shakeIntensity = 2.6;
+      }
+      camera.position.set(player.pos.x + 22, gy + 14 + p * 4, player.pos.z + 24);
+      camera.lookAt(player.pos.x, gy + 5.5, player.pos.z);
+    } else {
+      // 第四段：凱旋定格，滿天金羽與青金時間星輪環繞玩家！
+      if (b && b.meshData) b.meshData.root.visible = false;
+      if (a.wingsOrb) a.wingsOrb.visible = false;
+      if (a.clockRing) {
+        a.clockRing.visible = true;
+        a.clockRing.position.set(player.pos.x, gy + 16.0, player.pos.z);
+        a.clockRing.rotation.y += dt * 1.2;
+      }
+      const p4 = (t - 4.55) / 0.85;
+      camera.position.set(player.pos.x + 18 * Math.cos(p4 * 0.7), gy + 13, player.pos.z + 20 * Math.sin(p4 * 0.7) + 12);
+      camera.lookAt(player.pos.x, gy + 3.5, player.pos.z);
+    }
+
+    if (t >= 5.4) {
+      a.active = false;
+      while (a.feathers.length) { const f = a.feathers.pop(); if (f.mesh) scene.remove(f.mesh); }
+      if (a.clockRing) { scene.remove(a.clockRing); a.clockRing = null; }
+      if (a.wingsOrb) { scene.remove(a.wingsOrb); a.wingsOrb = null; }
+      if (b && b.meshData) {
+        b.meshData.root.visible = false;
+        b.meshData.root.scale.setScalar(1.0);
+        b.meshData.body.rotation.set(0, 0, 0);
+        if (b.meshData.tail) { b.meshData.tail.visible = true; b.meshData.tail.scale.setScalar(1.0); }
+      }
+      const cine = document.getElementById('cinema-bars');
+      if (cine) cine.classList.add('hidden');
+      finalizeRocKingDefeatRewards();
+    }
+  }
+
   function damageRocKingBoss(dmg, isHeavy = false) {
     const b = rocKingBoss;
     if (!b || !b.alive) return;
@@ -25717,41 +25970,7 @@
       b.engaged = false;
       b.respawnTimer = b.cfg.respawnTime || 180;
       clearRocKingEffects();
-      if (b.meshData) b.meshData.root.visible = false;
-      state.rocKingDefeated = (state.rocKingDefeated || 0) + 1;
-
-      // 戰後獎勵 1：再開兩道枷鎖（#36・#37，解開時間之力！）
-      if (!state.rocKingShacklesBroken) {
-        state.rocKingShacklesBroken = true;
-        state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 37);
-        if (state._hiddenShackles) {
-          state._hiddenShackles.unlockedCount = Math.max(state._hiddenShackles.unlockedCount || 0, state.shacklesBrokenCount);
-          if (!state._hiddenShackles.unlockedElements.includes('time')) state._hiddenShackles.unlockedElements.push('time');
-        }
-        spawnGoldenBreakthroughVfx(player.pos);
-      }
-      // 戰後獎勵 2：解開時間之力 → 能力【時間・時間緩速】（全世界 0.5 倍速 10 秒 / CD 30 秒！）
-      state.timeSlowUnlocked = true;
-      unlockAbility('time_slow', true);
-      // 戰後獎勵 3：獲得能力【風・狂風】
-      state.rocGaleUnlocked = true;
-      unlockAbility('roc_gale', true);
-      // 戰後獎勵 4：獲得翅膀裝甲【金鵬神翼（翅膀）】（裝備即長出金翼，絲滑直接飛起來！）
-      const wingsArmor = DATA.createRocWingsArmor();
-      const hasWings = state.inventory.some((it) => it && it.id === wingsArmor.id) || (state.equipped.armor && state.equipped.armor.id === wingsArmor.id);
-      if (!hasWings) state.inventory.push(wingsArmor);
-
-      AUDIO.bossVictory();
-      gainExp(b.cfg.exp, b.cfg.name);
-      gainSpiritStones(b.cfg.spiritStones || 1600000, player.pos);
-      for (let i = 0; i < 4; i++) {
-        spawnLootOrb(new THREE.Vector3(player.pos.x + (i - 1.5) * 3.0, player.pos.y + 0.5, player.pos.z), DATA.rollBossDrop());
-      }
-      spawnRingVfx(b.pos, 3.0, 56.0, 0xffd23f, 0.95, 0.48);
-      markUnsaved();
-      updateHUD();
-      updateBossHUD();
-      showToast(`🦅 斬殺懸空山巔速度之王【金翅大鵬王（750 萬血）】！再開兩道枷鎖（共破 ${state.shacklesBrokenCount} 道）解開時間之力！獲得【時間緩速（0.5倍速×10s）】、【風・狂風】與翅膀裝甲【金鵬神翼（裝備後按 F 或雙擊空白絲滑飛翔）】！！`, 'gold');
+      startRocDefeatCutscene();
       return;
     }
     updateBossHUD();
@@ -40134,7 +40353,7 @@
         }
         return;
       }
-      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active || ruinsWallAmbushAnim.active || lengShatterExecAnim.active || lengDomainExpandAnim.active || lengDefeatAnim.active || swampBisectExecAnim.active || swampSkewerExecAnim.active || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active || rocAmbushAnim.active || rocSearingCarryAnim.active) return;
+      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active || ruinsWallAmbushAnim.active || lengShatterExecAnim.active || lengDomainExpandAnim.active || lengDefeatAnim.active || swampBisectExecAnim.active || swampSkewerExecAnim.active || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active || rocAmbushAnim.active || rocSearingCarryAnim.active || rocDefeatAnim.active) return;
 
       const digitMap = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4 };
       if (e.code === 'Digit9') {
@@ -42109,6 +42328,12 @@
         simElapsed += dt;
         world.update(dt * 0.4, simElapsed, player.pos);
         updateRocSearingCarryAnim(dt, simElapsed);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
+      } else if (rocDefeatAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.4, simElapsed, player.pos);
+        updateRocDefeatCutscene(dt, simElapsed);
         updateProjectilesAndVfx(dt, simElapsed);
         render2DOverlay(dt);
       } else if (shackleAnim.active) {

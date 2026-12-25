@@ -118,6 +118,12 @@
     rocKingShacklesBroken: false,     // 擊敗大鵬王再開兩道枷鎖（第 36、37 道）
     timeSlowUnlocked: false,          // 時間之力：【時間・時間緩速】(0.5倍速×10s·CD30s)
     rocGaleUnlocked: false,           // 大鵬神通：【風・狂風】
+    lavaBehemothDefeated: 0,          // 擊敗地心火山 Boss【熔岩巨獸・炎魔（1億血）】次數
+    lavaBehemothShacklesBroken: false,// 擊敗炎魔再開兩道枷鎖（第 38、39 道，解開光之力！）
+    lightSpeedUnlocked: false,        // 光之力：【光・光速遁行】(光速 200 自由飛翔！)
+    lavaMeteorsUnlocked: false,       // 炎魔神通：【火・岩漿流星】
+    scorchedJadeFireAwakened: false,  // 本命神兵【焦黑玉佩】已重鑄為【特級・火】！
+    scorchedJadeFireMode: true,       // 焦黑玉佩【火模式】開關（靠近敵人每秒1/4基傷火噴＋遇火重生完全復活！）
     hasIceSpecialSword: false,        // 特級冰特種神器：【冰劍・太一寒霜】
     swampDragonDefeated: 0,           // 擊敗第四章迷霧沼澤 Boss【沼澤毒蛟】次數
     foodFullness: 0,              // 無主之城餐館飽食度（0~5，吃滿 5 次即吃飽，隨時間慢慢消化！）
@@ -1194,6 +1200,8 @@
     else if (abilityId === 'thousand_hands_vine_prison') performThousandHandsVinePrison();
     else if (abilityId === 'time_slow') performTimeSlow();
     else if (abilityId === 'roc_gale') performRocGale();
+    else if (abilityId === 'light_speed') performLightSpeed();
+    else if (abilityId === 'lava_meteors') performPlayerLavaMeteors();
     else if (abilityId === 'giant_water_blade') performGiantWaterBlade();
     else if (abilityId === 'water_beam') {
       if (player.waterBeamActive) stopWaterBeam();
@@ -1289,6 +1297,12 @@
     skillRocGaleCooldown: 0,
     wingsFlight: false,
     wingsAlt: 0,
+    skillLightSpeedCooldown: 0,
+    lightSpeedTimer: 0,
+    lightSpeedAlt: 0,
+    skillLavaMeteorsCooldown: 0,
+    pendantFireAuraTick: 0,
+    phoenixRebirthCd: 0,
     laolaoBloodVineTimer: 0,
     laolaoBloodVineTick: 0,
     treantBindTimer: 0,
@@ -3119,6 +3133,8 @@
         ? window.Entities3D.createSwampMinorDemonMesh()
         : enemyKey === 'yaozu_treant'
         ? window.Entities3D.createYaozuTreantMesh()
+        : enemyKey === 'mob_lava_golem'
+        ? window.Entities3D.createLavaGolemMobMesh()
         : enemyKey === 'sand_gang_thug'
         ? window.Entities3D.createSandGangThugMesh()
         : enemyKey === 'qingyun_disciple' || enemyKey === 'qingyun_captain'
@@ -6600,6 +6616,7 @@
       if (goldGodBoss && goldGodBoss.alive && inR(goldGodBoss.pos, 4.4)) damageGoldGodBoss(d, true);
       if (laolaoBoss && laolaoBoss.alive && inR(laolaoBoss.pos, 5.4)) damageLaolaoBoss(d, true);
       if (rocKingBoss && rocKingBoss.alive && inR(rocKingBoss.pos, 8.5)) damageRocKingBoss(d, true);
+      if (lavaBehemothBoss && lavaBehemothBoss.alive && inR(lavaBehemothBoss.pos, 11.5)) damageLavaBehemothBoss(d, true);
       laolaoShadows.forEach((sh) => { if (sh.alive && inR(sh.pos, 2.2)) damageLaolaoShadow(sh, d, true); });
       laolaoDecoys.forEach((dc) => { if (dc.alive && inR(dc.pos, 2.8)) damageLaolaoDecoy(dc, d); });
       garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.4)) damageGarudaGuard(gg, d, true); });
@@ -10442,7 +10459,7 @@
       [gateGolemBoss, damageGateGolemBoss, 700, 2.9], [secondElderBoss, damageSecondElderBoss, 550, 2.8], [firstElderBoss, damageFirstElderBoss, 650, 2.8],
       [sectMasterBoss, damageSectMasterBoss, 750, 3.0], [berserkApeBoss, damageBerserkApeBoss, 850, 3.8], [redScorpionBoss, damageRedScorpionBoss, 1000, 3.4],
       [sandwormKingBoss, damageSandwormKingBoss, 1500, 14.0], [garudaPriestBoss, damageGarudaPriestBoss, 1200, 3.8],
-      [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8], [goldGodBoss, damageGoldGodBoss, 4500, 4.4], [laolaoBoss, damageLaolaoBoss, 4500, 5.4], [rocKingBoss, damageRocKingBoss, 5500, 7.2]
+      [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8], [goldGodBoss, damageGoldGodBoss, 4500, 4.4], [laolaoBoss, damageLaolaoBoss, 4500, 5.4], [rocKingBoss, damageRocKingBoss, 5500, 7.2], [lavaBehemothBoss, damageLavaBehemothBoss, 6500, 10.5]
     ];
     bosses.forEach(([b, fn, atk, radius]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, isBoss: true, radius, hit: (d) => fn(d, true), atk }); });
     return list;
@@ -12283,6 +12300,7 @@
     if (goldGodBoss && goldGodBoss.alive) hitTarget('gold_god', goldGodBoss.pos, 4.4, () => damageGoldGodBoss(dmg, true));
     if (laolaoBoss && laolaoBoss.alive) hitTarget('laolao', laolaoBoss.pos, 5.4, () => damageLaolaoBoss(dmg, true));
     if (rocKingBoss && rocKingBoss.alive) hitTarget('roc_king', rocKingBoss.pos, 8.5, () => damageRocKingBoss(dmg, true));
+    if (lavaBehemothBoss && lavaBehemothBoss.alive) hitTarget('lava_behemoth', lavaBehemothBoss.pos, 11.5, () => damageLavaBehemothBoss(dmg, true));
     laolaoShadows.forEach((sh, si) => { if (sh.alive) hitTarget('laolao_shadow_' + si, sh.pos, 2.4, () => damageLaolaoShadow(sh, dmg, true)); });
     laolaoDecoys.forEach((dc, di) => { if (dc.alive) hitTarget('laolao_decoy_' + di, dc.pos, 3.0, () => damageLaolaoDecoy(dc, dmg)); });
     garudaSummonedGuards.forEach((gg, gi) => { if (gg.alive) hitTarget('garuda_guard_' + gi, gg.pos, 2.5, () => damageGarudaGuard(gg, dmg, true)); });
@@ -22798,7 +22816,7 @@
 
   function startSwampDomainExpandCutscene() {
     const b = swampDragonBoss;
-    if (!b || !b.alive || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active || rocAmbushAnim.active || rocSearingCarryAnim.active || rocDefeatAnim.active) return;
+    if (!b || !b.alive || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active || rocAmbushAnim.active || rocSearingCarryAnim.active || rocDefeatAnim.active || volcanoDropAnim.active || lavaKalpaDomainAnim.active || lavaDefeatAnim.active) return;
     clearHeldInputs();
     closeModals();
     _cleanupSwampDomainExpandAnim();
@@ -26524,6 +26542,1088 @@
     }
   }
 
+
+  // ============================================================================
+  // 🌋 地心火山 Boss：【熔岩巨獸・炎魔】（1 億血 · 渾身冒火四腳石頭怪 · 7大滿特效技能＋5招核心12倍傷＋萬劫火獄＋上古鍛造鼎！）
+  // ============================================================================
+  let lavaBehemothBoss = null;
+  const lavaFloorVents = [];         // 地板火焰（3孔，必有一孔在玩家腳下，3,500傷/秒）
+  const lavaMeteorList = [];         // 岩漿流星（15顆 20×20m 華麗大隕石，每顆 10,000傷）
+  const lavaMeteorExplosions = [];   // 岩漿流星多層火山大爆炸
+  const lavaGrandEruptions = [];     // 四方大噴火（4方噴柱，5,000傷/秒，躲火柱左右兩側！）
+  const lavaHomingFireballs = [];    // 追蹤火球（3顆，碰撞大爆炸 3,000傷）
+  const lavaHeavenPillars = [];      // 炎魔天火（5,000傷/秒）
+  const playerLavaMeteors = [];      // 玩家獎勵技【火・岩漿流星】
+  let lavaMagmaBeamMesh = null;
+  let lavaMagmaImpactMesh = null;
+  let playerLightSpeedAura = null;
+  let phoenixRebirthVfx = { active: false, timer: 0, mesh: null };
+  let volcanoDropAnim = { active: false, timer: 0, startPos: new THREE.Vector3(), endPos: new THREE.Vector3() };
+  let lavaKalpaDomainAnim = { active: false, timer: 0 };
+  let lavaDefeatAnim = { active: false, timer: 0, boulders: [], burstDone: false, forgeAwakeDone: false };
+  const fireEnchantBurnTargets = new Map(); // 裝備火屬性附魔反燒追蹤表（每秒基傷 1/5）
+
+  function isPlayerWearingFireScorchedJade() {
+    const acc = state.equipped && state.equipped.accessory;
+    if (!acc || !state.scorchedJadeFireAwakened || !state.scorchedJadeFireMode) return false;
+    return Boolean(acc.isScorchedJadeFire || acc.id === 'relic_scorched_jade' || acc.rarity === 'fire_special');
+  }
+
+  function hasAnyFireEnchantedEquipment() {
+    if (!state.equipped) return false;
+    return Object.values(state.equipped).some((it) => Boolean(it && it.fireEnchant));
+  }
+
+  function upgradeFatherPendantToFireSpecial() {
+    state.scorchedJadeFireAwakened = true;
+    state.scorchedJadeFireMode = true;
+    let found = findItemAnywhere('relic_scorched_jade');
+    let jade = found ? found.item : null;
+    if (!jade) {
+      jade = DATA.createScorchedJadePendant();
+      state.inventory.push(jade);
+    }
+    jade.name = '焦黑玉佩・浴火神玉';
+    jade.rarity = 'fire_special';
+    jade.bonus = Math.max(jade.bonus || 0, 185);
+    jade.isScorchedJadeFire = true;
+    jade.locked = true;
+    jade.desc = '【特級・火｜本命神兵重鑄】父親遺留的焦黑玉佩經上古鍛造爐火靈重鑄覺醒！按 [G] 或於鍛造鼎切換火模式：火模式下敵人靠近自動噴火焚燒（每秒基傷 1/4），且瀕死時觸發【遇火重生】華麗鳳凰浴火完全復活！';
+  }
+
+  function toggleScorchedJadeFireMode() {
+    if (!state.scorchedJadeFireAwakened) {
+      showToast('尚未將本命飾品【焦黑玉佩】重鑄為【特級・火】！（擊敗地心火山 Boss 熔岩巨獸・炎魔後解鎖）', 'warn');
+      return;
+    }
+    state.scorchedJadeFireMode = !state.scorchedJadeFireMode;
+    AUDIO.uiClick();
+    if (state.scorchedJadeFireMode) {
+      spawnRingVfx(player.pos, 1.0, 9.0, 0xff6a18, 0.9, 0.25);
+      showToast('🔥 【焦黑玉佩・特級火】已切換至【火模式】！（靠近敵人自動噴火 1/4 基傷/秒 ＋ 遇火重生完全復活！）', 'gold');
+    } else {
+      showToast('⚪ 【焦黑玉佩・特級火】已暫時關閉火模式（按 G 可隨時重啟）！', 'info');
+    }
+    if (activeModal === 'forge') renderForgeModal();
+    if (activeModal === 'bag') renderBagModal();
+  }
+
+  function triggerPhoenixRebirth() {
+    const st = getComputedStats();
+    player.hp = st.maxHp;
+    player.energy = st.maxEnergy;
+    player.dead = false;
+    player.invulnTimer = 3.2;
+    player.phoenixRebirthCd = 60.0;
+    if (phoenixRebirthVfx.mesh) scene.remove(phoenixRebirthVfx.mesh);
+    phoenixRebirthVfx.mesh = window.Entities3D.createPhoenixRebirthVfxMesh();
+    phoenixRebirthVfx.mesh.position.copy(player.pos);
+    scene.add(phoenixRebirthVfx.mesh);
+    phoenixRebirthVfx.active = true;
+    phoenixRebirthVfx.timer = 0;
+    AUDIO.levelUp();
+    AUDIO.bossVictory();
+    camCtrl.shakeIntensity = 2.6;
+    spawnRingVfx(player.pos, 2.0, 32.0, 0xff6b14, 0.96, 0.45);
+    spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 2.5, player.pos.z), 0xffe46b, 30, 22.0);
+    addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 4.2, player.pos.z), '🔥🦅 遇火重生・完全復活！', '#ffae34', 30);
+    showToast('🔥🦅 【焦黑玉佩・特級火】觸發《遇火重生》！浴火鳳凰衝天降世，氣血與靈力 100% 完全復活！！', 'gold');
+    updateHUD();
+  }
+
+  function applyFireEnchantRetaliationBurn() {
+    if (!hasAnyFireEnchantedEquipment()) return;
+    const targets = _getAllAliveCombatTargets();
+    let best = null, bestD = 999;
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      if (!t || !t.ref || !t.ref.alive) continue;
+      const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
+      if (t.isBoss && t.ref.engaged && d < 260) {
+        fireEnchantBurnTargets.set(t.ref, { target: t, timer: 5.0, tick: 0.2 });
+      }
+      if (d < bestD && d < 42) { bestD = d; best = t; }
+    }
+    if (best) fireEnchantBurnTargets.set(best.ref, { target: best, timer: 5.0, tick: 0.2 });
+  }
+
+  function updateLavaRewardPassives(dt, elapsed) {
+    // 1. 華麗【遇火重生】鳳凰浴火特效動畫
+    if (phoenixRebirthVfx.active && phoenixRebirthVfx.mesh) {
+      phoenixRebirthVfx.timer += dt;
+      const p = Math.min(1, phoenixRebirthVfx.timer / 2.2);
+      const m = phoenixRebirthVfx.mesh;
+      m.position.copy(player.pos);
+      const u = m.userData;
+      if (u) {
+        const flap = Math.sin(elapsed * 12) * 0.35;
+        if (u.wingL) { u.wingL.rotation.y = flap; u.wingL.scale.setScalar(0.6 + p * 0.9); }
+        if (u.wingR) { u.wingR.rotation.y = -flap; u.wingR.scale.setScalar(0.6 + p * 0.9); }
+        if (u.pillar) { u.pillar.rotation.y += dt * 5.0; u.pillar.material.opacity = 0.78 * (1 - p); }
+        if (u.innerPillar) u.innerPillar.material.opacity = 0.92 * (1 - p);
+        if (u.rings) u.rings.forEach((r, idx) => { r.position.y += dt * (8 + idx * 4); r.scale.setScalar(1 + p * 2.2); r.material.opacity = 0.9 * (1 - p); });
+      }
+      if (p >= 1) { scene.remove(m); phoenixRebirthVfx.mesh = null; phoenixRebirthVfx.active = false; }
+    }
+
+    // 2. 本命神兵【焦黑玉佩・特級火】火模式靠近噴火（每秒基傷 1/4！）
+    if (!player.dead && isPlayerWearingFireScorchedJade()) {
+      player.pendantFireAuraTick = (player.pendantFireAuraTick || 0) - dt;
+      if (player.pendantFireAuraTick <= 0) {
+        player.pendantFireAuraTick = 0.5;
+        const stats = getComputedStats();
+        const halfSecDmg = Math.max(10, Math.round(stats.attack * 0.25 * 0.5));
+        const targets = _getAllAliveCombatTargets();
+        let hitAny = false;
+        for (let i = 0; i < targets.length; i++) {
+          const t = targets[i];
+          if (!t || !t.ref || !t.ref.alive) continue;
+          const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
+          if (d <= 15.0 + (t.radius || 2.0)) {
+            t.hit(halfSecDmg, false);
+            spawnSparkBurst(new THREE.Vector3(t.pos.x, t.pos.y + 2.2, t.pos.z), 0xff6a18, 5, 10.0);
+            hitAny = true;
+          }
+        }
+        if (hitAny) spawnRingVfx(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), 1.5, 14.5, 0xff6b14, 0.72, 0.24);
+      }
+    }
+
+    // 3. 上古鍛造鼎【火屬性附魔】反燒敵人（每秒基傷 1/5！）
+    if (fireEnchantBurnTargets.size > 0) {
+      const stats = getComputedStats();
+      const burnPerSec = Math.max(10, Math.round(stats.attack * 0.2));
+      for (const [ref, entry] of fireEnchantBurnTargets.entries()) {
+        if (!ref || !ref.alive) { fireEnchantBurnTargets.delete(ref); continue; }
+        entry.timer -= dt;
+        entry.tick -= dt;
+        if (entry.tick <= 0) {
+          entry.tick = 0.5;
+          entry.target.hit(Math.max(5, Math.round(burnPerSec * 0.5)), false);
+          spawnSparkBurst(new THREE.Vector3(entry.target.pos.x, entry.target.pos.y + 2.5, entry.target.pos.z), 0xff4808, 4, 9.0);
+        }
+        if (entry.timer <= 0) fireEnchantBurnTargets.delete(ref);
+      }
+    }
+
+    // 4. 光之力【光速遁行 (200速飛行)】視覺光錐與光翼同步
+    if (player.lightSpeedTimer > 0 && !player.dead) {
+      player.lightSpeedTimer = Math.max(0, player.lightSpeedTimer - dt);
+      if (!playerLightSpeedAura) {
+        playerLightSpeedAura = window.Entities3D.createLightSpeedAuraMesh();
+        scene.add(playerLightSpeedAura);
+      }
+      playerLightSpeedAura.visible = true;
+      playerLightSpeedAura.position.set(player.pos.x, player.pos.y + player.flightAltOffset, player.pos.z);
+      playerLightSpeedAura.rotation.y = player.rotY;
+      const u = playerLightSpeedAura.userData;
+      if (u) {
+        if (u.ring1) u.ring1.rotation.z += dt * 16.0;
+        if (u.ring2) u.ring2.rotation.z -= dt * 12.0;
+        const fl = Math.sin(elapsed * 22) * 0.28;
+        if (u.wingL) u.wingL.rotation.y = fl;
+        if (u.wingR) u.wingR.rotation.y = -fl;
+      }
+      if (player.lightSpeedTimer <= 0) {
+        player.lightSpeedAlt = 0;
+        playerLightSpeedAura.visible = false;
+        showToast('✨ 【光・光速遁行】聖光收斂，平順落回地面！', 'info');
+      }
+    } else if (playerLightSpeedAura) {
+      playerLightSpeedAura.visible = false;
+    }
+
+    // 5. 玩家獎勵技【火・岩漿流星】更新
+    for (let i = playerLavaMeteors.length - 1; i >= 0; i--) {
+      const m = playerLavaMeteors[i];
+      if (m.delay > 0) { m.delay -= dt; continue; }
+      if (!m.launched) { m.launched = true; m.mesh.visible = true; AUDIO.swordWave(); }
+      m.pos.y -= m.speed * dt;
+      m.mesh.position.copy(m.pos);
+      if (m.mesh.userData && m.mesh.userData.boulder) { m.mesh.userData.boulder.rotation.x += dt * 4.5; m.mesh.userData.boulder.rotation.y += dt * 3.2; }
+      if (m.pos.y <= m.target.y + 4.0) {
+        scene.remove(m.mesh);
+        if (m.warnMesh) scene.remove(m.warnMesh);
+        const ex = window.Entities3D.createLavaMeteorExplosionMesh();
+        ex.position.copy(m.target);
+        scene.add(ex);
+        lavaMeteorExplosions.push({ mesh: ex, timer: 0, duration: 1.45 });
+        AUDIO.bossHeavySlam();
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.2);
+        const targets = _getAllAliveCombatTargets();
+        for (let k = 0; k < targets.length; k++) {
+          const t = targets[k];
+          if (!t || !t.ref || !t.ref.alive) continue;
+          if (Math.hypot(t.pos.x - m.target.x, t.pos.z - m.target.z) <= 18.0 + (t.radius || 2.0)) {
+            t.hit(m.damage, true);
+          }
+        }
+        playerLavaMeteors.splice(i, 1);
+      }
+    }
+  }
+
+  function performLightSpeed() {
+    if (!state.lightSpeedUnlocked && !state.unlockedAbilities.includes('light_speed')) {
+      showToast('尚未解鎖光之力【光・光速遁行】！（擊敗地心火山 Boss 熔岩巨獸・炎魔開兩鎖覺醒）', 'warn');
+      return;
+    }
+    if (player.lightSpeedTimer > 0) {
+      player.lightSpeedTimer = 0;
+      player.lightSpeedAlt = 0;
+      if (playerLightSpeedAura) playerLightSpeedAura.visible = false;
+      showToast('✨ 主動收起【光・光速遁行】！', 'info');
+      return;
+    }
+    if (player.skillLightSpeedCooldown > 0) {
+      showToast(`【光・光速遁行】冷卻中（剩餘 ${player.skillLightSpeedCooldown.toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    if (!consumeEnergy(120)) { showToast('靈氣不足！（需 120 能量）', 'warn'); return; }
+    player.skillLightSpeedCooldown = 10.0;
+    player.lightSpeedTimer = 12.0;
+    player.lightSpeedAlt = Math.max(8.0, player.flightAltOffset || 8.0);
+    player.flightAltOffset = player.lightSpeedAlt;
+    player.swordFlight = false;
+    player.goldBootsFlight = false;
+    player.wingsFlight = false;
+    AUDIO.dash();
+    AUDIO.bellToll();
+    spawnRingVfx(player.pos, 2.0, 28.0, 0xfffce0, 0.95, 0.35);
+    showToast('✨⚡ 【光之力・光速遁行】啟動！化身聖光以 200 光速自由飛翔 12 秒（按 Space 急升、C 下降、再按提前落地）！！', 'gold');
+    updateHUD();
+  }
+
+  function performPlayerLavaMeteors() {
+    if (!state.lavaMeteorsUnlocked && !state.unlockedAbilities.includes('lava_meteors')) {
+      showToast('尚未解鎖【火・岩漿流星】！（擊敗地心火山 Boss 熔岩巨獸・炎魔獲得）', 'warn');
+      return;
+    }
+    if (player.skillLavaMeteorsCooldown > 0) {
+      showToast(`【火・岩漿流星】冷卻中（剩餘 ${player.skillLavaMeteorsCooldown.toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    if (!consumeEnergy(260)) { showToast('靈氣不足！（需 260 能量）', 'warn'); return; }
+    player.skillLavaMeteorsCooldown = 22.0;
+    player.castingTimer = 0.42;
+    const stats = getComputedStats();
+    const dmg = Math.max(100, Math.round(stats.attack * 3.5));
+    const fwdX = Math.sin(player.rotY), fwdZ = Math.cos(player.rotY);
+    for (let i = 0; i < 5; i++) {
+      const ang = (i - 2) * 0.42;
+      const dist = 20 + (i % 2) * 14;
+      const tx = player.pos.x + (fwdX * Math.cos(ang) - fwdZ * Math.sin(ang)) * dist;
+      const tz = player.pos.z + (fwdX * Math.sin(ang) + fwdZ * Math.cos(ang)) * dist;
+      const ty = world.getHeightAt(tx, tz);
+      const target = new THREE.Vector3(tx, ty, tz);
+      const warnMesh = window.Entities3D.createLavaMeteorWarnMesh();
+      warnMesh.position.copy(target);
+      scene.add(warnMesh);
+      const mesh = window.Entities3D.createLavaMeteorMesh();
+      mesh.position.set(tx, ty + 110, tz);
+      mesh.visible = false;
+      scene.add(mesh);
+      playerLavaMeteors.push({ mesh, warnMesh, pos: new THREE.Vector3(tx, ty + 110, tz), target, speed: 125.0, delay: i * 0.22, launched: false, damage: dmg });
+    }
+    AUDIO.bossCharge(true);
+    showToast('☄️🔥 【火・岩漿流星】召下 5 顆 20×20 華麗燃燒岩漿大隕石轟炸前方（每顆 3.5 倍基傷＋多層火山大爆炸）！！', 'gold');
+    updateHUD();
+  }
+
+  // 🔥 【上古鍛造鼎】UI：花 1,000,000 靈石為任何裝備附加火屬性（被攻擊時反燒敵人 1/5 基傷/秒！）
+  function renderForgeModal() {
+    const stonesEl = document.getElementById('forge-stones-text');
+    if (stonesEl) stonesEl.textContent = (state.spiritStones || 0).toLocaleString();
+    const btnMode = document.getElementById('btn-pendant-fire-mode');
+    if (btnMode) {
+      btnMode.textContent = state.scorchedJadeFireAwakened
+        ? (state.scorchedJadeFireMode ? '🔥 焦黑玉佩火模式：開啟中（點此切換）' : '⚪ 焦黑玉佩火模式：已關閉（點此開啟）')
+        : '🔒 擊敗炎魔後解鎖玉佩火模式';
+    }
+    const listEl = document.getElementById('forge-gear-list');
+    if (!listEl) return;
+    const allItems = [];
+    Object.values(state.equipped || {}).forEach((it) => { if (it) allItems.push({ item: it, loc: '裝備中' }); });
+    (state.inventory || []).forEach((it) => { if (it) allItems.push({ item: it, loc: '行囊中' }); });
+    const price = DATA.FORGE_FIRE_ENCHANT_PRICE || 1000000;
+    listEl.innerHTML = allItems.map(({ item, loc }) => {
+      const r = DATA.RARITIES[item.rarity] || DATA.RARITIES.common;
+      const slotName = (DATA.EQUIP_SLOTS[item.slot] && DATA.EQUIP_SLOTS[item.slot].name) || item.slot;
+      const enchanted = Boolean(item.fireEnchant);
+      return `<div class="ab-card" style="border-color:${enchanted ? '#ff6a2b' : r.color};">
+        <div class="ab-title" style="color:${r.color};">${item.name} <span style="font-size:11px;opacity:0.85;">[${slotName}·${loc}]</span></div>
+        <div class="ab-desc">${enchanted ? '🔥 已附加【地心火屬性】：敵人只要攻擊你就會被灼燒（每秒基傷 1/5）！' : `花費 ${price.toLocaleString()} 靈石為此裝備刻錄上古火紋！`}</div>
+        <button class="mini-btn ${enchanted ? '' : 'equip'}" data-forge-enchant="${item.id}" ${enchanted ? 'disabled' : ''}>${enchanted ? '🔥 已附加火屬性' : `🔥 附加火屬性 (${(price/10000).toFixed(0)}萬靈石)`}</button>
+      </div>`;
+    }).join('') || '<p style="opacity:0.7;">目前行囊與身上尚無裝備。</p>';
+  }
+
+  function openForgeModal() {
+    if ((state.lavaBehemothDefeated || 0) <= 0) {
+      showToast('🔥 【上古鍛造鼎】正被 1 億血【熔岩巨獸・炎魔】守護中！擊敗炎魔即可啟用鍛造鼎附加火屬性！', 'warn');
+      return;
+    }
+    openModal('forge');
+    renderForgeModal();
+  }
+
+  function forgeFireEnchantItem(itemId) {
+    const found = findItemAnywhere(itemId);
+    if (!found || !found.item) return;
+    const item = found.item;
+    if (item.fireEnchant) { showToast(`【${item.name}】已經附加過火屬性了！`, 'info'); return; }
+    const price = DATA.FORGE_FIRE_ENCHANT_PRICE || 1000000;
+    if ((state.spiritStones || 0) < price) {
+      showToast(`靈石不足！於上古鍛造鼎附加火屬性需要 ${price.toLocaleString()} 靈石（目前 ${(state.spiritStones || 0).toLocaleString()}）。`, 'warn');
+      return;
+    }
+    state.spiritStones -= price;
+    item.fireEnchant = true;
+    AUDIO.bossVictory();
+    spawnRingVfx(player.pos, 2.0, 24.0, 0xff6a18, 0.94, 0.35);
+    spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 2.0, player.pos.z), 0xffb824, 24, 16.0);
+    markUnsaved();
+    updateHUD();
+    renderForgeModal();
+    showToast(`🔥 鍛造成功！已消耗 1,000,000 靈石為【${item.name}】附加火屬性——今後敵人只要攻擊你就會被灼燒（每秒基傷 1/5）！！`, 'gold');
+  }
+
+  // 🎬 懸空山巔東緣 → 【直線下落】墜入地心火山裂谷過場 (2.2s)
+  function startVolcanoDropCutscene() {
+    if (volcanoDropAnim.active || !world.VOLCANO_ENTRY_POS) return;
+    clearHeldInputs();
+    closeModals();
+    player.swordFlight = false; player.goldBootsFlight = false; player.wingsFlight = false; player.lightSpeedTimer = 0; player.flightAltOffset = 0;
+    volcanoDropAnim.active = true;
+    volcanoDropAnim.timer = 0;
+    volcanoDropAnim.startPos.set(player.pos.x, 72.0, player.pos.z);
+    volcanoDropAnim.endPos.set(world.VOLCANO_ENTRY_POS.x, -40.0, world.VOLCANO_ENTRY_POS.z);
+    if (camera) { camera.far = 950; camera.updateProjectionMatrix(); }
+    const cine = document.getElementById('cinema-bars');
+    if (cine) cine.classList.remove('hidden');
+    const sub = document.getElementById('cinema-subtitle');
+    if (sub) sub.textContent = '🌋 縱身躍下懸空山巔東緣裂谷——穿過滾燙火霧，直線墜向地底百米深處的【地心火山】！！';
+    AUDIO.dash();
+  }
+
+  function updateVolcanoDropCutscene(dt) {
+    const a = volcanoDropAnim;
+    a.timer += dt;
+    const p = Math.min(1, a.timer / 2.0);
+    const curX = a.startPos.x + (a.endPos.x - a.startPos.x) * p;
+    const curY = a.startPos.y + (a.endPos.y - a.startPos.y) * (p * p);
+    const curZ = a.startPos.z + (a.endPos.z - a.startPos.z) * p;
+    player.pos.set(curX, curY, curZ);
+    if (player.meshData) player.meshData.root.position.copy(player.pos);
+    camera.position.set(curX - 24, curY + 26, curZ + 28);
+    camera.lookAt(curX + 10, curY - 10, curZ);
+    if (p >= 1) {
+      a.active = false;
+      player.pos.copy(a.endPos);
+      player.rotY = Math.PI * 0.5;
+      if (player.meshData) { player.meshData.root.position.copy(player.pos); player.meshData.root.rotation.y = player.rotY; }
+      if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
+      const cine = document.getElementById('cinema-bars');
+      if (cine) cine.classList.add('hidden');
+      AUDIO.bossHeavySlam();
+      spawnRingVfx(player.pos, 1.5, 18.0, 0xff6a18, 0.9, 0.3);
+      showToast('🌋 已直線落抵【地心火山・熔岩裂谷】！前方有 5 萬血【熔岩小石頭怪】，深處盤踞 1 億血【熔岩巨獸・炎魔】與【上古鍛造鼎】！', 'warn');
+    }
+  }
+
+  function initLavaBehemothBoss() {
+    if (!world || !world.VOLCANO_CORE_CENTER) return;
+    const cfg = DATA.ENEMIES.boss_lava_behemoth;
+    const c = world.VOLCANO_CORE_CENTER;
+    const gy = world.getHeightAt(c.x, c.z); // -40.0m 地心火山！
+    const md = window.Entities3D.createLavaBehemothBossMesh();
+    md.root.position.set(c.x, gy, c.z);
+    scene.add(md.root);
+    lavaBehemothBoss = {
+      cfg, meshData: md,
+      home: new THREE.Vector3(c.x, gy, c.z),
+      pos: new THREE.Vector3(c.x, gy, c.z),
+      rotY: -Math.PI * 0.5,
+      hp: cfg.maxHp, maxHp: cfg.maxHp,
+      alive: true, engaged: false, respawnTimer: 0, hitFlash: 0,
+      state: 'idle', stateTimer: 0, skillCooldown: 2.4, skillCycle: 0,
+      skillsSinceCore: 0, coreExposed: false, coreTimer: 0,
+      breathTick: 0, breathAim: new THREE.Vector3(),
+      inKalpaFireDomain: false, kalpaDomainTimer: 0, kalpaFloorTick: 0, kalpaEruptTick: 0, kalpaUsed: false,
+      savedPlayerPos: new THREE.Vector3()
+    };
+  }
+
+  function clearLavaBehemothEffects() {
+    while (lavaFloorVents.length) { const v = lavaFloorVents.pop(); if (v.mesh) scene.remove(v.mesh); }
+    while (lavaMeteorList.length) { const m = lavaMeteorList.pop(); if (m.mesh) scene.remove(m.mesh); if (m.warnMesh) scene.remove(m.warnMesh); }
+    while (lavaMeteorExplosions.length) { const e = lavaMeteorExplosions.pop(); if (e.mesh) scene.remove(e.mesh); }
+    while (lavaGrandEruptions.length) { const g = lavaGrandEruptions.pop(); if (g.mesh) scene.remove(g.mesh); }
+    while (lavaHomingFireballs.length) { const f = lavaHomingFireballs.pop(); if (f.mesh) scene.remove(f.mesh); }
+    while (lavaHeavenPillars.length) { const h = lavaHeavenPillars.pop(); if (h.mesh) scene.remove(h.mesh); }
+    if (lavaMagmaBeamMesh) lavaMagmaBeamMesh.visible = false;
+    if (lavaMagmaImpactMesh) lavaMagmaImpactMesh.visible = false;
+  }
+
+  function exitKalpaFireDomain(reasonText = '') {
+    const b = lavaBehemothBoss;
+    if (!b || !b.inKalpaFireDomain) return;
+    b.inKalpaFireDomain = false;
+    b.kalpaDomainTimer = 0;
+    clearLavaBehemothEffects();
+    const dst = b.home;
+    b.pos.copy(dst);
+    if (b.meshData) b.meshData.root.position.copy(b.pos);
+    if (!playerDomainState.active && !player.dead) {
+      player.pos.set(dst.x - 54, dst.y, dst.z);
+      if (player.meshData) player.meshData.root.position.copy(player.pos);
+      if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
+    }
+    if (reasonText) showToast(reasonText, 'gold');
+  }
+
+  function resetLavaBehemothBoss() {
+    const b = lavaBehemothBoss;
+    if (!b) return;
+    if (b.inKalpaFireDomain) exitKalpaFireDomain('');
+    clearLavaBehemothEffects();
+    b.engaged = false; b.hp = b.maxHp; b.pos.copy(b.home); b.rotY = -Math.PI * 0.5;
+    b.state = 'idle'; b.stateTimer = 0; b.skillCooldown = 2.4; b.skillCycle = 0;
+    b.skillsSinceCore = 0; b.coreExposed = false; b.coreTimer = 0; b.kalpaUsed = false;
+    if (b.meshData) {
+      b.meshData.root.position.copy(b.pos);
+      b.meshData.root.rotation.set(0, b.rotY, 0);
+      b.meshData.root.scale.setScalar(1.0);
+      b.meshData.root.visible = b.alive;
+      if (b.meshData.coreGroup) b.meshData.coreGroup.visible = false;
+    }
+    updateBossHUD();
+  }
+
+  // 🎬 領域展開【萬劫火獄】過場動畫
+  function startKalpaFireDomainCutscene() {
+    const b = lavaBehemothBoss;
+    if (!b || !world.KALPA_FIRE_ARENA) return;
+    clearHeldInputs();
+    closeModals();
+    lavaKalpaDomainAnim.active = true;
+    lavaKalpaDomainAnim.timer = 0;
+    const cine = document.getElementById('cinema-bars');
+    if (cine) cine.classList.remove('hidden');
+    const sub = document.getElementById('cinema-subtitle');
+    if (sub) sub.textContent = '🌋🔥 【熔岩巨獸・炎魔】領域展開——《萬劫火獄》！！升級版煉獄火海，地板將不斷爆發四方大噴火！！';
+    AUDIO.bossCharge(true);
+    AUDIO.bossHeavySlam();
+    camCtrl.shakeIntensity = 3.0;
+  }
+
+  function updateKalpaFireDomainCutscene(dt) {
+    const b = lavaBehemothBoss;
+    lavaKalpaDomainAnim.timer += dt;
+    const t = lavaKalpaDomainAnim.timer;
+    if (b) {
+      camera.position.set(b.pos.x - 32, b.pos.y + 22, b.pos.z + 32);
+      camera.lookAt(b.pos.x, b.pos.y + 9, b.pos.z);
+    }
+    if (t >= 1.65) {
+      lavaKalpaDomainAnim.active = false;
+      const cine = document.getElementById('cinema-bars');
+      if (cine) cine.classList.add('hidden');
+      const ar = world.KALPA_FIRE_ARENA;
+      if (b && ar) {
+        b.inKalpaFireDomain = true;
+        b.kalpaDomainTimer = b.cfg.skills.kalpaFireDomain.duration || 28.0;
+        b.kalpaFloorTick = 0.5;
+        b.kalpaEruptTick = 2.6;
+        b.pos.set(ar.x + 26, ar.y, ar.z);
+        if (b.meshData) b.meshData.root.position.copy(b.pos);
+        player.pos.set(ar.x - 32, ar.y, ar.z);
+        if (player.meshData) player.meshData.root.position.copy(player.pos);
+        if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
+        spawnRingVfx(player.pos, 3.0, 62.0, 0xff5508, 0.95, 0.45);
+        showToast('🔥🌋 已被拖入【領域展開：萬劫火獄】！全地灼燒熔岩＋地板不定時爆發大噴火（可開自身領域對轟抵銷！）', 'warn');
+      }
+      updateBossHUD();
+    }
+  }
+
+  // 🎬 【熔岩巨獸・炎魔】4.6 秒史詩崩解死亡動畫＋上古鍛造鼎甦醒＋玉佩特級火重鑄！
+  function finalizeLavaBehemothRewards() {
+    const b = lavaBehemothBoss;
+    if (!b) return;
+    state.lavaBehemothDefeated = (state.lavaBehemothDefeated || 0) + 1;
+    // 1. 再開兩道枷鎖 (#38, #39) -> 覺醒光之力！
+    if (!state.lavaBehemothShacklesBroken) {
+      state.lavaBehemothShacklesBroken = true;
+      state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 39);
+      if (state._hiddenShackles) {
+        state._hiddenShackles.unlockedCount = Math.max(state._hiddenShackles.unlockedCount || 0, state.shacklesBrokenCount);
+        if (!state._hiddenShackles.unlockedElements.includes('light')) state._hiddenShackles.unlockedElements.push('light');
+      }
+      spawnGoldenBreakthroughVfx(player.pos);
+    }
+    // 2. 解鎖光能力【光・光速遁行 (200速飛行)】
+    state.lightSpeedUnlocked = true;
+    unlockAbility('light_speed', true);
+    // 3. 獲得炎魔技能【火・岩漿流星】
+    state.lavaMeteorsUnlocked = true;
+    unlockAbility('lava_meteors', true);
+    // 4. 增強本命神兵：爸爸的【焦黑玉佩】重鑄升級為【特級・火】（火模式靠近噴火 1/4 基傷/s ＋ 遇火重生完全復活！）
+    upgradeFatherPendantToFireSpecial();
+
+    AUDIO.bossVictory();
+    gainExp(b.cfg.exp, b.cfg.name);
+    gainSpiritStones(b.cfg.spiritStones || 4500000, player.pos);
+    for (let i = 0; i < 5; i++) {
+      spawnLootOrb(new THREE.Vector3(player.pos.x + (i - 2.0) * 3.0, player.pos.y + 0.5, player.pos.z), DATA.rollBossDrop());
+    }
+    markUnsaved();
+    updateHUD();
+    updateBossHUD();
+    showToast(`🌋 斬殺 1 億血地心火靈【熔岩巨獸・炎魔】！再開兩道枷鎖（共破 ${state.shacklesBrokenCount} 道）覺醒光之力【光速遁行(200速)】！本命【焦黑玉佩】重鑄為【特級・火】（靠近噴火＋遇火重生）、獲得【火・岩漿流星】，且【上古鍛造鼎】已開啟（按 9 靠近鍛造鼎花 100 萬靈石為任何裝備附加火屬性）！！`, 'gold');
+  }
+
+  function startLavaDefeatCutscene() {
+    const b = lavaBehemothBoss;
+    const a = lavaDefeatAnim;
+    if (b && b.inKalpaFireDomain) exitKalpaFireDomain('');
+    clearHeldInputs();
+    closeModals();
+    a.active = true; a.timer = 0; a.burstDone = false; a.forgeAwakeDone = false;
+    while (a.boulders.length) { const x = a.boulders.pop(); if (x.mesh) scene.remove(x.mesh); }
+    const dst = world.VOLCANO_CORE_CENTER || { x: player.pos.x, z: player.pos.z };
+    const gy = world.getHeightAt(dst.x, dst.z);
+    if (b) {
+      b.pos.set(dst.x, gy, dst.z);
+      b.rotY = -Math.PI * 0.5;
+      if (b.meshData) { b.meshData.root.visible = true; b.meshData.root.position.copy(b.pos); b.meshData.root.scale.setScalar(1.0); }
+    }
+    player.pos.set(dst.x - 42, gy, dst.z);
+    player.rotY = Math.PI * 0.5;
+    if (player.meshData) { player.meshData.root.position.copy(player.pos); player.meshData.root.rotation.y = player.rotY; }
+    const cine = document.getElementById('cinema-bars');
+    if (cine) cine.classList.remove('hidden');
+    const sub = document.getElementById('cinema-subtitle');
+    if (sub) sub.textContent = '🌋 【熔岩巨獸・炎魔】地心熔核徹底超載崩裂——「吼噢噢……沒想到竟然有人能擊穿吾億萬年煉成的火山岩軀……！」';
+    AUDIO.bossHeavySlam();
+    camCtrl.shakeIntensity = 3.2;
+  }
+
+  function updateLavaDefeatCutscene(dt, elapsed) {
+    const b = lavaBehemothBoss;
+    const a = lavaDefeatAnim;
+    a.timer += dt;
+    const t = a.timer;
+    const sub = document.getElementById('cinema-subtitle');
+    const dst = world.VOLCANO_CORE_CENTER || { x: player.pos.x, z: player.pos.z };
+    const gy = world.getHeightAt(dst.x, dst.z);
+
+    for (let i = 0; i < a.boulders.length; i++) {
+      const bk = a.boulders[i];
+      bk.mesh.position.x += bk.vx * dt;
+      bk.mesh.position.y += bk.vy * dt;
+      bk.mesh.position.z += bk.vz * dt;
+      bk.vy -= 26 * dt;
+      bk.mesh.rotation.x += dt * 4.5; bk.mesh.rotation.y += dt * 3.5;
+    }
+
+    if (t < 1.8) {
+      if (b && b.meshData) {
+        b.meshData.root.position.set(dst.x + Math.sin(elapsed * 45) * 0.9, gy, dst.z + Math.cos(elapsed * 40) * 0.9);
+        if (b.meshData.coreGroup) { b.meshData.coreGroup.visible = true; b.meshData.coreGroup.scale.setScalar(1.5 + t * 1.4); }
+        b.meshData.flashMaterials.forEach((m) => m.emissive.setHex(Math.sin(elapsed * 32) > 0 ? 0xfff8cc : 0xff3b00));
+      }
+      camera.position.set(dst.x - 40, gy + 24, dst.z + 44);
+      camera.lookAt(dst.x, gy + 10, dst.z);
+    } else if (t < 3.4) {
+      if (!a.burstDone) {
+        a.burstDone = true;
+        if (b && b.meshData) b.meshData.root.visible = false;
+        const ex = window.Entities3D.createLavaMeteorExplosionMesh();
+        ex.scale.setScalar(1.85);
+        ex.position.set(dst.x, gy, dst.z);
+        scene.add(ex);
+        lavaMeteorExplosions.push({ mesh: ex, timer: 0, duration: 2.0 });
+        for (let k = 0; k < 20; k++) {
+          const ang = (k / 20) * Math.PI * 2;
+          const bm = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6 + (k % 3) * 0.8, 0), new THREE.MeshBasicMaterial({ color: k % 2 === 0 ? 0xff6a18 : 0x38201c }));
+          bm.position.set(dst.x, gy + 8, dst.z);
+          scene.add(bm);
+          a.boulders.push({ mesh: bm, vx: Math.cos(ang) * (18 + (k % 5) * 8), vy: 24 + (k % 4) * 10, vz: Math.sin(ang) * (18 + (k % 5) * 8) });
+        }
+        AUDIO.bossHeavySlam();
+        AUDIO.bellToll();
+        camCtrl.shakeIntensity = 4.0;
+        if (sub) sub.textContent = '🔥✨ 炎魔炸成漫天火靈融入【上古鍛造鼎】！本命【焦黑玉佩】浴火重鑄為【特級・火】，雙道枷鎖崩碎覺醒《光之力》！！';
+      }
+      const fc = world.FORGE_CAULDRON_POS || dst;
+      camera.position.set(fc.x - 42, gy + 26, fc.z + 36);
+      camera.lookAt(fc.x, gy + 14, fc.z);
+    } else {
+      if (!a.forgeAwakeDone) {
+        a.forgeAwakeDone = true;
+        spawnGoldenBreakthroughVfx(player.pos);
+        spawnRingVfx(player.pos, 2.5, 48.0, 0xfffce0, 0.96, 0.45);
+      }
+      camera.position.set(player.pos.x - 20, gy + 14, player.pos.z + 24);
+      camera.lookAt(player.pos.x, gy + 4, player.pos.z);
+    }
+
+    if (t >= 4.6) {
+      a.active = false;
+      while (a.boulders.length) { const x = a.boulders.pop(); if (x.mesh) scene.remove(x.mesh); }
+      const cine = document.getElementById('cinema-bars');
+      if (cine) cine.classList.add('hidden');
+      finalizeLavaBehemothRewards();
+    }
+  }
+
+  function damageLavaBehemothBoss(dmg, isHeavy = false) {
+    const b = lavaBehemothBoss;
+    if (!b || !b.alive) return;
+    if (!b.engaged) { b.engaged = true; updateBossHUD(); }
+    // 弱點核心外露：受到 12 倍爆炸傷害！
+    const mult = b.coreExposed ? (b.cfg.coreWeaknessMult || 12) : 1;
+    const finalDmg = Math.round(dmg * mult);
+    b.hp = Math.max(0, b.hp - finalDmg);
+    b.hitFlash = 0.14;
+    AUDIO.hit(isHeavy || b.coreExposed);
+    addFloatingText(
+      new THREE.Vector3(b.pos.x + (Math.random() - 0.5) * 6.0, b.pos.y + 15.5, b.pos.z),
+      b.coreExposed ? `💥核心12x -${finalDmg.toLocaleString()}` : `${isHeavy ? '💥' : ''}-${finalDmg.toLocaleString()}`,
+      b.coreExposed ? '#fff59d' : (isHeavy ? '#ffae34' : '#ffd8b0'),
+      b.coreExposed ? 30 : (isHeavy ? 24 : 18)
+    );
+    if (b.hp <= 0) {
+      b.alive = false;
+      b.engaged = false;
+      b.respawnTimer = b.cfg.respawnTime || 240;
+      clearLavaBehemothEffects();
+      startLavaDefeatCutscene();
+      return;
+    }
+    updateBossHUD();
+  }
+
+  function _spawnLavaGrandEruptionCross(centerPos, dps = 5000, duration = 5.2, isSingleFloor = false) {
+    const dirs = isSingleFloor
+      ? [[1, 0], [-1, 0], [0, 1], [0, -1]]
+      : [[0, -1], [0, 1], [-1, 0], [1, 0]];
+    const distFromCenter = isSingleFloor ? 52 : 62;
+    for (let i = 0; i < dirs.length; i++) {
+      const [dx, dz] = dirs[i];
+      const ox = centerPos.x - dx * distFromCenter;
+      const oz = centerPos.z - dz * distFromCenter;
+      const oy = world.getHeightAt(ox, oz) + 3.5;
+      const mesh = window.Entities3D.createGrandEruptionPillarMesh();
+      mesh.position.set(ox, oy, oz);
+      mesh.lookAt(new THREE.Vector3(ox + dx * 60, oy, oz + dz * 60));
+      scene.add(mesh);
+      lavaGrandEruptions.push({
+        mesh, origin: new THREE.Vector3(ox, oy, oz),
+        dir: new THREE.Vector3(dx, 0, dz),
+        warnTimer: 0.95, duration, elapsed: 0, tick: 0.2, dps
+      });
+    }
+  }
+
+  function updateLavaBehemothBoss(dt, elapsed) {
+    const b = lavaBehemothBoss;
+    if (!b) return;
+
+    // 1. 更新地板火焰噴孔（3孔，其中必有一孔在玩家腳下！）
+    for (let i = lavaFloorVents.length - 1; i >= 0; i--) {
+      const v = lavaFloorVents[i];
+      v.elapsed += dt;
+      const u = v.mesh.userData;
+      if (v.elapsed < v.warnDur) {
+        if (u && u.crater) u.crater.rotation.z += dt * 4.5;
+      } else {
+        if (u && u.pillarGrp) {
+          u.pillarGrp.visible = true;
+          u.core.rotation.y += dt * 8.0;
+          u.mid.rotation.y -= dt * 6.0;
+          if (u.rings) u.rings.forEach((rg) => { rg.phase = (rg.phase + dt * 1.8) % 1.0; rg.mesh.position.y = 2 + rg.phase * 34; });
+        }
+        v.tick -= dt;
+        if (v.tick <= 0 && !player.dead) {
+          v.tick = 0.25;
+          if (Math.hypot(player.pos.x - v.pos.x, player.pos.z - v.pos.z) <= 7.8) {
+            damagePlayer(Math.round(v.dps * 0.25), '🔥 熔岩巨獸・地板火焰');
+          }
+        }
+      }
+      if (v.elapsed >= v.warnDur + v.duration) { scene.remove(v.mesh); lavaFloorVents.splice(i, 1); }
+    }
+
+    // 2. 更新 20×20 岩漿流星雨（15 顆！）
+    for (let i = lavaMeteorList.length - 1; i >= 0; i--) {
+      const m = lavaMeteorList[i];
+      if (m.delay > 0) {
+        m.delay -= dt;
+        if (m.warnMesh && m.warnMesh.userData && m.warnMesh.userData.disc) m.warnMesh.userData.disc.rotation.z += dt * 3.5;
+        continue;
+      }
+      if (!m.launched) { m.launched = true; m.mesh.visible = true; AUDIO.swordWave(); }
+      m.pos.y -= m.speed * dt;
+      m.mesh.position.copy(m.pos);
+      const u = m.mesh.userData;
+      if (u) {
+        if (u.boulder) { u.boulder.rotation.x += dt * 4.2; u.boulder.rotation.y += dt * 3.5; }
+        if (u.rings) u.rings.forEach((rg, idx) => rg.rotation.z += dt * (6 + idx * 3));
+      }
+      if (m.pos.y <= m.target.y + 4.0) {
+        scene.remove(m.mesh);
+        if (m.warnMesh) scene.remove(m.warnMesh);
+        const ex = window.Entities3D.createLavaMeteorExplosionMesh();
+        ex.position.copy(m.target);
+        scene.add(ex);
+        lavaMeteorExplosions.push({ mesh: ex, timer: 0, duration: 1.4 });
+        AUDIO.bossHeavySlam();
+        camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.2);
+        if (!player.dead && Math.abs(player.pos.x - m.target.x) <= 10.5 && Math.abs(player.pos.z - m.target.z) <= 10.5) {
+          damagePlayer(m.damage, '☄️ 熔岩巨獸・20×20岩漿流星');
+        }
+        lavaMeteorList.splice(i, 1);
+      }
+    }
+
+    // 3. 更新多層岩漿流星火山大爆炸
+    for (let i = lavaMeteorExplosions.length - 1; i >= 0; i--) {
+      const ex = lavaMeteorExplosions[i];
+      ex.timer += dt;
+      const p = Math.min(1, ex.timer / ex.duration);
+      const u = ex.mesh.userData;
+      if (u) {
+        u.dome.scale.setScalar(1 + p * 1.9); u.dome.material.opacity = 0.72 * (1 - p);
+        u.innerDome.scale.setScalar(1 + p * 2.2); u.innerDome.material.opacity = 0.92 * (1 - p);
+        u.pillar.scale.set(1 + p * 0.7, 1 + p * 0.5, 1 + p * 0.7); u.pillar.material.opacity = 0.78 * (1 - p);
+        u.cap.scale.set(1.3 + p * 1.0, 0.52 + p * 0.35, 1.3 + p * 1.0); u.cap.material.opacity = 0.68 * (1 - p);
+        u.rings.forEach((r, idx) => { r.scale.setScalar(1 + p * (2.5 + idx * 0.6)); r.material.opacity = 0.92 * (1 - p); });
+        u.chunks.forEach((c) => { c.mesh.position.x += c.vx * dt; c.mesh.position.y += c.vy * dt; c.mesh.position.z += c.vz * dt; c.vy -= 42 * dt; });
+      }
+      if (p >= 1) { scene.remove(ex.mesh); lavaMeteorExplosions.splice(i, 1); }
+    }
+
+    // 4. 更新四方大噴火（躲火柱左右兩側安全區，撞中 5,000傷/秒！）
+    for (let i = lavaGrandEruptions.length - 1; i >= 0; i--) {
+      const g = lavaGrandEruptions[i];
+      g.elapsed += dt;
+      const u = g.mesh.userData;
+      if (g.elapsed < g.warnTimer) {
+        if (u && u.warnStrip) u.warnStrip.material.opacity = 0.25 + Math.sin(elapsed * 26) * 0.18;
+      } else {
+        if (u && u.warnStrip) u.warnStrip.visible = false;
+        if (u && u.beamGrp) {
+          u.beamGrp.visible = true;
+          u.core.rotation.y += dt * 10.0;
+          u.mid.rotation.y -= dt * 7.0;
+          if (u.jetRings) u.jetRings.forEach((jr) => { jr.phase = (jr.phase + dt * 2.4) % 1.0; jr.mesh.position.z = jr.phase * 118; });
+        }
+        g.tick -= dt;
+        if (g.tick <= 0 && !player.dead) {
+          g.tick = 0.25;
+          const relX = player.pos.x - g.origin.x, relZ = player.pos.z - g.origin.z;
+          const proj = relX * g.dir.x + relZ * g.dir.z;
+          const perp = Math.abs(relX * (-g.dir.z) + relZ * g.dir.x);
+          if (proj >= 0 && proj <= 118 && perp <= 7.2) {
+            damagePlayer(Math.round(g.dps * 0.25), '🌋 熔岩巨獸・四方大噴火');
+          }
+        }
+      }
+      if (g.elapsed >= g.warnTimer + g.duration) { scene.remove(g.mesh); lavaGrandEruptions.splice(i, 1); }
+    }
+
+    // 5. 更新 3 顆追蹤火球（撞擊大爆炸 3,000 傷！）
+    for (let i = lavaHomingFireballs.length - 1; i >= 0; i--) {
+      const f = lavaHomingFireballs[i];
+      f.life -= dt;
+      const tx = player.pos.x - f.pos.x, tz = player.pos.z - f.pos.z;
+      const td = Math.hypot(tx, tz) || 1;
+      f.dir.x += ((tx / td) - f.dir.x) * Math.min(1, dt * 3.8);
+      f.dir.z += ((tz / td) - f.dir.z) * Math.min(1, dt * 3.8);
+      const dl = Math.hypot(f.dir.x, f.dir.z) || 1;
+      f.dir.x /= dl; f.dir.z /= dl;
+      f.pos.x += f.dir.x * f.speed * dt;
+      f.pos.z += f.dir.z * f.speed * dt;
+      f.pos.y = world.getHeightAt(f.pos.x, f.pos.z) + 2.6;
+      f.mesh.position.copy(f.pos);
+      f.mesh.lookAt(f.pos.clone().add(f.dir));
+      if (f.mesh.userData) { f.mesh.userData.ringA.rotation.z += dt * 9; f.mesh.userData.ringB.rotation.y += dt * 7; }
+      if (!player.dead && Math.hypot(player.pos.x - f.pos.x, player.pos.z - f.pos.z) <= 5.2) {
+        if (player.dashTimer <= 0) damagePlayer(f.damage, '🔥 熔岩巨獸・追蹤火球爆炸');
+        spawnRingVfx(f.pos, 1.5, 16.0, 0xff6208, 0.95, 0.3);
+        spawnSparkBurst(f.pos, 0xffe066, 14, 18.0);
+        AUDIO.bossHeavySlam();
+        scene.remove(f.mesh);
+        lavaHomingFireballs.splice(i, 1);
+        continue;
+      }
+      if (f.life <= 0) { scene.remove(f.mesh); lavaHomingFireballs.splice(i, 1); }
+    }
+
+    // 6. 更新炎魔天火巨柱（5,000 傷/秒！）
+    for (let i = lavaHeavenPillars.length - 1; i >= 0; i--) {
+      const h = lavaHeavenPillars[i];
+      h.life -= dt;
+      const tx = player.pos.x - h.pos.x, tz = player.pos.z - h.pos.z;
+      const td = Math.hypot(tx, tz);
+      if (td > 0.5) { const mv = Math.min(td, 13.5 * dt); h.pos.x += (tx / td) * mv; h.pos.z += (tz / td) * mv; }
+      h.pos.y = world.getHeightAt(h.pos.x, h.pos.z);
+      h.mesh.position.copy(h.pos);
+      h.mesh.rotation.y += dt * 4.5;
+      h.tick -= dt;
+      if (h.tick <= 0 && !player.dead) {
+        h.tick = 0.25;
+        if (Math.hypot(player.pos.x - h.pos.x, player.pos.z - h.pos.z) <= 9.5) {
+          damagePlayer(Math.round(h.dps * 0.25), '☄️ 熔岩巨獸・天火');
+        }
+      }
+      if (h.life <= 0) { scene.remove(h.mesh); lavaHeavenPillars.splice(i, 1); }
+    }
+
+    if (!b.alive) {
+      b.respawnTimer -= dt;
+      if (b.respawnTimer <= 0) { b.alive = true; b.hp = b.maxHp; resetLavaBehemothBoss(); }
+      return;
+    }
+
+    // 7. 渾身冒火四腳石頭怪動態動畫（17 處全身烈焰翻湧＋四腿沉重邁步＋張開石顎！）
+    if (b.meshData) {
+      if (b.meshData.bodyFlames) {
+        for (let i = 0; i < b.meshData.bodyFlames.length; i++) {
+          const fl = b.meshData.bodyFlames[i];
+          const sy = 0.8 + Math.sin(elapsed * 13.0 + fl.phase) * 0.34;
+          const sx = 0.9 + Math.cos(elapsed * 10.0 + fl.phase) * 0.16;
+          fl.outer.scale.set(sx, sy, sx);
+          fl.inner.scale.set(sx, 0.85 + Math.cos(elapsed * 15.0 + fl.phase) * 0.3, sx);
+        }
+      }
+      if (b.meshData.tailGroup) b.meshData.tailGroup.rotation.y = Math.sin(elapsed * 2.4) * 0.26;
+      const jawOpen = (b.state === 'magma_breath' || b.state === 'homing_fireballs') ? 0.68 : 0.08;
+      if (b.meshData.jawGroup) b.meshData.jawGroup.rotation.x += (jawOpen - b.meshData.jawGroup.rotation.x) * Math.min(1, dt * 10);
+      if (b.meshData.coreGroup) {
+        b.meshData.coreGroup.visible = b.coreExposed;
+        if (b.coreExposed) {
+          b.meshData.coreGroup.scale.setScalar(1.35 + Math.sin(elapsed * 10) * 0.18);
+          b.meshData.coreRing1.rotation.z += dt * 5.0;
+          b.meshData.coreRing2.rotation.y -= dt * 6.5;
+        }
+      }
+      if (b.hitFlash > 0) {
+        b.hitFlash = Math.max(0, b.hitFlash - dt);
+        b.meshData.flashMaterials.forEach((m) => m.emissive.setHex(b.hitFlash > 0 ? 0xffffff : 0x3b0e04));
+      }
+    }
+
+    const sk = b.cfg.skills;
+    const inPlayerDom = playerDomainState.active && player.pos.z <= -8900;
+    const distHome = Math.hypot(player.pos.x - b.home.x, player.pos.z - b.home.z);
+
+    if (!b.engaged) {
+      if (!player.dead && !inPlayerDom && distHome <= b.cfg.aggroRange && Math.abs(player.pos.y - b.home.y) <= 30) {
+        b.engaged = true;
+        AUDIO.bossCharge(true);
+        AUDIO.bossHeavySlam();
+        showToast('🌋 1 億血地心火靈【熔岩巨獸・炎魔】自熔岩深淵甦醒！「滾出上古鍛造爐——化為灰燼吧！！」', 'warn');
+        updateBossHUD();
+      }
+      return;
+    }
+
+    if (player.dead || (!b.inKalpaFireDomain && !inPlayerDom && distHome > b.cfg.leashRange)) {
+      resetLavaBehemothBoss();
+      return;
+    }
+
+    // 領域展開【萬劫火獄】持續機制（全地灼燒＋地板不定時爆發大噴火！）
+    if (b.inKalpaFireDomain) {
+      if (playerDomainState.active) {
+        exitKalpaFireDomain('💥 你展開自身領域強勢對轟，一舉震碎了炎魔的【萬劫火獄】！！');
+      } else {
+        b.kalpaDomainTimer -= dt;
+        b.kalpaFloorTick -= dt;
+        b.kalpaEruptTick -= dt;
+        if (b.kalpaFloorTick <= 0 && !player.dead) {
+          b.kalpaFloorTick = 1.0;
+          if (!player.swordFlight && !player.wingsFlight && !player.goldBootsFlight && player.lightSpeedTimer <= 0) {
+            damagePlayer(sk.kalpaFireDomain.floorDps || 2000, '🔥 萬劫火獄・煉獄灼燒地板');
+          }
+        }
+        if (b.kalpaEruptTick <= 0) {
+          b.kalpaEruptTick = 6.2;
+          _spawnLavaGrandEruptionCross(world.KALPA_FIRE_ARENA, sk.kalpaFireDomain.eruptionDps || 5000, 3.8, true);
+          AUDIO.bossHeavySlam();
+          showToast('🌋 【萬劫火獄】地板突然裂開爆發四方大噴火！快閃到火柱左右兩側！！', 'warn');
+        }
+        if (b.kalpaDomainTimer <= 0) exitKalpaFireDomain('✨ 【萬劫火獄】領域消散，重返地心火山主戰場！');
+      }
+    }
+
+    const dx = player.pos.x - b.pos.x, dz = player.pos.z - b.pos.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    b.rotY = Math.atan2(dx, dz);
+
+    // 弱點過熱階段：放五招後核心外露 9 秒（12 倍弱點傷害！）
+    if (b.coreExposed) {
+      b.coreTimer -= dt;
+      if (b.meshData) b.meshData.body.position.y = -1.6;
+      if (b.coreTimer <= 0) {
+        b.coreExposed = false;
+        b.skillsSinceCore = 0;
+        b.skillCooldown = 2.2;
+        if (b.meshData) b.meshData.body.position.y = 0;
+        showToast('🌋 熔岩巨獸重新閉合地心熔核！小心新一輪猛攻！', 'warn');
+        updateBossHUD();
+      }
+      return;
+    }
+
+    // 技能 2：【岩漿吐息】張大嘴噴出 4.8 秒熔岩光束（4,000傷/秒！）
+    if (b.state === 'magma_breath') {
+      b.stateTimer += dt;
+      const tx = player.pos.x - b.breathAim.x, tz = player.pos.z - b.breathAim.z;
+      const td = Math.hypot(tx, tz);
+      if (td > 0.1) { const mv = Math.min(td, 32.0 * dt); b.breathAim.x += (tx / td) * mv; b.breathAim.z += (tz / td) * mv; }
+      b.breathAim.y = world.getHeightAt(b.breathAim.x, b.breathAim.z) + 1.2;
+      const mouth = new THREE.Vector3(b.pos.x + Math.sin(b.rotY) * 8.5, b.pos.y + 7.4, b.pos.z + Math.cos(b.rotY) * 8.5);
+      if (!lavaMagmaBeamMesh) { lavaMagmaBeamMesh = window.Entities3D.createRocSolarBeamMesh(); scene.add(lavaMagmaBeamMesh); }
+      if (!lavaMagmaImpactMesh) { lavaMagmaImpactMesh = window.Entities3D.createRocBeamImpactMesh(); scene.add(lavaMagmaImpactMesh); }
+      _animateRocSolarBeam(lavaMagmaBeamMesh, lavaMagmaImpactMesh, mouth, b.breathAim, dt, elapsed);
+      b.breathTick -= dt;
+      if (b.breathTick <= 0 && !player.dead) {
+        b.breathTick = 0.25;
+        if (Math.hypot(player.pos.x - b.breathAim.x, player.pos.z - b.breathAim.z) <= 6.8) {
+          damagePlayer(Math.round((sk.magmaBreath.dps || 4000) * 0.25), '🌋 熔岩巨獸・岩漿吐息');
+        }
+      }
+      if (b.stateTimer >= (sk.magmaBreath.duration || 4.8)) {
+        if (lavaMagmaBeamMesh) lavaMagmaBeamMesh.visible = false;
+        if (lavaMagmaImpactMesh) lavaMagmaImpactMesh.visible = false;
+        b.state = 'idle'; b.skillCooldown = 2.6;
+      }
+      if (b.meshData) { b.meshData.root.position.copy(b.pos); b.meshData.root.rotation.y = b.rotY; }
+      return;
+    }
+
+    // 沉重四足邁步追擊
+    if (dist > 28.0) {
+      const spd = b.cfg.moveSpeed || 14.5;
+      b.pos.x += (dx / dist) * spd * dt;
+      b.pos.z += (dz / dist) * spd * dt;
+      b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
+      if (b.meshData) {
+        const stride = Math.sin(elapsed * 4.5) * 0.42;
+        b.meshData.legFL.rotation.x = stride; b.meshData.legBR.rotation.x = stride;
+        b.meshData.legFR.rotation.x = -stride; b.meshData.legBL.rotation.x = -stride;
+      }
+    }
+
+    // 血量 <= 75% 時自動展開終極領域【萬劫火獄】！
+    if (!b.kalpaUsed && b.hp <= b.maxHp * 0.75 && !b.inKalpaFireDomain && !inPlayerDom) {
+      b.kalpaUsed = true;
+      startKalpaFireDomainCutscene();
+      return;
+    }
+
+    b.skillCooldown -= dt;
+    if (b.skillCooldown <= 0) {
+      // 每放五招過熱露出地心核心 -> 12 倍弱點傷害！
+      if (b.skillsSinceCore >= (b.cfg.coreSkillsInterval || 5)) {
+        b.coreExposed = true;
+        b.coreTimer = b.cfg.coreDuration || 9.0;
+        AUDIO.bossCharge(true);
+        spawnRingVfx(new THREE.Vector3(b.pos.x, b.pos.y + 12, b.pos.z), 3.0, 38.0, 0xfff59d, 0.95, 0.42);
+        showToast('💎🔥 【熔岩巨獸・炎魔】連放五招過熱！背部地心熔核彈開外露 9 秒——全力輸出造成 12 倍弱點爆傷！！', 'gold');
+        updateBossHUD();
+        return;
+      }
+
+      const order = ['floor_flames', 'magma_breath', 'lava_meteors', 'grand_eruption', 'heaven_fire', 'homing_fireballs'];
+      const chosen = order[b.skillCycle % order.length];
+      b.skillCycle += 1;
+      b.skillsSinceCore += 1;
+
+      if (chosen === 'floor_flames') {
+        const ventPos = [
+          new THREE.Vector3(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z),
+          new THREE.Vector3(player.pos.x + 18, world.getHeightAt(player.pos.x + 18, player.pos.z - 12), player.pos.z - 12),
+          new THREE.Vector3(player.pos.x - 18, world.getHeightAt(player.pos.x - 18, player.pos.z + 12), player.pos.z + 12)
+        ];
+        ventPos.forEach((vp) => {
+          const vm = window.Entities3D.createLavaFloorVentMesh();
+          vm.position.copy(vp); scene.add(vm);
+          lavaFloorVents.push({ mesh: vm, pos: vp, warnDur: 0.7, duration: sk.floorFlames.duration || 5.5, elapsed: 0, tick: 0.2, dps: sk.floorFlames.dps || 3500 });
+        });
+        b.skillCooldown = 3.2;
+        AUDIO.bossHeavySlam();
+        showToast('🔥 【熔岩巨獸・地板火焰】地板冒出 3 個噴火孔（一個就在你腳下！）噴出烈焰（每秒 3,500 傷）！！', 'warn');
+      } else if (chosen === 'magma_breath') {
+        b.state = 'magma_breath'; b.stateTimer = 0; b.breathTick = 0.05;
+        b.breathAim.copy(player.pos);
+        AUDIO.bossCharge(true);
+        showToast('🌋 【熔岩巨獸・岩漿吐息】張開巨口噴出 4.8 秒熔岩光束（每秒 4,000 傷）！！', 'warn');
+      } else if (chosen === 'lava_meteors') {
+        const center = b.inKalpaFireDomain ? world.KALPA_FIRE_ARENA : b.home;
+        const cnt = sk.lavaMeteors.count || 15;
+        for (let k = 0; k < cnt; k++) {
+          const ang = (k / cnt) * Math.PI * 2 + Math.random() * 0.35;
+          const rad = k === 0 ? 0 : (14 + Math.random() * 54);
+          const tx = (k % 4 === 0 ? player.pos.x : center.x) + Math.cos(ang) * rad;
+          const tz = (k % 4 === 0 ? player.pos.z : center.z) + Math.sin(ang) * rad;
+          const ty = world.getHeightAt(tx, tz);
+          const target = new THREE.Vector3(tx, ty, tz);
+          const wm = window.Entities3D.createLavaMeteorWarnMesh();
+          wm.position.copy(target); scene.add(wm);
+          const mm = window.Entities3D.createLavaMeteorMesh();
+          mm.position.set(tx, ty + 130, tz); mm.visible = false; scene.add(mm);
+          lavaMeteorList.push({ mesh: mm, warnMesh: wm, pos: new THREE.Vector3(tx, ty + 130, tz), target, speed: 120.0, delay: k * 0.28, launched: false, damage: sk.lavaMeteors.damage || 10000 });
+        }
+        b.skillCooldown = 5.4;
+        AUDIO.bossCharge(true);
+        showToast('☄️🔥 【熔岩巨獸・岩漿流星】天降 15 顆 20×20 華麗燃燒火山大隕石（每顆 10,000 傷）！！', 'warn');
+      } else if (chosen === 'grand_eruption') {
+        const center = b.inKalpaFireDomain ? world.KALPA_FIRE_ARENA : b.home;
+        _spawnLavaGrandEruptionCross(center, sk.grandEruption.dps || 5000, sk.grandEruption.duration || 5.2, false);
+        b.skillCooldown = 4.6;
+        AUDIO.bossHeavySlam();
+        showToast('🌋🔥 【熔岩巨獸・大噴火】四方齊開巨大噴火孔（每秒 5,000 傷）！快躲到火柱左右兩側安全空隙！！', 'warn');
+      } else if (chosen === 'heaven_fire') {
+        const hpMesh = window.Entities3D.createLavaFloorVentMesh();
+        hpMesh.scale.set(1.65, 2.2, 1.65);
+        if (hpMesh.userData && hpMesh.userData.pillarGrp) hpMesh.userData.pillarGrp.visible = true;
+        const hpPos = new THREE.Vector3(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
+        hpMesh.position.copy(hpPos);
+        scene.add(hpMesh);
+        lavaHeavenPillars.push({ mesh: hpMesh, pos: hpPos, life: sk.heavenFire.duration || 5.0, tick: 0.2, dps: sk.heavenFire.dps || 5000 });
+        b.skillCooldown = 3.8;
+        AUDIO.bossCharge(true);
+        showToast('☄️ 【熔岩巨獸・天火】召下巨大無比的天火光柱追燒（每秒 5,000 傷）！！', 'warn');
+      } else if (chosen === 'homing_fireballs') {
+        const mouth = new THREE.Vector3(b.pos.x + Math.sin(b.rotY) * 8.5, b.pos.y + 7.2, b.pos.z + Math.cos(b.rotY) * 8.5);
+        for (let k = -1; k <= 1; k++) {
+          const ang = b.rotY + k * 0.45;
+          const fm = window.Entities3D.createLavaHomingFireballMesh();
+          fm.position.copy(mouth); scene.add(fm);
+          lavaHomingFireballs.push({
+            mesh: fm, pos: mouth.clone(),
+            dir: new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)),
+            speed: 24.0, life: 6.5, damage: sk.homingFireballs.damage || 3000
+          });
+        }
+        b.skillCooldown = 3.0;
+        AUDIO.swordWave();
+        showToast('🔥 【熔岩巨獸・追蹤火球】張口吐出 3 顆追蹤爆炎火球（碰撞爆炸 3,000 傷）！！', 'warn');
+      }
+      updateBossHUD();
+    }
+
+    if (b.meshData) {
+      b.meshData.root.position.copy(b.pos);
+      b.meshData.root.rotation.y = b.rotY;
+    }
+  }
+
   function _getSectMasterArenaInfo() {
     if (sectMasterBoss && sectMasterBoss.domainPhase === 'fire' && world && world.FIRE_PRISON_ARENA) {
       const a = world.FIRE_PRISON_ARENA;
@@ -28390,6 +29490,7 @@
         if (goldGodBoss && goldGodBoss.alive && inR(goldGodBoss.pos, 4.4)) damageGoldGodBoss(dmg, true);
         if (laolaoBoss && laolaoBoss.alive && inR(laolaoBoss.pos, 5.4)) damageLaolaoBoss(dmg, true);
         if (rocKingBoss && rocKingBoss.alive && inR(rocKingBoss.pos, 8.5)) damageRocKingBoss(dmg, true);
+        if (lavaBehemothBoss && lavaBehemothBoss.alive && inR(lavaBehemothBoss.pos, 11.5)) damageLavaBehemothBoss(dmg, true);
         laolaoShadows.forEach((sh) => { if (sh.alive && inR(sh.pos, 2.4)) damageLaolaoShadow(sh, dmg, true); });
         garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.5)) damageGarudaGuard(gg, dmg, true); });
         elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 2.2)) damageElderClone(cl, dmg, true); });
@@ -28856,6 +29957,7 @@
       if (goldGodBoss && goldGodBoss.alive) tryBeamHit(goldGodBoss.pos, () => damageGoldGodBoss(tickDmg, false), 2.0);
       if (laolaoBoss && laolaoBoss.alive) tryBeamHit(laolaoBoss.pos, () => damageLaolaoBoss(tickDmg, false), 2.4);
       if (rocKingBoss && rocKingBoss.alive) tryBeamHit(rocKingBoss.pos, () => damageRocKingBoss(tickDmg, false), 4.2);
+      if (lavaBehemothBoss && lavaBehemothBoss.alive) tryBeamHit(lavaBehemothBoss.pos, () => damageLavaBehemothBoss(tickDmg, false), 8.2);
       laolaoShadows.forEach((sh) => { if (sh.alive) tryBeamHit(sh.pos, () => damageLaolaoShadow(sh, tickDmg, false), 1.5); });
       garudaSummonedGuards.forEach((gg) => { if (gg.alive) tryBeamHit(gg.pos, () => damageGarudaGuard(gg, tickDmg, false), 1.0); });
       elderClones.forEach((cl) => { if (cl.alive) tryBeamHit(cl.pos, () => damageElderClone(cl, tickDmg, false), 0.7); });
@@ -29526,6 +30628,7 @@
           if (goldGodBoss && goldGodBoss.alive && hitAt(goldGodBoss.pos, 4.4)) damageGoldGodBoss(fb.damage, true);
           if (laolaoBoss && laolaoBoss.alive && hitAt(laolaoBoss.pos, 5.4)) damageLaolaoBoss(fb.damage, true);
           if (rocKingBoss && rocKingBoss.alive && hitAt(rocKingBoss.pos, 8.5)) damageRocKingBoss(fb.damage, true);
+          if (lavaBehemothBoss && lavaBehemothBoss.alive && hitAt(lavaBehemothBoss.pos, 11.5)) damageLavaBehemothBoss(fb.damage, true);
           laolaoShadows.forEach((sh) => { if (sh.alive && hitAt(sh.pos, 2.4)) damageLaolaoShadow(sh, fb.damage, true); });
           garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitAt(gg.pos, 2.4)) damageGarudaGuard(gg, fb.damage, true); });
           elderClones.forEach((cl) => { if (cl.alive && hitAt(cl.pos, 2.0)) damageElderClone(cl, fb.damage, true); });
@@ -32843,6 +33946,7 @@
             if (goldGodBoss && goldGodBoss.alive && hitR(goldGodBoss.pos, 4.4)) damageGoldGodBoss(bp.damage, true);
             if (laolaoBoss && laolaoBoss.alive && hitR(laolaoBoss.pos, 5.4)) damageLaolaoBoss(bp.damage, true);
             if (rocKingBoss && rocKingBoss.alive && hitR(rocKingBoss.pos, 8.5)) damageRocKingBoss(bp.damage, true);
+            if (lavaBehemothBoss && lavaBehemothBoss.alive && hitR(lavaBehemothBoss.pos, 11.5)) damageLavaBehemothBoss(bp.damage, true);
             laolaoShadows.forEach((sh) => { if (sh.alive && hitR(sh.pos, 2.4)) damageLaolaoShadow(sh, bp.damage, true); });
             garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitR(gg.pos, 2.4)) damageGarudaGuard(gg, bp.damage, true); });
             elderClones.forEach((cl) => { if (cl.alive && hitR(cl.pos, 2.0)) damageElderClone(cl, bp.damage, true); });
@@ -32949,7 +34053,15 @@
       20
     );
 
+    // 上古鍛造鼎【火屬性附魔】：裝備任一附魔火屬性裝備時，敵人只要攻擊玩家就會被火燒（每秒基傷 1/5）！
+    if (amount > 0) applyFireEnchantRetaliationBurn();
+
     if (player.hp <= 0) {
+      // 🔥🦅 【焦黑玉佩・特級火】火模式「遇火重生」：華麗浴火鳳凰特效完全復活！
+      if (isPlayerWearingFireScorchedJade() && (player.phoenixRebirthCd || 0) <= 0) {
+        triggerPhoenixRebirth();
+        return;
+      }
       const acc = state.equipped && state.equipped.accessory;
       const hasReviveAcc = Boolean(acc && (acc.isReviveAmulet || acc.id === 'relic_revive_amulet'));
       if (hasReviveAcc && !state.reviveAmuletUsed) {
@@ -33262,6 +34374,9 @@
       const rocAirPos = new THREE.Vector3(rocKingBoss.pos.x, rocKingBoss.pos.y + Math.min(rocKingBoss.flyAlt || 0, 12.0), rocKingBoss.pos.z);
       checkHit(rocAirPos, 8.5, () => damageRocKingBoss(dmg, isThirdHit), rocKingBoss, true);
     }
+    if (lavaBehemothBoss && lavaBehemothBoss.alive) {
+      checkHit(lavaBehemothBoss.pos, 11.5, () => damageLavaBehemothBoss(dmg, isThirdHit), lavaBehemothBoss, true);
+    }
     laolaoShadows.forEach((sh) => {
       if (sh.alive) checkHit(sh.pos, 2.4, () => damageLaolaoShadow(sh, dmg, isThirdHit), sh, false);
     });
@@ -33440,6 +34555,7 @@
     if (goldGodBoss && goldGodBoss.alive && Math.hypot(goldGodBoss.pos.x - player.pos.x, goldGodBoss.pos.z - player.pos.z) <= radius + 4.4) damageGoldGodBoss(dmg, true);
     if (laolaoBoss && laolaoBoss.alive && Math.hypot(laolaoBoss.pos.x - player.pos.x, laolaoBoss.pos.z - player.pos.z) <= radius + 5.4) damageLaolaoBoss(dmg, true);
     if (rocKingBoss && rocKingBoss.alive && Math.hypot(rocKingBoss.pos.x - player.pos.x, rocKingBoss.pos.z - player.pos.z) <= radius + 8.5) damageRocKingBoss(dmg, true);
+    if (lavaBehemothBoss && lavaBehemothBoss.alive && Math.hypot(lavaBehemothBoss.pos.x - player.pos.x, lavaBehemothBoss.pos.z - player.pos.z) <= radius + 11.5) damageLavaBehemothBoss(dmg, true);
     laolaoShadows.forEach((sh) => { if (sh.alive && Math.hypot(sh.pos.x - player.pos.x, sh.pos.z - player.pos.z) <= radius + 2.4) damageLaolaoShadow(sh, dmg, true); });
     garudaSummonedGuards.forEach((gg) => { if (gg.alive && Math.hypot(gg.pos.x - player.pos.x, gg.pos.z - player.pos.z) <= radius + 2.4) damageGarudaGuard(gg, dmg, true); });
     ancientWaterSouls.forEach((as) => {
@@ -34241,6 +35357,8 @@
       player.goldBootsAlt = 0;
       player.wingsFlight = false;
       player.wingsAlt = 0;
+      player.lightSpeedTimer = 0;
+      player.lightSpeedAlt = 0;
       player.treantBindTimer = 0;
       player.laolaoBloodVineTimer = 0;
       player.flightAltOffset = 0;
@@ -34510,6 +35628,9 @@
     if (player.skillThousandHandsVineCooldown > 0) player.skillThousandHandsVineCooldown = Math.max(0, player.skillThousandHandsVineCooldown - dt);
     if (player.skillTimeSlowCooldown > 0) player.skillTimeSlowCooldown = Math.max(0, player.skillTimeSlowCooldown - dt);
     if (player.skillRocGaleCooldown > 0) player.skillRocGaleCooldown = Math.max(0, player.skillRocGaleCooldown - dt);
+    if (player.skillLightSpeedCooldown > 0) player.skillLightSpeedCooldown = Math.max(0, player.skillLightSpeedCooldown - dt);
+    if (player.skillLavaMeteorsCooldown > 0) player.skillLavaMeteorsCooldown = Math.max(0, player.skillLavaMeteorsCooldown - dt);
+    if (player.phoenixRebirthCd > 0) player.phoenixRebirthCd = Math.max(0, player.phoenixRebirthCd - dt);
     if (player.skillGiantWaterBladeCooldown > 0) player.skillGiantWaterBladeCooldown = Math.max(0, player.skillGiantWaterBladeCooldown - dt);
     if (bellStrikeCooldown > 0) bellStrikeCooldown = Math.max(0, bellStrikeCooldown - dt);
     if (player.hurtFlash > 0) player.hurtFlash -= dt;
@@ -34725,7 +35846,7 @@
     const frozenMult = player.frozenTimer > 0 ? 0.0 : 1.0;
     const moveMult = (player.swordFlight ? 1.85 : 1.0) * slowMult * waterSlowMult * chargeMoveMult * wolfMoveMult * desertSoftenMult * desertSeaSlowMult * frozenMult;
     // 最終移動速度上限：最高不超過初始移速的 7.5 倍（71.25），兼顧爽快感與後期操控穩定
-    const effectiveMoveSpeed = Math.min(stats.maxMoveSpeed, stats.moveSpeed * moveMult);
+    const effectiveMoveSpeed = (player.lightSpeedTimer || 0) > 0 ? 200.0 : Math.min(stats.maxMoveSpeed, stats.moveSpeed * moveMult);
     const effectiveDashSpeed = Math.min(stats.maxMoveSpeed * 1.45, stats.moveSpeed * 2.75);
     if (!activeModal) {
       if (player.dashTimer > 0) {
@@ -34792,6 +35913,13 @@
         if (keys['Space']) player.flightAltOffset += 11.5 * dt;
         if (keys['KeyC'] || keys['ControlLeft']) player.flightAltOffset -= 11.5 * dt;
         player.flightAltOffset = Math.max(1.6, Math.min(maxAlt, player.flightAltOffset));
+      } else if ((player.lightSpeedTimer || 0) > 0) {
+        const inHall = world.isInsideGrandHall(player.pos.x, player.pos.z, 0);
+        const maxAlt = inHall ? world.HALL_BOUNDS.wallH - 4.2 : 120;
+        if (keys['Space']) player.lightSpeedAlt += 38.0 * dt;
+        if (keys['KeyC'] || keys['ControlLeft']) player.lightSpeedAlt -= 38.0 * dt;
+        player.lightSpeedAlt = Math.max(1.5, Math.min(maxAlt, player.lightSpeedAlt));
+        player.flightAltOffset += (player.lightSpeedAlt - player.flightAltOffset) * Math.min(1, dt * 16);
       } else if (player.wingsFlight) {
         if (!isPlayerWearingRocWingsArmor()) {
           player.wingsFlight = false;
@@ -34839,7 +35967,7 @@
 
     // 高空御劍可越過地面房屋與低矮障礙，但仍保留大殿牆壁與整張大地圖邊界限制
     const inHallNow = world.isInsideGrandHall(player.pos.x, player.pos.z, -2);
-    if ((!player.swordFlight && !player.goldBootsFlight && !player.wingsFlight) || player.flightAltOffset < 6.0 || inHallNow) {
+    if ((!player.swordFlight && !player.goldBootsFlight && !player.wingsFlight && (player.lightSpeedTimer || 0) <= 0) || player.flightAltOffset < 6.0 || inHallNow) {
       world.resolveCollision(player.pos, 0.5);
     } else {
       const wb = world.WORLD_BOUNDS;
@@ -35014,6 +36142,10 @@
     }
 
     player.pos.y = world.getHeightAt(player.pos.x, player.pos.z) + player.flightAltOffset - (player.waterSinkTimer > 0 ? Math.min(2.2, player.waterSinkTimer * 3.0) : 0);
+    // 懸空山巔東緣走過去 → 直接觸發【直線下落】墜落地心火山裂谷！
+    if (!volcanoDropAnim.active && world.VOLCANO_DROP_LEDGE && player.pos.x >= 878 && player.pos.x < 945 && Math.abs(player.pos.z - world.VOLCANO_DROP_LEDGE.z) <= 14.5) {
+      startVolcanoDropCutscene();
+    }
 
     const md = player.meshData;
     md.root.position.copy(player.pos);
@@ -35781,6 +36913,12 @@
             showToast('🌿 【妖林樹妖・樹捆】粗壯古木藤蔓纏身，被捆住 2 秒無法移動！', 'warn');
           }
         }
+      } else if (m.enemyKey === 'mob_lava_golem') {
+        const sw = moving ? Math.sin(elapsed * 7.2 + i) * 0.48 : 0;
+        if (md.legL) md.legL.rotation.x = sw;
+        if (md.legR) md.legR.rotation.x = -sw;
+        if (md.armL) md.armL.rotation.x = -sw * 0.65;
+        if (md.armR) md.armR.rotation.x = m.attackAnim > 0 ? -1.65 * Math.sin((1 - m.attackAnim / 0.35) * Math.PI) : sw * 0.65;
       } else {
         window.Entities3D.animateThug(md, { moving, attackAnim: m.attackAnim, hitFlash: m.hitFlash }, dt, elapsed);
       }
@@ -36591,18 +37729,20 @@
     const inMistySwamp = player.pos.z <= -7525 && player.pos.z > -8550;
     const fightingSwampDragon = Boolean(swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.engaged);
     const fightingGoldGod = Boolean(goldGodBoss && goldGodBoss.alive && goldGodBoss.engaged);
-    const inRocPeak = (player.pos.x >= 595 && player.pos.z <= -8560 && player.pos.z >= -8880);
+    const inRocPeak = (player.pos.x >= 595 && player.pos.x < 945 && player.pos.z <= -8560 && player.pos.z >= -8880);
+    const inVolcanoCore = (player.pos.x >= 960 && player.pos.z <= -8500 && player.pos.z >= -8940);
     const fightingRocKing = Boolean(rocKingBoss && rocKingBoss.alive && rocKingBoss.engaged);
+    const fightingLavaBehemoth = Boolean(lavaBehemothBoss && lavaBehemothBoss.alive && lavaBehemothBoss.engaged);
     const fightingSandworm = Boolean(sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged);
     const summoningWorm = playerSummonedSandworms.length > 0;
     const castingPurpleMeteors = playerPurpleMeteors.length > 0 || playerPurpleExplosions.length > 0;
-    camCtrl.maxDist = (inSandwormBasin || inRocPeak || fightingRocKing) ? 58 : 26;
-    if (!inSandwormBasin && !inRocPeak && !fightingRocKing && camCtrl.distance > 26) camCtrl.distance = 26;
+    camCtrl.maxDist = (inSandwormBasin || inRocPeak || fightingRocKing || inVolcanoCore || fightingLavaBehemoth) ? 58 : 26;
+    if (!inSandwormBasin && !inRocPeak && !fightingRocKing && !inVolcanoCore && !fightingLavaBehemoth && camCtrl.distance > 26) camCtrl.distance = 26;
     let goalSwDist = summoningWorm ? Math.max(36.0, fightingSandworm ? 40.0 : 36.0) : (fightingSandworm ? 30.0 : (inSandwormBasin ? 11.0 : 0));
     let goalSwH = summoningWorm ? 15.5 : (fightingSandworm ? 12.0 : (inSandwormBasin ? 4.2 : 0));
     let goalFov = (fightingSandworm || summoningWorm) ? 64 : ((inSandwormBasin || inRocPeak || fightingRocKing) ? 62 : 56);
-    let goalFar = (inSandwormBasin || fightingSandworm) ? 1250 : ((inRocPeak || fightingRocKing) ? 950 : (summoningWorm ? 750 : ((inFrostCanyon || inMistySwamp) ? 620 : (inAncientRuins ? 460 : 220))));
-    if (inRocPeak || fightingRocKing) {
+    let goalFar = (inSandwormBasin || fightingSandworm) ? 1250 : ((inRocPeak || fightingRocKing || inVolcanoCore || fightingLavaBehemoth) ? 950 : (summoningWorm ? 750 : ((inFrostCanyon || inMistySwamp) ? 620 : (inAncientRuins ? 460 : 220))));
+    if (inRocPeak || fightingRocKing || inVolcanoCore || fightingLavaBehemoth) {
       goalSwDist = Math.max(goalSwDist, 18.0);
       goalSwH = Math.max(goalSwH, 7.5);
     }
@@ -36978,6 +38118,45 @@
       overlayCtx.fillStyle = '#7df9ff';
       overlayCtx.fillText(`⏳ 時間之力・時間緩速 0.5x（剩餘 ${player.timeSlowTimer.toFixed(1)}s）`, overlayCanvas.width * 0.5, 99);
       overlayCtx.restore();
+    }
+    if ((player.lightSpeedTimer || 0) > 0) {
+      overlayCtx.save();
+      overlayCtx.font = '800 18px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      overlayCtx.textAlign = 'center';
+      overlayCtx.fillStyle = 'rgba(30, 26, 8, 0.78)';
+      overlayCtx.fillRect(overlayCanvas.width * 0.5 - 200, 114, 400, 32);
+      overlayCtx.fillStyle = '#fff9c4';
+      overlayCtx.fillText(`✨⚡ 光之力・光速遁行 200 速（剩餘 ${player.lightSpeedTimer.toFixed(1)}s）`, overlayCanvas.width * 0.5, 136);
+      overlayCtx.restore();
+    }
+    if (world.VOLCANO_DROP_LEDGE && Math.hypot(world.VOLCANO_DROP_LEDGE.x - player.pos.x, world.VOLCANO_DROP_LEDGE.z - player.pos.z) < 120) {
+      const dp = projectToScreen(new THREE.Vector3(world.VOLCANO_DROP_LEDGE.x, 76.5, world.VOLCANO_DROP_LEDGE.z));
+      if (dp) {
+        overlayCtx.font = '700 14px "PingFang TC", "Microsoft JhengHei", sans-serif'; overlayCtx.textAlign = 'center';
+        const dTxt = '🌋 前往地心火山裂谷（走過去直線下落直達 1 億血炎魔戰場！）';
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.88)'; overlayCtx.fillText(dTxt, dp.x + 1, dp.y + 1);
+        overlayCtx.fillStyle = '#ff9838'; overlayCtx.fillText(dTxt, dp.x, dp.y);
+      }
+    }
+    if (world.FORGE_CAULDRON_POS && Math.hypot(world.FORGE_CAULDRON_POS.x - player.pos.x, world.FORGE_CAULDRON_POS.z - player.pos.z) < 140) {
+      const fp = projectToScreen(new THREE.Vector3(world.FORGE_CAULDRON_POS.x, -16.0, world.FORGE_CAULDRON_POS.z));
+      if (fp) {
+        overlayCtx.font = '700 14px "PingFang TC", "Microsoft JhengHei", sans-serif'; overlayCtx.textAlign = 'center';
+        const fTxt = (state.lavaBehemothDefeated || 0) > 0 ? '🔥 上古鍛造鼎（靠近按 9 開啟｜100萬靈石為任何裝備附加火屬性！）' : '🔥 上古鍛造鼎（擊敗熔岩巨獸・炎魔後開啟）';
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.88)'; overlayCtx.fillText(fTxt, fp.x + 1, fp.y + 1);
+        overlayCtx.fillStyle = '#ffd23f'; overlayCtx.fillText(fTxt, fp.x, fp.y);
+      }
+    }
+    if (lavaBehemothBoss && lavaBehemothBoss.alive && Math.hypot(lavaBehemothBoss.pos.x - player.pos.x, lavaBehemothBoss.pos.z - player.pos.z) < 320) {
+      const lp = projectToScreen(new THREE.Vector3(lavaBehemothBoss.pos.x, lavaBehemothBoss.pos.y + 16.5, lavaBehemothBoss.pos.z));
+      if (lp) {
+        overlayCtx.font = '700 15px "PingFang TC", "Microsoft JhengHei", sans-serif'; overlayCtx.textAlign = 'center';
+        const lTxt = lavaBehemothBoss.coreExposed
+          ? `💎🔥 熔岩巨獸・炎魔【核心外露 12 倍弱點！剩 ${lavaBehemothBoss.coreTimer.toFixed(1)}s】`
+          : `🌋 地心火山・熔岩巨獸・炎魔（HP ${Math.ceil(lavaBehemothBoss.hp).toLocaleString()} / ${lavaBehemothBoss.maxHp.toLocaleString()}）`;
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.9)'; overlayCtx.fillText(lTxt, lp.x + 1, lp.y + 1);
+        overlayCtx.fillStyle = lavaBehemothBoss.coreExposed ? '#fff59d' : '#ff7b24'; overlayCtx.fillText(lTxt, lp.x, lp.y);
+      }
     }
     if (rocKingBoss && rocKingBoss.alive && Math.hypot(rocKingBoss.pos.x - player.pos.x, rocKingBoss.pos.z - player.pos.z) < 340) {
       const rp = projectToScreen(new THREE.Vector3(rocKingBoss.pos.x, rocKingBoss.pos.y + rocKingBoss.flyAlt + 15.0, rocKingBoss.pos.z));
@@ -38085,6 +39264,12 @@
       } else if (abId === 'roc_gale') {
         setSlotCd(player.skillRocGaleCooldown, 16.0);
         if (costEl) costEl.textContent = '耗160·狂風4.5倍＋擊飛';
+      } else if (abId === 'light_speed') {
+        setSlotCd(player.skillLightSpeedCooldown, 10.0);
+        if (costEl) costEl.textContent = (player.lightSpeedTimer || 0) > 0 ? `光速200剩${player.lightSpeedTimer.toFixed(1)}s` : '耗120·光速200飛12s';
+      } else if (abId === 'lava_meteors') {
+        setSlotCd(player.skillLavaMeteorsCooldown, 22.0);
+        if (costEl) costEl.textContent = '耗260·5顆20×20流星';
       } else if (abId === 'water_beam') {
         if (cdEl) cdEl.textContent = '';
         if (costEl) costEl.textContent = player.waterBeamActive ? (state.waterBeamMastered ? '大成巨柱噴射中' : '噴射中·跟鼠連爆') : (state.waterBeamMastered ? '大成·3倍巨水柱' : '長按·跟鼠連爆');
@@ -38246,6 +39431,7 @@
     const barWrap = document.getElementById('boss-hud');
     if (!barWrap) return;
 
+    const showLavaBehemoth = lavaBehemothBoss && lavaBehemothBoss.alive && lavaBehemothBoss.engaged;
     const showRocKing = rocKingBoss && rocKingBoss.alive && rocKingBoss.engaged;
     const showLaolao = laolaoBoss && laolaoBoss.alive && laolaoBoss.engaged;
     const showGoldGod = goldGodBoss && goldGodBoss.alive && goldGodBoss.engaged;
@@ -38281,7 +39467,7 @@
       }
     };
 
-    if (!showRocKing && !showLaolao && !showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showLavaBehemoth && !showRocKing && !showLaolao && !showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       if (AUDIO.setBgmMode) AUDIO.setBgmMode('calm');
       syncBgmBtn('calm');
@@ -38296,6 +39482,24 @@
     const castWrap = document.getElementById('boss-cast-wrap');
     const castName = document.getElementById('boss-cast-name');
     const castFill = document.getElementById('boss-cast-fill');
+
+    if (showLavaBehemoth) {
+      const lb = lavaBehemothBoss;
+      if (tagEl) tagEl.textContent = lb.coreExposed ? '💎 地心熔核外露（12 倍弱點爆傷！把握 9 秒全力輸出！）' : (lb.inKalpaFireDomain ? '🔥 領域展開：萬劫火獄（灼燒地板＋不定時大噴火！）' : '🌋 地心火山 Boss・上古鍛造爐火靈（放 5 招露核心 12 倍傷！）');
+      if (nameEl) nameEl.textContent = lb.cfg.name;
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(lb.hp).toLocaleString()} / ${lb.maxHp.toLocaleString()}`;
+      document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (lb.hp / lb.maxHp) * 100)}%`;
+      if (castWrap) {
+        castWrap.classList.remove('hidden');
+        if (castName) {
+          castName.textContent = lb.coreExposed
+            ? `💎 【核心外露・12倍弱點傷害】剩餘 ${lb.coreTimer.toFixed(1)}s！`
+            : `🌋 炎魔蓄勢（已放 ${lb.skillsSinceCore}/5 招露核心｜地板火焰/岩漿吐息/15流星/四方大噴火/天火/追蹤火球/萬劫火獄）`;
+        }
+        if (castFill) castFill.style.width = lb.coreExposed ? `${Math.max(0, (lb.coreTimer / 9.0) * 100)}%` : `${Math.min(100, (lb.skillsSinceCore / 5) * 100)}%`;
+      }
+      return;
+    }
 
     if (showRocKing) {
       const rb = rocKingBoss;
@@ -39080,7 +40284,7 @@
       sourceRef.item.rarity === item.rarity &&
       !item.locked;
 
-    const synthBadge = item.synthLevel > 0 ? `<span class="gear-synth-tag">+${item.synthLevel} 合成</span>` : '';
+    const synthBadge = (item.synthLevel > 0 ? `<span class="gear-synth-tag">+${item.synthLevel} 合成</span>` : '') + (item.fireEnchant ? `<span class="gear-synth-tag" style="background:#b82c08;color:#fff4b8;">🔥火附魔</span>` : '');
     const relicBadge = item.locked ? `<span class="gear-lock-tag">🔒 遺物·不可刪</span>` : '';
 
     let actions = '';
@@ -39716,6 +40920,7 @@
     if (goldGodBoss && goldGodBoss.alive && goldGodBoss.engaged) resetGoldGodBoss();
     if (laolaoBoss && laolaoBoss.alive && laolaoBoss.engaged) resetLaolaoBoss();
     if (rocKingBoss && rocKingBoss.alive && rocKingBoss.engaged) resetRocKingBoss();
+    if (lavaBehemothBoss && lavaBehemothBoss.alive && lavaBehemothBoss.engaged) resetLavaBehemothBoss();
     spiritBoatSailAnim.active = true;
     spiritBoatSailAnim.timer = 0;
     spiritBoatSailAnim.duration = 1.55;
@@ -40393,10 +41598,18 @@
         }
         return;
       }
-      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active || ruinsWallAmbushAnim.active || lengShatterExecAnim.active || lengDomainExpandAnim.active || lengDefeatAnim.active || swampBisectExecAnim.active || swampSkewerExecAnim.active || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active || rocAmbushAnim.active || rocSearingCarryAnim.active || rocDefeatAnim.active) return;
+      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active || ruinsWallAmbushAnim.active || lengShatterExecAnim.active || lengDomainExpandAnim.active || lengDefeatAnim.active || swampBisectExecAnim.active || swampSkewerExecAnim.active || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active || rocAmbushAnim.active || rocSearingCarryAnim.active || rocDefeatAnim.active || volcanoDropAnim.active || lavaKalpaDomainAnim.active || lavaDefeatAnim.active) return;
 
       const digitMap = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4 };
+      if (e.code === 'KeyG') {
+        toggleScorchedJadeFireMode();
+        return;
+      }
       if (e.code === 'Digit9') {
+        if (world && world.FORGE_CAULDRON_POS && Math.hypot(player.pos.x - world.FORGE_CAULDRON_POS.x, player.pos.z - world.FORGE_CAULDRON_POS.z) <= 34.0) {
+          openForgeModal();
+          return;
+        }
         if (world && world.SWAMP_YAOZU_SPIRAL_POS && (state.goldGodDefeated || 0) > 0) {
           const sp = world.SWAMP_YAOZU_SPIRAL_POS;
           if (Math.hypot(player.pos.x - sp.x, player.pos.z - sp.z) <= 16.5) {
@@ -41319,6 +42532,13 @@
           if (playerDomainState.active) endPlayerDomainExpansion(true);
           resetLengWushuangBoss();
           tx = 0; tz = -7155; rotY = Math.PI; yaw = 0; msg = '❄️ 已傳送至【寒霜冰原・太一巡察戰場】！前方為區域守關 300 萬血【聖地巡察使・冷無霜】！'; col = 0x9ef6ff;
+        } else if (dest === 'volcano_core') {
+          state.goldGodDefeated = Math.max(1, state.goldGodDefeated || 0);
+          state.laolaoDefeated = Math.max(1, state.laolaoDefeated || 0);
+          state.rocKingDefeated = Math.max(1, state.rocKingDefeated || 0);
+          tx = world.VOLCANO_ENTRY_POS ? world.VOLCANO_ENTRY_POS.x + 140 : 1170;
+          tz = world.VOLCANO_ENTRY_POS ? world.VOLCANO_ENTRY_POS.z : -8720;
+          label = '🌋 已傳送至地底【地心火山・熔岩裂谷】！迎戰熔岩小石頭怪(5萬血)與 1 億血【熔岩巨獸・炎魔】！'; col = 0xff6a18;
         } else if (dest === 'roc_king') {
           state.goldGodDefeated = Math.max(1, state.goldGodDefeated || 0);
           state.laolaoDefeated = Math.max(1, state.laolaoDefeated || 0);
@@ -41931,6 +43151,15 @@
       });
     });
     document.getElementById('btn-decompose-common').onclick = batchDecomposeCommon;
+    const btnPendantMode = document.getElementById('btn-pendant-fire-mode');
+    if (btnPendantMode) btnPendantMode.onclick = toggleScorchedJadeFireMode;
+    const forgeModalEl = document.getElementById('modal-forge');
+    if (forgeModalEl) {
+      forgeModalEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-forge-enchant]');
+        if (btn) forgeFireEnchantItem(btn.dataset.forgeEnchant);
+      });
+    }
 
     document.getElementById('modal-bag').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-action]');
@@ -42144,6 +43373,12 @@
     initGoldGodBoss();
     initLaolaoBoss();
     initRocKingBoss();
+    const lavaGolemCoords = [
+      [1045, -8738], [1052, -8702], [1075, -8728], [1082, -8712],
+      [1105, -8736], [1110, -8704], [1132, -8725], [1138, -8714]
+    ];
+    lavaGolemCoords.forEach(([lx, lz]) => mobs.push(createMob({ x: lx, z: lz }, 'mob_lava_golem')));
+    initLavaBehemothBoss();
     if (world && world.setGoldPathHintVisible) world.setGoldPathHintVisible((state.swampDragonDefeated || 0) > 0 && !(state.goldGodDefeated > 0));
     if (world && world.setSwampYaozuSpiralOpened) world.setSwampYaozuSpiralOpened((state.goldGodDefeated || 0) > 0);
     if (world && world.setRuinsNorthWallBroken) {
@@ -42376,6 +43611,24 @@
         updateRocDefeatCutscene(dt, simElapsed);
         updateProjectilesAndVfx(dt, simElapsed);
         render2DOverlay(dt);
+      } else if (volcanoDropAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.5, simElapsed, player.pos);
+        updateVolcanoDropCutscene(dt);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
+      } else if (lavaKalpaDomainAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.4, simElapsed, player.pos);
+        updateKalpaFireDomainCutscene(dt);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
+      } else if (lavaDefeatAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.4, simElapsed, player.pos);
+        updateLavaDefeatCutscene(dt, simElapsed);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
       } else if (shackleAnim.active) {
         simElapsed += dt;
         world.update(dt * 0.5, simElapsed, player.pos);
@@ -42452,6 +43705,8 @@
         updatePlayerThousandHandsPrisons(dt, simElapsed);
         if (!(rocKingBoss && rocKingBoss.iceFreezeTimer > 0) && (_bossShouldTick(rocKingBoss, 460) || rocGaleWaves.length > 0 || rocExtremeExplosions.length > 0 || rocClawVfxList.length > 0 || (rocKingBoss && rocKingBoss.engaged))) updateRocKingBoss(effDt, simElapsed);
         updatePlayerRocGaleWaves(dt);
+        if (!(lavaBehemothBoss && lavaBehemothBoss.iceFreezeTimer > 0) && (_bossShouldTick(lavaBehemothBoss, 460) || lavaFloorVents.length > 0 || lavaMeteorList.length > 0 || lavaMeteorExplosions.length > 0 || lavaGrandEruptions.length > 0 || lavaHomingFireballs.length > 0 || lavaHeavenPillars.length > 0 || (lavaBehemothBoss && (lavaBehemothBoss.engaged || lavaBehemothBoss.inKalpaFireDomain)))) updateLavaBehemothBoss(effDt, simElapsed);
+        updateLavaRewardPassives(dt, simElapsed);
         updateGoldBootsAndTreantVfx(dt, simElapsed);
         updateIceSwordFrozenEntities(dt, simElapsed);
         updateLengRewardSkillsAndIceSword(dt, simElapsed);

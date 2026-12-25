@@ -412,6 +412,17 @@ window.GAME_DATA = (() => {
       glow: 'rgba(125, 249, 255, 0.95)',
       isIceSpecial: true,
       decomposeExp: 180
+    },
+    fire_special: {
+      key: 'fire_special',
+      name: '特級・火',
+      tier: 7,
+      minBonus: 165,
+      maxBonus: 195,
+      color: '#ff6a2b',
+      glow: 'rgba(255, 106, 43, 0.96)',
+      isFireSpecial: true,
+      decomposeExp: 200
     }
   };
 
@@ -1917,6 +1928,79 @@ window.GAME_DATA = (() => {
           diveDamage: 8000     // 每次傷害 8,000！
         }
       }
+    },
+    mob_lava_golem: {
+      id: 'mob_lava_golem',
+      name: '熔岩小石頭怪',
+      shortName: '熔岩小石頭怪',
+      title: '地心火山小怪',
+      maxHp: 50000,          // 血量 5 萬！
+      attack: 5000,          // 傷害 5,000！
+      exp: 9500,
+      spiritStones: 35000,
+      moveSpeed: 9.2,
+      attackRange: 4.5,
+      aggroRange: 46,
+      leashRange: 95,
+      attackCooldown: 1.65,
+      respawnTime: 18
+    },
+    boss_lava_behemoth: {
+      id: 'boss_lava_behemoth',
+      name: '熔岩巨獸・炎魔',
+      shortName: '熔岩巨獸・炎魔',
+      title: '地心火山 Boss・上古鍛造爐守護火靈',
+      maxHp: 100000000,      // 血量 1 億！
+      exp: 1800000,
+      spiritStones: 4500000,
+      moveSpeed: 14.5,
+      aggroRange: 135,
+      leashRange: 340,
+      respawnTime: 240,
+      coreWeaknessMult: 12,  // 每放 5 招露出地心核心，受到 12 倍弱點傷害！
+      coreSkillsInterval: 5,
+      coreDuration: 9.0,
+      skills: {
+        floorFlames: {
+          name: '地板火焰',
+          ventCount: 3,        // 地板冒出 3 個噴火孔（必有一個在玩家腳下！）
+          dps: 3500,           // 每秒傷害 3,500
+          duration: 5.5
+        },
+        magmaBreath: {
+          name: '岩漿吐息',
+          dps: 4000,           // 張大嘴噴出熔岩光束，每秒傷害 4,000
+          duration: 4.8
+        },
+        lavaMeteors: {
+          name: '岩漿流星',
+          count: 15,           // 共 15 顆 20×20m 火焰大隕石！
+          size: 20.0,
+          damage: 10000        // 每顆傷害 10,000！
+        },
+        grandEruption: {
+          name: '大噴火',
+          ventCount: 4,        // 四方各開一孔噴出大火焰（躲到火柱左右側安全區！）
+          dps: 5000,           // 每秒傷害 5,000
+          duration: 5.2
+        },
+        heavenFire: {
+          name: '天火',
+          dps: 5000,           // 與玩家相同的天火巨柱，每秒傷害 5,000
+          duration: 5.0
+        },
+        homingFireballs: {
+          name: '追蹤火球',
+          count: 3,            // 吐出 3 顆追蹤火球，碰撞大爆炸
+          damage: 3000         // 每顆傷害 3,000
+        },
+        kalpaFireDomain: {
+          name: '領域展開・萬劫火獄',
+          floorDps: 2000,      // 火獄升級版灼燒地板
+          eruptionDps: 5000,   // 領域中地板時不時爆發大噴火！
+          duration: 28.0
+        }
+      }
     }
   };
 
@@ -2260,8 +2344,26 @@ window.GAME_DATA = (() => {
       category: '大鵬神通',
       costText: '耗160·金色狂風4.5倍基傷＋擊飛·CD16s',
       desc: '擊敗【金翅大鵬王】奪得的妖族狂風神通！展袖拍出遮天金色狂風巨浪橫掃前方，對沿途敵人造成 4.5 倍基礎傷害並將敵陣猛烈吹飛！（冷卻 16 秒）'
+    },
+    light_speed: {
+      id: 'light_speed',
+      name: '光・光速遁行',
+      icon: '✨',
+      category: '光之力',
+      costText: '耗120·光速200自由飛行12s·CD10s',
+      desc: '擊敗地心火山 Boss【熔岩巨獸・炎魔】再開兩道枷鎖覺醒的光之力！化作極致聖光以 200 超高速自由飛翔穿梭天地（按 Space 上升、C 下降、再次施放可提前落地，持續 12 秒，冷卻 10 秒）！'
+    },
+    lava_meteors: {
+      id: 'lava_meteors',
+      name: '火・岩漿流星',
+      icon: '☄️',
+      category: '炎魔神通',
+      costText: '耗260·5顆20×20岩漿大隕石3.5倍基傷·CD22s',
+      desc: '擊敗【熔岩巨獸・炎魔】奪得的熔岩神通！召下 5 顆 20×20 公尺華麗燃燒的岩漿大隕石轟擊前方戰場，每顆皆引發多層火山大爆炸並造成 3.5 倍基礎傷害！（冷卻 22 秒）'
     }
   };
+
+  const FORGE_FIRE_ENCHANT_PRICE = 1000000; // 上古鍛造鼎火屬性附魔費用：1,000,000 靈石！
 
   const MAX_ABILITY_SLOTS = 5;
 
@@ -2406,6 +2508,7 @@ window.GAME_DATA = (() => {
     MAX_LEVEL,
     TRIBULATION_CONFIG,
     MARKET_SHOP_PRICES,
+    FORGE_FIRE_ENCHANT_PRICE,
     LAWLESS_RESTAURANT_MENUS,
     getExpRequired,
     getRealmName,

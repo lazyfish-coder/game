@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -760, maxX: 980, minZ: -9600, maxZ: 520 };
+  const WORLD_BOUNDS = { minX: -760, maxX: 1520, minZ: -9600, maxZ: 520 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -92,7 +92,12 @@ window.World3D = (() => {
   const YAOZU_INNER_CENTER = { x: 420, z: -8400 };
   const YAOZU_LAOLAO_CENTER = { x: 420, z: -8720 };
   const ROC_PEAK_CENTER = { x: 740, z: -8720 };
+  const VOLCANO_DROP_LEDGE = { x: 874, z: -8720 };
+  const VOLCANO_ENTRY_POS = { x: 1030, z: -8720 };
+  const VOLCANO_CORE_CENTER = { x: 1280, z: -8720 };
+  const FORGE_CAULDRON_POS = { x: 1388, z: -8720 };
   const NIGHTMARE_VILLAGE_ARENA = { x: 0, z: -9420, y: 10.0, radius: 78 };
+  const KALPA_FIRE_ARENA = { x: 880, z: -9420, y: 10.0, radius: 76 };
   const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
   const RIVERBANK_CENTER = { x: 0, z: -1288 };
   const GREAT_RIVER_CENTER = { x: 0, z: -1450 };
@@ -168,8 +173,12 @@ window.World3D = (() => {
     if (z <= -8900) {
       return 10.0;
     }
-    // -13e. 懸空山巔・【金翅大鵬王戰場】(center: 740, -8720, r = 132m)：懸浮於雲海之上的百米神巔 y = 72.0m！
-    if (x >= 595 && z <= -8560 && z >= -8880) {
+    // -13f. 【地心火山・炎魔熔岩裂谷與上古鍛造爐】(x >= 960, z: -8500..-8940)：地底深處熔岩盆地 y = -40.0m！
+    if (x >= 960 && z <= -8500 && z >= -8940) {
+      return -40.0;
+    }
+    // -13e. 懸空山巔・【金翅大鵬王戰場】(center: 740, -8720) ＆ 東緣火山裂谷跳躍斷崖：海拔 y = 72.0m！
+    if (x >= 595 && x < 945 && z <= -8560 && z >= -8880) {
       return 72.0;
     }
     // -13d. 第四章・萬妖山脈【迷霧毒瘴沼澤】＆【妖族內部】(z <= -7525)：平坪 y = 6.0m
@@ -6913,6 +6922,169 @@ window.World3D = (() => {
       rocPeakGroup.add(rpCloudRing, rpSkyHalo);
       yaozuInnerGroup.add(rocPeakGroup);
 
+
+      // ⑤b 懸空山巔東緣【地心火山裂谷直線下落斷崖】(x: 850..892, z = -8720)：走過去即可直線墜落地心火山！
+      const dropBridgeGroup = new THREE.Group();
+      dropBridgeGroup.position.set(ROC_PEAK_CENTER.x + 132, 72.0, ROC_PEAK_CENTER.z);
+      const dbStoneMat = new THREE.MeshLambertMaterial({ color: 0x2b1e1a });
+      const dbMagmaMat = new THREE.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: 0.88 });
+      const dbSlab = new THREE.Mesh(new THREE.BoxGeometry(44, 3.2, 24), dbStoneMat);
+      dbSlab.position.set(0, -1.5, 0);
+      const dbGlowStrip = new THREE.Mesh(new THREE.PlaneGeometry(38, 6.5), dbMagmaMat);
+      dbGlowStrip.rotation.x = -Math.PI * 0.5; dbGlowStrip.position.set(2, 0.16, 0);
+      const dbBeacon = new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.6, 8, 28), new THREE.MeshBasicMaterial({ color: 0xff7b1c, transparent: true, opacity: 0.85 }));
+      dbBeacon.rotation.x = Math.PI * 0.5; dbBeacon.position.set(16, 0.8, 0);
+      for (const s of [-1, 1]) {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 14, 7), dbStoneMat);
+        pillar.position.set(14, 7, s * 11);
+        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(2.0, 0), dbMagmaMat);
+        cap.position.set(14, 15.2, s * 11);
+        dropBridgeGroup.add(pillar, cap);
+      }
+      dropBridgeGroup.add(dbSlab, dbGlowStrip, dbBeacon);
+      yaozuInnerGroup.add(dropBridgeGroup);
+
+      // ⑥ 【地心火山・熔岩裂谷入口步道 ＋ 1億血熔岩巨獸炎魔戰場 ＋ 上古鍛造鼎】(y = -40.0m)
+      const volcanoCoreGroup = new THREE.Group();
+      volcanoCoreGroup.position.set(0, -40.0, 0);
+
+      // 流動岩漿紋理（可每幀捲動！）
+      const vlC = document.createElement('canvas'); vlC.width = vlC.height = 256;
+      const vlg = vlC.getContext('2d');
+      vlg.fillStyle = '#5c1404'; vlg.fillRect(0, 0, 256, 256);
+      for (let k = 0; k < 22; k++) {
+        const y = (k / 22) * 256;
+        const gr = vlg.createLinearGradient(0, y, 256, y + 14);
+        gr.addColorStop(0, '#ff4500'); gr.addColorStop(0.5, '#ffae19'); gr.addColorStop(1, '#fff099');
+        vlg.fillStyle = gr;
+        vlg.fillRect(0, y, 256, 6 + (k % 3) * 3);
+      }
+      const volcanoLavaTex = new THREE.CanvasTexture(vlC);
+      volcanoLavaTex.wrapS = THREE.RepeatWrapping; volcanoLavaTex.wrapT = THREE.RepeatWrapping;
+      volcanoLavaTex.repeat.set(8, 8);
+      const lavaSeaMat = new THREE.MeshBasicMaterial({ map: volcanoLavaTex, color: 0xff6a1a });
+      const obsidianRockMat = new THREE.MeshLambertMaterial({ color: 0x1e1818 });
+      const scorchStoneMat = new THREE.MeshLambertMaterial({ color: 0x2d211d });
+      const magmaGlowMat = new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.9 });
+
+      // 整片地心熔岩海底座（在步道與圓形主戰場下方翻滾！）
+      const lavaSea = new THREE.Mesh(new THREE.PlaneGeometry(540, 440), lavaSeaMat);
+      lavaSea.rotation.x = -Math.PI * 0.5;
+      lavaSea.position.set(1235, -3.2, -8720);
+      volcanoCoreGroup.add(lavaSea);
+
+      // 入口黑曜石熔岩長橋（x: 990..1170，8 隻 5萬血熔岩小石頭怪鎮守於此！）
+      const entryBridge = new THREE.Mesh(new THREE.BoxGeometry(190, 4.0, 68), scorchStoneMat);
+      entryBridge.position.set(1080, -1.95, -8720);
+      volcanoCoreGroup.add(entryBridge);
+      for (let i = 0; i < 6; i++) {
+        const bx = 1008 + i * 28;
+        for (const s of [-1, 1]) {
+          const brazier = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.6, 12, 7), obsidianRockMat);
+          brazier.position.set(bx, 6, -8720 + s * 31);
+          const fl = new THREE.Mesh(new THREE.ConeGeometry(2.1, 6.2, 6), magmaGlowMat);
+          fl.position.set(bx, 14.5, -8720 + s * 31);
+          volcanoCoreGroup.add(brazier, fl);
+        }
+      }
+
+      // 主戰場【地心火山核心巨台】(1280, -40, -8720, r = 138m)：手繪黑曜石熔岩龜裂鍛造法陣！
+      const vcC = document.createElement('canvas'); vcC.width = vcC.height = 512;
+      const vcg = vcC.getContext('2d');
+      vcg.translate(256, 256);
+      const vcRad = vcg.createRadialGradient(0, 0, 18, 0, 0, 252);
+      vcRad.addColorStop(0, '#3a1a12'); vcRad.addColorStop(0.55, '#261512'); vcRad.addColorStop(0.88, '#1b1110'); vcRad.addColorStop(1, '#ff4800');
+      vcg.fillStyle = vcRad; vcg.fillRect(-256, -256, 512, 512);
+      // 龜裂炙熱岩漿脈絡＋上古鍛造同心符文環
+      for (let r = 46; r <= 232; r += 46) {
+        vcg.strokeStyle = r >= 180 ? 'rgba(255, 112, 24, 0.78)' : 'rgba(255, 196, 64, 0.45)';
+        vcg.lineWidth = r >= 180 ? 5.5 : 2.8;
+        vcg.beginPath(); vcg.arc(0, 0, r, 0, Math.PI * 2); vcg.stroke();
+      }
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        vcg.strokeStyle = i % 2 === 0 ? 'rgba(255, 130, 28, 0.72)' : 'rgba(255, 224, 96, 0.48)';
+        vcg.lineWidth = i % 2 === 0 ? 4.2 : 2.2;
+        vcg.beginPath(); vcg.moveTo(Math.cos(a) * 26, Math.sin(a) * 26); vcg.lineTo(Math.cos(a) * 246, Math.sin(a) * 246); vcg.stroke();
+      }
+      const vcFloorTex = new THREE.CanvasTexture(vcC);
+      const vcFloor = new THREE.Mesh(new THREE.CircleGeometry(138, 60), new THREE.MeshBasicMaterial({ map: vcFloorTex, side: THREE.DoubleSide }));
+      vcFloor.rotation.x = -Math.PI * 0.5; vcFloor.position.set(VOLCANO_CORE_CENTER.x, 0.08, VOLCANO_CORE_CENTER.z);
+      const vcSlab = new THREE.Mesh(new THREE.CylinderGeometry(140, 146, 4.2, 48), obsidianRockMat);
+      vcSlab.position.set(VOLCANO_CORE_CENTER.x, -2.1, VOLCANO_CORE_CENTER.z);
+      volcanoCoreGroup.add(vcFloor, vcSlab);
+
+      // 環繞地心火山戰場的 14 座巍峨黑曜火山岩峰與垂落岩漿瀑布！
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        // 留出正西方入口橋梁通道（cos(a) < -0.82）
+        if (Math.cos(a) < -0.82 && Math.abs(Math.sin(a)) < 0.35) continue;
+        const px = VOLCANO_CORE_CENTER.x + Math.cos(a) * 162;
+        const pz = VOLCANO_CORE_CENTER.z + Math.sin(a) * 162;
+        const h = 72 + (i % 4) * 18;
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(24 + (i % 3) * 6, h, 7), obsidianRockMat);
+        spire.position.set(px, h * 0.42, pz);
+        volcanoCoreGroup.add(spire);
+        if (i % 2 === 0) {
+          const lavaFall = new THREE.Mesh(new THREE.PlaneGeometry(7.5, h * 0.72), lavaSeaMat);
+          lavaFall.position.set(VOLCANO_CORE_CENTER.x + Math.cos(a) * 144, h * 0.32, VOLCANO_CORE_CENTER.z + Math.sin(a) * 144);
+          lavaFall.lookAt(VOLCANO_CORE_CENTER.x, h * 0.32, VOLCANO_CORE_CENTER.z);
+          volcanoCoreGroup.add(lavaFall);
+        }
+      }
+
+      // ⑦ 戰場正東祭壇上的【上古鍛造鼎】(1388, -40, -8720)：擊敗炎魔後可花 1,000,000 靈石為任何裝備附加火屬性！
+      const forgeCauldronGroup = new THREE.Group();
+      forgeCauldronGroup.position.set(FORGE_CAULDRON_POS.x, 0, FORGE_CAULDRON_POS.z);
+      const bronzeMat = new THREE.MeshStandardMaterial({ color: 0x6b3a18, emissive: 0x3b1404, emissiveIntensity: 0.45, metalness: 0.88, roughness: 0.25 });
+      const forgeGoldMat = new THREE.MeshStandardMaterial({ color: 0xffc83b, emissive: 0xd96808, emissiveIntensity: 0.85, metalness: 0.92, roughness: 0.16 });
+      const dais = new THREE.Mesh(new THREE.CylinderGeometry(16, 19, 2.2, 24), scorchStoneMat);
+      dais.position.y = 1.1;
+      for (let l = 0; l < 3; l++) {
+        const a = (l / 3) * Math.PI * 2;
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 6.2, 8), bronzeMat);
+        leg.position.set(Math.cos(a) * 6.2, 4.8, Math.sin(a) * 6.2);
+        forgeCauldronGroup.add(leg);
+      }
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(9.2, 6.8, 7.6, 18), bronzeMat);
+      bowl.position.y = 10.6;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(9.2, 0.95, 8, 28), forgeGoldMat);
+      rim.rotation.x = Math.PI * 0.5; rim.position.y = 14.3;
+      const magmaPool = new THREE.Mesh(new THREE.CircleGeometry(8.5, 24), new THREE.MeshBasicMaterial({ color: 0xffb824 }));
+      magmaPool.rotation.x = -Math.PI * 0.5; magmaPool.position.y = 14.2;
+      const cauldronFlame = new THREE.Mesh(new THREE.ConeGeometry(5.6, 14.5, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xff6b14, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }));
+      cauldronFlame.position.y = 20.5;
+      const cauldronRingA = new THREE.Mesh(new THREE.TorusGeometry(12.2, 0.42, 8, 36), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.86 }));
+      cauldronRingA.rotation.x = Math.PI * 0.5; cauldronRingA.position.y = 16.5;
+      const cauldronRingB = new THREE.Mesh(new THREE.TorusGeometry(14.6, 0.32, 6, 36), new THREE.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: 0.72 }));
+      cauldronRingB.rotation.x = Math.PI * 0.35; cauldronRingB.position.y = 18.0;
+      forgeCauldronGroup.add(dais, bowl, rim, magmaPool, cauldronFlame, cauldronRingA, cauldronRingB);
+      volcanoCoreGroup.add(forgeCauldronGroup);
+
+      // ⑧ 領域展開【萬劫火獄】獨立空間戰場 (880, 10, -9420, r = 76m)：火獄終極升級版！
+      const kalpaFireGroup = new THREE.Group();
+      kalpaFireGroup.position.set(KALPA_FIRE_ARENA.x, KALPA_FIRE_ARENA.y, KALPA_FIRE_ARENA.z);
+      const kfFloor = new THREE.Mesh(new THREE.CircleGeometry(78, 56), new THREE.MeshBasicMaterial({ map: vcFloorTex, color: 0xff7838, side: THREE.DoubleSide }));
+      kfFloor.rotation.x = -Math.PI * 0.5; kfFloor.position.y = 0.08;
+      const kfWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(77, 77, 46, 36, 1, true),
+        new THREE.MeshBasicMaterial({ map: volcanoLavaTex, color: 0xff5512, transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false })
+      );
+      kfWall.position.y = 23;
+      const kfSkyHalo = new THREE.Mesh(new THREE.TorusGeometry(62, 1.8, 8, 48), new THREE.MeshBasicMaterial({ color: 0xffb824, transparent: true, opacity: 0.78 }));
+      kfSkyHalo.rotation.x = Math.PI * 0.5; kfSkyHalo.position.y = 42;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const ob = new THREE.Mesh(new THREE.ConeGeometry(4.2, 28, 6), obsidianRockMat);
+        ob.position.set(Math.cos(a) * 72, 14, Math.sin(a) * 72);
+        const ofl = new THREE.Mesh(new THREE.ConeGeometry(3.2, 12, 6), magmaGlowMat);
+        ofl.position.set(Math.cos(a) * 72, 31, Math.sin(a) * 72);
+        kalpaFireGroup.add(ob, ofl);
+      }
+      kalpaFireGroup.add(kfFloor, kfWall, kfSkyHalo);
+      scene.add(volcanoCoreGroup, kalpaFireGroup);
+      scene.userData.volcanoWorldAnim = { volcanoLavaTex, dbBeacon, cauldronFlame, cauldronRingA, cauldronRingB, kfWall, kfSkyHalo };
+
       scene.add(yaozuInnerGroup);
       scene.userData.yaozuSpiralAnim = { swampYaozuSpiralGroup, yaozuReturnSpiral, yiSpores, laLanterns, rpCloudRing, rpSkyHalo };
 
@@ -7647,7 +7819,7 @@ window.World3D = (() => {
 
       // 六大領域空間圓形邊界碰撞（火獄 / 劍獄 / 森林 / 沙漠之海 / 冰封世界 / 萬火，絕不掉出領域！）
       if (posObj.z <= -9000) {
-        const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA, FROST_WORLD_ARENA, MYRIAD_FIRE_ARENA, GOLD_DREAM_ARENA, NIGHTMARE_VILLAGE_ARENA];
+        const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA, FROST_WORLD_ARENA, MYRIAD_FIRE_ARENA, GOLD_DREAM_ARENA, NIGHTMARE_VILLAGE_ARENA, KALPA_FIRE_ARENA];
         for (let i = 0; i < arenas.length; i++) {
           const ar = arenas[i];
           if (Math.abs(posObj.x - ar.x) <= 95 && Math.abs(posObj.z - ar.z) <= 95) {
@@ -7664,15 +7836,39 @@ window.World3D = (() => {
         }
       }
 
-      // 【懸空山巔・金翅大鵬王戰場】圓形雲巔邊界約束（絕不掉下懸崖！）
-      if (posObj.x >= 595 && posObj.z <= -8560 && posObj.z >= -8880) {
-        const rdx = posObj.x - ROC_PEAK_CENTER.x;
-        const rdz = posObj.z - ROC_PEAK_CENTER.z;
-        const rd = Math.hypot(rdx, rdz);
-        const maxR = 124.0 - radius;
-        if (rd > maxR && rd > 0.001) {
-          posObj.x = ROC_PEAK_CENTER.x + (rdx / rd) * maxR;
-          posObj.z = ROC_PEAK_CENTER.z + (rdz / rd) * maxR;
+      // 【地心火山・入口黑曜橋與 1億血炎魔戰場】邊界約束（絕不掉進岩漿海！）
+      if (posObj.x >= 960 && posObj.z <= -8500 && posObj.z >= -8940) {
+        if (posObj.x < 1154) {
+          posObj.x = Math.max(992, posObj.x);
+          posObj.z = Math.max(-8752, Math.min(-8688, posObj.z));
+        } else {
+          const vdx = posObj.x - VOLCANO_CORE_CENTER.x;
+          const vdz = posObj.z - VOLCANO_CORE_CENTER.z;
+          const vd = Math.hypot(vdx, vdz);
+          const inWestBridgeMouth = (posObj.x < 1168 && Math.abs(posObj.z - VOLCANO_CORE_CENTER.z) <= 32);
+          const maxR = 134.0 - radius;
+          if (!inWestBridgeMouth && vd > maxR && vd > 0.001) {
+            posObj.x = VOLCANO_CORE_CENTER.x + (vdx / vd) * maxR;
+            posObj.z = VOLCANO_CORE_CENTER.z + (vdz / vd) * maxR;
+          }
+        }
+      }
+
+      // 【懸空山巔・金翅大鵬王戰場】圓形雲巔邊界約束（東緣開放通往地心火山直線下落斷崖！）
+      if (posObj.x >= 595 && posObj.x < 945 && posObj.z <= -8560 && posObj.z >= -8880) {
+        const onDropBridge = (posObj.x > 844 && Math.abs(posObj.z - ROC_PEAK_CENTER.z) <= 13.0);
+        if (onDropBridge) {
+          posObj.x = Math.min(894, posObj.x);
+          posObj.z = Math.max(ROC_PEAK_CENTER.z - 12.0, Math.min(ROC_PEAK_CENTER.z + 12.0, posObj.z));
+        } else {
+          const rdx = posObj.x - ROC_PEAK_CENTER.x;
+          const rdz = posObj.z - ROC_PEAK_CENTER.z;
+          const rd = Math.hypot(rdx, rdz);
+          const maxR = 124.0 - radius;
+          if (rd > maxR && rd > 0.001) {
+            posObj.x = ROC_PEAK_CENTER.x + (rdx / rd) * maxR;
+            posObj.z = ROC_PEAK_CENTER.z + (rdz / rd) * maxR;
+          }
         }
       }
 
@@ -7987,12 +8183,26 @@ window.World3D = (() => {
 
       // 進入太古沙海盆地（250m 沙蟲王戰場）或【懸空山巔・金翅大鵬王戰場】時大幅拉遠能見度並放大天空穹頂！
       const inSandwormBasin = (fz < -5150 && fz > -7200);
-      const inRocPeak = (fx >= 595 && fz <= -8560 && fz >= -8880);
-      skyMesh.scale.setScalar(inRocPeak ? 2.85 : (inSandwormBasin ? 2.45 : 1.0));
-      skyMesh.position.y = inRocPeak ? 65 : 0;
+      const inRocPeak = (fx >= 595 && fx < 945 && fz <= -8560 && fz >= -8880);
+      const inVolcanoCore = (fx >= 960 && fz <= -8500 && fz >= -8940);
+      const inKalpaFire = (Math.abs(fx - KALPA_FIRE_ARENA.x) < 120 && Math.abs(fz - KALPA_FIRE_ARENA.z) < 120);
+      skyMesh.scale.setScalar((inRocPeak || inVolcanoCore || inKalpaFire) ? 2.85 : (inSandwormBasin ? 2.45 : 1.0));
+      skyMesh.position.y = inRocPeak ? 65 : (inVolcanoCore ? -40 : 0);
       if (scene.fog) {
-        const targetDensity = inRocPeak ? 0.00048 : ((fz < -6360 && fz > -7100) ? 0.0018 : (inSandwormBasin ? 0.00072 : 0.0074));
+        const targetDensity = (inRocPeak || inVolcanoCore || inKalpaFire) ? 0.0005 : ((fz < -6360 && fz > -7100) ? 0.0018 : (inSandwormBasin ? 0.00072 : 0.0074));
         scene.fog.density += (targetDensity - scene.fog.density) * Math.min(1, dt * 3.0);
+      }
+      const vwa = scene.userData.volcanoWorldAnim;
+      if (vwa && (inVolcanoCore || inKalpaFire || inRocPeak)) {
+        if (vwa.volcanoLavaTex && vwa.volcanoLavaTex.offset) { vwa.volcanoLavaTex.offset.y -= dt * 0.14; vwa.volcanoLavaTex.offset.x += dt * 0.06; }
+        if (vwa.dbBeacon) vwa.dbBeacon.rotation.z += dt * 2.2;
+        if (vwa.cauldronFlame) {
+          vwa.cauldronFlame.rotation.y += dt * 4.5;
+          vwa.cauldronFlame.scale.set(1 + Math.sin(elapsed * 12) * 0.12, 0.9 + Math.cos(elapsed * 15) * 0.2, 1 + Math.sin(elapsed * 12) * 0.12);
+        }
+        if (vwa.cauldronRingA) vwa.cauldronRingA.rotation.z += dt * 1.4;
+        if (vwa.cauldronRingB) vwa.cauldronRingB.rotation.z -= dt * 1.8;
+        if (inKalpaFire && vwa.kfWall) { vwa.kfWall.rotation.y += dt * 0.22; if (vwa.kfSkyHalo) vwa.kfSkyHalo.rotation.z -= dt * 0.45; }
       }
       if (scene.userData.ruinsSinkSwirl && fz < -5800 && fz > -6600) {
         scene.userData.ruinsSinkSwirl.rotation.z += dt * 1.4;
@@ -8410,7 +8620,12 @@ window.World3D = (() => {
       YAOZU_INNER_CENTER,
       YAOZU_LAOLAO_CENTER,
       ROC_PEAK_CENTER,
+      VOLCANO_DROP_LEDGE,
+      VOLCANO_ENTRY_POS,
+      VOLCANO_CORE_CENTER,
+      FORGE_CAULDRON_POS,
       NIGHTMARE_VILLAGE_ARENA,
+      KALPA_FIRE_ARENA,
       setSwampYaozuSpiralOpened: (flag) => {
         if (scene.userData.yaozuSpiralAnim && scene.userData.yaozuSpiralAnim.swampYaozuSpiralGroup) {
           scene.userData.yaozuSpiralAnim.swampYaozuSpiralGroup.visible = Boolean(flag);

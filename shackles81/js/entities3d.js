@@ -14866,6 +14866,417 @@ window.Entities3D = (() => {
     return grp;
   }
 
+  // ============================================================================
+  // 地心火山小怪：【熔岩小石頭怪】（5 萬血 · 渾身嵌滿滾燙岩漿與肩頭烈火的四方石魔！）
+  // ============================================================================
+  function createLavaGolemMobMesh() {
+    const root = new THREE.Group();
+    const body = new THREE.Group();
+    root.add(body);
+
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x261d1b, roughness: 0.92, metalness: 0.15 });
+    const magmaMat = new THREE.MeshStandardMaterial({ color: 0xff5a14, emissive: 0xe63b06, emissiveIntensity: 1.0, roughness: 0.28 });
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb824, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfff3a8 });
+
+    // 內核熔岩體＋外殼粗獷火山岩塊
+    const core = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 0), magmaMat);
+    core.position.y = 2.0;
+    const chestRock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.18, 0), rockMat);
+    chestRock.scale.set(1.15, 0.92, 0.88); chestRock.position.set(0, 2.2, 0.08);
+    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68, 0), rockMat);
+    head.position.set(0, 3.25, 0.2);
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.1), eyeMat);
+      eye.position.set(s * 0.24, 3.32, 0.78);
+      const shRock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.58, 0), rockMat);
+      shRock.position.set(s * 1.32, 2.65, 0);
+      const shFlame = new THREE.Mesh(new THREE.ConeGeometry(0.36, 1.3, 5), flameMat);
+      shFlame.position.set(s * 1.32, 3.55, 0);
+      body.add(eye, shRock, shFlame);
+    }
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.55, 0.55), rockMat); armL.position.set(-1.35, 1.55, 0.15);
+    const armR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.55, 0.55), rockMat); armR.position.set(1.35, 1.55, 0.15);
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.15, 0.6), rockMat); legL.position.set(-0.52, 0.6, 0);
+    const legR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.15, 0.6), rockMat); legR.position.set(0.52, 0.6, 0);
+    body.add(core, chestRock, head, armL, armR, legL, legR);
+    return { root, body, hips: body, torso: chestRock, leftArm: armL, rightArm: armR, leftLeg: legL, rightLeg: legR, flashMaterials: [rockMat, magmaMat] };
+  }
+
+  // ============================================================================
+  // 地心火山 Boss：【熔岩巨獸・炎魔】（1 億血 · 18m 長渾身冒火的四腳火山石巨獸＋開合巨顎＋12倍弱點地心熔核！）
+  // ============================================================================
+  function createLavaBehemothBossMesh() {
+    const root = new THREE.Group();
+    const body = new THREE.Group();
+    root.add(body);
+
+    const obsidianMat = new THREE.MeshStandardMaterial({ color: 0x1c1414, emissive: 0x260802, emissiveIntensity: 0.35, roughness: 0.9, metalness: 0.25 });
+    const basaltMat = new THREE.MeshStandardMaterial({ color: 0x2f201c, emissive: 0x3b0e04, emissiveIntensity: 0.42, roughness: 0.85, metalness: 0.2 });
+    const magmaCrackMat = new THREE.MeshStandardMaterial({ color: 0xff5508, emissive: 0xff3b00, emissiveIntensity: 1.2, roughness: 0.2 });
+    const whiteHotMat = new THREE.MeshBasicMaterial({ color: 0xfff6b8 });
+    const flameOuterMat = new THREE.MeshBasicMaterial({ color: 0xff5508, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false });
+    const flameInnerMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
+    const flashMaterials = [obsidianMat, basaltMat, magmaCrackMat];
+
+    // 1. 巨型四腳熔岩軀幹（內層滾燙岩漿核＋外層多塊厚重黑曜火山巨岩！）
+    const magmaBodyCore = new THREE.Mesh(new THREE.SphereGeometry(4.8, 14, 12), magmaCrackMat);
+    magmaBodyCore.scale.set(1.12, 0.88, 1.62);
+    magmaBodyCore.position.set(0, 6.8, 0);
+    body.add(magmaBodyCore);
+
+    const boulderOffsets = [
+      [0, 8.6, 3.2, 3.6, 2.5, 3.4], [0, 8.9, -1.8, 3.8, 2.8, 3.8], [0, 7.6, -5.8, 3.0, 2.2, 3.0],
+      [-3.5, 7.4, 2.5, 2.6, 2.4, 3.2], [3.5, 7.4, 2.5, 2.6, 2.4, 3.2],
+      [-3.3, 7.1, -2.4, 2.5, 2.2, 3.0], [3.3, 7.1, -2.4, 2.5, 2.2, 3.0]
+    ];
+    boulderOffsets.forEach(([x, y, z, sx, sy, sz], i) => {
+      const b = new THREE.Mesh(new THREE.DodecahedronGeometry(1.0, 0), i % 2 === 0 ? obsidianMat : basaltMat);
+      b.scale.set(sx, sy, sz); b.position.set(x, y, z);
+      b.rotation.set(i * 0.4, i * 0.7, i * 0.3);
+      body.add(b);
+    });
+
+    // 背部 4 座火山噴口石柱（持續往上狂冒熊熊烈火！）
+    const bodyFlames = [];
+    const addFlamePlume = (parent, x, y, z, r, h, phase) => {
+      const fg = new THREE.Group();
+      fg.position.set(x, y, z);
+      const outer = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7, 1, true), flameOuterMat);
+      outer.position.y = h * 0.45;
+      const inner = new THREE.Mesh(new THREE.ConeGeometry(r * 0.56, h * 0.74, 6, 1, true), flameInnerMat);
+      inner.position.y = h * 0.36;
+      fg.add(outer, inner);
+      parent.add(fg);
+      bodyFlames.push({ grp: fg, outer, inner, phase });
+      return fg;
+    };
+
+    const ventCoords = [[-2.0, 10.6, 2.6], [2.0, 10.6, 2.6], [-1.8, 10.8, -2.0], [1.8, 10.8, -2.0]];
+    ventCoords.forEach(([vx, vy, vz], i) => {
+      const chimney = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.85, 2.8, 7), obsidianMat);
+      chimney.position.set(vx, vy, vz);
+      const glowMouth = new THREE.Mesh(new THREE.CircleGeometry(1.05, 10), whiteHotMat);
+      glowMouth.rotation.x = -Math.PI * 0.5; glowMouth.position.set(vx, vy + 1.42, vz);
+      body.add(chimney, glowMouth);
+      addFlamePlume(body, vx, vy + 1.3, vz, 1.55, 6.2, i * 1.4);
+    });
+
+    // 渾身冒火！12 處環繞肩背側腹與頭頸的翻湧烈焰！
+    const extraFlames = [
+      [0, 11.4, 0.2, 2.1, 7.2], [0, 10.2, -5.0, 1.8, 5.8], [-4.6, 8.8, 3.2, 1.4, 5.0], [4.6, 8.8, 3.2, 1.4, 5.0],
+      [-4.4, 8.4, -2.5, 1.3, 4.6], [4.4, 8.4, -2.5, 1.3, 4.6], [-3.2, 5.4, 6.0, 1.1, 3.8], [3.2, 5.4, 6.0, 1.1, 3.8],
+      [-5.2, 2.2, 4.5, 1.2, 4.0], [5.2, 2.2, 4.5, 1.2, 4.0], [-4.8, 2.2, -4.5, 1.2, 4.0], [4.8, 2.2, -4.5, 1.2, 4.0]
+    ];
+    extraFlames.forEach(([fx, fy, fz, fr, fh], i) => addFlamePlume(body, fx, fy, fz, fr, fh, i * 0.85 + 2.0));
+
+    // 2. 威猛角魔火山石巨首＋可張大嘴噴岩漿的可動下顎！(headGroup + jawGroup)
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 7.6, 7.2);
+    const skull = new THREE.Mesh(new THREE.DodecahedronGeometry(3.1, 0), obsidianMat);
+    skull.scale.set(1.12, 0.88, 1.28);
+    const mouthFurnace = new THREE.Mesh(new THREE.SphereGeometry(2.05, 10, 8), whiteHotMat);
+    mouthFurnace.position.set(0, -0.5, 1.45);
+    headGroup.add(skull, mouthFurnace);
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 0.4), whiteHotMat);
+      eye.position.set(s * 1.45, 0.72, 2.65); eye.rotation.z = -s * 0.25;
+      const horn1 = new THREE.Mesh(new THREE.ConeGeometry(0.82, 4.8, 6), basaltMat);
+      horn1.position.set(s * 2.2, 2.6, -0.4); horn1.rotation.z = -s * 0.55; horn1.rotation.x = -0.35;
+      const hornTip = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.8, 5), magmaCrackMat);
+      hornTip.position.set(s * 3.3, 4.6, -1.2); hornTip.rotation.z = -s * 0.35; hornTip.rotation.x = -0.2;
+      headGroup.add(eye, horn1, hornTip);
+    }
+    const jawGroup = new THREE.Group();
+    jawGroup.position.set(0, -1.05, 0.4);
+    const jawStone = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.15, 3.6), basaltMat);
+    jawStone.position.set(0, -0.4, 1.6);
+    jawGroup.add(jawStone);
+    for (let t = -2; t <= 2; t++) {
+      const fang = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.15, 4), whiteHotMat);
+      fang.position.set(t * 0.68, 0.42, 3.1);
+      jawGroup.add(fang);
+    }
+    headGroup.add(jawGroup);
+    addFlamePlume(headGroup, 0, 2.4, 0.2, 1.5, 5.4, 9.2);
+    body.add(headGroup);
+
+    // 3. 四條超粗壯可動火山石巨腿（每條腿附帶熔岩關節、黑曜利爪與腳踝烈焰！）
+    const buildStoneLeg = (sideX, sideZ) => {
+      const lg = new THREE.Group();
+      lg.position.set(sideX * 4.9, 6.2, sideZ * 4.5);
+      const shoulder = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3, 0), obsidianMat);
+      const magmaJoint = new THREE.Mesh(new THREE.SphereGeometry(1.55, 8, 8), magmaCrackMat);
+      magmaJoint.position.y = -2.2;
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.15, 4.6, 7), basaltMat);
+      shin.position.y = -4.0;
+      const paw = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.65, 1.4, 8), obsidianMat);
+      paw.position.set(0, -5.6, 0.4);
+      lg.add(shoulder, magmaJoint, shin, paw);
+      for (let c = -1; c <= 1; c++) {
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.65, 4), magmaCrackMat);
+        claw.rotation.x = Math.PI * 0.52;
+        claw.position.set(c * 0.95, -5.9, 2.3);
+        lg.add(claw);
+      }
+      return lg;
+    };
+    const legFL = buildStoneLeg(-1, 1);
+    const legFR = buildStoneLeg(1, 1);
+    const legBL = buildStoneLeg(-1, -1);
+    const legBR = buildStoneLeg(1, -1);
+    body.add(legFL, legFR, legBL, legBR);
+
+    // 4. 熔岩巨岩尾錘
+    const tailGroup = new THREE.Group();
+    tailGroup.position.set(0, 6.2, -7.8);
+    for (let s = 0; s < 4; s++) {
+      const seg = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7 - s * 0.22, 0), s % 2 === 0 ? obsidianMat : magmaCrackMat);
+      seg.position.set(0, -0.4 * s, -2.0 * (s + 1));
+      tailGroup.add(seg);
+    }
+    const tailClub = new THREE.Mesh(new THREE.DodecahedronGeometry(2.15, 0), magmaCrackMat);
+    tailClub.position.set(0, -1.2, -9.8);
+    tailGroup.add(tailClub);
+    addFlamePlume(tailGroup, 0, 0.2, -9.8, 1.8, 5.2, 5.5);
+    body.add(tailGroup);
+
+    // 5. 【地心熔核（放五招過熱時彈出露出的 12 倍弱點核心！）】
+    const coreGroup = new THREE.Group();
+    coreGroup.position.set(0, 12.6, 0.5);
+    const coreCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(2.4, 0), whiteHotMat);
+    const coreShell = new THREE.Mesh(new THREE.SphereGeometry(3.1, 14, 12), new THREE.MeshBasicMaterial({ color: 0xffb824, transparent: true, opacity: 0.52, depthWrite: false }));
+    const coreRing1 = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.34, 8, 28), new THREE.MeshBasicMaterial({ color: 0xfff5a8, transparent: true, opacity: 0.92 }));
+    const coreRing2 = new THREE.Mesh(new THREE.TorusGeometry(5.3, 0.24, 6, 28), new THREE.MeshBasicMaterial({ color: 0xff5a14, transparent: true, opacity: 0.85 }));
+    coreRing2.rotation.x = Math.PI * 0.5;
+    coreGroup.add(coreCrystal, coreShell, coreRing1, coreRing2);
+    coreGroup.visible = false;
+    body.add(coreGroup);
+
+    return { root, body, headGroup, jawGroup, legFL, legFR, legBL, legBR, tailGroup, coreGroup, coreRing1, coreRing2, bodyFlames, flashMaterials };
+  }
+
+  // 【地板火焰噴孔】（地板裂開湧出滾燙岩漿孔＋三層螺旋沖天烈焰柱＋上升火環！）
+  function createLavaFloorVentMesh() {
+    const grp = new THREE.Group();
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.translate(128, 128);
+    const rad = g.createRadialGradient(0, 0, 8, 0, 0, 124);
+    rad.addColorStop(0, 'rgba(255, 252, 200, 0.96)');
+    rad.addColorStop(0.4, 'rgba(255, 118, 18, 0.86)');
+    rad.addColorStop(0.75, 'rgba(180, 28, 6, 0.55)');
+    rad.addColorStop(1, 'rgba(30, 8, 4, 0)');
+    g.fillStyle = rad; g.fillRect(-128, -128, 256, 256);
+    g.strokeStyle = 'rgba(255, 232, 110, 0.92)'; g.lineWidth = 6;
+    g.beginPath(); g.arc(0, 0, 108, 0, Math.PI * 2); g.stroke();
+    const crater = new THREE.Mesh(
+      new THREE.PlaneGeometry(16, 16),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
+    );
+    crater.rotation.x = -Math.PI * 0.5; crater.position.y = 0.22;
+
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.9, 6, 18), new THREE.MeshLambertMaterial({ color: 0x261816 }));
+    rim.rotation.x = Math.PI * 0.5; rim.position.y = 0.5;
+
+    const pillarGrp = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 36, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff8cc, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false }));
+    core.position.y = 18;
+    const mid = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 6.0, 38, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xff8c14, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false }));
+    mid.position.y = 19;
+    const outer = new THREE.Mesh(new THREE.CylinderGeometry(6.4, 7.8, 40, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xe62e08, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false }));
+    outer.position.y = 20;
+    const rings = [];
+    for (let r = 0; r < 4; r++) {
+      const rg = new THREE.Mesh(new THREE.TorusGeometry(5.6 + r * 0.7, 0.38, 6, 20), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.85, depthWrite: false }));
+      rg.rotation.x = Math.PI * 0.5; rg.position.y = 4 + r * 9;
+      pillarGrp.add(rg);
+      rings.push({ mesh: rg, phase: r / 4 });
+    }
+    pillarGrp.add(core, mid, outer);
+    pillarGrp.visible = false;
+    grp.add(crater, rim, pillarGrp);
+    grp.userData = { crater, pillarGrp, core, mid, outer, rings };
+    return grp;
+  }
+
+  // 【岩漿流星】（20×20m 華麗燃燒火山巨隕石＋三層大氣再入烈焰彗尾＋3道火焰環！）
+  function createLavaMeteorMesh() {
+    const grp = new THREE.Group();
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x261512, emissive: 0x992204, emissiveIntensity: 0.65, roughness: 0.8 });
+    const magmaMat = new THREE.MeshBasicMaterial({ color: 0xff7b14 });
+    const boulder = new THREE.Mesh(new THREE.IcosahedronGeometry(8.8, 1), rockMat);
+    const magmaCore = new THREE.Mesh(new THREE.DodecahedronGeometry(9.2, 0), new THREE.MeshBasicMaterial({ color: 0xff6208, wireframe: true }));
+    const innerGlow = new THREE.Mesh(new THREE.SphereGeometry(7.6, 12, 10), magmaMat);
+    const tailCore = new THREE.Mesh(new THREE.ConeGeometry(8.6, 34, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2a8, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }));
+    tailCore.position.y = 18;
+    const tailOuter = new THREE.Mesh(new THREE.ConeGeometry(12.2, 46, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xff4808, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
+    tailOuter.position.y = 24;
+    const rings = [];
+    for (let i = 0; i < 3; i++) {
+      const rg = new THREE.Mesh(new THREE.TorusGeometry(9.6 + i * 2.2, 0.55, 6, 24), new THREE.MeshBasicMaterial({ color: i === 0 ? 0xffe46b : 0xff6b14, transparent: true, opacity: 0.82, depthWrite: false }));
+      rg.rotation.x = Math.PI * 0.5; rg.position.y = 5 + i * 9;
+      grp.add(rg); rings.push(rg);
+    }
+    grp.add(innerGlow, boulder, magmaCore, tailCore, tailOuter);
+    grp.userData = { boulder, magmaCore, tailOuter, rings };
+    return grp;
+  }
+
+  // 【20×20m 岩漿流星落地預警陣】
+  function createLavaMeteorWarnMesh() {
+    const grp = new THREE.Group();
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.translate(128, 128);
+    const rad = g.createRadialGradient(0, 0, 10, 0, 0, 122);
+    rad.addColorStop(0, 'rgba(255, 72, 12, 0.62)');
+    rad.addColorStop(0.7, 'rgba(255, 132, 24, 0.34)');
+    rad.addColorStop(1, 'rgba(255, 224, 96, 0.92)');
+    g.fillStyle = rad; g.beginPath(); g.arc(0, 0, 120, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255, 244, 140, 0.96)'; g.lineWidth = 7; g.beginPath(); g.arc(0, 0, 118, 0, Math.PI * 2); g.stroke();
+    const disc = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    disc.rotation.x = -Math.PI * 0.5; disc.position.y = 0.24;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.8, 56, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xff6a18, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
+    shaft.position.y = 28;
+    grp.add(disc, shaft);
+    grp.userData = { disc, shaft };
+    return grp;
+  }
+
+  // 【岩漿流星華麗多層火山大爆炸】（雙層火球穹頂＋50m沖天蘑菇火柱＋4道衝擊環＋14塊飛濺燃燒岩塊！）
+  function createLavaMeteorExplosionMesh() {
+    const grp = new THREE.Group();
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(11.5, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff5508, transparent: true, opacity: 0.72, depthWrite: false }));
+    const innerDome = new THREE.Mesh(new THREE.SphereGeometry(7.2, 14, 10), new THREE.MeshBasicMaterial({ color: 0xfff6b8, transparent: true, opacity: 0.92, depthWrite: false }));
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 9.4, 46, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xff8c18, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }));
+    pillar.position.y = 23;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(12.5, 14, 10), new THREE.MeshBasicMaterial({ color: 0xff6214, transparent: true, opacity: 0.68, depthWrite: false }));
+    cap.scale.set(1.3, 0.52, 1.3); cap.position.y = 44;
+    const rings = [];
+    for (let i = 0; i < 4; i++) {
+      const rg = new THREE.Mesh(new THREE.TorusGeometry(8.0 + i * 2.5, 0.75 - i * 0.1, 8, 28), new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xffe46b : 0xff4808, transparent: true, opacity: 0.92, depthWrite: false }));
+      rg.rotation.x = Math.PI * 0.5; rg.position.y = 1.2 + i * 2.4;
+      grp.add(rg); rings.push(rg);
+    }
+    const chunks = [];
+    const ckMat = new THREE.MeshBasicMaterial({ color: 0xff7b14 });
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * Math.PI * 2;
+      const ck = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1 + (k % 3) * 0.55, 0), ckMat);
+      ck.position.set(Math.cos(a) * 3.5, 2.5, Math.sin(a) * 3.5);
+      grp.add(ck);
+      chunks.push({ mesh: ck, vx: Math.cos(a) * (16 + (k % 4) * 7), vy: 22 + (k % 5) * 7, vz: Math.sin(a) * (16 + (k % 4) * 7) });
+    }
+    grp.add(dome, innerDome, pillar, cap);
+    grp.userData = { dome, innerDome, pillar, cap, rings, chunks };
+    return grp;
+  }
+
+  // 【大噴火】（四方開啟的巨型橫向火山噴火孔＋115m 翻滾烈焰巨柱＋8道高速噴射火環，火柱左右側留有明確閃避安全區！）
+  function createGrandEruptionPillarMesh() {
+    const grp = new THREE.Group();
+    const ventMouth = new THREE.Mesh(new THREE.TorusGeometry(6.8, 1.2, 8, 24), new THREE.MeshLambertMaterial({ color: 0x241614 }));
+    const ventGlow = new THREE.Mesh(new THREE.CircleGeometry(6.2, 20), new THREE.MeshBasicMaterial({ color: 0xfff099, side: THREE.DoubleSide }));
+    const warnStrip = new THREE.Mesh(
+      new THREE.PlaneGeometry(14.5, 118),
+      new THREE.MeshBasicMaterial({ color: 0xff4808, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
+    );
+    warnStrip.rotation.x = -Math.PI * 0.5; warnStrip.position.set(0, -3.2, 59);
+
+    const beamGrp = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.8, 118, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xfffbe0, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false }));
+    core.rotation.x = Math.PI * 0.5; core.position.z = 59;
+    const mid = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 6.8, 118, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xff7b12, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false }));
+    mid.rotation.x = Math.PI * 0.5; mid.position.z = 59;
+    const outer = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 8.6, 118, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xd92406, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }));
+    outer.rotation.x = Math.PI * 0.5; outer.position.z = 59;
+    const jetRings = [];
+    for (let r = 0; r < 8; r++) {
+      const rg = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.48, 6, 20), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.84, depthWrite: false }));
+      rg.position.z = (r / 8) * 118;
+      beamGrp.add(rg);
+      jetRings.push({ mesh: rg, phase: r / 8 });
+    }
+    beamGrp.add(core, mid, outer);
+    beamGrp.visible = false;
+    grp.add(ventMouth, ventGlow, warnStrip, beamGrp);
+    grp.userData = { warnStrip, beamGrp, core, mid, outer, jetRings };
+    return grp;
+  }
+
+  // 【追蹤火球】（炎魔口吐 3 顆華麗追蹤熔岩爆炎球！）
+  function createLavaHomingFireballMesh() {
+    const grp = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.SphereGeometry(2.1, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfff6b8 }));
+    const shell = new THREE.Mesh(new THREE.DodecahedronGeometry(2.8, 0), new THREE.MeshBasicMaterial({ color: 0xff5a08, transparent: true, opacity: 0.72, depthWrite: false }));
+    const ringA = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.24, 6, 20), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9 }));
+    const ringB = new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.2, 6, 20), new THREE.MeshBasicMaterial({ color: 0xff3b08, transparent: true, opacity: 0.8 }));
+    ringB.rotation.x = Math.PI * 0.5;
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(2.4, 9.5, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xff8c18, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false }));
+    tail.rotation.x = -Math.PI * 0.5; tail.position.z = -4.8;
+    grp.add(core, shell, ringA, ringB, tail);
+    grp.userData = { shell, ringA, ringB };
+    return grp;
+  }
+
+  // 【本命神兵・焦黑玉佩（特級火）「遇火重生」華麗浴火鳳凰重生特效！】
+  function createPhoenixRebirthVfxMesh() {
+    const grp = new THREE.Group();
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 5.8, 42, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xff6b14, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }));
+    pillar.position.y = 21;
+    const innerPillar = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.8, 40, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff6c0, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false }));
+    innerPillar.position.y = 20;
+    const buildPhoenixWing = (side) => {
+      const wg = new THREE.Group(); wg.position.set(side * 0.6, 3.2, -0.5);
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0); sh.lineTo(side * 4.5, 4.2); sh.lineTo(side * 11.2, 5.8);
+      sh.quadraticCurveTo(side * 9.5, 1.2, side * 7.8, -0.8);
+      sh.quadraticCurveTo(side * 4.6, 0.2, side * 2.2, -2.5); sh.closePath();
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(sh, 10), new THREE.MeshBasicMaterial({ color: 0xff8c18, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false }));
+      const m2 = new THREE.Mesh(new THREE.ShapeGeometry(sh, 8), new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false }));
+      m2.scale.setScalar(0.72); m2.position.z = 0.08;
+      wg.add(m, m2);
+      return wg;
+    };
+    const wingL = buildPhoenixWing(-1);
+    const wingR = buildPhoenixWing(1);
+    const rings = [];
+    for (let i = 0; i < 3; i++) {
+      const rg = new THREE.Mesh(new THREE.TorusGeometry(4.2 + i * 2.2, 0.34, 8, 28), new THREE.MeshBasicMaterial({ color: i === 1 ? 0xfff2a8 : 0xff5512, transparent: true, opacity: 0.9, depthWrite: false }));
+      rg.rotation.x = Math.PI * 0.5; rg.position.y = 1.0 + i * 3.0;
+      grp.add(rg); rings.push(rg);
+    }
+    grp.add(pillar, innerPillar, wingL, wingR);
+    grp.userData = { pillar, innerPillar, wingL, wingR, rings };
+    return grp;
+  }
+
+  // 【光之力・光速遁行（200 速飛行聖光羽翼與破空光錐！）】
+  function createLightSpeedAuraMesh() {
+    const grp = new THREE.Group();
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.4, 9.5, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xfffce8, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }));
+    cone.rotation.x = Math.PI * 0.5; cone.position.set(0, 1.4, -1.6);
+    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.14, 6, 24), new THREE.MeshBasicMaterial({ color: 0xfff8b8, transparent: true, opacity: 0.92, depthWrite: false }));
+    ring1.position.set(0, 1.4, -1.2);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(3.0, 0.11, 6, 24), new THREE.MeshBasicMaterial({ color: 0x9ef8ff, transparent: true, opacity: 0.78, depthWrite: false }));
+    ring2.position.set(0, 1.4, -3.4);
+    const wingMat = new THREE.MeshBasicMaterial({ color: 0xfffbe0, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
+    const makeLightWing = (side) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0); sh.lineTo(side * 2.8, 1.6); sh.lineTo(side * 5.2, 0.9);
+      sh.lineTo(side * 3.6, -0.4); sh.lineTo(side * 1.4, -0.8); sh.closePath();
+      const wm = new THREE.Mesh(new THREE.ShapeGeometry(sh, 6), wingMat);
+      wm.position.set(side * 0.4, 1.6, -0.5);
+      return wm;
+    };
+    const wingL = makeLightWing(-1);
+    const wingR = makeLightWing(1);
+    grp.add(cone, ring1, ring2, wingL, wingR);
+    grp.userData = { cone, ring1, ring2, wingL, wingR };
+    return grp;
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -15033,6 +15444,16 @@ window.Entities3D = (() => {
     createRocDiveReticleMesh,
     createRocExtremeWarnMesh,
     createRocClawSlashMesh,
+    createLavaGolemMobMesh,
+    createLavaBehemothBossMesh,
+    createLavaFloorVentMesh,
+    createLavaMeteorMesh,
+    createLavaMeteorWarnMesh,
+    createLavaMeteorExplosionMesh,
+    createGrandEruptionPillarMesh,
+    createLavaHomingFireballMesh,
+    createPhoenixRebirthVfxMesh,
+    createLightSpeedAuraMesh,
     createSmallSandwormMesh,
     animateSmallSandworm,
     createLootOrbMesh

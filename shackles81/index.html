@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261216ef" />
+  <link rel="stylesheet" href="css/style.css?v=20261216eg" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 
@@ -346,6 +346,24 @@
 
         <div class="bag-section-title" style="margin-top:14px;">已獲取能力（僅顯示目前已習得之武學與神通）</div>
         <div id="ab-backpack-list" class="ab-bag-grid"></div>
+      </div>
+    </div>
+
+    <!-- 地心火山【上古鍛造鼎】神兵重鑄與火屬性附魔視窗 -->
+    <div id="modal-forge" class="modal-backdrop hidden">
+      <div class="modal-card bag-modal">
+        <div class="modal-header">
+          <div>
+            <div class="modal-kicker">ANCIENT FORGE CAULDRON · 上古鍛造鼎 <span class="pause-pill">⏸ 外界時間已暫停</span></div>
+            <h3>🔥 上古鍛造鼎・火屬性神鑄附魔（1,000,000 靈石）</h3>
+          </div>
+          <button class="modal-close" data-close-modal>✕</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;margin-bottom:10px;border-radius:10px;background:rgba(255,90,24,0.14);border:1px solid rgba(255,140,42,0.45);font-size:13px;">
+          <span>💎 當前靈石：<strong id="forge-stones-text" style="color:#ffd23f;">0</strong>｜🔥 任意裝備附加火屬性後，敵人只要攻擊你就會被反燒（每秒基傷 1/5）！</span>
+          <button id="btn-pendant-fire-mode" class="mini-btn equip" style="white-space:nowrap;">🔥 切換焦黑玉佩火模式</button>
+        </div>
+        <div id="forge-gear-list" class="ab-bag-grid" style="max-height:56vh;overflow-y:auto;"></div>
       </div>
     </div>
 
@@ -688,7 +706,13 @@
               </button>
               <button class="auth-tp-card danger" data-auth-tp="roc_king">
                 <span class="tp-title">🦅 懸空山巔 Boss・金翅大鵬王（750萬血）</span>
-                <span class="tp-sub">隔山雲巔神台！常駐空戰極速之王（200m後飛300速衝刺+5s炙熱吐息/狂風吹100m/300m500速極限大爆/炙熱抓高空/背後3s爪擊/10s盤旋5撲）！</span>
+                <span
+                  class="tp-sub">隔山雲巔神台！常駐空戰極速之王（200m後飛300速衝刺+5s炙熱吐息/狂風吹100m/300m500速極限大爆/炙熱抓高空/背後3s爪擊/10s盤旋5撲）！</span>
+              </button>
+              <button class="auth-tp-card danger" data-auth-tp="volcano_core">
+                <span class="tp-title">🌋 地心火山 Boss・熔岩巨獸・炎魔（1億血）</span>
+                <span
+                  class="tp-sub">懸空山巔東緣直線下落直達！熔岩小石頭怪(5萬血)＋炎魔(地板火焰/岩漿吐息/15顆20×20岩漿流星/四方大噴火/天火/追蹤火球/萬劫火獄/5招核心12倍傷)＋上古鍛造鼎！</span>
               </button>
             </div>
           </div>
@@ -1275,14 +1299,14 @@
   </div>
 
   <!-- 遊戲腳本依序載入 -->
-  <script src="js/data.js?v=20261216ef"></script>
-  <script src="js/audio.js?v=20261216ef"></script>
-  <script src="js/boss_vfx_sfx.js?v=20261216ef"></script>
-  <script src="js/boss_models3d.js?v=20261216ef"></script>
-  <script src="js/storyteller.js?v=20261216ef"></script>
-  <script src="js/world3d.js?v=20261216ef"></script>
-  <script src="js/entities3d.js?v=20261216ef"></script>
-  <script src="js/main.js?v=20261216ef"></script>
+  <script src="js/data.js?v=20261216eg"></script>
+  <script src="js/audio.js?v=20261216eg"></script>
+  <script src="js/boss_vfx_sfx.js?v=20261216eg"></script>
+  <script src="js/boss_models3d.js?v=20261216eg"></script>
+  <script src="js/storyteller.js?v=20261216eg"></script>
+  <script src="js/world3d.js?v=20261216eg"></script>
+  <script src="js/entities3d.js?v=20261216eg"></script>
+  <script src="js/main.js?v=20261216eg"></script>
 </body>
 
 </html>

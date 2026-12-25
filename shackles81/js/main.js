@@ -21815,7 +21815,7 @@
     updateHUD();
   }
 
-  // ❄️ 【寒冰劍・冰封系統】小怪一刀立即冰凍 2.5 秒 · Boss 累計命中 10 次強制冰凍 2.5 秒！
+  // ❄️ 【寒冰劍・冰封系統】小怪一刀立即冰凍 2.5 秒 · Boss 累計命中 20 次強制冰凍 2.5 秒！
   const iceFrozenBlocks = new Map(); // entityRef -> { mesh, scale }
   const iceFrostTrackedBosses = new Set();
 
@@ -21878,7 +21878,7 @@
     targetRef.iceFrostDecayTimer = 8.0;
     iceFrostTrackedBosses.add(targetRef);
 
-    if (targetRef.iceFrostStacks >= 10) {
+    if (targetRef.iceFrostStacks >= 20) {
       targetRef.iceFrostStacks = 0;
       targetRef.iceFreezeTimer = 2.5;
       let bossScale = Math.max(1.55, Math.min(6.2, (radiusHint || 2.8) * 0.72));
@@ -21889,10 +21889,10 @@
       spawnRingVfx(new THREE.Vector3(targetPos.x, targetPos.y + alt + 0.3, targetPos.z), 1.5, bossScale * 4.5, 0x7dd3fc, 0.85, 0.32);
       spawnSparkBurst(vfxPos, 0xe0faff, 24, 13.0);
       addFloatingText(new THREE.Vector3(vfxPos.x, vfxPos.y + bossScale * 1.4, vfxPos.z), '🧊 寒冰凍結！2.5秒', '#a5f3fc', 30);
-      showToast('❄️ 【寒冰劍・十擊凝霜】累計命中 Boss 10 次，強制冰凍 Boss 2.5 秒！！', 'gold');
+      showToast('❄️ 【寒冰劍・二十擊凝霜】累計命中 Boss 20 次，強制冰凍 Boss 2.5 秒！！', 'gold');
     } else {
       spawnSparkBurst(vfxPos, 0x7dd3fc, 5, 5.0);
-      addFloatingText(new THREE.Vector3(vfxPos.x, vfxPos.y + 1.8, vfxPos.z), `❄️ 寒霜 ${targetRef.iceFrostStacks}/10`, '#bae6fd', 18);
+      addFloatingText(new THREE.Vector3(vfxPos.x, vfxPos.y + 1.8, vfxPos.z), `❄️ 寒霜 ${targetRef.iceFrostStacks}/20`, '#bae6fd', 18);
     }
   }
 
@@ -22016,7 +22016,7 @@
       }
     }
 
-    // 2. 特級冰劍每擊飛射的 3 枚【自動追蹤】極寒冰刺（命中即觸發小怪一刀冰封 / Boss 十次冰凍 2.5 秒！）
+    // 2. 特級冰劍每擊飛射的 3 枚【自動追蹤】極寒冰刺（命中即觸發小怪一刀冰封 / Boss 二十次冰凍 2.5 秒！）
     const _spikeAimTmp = new THREE.Vector3();
     const _spikeDesiredTmp = new THREE.Vector3();
     for (let i = playerIceSwordSpikes.length - 1; i >= 0; i--) {

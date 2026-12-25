@@ -6920,12 +6920,12 @@ window.World3D = (() => {
       const rpSkyHalo = new THREE.Mesh(new THREE.TorusGeometry(96, 1.5, 8, 48), new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.65 }));
       rpSkyHalo.rotation.x = Math.PI * 0.5; rpSkyHalo.position.y = 48;
       rocPeakGroup.add(rpCloudRing, rpSkyHalo);
-      yaozuInnerGroup.add(rocPeakGroup);
+      scene.add(rocPeakGroup);
 
 
       // ⑤b 懸空山巔東緣【地心火山裂谷直線下落斷崖】(x: 850..892, z = -8720)：走過去即可直線墜落地心火山！
       const dropBridgeGroup = new THREE.Group();
-      dropBridgeGroup.position.set(ROC_PEAK_CENTER.x + 132, 72.0, ROC_PEAK_CENTER.z);
+      dropBridgeGroup.position.set(132, 0, 0);
       const dbStoneMat = new THREE.MeshLambertMaterial({ color: 0x2b1e1a });
       const dbMagmaMat = new THREE.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: 0.88 });
       const dbSlab = new THREE.Mesh(new THREE.BoxGeometry(44, 3.2, 24), dbStoneMat);
@@ -6942,7 +6942,7 @@ window.World3D = (() => {
         dropBridgeGroup.add(pillar, cap);
       }
       dropBridgeGroup.add(dbSlab, dbGlowStrip, dbBeacon);
-      yaozuInnerGroup.add(dropBridgeGroup);
+      rocPeakGroup.add(dropBridgeGroup);
 
       // ⑥ 【地心火山・熔岩裂谷入口步道 ＋ 1億血熔岩巨獸炎魔戰場 ＋ 上古鍛造鼎】(y = -40.0m)
       const volcanoCoreGroup = new THREE.Group();
@@ -7083,6 +7083,7 @@ window.World3D = (() => {
       }
       kalpaFireGroup.add(kfFloor, kfWall, kfSkyHalo);
       scene.add(volcanoCoreGroup, kalpaFireGroup);
+      scene.userData.ch4ZoneGroups = { yaozuInnerGroup, rocPeakGroup, volcanoCoreGroup, kalpaFireGroup };
       scene.userData.volcanoWorldAnim = { volcanoLavaTex, dbBeacon, cauldronFlame, cauldronRingA, cauldronRingB, kfWall, kfSkyHalo };
 
       scene.add(yaozuInnerGroup);
@@ -8436,6 +8437,15 @@ window.World3D = (() => {
             vis = false;
           }
           if (c.obj.visible !== vis) c.obj.visible = vis;
+        }
+        // 第四章三大獨立戰場嚴格區域剔除（避免古木林、懸空山巔、地心火山與萬劫火獄重疊渲染拖慢幀率！）
+        const ch4 = scene.userData.ch4ZoneGroups;
+        if (ch4) {
+          const inCh4Z = (fz < -7800 && fz > -9000);
+          ch4.yaozuInnerGroup.visible = inCh4Z && fx >= 160 && fx <= 690;
+          ch4.rocPeakGroup.visible = inCh4Z && fx >= 510 && fx <= 965;
+          ch4.volcanoCoreGroup.visible = inCh4Z && fx >= 900;
+          ch4.kalpaFireGroup.visible = Math.abs(fx - KALPA_FIRE_ARENA.x) <= 165 && Math.abs(fz - KALPA_FIRE_ARENA.z) <= 165;
         }
 
         // 挑出距離玩家最近的 3 處光源錨點（自動避開隱藏群組內的光源）

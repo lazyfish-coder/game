@@ -26549,7 +26549,22 @@
   let lavaBehemothBoss = null;
   const lavaFloorVents = [];         // 地板火焰（3孔，必有一孔在玩家腳下，3,500傷/秒）
   const lavaMeteorList = [];         // 岩漿流星（15顆 20×20m 華麗大隕石，每顆 10,000傷）
-  const lavaMeteorExplosions = [];   // 岩漿流星多層火山大爆炸
+  const lavaMeteorExplosions = [];   // 岩漿流星多層火山大爆炸（共享幾何＋自動釋放材質＋上限 7 防爆顯存！）
+  function _disposeLavaExplosion(ex) {
+    if (!ex || !ex.mesh) return;
+    scene.remove(ex.mesh);
+    if (ex.mesh.userData && ex.mesh.userData.disposeMats) {
+      ex.mesh.userData.disposeMats.forEach((m) => { if (m && m.dispose) m.dispose(); });
+    }
+  }
+  function _pushLavaExplosion(pos, scaleVal = 1.0, duration = 1.35) {
+    while (lavaMeteorExplosions.length >= 7) _disposeLavaExplosion(lavaMeteorExplosions.shift());
+    const ex = window.Entities3D.createLavaMeteorExplosionMesh();
+    if (scaleVal !== 1.0) ex.scale.setScalar(scaleVal);
+    ex.position.copy(pos);
+    scene.add(ex);
+    lavaMeteorExplosions.push({ mesh: ex, timer: 0, duration });
+  }
   const lavaGrandEruptions = [];     // 四方大噴火（4方噴柱，5,000傷/秒，躲火柱左右兩側！）
   const lavaHomingFireballs = [];    // 追蹤火球（3顆，碰撞大爆炸 3,000傷）
   const lavaHeavenPillars = [];      // 炎魔天火（5,000傷/秒）
@@ -26738,16 +26753,15 @@
       const m = playerLavaMeteors[i];
       if (m.delay > 0) { m.delay -= dt; continue; }
       if (!m.launched) { m.launched = true; m.mesh.visible = true; AUDIO.swordWave(); }
+      m.pos.x += (m.vx || 0) * dt;
       m.pos.y -= m.speed * dt;
+      m.pos.z += (m.vz || 0) * dt;
       m.mesh.position.copy(m.pos);
       if (m.mesh.userData && m.mesh.userData.boulder) { m.mesh.userData.boulder.rotation.x += dt * 4.5; m.mesh.userData.boulder.rotation.y += dt * 3.2; }
       if (m.pos.y <= m.target.y + 4.0) {
         scene.remove(m.mesh);
         if (m.warnMesh) scene.remove(m.warnMesh);
-        const ex = window.Entities3D.createLavaMeteorExplosionMesh();
-        ex.position.copy(m.target);
-        scene.add(ex);
-        lavaMeteorExplosions.push({ mesh: ex, timer: 0, duration: 1.45 });
+        _pushLavaExplosion(m.target, 1.0, 1.35);
         AUDIO.bossHeavySlam();
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.2);
         const targets = _getAllAliveCombatTargets();
@@ -26820,10 +26834,13 @@
       warnMesh.position.copy(target);
       scene.add(warnMesh);
       const mesh = window.Entities3D.createLavaMeteorMesh();
-      mesh.position.set(tx, ty + 110, tz);
+      const ox = -26, oz = -16;
+      mesh.position.set(tx + ox, ty + 110, tz + oz);
+      mesh.rotation.z = -0.22; mesh.rotation.x = 0.14;
       mesh.visible = false;
       scene.add(mesh);
-      playerLavaMeteors.push({ mesh, warnMesh, pos: new THREE.Vector3(tx, ty + 110, tz), target, speed: 125.0, delay: i * 0.22, launched: false, damage: dmg });
+      const tFall = 110 / 128.0;
+      playerLavaMeteors.push({ mesh, warnMesh, pos: new THREE.Vector3(tx + ox, ty + 110, tz + oz), vx: -ox / tFall, vz: -oz / tFall, target, speed: 128.0, delay: i * 0.22, launched: false, damage: dmg });
     }
     AUDIO.bossCharge(true);
     showToast('☄️🔥 【火・岩漿流星】召下 5 顆 20×20 華麗燃燒岩漿大隕石轟炸前方（每顆 3.5 倍基傷＋多層火山大爆炸）！！', 'gold');
@@ -26957,7 +26974,7 @@
   function clearLavaBehemothEffects() {
     while (lavaFloorVents.length) { const v = lavaFloorVents.pop(); if (v.mesh) scene.remove(v.mesh); }
     while (lavaMeteorList.length) { const m = lavaMeteorList.pop(); if (m.mesh) scene.remove(m.mesh); if (m.warnMesh) scene.remove(m.warnMesh); }
-    while (lavaMeteorExplosions.length) { const e = lavaMeteorExplosions.pop(); if (e.mesh) scene.remove(e.mesh); }
+    while (lavaMeteorExplosions.length) _disposeLavaExplosion(lavaMeteorExplosions.pop());
     while (lavaGrandEruptions.length) { const g = lavaGrandEruptions.pop(); if (g.mesh) scene.remove(g.mesh); }
     while (lavaHomingFireballs.length) { const f = lavaHomingFireballs.pop(); if (f.mesh) scene.remove(f.mesh); }
     while (lavaHeavenPillars.length) { const h = lavaHeavenPillars.pop(); if (h.mesh) scene.remove(h.mesh); }
@@ -27139,11 +27156,7 @@
       if (!a.burstDone) {
         a.burstDone = true;
         if (b && b.meshData) b.meshData.root.visible = false;
-        const ex = window.Entities3D.createLavaMeteorExplosionMesh();
-        ex.scale.setScalar(1.85);
-        ex.position.set(dst.x, gy, dst.z);
-        scene.add(ex);
-        lavaMeteorExplosions.push({ mesh: ex, timer: 0, duration: 2.0 });
+        _pushLavaExplosion(new THREE.Vector3(dst.x, gy, dst.z), 1.85, 2.0);
         for (let k = 0; k < 20; k++) {
           const ang = (k / 20) * Math.PI * 2;
           const bm = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6 + (k % 3) * 0.8, 0), new THREE.MeshBasicMaterial({ color: k % 2 === 0 ? 0xff6a18 : 0x38201c }));
@@ -27256,16 +27269,24 @@
       if (v.elapsed >= v.warnDur + v.duration) { scene.remove(v.mesh); lavaFloorVents.splice(i, 1); }
     }
 
-    // 2. 更新 20×20 岩漿流星雨（15 顆！）
+    // 2. 更新 20×20 岩漿流星雨（15 顆斜射劃破火山蒼穹＋動態收縮鎖定圈＋零卡頓大爆炸！）
     for (let i = lavaMeteorList.length - 1; i >= 0; i--) {
       const m = lavaMeteorList[i];
+      if (m.warnMesh && m.warnMesh.userData) {
+        if (m.warnMesh.userData.disc) m.warnMesh.userData.disc.rotation.z += dt * 3.8;
+        if (m.warnMesh.userData.innerRing) {
+          const frac = Math.max(0.15, Math.min(1.6, (m.pos.y - m.target.y) / 90.0));
+          m.warnMesh.userData.innerRing.scale.setScalar(frac);
+        }
+      }
       if (m.delay > 0) {
         m.delay -= dt;
-        if (m.warnMesh && m.warnMesh.userData && m.warnMesh.userData.disc) m.warnMesh.userData.disc.rotation.z += dt * 3.5;
         continue;
       }
       if (!m.launched) { m.launched = true; m.mesh.visible = true; AUDIO.swordWave(); }
+      m.pos.x += (m.vx || 0) * dt;
       m.pos.y -= m.speed * dt;
+      m.pos.z += (m.vz || 0) * dt;
       m.mesh.position.copy(m.pos);
       const u = m.mesh.userData;
       if (u) {
@@ -27275,10 +27296,7 @@
       if (m.pos.y <= m.target.y + 4.0) {
         scene.remove(m.mesh);
         if (m.warnMesh) scene.remove(m.warnMesh);
-        const ex = window.Entities3D.createLavaMeteorExplosionMesh();
-        ex.position.copy(m.target);
-        scene.add(ex);
-        lavaMeteorExplosions.push({ mesh: ex, timer: 0, duration: 1.4 });
+        _pushLavaExplosion(m.target, 1.0, 1.3);
         AUDIO.bossHeavySlam();
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.2);
         if (!player.dead && Math.abs(player.pos.x - m.target.x) <= 10.5 && Math.abs(player.pos.z - m.target.z) <= 10.5) {
@@ -27302,7 +27320,7 @@
         u.rings.forEach((r, idx) => { r.scale.setScalar(1 + p * (2.5 + idx * 0.6)); r.material.opacity = 0.92 * (1 - p); });
         u.chunks.forEach((c) => { c.mesh.position.x += c.vx * dt; c.mesh.position.y += c.vy * dt; c.mesh.position.z += c.vz * dt; c.vy -= 42 * dt; });
       }
-      if (p >= 1) { scene.remove(ex.mesh); lavaMeteorExplosions.splice(i, 1); }
+      if (p >= 1) { _disposeLavaExplosion(ex); lavaMeteorExplosions.splice(i, 1); }
     }
 
     // 4. 更新四方大噴火（躲火柱左右兩側安全區，撞中 5,000傷/秒！）
@@ -27314,6 +27332,8 @@
         if (u && u.warnStrip) u.warnStrip.material.opacity = 0.25 + Math.sin(elapsed * 26) * 0.18;
       } else {
         if (u && u.warnStrip) u.warnStrip.visible = false;
+        if (u && u.borderL) u.borderL.visible = false;
+        if (u && u.borderR) u.borderR.visible = false;
         if (u && u.beamGrp) {
           u.beamGrp.visible = true;
           u.core.rotation.y += dt * 10.0;
@@ -27371,7 +27391,14 @@
       if (td > 0.5) { const mv = Math.min(td, 13.5 * dt); h.pos.x += (tx / td) * mv; h.pos.z += (tz / td) * mv; }
       h.pos.y = world.getHeightAt(h.pos.x, h.pos.z);
       h.mesh.position.copy(h.pos);
-      h.mesh.rotation.y += dt * 4.5;
+      const hu = h.mesh.userData;
+      if (hu) {
+        if (hu.crater) hu.crater.rotation.z += dt * 4.0;
+        if (hu.skyArray) hu.skyArray.rotation.y -= dt * 3.6;
+        if (hu.core) hu.core.rotation.y += dt * 9.0;
+        if (hu.mid) hu.mid.rotation.y -= dt * 6.5;
+        if (hu.dropRings) hu.dropRings.forEach((dr) => { dr.phase = (dr.phase + dt * 1.9) % 1.0; dr.mesh.position.y = 70.0 * (1 - dr.phase); });
+      }
       h.tick -= dt;
       if (h.tick <= 0 && !player.dead) {
         h.tick = 0.25;
@@ -27388,8 +27415,16 @@
       return;
     }
 
-    // 7. 渾身冒火四腳石頭怪動態動畫（17 處全身烈焰翻湧＋四腿沉重邁步＋張開石顎！）
+    // 7. V2 渾身冒火四腳石頭怪動態動畫（流動火焰貼圖＋沸騰熔岩氣場＋仰天咆哮起手＋17處活火！）
     if (b.meshData) {
+      if (b.meshData.flameTex && b.meshData.flameTex.offset) b.meshData.flameTex.offset.y -= dt * 2.8;
+      if (b.meshData.groundAura) b.meshData.groundAura.rotation.z += dt * 1.1;
+      if (b.roarTimer > 0) {
+        b.roarTimer = Math.max(0, b.roarTimer - dt);
+        b.meshData.body.rotation.x = -0.26 * Math.sin((b.roarTimer / 0.85) * Math.PI);
+      } else {
+        b.meshData.body.rotation.x = 0;
+      }
       if (b.meshData.bodyFlames) {
         for (let i = 0; i < b.meshData.bodyFlames.length; i++) {
           const fl = b.meshData.bodyFlames[i];
@@ -27576,9 +27611,14 @@
           const wm = window.Entities3D.createLavaMeteorWarnMesh();
           wm.position.copy(target); scene.add(wm);
           const mm = window.Entities3D.createLavaMeteorMesh();
-          mm.position.set(tx, ty + 130, tz); mm.visible = false; scene.add(mm);
-          lavaMeteorList.push({ mesh: mm, warnMesh: wm, pos: new THREE.Vector3(tx, ty + 130, tz), target, speed: 120.0, delay: k * 0.28, launched: false, damage: sk.lavaMeteors.damage || 10000 });
+          const ox = -34 + (k % 3) * 8, oz = -22 + (k % 2) * 12;
+          const tFall = 130 / 124.0;
+          mm.position.set(tx + ox, ty + 130, tz + oz);
+          mm.rotation.z = -ox * 0.008; mm.rotation.x = oz * 0.008;
+          mm.visible = false; scene.add(mm);
+          lavaMeteorList.push({ mesh: mm, warnMesh: wm, pos: new THREE.Vector3(tx + ox, ty + 130, tz + oz), vx: -ox / tFall, vz: -oz / tFall, target, speed: 124.0, delay: k * 0.28, launched: false, damage: sk.lavaMeteors.damage || 10000 });
         }
+        b.roarTimer = 0.85;
         b.skillCooldown = 5.4;
         AUDIO.bossCharge(true);
         showToast('☄️🔥 【熔岩巨獸・岩漿流星】天降 15 顆 20×20 華麗燃燒火山大隕石（每顆 10,000 傷）！！', 'warn');
@@ -27589,9 +27629,8 @@
         AUDIO.bossHeavySlam();
         showToast('🌋🔥 【熔岩巨獸・大噴火】四方齊開巨大噴火孔（每秒 5,000 傷）！快躲到火柱左右兩側安全空隙！！', 'warn');
       } else if (chosen === 'heaven_fire') {
-        const hpMesh = window.Entities3D.createLavaFloorVentMesh();
-        hpMesh.scale.set(1.65, 2.2, 1.65);
-        if (hpMesh.userData && hpMesh.userData.pillarGrp) hpMesh.userData.pillarGrp.visible = true;
+        b.roarTimer = 0.85;
+        const hpMesh = window.Entities3D.createLavaHeavenFirePillarMesh();
         const hpPos = new THREE.Vector3(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
         hpMesh.position.copy(hpPos);
         scene.add(hpMesh);
@@ -43409,10 +43448,11 @@
   let shadowFrameToggle = 0;
   let bossCullTimer = 99;
 
-  function _bossShouldTick(b, maxZ = 165) {
+  function _bossShouldTick(b, maxZ = 165, maxX = 240) {
     if (!b) return false;
     if (!b.alive || b.engaged) return true;
-    return Math.abs((b.pos ? b.pos.z : 0) - player.pos.z) <= maxZ;
+    if (!b.pos) return false;
+    return Math.abs(b.pos.z - player.pos.z) <= maxZ && Math.abs(b.pos.x - player.pos.x) <= maxX;
   }
 
   function syncDistantBossCulling(dt) {
@@ -43422,13 +43462,16 @@
     const allBosses = [
       boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces,
       poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss,
-      zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss, sectMasterBoss, berserkApeBoss, redScorpionBoss
+      zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss, sectMasterBoss, berserkApeBoss, redScorpionBoss,
+      sandwormKingBoss, garudaPriestBoss, lengWushuangBoss, swampDragonBoss, goldGodBoss, laolaoBoss, rocKingBoss, lavaBehemothBoss
     ];
     for (let i = 0; i < allBosses.length; i++) {
       const b = allBosses[i];
       if (!b || !b.meshData || !b.meshData.root) continue;
       if (!b.alive) continue;
-      const vis = Boolean(b.engaged) || (Math.abs(b.pos.z - player.pos.z) <= 155 && Math.abs(b.pos.x - player.pos.x) <= 185);
+      const rX = (b === sandwormKingBoss) ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 185);
+      const rZ = (b === sandwormKingBoss) ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 155);
+      const vis = Boolean(b.engaged) || (Math.abs(b.pos.z - player.pos.z) <= rZ && Math.abs(b.pos.x - player.pos.x) <= rX);
       if (b.meshData.root.visible !== vis) b.meshData.root.visible = vis;
     }
   }

@@ -140,15 +140,16 @@ window.World3D = (() => {
   // 地形高度函數（青石鎮 -> 大殿 -> 亂葬崗 -> 黑風山頂 -> 市集 -> 地下黑市 -> 破天登峰青雲古鐘 -> 青雲水鄉）
   // --------------------------------------------------------------------------
   function getHeightAt(x, z) {
-    // 0-gold. 新手村重生點正後方【隱密小路】(z: 104..225) 與【妖族護族機關・黃金神殿核心】(z >= 225, center: 0, 345, r = 120m)
+    // 0-gold. 新手村重生點正後方【隱蔽曲折山縫小路】(z: 104..225) 與群山環抱之【妖族護族機關・黃金神殿核心】(z >= 225)
     if (z >= 220) {
       return 2.0;
     }
     if (z > 102) {
       const t = Math.max(0, Math.min(1, (z - 102) / 118));
       const sm = t * t * (3 - 2 * t);
-      const trailMask = Math.max(0, Math.min(1, (Math.abs(x) - 2.6) / 6.5));
-      const flankRidge = trailMask * (6.8 + Math.sin(x * 0.16 + z * 0.1) * 2.4);
+      const cx = Math.sin(t * Math.PI) * 11.0; // S 彎曲折山縫：從村裡完全看不到後方神殿！
+      const trailMask = Math.max(0, Math.min(1, (Math.abs(x - cx) - 2.2) / 5.5));
+      const flankRidge = trailMask * (8.5 + Math.sin(x * 0.18 + z * 0.11) * 2.6);
       return sm * 2.0 + flankRidge;
     }
 
@@ -6398,95 +6399,108 @@ window.World3D = (() => {
       scene.add(goldDreamArenaGroup);
 
       // ======================================================================
-      // 新手村重生點正後方【隱密小路】(z: 102..226) → 【妖族護族機關・黃金神殿核心】(z: 226..468)
-      // 一開始就能走進去，外觀極不顯眼（林木草叢掩映），打敗沼澤毒蛟後會有微光指引！
+      // 新手村重生點正後方【真正隱蔽的曲折山縫密徑】(z: 102..226) → 群山深谷【妖族護族機關・黃金神殿核心】(z: 226..468)
+      // 村裡望去只見枯井後方的普通亂石密林與山坡，完全看不出後面藏著神殿；鑽進窄縫拐過山壁才豁然開朗！
       // ======================================================================
       const goldSanctumGroup = new THREE.Group();
-      const gsStoneMat = new THREE.MeshLambertMaterial({ color: 0x4b4c42 });
-      const gsDarkGrassMat = new THREE.MeshLambertMaterial({ color: 0x263822 });
-      const gsBarkMat = new THREE.MeshLambertMaterial({ color: 0x3b2a1c });
-      const gsLeafMat = new THREE.MeshLambertMaterial({ color: 0x1e3b1f });
+      const gsTrailCenterX = (z) => {
+        const t = Math.max(0, Math.min(1, (z - 102) / 118));
+        return Math.sin(t * Math.PI) * 11.0;
+      };
+      const gsCliffMat = new THREE.MeshStandardMaterial({ color: 0x1d232c, roughness: 0.96 });
+      const gsStoneMat = new THREE.MeshLambertMaterial({ color: 0x3b3d36 });
+      const gsDirtMat = new THREE.MeshLambertMaterial({ color: 0x262f1f });
+      const gsBarkMat = new THREE.MeshLambertMaterial({ color: 0x2d2118 });
+      const gsLeafMat = new THREE.MeshLambertMaterial({ color: 0x1a2d24 }); // 與新手村同色系深松綠，完全融為一體！
       const gsBronzeMat = new THREE.MeshStandardMaterial({ color: 0x8a6424, emissive: 0x3b2406, emissiveIntensity: 0.28, metalness: 0.78, roughness: 0.34 });
       const gsGoldMat = new THREE.MeshStandardMaterial({ color: 0xe6b43a, emissive: 0x734a08, emissiveIntensity: 0.42, metalness: 0.88, roughness: 0.22 });
       const gsSealRedMat = new THREE.MeshBasicMaterial({ color: 0xff5a2b, transparent: true, opacity: 0.78, side: THREE.DoubleSide });
 
-      // 1. 窄小隱密小路底坪與緊密掩蔽草叢、山岩與古松（僅約 2.8m 窄縫可鑽入，從重生點幾乎看不出是路！）
-      const trailGround = new THREE.Mesh(new THREE.PlaneGeometry(16, 134), gsDarkGrassMat);
-      trailGround.rotation.x = -Math.PI / 2;
-      trailGround.position.set(0, 0.95, 162);
-      goldSanctumGroup.add(trailGround);
+      // 1. 曲折窄小山縫密徑：順著 S 彎鋪設狹窄暗土路、半埋青苔碎石、緊逼兩側的天然山岩與雜木（絕無華麗大道感！）
+      const gsPebbleGeo = new THREE.BoxGeometry(1.15, 0.12, 1.25);
+      const gsBushGeo = new THREE.DodecahedronGeometry(1.9, 0);
+      const gsRockGeo = new THREE.DodecahedronGeometry(3.8, 0);
+      const gsTrunkGeo = new THREE.CylinderGeometry(0.32, 0.52, 6.2, 6);
+      const gsCrownGeo = new THREE.ConeGeometry(2.9, 7.6, 6);
+      for (let z = 104; z <= 222; z += 7.5) {
+        const cx = gsTrailCenterX(z);
+        const gy = getHeightAt(cx, z);
+        // 僅約 3.4m 寬的暗色草土小徑片（與周圍泥土毫無違和）
+        const patch = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 9.0), gsDirtMat);
+        patch.rotation.x = -Math.PI / 2;
+        patch.position.set(cx, gy + 0.02, z);
+        goldSanctumGroup.add(patch);
 
-      // 窄小斑駁青苔石板（僅 1.45m 寬，若有似無藏在草叢縫隙中）
-      const gsSlabGeo = new THREE.BoxGeometry(1.45, 0.14, 1.85);
-      for (let z = 107; z <= 222; z += 7.4) {
-        const sx = Math.sin(z * 0.08) * 0.55;
-        const sl = new THREE.Mesh(gsSlabGeo, gsStoneMat);
-        sl.position.set(sx, getHeightAt(sx, z) + 0.04, z);
-        sl.rotation.y = Math.sin(z) * 0.24;
-        goldSanctumGroup.add(sl);
-      }
+        // 零星半埋於泥土中的小青苔石（不連成明顯石板大道）
+        if (Math.floor(z) % 2 === 0) {
+          const sl = new THREE.Mesh(gsPebbleGeo, gsStoneMat);
+          sl.position.set(cx + Math.sin(z) * 0.45, gy + 0.03, z);
+          sl.rotation.y = z * 0.4;
+          goldSanctumGroup.add(sl);
+        }
 
-      // 重生點後方入口緊密掩蔽灌木、岩壁與高大古松（雙側僅留 ~2.8m 窄縫，入口處有低矮遮蔽草叢玩家可直接鑽過！）
-      const gsBushGeo = new THREE.DodecahedronGeometry(2.1, 0);
-      const gsRockGeo = new THREE.DodecahedronGeometry(3.2, 0);
-      const gsTrunkGeo = new THREE.CylinderGeometry(0.42, 0.64, 6.6, 7);
-      const gsCrownGeo = new THREE.ConeGeometry(3.5, 9.2, 7);
-      for (let z = 103; z <= 222; z += 8.5) {
         for (const side of [-1, 1]) {
-          // 入口處 (z: 103..116) 灌木半掩中央，從村裡望去就像一片密林死路
-          const bx = side * (z < 118 ? 2.15 : 3.0 + (z % 3) * 0.35);
+          // 入口處 (z: 104..116) 用雜草灌木緊密半遮掩，像毫不起眼的灌木山縫
+          const bx = cx + side * (z < 118 ? 1.85 : 2.6 + (z % 3) * 0.3);
           const bush = new THREE.Mesh(gsBushGeo, gsLeafMat);
-          bush.scale.set(1.15, 0.78, 1.05);
-          bush.position.set(bx, getHeightAt(bx, z) + 1.05, z);
+          bush.scale.set(1.15, 0.85, 1.1);
+          bush.position.set(bx, getHeightAt(bx, z) + 0.9, z);
           goldSanctumGroup.add(bush);
 
-          const rx = side * (5.2 + (z % 4) * 0.7);
-          const rk = new THREE.Mesh(gsRockGeo, gsStoneMat);
-          rk.scale.set(1.25, 1.75, 1.25);
-          rk.position.set(rx, getHeightAt(rx, z) + 2.4, z + 2.2);
+          // 緊貼窄縫兩側的天然深色岩壁（完全遮擋村裡看向南方的視線！）
+          const rx = cx + side * (5.6 + (z % 4) * 0.6);
+          const rk = new THREE.Mesh(gsRockGeo, gsCliffMat);
+          rk.scale.set(1.4, 2.2 + (z % 3) * 0.45, 1.4);
+          rk.position.set(rx, getHeightAt(rx, z) + 3.2, z + 1.5);
           goldSanctumGroup.add(rk);
 
-          const tx = side * (4.3 + (z % 3) * 0.65);
+          // 兩側低調暗綠村松
+          const tx = cx + side * (4.2 + (z % 3) * 0.55);
           const ty = getHeightAt(tx, z);
-          const tr = new THREE.Mesh(gsTrunkGeo, gsBarkMat); tr.position.set(tx, ty + 3.3, z);
-          const cr = new THREE.Mesh(gsCrownGeo, gsLeafMat); cr.position.set(tx, ty + 8.9, z);
+          const tr = new THREE.Mesh(gsTrunkGeo, gsBarkMat); tr.position.set(tx, ty + 3.1, z);
+          const cr = new THREE.Mesh(gsCrownGeo, gsLeafMat); cr.position.set(tx, ty + 7.8, z);
           goldSanctumGroup.add(tr, cr);
         }
       }
+      // 村南遮景天然山丘（擋住 z=155 處正南方的直線視線，迫使玩家沿著 S 彎向右繞過這座山壁才看到神殿！）
+      const blindHill = new THREE.Mesh(new THREE.ConeGeometry(16.5, 22, 7), gsCliffMat);
+      blindHill.position.set(-10.5, 9.5, 152);
+      const blindHill2 = new THREE.Mesh(new THREE.ConeGeometry(14.5, 19, 7), gsCliffMat);
+      blindHill2.position.set(24.5, 8.5, 168);
+      goldSanctumGroup.add(blindHill, blindHill2);
 
-      // 打敗沼澤毒蛟後才點亮的【隱密小路微光指引】
+      // 打敗沼澤毒蛟後才點亮的【極微弱引路金螢】（僅在入口與轉彎處微弱閃爍，保持隱密感！）
       const goldPathHintGroup = new THREE.Group();
       goldPathHintGroup.visible = false;
-      const hintOrbGeo = new THREE.OctahedronGeometry(0.42, 0);
-      const hintOrbMat = new THREE.MeshBasicMaterial({ color: 0xffdf6b, transparent: true, opacity: 0.88 });
+      const hintOrbGeo = new THREE.OctahedronGeometry(0.26, 0);
+      const hintOrbMat = new THREE.MeshBasicMaterial({ color: 0xffdf6b, transparent: true, opacity: 0.72 });
       const hintOrbs = [];
-      for (let z = 104; z <= 220; z += 10) {
-        const hx = Math.sin(z * 0.06) * 1.4;
+      for (let z = 104; z <= 216; z += 18) {
+        const hx = gsTrailCenterX(z);
         const orb = new THREE.Mesh(hintOrbGeo, hintOrbMat);
-        orb.position.set(hx, getHeightAt(hx, z) + 1.6, z);
+        orb.position.set(hx, getHeightAt(hx, z) + 1.25, z);
         goldPathHintGroup.add(orb);
         hintOrbs.push({ mesh: orb, baseY: orb.position.y, phase: z * 0.25 });
       }
       goldSanctumGroup.add(goldPathHintGroup);
 
-      // 2. 【妖族護族機關大門】(z = 228)：兩座旋轉妖族青銅金輪齒門！
+      // 2. 低調嵌於山谷出口的【妖族古機關石門】(z = 226，高僅 11.5m，不會從村裡露出頭來！)
       const gateArch = new THREE.Group();
-      gateArch.position.set(0, 2.0, 228);
+      gateArch.position.set(0, 2.0, 226);
       for (const side of [-1, 1]) {
-        const gp = new THREE.Mesh(new THREE.BoxGeometry(4.2, 24, 4.8), gsBronzeMat);
-        gp.position.set(side * 12, 12, 0);
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(3.6, 5.5, 4), gsGoldMat);
-        cap.position.set(side * 12, 26.5, 0); cap.rotation.y = Math.PI * 0.25;
-        gateArch.add(gp, cap);
+        const gp = new THREE.Mesh(new THREE.BoxGeometry(3.2, 11.5, 3.8), gsBronzeMat);
+        gp.position.set(side * 8.2, 5.75, 0);
+        gateArch.add(gp);
       }
-      const gateBeam = new THREE.Mesh(new THREE.BoxGeometry(30, 3.6, 5.2), gsBronzeMat);
-      gateBeam.position.set(0, 22.5, 0);
-      const gateGear = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.72, 8, 24), gsGoldMat);
-      gateGear.position.set(0, 26.5, 0);
+      const gateBeam = new THREE.Mesh(new THREE.BoxGeometry(20, 2.4, 4.2), gsBronzeMat);
+      gateBeam.position.set(0, 11.2, 0);
+      const gateGear = new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.45, 8, 22), gsGoldMat);
+      gateGear.position.set(0, 13.0, 0);
       gateArch.add(gateBeam, gateGear);
       goldSanctumGroup.add(gateArch);
 
-      // 3. 【妖族護族機關・黃金神殿核心】大戰場 (center: 0, 345, r = 120m, y = 2.0m)
+      // 3. 藏身於群山深谷內的【妖族護族機關・黃金神殿核心】大戰場 (center: 0, 345, r = 120m, y = 2.0m)
+      //    徹底移除了所有穿模進戰場的舊遠山，改以戰場外圍 r = 136m 的天然群山絕壁環抱！
       const sanctumArena = new THREE.Group();
       sanctumArena.position.set(GOLD_GOD_ARENA_CENTER.x, 2.0, GOLD_GOD_ARENA_CENTER.z);
 
@@ -6516,27 +6530,40 @@ window.World3D = (() => {
       gsFloorBase.position.y = -2.5;
       sanctumArena.add(gsFloor, gsFloorBase);
 
+      // 戰場最外圍 (r = 144m，完全在 120m 戰場之外零穿模！) 環抱神殿的天然群山山谷屏障
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2;
+        // 留出正北入口 (sin(a) < -0.92)
+        if (Math.sin(a) < -0.90 && Math.abs(Math.cos(a)) < 0.35) continue;
+        const mr = 20 + (i % 4) * 5;
+        const mh = 38 + (i % 5) * 9;
+        const pk = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 6), gsCliffMat);
+        pk.position.set(Math.cos(a) * 146, mh * 0.44 - 4, Math.sin(a) * 146);
+        pk.rotation.y = i * 0.7;
+        sanctumArena.add(pk);
+      }
+
       // 6 座矗立於聖殿四周的巨型旋轉【妖族黃金機關齒輪】！
       const sanctumGears = [];
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2 + 0.52;
-        if (Math.abs(Math.cos(a)) < 0.25 && Math.sin(a) < 0) continue; // 留出北側入口大門空間
+        if (Math.abs(Math.cos(a)) < 0.25 && Math.sin(a) < 0) continue;
         const gearGrp = new THREE.Group();
-        gearGrp.position.set(Math.cos(a) * 116, 22, Math.sin(a) * 116);
+        gearGrp.position.set(Math.cos(a) * 116, 17, Math.sin(a) * 116);
         gearGrp.rotation.y = -a + Math.PI * 0.5;
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(15.5, 1.8, 8, 24), gsGoldMat);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 3.2, 10), gsBronzeMat);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(13.5, 1.5, 8, 24), gsGoldMat);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 2.8, 10), gsBronzeMat);
         hub.rotation.x = Math.PI * 0.5;
         gearGrp.add(ring, hub);
         for (let t = 0; t < 12; t++) {
           const ta = (t / 12) * Math.PI * 2;
-          const tooth = new THREE.Mesh(new THREE.BoxGeometry(2.6, 4.4, 2.2), gsGoldMat);
-          tooth.position.set(Math.cos(ta) * 17.4, Math.sin(ta) * 17.4, 0);
+          const tooth = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.8, 2.0), gsGoldMat);
+          tooth.position.set(Math.cos(ta) * 15.2, Math.sin(ta) * 15.2, 0);
           tooth.rotation.z = ta - Math.PI * 0.5;
           gearGrp.add(tooth);
         }
         for (let sp = 0; sp < 4; sp++) {
-          const spoke = new THREE.Mesh(new THREE.BoxGeometry(29, 1.4, 1.4), gsBronzeMat);
+          const spoke = new THREE.Mesh(new THREE.BoxGeometry(25, 1.2, 1.2), gsBronzeMat);
           spoke.rotation.z = (sp / 4) * Math.PI;
           gearGrp.add(spoke);
         }
@@ -6544,22 +6571,22 @@ window.World3D = (() => {
         sanctumGears.push({ grp: gearGrp, spd: (i % 2 === 0 ? 1 : -1) * (0.28 + (i % 3) * 0.08) });
       }
 
-      // 8 根鎮壓金神的【妖族血符玄金柱】與拉向中央的鎮神封印光鎖
+      // 8 根鎮壓金神的【妖族血符玄金柱】（壓低高度至 24m 藏身山谷內，進谷才震撼現身！）
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2 + 0.39;
-        const px = Math.cos(a) * 108, pz = Math.sin(a) * 108;
-        const pil = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.2, 42, 8), gsBronzeMat);
-        pil.position.set(px, 21, pz);
-        const band = new THREE.Mesh(new THREE.TorusGeometry(4.0, 0.45, 6, 16), gsSealRedMat);
-        band.rotation.x = Math.PI * 0.5; band.position.set(px, 28, pz);
-        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(3.2, 0), gsGoldMat);
-        orb.position.set(px, 44.5, pz);
+        const px = Math.cos(a) * 106, pz = Math.sin(a) * 106;
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.6, 24, 8), gsBronzeMat);
+        pil.position.set(px, 12, pz);
+        const band = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.4, 6, 16), gsSealRedMat);
+        band.rotation.x = Math.PI * 0.5; band.position.set(px, 16, pz);
+        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(2.6, 0), gsGoldMat);
+        orb.position.set(px, 26, pz);
         sanctumArena.add(pil, band, orb);
       }
 
-      // 聖殿高空旋轉【九元素金神星環】
-      const sanctumSkyRing = new THREE.Mesh(new THREE.TorusGeometry(84, 1.6, 8, 48), gsGoldMat);
-      sanctumSkyRing.rotation.x = Math.PI * 0.5; sanctumSkyRing.position.y = 46;
+      // 聖殿內高空旋轉【九元素金神星環】（高度 26m 藏於群山山谷之內）
+      const sanctumSkyRing = new THREE.Mesh(new THREE.TorusGeometry(76, 1.35, 8, 48), gsGoldMat);
+      sanctumSkyRing.rotation.x = Math.PI * 0.5; sanctumSkyRing.position.y = 26;
       sanctumArena.add(sanctumSkyRing);
 
       goldSanctumGroup.add(sanctumArena);
@@ -7112,6 +7139,8 @@ window.World3D = (() => {
       if (mx > 40 && mz <= -1040 && mz >= -1210) continue;
       if (mz < -2640) continue;
       if (Math.abs(mx) < 310 && mz < -1230 && mz > -2820) continue;
+      // 徹底避開新手村正後方隱蔽山縫與金神分身黃金神殿核心（絕不讓遠山擋在神殿裡面！）
+      if (mz > 115 && Math.abs(mx) < 210) continue;
       const mh = 56 + (i % 5) * 18;
       const mr = 22 + (i % 4) * 7;
       const peak = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 6), cliffMat);
@@ -7452,9 +7481,11 @@ window.World3D = (() => {
         posObj.z = Math.max(-8655, Math.min(-8155, posObj.z));
       }
 
-      // 新手村後方【隱密窄小路】與【妖族護族機關・黃金神殿核心】邊界碰撞（絕不掉出戰場！）
-      if (posObj.z > 106 && posObj.z < 228) {
-        posObj.x = Math.max(-3.6, Math.min(3.6, posObj.x));
+      // 新手村後方【曲折隱蔽山縫密徑】與【妖族護族機關・黃金神殿核心】邊界碰撞（順著 S 彎平順導引，絕不掉出戰場！）
+      if (posObj.z > 104 && posObj.z < 228) {
+        const ct = Math.max(0, Math.min(1, (posObj.z - 102) / 118));
+        const cx = Math.sin(ct * Math.PI) * 11.0;
+        posObj.x = Math.max(cx - 2.4, Math.min(cx + 2.4, posObj.x));
       } else if (posObj.z >= 228) {
         const gdx = posObj.x - GOLD_GOD_ARENA_CENTER.x;
         const gdz = posObj.z - GOLD_GOD_ARENA_CENTER.z;

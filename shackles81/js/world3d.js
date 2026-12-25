@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -760, maxX: 760, minZ: -9600, maxZ: 122 };
+  const WORLD_BOUNDS = { minX: -760, maxX: 760, minZ: -9600, maxZ: 520 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -84,6 +84,9 @@ window.World3D = (() => {
   const DESERT_SEA_ARENA = { x: 440, z: -9200, y: 10.0, radius: 76 };
   const FROST_WORLD_ARENA = { x: -440, z: -9200, y: 10.0, radius: 76 };
   const MYRIAD_FIRE_ARENA = { x: 640, z: -9200, y: 10.0, radius: 78 };
+  const GOLD_DREAM_ARENA = { x: -640, z: -9200, y: 10.0, radius: 78 };
+  const HIDDEN_GOLD_PATH_START = { x: 0, z: 108 };
+  const GOLD_GOD_ARENA_CENTER = { x: 0, z: 345 };
   const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
   const RIVERBANK_CENTER = { x: 0, z: -1288 };
   const GREAT_RIVER_CENTER = { x: 0, z: -1450 };
@@ -134,6 +137,18 @@ window.World3D = (() => {
   // 地形高度函數（青石鎮 -> 大殿 -> 亂葬崗 -> 黑風山頂 -> 市集 -> 地下黑市 -> 破天登峰青雲古鐘 -> 青雲水鄉）
   // --------------------------------------------------------------------------
   function getHeightAt(x, z) {
+    // 0-gold. 新手村重生點正後方【隱密小路】(z: 104..225) 與【妖族護族機關・黃金神殿核心】(z >= 225, center: 0, 345, r = 120m)
+    if (z >= 220) {
+      return 2.0;
+    }
+    if (z > 102) {
+      const t = Math.max(0, Math.min(1, (z - 102) / 118));
+      const sm = t * t * (3 - 2 * t);
+      const trailMask = Math.max(0, Math.min(1, (Math.abs(x) - 8) / 14));
+      const flankRidge = trailMask * (5.5 + Math.sin(x * 0.12 + z * 0.08) * 2.2);
+      return sm * 2.0 + flankRidge;
+    }
+
     // 0-cave. 黑風山頂西側漫長血狼秘徑 (x: -24..-168) 與超大型【血狼神洞府】(center: -216, -380, r = 52m) 一律齊平於 22.0m！
     if (x <= -24 && z <= -316 && z >= -444) {
       const dCave = Math.hypot(x - WOLF_GOD_CAVE_CENTER.x, z - WOLF_GOD_CAVE_CENTER.z);
@@ -6297,6 +6312,257 @@ window.World3D = (() => {
       scene.userData.myriadFireAnim = { mfFloor, mfWall, mfSkyHalo, mfEmbers };
       scene.add(myriadFireArenaGroup);
 
+      // ⑦ 【領域・掏金人的夢想】(-640, 10, -9200, r = 78m)：金神分身展開之金碧輝煌貪念迷魂寶庫！
+      const goldDreamArenaGroup = new THREE.Group();
+      goldDreamArenaGroup.position.set(GOLD_DREAM_ARENA.x, GOLD_DREAM_ARENA.y, GOLD_DREAM_ARENA.z);
+      const gdCanvas = document.createElement('canvas'); gdCanvas.width = gdCanvas.height = 512;
+      const gdg = gdCanvas.getContext('2d');
+      gdg.translate(256, 256);
+      const gdRad = gdg.createRadialGradient(0, 0, 16, 0, 0, 254);
+      gdRad.addColorStop(0, '#78500c'); gdRad.addColorStop(0.45, '#543608');
+      gdRad.addColorStop(0.82, '#332005'); gdRad.addColorStop(1, '#1c1003');
+      gdg.fillStyle = gdRad; gdg.fillRect(-256, -256, 512, 512);
+      for (let rr = 34; rr <= 240; rr += 34) {
+        gdg.strokeStyle = rr % 68 === 0 ? 'rgba(255,218,86,0.72)' : 'rgba(255,186,44,0.44)';
+        gdg.lineWidth = rr % 68 === 0 ? 5.0 : 2.5;
+        gdg.beginPath(); gdg.arc(0, 0, rr, 0, Math.PI * 2); gdg.stroke();
+      }
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        gdg.strokeStyle = 'rgba(255,224,102,0.45)'; gdg.lineWidth = 3.0;
+        gdg.beginPath(); gdg.moveTo(0, 0); gdg.lineTo(Math.cos(a) * 246, Math.sin(a) * 246); gdg.stroke();
+      }
+      // 地面方孔古金錢紋樣
+      gdg.strokeStyle = 'rgba(255,232,120,0.68)'; gdg.lineWidth = 5;
+      gdg.strokeRect(-42, -42, 84, 84);
+      const gdFloorTex = new THREE.CanvasTexture(gdCanvas);
+      const gdFloor = new THREE.Mesh(new THREE.CircleGeometry(80, 44), new THREE.MeshBasicMaterial({ map: gdFloorTex, side: THREE.DoubleSide }));
+      gdFloor.rotation.x = -Math.PI / 2;
+      const gdBase = new THREE.Mesh(new THREE.CylinderGeometry(81, 83, 4.0, 28), new THREE.MeshLambertMaterial({ color: 0x2b1b04 }));
+      gdBase.position.y = -2.06;
+      const gdWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(79, 76, 42, 40, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffc838, transparent: true, opacity: 0.30, side: THREE.DoubleSide, depthWrite: false })
+      );
+      gdWall.position.y = 21.0;
+      const gdSkyHalo = new THREE.Mesh(new THREE.TorusGeometry(62, 1.8, 8, 48), new THREE.MeshBasicMaterial({ color: 0xffe26b, transparent: true, opacity: 0.78 }));
+      gdSkyHalo.rotation.x = Math.PI * 0.5; gdSkyHalo.position.y = 38.0;
+      goldDreamArenaGroup.add(gdFloor, gdBase, gdWall, gdSkyHalo);
+
+      // 12 座堆疊閃耀的金山元寶堆 ＋ 8 根純金方孔寶錢巨柱！
+      const gdGoldMat = new THREE.MeshStandardMaterial({ color: 0xffd242, emissive: 0x8f5608, emissiveIntensity: 0.48, metalness: 0.88, roughness: 0.2 });
+      const gdBrightGoldMat = new THREE.MeshStandardMaterial({ color: 0xfff094, emissive: 0xc27b0e, emissiveIntensity: 0.62, metalness: 0.92, roughness: 0.14 });
+      const gdPileGeo = new THREE.ConeGeometry(8.5, 11.5, 7);
+      const gdBarGeo = new THREE.BoxGeometry(2.6, 1.1, 1.3);
+      const gdCoinGeo = new THREE.CylinderGeometry(2.4, 2.4, 0.45, 12);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + 0.18;
+        const r = 56 + (i % 3) * 6;
+        const pile = new THREE.Mesh(gdPileGeo, i % 2 === 0 ? gdGoldMat : gdBrightGoldMat);
+        pile.position.set(Math.cos(a) * r, 5.4, Math.sin(a) * r);
+        pile.scale.set(0.85 + (i % 3) * 0.22, 0.8 + (i % 4) * 0.25, 0.85 + (i % 3) * 0.22);
+        goldDreamArenaGroup.add(pile);
+        for (let b = 0; b < 3; b++) {
+          const bar = new THREE.Mesh(gdBarGeo, gdBrightGoldMat);
+          bar.position.set(Math.cos(a) * (r - 6) + (b - 1) * 2.2, 0.6 + b * 0.5, Math.sin(a) * (r - 6));
+          bar.rotation.y = a + b * 0.6;
+          goldDreamArenaGroup.add(bar);
+        }
+      }
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 34, 8), gdGoldMat);
+        pil.position.set(Math.cos(a) * 70, 17, Math.sin(a) * 70);
+        const coinTop = new THREE.Mesh(gdCoinGeo, gdBrightGoldMat);
+        coinTop.rotation.x = Math.PI * 0.5; coinTop.rotation.z = a;
+        coinTop.position.set(Math.cos(a) * 70, 35.5, Math.sin(a) * 70);
+        goldDreamArenaGroup.add(pil, coinTop);
+      }
+      const gdSparkCount = 260;
+      const gdSparkPos = new Float32Array(gdSparkCount * 3);
+      for (let i = 0; i < gdSparkCount; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const rr = 8 + Math.random() * 68;
+        gdSparkPos[i * 3] = Math.cos(a) * rr;
+        gdSparkPos[i * 3 + 1] = 1.5 + Math.random() * 34;
+        gdSparkPos[i * 3 + 2] = Math.sin(a) * rr;
+      }
+      const gdSparkGeo = new THREE.BufferGeometry();
+      gdSparkGeo.setAttribute('position', new THREE.BufferAttribute(gdSparkPos, 3));
+      const gdSparks = new THREE.Points(gdSparkGeo, new THREE.PointsMaterial({ color: 0xffe46b, size: 1.25, transparent: true, opacity: 0.88, depthWrite: false }));
+      goldDreamArenaGroup.add(gdSparks);
+      scene.userData.goldDreamAnim = { gdFloor, gdWall, gdSkyHalo, gdSparks };
+      scene.add(goldDreamArenaGroup);
+
+      // ======================================================================
+      // 新手村重生點正後方【隱密小路】(z: 102..226) → 【妖族護族機關・黃金神殿核心】(z: 226..468)
+      // 一開始就能走進去，外觀極不顯眼（林木草叢掩映），打敗沼澤毒蛟後會有微光指引！
+      // ======================================================================
+      const goldSanctumGroup = new THREE.Group();
+      const gsStoneMat = new THREE.MeshLambertMaterial({ color: 0x4b4c42 });
+      const gsDarkGrassMat = new THREE.MeshLambertMaterial({ color: 0x263822 });
+      const gsBarkMat = new THREE.MeshLambertMaterial({ color: 0x3b2a1c });
+      const gsLeafMat = new THREE.MeshLambertMaterial({ color: 0x1e3b1f });
+      const gsBronzeMat = new THREE.MeshStandardMaterial({ color: 0x8a6424, emissive: 0x3b2406, emissiveIntensity: 0.28, metalness: 0.78, roughness: 0.34 });
+      const gsGoldMat = new THREE.MeshStandardMaterial({ color: 0xe6b43a, emissive: 0x734a08, emissiveIntensity: 0.42, metalness: 0.88, roughness: 0.22 });
+      const gsSealRedMat = new THREE.MeshBasicMaterial({ color: 0xff5a2b, transparent: true, opacity: 0.78, side: THREE.DoubleSide });
+
+      // 1. 隱密小路底坪與兩側掩蔽草叢、山石與松樹（不阻擋中央通行，但從重生點看過去極不明顯！）
+      const trailGround = new THREE.Mesh(new THREE.PlaneGeometry(56, 134), gsDarkGrassMat);
+      trailGround.rotation.x = -Math.PI / 2;
+      trailGround.position.set(0, 0.95, 162);
+      goldSanctumGroup.add(trailGround);
+
+      // 斑駁青苔古石板（隱約延伸進樹叢深處）
+      const gsSlabGeo = new THREE.BoxGeometry(3.4, 0.18, 2.6);
+      for (let z = 106; z <= 222; z += 6.2) {
+        const sx = Math.sin(z * 0.06) * 1.4;
+        const sl = new THREE.Mesh(gsSlabGeo, gsStoneMat);
+        sl.position.set(sx, getHeightAt(sx, z) + 0.06, z);
+        sl.rotation.y = Math.sin(z) * 0.18;
+        goldSanctumGroup.add(sl);
+      }
+
+      // 重生點後方入口掩蔽灌木與高大松樹（玩家可直接從中穿過，視覺上低調藏匿！）
+      const gsBushGeo = new THREE.DodecahedronGeometry(2.4, 0);
+      const gsRockGeo = new THREE.DodecahedronGeometry(3.6, 0);
+      const gsTrunkGeo = new THREE.CylinderGeometry(0.45, 0.68, 6.2, 7);
+      const gsCrownGeo = new THREE.ConeGeometry(3.8, 8.8, 7);
+      for (let z = 104; z <= 220; z += 11) {
+        for (const side of [-1, 1]) {
+          // 靠近小路入口 (z: 104..118) 放置低垂草叢半遮掩小路
+          const bx = side * (z < 120 ? 3.8 : 6.2 + (z % 5) * 0.6);
+          const bush = new THREE.Mesh(gsBushGeo, gsLeafMat);
+          bush.scale.set(1.2, 0.72, 1.1);
+          bush.position.set(bx, getHeightAt(bx, z) + 1.1, z);
+          goldSanctumGroup.add(bush);
+
+          const rx = side * (11.5 + (z % 7));
+          const rk = new THREE.Mesh(gsRockGeo, gsStoneMat);
+          rk.scale.set(1.3, 1.6, 1.2);
+          rk.position.set(rx, getHeightAt(rx, z) + 2.5, z + 3);
+          goldSanctumGroup.add(rk);
+
+          const tx = side * (8.5 + (z % 6));
+          const ty = getHeightAt(tx, z);
+          const tr = new THREE.Mesh(gsTrunkGeo, gsBarkMat); tr.position.set(tx, ty + 3.1, z);
+          const cr = new THREE.Mesh(gsCrownGeo, gsLeafMat); cr.position.set(tx, ty + 8.6, z);
+          goldSanctumGroup.add(tr, cr);
+        }
+      }
+
+      // 打敗沼澤毒蛟後才點亮的【隱密小路微光指引】
+      const goldPathHintGroup = new THREE.Group();
+      goldPathHintGroup.visible = false;
+      const hintOrbGeo = new THREE.OctahedronGeometry(0.42, 0);
+      const hintOrbMat = new THREE.MeshBasicMaterial({ color: 0xffdf6b, transparent: true, opacity: 0.88 });
+      const hintOrbs = [];
+      for (let z = 104; z <= 220; z += 10) {
+        const hx = Math.sin(z * 0.06) * 1.4;
+        const orb = new THREE.Mesh(hintOrbGeo, hintOrbMat);
+        orb.position.set(hx, getHeightAt(hx, z) + 1.6, z);
+        goldPathHintGroup.add(orb);
+        hintOrbs.push({ mesh: orb, baseY: orb.position.y, phase: z * 0.25 });
+      }
+      goldSanctumGroup.add(goldPathHintGroup);
+
+      // 2. 【妖族護族機關大門】(z = 228)：兩座旋轉妖族青銅金輪齒門！
+      const gateArch = new THREE.Group();
+      gateArch.position.set(0, 2.0, 228);
+      for (const side of [-1, 1]) {
+        const gp = new THREE.Mesh(new THREE.BoxGeometry(4.2, 24, 4.8), gsBronzeMat);
+        gp.position.set(side * 12, 12, 0);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(3.6, 5.5, 4), gsGoldMat);
+        cap.position.set(side * 12, 26.5, 0); cap.rotation.y = Math.PI * 0.25;
+        gateArch.add(gp, cap);
+      }
+      const gateBeam = new THREE.Mesh(new THREE.BoxGeometry(30, 3.6, 5.2), gsBronzeMat);
+      gateBeam.position.set(0, 22.5, 0);
+      const gateGear = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.72, 8, 24), gsGoldMat);
+      gateGear.position.set(0, 26.5, 0);
+      gateArch.add(gateBeam, gateGear);
+      goldSanctumGroup.add(gateArch);
+
+      // 3. 【妖族護族機關・黃金神殿核心】大戰場 (center: 0, 345, r = 120m, y = 2.0m)
+      const sanctumArena = new THREE.Group();
+      sanctumArena.position.set(GOLD_GOD_ARENA_CENTER.x, 2.0, GOLD_GOD_ARENA_CENTER.z);
+
+      // 繪製精密妖族金輪機關地板紋理
+      const gsC = document.createElement('canvas'); gsC.width = gsC.height = 512;
+      const gsg = gsC.getContext('2d');
+      gsg.translate(256, 256);
+      const gsRad = gsg.createRadialGradient(0, 0, 12, 0, 0, 254);
+      gsRad.addColorStop(0, '#594218'); gsRad.addColorStop(0.38, '#382a13');
+      gsRad.addColorStop(0.75, '#241b0e'); gsRad.addColorStop(1, '#14100a');
+      gsg.fillStyle = gsRad; gsg.fillRect(-256, -256, 512, 512);
+      for (let rr = 28; rr <= 242; rr += 30) {
+        gsg.strokeStyle = rr % 60 === 0 ? 'rgba(242,190,68,0.68)' : 'rgba(186,132,42,0.42)';
+        gsg.lineWidth = rr % 60 === 0 ? 4.5 : 2.2;
+        gsg.beginPath(); gsg.arc(0, 0, rr, 0, Math.PI * 2); gsg.stroke();
+      }
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        gsg.strokeStyle = i % 2 === 0 ? 'rgba(245,198,74,0.48)' : 'rgba(220,76,42,0.36)';
+        gsg.lineWidth = i % 2 === 0 ? 3.2 : 2.0;
+        gsg.beginPath(); gsg.moveTo(Math.cos(a) * 28, Math.sin(a) * 28); gsg.lineTo(Math.cos(a) * 246, Math.sin(a) * 246); gsg.stroke();
+      }
+      const gsFloorTex = new THREE.CanvasTexture(gsC);
+      const gsFloor = new THREE.Mesh(new THREE.CircleGeometry(122, 56), new THREE.MeshBasicMaterial({ map: gsFloorTex, side: THREE.DoubleSide }));
+      gsFloor.rotation.x = -Math.PI / 2; gsFloor.position.y = 0.06;
+      const gsFloorBase = new THREE.Mesh(new THREE.CylinderGeometry(126, 130, 5.0, 40), new THREE.MeshLambertMaterial({ color: 0x1c160c }));
+      gsFloorBase.position.y = -2.5;
+      sanctumArena.add(gsFloor, gsFloorBase);
+
+      // 6 座矗立於聖殿四周的巨型旋轉【妖族黃金機關齒輪】！
+      const sanctumGears = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.52;
+        if (Math.abs(Math.cos(a)) < 0.25 && Math.sin(a) < 0) continue; // 留出北側入口大門空間
+        const gearGrp = new THREE.Group();
+        gearGrp.position.set(Math.cos(a) * 116, 22, Math.sin(a) * 116);
+        gearGrp.rotation.y = -a + Math.PI * 0.5;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(15.5, 1.8, 8, 24), gsGoldMat);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 3.2, 10), gsBronzeMat);
+        hub.rotation.x = Math.PI * 0.5;
+        gearGrp.add(ring, hub);
+        for (let t = 0; t < 12; t++) {
+          const ta = (t / 12) * Math.PI * 2;
+          const tooth = new THREE.Mesh(new THREE.BoxGeometry(2.6, 4.4, 2.2), gsGoldMat);
+          tooth.position.set(Math.cos(ta) * 17.4, Math.sin(ta) * 17.4, 0);
+          tooth.rotation.z = ta - Math.PI * 0.5;
+          gearGrp.add(tooth);
+        }
+        for (let sp = 0; sp < 4; sp++) {
+          const spoke = new THREE.Mesh(new THREE.BoxGeometry(29, 1.4, 1.4), gsBronzeMat);
+          spoke.rotation.z = (sp / 4) * Math.PI;
+          gearGrp.add(spoke);
+        }
+        sanctumArena.add(gearGrp);
+        sanctumGears.push({ grp: gearGrp, spd: (i % 2 === 0 ? 1 : -1) * (0.28 + (i % 3) * 0.08) });
+      }
+
+      // 8 根鎮壓金神的【妖族血符玄金柱】與拉向中央的鎮神封印光鎖
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + 0.39;
+        const px = Math.cos(a) * 108, pz = Math.sin(a) * 108;
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.2, 42, 8), gsBronzeMat);
+        pil.position.set(px, 21, pz);
+        const band = new THREE.Mesh(new THREE.TorusGeometry(4.0, 0.45, 6, 16), gsSealRedMat);
+        band.rotation.x = Math.PI * 0.5; band.position.set(px, 28, pz);
+        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(3.2, 0), gsGoldMat);
+        orb.position.set(px, 44.5, pz);
+        sanctumArena.add(pil, band, orb);
+      }
+
+      // 聖殿高空旋轉【九元素金神星環】
+      const sanctumSkyRing = new THREE.Mesh(new THREE.TorusGeometry(84, 1.6, 8, 48), gsGoldMat);
+      sanctumSkyRing.rotation.x = Math.PI * 0.5; sanctumSkyRing.position.y = 46;
+      sanctumArena.add(sanctumSkyRing);
+
+      goldSanctumGroup.add(sanctumArena);
+      scene.add(goldSanctumGroup);
+      scene.userData.goldSanctumAnim = { gateGear, sanctumGears, sanctumSkyRing, goldPathHintGroup, hintOrbs };
+
       // 核心廣場外圍城牆碰撞（配合四座角樓與連接城牆）
       boxWalls.push({ minX: -162, maxX: -154, minZ: -2598, maxZ: -2529, minY: 9.0, maxY: 42.0 });
       boxWalls.push({ minX: -162, maxX: -76, minZ: -2598, maxZ: -2590, minY: 9.0, maxY: 42.0 });
@@ -7026,7 +7292,7 @@ window.World3D = (() => {
 
       // 六大領域空間圓形邊界碰撞（火獄 / 劍獄 / 森林 / 沙漠之海 / 冰封世界 / 萬火，絕不掉出領域！）
       if (posObj.z <= -9000) {
-        const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA, FROST_WORLD_ARENA, MYRIAD_FIRE_ARENA];
+        const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA, FROST_WORLD_ARENA, MYRIAD_FIRE_ARENA, GOLD_DREAM_ARENA];
         for (let i = 0; i < arenas.length; i++) {
           const ar = arenas[i];
           if (Math.abs(posObj.x - ar.x) <= 95) {
@@ -7040,6 +7306,21 @@ window.World3D = (() => {
             }
             break;
           }
+        }
+      }
+
+      // 新手村後方【隱密小路】與【妖族護族機關・黃金神殿核心】邊界碰撞（絕不掉出戰場！）
+      if (posObj.z > 106 && posObj.z < 228) {
+        posObj.x = Math.max(-13.5, Math.min(13.5, posObj.x));
+      } else if (posObj.z >= 228) {
+        const gdx = posObj.x - GOLD_GOD_ARENA_CENTER.x;
+        const gdz = posObj.z - GOLD_GOD_ARENA_CENTER.z;
+        const gd = Math.hypot(gdx, gdz);
+        const inNorthGate = posObj.z < 246 && Math.abs(posObj.x) <= 10.5;
+        const maxR = 114.0 - radius;
+        if (!inNorthGate && gd > maxR && gd > 0.001) {
+          posObj.x = GOLD_GOD_ARENA_CENTER.x + (gdx / gd) * maxR;
+          posObj.z = GOLD_GOD_ARENA_CENTER.z + (gdz / gd) * maxR;
         }
       }
 
@@ -7370,6 +7651,34 @@ window.World3D = (() => {
         if (mfa.mfEmbers) mfa.mfEmbers.rotation.y += dt * 0.55;
       }
 
+      // 身處【領域・掏金人的夢想】時，旋轉黃金迷魂法陣與漫天金塵！
+      const gda = scene.userData.goldDreamAnim;
+      if (gda && Math.abs(fz - GOLD_DREAM_ARENA.z) < 120 && Math.abs(fx - GOLD_DREAM_ARENA.x) < 120) {
+        gda.gdFloor.rotation.z += dt * 0.26;
+        gda.gdWall.rotation.y -= dt * 0.35;
+        gda.gdSkyHalo.rotation.z -= dt * 0.52;
+        if (gda.gdSparks) gda.gdSparks.rotation.y += dt * 0.65;
+      }
+
+      // 身處新手村後方【隱密小路】或【妖族護族機關・黃金神殿核心】時，轉動巨型機關齒輪與引路金光！
+      const gsa = scene.userData.goldSanctumAnim;
+      if (gsa && fz > 70) {
+        if (gsa.gateGear) gsa.gateGear.rotation.z += dt * 0.55;
+        if (gsa.sanctumSkyRing) gsa.sanctumSkyRing.rotation.z -= dt * 0.22;
+        if (gsa.sanctumGears) {
+          for (let i = 0; i < gsa.sanctumGears.length; i++) {
+            gsa.sanctumGears[i].grp.rotation.z += dt * gsa.sanctumGears[i].spd;
+          }
+        }
+        if (gsa.goldPathHintGroup && gsa.goldPathHintGroup.visible && gsa.hintOrbs) {
+          for (let i = 0; i < gsa.hintOrbs.length; i++) {
+            const ho = gsa.hintOrbs[i];
+            ho.mesh.position.y = ho.baseY + Math.sin(elapsed * 3.2 + ho.phase) * 0.35;
+            ho.mesh.rotation.y += dt * 2.4;
+          }
+        }
+      }
+
       // 身處【迷霧毒瘴沼澤】時，驅動冒泡毒潭、低空飄移迷霧雲層、毒瘴孢子與龍骨星陣！
       const msa = scene.userData.mistySwampAnim;
       if (msa && fz < -7520 && fz > -8550) {
@@ -7677,6 +7986,14 @@ window.World3D = (() => {
       DESERT_SEA_ARENA,
       FROST_WORLD_ARENA,
       MYRIAD_FIRE_ARENA,
+      GOLD_DREAM_ARENA,
+      HIDDEN_GOLD_PATH_START,
+      GOLD_GOD_ARENA_CENTER,
+      setGoldPathHintVisible: (flag) => {
+        if (scene.userData.goldSanctumAnim && scene.userData.goldSanctumAnim.goldPathHintGroup) {
+          scene.userData.goldSanctumAnim.goldPathHintGroup.visible = Boolean(flag);
+        }
+      },
       IRON_PALM_ARENA_CENTER,
       RIVERBANK_CENTER,
       GREAT_RIVER_CENTER,

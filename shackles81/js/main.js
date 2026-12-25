@@ -1175,6 +1175,22 @@
   }
 
   function triggerAbilitySlot(slotIdx) {
+    if ((player.goldIronStunTimer || 0) > 0) {
+      showToast(`⛓️ 正被【金鐵陣】牢籠鎖死（剩餘 ${player.goldIronStunTimer.toFixed(1)} 秒），無法施法！`, 'warn');
+      return;
+    }
+    if (goldGodBoss && goldGodBoss.alive && goldGodBoss.inGoldDreamDomain) {
+      const pool = (state.unlockedAbilities && state.unlockedAbilities.length > 0)
+        ? state.unlockedAbilities.filter((aid) => DATA.ABILITIES && DATA.ABILITIES[aid])
+        : state.abilitySlots.filter(Boolean);
+      if (pool.length > 0) {
+        const randId = pool[Math.floor(Math.random() * pool.length)];
+        const abName = (DATA.ABILITIES[randId] && DATA.ABILITIES[randId].name) || randId;
+        showToast(`💰 【掏金人的夢想】心智迷亂！招式列狂跳，隨機打出【${abName}】！`, 'warn');
+        triggerAbilityById(randId);
+        return;
+      }
+    }
     const id = state.abilitySlots[slotIdx];
     if (!id) {
       showToast(`槽位 ${slotIdx + 1} 為空，按 K 開啟「能力背包」裝備能力！`, 'info');
@@ -1197,6 +1213,9 @@
     dead: false,
     respawnTimer: 0,
     attackTimer: 0,
+    goldIronStunTimer: 0,
+    goldKnockTimer: 0,
+    goldKnockVel: new THREE.Vector3(),
     attackCooldown: 0,
     castingTimer: 0,
     comboStep: 0,
@@ -6534,6 +6553,7 @@
       if (garudaPriestBoss && garudaPriestBoss.alive && inR(garudaPriestBoss.pos, 3.6)) damageGarudaPriestBoss(d, true);
       if (lengWushuangBoss && lengWushuangBoss.alive && inR(lengWushuangBoss.pos, 4.0)) damageLengWushuangBoss(d, true);
       if (swampDragonBoss && swampDragonBoss.alive && inR(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(d, true);
+      if (goldGodBoss && goldGodBoss.alive && inR(goldGodBoss.pos, 4.4)) damageGoldGodBoss(d, true);
       garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.4)) damageGarudaGuard(gg, d, true); });
       elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 1.8)) damageElderClone(cl, d, true); });
       ancientWaterSouls.forEach((as) => { if (as.alive && inR(as.pos, 1.2)) damageAncientWaterSoul(as, d, true); });
@@ -10372,7 +10392,7 @@
       [gateGolemBoss, damageGateGolemBoss, 700, 2.9], [secondElderBoss, damageSecondElderBoss, 550, 2.8], [firstElderBoss, damageFirstElderBoss, 650, 2.8],
       [sectMasterBoss, damageSectMasterBoss, 750, 3.0], [berserkApeBoss, damageBerserkApeBoss, 850, 3.8], [redScorpionBoss, damageRedScorpionBoss, 1000, 3.4],
       [sandwormKingBoss, damageSandwormKingBoss, 1500, 14.0], [garudaPriestBoss, damageGarudaPriestBoss, 1200, 3.8],
-      [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8]
+      [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8], [goldGodBoss, damageGoldGodBoss, 4500, 4.4]
     ];
     bosses.forEach(([b, fn, atk, radius]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, isBoss: true, radius, hit: (d) => fn(d, true), atk }); });
     return list;
@@ -11200,6 +11220,10 @@
       swampDragonBoss.domainTimer = 0;
       clearSwampDragonEffects();
       playerDomainState.playerReturnPos.set(world.SWAMP_DRAGON_CENTER.x, 6.0, world.SWAMP_DRAGON_CENTER.z + 45);
+    } else if (goldGodBoss && goldGodBoss.alive && goldGodBoss.inGoldDreamDomain) {
+      clashedEnemyDomain = '掏金人的夢想';
+      exitGoldDreamDomain(true);
+      playerDomainState.playerReturnPos.set(world.GOLD_GOD_ARENA_CENTER.x, 2.0, world.GOLD_GOD_ARENA_CENTER.z - 42);
     } else {
       playerDomainState.playerReturnPos.copy(player.pos);
     }
@@ -12186,6 +12210,7 @@
     if (garudaPriestBoss && garudaPriestBoss.alive) hitTarget('garuda_priest', garudaPriestBoss.pos, 3.8, () => damageGarudaPriestBoss(dmg, true));
     if (lengWushuangBoss && lengWushuangBoss.alive) hitTarget('leng_wushuang', lengWushuangBoss.pos, 4.0, () => damageLengWushuangBoss(dmg, true));
     if (swampDragonBoss && swampDragonBoss.alive) hitTarget('swamp_dragon', swampDragonBoss.pos, 5.5, () => damageSwampDragonBoss(dmg, true));
+    if (goldGodBoss && goldGodBoss.alive) hitTarget('gold_god', goldGodBoss.pos, 4.4, () => damageGoldGodBoss(dmg, true));
     garudaSummonedGuards.forEach((gg, gi) => { if (gg.alive) hitTarget('garuda_guard_' + gi, gg.pos, 2.5, () => damageGarudaGuard(gg, dmg, true)); });
     elderClones.forEach((cl, ci) => { if (cl.alive) hitTarget('elder_clone_' + ci, cl.pos, 2.2, () => damageElderClone(cl, dmg, true)); });
   }
@@ -21832,6 +21857,7 @@
     const alt = (r && typeof r.flyAlt === 'number') ? r.flyAlt : 0;
     let h = 1.6;
     if (r === swampDragonBoss) h = 5.2;
+    else if (r === goldGodBoss) h = 4.6;
     else if (r === sandwormKingBoss) h = 8.0;
     else if (r === giantTurtleBoss || r === berserkApeBoss) h = 3.2;
     else if (t.isBoss) h = 2.4;
@@ -21883,6 +21909,7 @@
       targetRef.iceFreezeTimer = 2.5;
       let bossScale = Math.max(1.55, Math.min(6.2, (radiusHint || 2.8) * 0.72));
       if (targetRef === swampDragonBoss) bossScale = 3.4;
+      else if (targetRef === goldGodBoss) bossScale = 3.0;
       else if (targetRef === sandwormKingBoss) bossScale = 6.2;
       _attachOrRefreshIceBlock(targetRef, targetPos, bossScale);
       AUDIO.bossCharge(false);
@@ -22716,7 +22743,9 @@
       markUnsaved();
       updateHUD();
       updateBossHUD();
-      showToast('🐉 斬殺第四章迷霧沼澤野外 Boss【沼澤毒蛟（320 萬血）】！獲得 220,000 修為、650,000 靈石與 3 件極品掉落，前往妖族聖殿的天塹已破！', 'gold');
+      if (world && world.setGoldPathHintVisible) world.setGoldPathHintVisible(true);
+      showToast('🐉 斬殺第四章迷霧沼澤野外 Boss【沼澤毒蛟（320 萬血）】！獲得 220,000 修為與 650,000 靈石！', 'gold');
+      showToast('🗝️ 【妖族護族機關線索】欲破開護族機關進入妖族核心，須先回最初的【新手村】——在「重生點正後方」的樹叢深處藏著一道隱密小路，鎮守著【九大元素之神・金神分身】！', 'warn');
       return;
     }
     updateBossHUD();
@@ -23234,6 +23263,880 @@
 
     if (b.meshData && b.meshData.root) {
       b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+      b.meshData.root.rotation.y = b.rotY;
+    }
+  }
+
+
+  // ============================================================================
+  // 妖族護族機關核心 Boss：【九大元素之神・金神分身】（500 萬血 · 8 大黃金元素神技＋領域・掏金人的夢想！）
+  // 位置：新手村重生點正後方【隱密小路】直通【妖族護族機關・黃金神殿核心】 (0, 2, 345)
+  // ============================================================================
+  let goldGodBoss = null;
+  const goldMyriadSpikes = [];      // 【萬金刺】100 根 120m/s 高速金刺
+  const goldGroundSpikes = [];      // 【金地刺】10 秒內持續由腳底冒出 5,000 傷地刺
+  const goldGodWalls = [];          // 【金版子】在玩家面朝方向豎起的實體黃金牆壁
+  const goldColossalBlocks = [];    // 【大金塊】蓄力 3 秒 10,000 傷純金神碑
+  const goldWaistSlashes = [];      // 【金斬】玩家腰部 0.1s 預警 → 8,000 傷＋擊飛 100 公尺
+  const goldIronArrays = [];        // 【金鐵陣】0.2s 預警 → 控住 10 秒金鐵牢籠
+  const goldPhantomFists = [];      // 【普攻・金神組合拳】左右虛影各轟一拳 3,000 傷
+  let goldDreamDomainAnim = { active: false, timer: 0, teleported: false, bossPos: new THREE.Vector3(), sphere: null, rings: [] };
+  let goldDreamKeyMap = { w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0] };
+  let goldDreamShuffleTimer = 0;
+  let goldDreamHotbarJitterTimer = 0;
+
+  function _reshuffleGoldDreamKeys() {
+    const dirs = [
+      [0, 1], [0, -1], [1, 0], [-1, 0],
+      [0.71, 0.71], [-0.71, 0.71], [0.71, -0.71], [-0.71, -0.71]
+    ];
+    // 確保每個按鍵都變成完全錯誤的亂向！
+    const pickWrong = (avoidX, avoidY) => {
+      const cands = dirs.filter(([x, y]) => Math.abs(x - avoidX) > 0.25 || Math.abs(y - avoidY) > 0.25);
+      return cands[Math.floor(Math.random() * cands.length)];
+    };
+    goldDreamKeyMap = {
+      w: pickWrong(0, 1),
+      s: pickWrong(0, -1),
+      d: pickWrong(1, 0),
+      a: pickWrong(-1, 0)
+    };
+  }
+
+  function _restoreGoldDreamHotbarVisuals() {
+    const wrap = document.getElementById('ability-slots-bar');
+    if (!wrap) return;
+    if (wrap.querySelectorAll) {
+      wrap.querySelectorAll('.skill-slot').forEach((el) => {
+        if (el && el.style) { el.style.transform = ''; el.style.filter = ''; }
+      });
+    }
+    if (typeof renderSkillBarSlots === 'function') renderSkillBarSlots();
+  }
+
+  function _jitterGoldDreamHotbar() {
+    const wrap = document.getElementById('ability-slots-bar');
+    if (!wrap || !wrap.querySelectorAll) return;
+    const allAbKeys = Object.keys(DATA.ABILITIES || {});
+    const slots = wrap.querySelectorAll('.skill-slot');
+    slots.forEach((el) => {
+      if (!el || !el.style) return;
+      const dx = Math.round((Math.random() - 0.5) * 20);
+      const dy = Math.round((Math.random() - 0.5) * 14);
+      const rot = ((Math.random() - 0.5) * 18).toFixed(1);
+      el.style.transform = `translate(${dx}px, ${dy}px) rotate(${rot}deg)`;
+      el.style.filter = 'drop-shadow(0 0 8px #ffd23f)';
+      if (allAbKeys.length > 0 && el.querySelector) {
+        const randAb = DATA.ABILITIES[allAbKeys[Math.floor(Math.random() * allAbKeys.length)]];
+        const ic = el.querySelector('.skill-icon');
+        const nm = el.querySelector('.skill-name');
+        if (ic && randAb) ic.textContent = randAb.icon || '💰';
+        if (nm && randAb) nm.textContent = randAb.name || '???';
+      }
+    });
+  }
+
+  function initGoldGodBoss() {
+    if (!world || !world.GOLD_GOD_ARENA_CENTER) return;
+    const cfg = DATA.ENEMIES.boss_gold_god;
+    const c = world.GOLD_GOD_ARENA_CENTER;
+    const gy = world.getHeightAt(c.x, c.z);
+    const md = window.Entities3D.createGoldGodBossMesh();
+    md.root.position.set(c.x, gy, c.z);
+    md.root.rotation.y = Math.PI; // 面向北方入口大門迎接闖入者！
+    scene.add(md.root);
+
+    goldGodBoss = {
+      cfg,
+      meshData: md,
+      home: new THREE.Vector3(c.x, gy, c.z),
+      pos: new THREE.Vector3(c.x, gy, c.z),
+      rotY: Math.PI,
+      hp: cfg.maxHp,
+      maxHp: cfg.maxHp,
+      alive: true,
+      engaged: false,
+      respawnTimer: 0,
+      hitFlash: 0,
+      state: 'chase',
+      stateTimer: 0,
+      subPhase: '',
+      skillCooldown: 1.5,
+      skillCycle: 0,
+      comboCooldown: 0,
+      // 萬金刺 100 根待射佇列
+      myriadQueued: [],
+      myriadFireAcc: 0,
+      // 金地刺 10 秒持續追蹤狀態（可與其他招式或追擊交錯運作！）
+      groundSpikeDuration: 0,
+      groundSpikeAcc: 0,
+      // 領域・掏金人的夢想
+      domainTriggered: false,
+      inGoldDreamDomain: false,
+      domainTimer: 0
+    };
+  }
+
+  function clearGoldGodEffects() {
+    while (goldMyriadSpikes.length) { const s = goldMyriadSpikes.pop(); if (s.mesh) scene.remove(s.mesh); }
+    while (goldGroundSpikes.length) { const s = goldGroundSpikes.pop(); if (s.mesh) scene.remove(s.mesh); }
+    while (goldGodWalls.length) { const w = goldGodWalls.pop(); if (w.mesh) scene.remove(w.mesh); }
+    while (goldColossalBlocks.length) { const bl = goldColossalBlocks.pop(); if (bl.mesh) scene.remove(bl.mesh); if (bl.warn) scene.remove(bl.warn); }
+    while (goldWaistSlashes.length) { const sl = goldWaistSlashes.pop(); if (sl.mesh) scene.remove(sl.mesh); }
+    while (goldIronArrays.length) { const ia = goldIronArrays.pop(); if (ia.mesh) scene.remove(ia.mesh); }
+    while (goldPhantomFists.length) { const pf = goldPhantomFists.pop(); if (pf.mesh) scene.remove(pf.mesh); }
+    if (goldGodBoss && goldGodBoss.myriadQueued) {
+      while (goldGodBoss.myriadQueued.length) { const q = goldGodBoss.myriadQueued.pop(); if (q.mesh) scene.remove(q.mesh); }
+    }
+    player.goldIronStunTimer = 0;
+    player.goldKnockTimer = 0;
+  }
+
+  function _cleanupGoldDreamExpandAnim() {
+    const a = goldDreamDomainAnim;
+    if (a.sphere) { scene.remove(a.sphere); a.sphere = null; }
+    while (a.rings.length) scene.remove(a.rings.pop());
+  }
+
+  function exitGoldDreamDomain(wasCountered = false) {
+    const b = goldGodBoss;
+    if (!b || !b.inGoldDreamDomain) return;
+    b.inGoldDreamDomain = false;
+    b.domainTimer = 0;
+    _restoreGoldDreamHotbarVisuals();
+    clearGoldGodEffects();
+    if (!wasCountered && b.alive) {
+      const c = world.GOLD_GOD_ARENA_CENTER;
+      b.pos.set(c.x, world.getHeightAt(c.x, c.z), c.z);
+      if (b.meshData) b.meshData.root.position.copy(b.pos);
+      if (!player.dead) {
+        const px = c.x, pz = c.z - 42;
+        player.pos.set(px, world.getHeightAt(px, pz), pz);
+        if (player.meshData) player.meshData.root.position.copy(player.pos);
+      }
+      showToast('✨ 【領域・掏金人的夢想】消散！心神恢復清明，WASD 與技能列回歸正常！', 'info');
+    }
+    updateBossHUD();
+  }
+
+  function resetGoldGodBoss() {
+    const b = goldGodBoss;
+    if (!b) return;
+    if (b.inGoldDreamDomain) exitGoldDreamDomain(true);
+    clearGoldGodEffects();
+    b.engaged = false;
+    b.hp = b.maxHp;
+    b.pos.copy(b.home);
+    b.rotY = Math.PI;
+    b.state = 'chase';
+    b.stateTimer = 0;
+    b.skillCooldown = 1.5;
+    b.skillCycle = 0;
+    b.groundSpikeDuration = 0;
+    b.domainTriggered = false;
+    b.inGoldDreamDomain = false;
+    b.domainTimer = 0;
+    if (b.meshData) {
+      b.meshData.root.position.copy(b.pos);
+      b.meshData.root.rotation.y = b.rotY;
+      b.meshData.armL.rotation.set(0, 0, 0);
+      b.meshData.armR.rotation.set(0, 0, 0);
+    }
+    updateBossHUD();
+  }
+
+  function startGoldDreamExpandCutscene() {
+    const b = goldGodBoss;
+    if (!b || !b.alive || goldDreamDomainAnim.active) return;
+    clearHeldInputs();
+    closeModals();
+    _cleanupGoldDreamExpandAnim();
+
+    const a = goldDreamDomainAnim;
+    a.active = true;
+    a.timer = 0;
+    a.teleported = false;
+    a.bossPos.copy(b.pos);
+
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1.0, 26, 18),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false })
+    );
+    sphere.position.set(b.pos.x, b.pos.y + 4.5, b.pos.z);
+    scene.add(sphere);
+    a.sphere = sphere;
+
+    for (let i = 0; i < 4; i++) {
+      const r = new THREE.Mesh(
+        new THREE.TorusGeometry(6 + i * 3.5, 0.45, 8, 36),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfff099 : 0xffb81c, transparent: true, opacity: 0.88, depthWrite: false })
+      );
+      r.rotation.x = Math.PI * 0.5;
+      r.position.set(b.pos.x, b.pos.y + 1.5 + i * 2.5, b.pos.z);
+      scene.add(r);
+      a.rings.push(r);
+    }
+
+    const cine = document.getElementById('cinema-bars');
+    if (cine) cine.classList.remove('hidden');
+    const sub = document.getElementById('cinema-subtitle');
+    if (sub) sub.textContent = '💰 【九大元素之神・金神分身】雙目帝金暴漲：「凡人皆貪財色——領域展開・掏金人的夢想！！」';
+    AUDIO.bossCharge(true);
+    camCtrl.shakeIntensity = 2.0;
+  }
+
+  function updateGoldDreamExpandCutscene(dt, elapsed) {
+    const a = goldDreamDomainAnim;
+    const b = goldGodBoss;
+    a.timer += dt;
+    const t = a.timer;
+    const bp = a.bossPos;
+    const sub = document.getElementById('cinema-subtitle');
+
+    if (b && b.meshData) {
+      b.meshData.haloOuter.rotation.z += dt * 7.5;
+      b.meshData.haloInner.rotation.z -= dt * 9.5;
+      b.meshData.armL.rotation.set(-2.4, 0, -0.5);
+      b.meshData.armR.rotation.set(-2.4, 0, 0.5);
+    }
+    if (a.sphere) {
+      const sc = t < 1.2 ? (3 + t * 52) : (66 + (t - 1.2) * 140);
+      a.sphere.scale.setScalar(sc);
+      a.sphere.rotation.y += dt * 2.2;
+      a.sphere.material.opacity = t < 1.3 ? 0.48 : Math.max(0, 0.48 * (1 - (t - 1.3) / 1.1));
+    }
+    a.rings.forEach((r, idx) => {
+      r.scale.setScalar(1 + t * (2.6 + idx * 0.7));
+      r.rotation.z += dt * (idx % 2 === 0 ? 5.5 : -5.5);
+    });
+
+    const ang = elapsed * 1.1;
+    camera.position.set(bp.x + Math.sin(ang) * 32, bp.y + 15, bp.z + Math.cos(ang) * 32);
+    camera.lookAt(bp.x, bp.y + 5.0, bp.z);
+
+    if (t >= 1.35 && !a.teleported && b && world.GOLD_DREAM_ARENA) {
+      a.teleported = true;
+      const ar = world.GOLD_DREAM_ARENA;
+      clearGoldGodEffects();
+      b.inGoldDreamDomain = true;
+      b.domainTimer = (b.cfg.skills.goldDreamDomain && b.cfg.skills.goldDreamDomain.duration) || 28.0;
+      b.state = 'chase';
+      b.skillCooldown = 1.6;
+      b.pos.set(ar.x, ar.y, ar.z - 22);
+      if (b.meshData) b.meshData.root.position.copy(b.pos);
+      player.pos.set(ar.x, ar.y, ar.z + 28);
+      if (player.meshData) player.meshData.root.position.copy(player.pos);
+      _reshuffleGoldDreamKeys();
+      goldDreamShuffleTimer = 1.6;
+      goldDreamHotbarJitterTimer = 0;
+      AUDIO.bossHeavySlam();
+      if (sub) sub.textContent = '💰 已墮入【領域・掏金人的夢想】！！金山漫天迷惑心智——技能列狂跳錯亂、WASD 方向鍵全數失靈！！';
+    }
+
+    if (t >= 2.55) {
+      a.active = false;
+      _cleanupGoldDreamExpandAnim();
+      const cine = document.getElementById('cinema-bars');
+      if (cine) cine.classList.add('hidden');
+      if (b && b.meshData) { b.meshData.armL.rotation.set(0, 0, 0); b.meshData.armR.rotation.set(0, 0, 0); }
+      showToast('💰 【領域展開：掏金人的夢想】心智已被金光迷惑！招式列瘋狂跳動（施放隨機招式）且 WASD 方向全錯亂！！', 'warn');
+      updateBossHUD();
+    }
+  }
+
+  function damageGoldGodBoss(dmg, isHeavy = false) {
+    const b = goldGodBoss;
+    if (!b || !b.alive) return;
+    if (!b.engaged) { b.engaged = true; updateBossHUD(); }
+    b.hp = Math.max(0, b.hp - dmg);
+    b.hitFlash = 0.14;
+    AUDIO.hit(isHeavy);
+    addFloatingText(
+      new THREE.Vector3(b.pos.x + (Math.random() - 0.5) * 3.2, b.pos.y + 9.2, b.pos.z),
+      `${isHeavy ? '💥' : ''}-${Math.round(dmg).toLocaleString()}`,
+      isHeavy ? '#ffe066' : '#fff0b3',
+      isHeavy ? 26 : 19
+    );
+
+    if (b.hp <= 0) {
+      b.alive = false;
+      b.engaged = false;
+      b.respawnTimer = b.cfg.respawnTime || 150;
+      if (b.inGoldDreamDomain) exitGoldDreamDomain(false);
+      clearGoldGodEffects();
+      b.meshData.root.visible = false;
+      state.goldGodDefeated = (state.goldGodDefeated || 0) + 1;
+      if (world && world.setGoldPathHintVisible) world.setGoldPathHintVisible(false);
+
+      AUDIO.bossVictory();
+      gainExp(b.cfg.exp, b.cfg.name);
+      gainSpiritStones(b.cfg.spiritStones || 950000, player.pos);
+      for (let i = 0; i < 4; i++) {
+        spawnLootOrb(
+          new THREE.Vector3(player.pos.x + (i - 1.5) * 2.8, player.pos.y + 0.5, player.pos.z),
+          DATA.rollBossDrop()
+        );
+      }
+      spawnRingVfx(b.pos, 3.0, 48.0, 0xffd23f, 0.95, 0.45);
+      markUnsaved();
+      updateHUD();
+      updateBossHUD();
+      showToast('✨ 擊敗【九大元素之神・金神分身（500 萬血）】！妖族護族機關核心應聲碎裂，妖族核心大門已徹底敞開！獲得 360,000 修為、950,000 靈石與 4 件神品掉落！', 'gold');
+      return;
+    }
+    updateBossHUD();
+  }
+
+  function _spawnGoldGroundSpikeAt(x, z) {
+    const gy = world.getHeightAt(x, z);
+    const mesh = window.Entities3D.createGoldGroundSpikeMesh();
+    mesh.position.set(x, gy, z);
+    scene.add(mesh);
+    goldGroundSpikes.push({
+      mesh,
+      x, y: gy, z,
+      timer: 0,
+      warnTime: 0.36,
+      erupted: false,
+      damage: (goldGodBoss.cfg.skills.goldGroundSpikes && goldGodBoss.cfg.skills.goldGroundSpikes.damage) || 5000,
+      hitRadius: (goldGodBoss.cfg.skills.goldGroundSpikes && goldGodBoss.cfg.skills.goldGroundSpikes.hitRadius) || 3.5,
+      life: 1.35
+    });
+  }
+
+  function _spawnGoldWallInFrontOfPlayer() {
+    const sk = goldGodBoss.cfg.skills.goldWall;
+    const fx = Math.sin(player.rotY), fz = Math.cos(player.rotY);
+    const dist = sk.frontDist || 5.5;
+    const wx = player.pos.x + fx * dist;
+    const wz = player.pos.z + fz * dist;
+    const wy = world.getHeightAt(wx, wz);
+    const mesh = window.Entities3D.createGoldWallPanelMesh(sk.width || 18.0, sk.height || 10.5, sk.thickness || 2.6);
+    mesh.position.set(wx, wy, wz);
+    mesh.rotation.y = player.rotY; // 牆面正對玩家面朝方向！
+    mesh.scale.set(1, 0.05, 1);
+    scene.add(mesh);
+    goldGodWalls.push({
+      mesh,
+      x: wx, y: wy, z: wz,
+      rotY: player.rotY,
+      nx: fx, nz: fz,           // 法線（玩家面朝方向）
+      tx: Math.cos(player.rotY), tz: -Math.sin(player.rotY), // 切線（牆寬方向）
+      halfW: (sk.width || 18.0) * 0.5,
+      halfT: (sk.thickness || 2.6) * 0.5,
+      age: 0,
+      life: sk.duration || 7.5
+    });
+    AUDIO.bossHeavySlam();
+    spawnRingVfx(new THREE.Vector3(wx, wy + 0.3, wz), 1.5, 14.0, 0xffd23f, 0.85, 0.25);
+    showToast('🧱 【金神分身・金版子】在你面朝方向拔地豎起巨型純金壁壘，死死封住前路！', 'warn');
+  }
+
+  function _spawnGoldWaistSlash() {
+    const sk = goldGodBoss.cfg.skills.goldWaistSlash;
+    const mesh = window.Entities3D.createGoldWaistSlashMesh();
+    const gy = player.pos.y + 1.05;
+    mesh.position.set(player.pos.x, gy, player.pos.z);
+    mesh.rotation.y = player.rotY;
+    scene.add(mesh);
+    goldWaistSlashes.push({
+      mesh,
+      timer: 0,
+      warnTime: sk.warnTime || 0.1,
+      slashed: false,
+      damage: sk.damage || 8000,
+      knockDist: sk.knockbackDist || 100.0,
+      life: 0.55
+    });
+    AUDIO.swordWave();
+    showToast('⚡ 【金神分身・金斬】腰部金光驟現（0.1 秒預警）！快按 [Shift 衝刺] 閃避，否則受 8,000 傷並向後擊飛 100 公尺！！', 'warn');
+  }
+
+  function _spawnGoldIronArray() {
+    const sk = goldGodBoss.cfg.skills.goldIronArray;
+    const cx = player.pos.x, cz = player.pos.z;
+    const gy = world.getHeightAt(cx, cz);
+    const r = sk.hitRadius || 7.5;
+    const mesh = window.Entities3D.createGoldIronArrayCageMesh(r);
+    mesh.position.set(cx, gy, cz);
+    scene.add(mesh);
+    goldIronArrays.push({
+      mesh,
+      cx, cz, gy,
+      radius: r,
+      timer: 0,
+      warnTime: sk.warnTime || 0.2,
+      triggered: false,
+      caught: false,
+      stunDuration: sk.stunDuration || 10.0,
+      life: 0.9
+    });
+    AUDIO.bossCharge(false);
+    showToast('⛓️ 【金神分身・金鐵陣】腳下金鐵陣紋閃現（0.2 秒預警）！快衝刺逃出，否則被金鐵鎖死控住 10 秒！！', 'warn');
+  }
+
+  function _spawnGoldPhantomPunch(side) {
+    const b = goldGodBoss;
+    const sk = b.cfg.skills.phantomComboFists;
+    const dir = new THREE.Vector3(player.pos.x - b.pos.x, 0, player.pos.z - b.pos.z);
+    if (dir.lengthSq() < 0.01) dir.set(0, 0, -1);
+    dir.normalize();
+    const rightX = Math.cos(b.rotY), rightZ = -Math.sin(b.rotY);
+    const start = new THREE.Vector3(b.pos.x + rightX * side * 4.5, b.pos.y + 4.4, b.pos.z + rightZ * side * 4.5);
+    const target = new THREE.Vector3(player.pos.x, player.pos.y + 1.6, player.pos.z);
+    const mesh = window.Entities3D.createGoldPhantomFistMesh(side);
+    mesh.position.copy(start);
+    mesh.lookAt(target);
+    scene.add(mesh);
+    goldPhantomFists.push({
+      mesh,
+      start,
+      target,
+      timer: 0,
+      duration: 0.24,
+      hit: false,
+      damage: sk.damage || 3000,
+      label: side < 0 ? '左拳' : '右拳'
+    });
+    AUDIO.bossHeavySlam();
+  }
+
+  function updateGoldGodBoss(dt, elapsed) {
+    const b = goldGodBoss;
+    if (!b) return;
+
+    // 1. 持續更新所有已釋放的技能物件（即使 Boss 重生中也能乾淨消散）
+    // 1a. 【萬金刺】100 根 120 m/s 飛刺
+    for (let i = goldMyriadSpikes.length - 1; i >= 0; i--) {
+      const sp = goldMyriadSpikes[i];
+      sp.life -= dt;
+      sp.pos.addScaledVector(sp.dir, sp.speed * dt);
+      sp.mesh.position.copy(sp.pos);
+      if (!player.dead && Math.hypot(player.pos.x - sp.pos.x, player.pos.z - sp.pos.z) <= 2.3 && Math.abs((player.pos.y + 1.4) - sp.pos.y) <= 2.8) {
+        damagePlayer(sp.damage, '✨ 金神分身・萬金刺');
+        spawnSparkBurst(sp.pos, 0xffd23f, 5, 6.0);
+        sp.life = 0;
+      }
+      if (sp.life <= 0) { scene.remove(sp.mesh); goldMyriadSpikes.splice(i, 1); }
+    }
+
+    // 1b. 【金地刺】腳底冒出 5,000 傷地刺
+    for (let i = goldGroundSpikes.length - 1; i >= 0; i--) {
+      const gs = goldGroundSpikes[i];
+      gs.timer += dt;
+      gs.life -= dt;
+      const ud = gs.mesh.userData;
+      if (!gs.erupted && gs.timer >= gs.warnTime) {
+        gs.erupted = true;
+        if (ud && ud.spikeGrp) ud.spikeGrp.scale.set(1, 1, 1);
+        AUDIO.floorSmash();
+        spawnRingVfx(new THREE.Vector3(gs.x, gs.y + 0.2, gs.z), 0.8, 5.5, 0xffd23f, 0.78, 0.22);
+        if (!player.dead && Math.hypot(player.pos.x - gs.x, player.pos.z - gs.z) <= gs.hitRadius && player.flightAltOffset < 6.5) {
+          damagePlayer(gs.damage, '✨ 金神分身・金地刺');
+        }
+      } else if (gs.erupted && ud && ud.spikeGrp && gs.life < 0.35) {
+        ud.spikeGrp.scale.y = Math.max(0.02, gs.life / 0.35);
+      }
+      if (gs.life <= 0) { scene.remove(gs.mesh); goldGroundSpikes.splice(i, 1); }
+    }
+
+    // 1c. 【金版子】純金實體牆壁動畫與退場
+    for (let i = goldGodWalls.length - 1; i >= 0; i--) {
+      const w = goldGodWalls[i];
+      w.age += dt;
+      w.life -= dt;
+      const rise = Math.min(1, w.age / 0.16);
+      const fade = w.life < 0.4 ? Math.max(0.02, w.life / 0.4) : 1.0;
+      w.mesh.scale.set(1, rise * fade, 1);
+      if (w.life <= 0) { scene.remove(w.mesh); goldGodWalls.splice(i, 1); }
+    }
+
+    // 1d. 【大金塊】蓄力 3 秒砸落（10,000 傷害！）
+    for (let i = goldColossalBlocks.length - 1; i >= 0; i--) {
+      const bl = goldColossalBlocks[i];
+      bl.timer += dt;
+      if (bl.phase === 'charge') {
+        const p = Math.min(1, bl.timer / bl.chargeTime);
+        // 蓄力前 2.2 秒緩慢鎖定玩家位置，最後 0.8 秒鎖死落點給玩家閃避反應！
+        if (bl.timer < bl.chargeTime - 0.8 && !player.dead) {
+          bl.tx += (player.pos.x - bl.tx) * Math.min(1, dt * 3.0);
+          bl.tz += (player.pos.z - bl.tz) * Math.min(1, dt * 3.0);
+          bl.ty = world.getHeightAt(bl.tx, bl.tz);
+        }
+        bl.mesh.position.set(bl.tx, bl.ty + 44.0, bl.tz);
+        bl.mesh.scale.setScalar(0.18 + p * 0.82);
+        bl.mesh.rotation.y += dt * (1.2 + p * 3.2);
+        if (bl.warn) { bl.warn.position.set(bl.tx, bl.ty + 0.22, bl.tz); bl.warn.rotation.z += dt * 1.4; }
+        if (p >= 1) {
+          bl.phase = 'fall';
+          bl.timer = 0;
+          AUDIO.bossHeavySlam();
+        }
+      } else if (bl.phase === 'fall') {
+        const p = Math.min(1, bl.timer / 0.32);
+        bl.mesh.position.set(bl.tx, bl.ty + 44.0 * (1 - p * p) + 10.0 * p, bl.tz);
+        if (p >= 1) {
+          bl.phase = 'linger';
+          bl.timer = 0;
+          if (bl.warn) { scene.remove(bl.warn); bl.warn = null; }
+          AUDIO.bossHeavySlam();
+          camCtrl.shakeIntensity = 3.2;
+          spawnRingVfx(new THREE.Vector3(bl.tx, bl.ty + 0.4, bl.tz), 4.0, 44.0, 0xffd23f, 0.95, 0.42);
+          spawnSparkBurst(new THREE.Vector3(bl.tx, bl.ty + 4.0, bl.tz), 0xffe46b, 32, 18.0);
+          if (!player.dead && Math.hypot(player.pos.x - bl.tx, player.pos.z - bl.tz) <= bl.hitRadius) {
+            damagePlayer(bl.damage, '🧱 金神分身・大金塊（10,000傷）');
+          }
+        }
+      } else {
+        bl.mesh.position.y -= dt * 8.0;
+        if (bl.timer >= 1.2) { scene.remove(bl.mesh); goldColossalBlocks.splice(i, 1); }
+      }
+    }
+
+    // 1e. 【金斬】玩家腰部 0.1 秒預警 → 8,000 傷＋往後擊飛 100 公尺！
+    for (let i = goldWaistSlashes.length - 1; i >= 0; i--) {
+      const sl = goldWaistSlashes[i];
+      sl.timer += dt;
+      sl.life -= dt;
+      if (!sl.slashed && !player.dead) {
+        sl.mesh.position.set(player.pos.x, player.pos.y + 1.05, player.pos.z);
+        sl.mesh.rotation.y = player.rotY;
+      }
+      if (!sl.slashed && sl.timer >= sl.warnTime) {
+        sl.slashed = true;
+        const ud = sl.mesh.userData;
+        if (ud && ud.slashArc) ud.slashArc.material.opacity = 0.96;
+        AUDIO.swordWave();
+        AUDIO.bossHeavySlam();
+        if (!player.dead && player.dashTimer <= 0) {
+          damagePlayer(sl.damage, '⚡ 金神分身・金斬');
+          // 往玩家背後方向高速擊飛 100 公尺（0.5 秒滑行 200 m/s = 100 公尺！）
+          const backX = -Math.sin(player.rotY), backZ = -Math.cos(player.rotY);
+          player.goldKnockVel.set(backX * (sl.knockDist / 0.5), 0, backZ * (sl.knockDist / 0.5));
+          player.goldKnockTimer = 0.5;
+          camCtrl.shakeIntensity = 2.6;
+          spawnRingVfx(player.pos, 1.5, 18.0, 0xffe46b, 0.9, 0.28);
+          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.2, player.pos.z), '💥 腰斬擊飛 100m！', '#ffe066', 28);
+        } else if (!player.dead) {
+          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '✨ 閃過金斬！', '#7dffb2', 22);
+        }
+      } else if (sl.slashed && sl.mesh.userData && sl.mesh.userData.slashArc) {
+        sl.mesh.userData.slashArc.material.opacity = Math.max(0, sl.life / 0.45);
+      }
+      if (sl.life <= 0) { scene.remove(sl.mesh); goldWaistSlashes.splice(i, 1); }
+    }
+
+    // 1f. 【金鐵陣】0.2 秒預警 → 合攏控住玩家 10 秒！
+    for (let i = goldIronArrays.length - 1; i >= 0; i--) {
+      const ia = goldIronArrays[i];
+      ia.timer += dt;
+      if (!ia.triggered && ia.timer >= ia.warnTime) {
+        ia.triggered = true;
+        const ud = ia.mesh.userData;
+        if (ud && ud.warnDisc) ud.warnDisc.visible = false;
+        if (!player.dead && player.dashTimer <= 0 && Math.hypot(player.pos.x - ia.cx, player.pos.z - ia.cz) <= ia.radius) {
+          ia.caught = true;
+          ia.life = ia.stunDuration;
+          player.goldIronStunTimer = Math.max(player.goldIronStunTimer || 0, ia.stunDuration);
+          ia.mesh.position.set(player.pos.x, player.pos.y, player.pos.z);
+          if (ud && ud.cageGrp) ud.cageGrp.visible = true;
+          AUDIO.bossHeavySlam();
+          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.4, player.pos.z), '⛓️ 金鐵陣鎖死 10 秒！', '#ffd23f', 28);
+          showToast('⛓️ 中招【金鐵陣】！遭金鐵玄鎖牢籠死死控住 10 秒，動彈不得！！', 'warn');
+        } else {
+          ia.life = 0.25;
+          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '✨ 閃出金鐵陣！', '#7dffb2', 22);
+        }
+      }
+      if (ia.triggered) {
+        ia.life -= dt;
+        if (ia.caught && !player.dead) {
+          ia.mesh.position.set(player.pos.x, player.pos.y, player.pos.z);
+          ia.mesh.rotation.y += dt * 1.2;
+        }
+        if (ia.life <= 0 || player.dead || (ia.caught && player.goldIronStunTimer <= 0)) {
+          scene.remove(ia.mesh);
+          goldIronArrays.splice(i, 1);
+        }
+      }
+    }
+
+    // 1g. 【普攻・金神組合拳】左右虛影重拳飛出（一拳 3,000 傷！）
+    for (let i = goldPhantomFists.length - 1; i >= 0; i--) {
+      const pf = goldPhantomFists[i];
+      pf.timer += dt;
+      const p = Math.min(1, pf.timer / pf.duration);
+      pf.mesh.position.lerpVectors(pf.start, pf.target, p);
+      if (!pf.hit && p >= 0.72) {
+        pf.hit = true;
+        if (!player.dead && Math.hypot(player.pos.x - pf.target.x, player.pos.z - pf.target.z) <= 6.2) {
+          damagePlayer(pf.damage, `👊 金神組合拳（${pf.label}）`);
+          spawnRingVfx(player.pos, 1.0, 9.5, 0xffd23f, 0.85, 0.22);
+        }
+      }
+      if (pf.timer >= pf.duration + 0.14) { scene.remove(pf.mesh); goldPhantomFists.splice(i, 1); }
+    }
+
+    if (!b.alive) {
+      b.respawnTimer -= dt;
+      if (b.respawnTimer <= 0) {
+        b.alive = true;
+        b.hp = b.maxHp;
+        b.meshData.root.visible = true;
+        resetGoldGodBoss();
+      }
+      return;
+    }
+
+    // 基礎神光輪動畫
+    if (b.meshData) {
+      b.meshData.haloOuter.rotation.z += dt * 1.4;
+      b.meshData.haloInner.rotation.z -= dt * 2.2;
+      b.meshData.chestCore.rotation.y += dt * 3.0;
+      if (b.hitFlash > 0) {
+        b.hitFlash = Math.max(0, b.hitFlash - dt);
+        b.meshData.flashMaterials.forEach((m) => m.emissive.setHex(b.hitFlash > 0 ? 0xffffff : 0x8f5606));
+      }
+    }
+
+    const sk = b.cfg.skills;
+    const distHome = Math.hypot(player.pos.x - b.home.x, player.pos.z - b.home.z);
+    const inPlayerDom = playerDomainState.active && player.pos.z <= -8900;
+
+    if (!b.engaged) {
+      if (!player.dead && !inPlayerDom && distHome <= b.cfg.aggroRange) {
+        b.engaged = true;
+        AUDIO.bossCharge(true);
+        showToast('✨ 【九大元素之神・金神分身（500 萬血）】自妖族護族機關核心甦醒！「遭妖族重傷立誓鎮守此地……擅闖者，死！」', 'warn');
+        updateBossHUD();
+      }
+      return;
+    }
+
+    if (player.dead || (!inPlayerDom && !b.inGoldDreamDomain && distHome > b.cfg.leashRange)) {
+      resetGoldGodBoss();
+      return;
+    }
+
+    // 血量 <= 50% 開啟【領域・掏金人的夢想】！
+    if (!b.domainTriggered && !b.inGoldDreamDomain && !inPlayerDom && b.hp <= b.maxHp * (sk.goldDreamDomain.hpTrigger || 0.5)) {
+      b.domainTriggered = true;
+      startGoldDreamExpandCutscene();
+      return;
+    }
+
+    // 【領域・掏金人的夢想】持續運轉：WASD 定時隨機亂洗 ＋ 技能列每 0.11 秒瘋狂跳動！
+    if (b.inGoldDreamDomain) {
+      b.domainTimer -= dt;
+      goldDreamShuffleTimer -= dt;
+      if (goldDreamShuffleTimer <= 0) {
+        goldDreamShuffleTimer = 1.65;
+        _reshuffleGoldDreamKeys();
+      }
+      goldDreamHotbarJitterTimer -= dt;
+      if (goldDreamHotbarJitterTimer <= 0) {
+        goldDreamHotbarJitterTimer = 0.11;
+        _jitterGoldDreamHotbar();
+      }
+      if (b.domainTimer <= 0) exitGoldDreamDomain(false);
+    }
+
+    // 【金地刺】10 秒持續追蹤腳底刺出！
+    if (b.groundSpikeDuration > 0) {
+      b.groundSpikeDuration = Math.max(0, b.groundSpikeDuration - dt);
+      b.groundSpikeAcc -= dt;
+      if (b.groundSpikeAcc <= 0 && !player.dead) {
+        b.groundSpikeAcc = sk.goldGroundSpikes.interval || 0.48;
+        _spawnGoldGroundSpikeAt(player.pos.x, player.pos.z);
+      }
+    }
+
+    const dx = player.pos.x - b.pos.x, dz = player.pos.z - b.pos.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    b.rotY = Math.atan2(dx, dz);
+
+    // 技能狀態 1：【萬金刺】張開雙手身後凝聚 100 根金刺 → 同一秒內以 120 速朝玩家齊射！
+    if (b.state === 'myriad_gold_spikes') {
+      b.stateTimer += dt;
+      if (b.meshData) {
+        b.meshData.armL.rotation.set(0, 0, -1.48);
+        b.meshData.armR.rotation.set(0, 0, 1.48);
+      }
+      if (b.subPhase === 'summon') {
+        const p = Math.min(1, b.stateTimer / 0.65);
+        // 讓 100 根金刺在身後扇形光幕展開並指向玩家
+        const rightX = Math.cos(b.rotY), rightZ = -Math.sin(b.rotY);
+        const backX = -Math.sin(b.rotY), backZ = -Math.cos(b.rotY);
+        for (let i = 0; i < b.myriadQueued.length; i++) {
+          const q = b.myriadQueued[i];
+          const px = b.pos.x + backX * 3.2 + rightX * q.ox * p;
+          const py = b.pos.y + 2.5 + q.oy * p;
+          const pz = b.pos.z + backZ * 3.2 + rightZ * q.ox * p;
+          q.mesh.position.set(px, py, pz);
+          q.mesh.lookAt(player.pos.x, player.pos.y + 1.5, player.pos.z);
+        }
+        if (p >= 1) {
+          b.subPhase = 'fire';
+          b.stateTimer = 0;
+          b.myriadFireAcc = 0;
+          AUDIO.bossCharge(true);
+        }
+      } else {
+        // 1 秒內將 100 根金刺全部以 120 m/s 朝玩家轟出！
+        const totalN = sk.myriadGoldSpikes.count || 100;
+        const rate = totalN / (sk.myriadGoldSpikes.burstWindow || 1.0);
+        b.myriadFireAcc += dt * rate;
+        let toFire = Math.floor(b.myriadFireAcc);
+        b.myriadFireAcc -= toFire;
+        while (toFire > 0 && b.myriadQueued.length > 0) {
+          toFire--;
+          const q = b.myriadQueued.pop();
+          const orig = q.mesh.position.clone();
+          const aim = new THREE.Vector3(
+            player.pos.x + (Math.random() - 0.5) * 3.4,
+            player.pos.y + 1.4 + (Math.random() - 0.5) * 1.4,
+            player.pos.z + (Math.random() - 0.5) * 3.4
+          );
+          const dir = aim.sub(orig).normalize();
+          q.mesh.lookAt(orig.clone().add(dir));
+          goldMyriadSpikes.push({
+            mesh: q.mesh,
+            pos: orig,
+            dir,
+            speed: sk.myriadGoldSpikes.speed || 120.0,
+            damage: sk.myriadGoldSpikes.damage || 1000,
+            life: 2.2
+          });
+        }
+        if (b.myriadQueued.length === 0) {
+          b.state = 'chase';
+          b.skillCooldown = 2.2;
+          if (b.meshData) { b.meshData.armL.rotation.set(0, 0, 0); b.meshData.armR.rotation.set(0, 0, 0); }
+        }
+      }
+      b.meshData.root.position.copy(b.pos);
+      b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    // 技能狀態 2：【普攻・金神組合拳】左一拳 → 0.34 秒後右一拳（每拳 3,000 傷！）
+    if (b.state === 'phantom_combo') {
+      b.stateTimer += dt;
+      if (b.subPhase === 'left') {
+        if (b.meshData) { b.meshData.armL.rotation.set(-1.55, 0, 0); b.meshData.armR.rotation.set(0.3, 0, 0); }
+        if (b.stateTimer >= 0.34) {
+          b.subPhase = 'right';
+          b.stateTimer = 0;
+          _spawnGoldPhantomPunch(1);
+        }
+      } else {
+        if (b.meshData) { b.meshData.armL.rotation.set(0.3, 0, 0); b.meshData.armR.rotation.set(-1.55, 0, 0); }
+        if (b.stateTimer >= 0.38) {
+          b.state = 'chase';
+          b.comboCooldown = 2.4;
+          b.skillCooldown = Math.max(b.skillCooldown, 1.0);
+          if (b.meshData) { b.meshData.armL.rotation.set(0, 0, 0); b.meshData.armR.rotation.set(0, 0, 0); }
+        }
+      }
+      b.meshData.root.position.copy(b.pos);
+      b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    // 追擊移動與技能排程
+    if (b.comboCooldown > 0) b.comboCooldown -= dt;
+    if (dist > 11.5) {
+      const spd = b.cfg.moveSpeed || 13.5;
+      b.pos.x += (dx / dist) * spd * dt;
+      b.pos.z += (dz / dist) * spd * dt;
+      if (b.inGoldDreamDomain && world.GOLD_DREAM_ARENA) {
+        const ar = world.GOLD_DREAM_ARENA;
+        const adx = b.pos.x - ar.x, adz = b.pos.z - ar.z;
+        const ad = Math.hypot(adx, adz);
+        if (ad > ar.radius - 6) { b.pos.x = ar.x + (adx / ad) * (ar.radius - 6); b.pos.z = ar.z + (adz / ad) * (ar.radius - 6); }
+      }
+      b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
+    }
+
+    // 靠近玩家即自動使出普攻【金神組合拳】（左一拳＋右一拳，每拳 3,000 傷！）
+    if (dist <= (sk.phantomComboFists.triggerRange || 18.0) && b.comboCooldown <= 0 && b.skillCooldown > 0.5) {
+      b.state = 'phantom_combo';
+      b.subPhase = 'left';
+      b.stateTimer = 0;
+      _spawnGoldPhantomPunch(-1);
+      showToast('👊 【金神分身・金神組合拳】左右帝金虛影顯化——連環左右重拳（每拳 3,000 傷）！', 'warn');
+      b.meshData.root.position.copy(b.pos);
+      b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    b.skillCooldown -= dt;
+    if (b.skillCooldown <= 0) {
+      const order = ['myriad_gold_spikes', 'gold_ground_spikes', 'gold_wall', 'colossal_gold_block', 'gold_waist_slash', 'gold_iron_array'];
+      const chosen = order[b.skillCycle % order.length];
+      b.skillCycle += 1;
+
+      if (chosen === 'myriad_gold_spikes') {
+        b.state = 'myriad_gold_spikes';
+        b.subPhase = 'summon';
+        b.stateTimer = 0;
+        while (b.myriadQueued.length) { const q = b.myriadQueued.pop(); if (q.mesh) scene.remove(q.mesh); }
+        const n = sk.myriadGoldSpikes.count || 100;
+        for (let i = 0; i < n; i++) {
+          const row = Math.floor(i / 20);
+          const col = (i % 20) - 9.5;
+          const ox = col * 1.45;
+          const oy = 1.2 + row * 1.65 + Math.abs(col) * 0.14;
+          const sm = window.Entities3D.createGoldSpikeProjMesh();
+          sm.position.set(b.pos.x, b.pos.y + 4.0, b.pos.z);
+          scene.add(sm);
+          b.myriadQueued.push({ mesh: sm, ox, oy });
+        }
+        AUDIO.bossCharge(true);
+        showToast('✨ 【金神分身・萬金刺】雙手張開！身後凝聚 100 根純金尖刺，1 秒內以 120 速萬箭齊發（每根 1,000 傷）！！', 'warn');
+      } else if (chosen === 'gold_ground_spikes') {
+        b.groundSpikeDuration = sk.goldGroundSpikes.duration || 10.0;
+        b.groundSpikeAcc = 0.05;
+        b.skillCooldown = 2.6;
+        AUDIO.bossCharge(true);
+        showToast('⚡ 【金神分身・金地刺】10 秒內持續自你腳底爆發巨型黃金地刺（每根 5,000 傷）！切勿停在原地！！', 'warn');
+      } else if (chosen === 'gold_wall') {
+        _spawnGoldWallInFrontOfPlayer();
+        b.skillCooldown = 2.0;
+      } else if (chosen === 'colossal_gold_block') {
+        const tx = player.pos.x, tz = player.pos.z, ty = world.getHeightAt(tx, tz);
+        const bm = window.Entities3D.createGoldColossalBlockMesh();
+        bm.position.set(tx, ty + 44, tz);
+        bm.scale.setScalar(0.18);
+        scene.add(bm);
+        const warn = new THREE.Mesh(
+          new THREE.RingGeometry(15.5, 19.0, 36),
+          new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+        );
+        warn.rotation.x = -Math.PI * 0.5; warn.position.set(tx, ty + 0.22, tz);
+        scene.add(warn);
+        goldColossalBlocks.push({
+          mesh: bm, warn, tx, ty, tz,
+          phase: 'charge', timer: 0,
+          chargeTime: sk.colossalGoldBlock.chargeTime || 3.0,
+          damage: sk.colossalGoldBlock.damage || 10000,
+          hitRadius: sk.colossalGoldBlock.hitRadius || 19.0
+        });
+        b.skillCooldown = 3.8;
+        AUDIO.bossCharge(true);
+        showToast('🧱 【金神分身・大金塊】雙手擎天蓄力 3 秒凝聚巨型純金神碑——砸落造成 10,000 毀滅重傷！！', 'warn');
+      } else if (chosen === 'gold_waist_slash') {
+        _spawnGoldWaistSlash();
+        b.skillCooldown = 2.5;
+      } else if (chosen === 'gold_iron_array') {
+        _spawnGoldIronArray();
+        b.skillCooldown = 2.8;
+      }
+      updateBossHUD();
+    }
+
+    if (b.meshData && b.meshData.root) {
+      b.meshData.root.position.copy(b.pos);
       b.meshData.root.rotation.y = b.rotY;
     }
   }
@@ -25101,6 +26004,7 @@
         if (garudaPriestBoss && garudaPriestBoss.alive && inR(garudaPriestBoss.pos, 3.8)) damageGarudaPriestBoss(dmg, true);
         if (lengWushuangBoss && lengWushuangBoss.alive && inR(lengWushuangBoss.pos, 4.0)) damageLengWushuangBoss(dmg, true);
         if (swampDragonBoss && swampDragonBoss.alive && inR(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(dmg, true);
+        if (goldGodBoss && goldGodBoss.alive && inR(goldGodBoss.pos, 4.4)) damageGoldGodBoss(dmg, true);
         garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.5)) damageGarudaGuard(gg, dmg, true); });
         elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 2.2)) damageElderClone(cl, dmg, true); });
       }
@@ -25563,6 +26467,7 @@
       if (garudaPriestBoss && garudaPriestBoss.alive) tryBeamHit(garudaPriestBoss.pos, () => damageGarudaPriestBoss(tickDmg, false), 1.4);
       if (lengWushuangBoss && lengWushuangBoss.alive) tryBeamHit(lengWushuangBoss.pos, () => damageLengWushuangBoss(tickDmg, false), 1.6);
       if (swampDragonBoss && swampDragonBoss.alive) tryBeamHit(swampDragonBoss.pos, () => damageSwampDragonBoss(tickDmg, false), 2.2);
+      if (goldGodBoss && goldGodBoss.alive) tryBeamHit(goldGodBoss.pos, () => damageGoldGodBoss(tickDmg, false), 2.0);
       garudaSummonedGuards.forEach((gg) => { if (gg.alive) tryBeamHit(gg.pos, () => damageGarudaGuard(gg, tickDmg, false), 1.0); });
       elderClones.forEach((cl) => { if (cl.alive) tryBeamHit(cl.pos, () => damageElderClone(cl, tickDmg, false), 0.7); });
     }
@@ -26229,6 +27134,7 @@
           if (garudaPriestBoss && garudaPriestBoss.alive && hitAt(garudaPriestBoss.pos, 3.6)) damageGarudaPriestBoss(fb.damage, true);
           if (lengWushuangBoss && lengWushuangBoss.alive && hitAt(lengWushuangBoss.pos, 4.0)) damageLengWushuangBoss(fb.damage, true);
           if (swampDragonBoss && swampDragonBoss.alive && hitAt(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(fb.damage, true);
+          if (goldGodBoss && goldGodBoss.alive && hitAt(goldGodBoss.pos, 4.4)) damageGoldGodBoss(fb.damage, true);
           garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitAt(gg.pos, 2.4)) damageGarudaGuard(gg, fb.damage, true); });
           elderClones.forEach((cl) => { if (cl.alive && hitAt(cl.pos, 2.0)) damageElderClone(cl, fb.damage, true); });
           ancientWaterSouls.forEach((as) => { if (as.alive && hitAt(as.pos, 1.3)) damageAncientWaterSoul(as, fb.damage, true); });
@@ -29542,6 +30448,7 @@
             if (garudaPriestBoss && garudaPriestBoss.alive && hitR(garudaPriestBoss.pos, 3.6)) damageGarudaPriestBoss(bp.damage, true);
             if (lengWushuangBoss && lengWushuangBoss.alive && hitR(lengWushuangBoss.pos, 4.0)) damageLengWushuangBoss(bp.damage, true);
             if (swampDragonBoss && swampDragonBoss.alive && hitR(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(bp.damage, true);
+            if (goldGodBoss && goldGodBoss.alive && hitR(goldGodBoss.pos, 4.4)) damageGoldGodBoss(bp.damage, true);
             garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitR(gg.pos, 2.4)) damageGarudaGuard(gg, bp.damage, true); });
             elderClones.forEach((cl) => { if (cl.alive && hitR(cl.pos, 2.0)) damageElderClone(cl, bp.damage, true); });
             ancientWaterSouls.forEach((as) => { if (as.alive && hitR(as.pos, 1.3)) damageAncientWaterSoul(as, bp.damage, true); });
@@ -29949,6 +30856,9 @@
     if (swampDragonBoss && swampDragonBoss.alive) {
       checkHit(swampDragonBoss.pos, 5.5, () => damageSwampDragonBoss(dmg, isThirdHit), swampDragonBoss, true);
     }
+    if (goldGodBoss && goldGodBoss.alive) {
+      checkHit(goldGodBoss.pos, 4.4, () => damageGoldGodBoss(dmg, isThirdHit), goldGodBoss, true);
+    }
     garudaSummonedGuards.forEach((gg) => {
       if (gg.alive) checkHit(gg.pos, 2.6, () => damageGarudaGuard(gg, dmg, isThirdHit), gg, false);
     });
@@ -30118,6 +31028,7 @@
     if (garudaPriestBoss && garudaPriestBoss.alive && Math.hypot(garudaPriestBoss.pos.x - player.pos.x, garudaPriestBoss.pos.z - player.pos.z) <= radius + 3.6) damageGarudaPriestBoss(dmg, true);
     if (lengWushuangBoss && lengWushuangBoss.alive && Math.hypot(lengWushuangBoss.pos.x - player.pos.x, lengWushuangBoss.pos.z - player.pos.z) <= radius + 4.0) damageLengWushuangBoss(dmg, true);
     if (swampDragonBoss && swampDragonBoss.alive && Math.hypot(swampDragonBoss.pos.x - player.pos.x, swampDragonBoss.pos.z - player.pos.z) <= radius + 5.5) damageSwampDragonBoss(dmg, true);
+    if (goldGodBoss && goldGodBoss.alive && Math.hypot(goldGodBoss.pos.x - player.pos.x, goldGodBoss.pos.z - player.pos.z) <= radius + 4.4) damageGoldGodBoss(dmg, true);
     garudaSummonedGuards.forEach((gg) => { if (gg.alive && Math.hypot(gg.pos.x - player.pos.x, gg.pos.z - player.pos.z) <= radius + 2.4) damageGarudaGuard(gg, dmg, true); });
     ancientWaterSouls.forEach((as) => {
       if (as.alive && Math.abs(as.pos.y - player.pos.y) <= 5.5 && Math.hypot(as.pos.x - player.pos.x, as.pos.z - player.pos.z) <= radius + 1.2) {
@@ -30880,10 +31791,18 @@
   function getMoveInputVector() {
     let f = 0;
     let r = 0;
-    if (keys['KeyW'] || keys['ArrowUp']) f += 1;
-    if (keys['KeyS'] || keys['ArrowDown']) f -= 1;
-    if (keys['KeyD'] || keys['ArrowRight']) r += 1;
-    if (keys['KeyA'] || keys['ArrowLeft']) r -= 1;
+    if (goldGodBoss && goldGodBoss.alive && goldGodBoss.inGoldDreamDomain) {
+      // 💰 【領域・掏金人的夢想】WASD 方向鍵全數錯亂壞掉！
+      if (keys['KeyW'] || keys['ArrowUp']) { r += goldDreamKeyMap.w[0]; f += goldDreamKeyMap.w[1]; }
+      if (keys['KeyS'] || keys['ArrowDown']) { r += goldDreamKeyMap.s[0]; f += goldDreamKeyMap.s[1]; }
+      if (keys['KeyD'] || keys['ArrowRight']) { r += goldDreamKeyMap.d[0]; f += goldDreamKeyMap.d[1]; }
+      if (keys['KeyA'] || keys['ArrowLeft']) { r += goldDreamKeyMap.a[0]; f += goldDreamKeyMap.a[1]; }
+    } else {
+      if (keys['KeyW'] || keys['ArrowUp']) f += 1;
+      if (keys['KeyS'] || keys['ArrowDown']) f -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) r += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) r -= 1;
+    }
 
     const vec = new THREE.Vector3();
     if (f === 0 && r === 0) return vec;
@@ -31421,6 +32340,9 @@
           player.pos.z += dirZ * effectiveMoveSpeed * 0.55 * dt;
           moving = true;
         }
+      } else if ((player.goldIronStunTimer || 0) > 0) {
+        player.goldIronStunTimer = Math.max(0, player.goldIronStunTimer - dt);
+        player.dashTimer = 0;
       } else {
         const moveVec = getMoveInputVector();
         if (moveVec.lengthSq() > 0.001) {
@@ -31455,6 +32377,29 @@
       const wb = world.WORLD_BOUNDS;
       player.pos.x = Math.max(wb.minX + 3, Math.min(wb.maxX - 3, player.pos.x));
       player.pos.z = Math.max(wb.minZ + 3, Math.min(wb.maxZ - 3, player.pos.z));
+    }
+    // ⚡ 【金斬】向後高速擊飛 100 公尺滑行（自動受戰場與領域邊界約束）
+    if ((player.goldKnockTimer || 0) > 0) {
+      player.goldKnockTimer = Math.max(0, player.goldKnockTimer - dt);
+      player.pos.addScaledVector(player.goldKnockVel, dt);
+      world.resolveCollision(player.pos, 0.5);
+    }
+    // 🧱 【金版子】玩家面朝方向的實體純金牆壁碰撞阻擋！
+    if (goldGodWalls.length > 0 && (!player.swordFlight || player.flightAltOffset < 9.0)) {
+      for (let wi = 0; wi < goldGodWalls.length; wi++) {
+        const gw = goldGodWalls[wi];
+        const rx = player.pos.x - gw.x, rz = player.pos.z - gw.z;
+        const localN = rx * gw.nx + rz * gw.nz;
+        const localT = rx * gw.tx + rz * gw.tz;
+        const limT = gw.halfW + 0.65;
+        const limN = gw.halfT + 0.65;
+        if (Math.abs(localT) < limT && Math.abs(localN) < limN) {
+          const signN = localN >= 0 ? 1 : -1;
+          const push = limN - Math.abs(localN);
+          player.pos.x += gw.nx * signN * push;
+          player.pos.z += gw.nz * signN * push;
+        }
+      }
     }
     if ((player.desertCageTimer || 0) > 0 && player.desertCageCenter) {
       const cdx = player.pos.x - player.desertCageCenter.x;
@@ -32829,6 +33774,12 @@
           damageSwampDragonBoss(p.damage, true);
         }
       }
+      if (goldGodBoss && goldGodBoss.alive && !p.hitIds.has('gold_god')) {
+        if (Math.abs((goldGodBoss.pos.y + 4.2) - p.pos.y) <= 9.0 && Math.hypot(goldGodBoss.pos.x - p.pos.x, goldGodBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 4.2) {
+          p.hitIds.add('gold_god');
+          damageGoldGodBoss(p.damage, true);
+        }
+      }
       garudaSummonedGuards.forEach((gg, gi) => {
         const key = 'garuda_guard_' + gi;
         if (gg.alive && !p.hitIds.has(key) && Math.hypot(gg.pos.x - p.pos.x, gg.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 1.8) {
@@ -32984,6 +33935,9 @@
       } else if (swampDragonBoss && swampDragonBoss.alive && Math.abs((swampDragonBoss.pos.y + 4.5) - sp.pos.y) <= 8.5 && Math.hypot(swampDragonBoss.pos.x - sp.pos.x, swampDragonBoss.pos.z - sp.pos.z) <= 5.2) {
         damageSwampDragonBoss(sp.damage, true);
         hit = true;
+      } else if (goldGodBoss && goldGodBoss.alive && Math.abs((goldGodBoss.pos.y + 4.2) - sp.pos.y) <= 8.5 && Math.hypot(goldGodBoss.pos.x - sp.pos.x, goldGodBoss.pos.z - sp.pos.z) <= 4.6) {
+        damageGoldGodBoss(sp.damage, true);
+        hit = true;
       } else if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs((namelessSoulBoss.pos.y + 1.6) - sp.pos.y) <= 3.2 && Math.hypot(namelessSoulBoss.pos.x - sp.pos.x, namelessSoulBoss.pos.z - sp.pos.z) < 2.6) {
         damageNamelessSoulBoss(sp.damage, true);
         hit = true;
@@ -33125,6 +34079,7 @@
     const inFrostCanyon = player.pos.z <= -7045 && player.pos.z > -7525;
     const inMistySwamp = player.pos.z <= -7525 && player.pos.z > -8550;
     const fightingSwampDragon = Boolean(swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.engaged);
+    const fightingGoldGod = Boolean(goldGodBoss && goldGodBoss.alive && goldGodBoss.engaged);
     const fightingSandworm = Boolean(sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged);
     const summoningWorm = playerSummonedSandworms.length > 0;
     const castingPurpleMeteors = playerPurpleMeteors.length > 0 || playerPurpleExplosions.length > 0;
@@ -33494,6 +34449,29 @@
         overlayCtx.fillStyle = 'rgba(0,0,0,0.88)'; overlayCtx.fillText(sTxt, sp.x + 1, sp.y + 1);
         overlayCtx.fillStyle = '#62ff9b'; overlayCtx.fillText(sTxt, sp.x, sp.y);
       }
+    }
+    if (goldGodBoss && goldGodBoss.alive && Math.hypot(goldGodBoss.pos.x - player.pos.x, goldGodBoss.pos.z - player.pos.z) < 200) {
+      const gp = projectToScreen(new THREE.Vector3(goldGodBoss.pos.x, goldGodBoss.pos.y + 10.4, goldGodBoss.pos.z));
+      if (gp) {
+        overlayCtx.font = '700 14px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        overlayCtx.textAlign = 'center';
+        const gTag = goldGodBoss.inGoldDreamDomain ? '【💰領域・掏金人的夢想】' : '【九大元素之神】';
+        const gTxt = `✨ 妖族機關核心・金神分身${gTag}（HP ${Math.ceil(goldGodBoss.hp).toLocaleString()} / ${goldGodBoss.maxHp.toLocaleString()}）`;
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.88)'; overlayCtx.fillText(gTxt, gp.x + 1, gp.y + 1);
+        overlayCtx.fillStyle = '#ffe066'; overlayCtx.fillText(gTxt, gp.x, gp.y);
+      }
+    }
+    if (goldGodBoss && goldGodBoss.alive && goldGodBoss.inGoldDreamDomain) {
+      overlayCtx.save();
+      overlayCtx.fillStyle = 'rgba(255, 200, 36, 0.12)';
+      overlayCtx.fillRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+      overlayCtx.font = '800 18px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      overlayCtx.textAlign = 'center';
+      overlayCtx.fillStyle = 'rgba(20, 12, 0, 0.78)';
+      overlayCtx.fillRect(overlayCanvas.width * 0.5 - 270, 118, 540, 36);
+      overlayCtx.fillStyle = '#ffe46b';
+      overlayCtx.fillText(`💰 掏金人的夢想迷惑心智中！WASD 錯亂・招式列狂跳（剩餘 ${goldGodBoss.domainTimer.toFixed(1)}s）`, overlayCanvas.width * 0.5, 142);
+      overlayCtx.restore();
     }
     if (lengWushuangBoss && lengWushuangBoss.alive && Math.hypot(lengWushuangBoss.pos.x - player.pos.x, lengWushuangBoss.pos.z - player.pos.z) < 160) {
       const lp = projectToScreen(new THREE.Vector3(lengWushuangBoss.pos.x, lengWushuangBoss.pos.y + 6.4, lengWushuangBoss.pos.z));
@@ -34676,6 +35654,7 @@
     const barWrap = document.getElementById('boss-hud');
     if (!barWrap) return;
 
+    const showGoldGod = goldGodBoss && goldGodBoss.alive && goldGodBoss.engaged;
     const showSwampDragon = swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.engaged;
     const showLeng = lengWushuangBoss && lengWushuangBoss.alive && lengWushuangBoss.engaged;
     const showGaruda = garudaPriestBoss && garudaPriestBoss.alive && garudaPriestBoss.engaged;
@@ -34708,7 +35687,7 @@
       }
     };
 
-    if (!showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       if (AUDIO.setBgmMode) AUDIO.setBgmMode('calm');
       syncBgmBtn('calm');
@@ -34723,6 +35702,26 @@
     const castWrap = document.getElementById('boss-cast-wrap');
     const castName = document.getElementById('boss-cast-name');
     const castFill = document.getElementById('boss-cast-fill');
+
+    if (showGoldGod) {
+      const gb = goldGodBoss;
+      if (tagEl) tagEl.textContent = gb.inGoldDreamDomain
+        ? '💰 【領域展開・掏金人的夢想】WASD 錯亂＋招式列瘋狂跳動！'
+        : '✨ 妖族護族機關核心・九大元素之神（遭妖族重傷鎮壓）';
+      if (nameEl) nameEl.textContent = gb.cfg.name;
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(gb.hp).toLocaleString()} / ${gb.maxHp.toLocaleString()}`;
+      document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (gb.hp / gb.maxHp) * 100)}%`;
+      if (castWrap) {
+        castWrap.classList.remove('hidden');
+        const gm = {
+          myriad_gold_spikes: '✨ 【萬金刺】100 根金刺 1 秒內以 120 速萬箭齊發（1,000 傷/根）！',
+          phantom_combo: '👊 【金神組合拳】左右帝金虛影連環重拳（3,000 傷/拳）！'
+        };
+        if (castName) castName.textContent = gm[gb.state] || (gb.groundSpikeDuration > 0 ? '⚡ 【金地刺】10 秒持續腳底爆發 5,000 傷黃金地刺！' : '✨ 九大元素金神蓄勢待發（萬金刺/金地刺/金版子/大金塊/金斬/金鐵陣/組合拳/50%掏金人的夢想）');
+        if (castFill) castFill.style.width = `${gb.inGoldDreamDomain ? Math.max(0, (gb.domainTimer / 28.0) * 100) : 100}%`;
+      }
+      return;
+    }
 
     if (showSwampDragon) {
       const sb = swampDragonBoss;
@@ -36078,6 +37077,7 @@
     if (garudaPriestBoss && garudaPriestBoss.alive && garudaPriestBoss.engaged) resetGarudaPriestBoss();
     if (lengWushuangBoss && lengWushuangBoss.alive && lengWushuangBoss.engaged) resetLengWushuangBoss();
     if (swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.engaged) resetSwampDragonBoss();
+    if (goldGodBoss && goldGodBoss.alive && goldGodBoss.engaged) resetGoldGodBoss();
     spiritBoatSailAnim.active = true;
     spiritBoatSailAnim.timer = 0;
     spiritBoatSailAnim.duration = 1.55;
@@ -36751,10 +37751,14 @@
       const digitMap = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4 };
       if (e.code === 'Space') {
         e.preventDefault();
-        if (!player.swordFlight) performBasicAttack();
+        if ((player.goldIronStunTimer || 0) > 0) {
+          showToast(`⛓️ 正被【金鐵陣】控制（剩餘 ${player.goldIronStunTimer.toFixed(1)} 秒）！`, 'warn');
+        } else if (!player.swordFlight) performBasicAttack();
       } else if (e.code in digitMap) {
         const sIdx = digitMap[e.code];
-        if (state.abilitySlots[sIdx] === 'giant_gold_block') {
+        if (goldGodBoss && goldGodBoss.alive && goldGodBoss.inGoldDreamDomain) {
+          if (!e.repeat) triggerAbilitySlot(sIdx);
+        } else if (state.abilitySlots[sIdx] === 'giant_gold_block') {
           if (!e.repeat) startGoldBlockCharge(e.code);
         } else if (state.abilitySlots[sIdx] === 'water_beam') {
           if (!e.repeat) startWaterBeam(e.code);
@@ -37595,6 +38599,11 @@
           if (playerDomainState.active) endPlayerDomainExpansion(true);
           resetLengWushuangBoss();
           tx = 0; tz = -7155; rotY = Math.PI; yaw = 0; msg = '❄️ 已傳送至【寒霜冰原・太一巡察戰場】！前方為區域守關 300 萬血【聖地巡察使・冷無霜】！'; col = 0x9ef6ff;
+        } else if (dest === 'gold_god') {
+          if (world && world.setGoldPathHintVisible) world.setGoldPathHintVisible(true);
+          tx = world.HIDDEN_GOLD_PATH_START ? world.HIDDEN_GOLD_PATH_START.x : 0;
+          tz = 104; // 傳送至新手村重生點正後方「隱密小路入口」，往前直走即可踏入妖族護族機關核心！
+          label = '✨ 已傳送至新手村重生點後方【隱密小路入口】！往南穿過樹叢即達妖族護族機關核心【九大元素之神・金神分身（500萬血）】！'; col = 0xffd23f;
         } else if (dest === 'swamp_dragon') {
           unlockAllGates();
           state.waterElementUnlocked = true;
@@ -38383,6 +39392,8 @@
     initGarudaPriestBoss();
     initLengWushuangBoss();
     initSwampDragonBoss();
+    initGoldGodBoss();
+    if (world && world.setGoldPathHintVisible) world.setGoldPathHintVisible((state.swampDragonDefeated || 0) > 0 && !(state.goldGodDefeated > 0));
     if (world && world.setRuinsNorthWallBroken) {
       world.setRuinsNorthWallBroken(Boolean(state.ruinsWallBroken));
     }
@@ -38583,6 +39594,12 @@
         updateSwampDomainExpandCutscene(dt, simElapsed);
         updateProjectilesAndVfx(dt, simElapsed);
         render2DOverlay(dt);
+      } else if (goldDreamDomainAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.35, simElapsed, player.pos);
+        updateGoldDreamExpandCutscene(dt, simElapsed);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
       } else if (shackleAnim.active) {
         simElapsed += dt;
         world.update(dt * 0.5, simElapsed, player.pos);
@@ -38651,6 +39668,7 @@
         if (!(garudaPriestBoss && garudaPriestBoss.iceFreezeTimer > 0) && (_bossShouldTick(garudaPriestBoss, 260) || garudaSummonedGuards.length > 0 || garudaBlades.length > 0 || garudaTornadoes.length > 0 || garudaWindWaves.length > 0 || garudaSandHoles.length > 0 || (garudaPriestBoss && garudaPriestBoss.engaged))) updateGarudaPriestBoss(effDt, simElapsed);
         if (!(lengWushuangBoss && lengWushuangBoss.iceFreezeTimer > 0) && (_bossShouldTick(lengWushuangBoss, 340) || player.pos.z <= -6870 || lengIceProjectiles.length > 0 || lengGiantIceBlocks.length > 0 || lengTenSwords.length > 0 || lengIceDragons.length > 0 || lengFrostGales.length > 0 || lengSpikeRings.length > 0 || lengIceAgeZones.length > 0 || lengIceBlockExplosions.length > 0 || (lengWushuangBoss && (lengWushuangBoss.engaged || lengWushuangBoss.inFrostWorldDomain)))) updateLengWushuangBoss(effDt, simElapsed);
         if (!(swampDragonBoss && swampDragonBoss.iceFreezeTimer > 0) && (_bossShouldTick(swampDragonBoss, 360) || swampSwordQis.length > 0 || swampBreathOrbs.length > 0 || swampBreathExplosions.length > 0 || (swampDragonBoss && (swampDragonBoss.engaged || swampDragonBoss.inMyriadFireDomain)))) updateSwampDragonBoss(effDt, simElapsed);
+        if (!(goldGodBoss && goldGodBoss.iceFreezeTimer > 0) && (_bossShouldTick(goldGodBoss, 360) || goldMyriadSpikes.length > 0 || goldGroundSpikes.length > 0 || goldGodWalls.length > 0 || goldColossalBlocks.length > 0 || goldWaistSlashes.length > 0 || goldIronArrays.length > 0 || goldPhantomFists.length > 0 || (goldGodBoss && (goldGodBoss.engaged || goldGodBoss.inGoldDreamDomain)))) updateGoldGodBoss(effDt, simElapsed);
         updateIceSwordFrozenEntities(dt, simElapsed);
         updateLengRewardSkillsAndIceSword(dt, simElapsed);
         updatePlayerSandAndFireSkills(dt);

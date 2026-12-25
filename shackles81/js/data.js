@@ -1719,6 +1719,71 @@ window.GAME_DATA = (() => {
           dps: 1000            // 每道火焰每秒傷害 1,000！
         }
       }
+    },
+    boss_gold_god: {
+      id: 'boss_gold_god',
+      name: '九大元素之神・金神分身',
+      shortName: '金神分身',
+      title: '妖族護族機關核心・遭妖族重傷鎮壓的九大元素金神分身',
+      maxHp: 5000000,        // 血量 500 萬！
+      exp: 360000,
+      spiritStones: 950000,
+      moveSpeed: 13.5,
+      aggroRange: 96,
+      leashRange: 250,
+      respawnTime: 150,
+      skills: {
+        myriadGoldSpikes: {
+          name: '萬金刺',
+          count: 100,          // 身後召喚 100 根金刺
+          burstWindow: 1.0,    // 在同一秒內齊射飛來
+          speed: 120.0,        // 速度 120 m/s
+          damage: 1000         // 每個傷害 1,000
+        },
+        goldGroundSpikes: {
+          name: '金地刺',
+          duration: 10.0,      // 持續 10 秒不斷從玩家腳底冒出金刺
+          interval: 0.48,
+          damage: 5000,        // 每個傷害 5,000
+          hitRadius: 3.5
+        },
+        goldWall: {
+          name: '金版子',
+          width: 18.0,
+          height: 10.5,
+          thickness: 2.6,
+          frontDist: 5.5,      // 在玩家面朝方向形成純金牆壁
+          duration: 7.5
+        },
+        colossalGoldBlock: {
+          name: '大金塊',
+          chargeTime: 3.0,     // 蓄力 3 秒
+          damage: 10000,       // 傷害 10,000
+          hitRadius: 19.0
+        },
+        goldWaistSlash: {
+          name: '金斬',
+          warnTime: 0.1,       // 預警 0.1 秒在玩家腰部出現金色斬擊
+          damage: 8000,        // 傷害 8,000
+          knockbackDist: 100.0 // 往後飛 100 公尺！
+        },
+        goldIronArray: {
+          name: '金鐵陣',
+          warnTime: 0.2,       // 預警 0.2 秒
+          stunDuration: 10.0,  // 中招被控 10 秒！
+          hitRadius: 7.5
+        },
+        phantomComboFists: {
+          name: '金神組合拳',
+          triggerRange: 18.0,  // 靠近玩家即召喚左右虛影出拳
+          damage: 3000         // 一拳 3,000 傷（左一拳、右一拳）
+        },
+        goldDreamDomain: {
+          name: '領域・掏金人的夢想',
+          hpTrigger: 0.5,      // 血量 50% 開啟：招式列狂跳隨機施放＋WASD 全壞掉！
+          duration: 28.0
+        }
+      }
     }
   };
 

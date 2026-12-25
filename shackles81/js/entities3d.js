@@ -13362,6 +13362,258 @@ window.Entities3D = (() => {
     return grp;
   }
 
+  // ============================================================================
+  // 妖族護族機關核心 Boss：【九大元素之神・金神分身】（8.5m 液態帝金神尊＋九元素雙法輪＋妖族鎮神紅金鎖鏈！）
+  // ============================================================================
+  let _goldSpikeShared = null;
+  function _getGoldSpikeShared() {
+    if (_goldSpikeShared) return _goldSpikeShared;
+    _goldSpikeShared = {
+      coneGeo: new THREE.ConeGeometry(0.28, 3.6, 5),
+      coreGeo: new THREE.CylinderGeometry(0.14, 0.24, 2.2, 5),
+      goldMat: new THREE.MeshStandardMaterial({ color: 0xffd740, emissive: 0xc27808, emissiveIntensity: 0.92, metalness: 0.9, roughness: 0.16 }),
+      tipMat: new THREE.MeshBasicMaterial({ color: 0xfff7b2 })
+    };
+    return _goldSpikeShared;
+  }
+
+  function createGoldGodBossMesh() {
+    const root = new THREE.Group();
+    const body = new THREE.Group();
+    root.add(body);
+
+    const pureGoldMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0x995c06, emissiveIntensity: 0.56, metalness: 0.92, roughness: 0.16 });
+    const brightGoldMat = new THREE.MeshStandardMaterial({ color: 0xfff099, emissive: 0xd98f0e, emissiveIntensity: 0.85, metalness: 0.95, roughness: 0.12 });
+    const darkBronzeMat = new THREE.MeshStandardMaterial({ color: 0x3b2a14, emissive: 0x1e1305, emissiveIntensity: 0.25, metalness: 0.82, roughness: 0.32 });
+    const chainRedMat = new THREE.MeshStandardMaterial({ color: 0xd9381e, emissive: 0x99160a, emissiveIntensity: 0.82, metalness: 0.65, roughness: 0.28 });
+    const eyeGlowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const auraRingMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+    const flashMaterials = [pureGoldMat, brightGoldMat, darkBronzeMat];
+
+    // 1. 雙腿與帝金戰靴 (y: 0 .. 3.4m)
+    const legL = new THREE.Group(); legL.position.set(-1.05, 3.4, 0);
+    const legR = new THREE.Group(); legR.position.set(1.05, 3.4, 0);
+    for (const lg of [legL, legR]) {
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.44, 1.8, 8), darkBronzeMat); thigh.position.y = -0.9;
+      const knee = new THREE.Mesh(new THREE.OctahedronGeometry(0.52, 0), brightGoldMat); knee.position.set(0, -1.75, 0.32);
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.56, 1.75, 8), pureGoldMat); shin.position.y = -2.55;
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.48, 1.45), darkBronzeMat); boot.position.set(0, -3.22, 0.25);
+      lg.add(thigh, knee, shin, boot);
+    }
+    body.add(legL, legR);
+
+    // 2. 神尊胸鎧、六瓣浮雕金戰裙、胸口九元素金核與妖族鎮神紅鎖鏈 (y: 3.4 .. 6.8m)
+    const waist = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.05, 1.25, 10), darkBronzeMat); waist.position.y = 4.05;
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.22, 8, 22), brightGoldMat); belt.rotation.x = Math.PI * 0.5; belt.position.y = 3.85;
+    // 纏繞腰間的妖族鎮神血紅鎖鏈（象徵重傷臣服！）
+    const sealChain = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.14, 6, 20), chainRedMat);
+    sealChain.rotation.x = Math.PI * 0.5 + 0.18; sealChain.position.y = 4.15;
+    for (let s = 0; s < 6; s++) {
+      const a = (s / 6) * Math.PI * 2 + 0.52;
+      const tasset = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.05, 0.18), s % 2 === 0 ? pureGoldMat : darkBronzeMat);
+      tasset.position.set(Math.cos(a) * 1.26, 2.85, Math.sin(a) * 1.26);
+      tasset.rotation.y = -a + Math.PI * 0.5; tasset.rotation.x = -0.18;
+      body.add(tasset);
+    }
+    const chest = new THREE.Mesh(new THREE.CylinderGeometry(1.88, 1.22, 2.35, 10), pureGoldMat); chest.position.y = 5.68;
+    const chestPlate = new THREE.Mesh(new THREE.OctahedronGeometry(1.42, 0), brightGoldMat);
+    chestPlate.scale.set(1.15, 0.92, 0.52); chestPlate.position.set(0, 5.85, 1.15);
+    const chestCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.56, 0), eyeGlowMat); chestCore.position.set(0, 5.85, 1.82);
+    const chestHalo = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.08, 6, 20), chainRedMat); chestHalo.position.set(0, 5.85, 1.76);
+    body.add(waist, belt, sealChain, chest, chestPlate, chestCore, chestHalo);
+
+    // 雙肩展翼黃金帝肩甲
+    for (const side of [-1, 1]) {
+      const pauldron = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.2, 5), brightGoldMat);
+      pauldron.position.set(side * 2.25, 6.68, 0); pauldron.rotation.z = -side * 1.05;
+      const shoulderSpike = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.95, 4), pureGoldMat);
+      shoulderSpike.position.set(side * 2.48, 7.55, 0); shoulderSpike.rotation.z = -side * 0.42;
+      body.add(pauldron, shoulderSpike);
+    }
+
+    // 3. 威嚴帝金神面與九陽神冠 (y: 6.9 .. 8.8m)
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.72, 0.78, 8), darkBronzeMat); neck.position.y = 7.05;
+    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.86, 0), pureGoldMat); head.scale.set(0.92, 1.12, 0.98); head.position.set(0, 7.82, 0.06);
+    const mask = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.95, 0.42), brightGoldMat); mask.position.set(0, 7.78, 0.72);
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.14), eyeGlowMat); eyeL.position.set(-0.28, 7.92, 0.92);
+    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.14), eyeGlowMat); eyeR.position.set(0.28, 7.92, 0.92);
+    const crownBand = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.16, 6, 18), brightGoldMat);
+    crownBand.rotation.x = Math.PI * 0.5; crownBand.position.set(0, 8.42, 0.05);
+    body.add(neck, head, mask, eyeL, eyeR, crownBand);
+    for (let c = -2; c <= 2; c++) {
+      const ray = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.65 - Math.abs(c) * 0.22, 4), brightGoldMat);
+      ray.position.set(c * 0.36, 9.15 - Math.abs(c) * 0.14, 0.15);
+      ray.rotation.z = -c * 0.24;
+      body.add(ray);
+    }
+
+    // 4. 獨立可動雙臂（帶重傷封印紅鏈護腕，方便張臂喚萬金刺、雙舉大金塊與左右組合拳！）
+    const buildGoldArm = (side) => {
+      const ag = new THREE.Group();
+      ag.position.set(side * 2.25, 6.45, 0.1);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.38, 1.95, 8), darkBronzeMat); upper.position.y = -0.92;
+      const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 1.85, 8), pureGoldMat); fore.position.set(0, -2.55, 0.22); fore.rotation.x = -0.22;
+      const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.11, 6, 14), chainRedMat); shackle.rotation.x = Math.PI * 0.5; shackle.position.set(0, -3.1, 0.32);
+      const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.58, 0), brightGoldMat); fist.position.set(0, -3.65, 0.42);
+      ag.add(upper, fore, shackle, fist);
+      return ag;
+    };
+    const armL = buildGoldArm(-1);
+    const armR = buildGoldArm(1);
+    body.add(armL, armR);
+
+    // 5. 背後雙層反向旋轉【九元素金神光輪】＋ 8 把懸浮帝金神戟！
+    const haloOuter = new THREE.Group(); haloOuter.position.set(0, 6.2, -1.65);
+    const hRing1 = new THREE.Mesh(new THREE.TorusGeometry(4.8, 0.24, 8, 40), brightGoldMat);
+    const hRing2 = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.14, 6, 32), auraRingMat);
+    haloOuter.add(hRing1, hRing2);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const spear = new THREE.Mesh(new THREE.ConeGeometry(0.24, 2.8, 4), k % 2 === 0 ? brightGoldMat : pureGoldMat);
+      spear.position.set(Math.cos(a) * 5.2, Math.sin(a) * 5.2, 0);
+      spear.rotation.z = a - Math.PI * 0.5;
+      haloOuter.add(spear);
+    }
+    const haloInner = new THREE.Group(); haloInner.position.set(0, 6.2, -1.35);
+    const hRing3 = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.12, 6, 24), chainRedMat);
+    haloInner.add(hRing3);
+    body.add(haloOuter, haloInner);
+
+    return { root, body, legL, legR, armL, armR, haloOuter, haloInner, chestCore, flashMaterials };
+  }
+
+  // 【萬金刺】高速金刺（共用幾何材質，100 根同時齊射依然 60fps 絲滑！）
+  function createGoldSpikeProjMesh() {
+    const sh = _getGoldSpikeShared();
+    const grp = new THREE.Group();
+    const shaft = new THREE.Mesh(sh.coreGeo, sh.goldMat);
+    shaft.rotation.x = Math.PI * 0.5;
+    const tip = new THREE.Mesh(sh.coneGeo, sh.tipMat);
+    tip.rotation.x = Math.PI * 0.5;
+    tip.position.z = 2.0;
+    grp.add(shaft, tip);
+    return grp;
+  }
+
+  // 【金地刺】腳底冒出的 8.5 公尺巨型黃金地刺（含地面警示金環）
+  function createGoldGroundSpikeMesh() {
+    const grp = new THREE.Group();
+    const warnRing = new THREE.Mesh(
+      new THREE.RingGeometry(2.2, 3.6, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false })
+    );
+    warnRing.rotation.x = -Math.PI * 0.5; warnRing.position.y = 0.16;
+    const spikeGrp = new THREE.Group();
+    const mainMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xc27808, emissiveIntensity: 0.72, metalness: 0.9, roughness: 0.18 });
+    const mainSp = new THREE.Mesh(new THREE.ConeGeometry(1.55, 8.8, 6), mainMat);
+    mainSp.position.y = 4.4;
+    spikeGrp.add(mainSp);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.4;
+      const sub = new THREE.Mesh(new THREE.ConeGeometry(0.68, 4.4, 5), mainMat);
+      sub.position.set(Math.cos(a) * 1.15, 2.0, Math.sin(a) * 1.15);
+      sub.rotation.set(Math.sin(a) * 0.32, 0, -Math.cos(a) * 0.32);
+      spikeGrp.add(sub);
+    }
+    spikeGrp.scale.set(1, 0.02, 1);
+    grp.add(warnRing, spikeGrp);
+    grp.userData = { warnRing, spikeGrp };
+    return grp;
+  }
+
+  // 【金版子】在玩家面朝方向拔地而起的巨型純金壁壘牆！
+  function createGoldWallPanelMesh(width = 18.0, height = 10.5, thickness = 2.6) {
+    const grp = new THREE.Group();
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xe6b432, emissive: 0x7a4c06, emissiveIntensity: 0.48, metalness: 0.88, roughness: 0.22 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xfff099, emissive: 0xc9820e, emissiveIntensity: 0.75, metalness: 0.94, roughness: 0.15 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, thickness), wallMat);
+    body.position.y = height * 0.5;
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(width + 0.8, 0.9, thickness + 0.5), trimMat);
+    topBar.position.y = height + 0.3;
+    const emblem = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.32, 6, 20), trimMat);
+    emblem.position.set(0, height * 0.52, thickness * 0.52);
+    const emblemBack = emblem.clone(); emblemBack.position.z = -thickness * 0.52;
+    grp.add(body, topBar, emblem, emblemBack);
+    return grp;
+  }
+
+  // 【大金塊】蓄力 3 秒砸落的 30×30 公尺純金神碑大金塊（10,000 傷害！）
+  function createGoldColossalBlockMesh() {
+    const grp = new THREE.Group();
+    const blockMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xb36b06, emissiveIntensity: 0.78, metalness: 0.92, roughness: 0.16 });
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xfff6b8, wireframe: true, transparent: true, opacity: 0.65 });
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(26, 20, 26), blockMat);
+    const wire = new THREE.Mesh(new THREE.BoxGeometry(27.2, 21.2, 27.2), edgeMat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(20, 0.95, 8, 36), new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.88 }));
+    ring.rotation.x = Math.PI * 0.5;
+    grp.add(cube, wire, ring);
+    grp.userData = { cube, wire, ring };
+    return grp;
+  }
+
+  // 【金斬】玩家腰部瞬間劃出的 0.1s 橫向金色斬擊光刃！
+  function createGoldWaistSlashMesh() {
+    const grp = new THREE.Group();
+    const warnLine = new THREE.Mesh(
+      new THREE.BoxGeometry(28, 0.22, 0.22),
+      new THREE.MeshBasicMaterial({ color: 0xfff5a8, transparent: true, opacity: 0.95 })
+    );
+    const slashArc = new THREE.Mesh(
+      new THREE.RingGeometry(4.5, 13.5, 28, 1, -1.15, 2.3),
+      new THREE.MeshBasicMaterial({ color: 0xffc824, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+    );
+    slashArc.rotation.x = -Math.PI * 0.5;
+    grp.add(warnLine, slashArc);
+    grp.userData = { warnLine, slashArc };
+    return grp;
+  }
+
+  // 【金鐵陣】預警 0.2 秒 → 合攏鎖死玩家 10 秒的巨型金鐵玄鎖牢籠！
+  function createGoldIronArrayCageMesh(radius = 7.5) {
+    const grp = new THREE.Group();
+    const warnDisc = new THREE.Mesh(
+      new THREE.RingGeometry(radius - 1.2, radius, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
+    );
+    warnDisc.rotation.x = -Math.PI * 0.5; warnDisc.position.y = 0.18;
+    const cageGrp = new THREE.Group();
+    cageGrp.visible = false;
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x4b4e57, emissive: 0x8f620a, emissiveIntensity: 0.45, metalness: 0.92, roughness: 0.22 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xa86408, emissiveIntensity: 0.72, metalness: 0.92, roughness: 0.16 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 5.2, 6), i % 2 === 0 ? goldMat : ironMat);
+      bar.position.set(Math.cos(a) * 2.2, 2.6, Math.sin(a) * 2.2);
+      cageGrp.add(bar);
+    }
+    for (let r = 0; r < 3; r++) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.16, 6, 22), r === 1 ? goldMat : ironMat);
+      ring.rotation.x = Math.PI * 0.5; ring.position.y = 1.0 + r * 1.5;
+      cageGrp.add(ring);
+    }
+    grp.add(warnDisc, cageGrp);
+    grp.userData = { warnDisc, cageGrp };
+    return grp;
+  }
+
+  // 【普攻・金神組合拳】左／右召喚出的熾金神靈虛影與巨型黃金神拳！
+  function createGoldPhantomFistMesh(side = 1) {
+    const grp = new THREE.Group();
+    const phantomMat = new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff8c4, transparent: true, opacity: 0.85, depthWrite: false });
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.85, 6.5, 8), phantomMat);
+    arm.rotation.x = Math.PI * 0.5; arm.position.z = -3.2;
+    const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(1.85, 0), coreMat);
+    fist.scale.set(1.05, 0.95, 1.25);
+    const shock = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.26, 6, 20), phantomMat);
+    shock.position.z = 0.8;
+    const shoulderGhost = new THREE.Mesh(new THREE.OctahedronGeometry(2.2, 0), phantomMat);
+    shoulderGhost.position.set(side * 1.1, 1.2, -5.8);
+    grp.add(arm, fist, shock, shoulderGhost);
+    grp.userData = { phantomMat, coreMat, shock };
+    return grp;
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -13498,6 +13750,14 @@ window.Entities3D = (() => {
     createSwampLungeConeMesh,
     createSwampCleaveWaveMesh,
     createSwampFlamePillarMesh,
+    createGoldGodBossMesh,
+    createGoldSpikeProjMesh,
+    createGoldGroundSpikeMesh,
+    createGoldWallPanelMesh,
+    createGoldColossalBlockMesh,
+    createGoldWaistSlashMesh,
+    createGoldIronArrayCageMesh,
+    createGoldPhantomFistMesh,
     createSmallSandwormMesh,
     animateSmallSandworm,
     createLootOrbMesh

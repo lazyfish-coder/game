@@ -197,7 +197,16 @@ window.GAME_DATA = (() => {
 
   function getExpRequired(level) {
     const lv = Math.max(1, Math.floor(level));
-    return 10 + ((lv - 1) * lv) / 2;
+    // Lv.1~10 保持原本流暢的新手節奏（10 → 55）
+    if (lv <= 10) {
+      return Math.round(10 + ((lv - 1) * lv) / 2);
+    }
+    // Lv.11 起採「三次方累進 × 大境界階梯倍率」，越往高境界修煉越困難，徹底解決後期升等越升越快的失衡！
+    const stage = Math.floor((lv - 1) / LEVELS_PER_REALM); // 0=練氣, 1=築基, 2=金丹 ... 8=渡劫
+    const d = lv - 10;
+    const base = 55 + d * 18 + (d * d) * 1.45 + (d * d * d) * 0.036;
+    const realmMult = 1.0 + stage * 0.42 + (stage * stage) * 0.18;
+    return Math.round(base * realmMult);
   }
 
   function getRealmName(level) {

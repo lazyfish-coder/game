@@ -34239,7 +34239,7 @@
     }
     setText('hud-hp-text', `${Math.ceil(player.hp)} / ${stats.maxHp}`);
     setText('hud-energy-text', `${Math.floor(player.energy)} / ${stats.maxEnergy}`);
-    setText('hud-exp-text', `${state.exp} / ${reqExp}`);
+    setText('hud-exp-text', `${Math.floor(state.exp).toLocaleString()} / ${reqExp.toLocaleString()}`);
     setText('hud-atk-val', `${stats.attack}`);
     setText('hud-souls-val', `${state.souls || 0}`);
     setText('hud-stones-val', `${state.spiritStones || 0}`);
@@ -35349,8 +35349,8 @@
     const reqExp = DATA.getExpRequired(state.level);
     document.getElementById('cult-realm').textContent = DATA.getRealmName(state.level);
     document.getElementById('cult-exp').textContent = state.tribulationPending
-      ? `${state.exp} / ${reqExp}（⚡ 已達大境界巔峰，待渡劫！）`
-      : `${state.exp} / ${reqExp}（下階需 ${DATA.getExpRequired(state.level + 1)} 經驗）`;
+      ? `${Math.floor(state.exp).toLocaleString()} / ${reqExp.toLocaleString()}（⚡ 已達大境界巔峰，待渡劫！）`
+      : `${Math.floor(state.exp).toLocaleString()} / ${reqExp.toLocaleString()}（下階需 ${DATA.getExpRequired(state.level + 1).toLocaleString()} 經驗）`;
     document.getElementById('cult-xianqi').textContent = `${state.xianqi}`;
 
     const tribBox = document.getElementById('cult-tribulation-box');

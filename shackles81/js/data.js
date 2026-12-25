@@ -1667,6 +1667,24 @@ window.GAME_DATA = (() => {
       leashRange: 65,
       respawnTime: 18
     },
+    yaozu_treant: {
+      id: 'yaozu_treant',
+      name: '妖林樹妖',
+      title: '妖族內部・古木妖林樹妖',
+      maxHp: 30000,          // 血量 30,000
+      damage: 2000,          // 傷害 2,000
+      attackCooldown: 1.65,
+      exp: 6200,
+      spiritStones: 5500,
+      moveSpeed: 6.8,
+      aggroRange: 34,
+      attackRange: 4.0,
+      leashRange: 72,
+      vineBindDuration: 2.0, // 能力【樹捆】：捆住玩家 2 秒！
+      vineBindRange: 15.0,
+      vineBindCd: 6.2,
+      respawnTime: 22
+    },
     boss_swamp_dragon: {
       id: 'boss_swamp_dragon',
       name: '沼澤毒蛟',
@@ -2095,6 +2113,14 @@ window.GAME_DATA = (() => {
       category: '極冰聖術',
       costText: '耗180·召喚冰龍衝咬擊飛＋冰封·CD20s',
       desc: '擊敗中州太一聖地天驕【冷無霜】奪得的極冰龍術！抬手召出太古寒霜冰龍咆哮衝向敵陣，狠咬並擊飛沿途敵人，造成基礎傷害 5.5 倍的極寒重創與 2.5 秒冰封！（冷卻 20 秒）'
+    },
+    fire_pillars_sky: {
+      id: 'fire_pillars_sky',
+      name: '火・火柱鋪天',
+      icon: '🔥',
+      category: '火之最終式大成',
+      costText: '耗240·5道移動天火柱·每秒2倍基傷×7秒·CD24s',
+      desc: '擊敗【九大元素之神・金神分身】再開兩道枷鎖覺醒的火之最終式大成！天穹降下 5 道通天烈焰光柱不斷巡遊追蹤敵陣，凡觸碰者每秒承受基礎傷害 2 倍的焚天灼燒，持續 7 秒！（冷卻 24 秒）'
     }
   };
 

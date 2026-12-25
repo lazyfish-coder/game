@@ -13614,6 +13614,102 @@ window.Entities3D = (() => {
     return grp;
   }
 
+  // ============================================================================
+  // 妖族內部小怪：【樹妖】（4.2m 盤根古木樹妖 · 30,000 血 / 2,000 傷 / 樹捆 2 秒！）
+  // ============================================================================
+  let _treantShared = null;
+  function _getTreantShared() {
+    if (_treantShared) return _treantShared;
+    _treantShared = {
+      barkMat: new THREE.MeshStandardMaterial({ color: 0x3a2618, roughness: 0.9 }),
+      darkBarkMat: new THREE.MeshStandardMaterial({ color: 0x24170e, roughness: 0.92 }),
+      leafMat: new THREE.MeshStandardMaterial({ color: 0x1e5c34, emissive: 0x0a2614, emissiveIntensity: 0.35, roughness: 0.72 }),
+      eyeMat: new THREE.MeshBasicMaterial({ color: 0x62ff9b }),
+      vineMat: new THREE.MeshStandardMaterial({ color: 0x2f8f4e, emissive: 0x124d24, emissiveIntensity: 0.55, roughness: 0.65 })
+    };
+    return _treantShared;
+  }
+
+  function createYaozuTreantMesh() {
+    const sh = _getTreantShared();
+    const root = new THREE.Group();
+    const body = new THREE.Group();
+    root.add(body);
+
+    const legL = new THREE.Group(); legL.position.set(-0.62, 1.35, 0);
+    const legR = new THREE.Group(); legR.position.set(0.62, 1.35, 0);
+    for (const lg of [legL, legR]) {
+      const rl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, 1.38, 7), sh.darkBarkMat);
+      rl.position.y = -0.68;
+      lg.add(rl);
+    }
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 1.08, 2.35, 8), sh.barkMat);
+    trunk.position.y = 2.45;
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), sh.eyeMat);
+    core.position.set(0, 2.55, 0.88);
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), sh.eyeMat); eyeL.position.set(-0.32, 3.25, 0.78);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), sh.eyeMat); eyeR.position.set(0.32, 3.25, 0.78);
+    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 0), sh.leafMat);
+    crown.scale.set(1.25, 0.75, 1.25); crown.position.set(0, 4.15, -0.05);
+    for (const s of [-1, 1]) {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.35, 5), sh.darkBarkMat);
+      horn.position.set(s * 0.78, 3.95, 0.15); horn.rotation.z = -s * 0.55;
+      body.add(horn);
+    }
+    const buildTreeArm = (side) => {
+      const ag = new THREE.Group(); ag.position.set(side * 1.12, 3.15, 0.05);
+      const u = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 1.45, 6), sh.barkMat); u.position.y = -0.65;
+      const f = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 1.55, 6), sh.darkBarkMat); f.position.set(0, -1.85, 0.25); f.rotation.x = -0.3;
+      const vine = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.07, 5, 10), sh.vineMat); vine.rotation.x = Math.PI * 0.5; vine.position.set(0, -2.25, 0.35);
+      ag.add(u, f, vine);
+      return ag;
+    };
+    const armL = buildTreeArm(-1);
+    const armR = buildTreeArm(1);
+    body.add(legL, legR, trunk, core, eyeL, eyeR, crown, armL, armR);
+    return { root, body, legL, legR, armL, armR, flashMaterials: [] };
+  }
+
+  // 【樹妖・樹捆】捆住玩家 2 秒的纏身古木靈藤牢籠特效！
+  function createTreantVineBindMesh() {
+    const sh = _getTreantShared();
+    const grp = new THREE.Group();
+    for (let i = 0; i < 4; i++) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95 - i * 0.05, 0.12, 6, 18), i % 2 === 0 ? sh.vineMat : sh.barkMat);
+      ring.rotation.x = Math.PI * 0.5 + (i % 2 === 0 ? 0.22 : -0.22);
+      ring.position.y = 0.45 + i * 0.45;
+      grp.add(ring);
+    }
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2;
+      const shoot = new THREE.Mesh(new THREE.ConeGeometry(0.18, 2.2, 5), sh.vineMat);
+      shoot.position.set(Math.cos(a) * 0.9, 1.1, Math.sin(a) * 0.9);
+      shoot.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25);
+      grp.add(shoot);
+    }
+    return grp;
+  }
+
+  // 【金靴・踏金履空】連按兩下空格起飛時，腳下不斷浮現承托玩家的純金光磚地板！
+  let _goldBootTileShared = null;
+  function createGoldBootsTileMesh() {
+    if (!_goldBootTileShared) {
+      _goldBootTileShared = {
+        plateGeo: new THREE.CylinderGeometry(1.55, 1.35, 0.16, 6),
+        rimGeo: new THREE.TorusGeometry(1.58, 0.075, 6, 6)
+      };
+    }
+    const grp = new THREE.Group();
+    const plateMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xc27b08, emissiveIntensity: 0.85, metalness: 0.92, roughness: 0.16, transparent: true, opacity: 0.92 });
+    const rimMat = new THREE.MeshBasicMaterial({ color: 0xfff6b8, transparent: true, opacity: 0.95 });
+    const plate = new THREE.Mesh(_goldBootTileShared.plateGeo, plateMat);
+    const rim = new THREE.Mesh(_goldBootTileShared.rimGeo, rimMat);
+    rim.rotation.x = Math.PI * 0.5; rim.position.y = 0.06;
+    grp.add(plate, rim);
+    grp.userData = { plateMat, rimMat };
+    return grp;
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -13758,6 +13854,9 @@ window.Entities3D = (() => {
     createGoldWaistSlashMesh,
     createGoldIronArrayCageMesh,
     createGoldPhantomFistMesh,
+    createYaozuTreantMesh,
+    createTreantVineBindMesh,
+    createGoldBootsTileMesh,
     createSmallSandwormMesh,
     animateSmallSandworm,
     createLootOrbMesh

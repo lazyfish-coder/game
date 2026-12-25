@@ -107,6 +107,10 @@
     lengWushuangShacklesBroken: false,// 擊敗冷無霜連開三道枷鎖（第 29、30、31 道）
     meteorFallUnlocked: false,        // 火行最終能力大圓滿：【火・流星降落】（3顆 50×50m 紫色隕石 · 5倍基傷！）
     summonIceDragonUnlocked: false,   // 極冰聖術：【太一冰龍】
+    goldGodDefeated: 0,               // 擊敗【九大元素之神・金神分身】次數
+    goldGodShacklesBroken: false,     // 擊敗金神再開兩道枷鎖（第 32、33 道）
+    firePillarsSkyUnlocked: false,    // 火之最終式大成：【火・火柱鋪天】
+    goldBootsUnlocked: false,         // 神物【金靴】：連按兩下空格踏金飛空！
     hasIceSpecialSword: false,        // 特級冰特種神器：【冰劍・太一寒霜】
     swampDragonDefeated: 0,           // 擊敗第四章迷霧沼澤 Boss【沼澤毒蛟】次數
     foodFullness: 0,              // 無主之城餐館飽食度（0~5，吃滿 5 次即吃飽，隨時間慢慢消化！）
@@ -461,6 +465,9 @@
     }
     if (state.summonIceDragonUnlocked && !state.unlockedAbilities.includes('summon_ice_dragon')) {
       state.unlockedAbilities.push('summon_ice_dragon');
+    }
+    if (state.firePillarsSkyUnlocked && !state.unlockedAbilities.includes('fire_pillars_sky')) {
+      state.unlockedAbilities.push('fire_pillars_sky');
     }
     state.abilitySlots = Array.isArray(parsed.abilitySlots) && parsed.abilitySlots.length === DATA.MAX_ABILITY_SLOTS
       ? parsed.abilitySlots.slice()
@@ -1167,6 +1174,7 @@
     else if (abilityId === 'summon_sandworm') performSummonSandworm();
     else if (abilityId === 'meteor_fall') performMeteorFall();
     else if (abilityId === 'summon_ice_dragon') performSummonIceDragon();
+    else if (abilityId === 'fire_pillars_sky') performFirePillarsSky();
     else if (abilityId === 'giant_water_blade') performGiantWaterBlade();
     else if (abilityId === 'water_beam') {
       if (player.waterBeamActive) stopWaterBeam();
@@ -1255,6 +1263,13 @@
     skillSummonSandwormCooldown: 0,
     skillMeteorFallCooldown: 0,
     skillSummonIceDragonCooldown: 0,
+    skillFirePillarsSkyCooldown: 0,
+    treantBindTimer: 0,
+    goldBootsFlight: false,
+    goldBootsAlt: 0,
+    lastSpaceTapTime: 0,
+    goldBootsTileTick: 0,
+    lastGoldTilePos: new THREE.Vector3(9999, 0, 9999),
     frozenTimer: 0,
     iceSwordBeamTick: 0,
     iceKnockVel: new THREE.Vector3(),
@@ -3075,6 +3090,8 @@
         ? window.Entities3D.createDesertPriestGuardMesh()
         : enemyKey === 'swamp_minor_demon'
         ? window.Entities3D.createSwampMinorDemonMesh()
+        : enemyKey === 'yaozu_treant'
+        ? window.Entities3D.createYaozuTreantMesh()
         : enemyKey === 'sand_gang_thug'
         ? window.Entities3D.createSandGangThugMesh()
         : enemyKey === 'qingyun_disciple' || enemyKey === 'qingyun_captain'
@@ -11164,7 +11181,10 @@
     playerDomainState.swords.length = 0;
     // 將玩家與所有尚存的被拖入敵人／Boss 瞬間安全送回原本位置！
     if (!player.dead) {
-      player.pos.copy(playerDomainState.playerReturnPos);
+      const safeP = (playerDomainState.playerReturnPos && playerDomainState.playerReturnPos.z > -8900)
+        ? playerDomainState.playerReturnPos
+        : new THREE.Vector3(world.SPAWN_POINT.x, 0, world.SPAWN_POINT.z);
+      player.pos.copy(safeP);
       player.pos.y = world.getHeightAt(player.pos.x, player.pos.z);
       if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
       if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
@@ -11172,9 +11192,21 @@
     }
     playerDomainState.dragged.forEach((d) => {
       if (d.ref && d.ref.alive && d.pos) {
-        d.pos.copy(d.origPos);
-        d.pos.y = world.getHeightAt(d.pos.x, d.pos.z);
-        if (d.ref.meshData && d.ref.meshData.root) d.ref.meshData.root.position.copy(d.pos);
+        // 防卡領域安全網：若原座標落在獨立領域空間 (z <= -8900)，一律送回 Boss 原本的大世界 home 位置！
+        const safeReturn = (d.origPos && d.origPos.z <= -8900 && d.ref.home) ? d.ref.home : d.origPos;
+        if (safeReturn) {
+          d.pos.copy(safeReturn);
+          d.pos.y = world.getHeightAt(d.pos.x, d.pos.z);
+        }
+        if ('flyAlt' in d.ref) d.ref.flyAlt = 0;
+        if ('inMyriadFireDomain' in d.ref) d.ref.inMyriadFireDomain = false;
+        if ('inFrostWorldDomain' in d.ref) d.ref.inFrostWorldDomain = false;
+        if ('inDesertSeaDomain' in d.ref) d.ref.inDesertSeaDomain = false;
+        if ('inGoldDreamDomain' in d.ref) d.ref.inGoldDreamDomain = false;
+        if (d.ref.meshData && d.ref.meshData.root) {
+          d.ref.meshData.root.position.copy(d.pos);
+          d.ref.meshData.root.visible = true;
+        }
       }
     });
     const labelMap = { fire: '火獄領域', sword: '劍獄領域', forest: '森林領域' };
@@ -11240,7 +11272,7 @@
       if (t.ref === thousandFaces && !thousandFaces.engaged) return;
       const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
       if (d <= 74 || t.ref.engaged) {
-        const origPos = (clashedEnemyDomain && t.ref === sectMasterBoss) ? sectMasterBoss.home.clone() : t.pos.clone();
+        const origPos = ((clashedEnemyDomain || t.pos.z <= -8900) && t.ref.home) ? t.ref.home.clone() : t.pos.clone();
         const a = (idx * 0.9) % (Math.PI * 2);
         const rad = idx === 0 ? 0 : (10 + (idx % 4) * 6);
         t.pos.set(ar.x + Math.cos(a) * rad, ar.y, ar.z - 14 + Math.sin(a) * rad);
@@ -11273,7 +11305,7 @@
     if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
     if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
     if (clashedEnemyDomain) {
-      showToast(`💥 領域對轟・破界抵銷！你的${cfg.title}強行粉碎了玄機子的【${clashedEnemyDomain}】！`, 'gold');
+      showToast(`💥 領域對轟・破界抵銷！你的${cfg.title}強行粉碎了敵方的【${clashedEnemyDomain}】！`, 'gold');
       addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 4.8, player.pos.z), `💥 抵銷敵方【${clashedEnemyDomain}】！`, '#ffe066', 28);
     } else {
       showToast(`${cfg.title}！${cfg.desc}`, 'gold');
@@ -16792,6 +16824,55 @@
     updateHUD();
   }
 
+  function performFirePillarsSky() {
+    if (!state.firePillarsSkyUnlocked && !state.unlockedAbilities.includes('fire_pillars_sky')) {
+      showToast('尚未解鎖火之最終式大成【火・火柱鋪天】！（擊敗金神分身再開兩道枷鎖覺醒）', 'warn');
+      return;
+    }
+    if (player.skillFirePillarsSkyCooldown > 0) {
+      showToast(`【火・火柱鋪天】冷卻中（剩餘 ${player.skillFirePillarsSkyCooldown.toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    if (!consumeEnergy(240)) {
+      showToast('靈氣不足！施展【火・火柱鋪天】需要 240 能量。', 'warn');
+      return;
+    }
+    player.skillFirePillarsSkyCooldown = 24.0;
+    player.castingTimer = 0.48;
+
+    const fwdX = Math.sin(player.rotY), fwdZ = Math.cos(player.rotY);
+    const centerX = player.pos.x + fwdX * 18.0;
+    const centerZ = player.pos.z + fwdZ * 18.0;
+    // 天上降下 5 道「天火小成之前的樣子」(hfVisualRad = 14.0)，不斷移動巡遊追蹤敵人，每秒 2 倍基傷 × 7 秒！
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const dist = 16.0;
+      const px = centerX + Math.cos(a) * dist;
+      const pz = centerZ + Math.sin(a) * dist;
+      const py = world.getHeightAt(px, pz);
+      const mesh = window.Entities3D.createPlayerHeavenlyFireMesh(14.0);
+      mesh.position.set(px, py, pz);
+      scene.add(mesh);
+      playerHeavenlyFires.push({
+        mesh,
+        pos: new THREE.Vector3(px, py, pz),
+        timer: 7.0,
+        duration: 7.0,
+        tick: 0.05 + i * 0.04,
+        radius: 17.5,
+        moving: true,
+        moveSpeed: 17.5 + (i % 3) * 2.2,
+        phase: i * 1.25,
+        orbitAngle: a
+      });
+    }
+    AUDIO.heavenSplitExplosion(true);
+    camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.0);
+    spawnRingVfx(new THREE.Vector3(centerX, world.getHeightAt(centerX, centerZ) + 0.5, centerZ), 4.0, 42.0, 0xff5a18, 0.92, 0.4);
+    showToast('🔥 【火・火柱鋪天】火之最終式大成！九天降下 5 道移動通天火柱，每秒造成 2 倍基礎傷害，持續 7 秒！！', 'gold');
+    updateHUD();
+  }
+
   function performSummonSandworm() {
     if (!state.summonSandwormUnlocked && !state.unlockedAbilities.includes('summon_sandworm')) {
       showToast('尚未解鎖【召喚沙蟲】！（擊敗太古噬沙巨蟲王奪得沙蟲傳承）', 'warn');
@@ -16998,10 +17079,38 @@
       }
     }
 
-    // 【火・天火】貫天巨大火光柱：持續 5 秒，每秒造成 2 倍基礎傷害！
+    // 【火・天火】＆【火・火柱鋪天】（5 道移動通天火柱，每秒 2 倍基傷 × 7 秒！）
+    const _hfTargetsForMove = playerHeavenlyFires.some((h) => h.moving) ? _getAllAliveCombatTargets() : null;
     for (let i = playerHeavenlyFires.length - 1; i >= 0; i--) {
       const hf = playerHeavenlyFires[i];
       hf.timer -= dt;
+      if (hf.moving) {
+        // 尋找附近敵人追蹤掃蕩，若無敵人則繞圓巡遊移動！
+        let tgt = null, bestD = 95;
+        if (_hfTargetsForMove) {
+          for (let k = 0; k < _hfTargetsForMove.length; k++) {
+            const t = _hfTargetsForMove[k];
+            if (!t || !t.ref || !t.ref.alive) continue;
+            if (t.ref === thousandFaces && !thousandFaces.engaged) continue;
+            const d = Math.hypot(t.pos.x - hf.pos.x, t.pos.z - hf.pos.z);
+            if (d < bestD) { bestD = d; tgt = t; }
+          }
+        }
+        const spd = hf.moveSpeed || 18.5;
+        if (tgt && bestD > 2.0) {
+          const dx = tgt.pos.x - hf.pos.x, dz = tgt.pos.z - hf.pos.z;
+          const swirl = Math.sin(hf.timer * 3.2 + (hf.phase || 0)) * 0.45;
+          const ang = Math.atan2(dz, dx) + swirl;
+          hf.pos.x += Math.cos(ang) * spd * dt;
+          hf.pos.z += Math.sin(ang) * spd * dt;
+        } else {
+          hf.orbitAngle = (hf.orbitAngle || 0) + dt * 1.45;
+          hf.pos.x += Math.cos(hf.orbitAngle) * spd * 0.8 * dt;
+          hf.pos.z += Math.sin(hf.orbitAngle) * spd * 0.8 * dt;
+        }
+        hf.pos.y = world.getHeightAt(hf.pos.x, hf.pos.z);
+        hf.mesh.position.copy(hf.pos);
+      }
       const u = hf.mesh.userData;
       if (u) {
         u.outer.rotation.y += dt * 4.8;
@@ -21923,6 +22032,60 @@
     }
   }
 
+  // 🥾✨ 【金靴踏空】腳下純金地板生成＆淡出系統 ＋ 【樹妖・樹捆】3D 藤蔓鎖身特效
+  const goldBootSkyTiles = [];
+  let playerTreantBindMesh = null;
+
+  function _spawnGoldBootSkyTile(x, y, z) {
+    if (goldBootSkyTiles.length >= 26) {
+      const old = goldBootSkyTiles.shift();
+      if (old && old.mesh) scene.remove(old.mesh);
+    }
+    const mesh = window.Entities3D.createGoldBootsTileMesh();
+    mesh.position.set(x, y - 0.14, z);
+    scene.add(mesh);
+    goldBootSkyTiles.push({ mesh, life: 1.55, maxLife: 1.55 });
+    player.lastGoldTilePos.set(x, y, z);
+  }
+
+  function updateGoldBootsAndTreantVfx(dt, elapsed) {
+    // 1. 更新空中純金踏腳地板
+    for (let i = goldBootSkyTiles.length - 1; i >= 0; i--) {
+      const gt = goldBootSkyTiles[i];
+      gt.life -= dt;
+      const frac = Math.max(0, gt.life / gt.maxLife);
+      if (gt.mesh.userData) {
+        gt.mesh.userData.plateMat.opacity = frac * 0.92;
+        gt.mesh.userData.rimMat.opacity = frac * 0.95;
+      }
+      gt.mesh.scale.setScalar(0.85 + Math.min(1, (gt.maxLife - gt.life) * 8) * 0.15);
+      if (gt.life <= 0) {
+        scene.remove(gt.mesh);
+        goldBootSkyTiles.splice(i, 1);
+      }
+    }
+    if (player.goldBootsFlight && !player.dead && !player.swordFlight) {
+      player.goldBootsTileTick -= dt;
+      const movedD = Math.hypot(player.pos.x - player.lastGoldTilePos.x, player.pos.z - player.lastGoldTilePos.z);
+      if (movedD >= 2.1 || player.goldBootsTileTick <= 0) {
+        player.goldBootsTileTick = 0.22;
+        _spawnGoldBootSkyTile(player.pos.x, player.pos.y + player.flightAltOffset, player.pos.z);
+      }
+    }
+    // 2. 更新【樹妖・樹捆】纏身藤蔓 3D 特效
+    if ((player.treantBindTimer || 0) > 0 && !player.dead) {
+      if (!playerTreantBindMesh) {
+        playerTreantBindMesh = window.Entities3D.createTreantVineBindMesh();
+        scene.add(playerTreantBindMesh);
+      }
+      playerTreantBindMesh.visible = true;
+      playerTreantBindMesh.position.set(player.pos.x, player.pos.y, player.pos.z);
+      playerTreantBindMesh.rotation.y += dt * 1.6;
+    } else if (playerTreantBindMesh) {
+      playerTreantBindMesh.visible = false;
+    }
+  }
+
   function updateIceSwordFrozenEntities(dt, elapsed) {
     // 1. 遞減所有冰凍目標的冰凍時間並同步冰塊特效，解凍或死亡時碎裂消散！
     iceFrozenBlocks.forEach((rec, ref) => {
@@ -23573,6 +23736,22 @@
       b.meshData.root.visible = false;
       state.goldGodDefeated = (state.goldGodDefeated || 0) + 1;
       if (world && world.setGoldPathHintVisible) world.setGoldPathHintVisible(false);
+      if (world && world.setSwampYaozuSpiralOpened) world.setSwampYaozuSpiralOpened(true);
+
+      // 戰後獎勵 1：再開兩道枷鎖（第 32、33 道，全屬性永久再暴漲 +40%！）
+      if (!state.goldGodShacklesBroken) {
+        state.goldGodShacklesBroken = true;
+        state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 33);
+        if (state._hiddenShackles) {
+          state._hiddenShackles.unlockedCount = Math.max(state._hiddenShackles.unlockedCount || 0, state.shacklesBrokenCount);
+        }
+        spawnGoldenBreakthroughVfx(player.pos);
+      }
+      // 戰後獎勵 2：覺醒火之最終式大成【火・火柱鋪天】
+      state.firePillarsSkyUnlocked = true;
+      unlockAbility('fire_pillars_sky', true);
+      // 戰後獎勵 3：獲得神物【金靴】（連按兩下空格踏金飛空！）
+      state.goldBootsUnlocked = true;
 
       AUDIO.bossVictory();
       gainExp(b.cfg.exp, b.cfg.name);
@@ -23587,7 +23766,8 @@
       markUnsaved();
       updateHUD();
       updateBossHUD();
-      showToast('✨ 擊敗【九大元素之神・金神分身（500 萬血）】！妖族護族機關核心應聲碎裂，妖族核心大門已徹底敞開！獲得 360,000 修為、950,000 靈石與 4 件神品掉落！', 'gold');
+      showToast(`✨ 擊敗【九大元素之神・金神分身】！再開兩道枷鎖（共破 ${state.shacklesBrokenCount} 道）！覺醒火之最終式大成【火・火柱鋪天（5道移動天火柱·2倍傷/s×7s）】並獲得神物【金靴（連按兩下空格踏金飛空）】！`, 'gold');
+      showToast('🌀 【妖族內部開啟】沼澤毒蛟戰場地板已開啟巨型螺旋傳送陣！踩上螺旋後按 [9] 鍵即可潛入妖族內部！', 'warn');
       return;
     }
     updateBossHUD();
@@ -31864,6 +32044,9 @@
 
     if (player.dead) {
       player.swordFlight = false;
+      player.goldBootsFlight = false;
+      player.goldBootsAlt = 0;
+      player.treantBindTimer = 0;
       player.flightAltOffset = 0;
       player.respawnTimer -= dt;
       if (player.respawnTimer <= 0) respawnPlayer();
@@ -32127,6 +32310,7 @@
     if (player.skillSummonSandwormCooldown > 0) player.skillSummonSandwormCooldown = Math.max(0, player.skillSummonSandwormCooldown - dt);
     if (player.skillMeteorFallCooldown > 0) player.skillMeteorFallCooldown = Math.max(0, player.skillMeteorFallCooldown - dt);
     if (player.skillSummonIceDragonCooldown > 0) player.skillSummonIceDragonCooldown = Math.max(0, player.skillSummonIceDragonCooldown - dt);
+    if (player.skillFirePillarsSkyCooldown > 0) player.skillFirePillarsSkyCooldown = Math.max(0, player.skillFirePillarsSkyCooldown - dt);
     if (player.skillGiantWaterBladeCooldown > 0) player.skillGiantWaterBladeCooldown = Math.max(0, player.skillGiantWaterBladeCooldown - dt);
     if (bellStrikeCooldown > 0) bellStrikeCooldown = Math.max(0, bellStrikeCooldown - dt);
     if (player.hurtFlash > 0) player.hurtFlash -= dt;
@@ -32382,6 +32566,9 @@
       } else if ((player.goldIronStunTimer || 0) > 0) {
         player.goldIronStunTimer = Math.max(0, player.goldIronStunTimer - dt);
         player.dashTimer = 0;
+      } else if ((player.treantBindTimer || 0) > 0) {
+        player.treantBindTimer = Math.max(0, player.treantBindTimer - dt);
+        player.dashTimer = 0;
       } else {
         const moveVec = getMoveInputVector();
         if (moveVec.lengthSq() > 0.001) {
@@ -32395,15 +32582,28 @@
         }
       }
 
-      // 御劍飛行高度控制（Space 上升、C / Ctrl 下降）
+      // 御劍飛行 ／ 🥾【金靴踏空】高度控制！
       if (player.swordFlight) {
+        player.goldBootsFlight = false;
         const inHall = world.isInsideGrandHall(player.pos.x, player.pos.z, 0);
         const maxAlt = inHall ? world.HALL_BOUNDS.wallH - 4.2 : 36;
         if (keys['Space']) player.flightAltOffset += 11.5 * dt;
         if (keys['KeyC'] || keys['ControlLeft']) player.flightAltOffset -= 11.5 * dt;
         player.flightAltOffset = Math.max(1.6, Math.min(maxAlt, player.flightAltOffset));
+      } else if (player.goldBootsFlight) {
+        const inHall = world.isInsideGrandHall(player.pos.x, player.pos.z, 0);
+        const maxAlt = inHall ? world.HALL_BOUNDS.wallH - 4.2 : 32;
+        if (keys['KeyC'] || keys['ControlLeft']) {
+          player.goldBootsAlt -= 12.0 * dt;
+          if (player.goldBootsAlt <= 0.4) {
+            player.goldBootsAlt = 0;
+            player.goldBootsFlight = false;
+          }
+        }
+        player.goldBootsAlt = Math.max(0, Math.min(maxAlt, player.goldBootsAlt));
+        player.flightAltOffset += (player.goldBootsAlt - player.flightAltOffset) * Math.min(1, dt * 10);
       } else if (player.flightAltOffset > 0) {
-        // 收劍落地平滑下降
+        // 收劍／收金靴平滑落地
         player.flightAltOffset = Math.max(0, player.flightAltOffset - 18 * dt);
       }
     }
@@ -33333,6 +33533,25 @@
         if (md.legR) md.legR.rotation.x = -sw;
         if (md.armL) md.armL.rotation.x = -sw * 0.8;
         if (md.armR) md.armR.rotation.x = m.attackAnim > 0 ? -1.45 * Math.sin((1 - m.attackAnim / 0.35) * Math.PI) : sw * 0.8;
+      } else if (m.enemyKey === 'yaozu_treant') {
+        // 妖族內部【樹妖】：邁步動畫 ＋ 能力【樹捆】（每 6.2 秒捆住玩家 2 秒！）
+        const sw = moving ? Math.sin(elapsed * 6.8 + m.home.x) * 0.52 : 0;
+        if (md.legL) md.legL.rotation.x = sw;
+        if (md.legR) md.legR.rotation.x = -sw;
+        if (md.armL) md.armL.rotation.x = -sw * 0.65;
+        if (md.armR) md.armR.rotation.x = m.attackAnim > 0 ? -1.55 * Math.sin((1 - m.attackAnim / 0.35) * Math.PI) : sw * 0.65;
+        if (m.vineBindCd === undefined) m.vineBindCd = 0.8 + (i % 3) * 0.35;
+        if (m.vineBindCd > 0) m.vineBindCd -= dt;
+        if (!player.dead && distToPlayer <= (m.cfg.vineBindRange || 15.0) && m.vineBindCd <= 0) {
+          m.vineBindCd = m.cfg.vineBindCd || 6.2;
+          m.attackAnim = 0.35;
+          if (player.dashTimer <= 0) {
+            player.treantBindTimer = Math.max(player.treantBindTimer || 0, m.cfg.vineBindDuration || 2.0);
+            spawnRingVfx(player.pos, 0.8, 5.5, 0x4eff99, 0.85, 0.25);
+            addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '🌿 樹捆！定身 2 秒', '#62ff9b', 22);
+            showToast('🌿 【妖林樹妖・樹捆】粗壯古木藤蔓纏身，被捆住 2 秒無法移動！', 'warn');
+          }
+        }
       } else {
         window.Entities3D.animateThug(md, { moving, attackAnim: m.attackAnim, hitFlash: m.hitFlash }, dt, elapsed);
       }
@@ -34500,6 +34719,26 @@
         overlayCtx.fillStyle = '#ffe066'; overlayCtx.fillText(gTxt, gp.x, gp.y);
       }
     }
+    // 沼澤毒蛟戰場地板【妖族內部螺旋入口】互動提示（碰觸後按 9 潛入！）
+    if (world && world.SWAMP_YAOZU_SPIRAL_POS && (state.goldGodDefeated || 0) > 0 && Math.hypot(player.pos.x - world.SWAMP_YAOZU_SPIRAL_POS.x, player.pos.z - world.SWAMP_YAOZU_SPIRAL_POS.z) <= 16.5) {
+      overlayCtx.save();
+      overlayCtx.font = '800 18px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      overlayCtx.textAlign = 'center';
+      overlayCtx.fillStyle = 'rgba(8, 28, 18, 0.85)';
+      overlayCtx.fillRect(overlayCanvas.width * 0.5 - 240, overlayCanvas.height - 172, 480, 38);
+      overlayCtx.fillStyle = '#7dffbe';
+      overlayCtx.fillText('🌀 已踏上妖族螺旋入口 — 按 [9] 鍵潛入傳送至妖族內部！', overlayCanvas.width * 0.5, overlayCanvas.height - 147);
+      overlayCtx.restore();
+    } else if (world && world.YAOZU_INNER_ENTRY && Math.hypot(player.pos.x - world.YAOZU_INNER_ENTRY.x, player.pos.z - world.YAOZU_INNER_ENTRY.z) <= 16.5) {
+      overlayCtx.save();
+      overlayCtx.font = '800 17px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      overlayCtx.textAlign = 'center';
+      overlayCtx.fillStyle = 'rgba(8, 28, 18, 0.82)';
+      overlayCtx.fillRect(overlayCanvas.width * 0.5 - 210, overlayCanvas.height - 172, 420, 36);
+      overlayCtx.fillStyle = '#ffe066';
+      overlayCtx.fillText('🌀 返回螺旋 — 按 [9] 鍵返回沼澤毒蛟戰場', overlayCanvas.width * 0.5, overlayCanvas.height - 148);
+      overlayCtx.restore();
+    }
     if (goldGodBoss && goldGodBoss.alive && goldGodBoss.inGoldDreamDomain) {
       overlayCtx.save();
       overlayCtx.fillStyle = 'rgba(255, 200, 36, 0.12)';
@@ -35532,6 +35771,9 @@
       } else if (abId === 'summon_ice_dragon') {
         setSlotCd(player.skillSummonIceDragonCooldown, 20.0);
         if (costEl) costEl.textContent = '耗180·冰龍咬5.5倍傷';
+      } else if (abId === 'fire_pillars_sky') {
+        setSlotCd(player.skillFirePillarsSkyCooldown, 24.0);
+        if (costEl) costEl.textContent = '耗240·5道移動天火×7s';
       } else if (abId === 'water_beam') {
         if (cdEl) cdEl.textContent = '';
         if (costEl) costEl.textContent = player.waterBeamActive ? (state.waterBeamMastered ? '大成巨柱噴射中' : '噴射中·跟鼠連爆') : (state.waterBeamMastered ? '大成·3倍巨水柱' : '長按·跟鼠連爆');
@@ -37367,6 +37609,9 @@
       state.meteorFallUnlocked = true;
     } else if (abId === 'summon_ice_dragon') {
       state.summonIceDragonUnlocked = true;
+    } else if (abId === 'fire_pillars_sky') {
+      state.fireElementUnlocked = true;
+      state.firePillarsSkyUnlocked = true;
     } else if (abId === 'one_sword_opens_heaven') {
       state.oneSwordOpensHeavenUnlocked = true;
     } else if (abId === 'water_beam') {
@@ -37788,11 +38033,62 @@
       if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active || ruinsWallAmbushAnim.active || lengShatterExecAnim.active || lengDomainExpandAnim.active || lengDefeatAnim.active || swampBisectExecAnim.active || swampSkewerExecAnim.active || swampDomainExpandAnim.active) return;
 
       const digitMap = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4 };
+      if (e.code === 'Digit9') {
+        if (world && world.SWAMP_YAOZU_SPIRAL_POS && (state.goldGodDefeated || 0) > 0) {
+          const sp = world.SWAMP_YAOZU_SPIRAL_POS;
+          if (Math.hypot(player.pos.x - sp.x, player.pos.z - sp.z) <= 16.5) {
+            const dst = world.YAOZU_INNER_ENTRY;
+            player.pos.set(dst.x, world.getHeightAt(dst.x, dst.z), dst.z);
+            if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
+            if (world.refreshVisibility) world.refreshVisibility(player.pos);
+            AUDIO.bossCharge(true);
+            spawnRingVfx(player.pos, 1.5, 16.0, 0x58ffb2, 0.9, 0.35);
+            showToast('🌀 按下 [9] 潛入妖族螺旋！已傳送至【妖族內部・參天古木妖林】（前方盤踞 3 萬血樹妖）！', 'gold');
+            return;
+          }
+        }
+        if (world && world.YAOZU_INNER_ENTRY) {
+          const ret = world.YAOZU_INNER_ENTRY;
+          if (Math.hypot(player.pos.x - ret.x, player.pos.z - ret.z) <= 16.5) {
+            const dst = world.SWAMP_YAOZU_SPIRAL_POS;
+            player.pos.set(dst.x, world.getHeightAt(dst.x, dst.z), dst.z);
+            if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
+            if (world.refreshVisibility) world.refreshVisibility(player.pos);
+            AUDIO.bossCharge(false);
+            spawnRingVfx(player.pos, 1.5, 16.0, 0xffe066, 0.85, 0.3);
+            showToast('🌀 已經由螺旋返回【迷霧沼澤・毒蛟戰場】！', 'info');
+            return;
+          }
+        }
+      }
       if (e.code === 'Space') {
         e.preventDefault();
         if ((player.goldIronStunTimer || 0) > 0) {
           showToast(`⛓️ 正被【金鐵陣】控制（剩餘 ${player.goldIronStunTimer.toFixed(1)} 秒）！`, 'warn');
-        } else if (!player.swordFlight) performBasicAttack();
+        } else {
+          // 🥾✨ 【金靴】連按兩下空格起飛踏金履空（再次雙擊或按 C 落地）！
+          if (state.goldBootsUnlocked && !player.swordFlight && !e.repeat) {
+            const nowTap = performance.now();
+            if (nowTap - (player.lastSpaceTapTime || 0) <= 360) {
+              player.lastSpaceTapTime = 0;
+              player.goldBootsFlight = !player.goldBootsFlight;
+              if (player.goldBootsFlight) {
+                player.goldBootsAlt = Math.max(9.5, player.flightAltOffset || 9.5);
+                player.flightAltOffset = player.goldBootsAlt;
+                _spawnGoldBootSkyTile(player.pos.x, player.pos.y + player.flightAltOffset, player.pos.z);
+                AUDIO.dash();
+                showToast('🥾✨ 【金靴踏空】連按兩下空格騰空而起！腳下不斷凝結純金地板漫步雲霄（按 C 下降或再連按兩下空格落地）！', 'gold');
+                return;
+              } else {
+                player.goldBootsAlt = 0;
+                showToast('🥾 收起金靴金階，緩緩落回地面！', 'info');
+                return;
+              }
+            }
+            player.lastSpaceTapTime = nowTap;
+          }
+          if (!player.swordFlight) performBasicAttack();
+        }
       } else if (e.code in digitMap) {
         const sIdx = digitMap[e.code];
         if (goldGodBoss && goldGodBoss.alive && goldGodBoss.inGoldDreamDomain) {
@@ -38638,6 +38934,15 @@
           if (playerDomainState.active) endPlayerDomainExpansion(true);
           resetLengWushuangBoss();
           tx = 0; tz = -7155; rotY = Math.PI; yaw = 0; msg = '❄️ 已傳送至【寒霜冰原・太一巡察戰場】！前方為區域守關 300 萬血【聖地巡察使・冷無霜】！'; col = 0x9ef6ff;
+        } else if (dest === 'yaozu_inner') {
+          state.goldGodDefeated = Math.max(1, state.goldGodDefeated || 0);
+          state.goldBootsUnlocked = true;
+          state.firePillarsSkyUnlocked = true;
+          unlockAbility('fire_pillars_sky', true);
+          if (world && world.setSwampYaozuSpiralOpened) world.setSwampYaozuSpiralOpened(true);
+          tx = world.YAOZU_INNER_ENTRY ? world.YAOZU_INNER_ENTRY.x : 420;
+          tz = world.YAOZU_INNER_ENTRY ? world.YAOZU_INNER_ENTRY.z - 18 : -8198;
+          label = '🌿 已傳送至【妖族內部・參天古木妖林】（10隻 3萬血樹妖 · 已同步解鎖金靴＆火柱鋪天）！'; col = 0x58ffb2;
         } else if (dest === 'gold_god') {
           if (world && world.setGoldPathHintVisible) world.setGoldPathHintVisible(true);
           tx = world.HIDDEN_GOLD_PATH_START ? world.HIDDEN_GOLD_PATH_START.x : 0;
@@ -39404,6 +39709,11 @@
       [42, -7840], [-18, -7880], [26, -7895], [-34, -7940], [34, -7945]
     ];
     swampDemonSpots.forEach(([sx, sz]) => mobs.push(createMob({ x: sx, z: sz }, 'swamp_minor_demon')));
+    // 妖族內部・參天古木妖林：10 隻【樹妖】（30,000 血 / 2,000 傷 / 樹捆 2 秒！）
+    [
+      [406, -8265], [434, -8280], [398, -8318], [442, -8335], [414, -8375],
+      [432, -8415], [400, -8455], [440, -8485], [412, -8530], [428, -8575]
+    ].forEach(([tx, tz]) => mobs.push(createMob({ x: tx, z: tz }, 'yaozu_treant')));
 
     initBoss();
     initCorpseDaoist();
@@ -39433,6 +39743,7 @@
     initSwampDragonBoss();
     initGoldGodBoss();
     if (world && world.setGoldPathHintVisible) world.setGoldPathHintVisible((state.swampDragonDefeated || 0) > 0 && !(state.goldGodDefeated > 0));
+    if (world && world.setSwampYaozuSpiralOpened) world.setSwampYaozuSpiralOpened((state.goldGodDefeated || 0) > 0);
     if (world && world.setRuinsNorthWallBroken) {
       world.setRuinsNorthWallBroken(Boolean(state.ruinsWallBroken));
     }
@@ -39708,6 +40019,7 @@
         if (!(lengWushuangBoss && lengWushuangBoss.iceFreezeTimer > 0) && (_bossShouldTick(lengWushuangBoss, 340) || player.pos.z <= -6870 || lengIceProjectiles.length > 0 || lengGiantIceBlocks.length > 0 || lengTenSwords.length > 0 || lengIceDragons.length > 0 || lengFrostGales.length > 0 || lengSpikeRings.length > 0 || lengIceAgeZones.length > 0 || lengIceBlockExplosions.length > 0 || (lengWushuangBoss && (lengWushuangBoss.engaged || lengWushuangBoss.inFrostWorldDomain)))) updateLengWushuangBoss(effDt, simElapsed);
         if (!(swampDragonBoss && swampDragonBoss.iceFreezeTimer > 0) && (_bossShouldTick(swampDragonBoss, 360) || swampSwordQis.length > 0 || swampBreathOrbs.length > 0 || swampBreathExplosions.length > 0 || (swampDragonBoss && (swampDragonBoss.engaged || swampDragonBoss.inMyriadFireDomain)))) updateSwampDragonBoss(effDt, simElapsed);
         if (!(goldGodBoss && goldGodBoss.iceFreezeTimer > 0) && (_bossShouldTick(goldGodBoss, 360) || goldMyriadSpikes.length > 0 || goldGroundSpikes.length > 0 || goldGodWalls.length > 0 || goldColossalBlocks.length > 0 || goldWaistSlashes.length > 0 || goldIronArrays.length > 0 || goldPhantomFists.length > 0 || (goldGodBoss && (goldGodBoss.engaged || goldGodBoss.inGoldDreamDomain)))) updateGoldGodBoss(effDt, simElapsed);
+        updateGoldBootsAndTreantVfx(dt, simElapsed);
         updateIceSwordFrozenEntities(dt, simElapsed);
         updateLengRewardSkillsAndIceSword(dt, simElapsed);
         updatePlayerSandAndFireSkills(dt);

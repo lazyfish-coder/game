@@ -87,6 +87,9 @@ window.World3D = (() => {
   const GOLD_DREAM_ARENA = { x: -640, z: -9200, y: 10.0, radius: 78 };
   const HIDDEN_GOLD_PATH_START = { x: 0, z: 108 };
   const GOLD_GOD_ARENA_CENTER = { x: 0, z: 345 };
+  const SWAMP_YAOZU_SPIRAL_POS = { x: 0, z: -8220 };
+  const YAOZU_INNER_ENTRY = { x: 420, z: -8180 };
+  const YAOZU_INNER_CENTER = { x: 420, z: -8400 };
   const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
   const RIVERBANK_CENTER = { x: 0, z: -1288 };
   const GREAT_RIVER_CENTER = { x: 0, z: -1450 };
@@ -6563,6 +6566,140 @@ window.World3D = (() => {
       scene.add(goldSanctumGroup);
       scene.userData.goldSanctumAnim = { gateGear, sanctumGears, sanctumSkyRing, goldPathHintGroup, hintOrbs };
 
+      // ======================================================================
+      // 破開妖族護族機關（擊敗金神分身）後開啟：
+      // ① 沼澤毒蛟戰場地板【妖族內部螺旋入口】(0, 6, -8220) — 踩上去按 9 潛入妖族內部！
+      // ② 【妖族內部・參天古木妖林】(420, 6, -8180..-8640) — 樹妖領地！
+      // ======================================================================
+      const spiralC = document.createElement('canvas'); spiralC.width = spiralC.height = 512;
+      const spg = spiralC.getContext('2d');
+      spg.translate(256, 256);
+      const spRad = spg.createRadialGradient(0, 0, 10, 0, 0, 248);
+      spRad.addColorStop(0, 'rgba(255, 242, 160, 0.96)');
+      spRad.addColorStop(0.28, 'rgba(56, 232, 148, 0.85)');
+      spRad.addColorStop(0.68, 'rgba(18, 92, 62, 0.72)');
+      spRad.addColorStop(1, 'rgba(8, 28, 18, 0)');
+      spg.fillStyle = spRad;
+      spg.beginPath(); spg.arc(0, 0, 248, 0, Math.PI * 2); spg.fill();
+      for (let arm = 0; arm < 5; arm++) {
+        const baseA = (arm / 5) * Math.PI * 2;
+        spg.strokeStyle = arm % 2 === 0 ? 'rgba(255, 224, 102, 0.92)' : 'rgba(120, 255, 186, 0.88)';
+        spg.lineWidth = 11;
+        spg.beginPath();
+        for (let k = 0; k <= 34; k++) {
+          const f = k / 34;
+          const a = baseA + f * 4.4;
+          const rr = 14 + f * 222;
+          if (k === 0) spg.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          else spg.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        spg.stroke();
+      }
+      const spiralTex = new THREE.CanvasTexture(spiralC);
+
+      const makeSpiralPortal = (x, y, z) => {
+        const grp = new THREE.Group();
+        grp.position.set(x, y, z);
+        const disc = new THREE.Mesh(
+          new THREE.CircleGeometry(12.5, 40),
+          new THREE.MeshBasicMaterial({ map: spiralTex, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false })
+        );
+        disc.rotation.x = -Math.PI * 0.5; disc.position.y = 0.22;
+        const outerRing = new THREE.Mesh(
+          new THREE.TorusGeometry(12.2, 0.52, 8, 40),
+          new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.88 })
+        );
+        outerRing.rotation.x = Math.PI * 0.5; outerRing.position.y = 0.35;
+        const innerVortex = new THREE.Mesh(
+          new THREE.CylinderGeometry(7.2, 2.2, 16, 20, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0x4effa6, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
+        );
+        innerVortex.position.y = 8.0;
+        grp.add(disc, outerRing, innerVortex);
+        grp.userData = { disc, outerRing, innerVortex };
+        return grp;
+      };
+
+      const swampYaozuSpiralGroup = makeSpiralPortal(SWAMP_YAOZU_SPIRAL_POS.x, 6.0, SWAMP_YAOZU_SPIRAL_POS.z);
+      swampYaozuSpiralGroup.visible = false; // 擊敗金神分身破開妖族護族機關後自動開啟！
+      scene.add(swampYaozuSpiralGroup);
+
+      // ② 【妖族內部・參天古木妖林】 (x: 280..560, z: -8140..-8660, y = 6.0)
+      const yaozuInnerGroup = new THREE.Group();
+      const yiGroundC = document.createElement('canvas'); yiGroundC.width = yiGroundC.height = 512;
+      const yig = yiGroundC.getContext('2d');
+      yig.fillStyle = '#15291c'; yig.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 650; i++) {
+        yig.fillStyle = i % 3 === 0 ? 'rgba(46,120,76,0.35)' : 'rgba(24,52,32,0.45)';
+        yig.beginPath(); yig.arc((i * 73) % 512, (i * 139) % 512, 6 + (i % 14), 0, Math.PI * 2); yig.fill();
+      }
+      // 中央古玉妖石大道
+      yig.fillStyle = 'rgba(54, 78, 60, 0.55)';
+      yig.fillRect(216, 0, 80, 512);
+      const yiGroundTex = new THREE.CanvasTexture(yiGroundC);
+      yiGroundTex.wrapS = yiGroundTex.wrapT = THREE.RepeatWrapping;
+      yiGroundTex.repeat.set(3, 5);
+      const yiFloor = new THREE.Mesh(new THREE.PlaneGeometry(290, 560), new THREE.MeshLambertMaterial({ map: yiGroundTex }));
+      yiFloor.rotation.x = -Math.PI * 0.5;
+      yiFloor.position.set(YAOZU_INNER_CENTER.x, 6.02, YAOZU_INNER_CENTER.z);
+      yaozuInnerGroup.add(yiFloor);
+
+      // 返回沼澤的螺旋出口（踩上按 9 返回沼澤毒蛟戰場）
+      const yaozuReturnSpiral = makeSpiralPortal(YAOZU_INNER_ENTRY.x, 6.0, YAOZU_INNER_ENTRY.z);
+      yaozuInnerGroup.add(yaozuReturnSpiral);
+
+      // 28 棵參天古妖靈木＋發光翡翠妖紋＋遠處妖族古殿剪影
+      const yiBarkMat = new THREE.MeshStandardMaterial({ color: 0x2b1e16, roughness: 0.88 });
+      const yiCanopyMat = new THREE.MeshStandardMaterial({ color: 0x164a2e, emissive: 0x082416, emissiveIntensity: 0.35, roughness: 0.72 });
+      const yiGlowMat = new THREE.MeshBasicMaterial({ color: 0x58ffb2, transparent: true, opacity: 0.82 });
+      const yiGoldMat = new THREE.MeshStandardMaterial({ color: 0xd9a838, emissive: 0x6b4608, emissiveIntensity: 0.4, metalness: 0.8, roughness: 0.25 });
+      const yiTrunkGeo = new THREE.CylinderGeometry(1.8, 3.2, 26, 8);
+      const yiRootGeo = new THREE.ConeGeometry(2.6, 8.5, 5);
+      const yiCanopyGeo = new THREE.DodecahedronGeometry(9.5, 1);
+      for (let i = 0; i < 28; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const row = Math.floor(i / 2);
+        const tx = YAOZU_INNER_CENTER.x + side * (26 + (i % 4) * 24);
+        const tz = -8165 - row * 34;
+        const tr = new THREE.Mesh(yiTrunkGeo, yiBarkMat); tr.position.set(tx, 19, tz);
+        const can = new THREE.Mesh(yiCanopyGeo, yiCanopyMat); can.scale.set(1.25, 0.72, 1.25); can.position.set(tx, 33, tz);
+        const runeRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.18, 6, 16), yiGlowMat);
+        runeRing.rotation.x = Math.PI * 0.5; runeRing.position.set(tx, 12.5, tz);
+        yaozuInnerGroup.add(tr, can, runeRing);
+        for (let r = 0; r < 3; r++) {
+          const ra = (r / 3) * Math.PI * 2 + i;
+          const rt = new THREE.Mesh(yiRootGeo, yiBarkMat);
+          rt.position.set(tx + Math.cos(ra) * 3.0, 8.2, tz + Math.sin(ra) * 3.0);
+          rt.rotation.set(Math.sin(ra) * 0.55, 0, -Math.cos(ra) * 0.55);
+          yaozuInnerGroup.add(rt);
+        }
+      }
+      // 妖族內部古石拱門牌坊 (z = -8235)
+      const yiArch = new THREE.Group(); yiArch.position.set(YAOZU_INNER_CENTER.x, 6.0, -8235);
+      for (const s of [-1, 1]) {
+        const p1 = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 22, 8), yiBarkMat); p1.position.set(s * 14, 11, 0);
+        const lnt = new THREE.Mesh(new THREE.OctahedronGeometry(1.4, 0), yiGlowMat); lnt.position.set(s * 14, 23.2, 0);
+        yiArch.add(p1, lnt);
+      }
+      const archTop = new THREE.Mesh(new THREE.BoxGeometry(34, 3.0, 3.6), yiGoldMat); archTop.position.set(0, 21.5, 0);
+      yiArch.add(archTop);
+      yaozuInnerGroup.add(yiArch);
+
+      // 妖族靈林飄浮螢綠靈孢粒子
+      const yiSporeCount = 260;
+      const yiSporePos = new Float32Array(yiSporeCount * 3);
+      for (let i = 0; i < yiSporeCount; i++) {
+        yiSporePos[i * 3] = YAOZU_INNER_CENTER.x + (Math.random() - 0.5) * 240;
+        yiSporePos[i * 3 + 1] = 7.5 + Math.random() * 24;
+        yiSporePos[i * 3 + 2] = YAOZU_INNER_CENTER.z + (Math.random() - 0.5) * 480;
+      }
+      const yiSporeGeo = new THREE.BufferGeometry();
+      yiSporeGeo.setAttribute('position', new THREE.BufferAttribute(yiSporePos, 3));
+      const yiSpores = new THREE.Points(yiSporeGeo, new THREE.PointsMaterial({ color: 0x7dffbe, size: 0.95, transparent: true, opacity: 0.82, depthWrite: false }));
+      yaozuInnerGroup.add(yiSpores);
+      scene.add(yaozuInnerGroup);
+      scene.userData.yaozuSpiralAnim = { swampYaozuSpiralGroup, yaozuReturnSpiral, yiSpores };
+
       // 核心廣場外圍城牆碰撞（配合四座角樓與連接城牆）
       boxWalls.push({ minX: -162, maxX: -154, minZ: -2598, maxZ: -2529, minY: 9.0, maxY: 42.0 });
       boxWalls.push({ minX: -162, maxX: -76, minZ: -2598, maxZ: -2590, minY: 9.0, maxY: 42.0 });
@@ -7309,6 +7446,12 @@ window.World3D = (() => {
         }
       }
 
+      // 【妖族內部・參天古木妖林】邊界約束
+      if (posObj.x >= 260 && posObj.z <= -8120 && posObj.z >= -8720) {
+        posObj.x = Math.max(292, Math.min(548, posObj.x));
+        posObj.z = Math.max(-8655, Math.min(-8155, posObj.z));
+      }
+
       // 新手村後方【隱密窄小路】與【妖族護族機關・黃金神殿核心】邊界碰撞（絕不掉出戰場！）
       if (posObj.z > 106 && posObj.z < 228) {
         posObj.x = Math.max(-3.6, Math.min(3.6, posObj.x));
@@ -7679,6 +7822,19 @@ window.World3D = (() => {
         }
       }
 
+      // 驅動沼澤毒蛟地板【妖族螺旋入口】與【妖族內部】返回螺旋旋轉！
+      const ysa = scene.userData.yaozuSpiralAnim;
+      if (ysa && fz < -7900 && fz > -8850) {
+        for (const sp of [ysa.swampYaozuSpiralGroup, ysa.yaozuReturnSpiral]) {
+          if (sp && sp.visible && sp.userData) {
+            sp.userData.disc.rotation.z -= dt * 1.45;
+            sp.userData.outerRing.rotation.z += dt * 0.95;
+            sp.userData.innerVortex.rotation.y -= dt * 2.2;
+          }
+        }
+        if (ysa.yiSpores && fx > 240) ysa.yiSpores.position.y = Math.sin(elapsed * 1.1) * 0.85;
+      }
+
       // 身處【迷霧毒瘴沼澤】時，驅動冒泡毒潭、低空飄移迷霧雲層、毒瘴孢子與龍骨星陣！
       const msa = scene.userData.mistySwampAnim;
       if (msa && fz < -7520 && fz > -8550) {
@@ -7989,6 +8145,14 @@ window.World3D = (() => {
       GOLD_DREAM_ARENA,
       HIDDEN_GOLD_PATH_START,
       GOLD_GOD_ARENA_CENTER,
+      SWAMP_YAOZU_SPIRAL_POS,
+      YAOZU_INNER_ENTRY,
+      YAOZU_INNER_CENTER,
+      setSwampYaozuSpiralOpened: (flag) => {
+        if (scene.userData.yaozuSpiralAnim && scene.userData.yaozuSpiralAnim.swampYaozuSpiralGroup) {
+          scene.userData.yaozuSpiralAnim.swampYaozuSpiralGroup.visible = Boolean(flag);
+        }
+      },
       setGoldPathHintVisible: (flag) => {
         if (scene.userData.goldSanctumAnim && scene.userData.goldSanctumAnim.goldPathHintGroup) {
           scene.userData.goldSanctumAnim.goldPathHintGroup.visible = Boolean(flag);

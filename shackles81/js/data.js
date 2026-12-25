@@ -1863,6 +1863,60 @@ window.GAME_DATA = (() => {
           weakStunDuration: 5.0 // 斬碎 3 個剪影破幻境，姥姥暈眩虛弱 5 秒！
         }
       }
+    },
+    boss_roc_king: {
+      id: 'boss_roc_king',
+      name: '金翅大鵬王',
+      shortName: '金翅大鵬王',
+      title: '懸空山巔 Boss・妖族極速之王',
+      maxHp: 7500000,        // 血量 750 萬！
+      exp: 620000,
+      spiritStones: 1600000,
+      moveSpeed: 28.0,
+      hoverAlt: 18.0,        // 平時常駐飛在天上！
+      aggroRange: 140,
+      leashRange: 380,
+      respawnTime: 180,
+      skills: {
+        dashAndBreath: {
+          name: '衝刺・炙熱吐息',
+          retreatDist: 200.0,  // 先往後飛 200 公尺
+          dashSpeed: 300.0,    // 以 300 速極速衝撞
+          dashDamage: 8500,    // 衝撞 8,500 傷
+          breathDuration: 5.0, // 銜接炙熱光線吐息 5 秒
+          breathDps: 3500      // 光線每秒 3,500 傷
+        },
+        galeGust: {
+          name: '狂風',
+          damage: 10000,       // 雙翅一拍掀起狂風 10,000 傷
+          knockbackDist: 100.0 // 吹飛玩家 100 公尺！
+        },
+        extremeDive: {
+          name: '極限',
+          skyHeight: 300.0,    // 飛至天空 300 公尺處
+          diveSpeed: 500.0,    // 以 500 速垂直轟砸下來
+          centerSize: 10.0,    // 中心點 10×10 公尺
+          centerDamage: 12000, // 中心傷害 12,000
+          outerSize: 100.0,    // 其餘 100×100 公尺
+          outerDamage: 2000    // 外圍傷害 2,000
+        },
+        searingCarry: {
+          name: '炙熱',
+          dashSpeed: 300.0,    // 收翅降下以 300 速衝刺而來
+          totalDamage: 10000   // 刺中後帶到高空再用光線打下來，共計 10,000 傷！
+        },
+        backClawFrenzy: {
+          name: '爪擊',
+          duration: 3.0,       // 瞬移背後瘋狂爪擊 3 秒
+          dps: 3500            // 每秒 3,500 傷
+        },
+        skyCircleDive: {
+          name: '盤旋',
+          duration: 10.0,      // 上空瘋狂盤旋 10 秒
+          diveCount: 5,        // 共降下來攻擊 5 次
+          diveDamage: 8000     // 每次傷害 8,000！
+        }
+      }
     }
   };
 
@@ -2190,6 +2244,22 @@ window.GAME_DATA = (() => {
       category: '古木千手神通',
       costText: '耗200·8木手抓握3s·1倍傷/s＋吸血10%·CD22s',
       desc: '擊敗妖族古木林 Boss【千手樹妖・姥姥】再開兩道枷鎖覺醒的木系神通！於目標區域召喚 8 隻青靈巨木手抓握周圍敵人 3 秒，每秒造成基礎傷害 1 倍的絞殺傷害，並將造成傷害的 10% 轉化為自身氣血回復！（冷卻 22 秒）'
+    },
+    time_slow: {
+      id: 'time_slow',
+      name: '時間・時間緩速',
+      icon: '⏳',
+      category: '時間之力',
+      costText: '耗200·全世界0.5倍速×10秒·CD30s',
+      desc: '擊敗懸空山巔速度之王【金翅大鵬王】再開兩道枷鎖解開的時間之力！發動後整個世界（所有敵人、Boss 與攻擊彈道）進入 0.5 倍慢動作持續 10 秒，唯有你行動如常！（冷卻 30 秒）'
+    },
+    roc_gale: {
+      id: 'roc_gale',
+      name: '風・狂風',
+      icon: '🌪️',
+      category: '大鵬神通',
+      costText: '耗160·金色狂風4.5倍基傷＋擊飛·CD16s',
+      desc: '擊敗【金翅大鵬王】奪得的妖族狂風神通！展袖拍出遮天金色狂風巨浪橫掃前方，對沿途敵人造成 4.5 倍基礎傷害並將敵陣猛烈吹飛！（冷卻 16 秒）'
     }
   };
 
@@ -2305,13 +2375,26 @@ window.GAME_DATA = (() => {
       id: 'relic_blood_lantern',
       name: '枯心血燈',
       slot: 'accessory',
-      rarity: 'rainbow',
+      rarity: 'artifact',
       bonus: 140,
       isBloodLantern: true,
       lifestealPct: 0.01,
       lifestealCap: 2500,
       locked: true,
       desc: '【彩色神飾】擊敗千年樹精【千手樹妖・姥姥】奪得的精血妖燈（能量上限 +140%）！裝備後每次攻擊命中皆會吸取造成傷害的 1% 轉化為自身氣血（單次上限 2,500 血量，續戰極強！）。'
+    };
+  }
+
+  function createRocWingsArmor() {
+    return {
+      id: 'relic_roc_wings_armor',
+      name: '金鵬神翼（翅膀）',
+      slot: 'armor',
+      rarity: 'artifact',
+      bonus: 160,
+      isRocWingsArmor: true,
+      locked: true,
+      desc: '【彩色神甲・飛行神翼】擊敗【金翅大鵬王】獲得的純金神翼裝甲（血量上限 +160%）！裝備後背後顯化大鵬金翼，按 [F] 鍵（或連按兩下空格）即可零耗氣絲滑飛翔，空中按 [Space] 上升、[C] 下降，高速 360° 自由滑翔戰鬥！'
     };
   }
 
@@ -2345,6 +2428,7 @@ window.GAME_DATA = (() => {
     createReviveAmulet,
     createIceSpecialSword,
     createBloodLanternAccessory,
+    createRocWingsArmor,
     rollEquipment,
     rollMobDrop,
     rollBossDrop,

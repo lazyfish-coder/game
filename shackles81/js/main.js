@@ -114,6 +114,10 @@
     laolaoDefeated: 0,                // 擊敗妖族古木林 Boss【千手樹妖・姥姥】次數
     laolaoShacklesBroken: false,      // 擊敗姥姥再開兩道枷鎖（第 34、35 道）
     thousandHandsVineUnlocked: false, // 木系神通【木・千手藤獄】
+    rocKingDefeated: 0,               // 擊敗懸空山巔 Boss【金翅大鵬王】次數
+    rocKingShacklesBroken: false,     // 擊敗大鵬王再開兩道枷鎖（第 36、37 道）
+    timeSlowUnlocked: false,          // 時間之力：【時間・時間緩速】(0.5倍速×10s·CD30s)
+    rocGaleUnlocked: false,           // 大鵬神通：【風・狂風】
     hasIceSpecialSword: false,        // 特級冰特種神器：【冰劍・太一寒霜】
     swampDragonDefeated: 0,           // 擊敗第四章迷霧沼澤 Boss【沼澤毒蛟】次數
     foodFullness: 0,              // 無主之城餐館飽食度（0~5，吃滿 5 次即吃飽，隨時間慢慢消化！）
@@ -474,6 +478,12 @@
     }
     if (state.thousandHandsVineUnlocked && !state.unlockedAbilities.includes('thousand_hands_vine_prison')) {
       state.unlockedAbilities.push('thousand_hands_vine_prison');
+    }
+    if (state.timeSlowUnlocked && !state.unlockedAbilities.includes('time_slow')) {
+      state.unlockedAbilities.push('time_slow');
+    }
+    if (state.rocGaleUnlocked && !state.unlockedAbilities.includes('roc_gale')) {
+      state.unlockedAbilities.push('roc_gale');
     }
     state.abilitySlots = Array.isArray(parsed.abilitySlots) && parsed.abilitySlots.length === DATA.MAX_ABILITY_SLOTS
       ? parsed.abilitySlots.slice()
@@ -1182,6 +1192,8 @@
     else if (abilityId === 'summon_ice_dragon') performSummonIceDragon();
     else if (abilityId === 'fire_pillars_sky') performFirePillarsSky();
     else if (abilityId === 'thousand_hands_vine_prison') performThousandHandsVinePrison();
+    else if (abilityId === 'time_slow') performTimeSlow();
+    else if (abilityId === 'roc_gale') performRocGale();
     else if (abilityId === 'giant_water_blade') performGiantWaterBlade();
     else if (abilityId === 'water_beam') {
       if (player.waterBeamActive) stopWaterBeam();
@@ -1272,6 +1284,11 @@
     skillSummonIceDragonCooldown: 0,
     skillFirePillarsSkyCooldown: 0,
     skillThousandHandsVineCooldown: 0,
+    skillTimeSlowCooldown: 0,
+    timeSlowTimer: 0,
+    skillRocGaleCooldown: 0,
+    wingsFlight: false,
+    wingsAlt: 0,
     laolaoBloodVineTimer: 0,
     laolaoBloodVineTick: 0,
     treantBindTimer: 0,
@@ -6582,6 +6599,7 @@
       if (swampDragonBoss && swampDragonBoss.alive && inR(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(d, true);
       if (goldGodBoss && goldGodBoss.alive && inR(goldGodBoss.pos, 4.4)) damageGoldGodBoss(d, true);
       if (laolaoBoss && laolaoBoss.alive && inR(laolaoBoss.pos, 5.4)) damageLaolaoBoss(d, true);
+      if (rocKingBoss && rocKingBoss.alive && inR(rocKingBoss.pos, 8.5)) damageRocKingBoss(d, true);
       laolaoShadows.forEach((sh) => { if (sh.alive && inR(sh.pos, 2.2)) damageLaolaoShadow(sh, d, true); });
       laolaoDecoys.forEach((dc) => { if (dc.alive && inR(dc.pos, 2.8)) damageLaolaoDecoy(dc, d); });
       garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.4)) damageGarudaGuard(gg, d, true); });
@@ -10424,7 +10442,7 @@
       [gateGolemBoss, damageGateGolemBoss, 700, 2.9], [secondElderBoss, damageSecondElderBoss, 550, 2.8], [firstElderBoss, damageFirstElderBoss, 650, 2.8],
       [sectMasterBoss, damageSectMasterBoss, 750, 3.0], [berserkApeBoss, damageBerserkApeBoss, 850, 3.8], [redScorpionBoss, damageRedScorpionBoss, 1000, 3.4],
       [sandwormKingBoss, damageSandwormKingBoss, 1500, 14.0], [garudaPriestBoss, damageGarudaPriestBoss, 1200, 3.8],
-      [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8], [goldGodBoss, damageGoldGodBoss, 4500, 4.4], [laolaoBoss, damageLaolaoBoss, 4500, 5.4]
+      [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8], [goldGodBoss, damageGoldGodBoss, 4500, 4.4], [laolaoBoss, damageLaolaoBoss, 4500, 5.4], [rocKingBoss, damageRocKingBoss, 5500, 7.2]
     ];
     bosses.forEach(([b, fn, atk, radius]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, isBoss: true, radius, hit: (d) => fn(d, true), atk }); });
     return list;
@@ -12264,6 +12282,7 @@
     if (swampDragonBoss && swampDragonBoss.alive) hitTarget('swamp_dragon', swampDragonBoss.pos, 5.5, () => damageSwampDragonBoss(dmg, true));
     if (goldGodBoss && goldGodBoss.alive) hitTarget('gold_god', goldGodBoss.pos, 4.4, () => damageGoldGodBoss(dmg, true));
     if (laolaoBoss && laolaoBoss.alive) hitTarget('laolao', laolaoBoss.pos, 5.4, () => damageLaolaoBoss(dmg, true));
+    if (rocKingBoss && rocKingBoss.alive) hitTarget('roc_king', rocKingBoss.pos, 8.5, () => damageRocKingBoss(dmg, true));
     laolaoShadows.forEach((sh, si) => { if (sh.alive) hitTarget('laolao_shadow_' + si, sh.pos, 2.4, () => damageLaolaoShadow(sh, dmg, true)); });
     laolaoDecoys.forEach((dc, di) => { if (dc.alive) hitTarget('laolao_decoy_' + di, dc.pos, 3.0, () => damageLaolaoDecoy(dc, dmg)); });
     garudaSummonedGuards.forEach((gg, gi) => { if (gg.alive) hitTarget('garuda_guard_' + gi, gg.pos, 2.5, () => damageGarudaGuard(gg, dmg, true)); });
@@ -21991,6 +22010,7 @@
     if (r === swampDragonBoss) h = 5.2;
     else if (r === goldGodBoss) h = 4.6;
     else if (r === laolaoBoss) h = 6.2;
+    else if (r === rocKingBoss) h = 7.5;
     else if (r === sandwormKingBoss) h = 8.0;
     else if (r === giantTurtleBoss || r === berserkApeBoss) h = 3.2;
     else if (t.isBoss) h = 2.4;
@@ -22044,6 +22064,7 @@
       if (targetRef === swampDragonBoss) bossScale = 3.4;
       else if (targetRef === goldGodBoss) bossScale = 3.0;
       else if (targetRef === laolaoBoss) bossScale = 3.6;
+      else if (targetRef === rocKingBoss) bossScale = 4.2;
       else if (targetRef === sandwormKingBoss) bossScale = 6.2;
       _attachOrRefreshIceBlock(targetRef, targetPos, bossScale);
       AUDIO.bossCharge(false);
@@ -22777,7 +22798,7 @@
 
   function startSwampDomainExpandCutscene() {
     const b = swampDragonBoss;
-    if (!b || !b.alive || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active) return;
+    if (!b || !b.alive || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active || rocAmbushAnim.active || rocSearingCarryAnim.active) return;
     clearHeldInputs();
     closeModals();
     _cleanupSwampDomainExpandAnim();
@@ -24793,6 +24814,7 @@
       updateBossHUD();
       showToast(`🌳 斬殺古木林千年樹精【千手樹妖・姥姥（650 萬血）】！再開兩道枷鎖（共破 ${state.shacklesBrokenCount} 道）！覺醒【木・千手藤獄（8木手抓握3s＋吸血10%）】並獲得彩色吸血神飾【枯心血燈】！`, 'gold');
       showToast('📜 【姥姥遺言線索】「屠村當晚的中州聖地強者……也曾闖入妖族聖殿索取那件東西……去問妖皇吧……」', 'warn');
+      if (rocKingBoss && rocKingBoss.alive && !rocAmbushAnim.active) startRocAmbushCutscene();
       return;
     }
     updateBossHUD();
@@ -25174,6 +25196,807 @@
 
     if (b.meshData && b.meshData.root) {
       b.meshData.root.position.copy(b.pos);
+      b.meshData.root.rotation.y = b.rotY;
+    }
+  }
+
+
+  // ============================================================================
+  // 懸空山巔 Boss：【金翅大鵬王】（750 萬血 · 妖族速度之王 · 6 大極速空戰絕技！）
+  // 出場：擊敗姥姥後直接出現在身後，狂風將玩家吹越一座巨山直抵懸空山巔戰場 (740, 72, -8720)！
+  // 戰後獎勵：再開兩道枷鎖（#36・#37）＋時間之力【時間緩速(0.5倍×10s/CD30s)】＋【金鵬神翼（翅膀裝甲）】＋【風・狂風】！
+  // ============================================================================
+  let rocKingBoss = null;
+  const rocGaleWaves = [];           // Boss 狂風巨浪
+  const rocExtremeExplosions = [];   // Boss 極限大爆炸
+  const rocClawVfxList = [];         // Boss 爪擊殘影
+  const playerRocGaleWaves = [];     // 玩家獎勵能力【風・狂風】
+  let rocSolarBeamMesh = null;
+  let rocExtremeWarnMesh = null;
+  let rocAmbushAnim = { active: false, timer: 0, startPos: new THREE.Vector3(), endPos: new THREE.Vector3(), galeMesh: null };
+  let rocSearingCarryAnim = { active: false, timer: 0, basePos: new THREE.Vector3(), beamed: false, beamMesh: null };
+
+  function isPlayerWearingRocWingsArmor() {
+    const arm = state.equipped && state.equipped.armor;
+    return Boolean(arm && (arm.isRocWingsArmor || arm.id === 'relic_roc_wings_armor' || (arm.name && arm.name.includes('金鵬神翼'))));
+  }
+
+  function toggleRocWingsFlight() {
+    if (!isPlayerWearingRocWingsArmor()) return false;
+    player.wingsFlight = !player.wingsFlight;
+    if (player.wingsFlight) {
+      player.swordFlight = false;
+      player.goldBootsFlight = false;
+      player.wingsAlt = Math.max(5.0, player.flightAltOffset || 5.0);
+      player.flightAltOffset = player.wingsAlt;
+      AUDIO.dash();
+      spawnRingVfx(player.pos, 1.0, 7.5, 0xffd23f, 0.85, 0.25);
+      showToast('🦅✨ 【金鵬神翼】展翅絲滑起飛！零耗氣高速自由飛翔（按 Space 上升、C 下降、F 收翅落地）！', 'gold');
+    } else {
+      player.wingsAlt = 0;
+      showToast('🦅 收起【金鵬神翼】，平順落回地面！', 'info');
+    }
+    return true;
+  }
+
+  function performTimeSlow() {
+    if (!state.timeSlowUnlocked && !state.unlockedAbilities.includes('time_slow')) {
+      showToast('尚未解鎖時間之力【時間・時間緩速】！（擊敗金翅大鵬王開兩鎖覺醒）', 'warn');
+      return;
+    }
+    if (player.skillTimeSlowCooldown > 0) {
+      showToast(`【時間・時間緩速】冷卻中（剩餘 ${player.skillTimeSlowCooldown.toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    if (!consumeEnergy(200)) { showToast('靈氣不足！（需 200 能量）', 'warn'); return; }
+    player.skillTimeSlowCooldown = 30.0;
+    player.timeSlowTimer = 10.0;
+    player.castingTimer = 0.36;
+    AUDIO.bellToll();
+    spawnRingVfx(player.pos, 2.0, 46.0, 0x7df9ff, 0.92, 0.45);
+    showToast('⏳ 【時間之力・時間緩速】發動！整個世界進入 0.5 倍慢動作持續 10 秒，唯你行動如常！（冷卻 30 秒）', 'gold');
+    updateHUD();
+  }
+
+  function performRocGale() {
+    if (!state.rocGaleUnlocked && !state.unlockedAbilities.includes('roc_gale')) {
+      showToast('尚未解鎖【風・狂風】！（擊敗金翅大鵬王獲得）', 'warn');
+      return;
+    }
+    if (player.skillRocGaleCooldown > 0) {
+      showToast(`【風・狂風】冷卻中（剩餘 ${player.skillRocGaleCooldown.toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    if (!consumeEnergy(160)) { showToast('靈氣不足！（需 160 能量）', 'warn'); return; }
+    player.skillRocGaleCooldown = 16.0;
+    player.castingTimer = 0.35;
+    const stats = getComputedStats();
+    const dmg = Math.max(50, Math.round(stats.attack * 4.5));
+    const dir = new THREE.Vector3(Math.sin(player.rotY), 0, Math.cos(player.rotY)).normalize();
+    const orig = new THREE.Vector3(player.pos.x + dir.x * 3.0, player.pos.y + 1.5, player.pos.z + dir.z * 3.0);
+    const mesh = window.Entities3D.createRocGaleWaveMesh(1.55);
+    mesh.position.copy(orig);
+    mesh.lookAt(orig.clone().add(dir));
+    scene.add(mesh);
+    playerRocGaleWaves.push({ mesh, pos: orig, dir, speed: 56.0, radius: 15.5, damage: dmg, life: 1.65, hitSet: new Set() });
+    AUDIO.bossHeavySlam();
+    AUDIO.swordWave();
+    showToast('🌪️ 【風・狂風】展袖捲起遮天金色颶風（4.5 倍基傷＋猛烈吹飛沿途敵陣）！', 'gold');
+    updateHUD();
+  }
+
+  function updatePlayerRocGaleWaves(dt) {
+    if (playerRocGaleWaves.length === 0) return;
+    const targets = _getAllAliveCombatTargets();
+    for (let i = playerRocGaleWaves.length - 1; i >= 0; i--) {
+      const g = playerRocGaleWaves[i];
+      g.life -= dt;
+      g.pos.addScaledVector(g.dir, g.speed * dt);
+      g.mesh.position.copy(g.pos);
+      if (g.mesh.userData && g.mesh.userData.torus) g.mesh.userData.torus.rotation.z += dt * 12.0;
+      for (let k = 0; k < targets.length; k++) {
+        const t = targets[k];
+        if (!t || !t.ref || !t.ref.alive || g.hitSet.has(t.ref)) continue;
+        if (Math.hypot(t.pos.x - g.pos.x, t.pos.z - g.pos.z) <= g.radius + (t.radius || 2.0)) {
+          g.hitSet.add(t.ref);
+          t.hit(g.damage, true);
+          // 猛烈吹飛敵人（小怪吹飛 24m，Boss 吹退 10m！）
+          const push = t.isBoss ? 10.0 : 24.0;
+          t.pos.x += g.dir.x * push;
+          t.pos.z += g.dir.z * push;
+          if (!t.isBoss && t.ref.meshData && t.ref.meshData.root) t.ref.meshData.root.position.copy(t.pos);
+          spawnSparkBurst(t.pos, 0xffe066, 8, 9.0);
+        }
+      }
+      if (g.life <= 0) { scene.remove(g.mesh); playerRocGaleWaves.splice(i, 1); }
+    }
+  }
+
+  function initRocKingBoss() {
+    if (!world || !world.ROC_PEAK_CENTER) return;
+    const cfg = DATA.ENEMIES.boss_roc_king;
+    const c = world.ROC_PEAK_CENTER;
+    const gy = world.getHeightAt(c.x, c.z); // 72.0m 懸空山巔！
+    const md = window.Entities3D.createRocKingBossMesh();
+    md.root.position.set(c.x, gy + (cfg.hoverAlt || 18.0), c.z);
+    scene.add(md.root);
+
+    rocKingBoss = {
+      cfg,
+      meshData: md,
+      home: new THREE.Vector3(c.x, gy, c.z),
+      pos: new THREE.Vector3(c.x, gy, c.z),
+      flyAlt: cfg.hoverAlt || 18.0,
+      rotY: 0,
+      hp: cfg.maxHp,
+      maxHp: cfg.maxHp,
+      alive: true,
+      engaged: false,
+      respawnTimer: 0,
+      hitFlash: 0,
+      state: 'hover',
+      stateTimer: 0,
+      subPhase: '',
+      skillCooldown: 2.0,
+      skillCycle: 0,
+      dashStart: new THREE.Vector3(),
+      dashTarget: new THREE.Vector3(),
+      dashHit: false,
+      breathTick: 0,
+      breathAim: new THREE.Vector3(),
+      extremeTarget: new THREE.Vector3(),
+      clawTick: 0,
+      circleAngle: 0,
+      circleDivesDone: 0,
+      circleDivePhase: 'orbit',
+      circleDiveTarget: new THREE.Vector3(),
+      circleDiveHit: false
+    };
+  }
+
+  function clearRocKingEffects() {
+    while (rocGaleWaves.length) { const g = rocGaleWaves.pop(); if (g.mesh) scene.remove(g.mesh); }
+    while (rocExtremeExplosions.length) { const e = rocExtremeExplosions.pop(); if (e.mesh) scene.remove(e.mesh); }
+    while (rocClawVfxList.length) { const c = rocClawVfxList.pop(); if (c.mesh) scene.remove(c.mesh); }
+    if (rocSolarBeamMesh) rocSolarBeamMesh.visible = false;
+    if (rocExtremeWarnMesh) { scene.remove(rocExtremeWarnMesh); rocExtremeWarnMesh = null; }
+  }
+
+  function resetRocKingBoss() {
+    const b = rocKingBoss;
+    if (!b) return;
+    clearRocKingEffects();
+    b.engaged = false;
+    b.hp = b.maxHp;
+    b.pos.copy(b.home);
+    b.flyAlt = b.cfg.hoverAlt || 18.0;
+    b.rotY = 0;
+    b.state = 'hover';
+    b.stateTimer = 0;
+    b.skillCooldown = 2.0;
+    b.skillCycle = 0;
+    if (b.meshData) {
+      b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+      b.meshData.root.rotation.set(0, 0, 0);
+      b.meshData.root.visible = b.alive;
+    }
+    updateBossHUD();
+  }
+
+  // 🎬 【金翅大鵬王登場過場】：打敗姥姥後出現在玩家身後，雙翅一拍狂風將玩家吹越整座大山直抵懸空山巔！
+  function startRocAmbushCutscene() {
+    const b = rocKingBoss;
+    if (!b || !b.alive || !world.ROC_PEAK_CENTER) return;
+    clearHeldInputs();
+    closeModals();
+    const a = rocAmbushAnim;
+    a.active = true;
+    a.timer = 0;
+    a.startPos.copy(player.pos);
+    const dst = world.ROC_PEAK_CENTER;
+    a.endPos.set(dst.x, 72.0, dst.z + 56);
+
+    // 大鵬王直接現身在玩家正身後！
+    const bx = player.pos.x - 14, bz = player.pos.z;
+    b.pos.set(bx, world.getHeightAt(bx, bz), bz);
+    b.flyAlt = 10.0;
+    b.rotY = Math.PI * 0.5;
+    if (b.meshData) {
+      b.meshData.root.visible = true;
+      b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+      b.meshData.root.rotation.y = b.rotY;
+    }
+    if (a.galeMesh) scene.remove(a.galeMesh);
+    a.galeMesh = window.Entities3D.createRocGaleWaveMesh(2.4);
+    a.galeMesh.visible = false;
+    scene.add(a.galeMesh);
+
+    const cine = document.getElementById('cinema-bars');
+    if (cine) cine.classList.remove('hidden');
+    const sub = document.getElementById('cinema-subtitle');
+    if (sub) sub.textContent = '🦅 剛斬殺千手樹妖，身後驟然金影遮天——妖族速度之王【金翅大鵬王（750萬血）】現身！！';
+    AUDIO.bossCharge(true);
+    camCtrl.shakeIntensity = 1.6;
+  }
+
+  function updateRocAmbushCutscene(dt, elapsed) {
+    const a = rocAmbushAnim;
+    const b = rocKingBoss;
+    a.timer += dt;
+    const t = a.timer;
+    const sub = document.getElementById('cinema-subtitle');
+
+    if (b && b.meshData) {
+      b.meshData.wingL.rotation.z = Math.sin(elapsed * 14) * 0.55;
+      b.meshData.wingR.rotation.z = -Math.sin(elapsed * 14) * 0.55;
+    }
+
+    if (t < 0.95) {
+      camera.position.set(player.pos.x + 22, player.pos.y + 14, player.pos.z + 24);
+      camera.lookAt(b.pos.x, b.pos.y + 12, b.pos.z);
+    } else if (t < 2.75) {
+      // 雙翅猛拍狂風把玩家吹飛越過 96m 巨山直抵懸空山巔！
+      const p = (t - 0.95) / 1.8;
+      if (a.galeMesh) {
+        a.galeMesh.visible = true;
+        a.galeMesh.position.copy(player.pos);
+        a.galeMesh.rotation.y = Math.PI * 0.5;
+        a.galeMesh.scale.setScalar(0.8 + p * 1.4);
+      }
+      if (sub) sub.textContent = '🌪️ 金翅大鵬王雙翅一拍掀起遮天金色狂風——你被直接吹飛越過整座大山，拋向萬丈雲海之上的【懸空山巔】！！';
+      const curX = a.startPos.x + (a.endPos.x - a.startPos.x) * p;
+      const curZ = a.startPos.z + (a.endPos.z - a.startPos.z) * p;
+      const arcY = a.startPos.y + (a.endPos.y - a.startPos.y) * p + Math.sin(p * Math.PI) * 95.0;
+      player.pos.set(curX, arcY, curZ);
+      if (player.meshData) {
+        player.meshData.root.position.copy(player.pos);
+        player.meshData.root.rotation.x = p * Math.PI * 4;
+      }
+      camera.position.set(curX - 24, arcY + 18, curZ + 38);
+      camera.lookAt(curX, arcY, curZ);
+    } else {
+      player.pos.copy(a.endPos);
+      if (player.meshData) {
+        player.meshData.root.position.copy(player.pos);
+        player.meshData.root.rotation.x = 0;
+      }
+      if (b) {
+        b.pos.set(world.ROC_PEAK_CENTER.x, 72.0, world.ROC_PEAK_CENTER.z - 28);
+        b.flyAlt = b.cfg.hoverAlt || 18.0;
+        b.engaged = true;
+        b.state = 'hover';
+        b.skillCooldown = 2.0;
+        if (b.meshData) b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+      }
+      if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
+      if (sub) sub.textContent = '🦅 落腳【懸空山巔】！金翅大鵬王凌空盤踞雲巔，準備迎戰妖族極速之王！！';
+      camera.position.set(player.pos.x, player.pos.y + 14, player.pos.z + 28);
+      camera.lookAt(b.pos.x, b.pos.y + 20, b.pos.z);
+    }
+
+    if (t >= 3.25) {
+      a.active = false;
+      if (a.galeMesh) { scene.remove(a.galeMesh); a.galeMesh = null; }
+      const cine = document.getElementById('cinema-bars');
+      if (cine) cine.classList.add('hidden');
+      showToast('🦅 【懸空山巔 Boss・金翅大鵬王（750 萬血）】凌空降臨！小心 200m 極速衝刺、300m 高空極限大爆與 100m 狂風吹飛！！', 'warn');
+      updateBossHUD();
+    }
+  }
+
+  // 🎬 【炙熱】被大鵬王刺中 → 抓飛至 90m 高空 → 炙熱金光束狠狠打落地面（共計 10,000 傷！）
+  function startRocSearingCarryAnim() {
+    const a = rocSearingCarryAnim;
+    a.active = true;
+    a.timer = 0;
+    a.beamed = false;
+    a.basePos.copy(player.pos);
+    clearHeldInputs();
+    if (a.beamMesh) scene.remove(a.beamMesh);
+    a.beamMesh = window.Entities3D.createRocSolarBeamMesh();
+    a.beamMesh.visible = false;
+    scene.add(a.beamMesh);
+    const cine = document.getElementById('cinema-bars');
+    if (cine) cine.classList.remove('hidden');
+    const sub = document.getElementById('cinema-subtitle');
+    if (sub) sub.textContent = '🔥 【金翅大鵬王・炙熱】利爪貫穿抓住你，振翅直衝九十公尺高空！！';
+    AUDIO.bossHeavySlam();
+  }
+
+  function updateRocSearingCarryAnim(dt, elapsed) {
+    const a = rocSearingCarryAnim;
+    const b = rocKingBoss;
+    a.timer += dt;
+    const t = a.timer;
+    const sub = document.getElementById('cinema-subtitle');
+    const gy = world.getHeightAt(a.basePos.x, a.basePos.z);
+
+    if (t < 1.1) {
+      const p = t / 1.1;
+      const alt = p * 88.0;
+      player.pos.set(a.basePos.x, gy + alt, a.basePos.z);
+      if (b) { b.pos.set(a.basePos.x, gy, a.basePos.z); b.flyAlt = alt + 6.0; }
+    } else if (t < 2.05) {
+      const p = (t - 1.1) / 0.95;
+      const alt = 88.0 * (1 - p * p);
+      player.pos.set(a.basePos.x, gy + alt, a.basePos.z);
+      if (b) { b.pos.set(a.basePos.x, gy, a.basePos.z); b.flyAlt = 94.0; }
+      if (a.beamMesh) {
+        a.beamMesh.visible = true;
+        const mouth = new THREE.Vector3(a.basePos.x, gy + 94.0, a.basePos.z);
+        a.beamMesh.position.copy(mouth);
+        a.beamMesh.lookAt(player.pos);
+        a.beamMesh.scale.set(1.2, 1.2, Math.max(4, mouth.distanceTo(player.pos)));
+      }
+      if (sub) sub.textContent = '☀️ 金翅大鵬王於高空張喙噴出炙熱太陽金光——把你從百米高空狠狠轟墜大地（共計 10,000 傷）！！';
+    } else {
+      player.pos.set(a.basePos.x, gy, a.basePos.z);
+      if (!a.beamed) {
+        a.beamed = true;
+        if (a.beamMesh) a.beamMesh.visible = false;
+        damagePlayer((b && b.cfg.skills.searingCarry.totalDamage) || 10000, '🔥 金翅大鵬王・炙熱高空轟落');
+        AUDIO.bossHeavySlam();
+        camCtrl.shakeIntensity = 3.2;
+        spawnRingVfx(player.pos, 2.0, 28.0, 0xffb820, 0.95, 0.35);
+      }
+    }
+    if (player.meshData) player.meshData.root.position.copy(player.pos);
+    if (b && b.meshData) b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+    camera.position.set(player.pos.x + 28, player.pos.y + 14, player.pos.z + 32);
+    camera.lookAt(player.pos.x, player.pos.y + 2, player.pos.z);
+
+    if (t >= 2.55) {
+      a.active = false;
+      if (a.beamMesh) { scene.remove(a.beamMesh); a.beamMesh = null; }
+      const cine = document.getElementById('cinema-bars');
+      if (cine) cine.classList.add('hidden');
+      if (b) { b.flyAlt = b.cfg.hoverAlt || 18.0; b.state = 'hover'; b.skillCooldown = 2.4; }
+    }
+  }
+
+  function damageRocKingBoss(dmg, isHeavy = false) {
+    const b = rocKingBoss;
+    if (!b || !b.alive) return;
+    if (!b.engaged) { b.engaged = true; updateBossHUD(); }
+    b.hp = Math.max(0, b.hp - dmg);
+    b.hitFlash = 0.14;
+    AUDIO.hit(isHeavy);
+    addFloatingText(
+      new THREE.Vector3(b.pos.x + (Math.random() - 0.5) * 4.0, b.pos.y + b.flyAlt + 13.0, b.pos.z),
+      `${isHeavy ? '💥' : ''}-${Math.round(dmg).toLocaleString()}`,
+      isHeavy ? '#ffe066' : '#fff5c4',
+      isHeavy ? 26 : 19
+    );
+
+    if (b.hp <= 0) {
+      b.alive = false;
+      b.engaged = false;
+      b.respawnTimer = b.cfg.respawnTime || 180;
+      clearRocKingEffects();
+      if (b.meshData) b.meshData.root.visible = false;
+      state.rocKingDefeated = (state.rocKingDefeated || 0) + 1;
+
+      // 戰後獎勵 1：再開兩道枷鎖（#36・#37，解開時間之力！）
+      if (!state.rocKingShacklesBroken) {
+        state.rocKingShacklesBroken = true;
+        state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 37);
+        if (state._hiddenShackles) {
+          state._hiddenShackles.unlockedCount = Math.max(state._hiddenShackles.unlockedCount || 0, state.shacklesBrokenCount);
+          if (!state._hiddenShackles.unlockedElements.includes('time')) state._hiddenShackles.unlockedElements.push('time');
+        }
+        spawnGoldenBreakthroughVfx(player.pos);
+      }
+      // 戰後獎勵 2：解開時間之力 → 能力【時間・時間緩速】（全世界 0.5 倍速 10 秒 / CD 30 秒！）
+      state.timeSlowUnlocked = true;
+      unlockAbility('time_slow', true);
+      // 戰後獎勵 3：獲得能力【風・狂風】
+      state.rocGaleUnlocked = true;
+      unlockAbility('roc_gale', true);
+      // 戰後獎勵 4：獲得翅膀裝甲【金鵬神翼（翅膀）】（裝備即長出金翼，絲滑直接飛起來！）
+      const wingsArmor = DATA.createRocWingsArmor();
+      const hasWings = state.inventory.some((it) => it && it.id === wingsArmor.id) || (state.equipped.armor && state.equipped.armor.id === wingsArmor.id);
+      if (!hasWings) state.inventory.push(wingsArmor);
+
+      AUDIO.bossVictory();
+      gainExp(b.cfg.exp, b.cfg.name);
+      gainSpiritStones(b.cfg.spiritStones || 1600000, player.pos);
+      for (let i = 0; i < 4; i++) {
+        spawnLootOrb(new THREE.Vector3(player.pos.x + (i - 1.5) * 3.0, player.pos.y + 0.5, player.pos.z), DATA.rollBossDrop());
+      }
+      spawnRingVfx(b.pos, 3.0, 56.0, 0xffd23f, 0.95, 0.48);
+      markUnsaved();
+      updateHUD();
+      updateBossHUD();
+      showToast(`🦅 斬殺懸空山巔速度之王【金翅大鵬王（750 萬血）】！再開兩道枷鎖（共破 ${state.shacklesBrokenCount} 道）解開時間之力！獲得【時間緩速（0.5倍速×10s）】、【風・狂風】與翅膀裝甲【金鵬神翼（裝備後按 F 或雙擊空白絲滑飛翔）】！！`, 'gold');
+      return;
+    }
+    updateBossHUD();
+  }
+
+  function updateRocKingBoss(dt, elapsed) {
+    const b = rocKingBoss;
+    if (!b) return;
+
+    // 1. 更新場上已釋放特效（狂風巨浪、極限爆炸、爪擊殘影）
+    for (let i = rocGaleWaves.length - 1; i >= 0; i--) {
+      const g = rocGaleWaves[i];
+      g.life -= dt;
+      g.pos.addScaledVector(g.dir, g.speed * dt);
+      g.mesh.position.copy(g.pos);
+      if (g.mesh.userData && g.mesh.userData.torus) g.mesh.userData.torus.rotation.z += dt * 12.0;
+      if (!g.hit && !player.dead && Math.hypot(player.pos.x - g.pos.x, player.pos.z - g.pos.z) <= 18.0) {
+        g.hit = true;
+        if (player.dashTimer <= 0) {
+          damagePlayer(g.damage, '🌪️ 金翅大鵬王・狂風');
+          player.goldKnockVel.set(g.dir.x * (g.knockDist / 0.5), 0, g.dir.z * (g.knockDist / 0.5));
+          player.goldKnockTimer = 0.5;
+          camCtrl.shakeIntensity = 2.6;
+          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.2, player.pos.z), '🌪️ 狂風吹飛 100m！', '#ffe066', 28);
+        } else {
+          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '✨ 衝刺穿過狂風！', '#7dffbe', 22);
+        }
+      }
+      if (g.life <= 0) { scene.remove(g.mesh); rocGaleWaves.splice(i, 1); }
+    }
+
+    for (let i = rocExtremeExplosions.length - 1; i >= 0; i--) {
+      const ex = rocExtremeExplosions[i];
+      ex.timer += dt;
+      const p = Math.min(1, ex.timer / ex.duration);
+      const u = ex.mesh.userData;
+      if (u) {
+        u.dome.scale.setScalar(1 + p * 2.4); u.dome.material.opacity = 0.55 * (1 - p);
+        u.innerDome.scale.setScalar(1 + p * 2.8); u.innerDome.material.opacity = 0.7 * (1 - p);
+        u.pillar.scale.set(1 + p * 0.8, 1 + p * 0.5, 1 + p * 0.8); u.pillar.material.opacity = 0.82 * (1 - p);
+        if (u.cap) { u.cap.scale.set(1.4 + p * 1.1, 0.55 + p * 0.4, 1.4 + p * 1.1); u.cap.material.opacity = 0.65 * (1 - p); }
+        u.rings.forEach((r, idx) => { r.scale.setScalar(1 + p * (2.6 + idx * 0.8)); r.material.opacity = 0.9 * (1 - p); });
+        u.chunks.forEach((c) => { c.mesh.position.x += c.vx * dt; c.mesh.position.y += c.vy * dt; c.mesh.position.z += c.vz * dt; c.vy -= 42 * dt; });
+      }
+      if (p >= 1) { scene.remove(ex.mesh); rocExtremeExplosions.splice(i, 1); }
+    }
+
+    for (let i = rocClawVfxList.length - 1; i >= 0; i--) {
+      const cl = rocClawVfxList[i];
+      cl.life -= dt;
+      if (cl.mesh.userData && cl.mesh.userData.mat) cl.mesh.userData.mat.opacity = Math.max(0, cl.life / 0.25);
+      if (cl.life <= 0) { scene.remove(cl.mesh); rocClawVfxList.splice(i, 1); }
+    }
+
+    if (!b.alive) {
+      b.respawnTimer -= dt;
+      if (b.respawnTimer <= 0) {
+        b.alive = true; b.hp = b.maxHp; resetRocKingBoss();
+      }
+      return;
+    }
+
+    // 巨翼拍動動畫（收翅俯衝時緊收雙翼，平時霸氣高空振翅！）
+    const tucked = (b.state === 'dash_and_breath' && b.subPhase === 'dash') || (b.state === 'extreme_dive' && b.subPhase === 'dive') || b.state === 'searing_carry';
+    if (b.meshData) {
+      if (tucked) {
+        b.meshData.wingL.rotation.z = -0.95;
+        b.meshData.wingR.rotation.z = 0.95;
+        b.meshData.wingL.rotation.y = 0.85;
+        b.meshData.wingR.rotation.y = -0.85;
+      } else {
+        const fl = Math.sin(elapsed * 7.5);
+        b.meshData.wingL.rotation.z = fl * 0.48;
+        b.meshData.wingR.rotation.z = -fl * 0.48;
+        b.meshData.wingL.rotation.y = 0;
+        b.meshData.wingR.rotation.y = 0;
+      }
+      b.meshData.solarCore.rotation.y += dt * 3.5;
+      if (b.hitFlash > 0) {
+        b.hitFlash = Math.max(0, b.hitFlash - dt);
+        b.meshData.flashMaterials.forEach((m) => m.emissive.setHex(b.hitFlash > 0 ? 0xffffff : 0x995a06));
+      }
+    }
+
+    const sk = b.cfg.skills;
+    const distHome = Math.hypot(player.pos.x - b.home.x, player.pos.z - b.home.z);
+    const inPlayerDom = playerDomainState.active && player.pos.z <= -8900;
+
+    if (!b.engaged) {
+      if (!player.dead && !inPlayerDom && distHome <= b.cfg.aggroRange && Math.abs(player.pos.y - b.home.y) <= 60) {
+        b.engaged = true;
+        AUDIO.bossCharge(true);
+        showToast('🦅 妖族速度之王【金翅大鵬王（750 萬血）】展翼懸浮於懸空山巔之上！「跟得上本王的速度嗎？！」', 'warn');
+        updateBossHUD();
+      }
+      b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt + Math.sin(elapsed * 2.5) * 1.2, b.pos.z);
+      return;
+    }
+
+    if (player.dead || (!inPlayerDom && distHome > b.cfg.leashRange)) {
+      resetRocKingBoss();
+      return;
+    }
+
+    const dx = player.pos.x - b.pos.x, dz = player.pos.z - b.pos.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    b.rotY = Math.atan2(dx, dz);
+
+    // 技能 1：【衝刺 → 銜接吐息】後飛 200m → 300 速衝撞 (8,500傷) → 直飛上天噴射 5 秒炙熱光線 (3,500傷/秒)！
+    if (b.state === 'dash_and_breath') {
+      b.stateTimer += dt;
+      if (b.subPhase === 'retreat') {
+        const p = Math.min(1, b.stateTimer / 0.85);
+        b.pos.lerpVectors(b.dashStart, b.dashTarget, p);
+        b.flyAlt = 22.0 + Math.sin(p * Math.PI) * 12.0;
+        if (p >= 1) {
+          b.subPhase = 'dash';
+          b.stateTimer = 0;
+          b.dashStart.copy(b.pos);
+          const adx = player.pos.x - b.pos.x, adz = player.pos.z - b.pos.z;
+          const ad = Math.hypot(adx, adz) || 1;
+          b.dashTarget.set(player.pos.x + (adx / ad) * 18, b.home.y, player.pos.z + (adz / ad) * 18);
+          b.dashHit = false;
+          AUDIO.dash();
+          AUDIO.bossHeavySlam();
+        }
+      } else if (b.subPhase === 'dash') {
+        const totalD = Math.max(10, b.dashStart.distanceTo(b.dashTarget));
+        const dur = totalD / (sk.dashAndBreath.dashSpeed || 300.0); // 300 m/s 極速衝撞！
+        const p = Math.min(1, b.stateTimer / Math.max(0.18, dur));
+        b.pos.lerpVectors(b.dashStart, b.dashTarget, p);
+        b.flyAlt = 22.0 * (1 - p) + 3.0;
+        if (!b.dashHit && !player.dead && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= 10.5) {
+          b.dashHit = true;
+          if (player.dashTimer <= 0) {
+            damagePlayer(sk.dashAndBreath.dashDamage || 8500, '🦅 金翅大鵬王・300速衝刺');
+            spawnRingVfx(player.pos, 2.0, 22.0, 0xffd23f, 0.92, 0.28);
+          }
+        }
+        if (p >= 1) {
+          b.subPhase = 'breath';
+          b.stateTimer = 0;
+          b.breathTick = 0.05;
+          b.breathAim.copy(player.pos);
+          if (!rocSolarBeamMesh) {
+            rocSolarBeamMesh = window.Entities3D.createRocSolarBeamMesh();
+            scene.add(rocSolarBeamMesh);
+          }
+          rocSolarBeamMesh.visible = true;
+          AUDIO.bossCharge(true);
+          showToast('☀️ 【金翅大鵬王・銜接吐息】衝撞後直衝天際，嘴中噴出 5 秒炙熱金光線（3,500 傷/秒）！！', 'warn');
+        }
+      } else {
+        // 衝上高空並持續 5 秒追蹤噴射炙熱光線！
+        b.flyAlt = Math.min(34.0, b.flyAlt + dt * 55.0);
+        const tx = player.pos.x - b.breathAim.x, tz = player.pos.z - b.breathAim.z;
+        const td = Math.hypot(tx, tz);
+        if (td > 0.1) { const mv = Math.min(td, 46.0 * dt); b.breathAim.x += (tx / td) * mv; b.breathAim.z += (tz / td) * mv; }
+        b.breathAim.y = world.getHeightAt(b.breathAim.x, b.breathAim.z) + 1.5;
+        const mouth = new THREE.Vector3(b.pos.x, b.pos.y + b.flyAlt + 11.5, b.pos.z);
+        if (rocSolarBeamMesh) {
+          rocSolarBeamMesh.visible = true;
+          rocSolarBeamMesh.position.copy(mouth);
+          rocSolarBeamMesh.lookAt(b.breathAim);
+          rocSolarBeamMesh.scale.set(1, 1, Math.max(4, mouth.distanceTo(b.breathAim)));
+        }
+        b.breathTick -= dt;
+        if (b.breathTick <= 0 && !player.dead) {
+          b.breathTick = 0.25;
+          if (Math.hypot(player.pos.x - b.breathAim.x, player.pos.z - b.breathAim.z) <= 6.2) {
+            damagePlayer(Math.round((sk.dashAndBreath.breathDps || 3500) * 0.25), '☀️ 金翅大鵬王・炙熱吐息');
+          }
+        }
+        if (b.stateTimer >= (sk.dashAndBreath.breathDuration || 5.0)) {
+          if (rocSolarBeamMesh) rocSolarBeamMesh.visible = false;
+          b.flyAlt = b.cfg.hoverAlt || 18.0;
+          b.state = 'hover';
+          b.skillCooldown = 2.4;
+        }
+      }
+      b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+      b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    // 技能 3：【極限】飛至天空 300 公尺 → 以 500 速轟砸下來引發 100×100 大爆炸（中心 10×10 12,000 傷 / 其餘 2,000 傷！）
+    if (b.state === 'extreme_dive') {
+      b.stateTimer += dt;
+      if (b.subPhase === 'ascend') {
+        const p = Math.min(1, b.stateTimer / 0.95);
+        b.flyAlt = 18.0 + p * ((sk.extremeDive.skyHeight || 300.0) - 18.0);
+        if (p >= 1) {
+          b.subPhase = 'dive';
+          b.stateTimer = 0;
+          b.pos.set(b.extremeTarget.x, b.extremeTarget.y, b.extremeTarget.z);
+          AUDIO.dash();
+        }
+      } else {
+        const diveDur = (sk.extremeDive.skyHeight || 300.0) / (sk.extremeDive.diveSpeed || 500.0); // 0.6s 500 速垂直轟砸！
+        const p = Math.min(1, b.stateTimer / Math.max(0.25, diveDur));
+        b.flyAlt = (sk.extremeDive.skyHeight || 300.0) * (1 - p);
+        if (p >= 1) {
+          b.flyAlt = b.cfg.hoverAlt || 18.0;
+          if (rocExtremeWarnMesh) { scene.remove(rocExtremeWarnMesh); rocExtremeWarnMesh = null; }
+          const exMesh = window.Entities3D.createSwampBreathExplosionMesh();
+          exMesh.scale.setScalar(1.25);
+          exMesh.position.copy(b.extremeTarget);
+          scene.add(exMesh);
+          rocExtremeExplosions.push({ mesh: exMesh, timer: 0, duration: 1.5 });
+          AUDIO.bossHeavySlam();
+          camCtrl.shakeIntensity = 3.8;
+          if (!player.dead) {
+            const adx = Math.abs(player.pos.x - b.extremeTarget.x);
+            const adz = Math.abs(player.pos.z - b.extremeTarget.z);
+            const halfC = (sk.extremeDive.centerSize || 10.0) * 0.5;
+            const halfO = (sk.extremeDive.outerSize || 100.0) * 0.5;
+            if (adx <= halfC && adz <= halfC) {
+              damagePlayer(sk.extremeDive.centerDamage || 12000, '💥 金翅大鵬王・極限核心直擊（12,000傷）');
+            } else if (adx <= halfO && adz <= halfO) {
+              damagePlayer(sk.extremeDive.outerDamage || 2000, '💥 金翅大鵬王・極限大爆炸波及');
+            }
+          }
+          b.state = 'hover';
+          b.skillCooldown = 2.8;
+        }
+      }
+      b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+      b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    // 技能 4：【炙熱】收翅降下以 300 速朝玩家衝刺而來 → 刺中帶到高空再用光線打下來（共 10,000 傷！）
+    if (b.state === 'searing_carry') {
+      b.stateTimer += dt;
+      const totalD = Math.max(8, b.dashStart.distanceTo(b.dashTarget));
+      const dur = totalD / (sk.searingCarry.dashSpeed || 300.0);
+      const p = Math.min(1, b.stateTimer / Math.max(0.22, dur));
+      b.pos.lerpVectors(b.dashStart, b.dashTarget, p);
+      b.flyAlt = 20.0 * (1 - p) + 1.5;
+      if (p >= 1) {
+        if (!player.dead && player.dashTimer <= 0 && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= 12.5) {
+          startRocSearingCarryAnim();
+          return;
+        } else {
+          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '✨ 閃過炙熱俯衝！', '#7dffbe', 22);
+          b.flyAlt = b.cfg.hoverAlt || 18.0;
+          b.state = 'hover';
+          b.skillCooldown = 2.4;
+        }
+      }
+      b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+      b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    // 技能 5：【爪擊】瞬移到玩家背後 → 瘋狂爪擊 3 秒（每秒 3,500 傷！）
+    if (b.state === 'back_claw_frenzy') {
+      b.stateTimer += dt;
+      b.clawTick -= dt;
+      const backX = player.pos.x - Math.sin(player.rotY) * 5.2;
+      const backZ = player.pos.z - Math.cos(player.rotY) * 5.2;
+      b.pos.set(backX, world.getHeightAt(backX, backZ), backZ);
+      b.flyAlt = 3.0;
+      if (b.clawTick <= 0 && !player.dead) {
+        b.clawTick = 0.25;
+        const cm = window.Entities3D.createRocClawSlashMesh();
+        cm.position.set(player.pos.x, player.pos.y + 1.8, player.pos.z);
+        cm.rotation.y = Math.random() * Math.PI * 2;
+        scene.add(cm);
+        rocClawVfxList.push({ mesh: cm, life: 0.25 });
+        AUDIO.hit(true);
+        if (Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= 10.5 && player.dashTimer <= 0) {
+          damagePlayer(Math.round((sk.backClawFrenzy.dps || 3500) * 0.25), '🦅 金翅大鵬王・背後爪擊');
+        }
+      }
+      if (b.stateTimer >= (sk.backClawFrenzy.duration || 3.0)) {
+        b.flyAlt = b.cfg.hoverAlt || 18.0;
+        b.state = 'hover';
+        b.skillCooldown = 2.4;
+      }
+      b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+      b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    // 技能 6：【盤旋】飛到玩家上空瘋狂盤旋 10 秒 → 共降下來 5 次攻擊玩家（每次 8,000 傷！）
+    if (b.state === 'sky_circle_dive') {
+      b.stateTimer += dt;
+      const totalDur = sk.skyCircleDive.duration || 10.0;
+      const slotDur = totalDur / (sk.skyCircleDive.diveCount || 5); // 每 2.0 秒一次俯衝！
+      const localT = b.stateTimer % slotDur;
+      b.circleAngle += dt * 4.2;
+      if (localT < slotDur * 0.68) {
+        b.circleDiveHit = false;
+        const ox = player.pos.x + Math.cos(b.circleAngle) * 30.0;
+        const oz = player.pos.z + Math.sin(b.circleAngle) * 30.0;
+        b.pos.set(ox, world.getHeightAt(ox, oz), oz);
+        b.flyAlt = 30.0;
+        b.circleDiveTarget.copy(player.pos);
+      } else {
+        // 俯衝降下猛擊！
+        const dp = (localT - slotDur * 0.68) / (slotDur * 0.32);
+        const tri = dp < 0.5 ? (dp * 2) : ((1 - dp) * 2);
+        const ox = b.circleDiveTarget.x + Math.cos(b.circleAngle) * 30.0 * (1 - tri);
+        const oz = b.circleDiveTarget.z + Math.sin(b.circleAngle) * 30.0 * (1 - tri);
+        b.pos.set(ox, world.getHeightAt(ox, oz), oz);
+        b.flyAlt = 30.0 * (1 - tri) + 2.0;
+        if (!b.circleDiveHit && dp >= 0.45) {
+          b.circleDiveHit = true;
+          b.circleDivesDone += 1;
+          AUDIO.bossHeavySlam();
+          spawnRingVfx(b.circleDiveTarget, 1.5, 16.0, 0xffd23f, 0.9, 0.25);
+          if (!player.dead && player.dashTimer <= 0 && Math.hypot(player.pos.x - b.circleDiveTarget.x, player.pos.z - b.circleDiveTarget.z) <= 11.5) {
+            damagePlayer(sk.skyCircleDive.diveDamage || 8000, `🦅 金翅大鵬王・盤旋第 ${b.circleDivesDone} 撲`);
+          }
+        }
+      }
+      if (b.stateTimer >= totalDur) {
+        b.flyAlt = b.cfg.hoverAlt || 18.0;
+        b.state = 'hover';
+        b.skillCooldown = 2.6;
+      }
+      b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+      b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    // 常駐高空懸浮盤旋追擊
+    b.flyAlt = (b.cfg.hoverAlt || 18.0) + Math.sin(elapsed * 2.8) * 1.8;
+    if (dist > 26.0) {
+      const spd = b.cfg.moveSpeed || 28.0;
+      b.pos.x += (dx / dist) * spd * dt;
+      b.pos.z += (dz / dist) * spd * dt;
+      b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
+    }
+
+    b.skillCooldown -= dt;
+    if (b.skillCooldown <= 0) {
+      const order = ['dash_and_breath', 'gale_gust', 'extreme_dive', 'searing_carry', 'back_claw_frenzy', 'sky_circle_dive'];
+      const chosen = order[b.skillCycle % order.length];
+      b.skillCycle += 1;
+
+      if (chosen === 'dash_and_breath') {
+        b.state = 'dash_and_breath'; b.subPhase = 'retreat'; b.stateTimer = 0;
+        b.dashStart.copy(b.pos);
+        const backX = -dx / dist, backZ = -dz / dist;
+        const retDist = sk.dashAndBreath.retreatDist || 200.0;
+        b.dashTarget.set(player.pos.x + backX * retDist, b.home.y, player.pos.z + backZ * retDist);
+        AUDIO.dash();
+        showToast('🦅 【金翅大鵬王・衝刺】先往後狂飛 200 公尺蓄勢，即將以 300 速撞擊（8,500傷）並銜接 5 秒炙熱光線吐息！！', 'warn');
+      } else if (chosen === 'gale_gust') {
+        const dir = new THREE.Vector3(dx / dist, 0, dz / dist);
+        const orig = new THREE.Vector3(b.pos.x, player.pos.y + 1.5, b.pos.z);
+        const gm = window.Entities3D.createRocGaleWaveMesh(2.2);
+        gm.position.copy(orig); gm.lookAt(orig.clone().add(dir));
+        scene.add(gm);
+        rocGaleWaves.push({ mesh: gm, pos: orig, dir, speed: 78.0, damage: sk.galeGust.damage || 10000, knockDist: sk.galeGust.knockbackDist || 100.0, hit: false, life: 2.2 });
+        b.skillCooldown = 2.4;
+        AUDIO.bossHeavySlam();
+        showToast('🌪️ 【金翅大鵬王・狂風】雙翅一拍掀起遮天狂風！快衝刺閃避（否則受 10,000 傷並吹飛 100 公尺）！！', 'warn');
+      } else if (chosen === 'extreme_dive') {
+        b.state = 'extreme_dive'; b.subPhase = 'ascend'; b.stateTimer = 0;
+        b.extremeTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
+        if (rocExtremeWarnMesh) scene.remove(rocExtremeWarnMesh);
+        rocExtremeWarnMesh = window.Entities3D.createRocExtremeWarnMesh();
+        rocExtremeWarnMesh.position.set(b.extremeTarget.x, b.extremeTarget.y + 0.2, b.extremeTarget.z);
+        scene.add(rocExtremeWarnMesh);
+        AUDIO.bossCharge(true);
+        showToast('☄️ 【金翅大鵬王・極限】沖天飛至 300 公尺高空！即將以 500 速轟砸大爆炸（中心 10×10 12,000 傷 / 其餘 100×100 2,000 傷）！！', 'warn');
+      } else if (chosen === 'searing_carry') {
+        b.state = 'searing_carry'; b.stateTimer = 0;
+        b.dashStart.copy(b.pos);
+        b.dashTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
+        AUDIO.dash();
+        showToast('🔥 【金翅大鵬王・炙熱】收翅降下以 300 速直刺而來！快衝刺閃開，否則被抓上高空用光線打落（共 10,000 傷）！！', 'warn');
+      } else if (chosen === 'back_claw_frenzy') {
+        b.state = 'back_claw_frenzy'; b.stateTimer = 0; b.clawTick = 0.05;
+        AUDIO.dash();
+        showToast('🦅 【金翅大鵬王・爪擊】瞬移閃現至你背後！展開 3 秒瘋狂金色爪擊（每秒 3,500 傷）！！', 'warn');
+      } else if (chosen === 'sky_circle_dive') {
+        b.state = 'sky_circle_dive'; b.stateTimer = 0; b.circleDivesDone = 0; b.circleDiveHit = false;
+        AUDIO.bossCharge(true);
+        showToast('🌀 【金翅大鵬王・盤旋】飛至你上空瘋狂盤旋 10 秒——期間將俯衝降襲 5 次（每次 8,000 傷）！！', 'warn');
+      }
+      updateBossHUD();
+    }
+
+    if (b.meshData && b.meshData.root) {
+      b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
       b.meshData.root.rotation.y = b.rotY;
     }
   }
@@ -27043,6 +27866,7 @@
         if (swampDragonBoss && swampDragonBoss.alive && inR(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(dmg, true);
         if (goldGodBoss && goldGodBoss.alive && inR(goldGodBoss.pos, 4.4)) damageGoldGodBoss(dmg, true);
         if (laolaoBoss && laolaoBoss.alive && inR(laolaoBoss.pos, 5.4)) damageLaolaoBoss(dmg, true);
+        if (rocKingBoss && rocKingBoss.alive && inR(rocKingBoss.pos, 8.5)) damageRocKingBoss(dmg, true);
         laolaoShadows.forEach((sh) => { if (sh.alive && inR(sh.pos, 2.4)) damageLaolaoShadow(sh, dmg, true); });
         garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.5)) damageGarudaGuard(gg, dmg, true); });
         elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 2.2)) damageElderClone(cl, dmg, true); });
@@ -27508,6 +28332,7 @@
       if (swampDragonBoss && swampDragonBoss.alive) tryBeamHit(swampDragonBoss.pos, () => damageSwampDragonBoss(tickDmg, false), 2.2);
       if (goldGodBoss && goldGodBoss.alive) tryBeamHit(goldGodBoss.pos, () => damageGoldGodBoss(tickDmg, false), 2.0);
       if (laolaoBoss && laolaoBoss.alive) tryBeamHit(laolaoBoss.pos, () => damageLaolaoBoss(tickDmg, false), 2.4);
+      if (rocKingBoss && rocKingBoss.alive) tryBeamHit(rocKingBoss.pos, () => damageRocKingBoss(tickDmg, false), 4.2);
       laolaoShadows.forEach((sh) => { if (sh.alive) tryBeamHit(sh.pos, () => damageLaolaoShadow(sh, tickDmg, false), 1.5); });
       garudaSummonedGuards.forEach((gg) => { if (gg.alive) tryBeamHit(gg.pos, () => damageGarudaGuard(gg, tickDmg, false), 1.0); });
       elderClones.forEach((cl) => { if (cl.alive) tryBeamHit(cl.pos, () => damageElderClone(cl, tickDmg, false), 0.7); });
@@ -28177,6 +29002,7 @@
           if (swampDragonBoss && swampDragonBoss.alive && hitAt(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(fb.damage, true);
           if (goldGodBoss && goldGodBoss.alive && hitAt(goldGodBoss.pos, 4.4)) damageGoldGodBoss(fb.damage, true);
           if (laolaoBoss && laolaoBoss.alive && hitAt(laolaoBoss.pos, 5.4)) damageLaolaoBoss(fb.damage, true);
+          if (rocKingBoss && rocKingBoss.alive && hitAt(rocKingBoss.pos, 8.5)) damageRocKingBoss(fb.damage, true);
           laolaoShadows.forEach((sh) => { if (sh.alive && hitAt(sh.pos, 2.4)) damageLaolaoShadow(sh, fb.damage, true); });
           garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitAt(gg.pos, 2.4)) damageGarudaGuard(gg, fb.damage, true); });
           elderClones.forEach((cl) => { if (cl.alive && hitAt(cl.pos, 2.0)) damageElderClone(cl, fb.damage, true); });
@@ -31493,6 +32319,7 @@
             if (swampDragonBoss && swampDragonBoss.alive && hitR(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(bp.damage, true);
             if (goldGodBoss && goldGodBoss.alive && hitR(goldGodBoss.pos, 4.4)) damageGoldGodBoss(bp.damage, true);
             if (laolaoBoss && laolaoBoss.alive && hitR(laolaoBoss.pos, 5.4)) damageLaolaoBoss(bp.damage, true);
+            if (rocKingBoss && rocKingBoss.alive && hitR(rocKingBoss.pos, 8.5)) damageRocKingBoss(bp.damage, true);
             laolaoShadows.forEach((sh) => { if (sh.alive && hitR(sh.pos, 2.4)) damageLaolaoShadow(sh, bp.damage, true); });
             garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitR(gg.pos, 2.4)) damageGarudaGuard(gg, bp.damage, true); });
             elderClones.forEach((cl) => { if (cl.alive && hitR(cl.pos, 2.0)) damageElderClone(cl, bp.damage, true); });
@@ -31908,6 +32735,10 @@
     if (laolaoBoss && laolaoBoss.alive) {
       checkHit(laolaoBoss.pos, 5.4, () => damageLaolaoBoss(dmg, isThirdHit), laolaoBoss, true);
     }
+    if (rocKingBoss && rocKingBoss.alive) {
+      const rocAirPos = new THREE.Vector3(rocKingBoss.pos.x, rocKingBoss.pos.y + Math.min(rocKingBoss.flyAlt || 0, 12.0), rocKingBoss.pos.z);
+      checkHit(rocAirPos, 8.5, () => damageRocKingBoss(dmg, isThirdHit), rocKingBoss, true);
+    }
     laolaoShadows.forEach((sh) => {
       if (sh.alive) checkHit(sh.pos, 2.4, () => damageLaolaoShadow(sh, dmg, isThirdHit), sh, false);
     });
@@ -32085,6 +32916,7 @@
     if (swampDragonBoss && swampDragonBoss.alive && Math.hypot(swampDragonBoss.pos.x - player.pos.x, swampDragonBoss.pos.z - player.pos.z) <= radius + 5.5) damageSwampDragonBoss(dmg, true);
     if (goldGodBoss && goldGodBoss.alive && Math.hypot(goldGodBoss.pos.x - player.pos.x, goldGodBoss.pos.z - player.pos.z) <= radius + 4.4) damageGoldGodBoss(dmg, true);
     if (laolaoBoss && laolaoBoss.alive && Math.hypot(laolaoBoss.pos.x - player.pos.x, laolaoBoss.pos.z - player.pos.z) <= radius + 5.4) damageLaolaoBoss(dmg, true);
+    if (rocKingBoss && rocKingBoss.alive && Math.hypot(rocKingBoss.pos.x - player.pos.x, rocKingBoss.pos.z - player.pos.z) <= radius + 8.5) damageRocKingBoss(dmg, true);
     laolaoShadows.forEach((sh) => { if (sh.alive && Math.hypot(sh.pos.x - player.pos.x, sh.pos.z - player.pos.z) <= radius + 2.4) damageLaolaoShadow(sh, dmg, true); });
     garudaSummonedGuards.forEach((gg) => { if (gg.alive && Math.hypot(gg.pos.x - player.pos.x, gg.pos.z - player.pos.z) <= radius + 2.4) damageGarudaGuard(gg, dmg, true); });
     ancientWaterSouls.forEach((as) => {
@@ -32884,6 +33716,8 @@
       player.swordFlight = false;
       player.goldBootsFlight = false;
       player.goldBootsAlt = 0;
+      player.wingsFlight = false;
+      player.wingsAlt = 0;
       player.treantBindTimer = 0;
       player.laolaoBloodVineTimer = 0;
       player.flightAltOffset = 0;
@@ -33151,6 +33985,8 @@
     if (player.skillSummonIceDragonCooldown > 0) player.skillSummonIceDragonCooldown = Math.max(0, player.skillSummonIceDragonCooldown - dt);
     if (player.skillFirePillarsSkyCooldown > 0) player.skillFirePillarsSkyCooldown = Math.max(0, player.skillFirePillarsSkyCooldown - dt);
     if (player.skillThousandHandsVineCooldown > 0) player.skillThousandHandsVineCooldown = Math.max(0, player.skillThousandHandsVineCooldown - dt);
+    if (player.skillTimeSlowCooldown > 0) player.skillTimeSlowCooldown = Math.max(0, player.skillTimeSlowCooldown - dt);
+    if (player.skillRocGaleCooldown > 0) player.skillRocGaleCooldown = Math.max(0, player.skillRocGaleCooldown - dt);
     if (player.skillGiantWaterBladeCooldown > 0) player.skillGiantWaterBladeCooldown = Math.max(0, player.skillGiantWaterBladeCooldown - dt);
     if (bellStrikeCooldown > 0) bellStrikeCooldown = Math.max(0, bellStrikeCooldown - dt);
     if (player.hurtFlash > 0) player.hurtFlash -= dt;
@@ -33427,11 +34263,35 @@
       // 御劍飛行 ／ 🥾【金靴踏空】高度控制！
       if (player.swordFlight) {
         player.goldBootsFlight = false;
+        player.wingsFlight = false;
         const inHall = world.isInsideGrandHall(player.pos.x, player.pos.z, 0);
         const maxAlt = inHall ? world.HALL_BOUNDS.wallH - 4.2 : 36;
         if (keys['Space']) player.flightAltOffset += 11.5 * dt;
         if (keys['KeyC'] || keys['ControlLeft']) player.flightAltOffset -= 11.5 * dt;
         player.flightAltOffset = Math.max(1.6, Math.min(maxAlt, player.flightAltOffset));
+      } else if (player.wingsFlight) {
+        if (!isPlayerWearingRocWingsArmor()) {
+          player.wingsFlight = false;
+          player.wingsAlt = 0;
+        } else {
+          const inHall = world.isInsideGrandHall(player.pos.x, player.pos.z, 0);
+          const maxAlt = inHall ? world.HALL_BOUNDS.wallH - 4.2 : 95;
+          if (keys['Space']) player.wingsAlt += 18.0 * dt;
+          if (keys['KeyC'] || keys['ControlLeft']) {
+            player.wingsAlt -= 18.0 * dt;
+            if (player.wingsAlt <= 0.4) { player.wingsAlt = 0; player.wingsFlight = false; }
+          }
+          player.wingsAlt = Math.max(0.5, Math.min(maxAlt, player.wingsAlt));
+          player.flightAltOffset += (player.wingsAlt - player.flightAltOffset) * Math.min(1, dt * 14);
+          // 拍動背後金色大鵬神翼！
+          if (player.meshData && player.meshData.playerRocWingsGroup && player.meshData.playerRocWingsGroup.userData) {
+            const wu = player.meshData.playerRocWingsGroup.userData;
+            const flapSpd = keys['Space'] ? 14.0 : 8.5;
+            const fl = Math.sin(elapsed * flapSpd) * 0.48;
+            wu.wingL.rotation.y = fl;
+            wu.wingR.rotation.y = -fl;
+          }
+        }
       } else if (player.goldBootsFlight) {
         const inHall = world.isInsideGrandHall(player.pos.x, player.pos.z, 0);
         const maxAlt = inHall ? world.HALL_BOUNDS.wallH - 4.2 : 75;
@@ -33456,7 +34316,7 @@
 
     // 高空御劍可越過地面房屋與低矮障礙，但仍保留大殿牆壁與整張大地圖邊界限制
     const inHallNow = world.isInsideGrandHall(player.pos.x, player.pos.z, -2);
-    if ((!player.swordFlight && !player.goldBootsFlight) || player.flightAltOffset < 6.0 || inHallNow) {
+    if ((!player.swordFlight && !player.goldBootsFlight && !player.wingsFlight) || player.flightAltOffset < 6.0 || inHallNow) {
       world.resolveCollision(player.pos, 0.5);
     } else {
       const wb = world.WORLD_BOUNDS;
@@ -34890,6 +35750,12 @@
           damageLaolaoBoss(p.damage, true);
         }
       }
+      if (rocKingBoss && rocKingBoss.alive && !p.hitIds.has('roc_king')) {
+        if (Math.hypot(rocKingBoss.pos.x - p.pos.x, rocKingBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 8.0) {
+          p.hitIds.add('roc_king');
+          damageRocKingBoss(p.damage, true);
+        }
+      }
       laolaoShadows.forEach((sh, si) => {
         if (sh.alive && !p.hitIds.has('ls_' + si) && Math.hypot(sh.pos.x - p.pos.x, sh.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 2.2) {
           p.hitIds.add('ls_' + si);
@@ -35057,6 +35923,9 @@
       } else if (laolaoBoss && laolaoBoss.alive && Math.abs((laolaoBoss.pos.y + 5.5) - sp.pos.y) <= 10.5 && Math.hypot(laolaoBoss.pos.x - sp.pos.x, laolaoBoss.pos.z - sp.pos.z) <= 5.4) {
         damageLaolaoBoss(sp.damage, true);
         hit = true;
+      } else if (rocKingBoss && rocKingBoss.alive && Math.hypot(rocKingBoss.pos.x - sp.pos.x, rocKingBoss.pos.z - sp.pos.z) <= 8.5) {
+        damageRocKingBoss(sp.damage, true);
+        hit = true;
       } else if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs((namelessSoulBoss.pos.y + 1.6) - sp.pos.y) <= 3.2 && Math.hypot(namelessSoulBoss.pos.x - sp.pos.x, namelessSoulBoss.pos.z - sp.pos.z) < 2.6) {
         damageNamelessSoulBoss(sp.damage, true);
         hit = true;
@@ -35199,10 +36068,11 @@
     const inMistySwamp = player.pos.z <= -7525 && player.pos.z > -8550;
     const fightingSwampDragon = Boolean(swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.engaged);
     const fightingGoldGod = Boolean(goldGodBoss && goldGodBoss.alive && goldGodBoss.engaged);
+    const fightingRocKing = Boolean(rocKingBoss && rocKingBoss.alive && rocKingBoss.engaged);
     const fightingSandworm = Boolean(sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged);
     const summoningWorm = playerSummonedSandworms.length > 0;
     const castingPurpleMeteors = playerPurpleMeteors.length > 0 || playerPurpleExplosions.length > 0;
-    camCtrl.maxDist = inSandwormBasin ? 58 : 26;
+    camCtrl.maxDist = (inSandwormBasin || fightingRocKing) ? 58 : 26;
     if (!inSandwormBasin && camCtrl.distance > 26) camCtrl.distance = 26;
     let goalSwDist = summoningWorm ? Math.max(36.0, fightingSandworm ? 40.0 : 36.0) : (fightingSandworm ? 30.0 : (inSandwormBasin ? 11.0 : 0));
     let goalSwH = summoningWorm ? 15.5 : (fightingSandworm ? 12.0 : (inSandwormBasin ? 4.2 : 0));
@@ -35567,6 +36437,28 @@
         const sTxt = `🐉 迷霧沼澤・沼澤毒蛟${dTag}（HP ${Math.ceil(swampDragonBoss.hp).toLocaleString()} / ${swampDragonBoss.maxHp.toLocaleString()}）`;
         overlayCtx.fillStyle = 'rgba(0,0,0,0.88)'; overlayCtx.fillText(sTxt, sp.x + 1, sp.y + 1);
         overlayCtx.fillStyle = '#62ff9b'; overlayCtx.fillText(sTxt, sp.x, sp.y);
+      }
+    }
+    if ((player.timeSlowTimer || 0) > 0) {
+      overlayCtx.save();
+      overlayCtx.fillStyle = 'rgba(80, 220, 255, 0.09)';
+      overlayCtx.fillRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+      overlayCtx.font = '800 18px "PingFang TC", "Microsoft JhengHei", sans-serif';
+      overlayCtx.textAlign = 'center';
+      overlayCtx.fillStyle = 'rgba(6, 22, 36, 0.78)';
+      overlayCtx.fillRect(overlayCanvas.width * 0.5 - 210, 76, 420, 34);
+      overlayCtx.fillStyle = '#7df9ff';
+      overlayCtx.fillText(`⏳ 時間之力・時間緩速 0.5x（剩餘 ${player.timeSlowTimer.toFixed(1)}s）`, overlayCanvas.width * 0.5, 99);
+      overlayCtx.restore();
+    }
+    if (rocKingBoss && rocKingBoss.alive && Math.hypot(rocKingBoss.pos.x - player.pos.x, rocKingBoss.pos.z - player.pos.z) < 340) {
+      const rp = projectToScreen(new THREE.Vector3(rocKingBoss.pos.x, rocKingBoss.pos.y + rocKingBoss.flyAlt + 15.0, rocKingBoss.pos.z));
+      if (rp) {
+        overlayCtx.font = '700 14px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        overlayCtx.textAlign = 'center';
+        const rTxt = `🦅 懸空山巔・金翅大鵬王（HP ${Math.ceil(rocKingBoss.hp).toLocaleString()} / ${rocKingBoss.maxHp.toLocaleString()}）`;
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.88)'; overlayCtx.fillText(rTxt, rp.x + 1, rp.y + 1);
+        overlayCtx.fillStyle = '#ffe066'; overlayCtx.fillText(rTxt, rp.x, rp.y);
       }
     }
     if (laolaoBoss && laolaoBoss.alive && Math.hypot(laolaoBoss.pos.x - player.pos.x, laolaoBoss.pos.z - player.pos.z) < 200) {
@@ -36659,6 +37551,12 @@
       } else if (abId === 'thousand_hands_vine_prison') {
         setSlotCd(player.skillThousandHandsVineCooldown, 22.0);
         if (costEl) costEl.textContent = '耗200·8木手3s·吸血10%';
+      } else if (abId === 'time_slow') {
+        setSlotCd(player.skillTimeSlowCooldown, 30.0);
+        if (costEl) costEl.textContent = player.timeSlowTimer > 0 ? `慢動作 ${player.timeSlowTimer.toFixed(1)}s` : '耗200·0.5倍速×10s';
+      } else if (abId === 'roc_gale') {
+        setSlotCd(player.skillRocGaleCooldown, 16.0);
+        if (costEl) costEl.textContent = '耗160·狂風4.5倍＋擊飛';
       } else if (abId === 'water_beam') {
         if (cdEl) cdEl.textContent = '';
         if (costEl) costEl.textContent = player.waterBeamActive ? (state.waterBeamMastered ? '大成巨柱噴射中' : '噴射中·跟鼠連爆') : (state.waterBeamMastered ? '大成·3倍巨水柱' : '長按·跟鼠連爆');
@@ -36820,6 +37718,7 @@
     const barWrap = document.getElementById('boss-hud');
     if (!barWrap) return;
 
+    const showRocKing = rocKingBoss && rocKingBoss.alive && rocKingBoss.engaged;
     const showLaolao = laolaoBoss && laolaoBoss.alive && laolaoBoss.engaged;
     const showGoldGod = goldGodBoss && goldGodBoss.alive && goldGodBoss.engaged;
     const showSwampDragon = swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.engaged;
@@ -36854,7 +37753,7 @@
       }
     };
 
-    if (!showLaolao && !showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showRocKing && !showLaolao && !showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       if (AUDIO.setBgmMode) AUDIO.setBgmMode('calm');
       syncBgmBtn('calm');
@@ -36869,6 +37768,27 @@
     const castWrap = document.getElementById('boss-cast-wrap');
     const castName = document.getElementById('boss-cast-name');
     const castFill = document.getElementById('boss-cast-fill');
+
+    if (showRocKing) {
+      const rb = rocKingBoss;
+      if (tagEl) tagEl.textContent = '🦅 懸空山巔 Boss・妖族極速之王（常駐飛翔於高空！）';
+      if (nameEl) nameEl.textContent = rb.cfg.name;
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(rb.hp).toLocaleString()} / ${rb.maxHp.toLocaleString()}`;
+      document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (rb.hp / rb.maxHp) * 100)}%`;
+      if (castWrap) {
+        castWrap.classList.remove('hidden');
+        const rm = {
+          dash_and_breath: '🦅 【衝刺→吐息】後飛200m→300速衝撞(8500傷)→銜接5秒炙熱光線(3500/s)！',
+          extreme_dive: '☄️ 【極限】300m高空500速轟砸大爆炸（中心10×10 12000傷 / 外圈100×100 2000傷）！',
+          searing_carry: '🔥 【炙熱】300速收翅俯衝→抓上高空光線轟落（共10,000傷）！',
+          back_claw_frenzy: '🦅 【爪擊】瞬移背後瘋狂爪擊 3 秒（3,500傷/秒）！',
+          sky_circle_dive: '🌀 【盤旋】上空瘋狂盤旋 10 秒俯衝降襲 5 次（8,000傷/次）！'
+        };
+        if (castName) castName.textContent = rm[rb.state] || '🦅 金翅大鵬王凌空巡弋（衝刺吐息/狂風吹100m/極限300m/炙熱/爪擊/10s盤旋）';
+        if (castFill) castFill.style.width = '100%';
+      }
+      return;
+    }
 
     if (showLaolao) {
       const lb = laolaoBoss;
@@ -38267,6 +39187,7 @@
     if (swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.engaged) resetSwampDragonBoss();
     if (goldGodBoss && goldGodBoss.alive && goldGodBoss.engaged) resetGoldGodBoss();
     if (laolaoBoss && laolaoBoss.alive && laolaoBoss.engaged) resetLaolaoBoss();
+    if (rocKingBoss && rocKingBoss.alive && rocKingBoss.engaged) resetRocKingBoss();
     spiritBoatSailAnim.active = true;
     spiritBoatSailAnim.timer = 0;
     spiritBoatSailAnim.duration = 1.55;
@@ -38522,6 +39443,10 @@
       state.firePillarsSkyUnlocked = true;
     } else if (abId === 'thousand_hands_vine_prison') {
       state.thousandHandsVineUnlocked = true;
+    } else if (abId === 'time_slow') {
+      state.timeSlowUnlocked = true;
+    } else if (abId === 'roc_gale') {
+      state.rocGaleUnlocked = true;
     } else if (abId === 'one_sword_opens_heaven') {
       state.oneSwordOpensHeavenUnlocked = true;
     } else if (abId === 'water_beam') {
@@ -38940,7 +39865,7 @@
         }
         return;
       }
-      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active || ruinsWallAmbushAnim.active || lengShatterExecAnim.active || lengDomainExpandAnim.active || lengDefeatAnim.active || swampBisectExecAnim.active || swampSkewerExecAnim.active || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active) return;
+      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active || ruinsWallAmbushAnim.active || lengShatterExecAnim.active || lengDomainExpandAnim.active || lengDefeatAnim.active || swampBisectExecAnim.active || swampSkewerExecAnim.active || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active || rocAmbushAnim.active || rocSearingCarryAnim.active) return;
 
       const digitMap = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4 };
       if (e.code === 'Digit9') {
@@ -38976,8 +39901,21 @@
         if ((player.goldIronStunTimer || 0) > 0) {
           showToast(`⛓️ 正被【金鐵陣】控制（剩餘 ${player.goldIronStunTimer.toFixed(1)} 秒）！`, 'warn');
         } else {
-          // 🥾✨ 【金靴】地面連按兩下空格起飛；飛起來後繼續按／長按空格可一路踩金階越飛越高，按 C 下降落地！
-          if (state.goldBootsUnlocked && !player.swordFlight) {
+          // 🦅✨ 裝備【金鵬神翼（翅膀裝甲）】時：連按兩下空格或按 F 絲滑飛起來，空中按空白平順上升！
+          if (isPlayerWearingRocWingsArmor() && !player.swordFlight) {
+            if (player.wingsFlight) return;
+            if (!e.repeat) {
+              const nowTapW = performance.now();
+              if (nowTapW - (player.lastSpaceTapTime || 0) <= 380) {
+                player.lastSpaceTapTime = 0;
+                toggleRocWingsFlight();
+                return;
+              }
+              player.lastSpaceTapTime = nowTapW;
+            }
+          }
+          // 🥾✨ 【金靴】未裝備金鵬神翼時：地面連按兩下空格起飛；飛起來後繼續按／長按空格可一路踩金階越飛越高，按 C 下降落地！
+          else if (state.goldBootsUnlocked && !player.swordFlight) {
             if (player.goldBootsFlight) {
               if (!e.repeat) {
                 const inHall = world.isInsideGrandHall(player.pos.x, player.pos.z, 0);
@@ -39034,8 +39972,9 @@
         if (state.bloodQiSlashUnlocked) performBloodQiSlash();
         else showToast('請先擊敗黑風山頂左側隱藏洞府 Boss【血狼神】解鎖《血氣斬》！', 'warn');
       } else if (e.code === 'KeyF') {
-        if (state.abilitySlots.includes('sword_flight')) toggleSwordFlight();
-        else showToast('請先按 K 開啟「能力背包」將《御劍術》裝備至戰場 5 格之一！', 'warn');
+        if (isPlayerWearingRocWingsArmor()) toggleRocWingsFlight();
+        else if (state.abilitySlots.includes('sword_flight')) toggleSwordFlight();
+        else showToast('請先按 K 開啟「能力背包」將《御劍術》裝備至戰場 5 格之一（或裝備【金鵬神翼】）！', 'warn');
       } else if (e.code === 'KeyH') {
         toggleWaterWalk();
       } else if (e.code === 'KeyC' && !player.swordFlight) {
@@ -39852,6 +40791,12 @@
           if (playerDomainState.active) endPlayerDomainExpansion(true);
           resetLengWushuangBoss();
           tx = 0; tz = -7155; rotY = Math.PI; yaw = 0; msg = '❄️ 已傳送至【寒霜冰原・太一巡察戰場】！前方為區域守關 300 萬血【聖地巡察使・冷無霜】！'; col = 0x9ef6ff;
+        } else if (dest === 'roc_king') {
+          state.goldGodDefeated = Math.max(1, state.goldGodDefeated || 0);
+          state.laolaoDefeated = Math.max(1, state.laolaoDefeated || 0);
+          tx = world.ROC_PEAK_CENTER ? world.ROC_PEAK_CENTER.x : 740;
+          tz = world.ROC_PEAK_CENTER ? world.ROC_PEAK_CENTER.z + 62 : -8658;
+          label = '🦅 已傳送至萬丈雲巔【懸空山巔・大鵬神台】！迎戰 750 萬血妖族極速之王【金翅大鵬王】！'; col = 0xffd23f;
         } else if (dest === 'yaozu_laolao') {
           state.goldGodDefeated = Math.max(1, state.goldGodDefeated || 0);
           state.goldBootsUnlocked = true;
@@ -40670,6 +41615,7 @@
     initSwampDragonBoss();
     initGoldGodBoss();
     initLaolaoBoss();
+    initRocKingBoss();
     if (world && world.setGoldPathHintVisible) world.setGoldPathHintVisible((state.swampDragonDefeated || 0) > 0 && !(state.goldGodDefeated > 0));
     if (world && world.setSwampYaozuSpiralOpened) world.setSwampYaozuSpiralOpened((state.goldGodDefeated || 0) > 0);
     if (world && world.setRuinsNorthWallBroken) {
@@ -40884,6 +41830,18 @@
         updateLaolaoNightmareCutscene(dt, simElapsed);
         updateProjectilesAndVfx(dt, simElapsed);
         render2DOverlay(dt);
+      } else if (rocAmbushAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.4, simElapsed, player.pos);
+        updateRocAmbushCutscene(dt, simElapsed);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
+      } else if (rocSearingCarryAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.4, simElapsed, player.pos);
+        updateRocSearingCarryAnim(dt, simElapsed);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
       } else if (shackleAnim.active) {
         simElapsed += dt;
         world.update(dt * 0.5, simElapsed, player.pos);
@@ -40916,31 +41874,34 @@
         if (worldSlowMoTimer > 0) {
           worldSlowMoTimer = Math.max(0, worldSlowMoTimer - dt);
           effDt = dt * 0.3;
+        } else if ((player.timeSlowTimer || 0) > 0) {
+          player.timeSlowTimer = Math.max(0, player.timeSlowTimer - dt);
+          effDt = dt * 0.5; // ⏳ 時間之力【時間緩速】：整個世界變成 0.5 倍速，唯有玩家全速行動！
         }
         simElapsed += effDt;
         world.update(effDt, simElapsed, player.pos);
         updatePlayer(worldSlowMoTimer > 0 ? dt * 0.72 : dt, simElapsed);
-        updateMobs(dt, simElapsed);
+        updateMobs(effDt, simElapsed);
         syncDistantBossCulling(dt);
-        if (!(boss && boss.iceFreezeTimer > 0) && _bossShouldTick(boss)) updateBoss(dt, simElapsed);
-        if (!(corpseDaoist && corpseDaoist.iceFreezeTimer > 0) && (_bossShouldTick(corpseDaoist) || summonedCorpses.length > 0)) updateCorpseDaoistAndSummons(dt, simElapsed);
-        if (!(bloodWolfKing && bloodWolfKing.iceFreezeTimer > 0) && _bossShouldTick(bloodWolfKing)) updateBloodWolfKing(dt, simElapsed);
+        if (!(boss && boss.iceFreezeTimer > 0) && _bossShouldTick(boss)) updateBoss(effDt, simElapsed);
+        if (!(corpseDaoist && corpseDaoist.iceFreezeTimer > 0) && (_bossShouldTick(corpseDaoist) || summonedCorpses.length > 0)) updateCorpseDaoistAndSummons(effDt, simElapsed);
+        if (!(bloodWolfKing && bloodWolfKing.iceFreezeTimer > 0) && _bossShouldTick(bloodWolfKing)) updateBloodWolfKing(effDt, simElapsed);
         updateSpaceSlashVfx(dt);
-        if (!(bloodWolfGod && bloodWolfGod.iceFreezeTimer > 0) && (_bossShouldTick(bloodWolfGod) || summonedBloodWolves.length > 0)) updateBloodWolfGod(dt, simElapsed);
+        if (!(bloodWolfGod && bloodWolfGod.iceFreezeTimer > 0) && (_bossShouldTick(bloodWolfGod) || summonedBloodWolves.length > 0)) updateBloodWolfGod(effDt, simElapsed);
         updatePlayerBloodQiStorm(dt);
-        updateMarketCitizens(dt, simElapsed);
-        updateQingyunPasserbyDisciples(dt, simElapsed);
-        updateLawlessCityNpcs(dt, simElapsed);
-        if (!(thousandFaces && thousandFaces.iceFreezeTimer > 0) && _bossShouldTick(thousandFaces)) updateThousandFaces(dt, simElapsed);
-        if (!(poisonWidow && poisonWidow.iceFreezeTimer > 0) && _bossShouldTick(poisonWidow)) updatePoisonWidow(dt, simElapsed);
-        if (!(ironPalmBoss && ironPalmBoss.iceFreezeTimer > 0) && _bossShouldTick(ironPalmBoss)) updateIronPalmBoss(dt, simElapsed);
-        if (!(giantTurtleBoss && giantTurtleBoss.iceFreezeTimer > 0) && (_bossShouldTick(giantTurtleBoss) || ancientWaterSouls.length > 0 || tsunamiWaves.length > 0 || fountainZones.length > 0)) updateGiantTurtleBoss(dt, simElapsed);
+        updateMarketCitizens(effDt, simElapsed);
+        updateQingyunPasserbyDisciples(effDt, simElapsed);
+        updateLawlessCityNpcs(effDt, simElapsed);
+        if (!(thousandFaces && thousandFaces.iceFreezeTimer > 0) && _bossShouldTick(thousandFaces)) updateThousandFaces(effDt, simElapsed);
+        if (!(poisonWidow && poisonWidow.iceFreezeTimer > 0) && _bossShouldTick(poisonWidow)) updatePoisonWidow(effDt, simElapsed);
+        if (!(ironPalmBoss && ironPalmBoss.iceFreezeTimer > 0) && _bossShouldTick(ironPalmBoss)) updateIronPalmBoss(effDt, simElapsed);
+        if (!(giantTurtleBoss && giantTurtleBoss.iceFreezeTimer > 0) && (_bossShouldTick(giantTurtleBoss) || ancientWaterSouls.length > 0 || tsunamiWaves.length > 0 || fountainZones.length > 0)) updateGiantTurtleBoss(effDt, simElapsed);
         updateHeavenSplitVfx(dt);
         updatePlayerHeavenSplitAnim(dt);
-        if (!(waterKingBoss && waterKingBoss.iceFreezeTimer > 0) && (_bossShouldTick(waterKingBoss) || kingThrownTrident)) updateWaterKingBoss(dt, simElapsed);
-        if (!(zhaoWujiBoss && zhaoWujiBoss.iceFreezeTimer > 0) && (_bossShouldTick(zhaoWujiBoss) || zhaoDebrisList.length > 0 || zhaoAfterimages.length > 0)) updateZhaoWujiBoss(dt, simElapsed);
-        if (!(namelessSoulBoss && namelessSoulBoss.iceFreezeTimer > 0) && (_bossShouldTick(namelessSoulBoss) || namelessSkyWaves.length > 0 || namelessGodSlashes.length > 0 || namelessRainBolts.length > 0 || namelessRainState.active)) updateNamelessSoulBoss(dt, simElapsed);
-        if (!(arrayElderBoss && arrayElderBoss.iceFreezeTimer > 0) && (_bossShouldTick(arrayElderBoss) || elderClones.length > 0)) updateArrayElderBoss(dt, simElapsed);
+        if (!(waterKingBoss && waterKingBoss.iceFreezeTimer > 0) && (_bossShouldTick(waterKingBoss) || kingThrownTrident)) updateWaterKingBoss(effDt, simElapsed);
+        if (!(zhaoWujiBoss && zhaoWujiBoss.iceFreezeTimer > 0) && (_bossShouldTick(zhaoWujiBoss) || zhaoDebrisList.length > 0 || zhaoAfterimages.length > 0)) updateZhaoWujiBoss(effDt, simElapsed);
+        if (!(namelessSoulBoss && namelessSoulBoss.iceFreezeTimer > 0) && (_bossShouldTick(namelessSoulBoss) || namelessSkyWaves.length > 0 || namelessGodSlashes.length > 0 || namelessRainBolts.length > 0 || namelessRainState.active)) updateNamelessSoulBoss(effDt, simElapsed);
+        if (!(arrayElderBoss && arrayElderBoss.iceFreezeTimer > 0) && (_bossShouldTick(arrayElderBoss) || elderClones.length > 0)) updateArrayElderBoss(effDt, simElapsed);
         if (!(gateGolemBoss && gateGolemBoss.iceFreezeTimer > 0) && _bossShouldTick(gateGolemBoss, 210)) updateGateGolemBoss(effDt, simElapsed);
         if (!(secondElderBoss && secondElderBoss.iceFreezeTimer > 0) && (_bossShouldTick(secondElderBoss, 210) || secondElderProjs.length > 0)) updateSecondElderBoss(effDt, simElapsed);
         if (!(firstElderBoss && firstElderBoss.iceFreezeTimer > 0) && (_bossShouldTick(firstElderBoss, 210) || firstElderProjs.length > 0 || firstElderFirePatches.length > 0 || firstElderFirePillars.length > 0 || firstElderMeteors.length > 0 || firstElderHellHand.active)) updateFirstElderBoss(effDt, simElapsed);
@@ -40955,6 +41916,8 @@
         if (!(goldGodBoss && goldGodBoss.iceFreezeTimer > 0) && (_bossShouldTick(goldGodBoss, 360) || goldMyriadSpikes.length > 0 || goldGroundSpikes.length > 0 || goldGodWalls.length > 0 || goldColossalBlocks.length > 0 || goldWaistSlashes.length > 0 || goldIronArrays.length > 0 || goldPhantomFists.length > 0 || (goldGodBoss && (goldGodBoss.engaged || goldGodBoss.inGoldDreamDomain)))) updateGoldGodBoss(effDt, simElapsed);
         if (!(laolaoBoss && laolaoBoss.iceFreezeTimer > 0) && (_bossShouldTick(laolaoBoss, 360) || laolaoGhostHands.length > 0 || laolaoBloodLeafZones.length > 0 || laolaoDecoys.length > 0 || laolaoShadows.length > 0 || laolaoShadowSlashes.length > 0 || (laolaoBoss && (laolaoBoss.engaged || laolaoBoss.inNightmareDomain)))) updateLaolaoBoss(effDt, simElapsed);
         updatePlayerThousandHandsPrisons(dt, simElapsed);
+        if (!(rocKingBoss && rocKingBoss.iceFreezeTimer > 0) && (_bossShouldTick(rocKingBoss, 460) || rocGaleWaves.length > 0 || rocExtremeExplosions.length > 0 || rocClawVfxList.length > 0 || (rocKingBoss && rocKingBoss.engaged))) updateRocKingBoss(effDt, simElapsed);
+        updatePlayerRocGaleWaves(dt);
         updateGoldBootsAndTreantVfx(dt, simElapsed);
         updateIceSwordFrozenEntities(dt, simElapsed);
         updateLengRewardSkillsAndIceSword(dt, simElapsed);

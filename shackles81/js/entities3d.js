@@ -621,6 +621,40 @@ window.Entities3D = (() => {
     // 裝備【冰劍・太一寒霜】時身旁懸浮【四座寒霜法陣】（可各噴射一道冰凍光束！）
     const playerFourIceArraysGroup = new THREE.Group();
     playerFourIceArraysGroup.visible = false;
+
+    // 🦅 裝備【金鵬神翼（翅膀裝甲）】時背後顯化一對華麗展翼大鵬金翅！
+    const playerRocWingsGroup = new THREE.Group();
+    playerRocWingsGroup.position.set(0, 1.38, -0.24);
+    playerRocWingsGroup.visible = false;
+    const pWingGoldMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xb36a08, emissiveIntensity: 0.65, metalness: 0.9, roughness: 0.18, side: THREE.DoubleSide });
+    const pWingBrightMat = new THREE.MeshStandardMaterial({ color: 0xfff099, emissive: 0xd98f0e, emissiveIntensity: 0.85, metalness: 0.92, roughness: 0.14, side: THREE.DoubleSide });
+    const buildPlayerWing = (side) => {
+      const wg = new THREE.Group();
+      wg.position.set(side * 0.16, 0, 0);
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0);
+      sh.lineTo(side * 0.95, 0.72);
+      sh.lineTo(side * 2.15, 0.95);
+      sh.quadraticCurveTo(side * 1.85, 0.28, side * 1.65, -0.15);
+      sh.quadraticCurveTo(side * 1.15, 0.08, side * 0.92, -0.45);
+      sh.quadraticCurveTo(side * 0.45, -0.18, side * 0.22, -0.58);
+      sh.closePath();
+      const mem = new THREE.Mesh(new THREE.ShapeGeometry(sh, 8), pWingGoldMat);
+      mem.rotation.y = -side * 0.22;
+      wg.add(mem);
+      for (let f = 0; f < 5; f++) {
+        const feather = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.95 + f * 0.24, 0.04), f % 2 === 0 ? pWingBrightMat : pWingGoldMat);
+        feather.position.set(side * (0.45 + f * 0.34), 0.18 + f * 0.12, -0.05);
+        feather.rotation.z = -side * (1.15 + f * 0.08);
+        wg.add(feather);
+      }
+      return wg;
+    };
+    const pWingL = buildPlayerWing(-1);
+    const pWingR = buildPlayerWing(1);
+    playerRocWingsGroup.add(pWingL, pWingR);
+    playerRocWingsGroup.userData = { wingL: pWingL, wingR: pWingR };
+    root.add(playerRocWingsGroup);
     const fourIceArrays = [];
     const iceArrRingGeo = new THREE.TorusGeometry(0.56, 0.026, 8, 28);
     const iceArrInnerGeo = new THREE.RingGeometry(0.28, 0.36, 18);
@@ -1097,6 +1131,7 @@ window.Entities3D = (() => {
       playerWanHuoBackArray,
       playerIceSpecialSwordGroup,
       playerFourIceArraysGroup,
+      playerRocWingsGroup,
       pAxeBladeMat,
       bladeMat,
       flyBladeMat,
@@ -1264,6 +1299,11 @@ window.Entities3D = (() => {
     }
     if (md.playerFourIceArraysGroup) {
       md.playerFourIceArraysGroup.visible = isIceSpecialSword;
+    }
+    const arm = equipped.armor;
+    const isRocWingsArmor = Boolean(arm && (arm.isRocWingsArmor || arm.id === 'relic_roc_wings_armor' || (arm.name && arm.name.includes('金鵬神翼'))));
+    if (md.playerRocWingsGroup) {
+      md.playerRocWingsGroup.visible = isRocWingsArmor;
     }
     md.swordGroup.visible = !isTrident && !isPanguAxe && !isWanHuoSword && !isIceSpecialSword;
     if (!wp) {
@@ -13991,6 +14031,188 @@ window.Entities3D = (() => {
     return grp;
   }
 
+  // ============================================================================
+  // 懸空山巔 Boss：【金翅大鵬王】（14m 高 · 34m 翼展純金太陽大鵬神鳥！常駐飛在天上！）
+  // ============================================================================
+  function createRocKingBossMesh() {
+    const root = new THREE.Group();
+    const body = new THREE.Group();
+    root.add(body);
+
+    const goldFeatherMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xa65f06, emissiveIntensity: 0.62, metalness: 0.9, roughness: 0.18, side: THREE.DoubleSide });
+    const sunFeatherMat = new THREE.MeshStandardMaterial({ color: 0xfff3a8, emissive: 0xe6950e, emissiveIntensity: 0.92, metalness: 0.94, roughness: 0.12, side: THREE.DoubleSide });
+    const bronzeArmorMat = new THREE.MeshStandardMaterial({ color: 0x4a2f12, emissive: 0x261404, emissiveIntensity: 0.35, metalness: 0.85, roughness: 0.28 });
+    const crimsonPlumeMat = new THREE.MeshStandardMaterial({ color: 0xff471a, emissive: 0xc22208, emissiveIntensity: 0.85, roughness: 0.25, side: THREE.DoubleSide });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfff8cc });
+    const flashMaterials = [goldFeatherMat, sunFeatherMat, bronzeArmorMat];
+
+    // 1. 雄壯流線型金鵬鳥軀與帝金胸鎧 (y: 4.5 .. 10.5m)
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(2.6, 14, 12), goldFeatherMat);
+    torso.scale.set(1.05, 1.48, 1.28); torso.position.set(0, 7.2, 0);
+    const chestArmor = new THREE.Mesh(new THREE.OctahedronGeometry(2.35, 0), sunFeatherMat);
+    chestArmor.scale.set(1.0, 1.15, 0.65); chestArmor.position.set(0, 7.5, 2.2);
+    const solarCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), crimsonPlumeMat);
+    solarCore.position.set(0, 7.6, 3.3);
+    body.add(torso, chestArmor, solarCore);
+
+    // 2. 威猛金雕神首、銳利鉤喙、烈日雙瞳與三翎帝金羽冠 (y: 10.8 .. 14.2m)
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.65, 2.2, 10), goldFeatherMat);
+    neck.position.set(0, 10.6, 0.8); neck.rotation.x = 0.22;
+    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(1.42, 0), sunFeatherMat);
+    head.scale.set(0.95, 1.0, 1.28); head.position.set(0, 12.1, 1.45);
+    const upperBeak = new THREE.Mesh(new THREE.ConeGeometry(0.68, 2.55, 5), bronzeArmorMat);
+    upperBeak.rotation.x = Math.PI * 0.56; upperBeak.position.set(0, 11.95, 3.25);
+    const lowerBeak = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.65, 5), bronzeArmorMat);
+    lowerBeak.rotation.x = Math.PI * 0.46; lowerBeak.position.set(0, 11.42, 2.85);
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), eyeMat);
+      eye.position.set(s * 0.72, 12.35, 2.38);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.16, 0.45), crimsonPlumeMat);
+      brow.position.set(s * 0.72, 12.68, 2.35); brow.rotation.z = -s * 0.25;
+      body.add(eye, brow);
+    }
+    for (let c = -1; c <= 1; c++) {
+      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.32, 3.2 - Math.abs(c) * 0.6, 4), c === 0 ? crimsonPlumeMat : sunFeatherMat);
+      crest.position.set(c * 0.52, 13.7 - Math.abs(c) * 0.2, 0.4);
+      crest.rotation.x = -0.68; crest.rotation.z = -c * 0.25;
+      body.add(crest);
+    }
+    body.add(neck, head, upperBeak, lowerBeak);
+
+    // 3. 34 公尺超巨型翼展【純金太陽雙翼】（雙層鋸齒羽毛輪廓＋10 根金光主羽，可大力振翅或俯衝收翅！）
+    const buildRocWing = (side) => {
+      const wg = new THREE.Group();
+      wg.position.set(side * 2.1, 8.6, -0.35);
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0);
+      sh.lineTo(side * 6.8, 4.6);
+      sh.lineTo(side * 16.5, 6.2);
+      sh.quadraticCurveTo(side * 14.5, 1.5, side * 12.8, -1.2);
+      sh.quadraticCurveTo(side * 9.5, 0.8, side * 7.8, -3.2);
+      sh.quadraticCurveTo(side * 4.2, -1.2, side * 2.2, -4.4);
+      sh.closePath();
+      const mainWing = new THREE.Mesh(new THREE.ShapeGeometry(sh, 10), goldFeatherMat);
+      mainWing.rotation.y = -side * 0.15;
+      wg.add(mainWing);
+      for (let f = 0; f < 8; f++) {
+        const len = 6.2 + f * 1.15;
+        const plume = new THREE.Mesh(new THREE.BoxGeometry(0.72, len, 0.16), f % 2 === 0 ? sunFeatherMat : crimsonPlumeMat);
+        plume.position.set(side * (2.6 + f * 1.75), 1.4 + f * 0.45, -0.25);
+        plume.rotation.z = -side * (1.22 + f * 0.04);
+        wg.add(plume);
+      }
+      return wg;
+    };
+    const wingL = buildRocWing(-1);
+    const wingR = buildRocWing(1);
+    body.add(wingL, wingR);
+
+    // 4. 雙巨型黃金鷹爪（爪擊＆炙熱抓飛玩家！）
+    const buildTalon = (side) => {
+      const tg = new THREE.Group(); tg.position.set(side * 1.45, 4.2, 0.35);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.42, 2.4, 7), bronzeArmorMat); leg.position.y = -1.2;
+      tg.add(leg);
+      for (let k = -1; k <= 1; k++) {
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.75, 4), sunFeatherMat);
+        claw.position.set(k * 0.42, -2.6, 0.55); claw.rotation.x = Math.PI - 0.55;
+        tg.add(claw);
+      }
+      return tg;
+    };
+    const talonL = buildTalon(-1);
+    const talonR = buildTalon(1);
+    body.add(talonL, talonR);
+
+    // 5. 五翎綻放【金鵬尾羽】
+    const tail = new THREE.Group(); tail.position.set(0, 5.2, -2.4);
+    for (let t = -2; t <= 2; t++) {
+      const tf = new THREE.Mesh(new THREE.BoxGeometry(0.85, 6.8 - Math.abs(t) * 0.6, 0.15), Math.abs(t) === 1 ? crimsonPlumeMat : sunFeatherMat);
+      tf.position.set(t * 1.15, -0.5, -2.8);
+      tf.rotation.x = -1.15; tf.rotation.z = -t * 0.22;
+      tail.add(tf);
+    }
+    body.add(tail);
+
+    return { root, body, wingL, wingR, talonL, talonR, tail, solarCore, flashMaterials };
+  }
+
+  // 【金翅大鵬王・炙熱吐息光線】（5 秒持續射出的炙熱純金太陽激光束！）
+  function createRocSolarBeamMesh() {
+    const grp = new THREE.Group();
+    const core = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.15, 1.55, 1.0, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xfffce0, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false })
+    );
+    core.rotation.x = Math.PI * 0.5; core.position.z = 0.5;
+    const outer = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.6, 3.6, 1.0, 14, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffa818, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false })
+    );
+    outer.rotation.x = Math.PI * 0.5; outer.position.z = 0.5;
+    const muzzle = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.45, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.9 }));
+    grp.add(core, outer, muzzle);
+    grp.userData = { core, outer, muzzle };
+    return grp;
+  }
+
+  // 【狂風】（大鵬王 10,000 傷吹飛 100m ＆ 玩家狂風神通共用升級版金色颶風巨浪！）
+  function createRocGaleWaveMesh(scale = 1.0) {
+    const grp = new THREE.Group();
+    const wall = new THREE.Mesh(
+      new THREE.RingGeometry(6.0 * scale, 14.5 * scale, 26, 1, -1.05, 2.1),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
+    );
+    wall.rotation.x = Math.PI * 0.5;
+    const core = new THREE.Mesh(
+      new THREE.RingGeometry(8.5 * scale, 12.2 * scale, 26, 1, -0.9, 1.8),
+      new THREE.MeshBasicMaterial({ color: 0xfff8cc, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
+    );
+    core.rotation.x = Math.PI * 0.5; core.position.y = 0.4;
+    const torus = new THREE.Mesh(
+      new THREE.TorusGeometry(9.0 * scale, 0.55 * scale, 6, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.72, depthWrite: false })
+    );
+    torus.rotation.x = Math.PI * 0.5; torus.position.y = 2.2 * scale;
+    grp.add(wall, core, torus);
+    grp.userData = { wall, core, torus };
+    return grp;
+  }
+
+  // 【極限】300m 高空 500 速轟砸預警陣（100×100m 外圈 2,000 傷 ＋ 中央 10×10m 紅金致命核心 12,000 傷！）
+  function createRocExtremeWarnMesh() {
+    const grp = new THREE.Group();
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(80, 46, 6, 0.34)'; g.fillRect(0, 0, 512, 512);
+    g.strokeStyle = 'rgba(255, 210, 64, 0.92)'; g.lineWidth = 8; g.strokeRect(8, 8, 496, 496);
+    g.strokeStyle = 'rgba(255, 178, 36, 0.48)'; g.lineWidth = 3;
+    for (let r = 80; r <= 230; r += 50) { g.beginPath(); g.arc(256, 256, r, 0, Math.PI * 2); g.stroke(); }
+    // 中央 10×10m（佔 100m 的 1/10 => 52×52 px）血紅烈金核心區！
+    g.fillStyle = 'rgba(255, 42, 24, 0.72)'; g.fillRect(230, 230, 52, 52);
+    g.strokeStyle = 'rgba(255, 245, 140, 0.98)'; g.lineWidth = 5; g.strokeRect(230, 230, 52, 52);
+    const disc = new THREE.Mesh(
+      new THREE.PlaneGeometry(100, 100),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false })
+    );
+    disc.rotation.x = -Math.PI * 0.5;
+    grp.add(disc);
+    return grp;
+  }
+
+  // 【爪擊】背後 3 秒瘋狂金色利爪交叉撕裂特效！
+  function createRocClawSlashMesh() {
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
+    for (let i = -1; i <= 1; i++) {
+      const s = new THREE.Mesh(new THREE.RingGeometry(1.8, 2.5, 14, 1, -0.95, 1.9), mat);
+      s.position.set(i * 0.65, 0, 0);
+      s.rotation.set(0.35, Math.PI * 0.5, i * 0.18);
+      grp.add(s);
+    }
+    grp.userData = { mat };
+    return grp;
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -14146,6 +14368,11 @@ window.Entities3D = (() => {
     createLaolaoDecoyMesh,
     createNightmareShadowSilhouetteMesh,
     createPlayerThousandHandsPrisonMesh,
+    createRocKingBossMesh,
+    createRocSolarBeamMesh,
+    createRocGaleWaveMesh,
+    createRocExtremeWarnMesh,
+    createRocClawSlashMesh,
     createSmallSandwormMesh,
     animateSmallSandworm,
     createLootOrbMesh

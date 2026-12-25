@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -760, maxX: 760, minZ: -9600, maxZ: 520 };
+  const WORLD_BOUNDS = { minX: -760, maxX: 980, minZ: -9600, maxZ: 520 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -91,6 +91,7 @@ window.World3D = (() => {
   const YAOZU_INNER_ENTRY = { x: 420, z: -8180 };
   const YAOZU_INNER_CENTER = { x: 420, z: -8400 };
   const YAOZU_LAOLAO_CENTER = { x: 420, z: -8720 };
+  const ROC_PEAK_CENTER = { x: 740, z: -8720 };
   const NIGHTMARE_VILLAGE_ARENA = { x: 0, z: -9420, y: 10.0, radius: 78 };
   const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
   const RIVERBANK_CENTER = { x: 0, z: -1288 };
@@ -167,7 +168,11 @@ window.World3D = (() => {
     if (z <= -8900) {
       return 10.0;
     }
-    // -13d. 第四章・萬妖山脈【迷霧毒瘴沼澤】(z <= -7525)：毒瘴沼澤平坪 y = 6.0m
+    // -13e. 懸空山巔・【金翅大鵬王戰場】(center: 740, -8720, r = 132m)：懸浮於雲海之上的百米神巔 y = 72.0m！
+    if (x >= 595 && z <= -8560 && z >= -8880) {
+      return 72.0;
+    }
+    // -13d. 第四章・萬妖山脈【迷霧毒瘴沼澤】＆【妖族內部】(z <= -7525)：平坪 y = 6.0m
     if (z <= -7525) {
       return 6.0;
     }
@@ -6840,8 +6845,76 @@ window.World3D = (() => {
       }
       yaozuInnerGroup.add(laolaoAltar);
 
+      // ④ 隔開古木林祭壇與懸空山巔的【巍峨巨山山脊】(x = 575, z = -8720)：打敗姥姥後會被大鵬王一陣狂風直接吹越這座大山！
+      const divMountainMat = new THREE.MeshStandardMaterial({ color: 0x1e2824, roughness: 0.94 });
+      for (let m = -2; m <= 2; m++) {
+        const mh = 96 - Math.abs(m) * 12;
+        const mr = 38 - Math.abs(m) * 4;
+        const pk = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 7), divMountainMat);
+        pk.position.set(578 + (m % 2) * 14, mh * 0.45, -8720 + m * 46);
+        pk.rotation.y = m * 0.8;
+        yaozuInnerGroup.add(pk);
+      }
+
+      // ⑤ 【懸空山巔・大鵬神台】(740, 72, -8720, r = 128m)：懸浮於萬丈雲海之上的金翅大鵬王戰場！
+      const rocPeakGroup = new THREE.Group();
+      rocPeakGroup.position.set(ROC_PEAK_CENTER.x, 72.0, ROC_PEAK_CENTER.z);
+
+      const rpC = document.createElement('canvas'); rpC.width = rpC.height = 512;
+      const rpg = rpC.getContext('2d');
+      rpg.translate(256, 256);
+      const rpRad = rpg.createRadialGradient(0, 0, 14, 0, 0, 252);
+      rpRad.addColorStop(0, '#6e5628'); rpRad.addColorStop(0.45, '#473a22');
+      rpRad.addColorStop(0.82, '#2d261a'); rpRad.addColorStop(1, '#1a1612');
+      rpg.fillStyle = rpRad; rpg.fillRect(-256, -256, 512, 512);
+      for (let rr = 32; rr <= 240; rr += 32) {
+        rpg.strokeStyle = rr % 64 === 0 ? 'rgba(255,214,74,0.72)' : 'rgba(220,170,64,0.38)';
+        rpg.lineWidth = rr % 64 === 0 ? 4.5 : 2.2;
+        rpg.beginPath(); rpg.arc(0, 0, rr, 0, Math.PI * 2); rpg.stroke();
+      }
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        rpg.strokeStyle = 'rgba(255,216,84,0.42)'; rpg.lineWidth = 2.6;
+        rpg.beginPath(); rpg.moveTo(Math.cos(a) * 28, Math.sin(a) * 28); rpg.lineTo(Math.cos(a) * 246, Math.sin(a) * 246); rpg.stroke();
+      }
+      const rpFloorTex = new THREE.CanvasTexture(rpC);
+      const rpFloor = new THREE.Mesh(new THREE.CircleGeometry(130, 56), new THREE.MeshBasicMaterial({ map: rpFloorTex, side: THREE.DoubleSide }));
+      rpFloor.rotation.x = -Math.PI * 0.5; rpFloor.position.y = 0.08;
+      // 懸浮倒錐形巨岩島底座（懸空山巔靈魂外觀！）
+      const rpRockBase = new THREE.Mesh(new THREE.ConeGeometry(132, 62, 16), new THREE.MeshLambertMaterial({ color: 0x2b2520 }));
+      rpRockBase.rotation.x = Math.PI; rpRockBase.position.y = -31.2;
+      rocPeakGroup.add(rpFloor, rpRockBase);
+
+      // 圍繞懸空山巔的 8 根【金鵬展翼圖騰巨柱】＋ 底部翻湧雲海環！
+      const rpGoldMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0x996008, emissiveIntensity: 0.48, metalness: 0.88, roughness: 0.2 });
+      const rpStoneMat = new THREE.MeshLambertMaterial({ color: 0x453e34 });
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + 0.39;
+        const px = Math.cos(a) * 122, pz = Math.sin(a) * 122;
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 26, 8), rpStoneMat);
+        col.position.set(px, 13, pz);
+        const wingL = new THREE.Mesh(new THREE.BoxGeometry(8.5, 1.2, 2.2), rpGoldMat);
+        wingL.position.set(px, 24.5, pz); wingL.rotation.y = -a; wingL.rotation.z = 0.25;
+        const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(2.8, 0), rpGoldMat);
+        beacon.position.set(px, 28, pz);
+        rocPeakGroup.add(col, wingL, beacon);
+      }
+      const rpCloudRing = new THREE.Group();
+      const rpCloudMat = new THREE.MeshBasicMaterial({ color: 0xf6eedc, transparent: true, opacity: 0.36, depthWrite: false });
+      for (let c = 0; c < 18; c++) {
+        const a = (c / 18) * Math.PI * 2;
+        const cl = new THREE.Mesh(new THREE.SphereGeometry(18 + (c % 4) * 5, 10, 8), rpCloudMat);
+        cl.scale.set(1.8, 0.38, 1.4);
+        cl.position.set(Math.cos(a) * (138 + (c % 3) * 14), -8 - (c % 3) * 6, Math.sin(a) * (138 + (c % 3) * 14));
+        rpCloudRing.add(cl);
+      }
+      const rpSkyHalo = new THREE.Mesh(new THREE.TorusGeometry(96, 1.5, 8, 48), new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.65 }));
+      rpSkyHalo.rotation.x = Math.PI * 0.5; rpSkyHalo.position.y = 48;
+      rocPeakGroup.add(rpCloudRing, rpSkyHalo);
+      yaozuInnerGroup.add(rocPeakGroup);
+
       scene.add(yaozuInnerGroup);
-      scene.userData.yaozuSpiralAnim = { swampYaozuSpiralGroup, yaozuReturnSpiral, yiSpores, laLanterns };
+      scene.userData.yaozuSpiralAnim = { swampYaozuSpiralGroup, yaozuReturnSpiral, yiSpores, laLanterns, rpCloudRing, rpSkyHalo };
 
       // 核心廣場外圍城牆碰撞（配合四座角樓與連接城牆）
       boxWalls.push({ minX: -162, maxX: -154, minZ: -2598, maxZ: -2529, minY: 9.0, maxY: 42.0 });
@@ -7591,6 +7664,18 @@ window.World3D = (() => {
         }
       }
 
+      // 【懸空山巔・金翅大鵬王戰場】圓形雲巔邊界約束（絕不掉下懸崖！）
+      if (posObj.x >= 595 && posObj.z <= -8560 && posObj.z >= -8880) {
+        const rdx = posObj.x - ROC_PEAK_CENTER.x;
+        const rdz = posObj.z - ROC_PEAK_CENTER.z;
+        const rd = Math.hypot(rdx, rdz);
+        const maxR = 124.0 - radius;
+        if (rd > maxR && rd > 0.001) {
+          posObj.x = ROC_PEAK_CENTER.x + (rdx / rd) * maxR;
+          posObj.z = ROC_PEAK_CENTER.z + (rdz / rd) * maxR;
+        }
+      }
+
       // 【妖族內部・參天古木妖林 ＆ 枯血古祭壇】邊界約束
       if (posObj.x >= 260 && posObj.z <= -8120 && posObj.z >= -8860) {
         posObj.x = Math.max(292, Math.min(548, posObj.x));
@@ -7995,6 +8080,10 @@ window.World3D = (() => {
           }
         }
         if (ysa.yiSpores && fx > 240) ysa.yiSpores.position.y = Math.sin(elapsed * 1.1) * 0.85;
+        if (ysa.rpCloudRing && fx > 560) {
+          ysa.rpCloudRing.rotation.y += dt * 0.08;
+          if (ysa.rpSkyHalo) ysa.rpSkyHalo.rotation.z -= dt * 0.25;
+        }
         if (ysa.laLanterns && fx > 240) {
           for (let i = 0; i < ysa.laLanterns.length; i++) {
             const l = ysa.laLanterns[i];
@@ -8318,6 +8407,7 @@ window.World3D = (() => {
       YAOZU_INNER_ENTRY,
       YAOZU_INNER_CENTER,
       YAOZU_LAOLAO_CENTER,
+      ROC_PEAK_CENTER,
       NIGHTMARE_VILLAGE_ARENA,
       setSwampYaozuSpiralOpened: (flag) => {
         if (scene.userData.yaozuSpiralAnim && scene.userData.yaozuSpiralAnim.swampYaozuSpiralGroup) {

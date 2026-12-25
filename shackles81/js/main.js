@@ -23364,6 +23364,8 @@
       skillCooldown: 1.5,
       skillCycle: 0,
       comboCooldown: 0,
+      walkPhase: 0,
+      castPoseTimer: 0,
       // 萬金刺 100 根待射佇列
       myriadQueued: [],
       myriadFireAcc: 0,
@@ -23441,6 +23443,10 @@
       b.meshData.root.rotation.y = b.rotY;
       b.meshData.armL.rotation.set(0, 0, 0);
       b.meshData.armR.rotation.set(0, 0, 0);
+      b.meshData.legL.rotation.set(0, 0, 0);
+      b.meshData.legR.rotation.set(0, 0, 0);
+      b.meshData.body.position.set(0, 0, 0);
+      b.meshData.body.rotation.set(0, 0, 0);
     }
     updateBossHUD();
   }
@@ -24043,9 +24049,11 @@
       return;
     }
 
-    // 追擊移動與技能排程
+    // 追擊移動與厚重神尊邁步動畫（雙腿擺動＋軀幹重心起伏＋雙臂自然前後揮動！）
     if (b.comboCooldown > 0) b.comboCooldown -= dt;
-    if (dist > 11.5) {
+    if (b.castPoseTimer > 0) b.castPoseTimer = Math.max(0, b.castPoseTimer - dt);
+    const isWalking = dist > 11.5;
+    if (isWalking) {
       const spd = b.cfg.moveSpeed || 13.5;
       b.pos.x += (dx / dist) * spd * dt;
       b.pos.z += (dz / dist) * spd * dt;
@@ -24056,6 +24064,36 @@
         if (ad > ar.radius - 6) { b.pos.x = ar.x + (adx / ad) * (ar.radius - 6); b.pos.z = ar.z + (adz / ad) * (ar.radius - 6); }
       }
       b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
+      b.walkPhase = (b.walkPhase || 0) + dt * 7.6;
+      if (b.meshData) {
+        const s = Math.sin(b.walkPhase);
+        b.meshData.legL.rotation.x = s * 0.64;
+        b.meshData.legR.rotation.x = -s * 0.64;
+        b.meshData.body.position.y = Math.abs(s) * 0.34;
+        b.meshData.body.rotation.x = 0.08;
+        b.meshData.body.rotation.z = s * 0.045;
+        if (b.castPoseTimer > 0) {
+          b.meshData.armL.rotation.set(-2.45, 0, -0.35);
+          b.meshData.armR.rotation.set(-2.45, 0, 0.35);
+        } else {
+          b.meshData.armL.rotation.set(-s * 0.48, 0, -0.1);
+          b.meshData.armR.rotation.set(s * 0.48, 0, 0.1);
+        }
+      }
+    } else if (b.meshData) {
+      const damp = Math.min(1, dt * 10);
+      b.meshData.legL.rotation.x *= (1 - damp);
+      b.meshData.legR.rotation.x *= (1 - damp);
+      b.meshData.body.position.y = Math.sin(elapsed * 2.4) * 0.12;
+      b.meshData.body.rotation.x *= (1 - damp);
+      b.meshData.body.rotation.z *= (1 - damp);
+      if (b.castPoseTimer > 0) {
+        b.meshData.armL.rotation.set(-2.45, 0, -0.35);
+        b.meshData.armR.rotation.set(-2.45, 0, 0.35);
+      } else {
+        b.meshData.armL.rotation.set(Math.sin(elapsed * 2.2) * 0.08, 0, -0.08);
+        b.meshData.armR.rotation.set(-Math.sin(elapsed * 2.2) * 0.08, 0, 0.08);
+      }
     }
 
     // 靠近玩家即自動使出普攻【金神組合拳】（左一拳＋右一拳，每拳 3,000 傷！）
@@ -24122,6 +24160,7 @@
           damage: sk.colossalGoldBlock.damage || 10000,
           hitRadius: sk.colossalGoldBlock.hitRadius || 19.0
         });
+        b.castPoseTimer = 1.1;
         b.skillCooldown = 3.8;
         AUDIO.bossCharge(true);
         showToast('🧱 【金神分身・大金塊】雙手擎天蓄力 3 秒凝聚巨型純金神碑——砸落造成 10,000 毀滅重傷！！', 'warn');

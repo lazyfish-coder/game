@@ -144,8 +144,8 @@ window.World3D = (() => {
     if (z > 102) {
       const t = Math.max(0, Math.min(1, (z - 102) / 118));
       const sm = t * t * (3 - 2 * t);
-      const trailMask = Math.max(0, Math.min(1, (Math.abs(x) - 8) / 14));
-      const flankRidge = trailMask * (5.5 + Math.sin(x * 0.12 + z * 0.08) * 2.2);
+      const trailMask = Math.max(0, Math.min(1, (Math.abs(x) - 2.6) / 6.5));
+      const flankRidge = trailMask * (6.8 + Math.sin(x * 0.16 + z * 0.1) * 2.4);
       return sm * 2.0 + flankRidge;
     }
 
@@ -6407,46 +6407,46 @@ window.World3D = (() => {
       const gsGoldMat = new THREE.MeshStandardMaterial({ color: 0xe6b43a, emissive: 0x734a08, emissiveIntensity: 0.42, metalness: 0.88, roughness: 0.22 });
       const gsSealRedMat = new THREE.MeshBasicMaterial({ color: 0xff5a2b, transparent: true, opacity: 0.78, side: THREE.DoubleSide });
 
-      // 1. 隱密小路底坪與兩側掩蔽草叢、山石與松樹（不阻擋中央通行，但從重生點看過去極不明顯！）
-      const trailGround = new THREE.Mesh(new THREE.PlaneGeometry(56, 134), gsDarkGrassMat);
+      // 1. 窄小隱密小路底坪與緊密掩蔽草叢、山岩與古松（僅約 2.8m 窄縫可鑽入，從重生點幾乎看不出是路！）
+      const trailGround = new THREE.Mesh(new THREE.PlaneGeometry(16, 134), gsDarkGrassMat);
       trailGround.rotation.x = -Math.PI / 2;
       trailGround.position.set(0, 0.95, 162);
       goldSanctumGroup.add(trailGround);
 
-      // 斑駁青苔古石板（隱約延伸進樹叢深處）
-      const gsSlabGeo = new THREE.BoxGeometry(3.4, 0.18, 2.6);
-      for (let z = 106; z <= 222; z += 6.2) {
-        const sx = Math.sin(z * 0.06) * 1.4;
+      // 窄小斑駁青苔石板（僅 1.45m 寬，若有似無藏在草叢縫隙中）
+      const gsSlabGeo = new THREE.BoxGeometry(1.45, 0.14, 1.85);
+      for (let z = 107; z <= 222; z += 7.4) {
+        const sx = Math.sin(z * 0.08) * 0.55;
         const sl = new THREE.Mesh(gsSlabGeo, gsStoneMat);
-        sl.position.set(sx, getHeightAt(sx, z) + 0.06, z);
-        sl.rotation.y = Math.sin(z) * 0.18;
+        sl.position.set(sx, getHeightAt(sx, z) + 0.04, z);
+        sl.rotation.y = Math.sin(z) * 0.24;
         goldSanctumGroup.add(sl);
       }
 
-      // 重生點後方入口掩蔽灌木與高大松樹（玩家可直接從中穿過，視覺上低調藏匿！）
-      const gsBushGeo = new THREE.DodecahedronGeometry(2.4, 0);
-      const gsRockGeo = new THREE.DodecahedronGeometry(3.6, 0);
-      const gsTrunkGeo = new THREE.CylinderGeometry(0.45, 0.68, 6.2, 7);
-      const gsCrownGeo = new THREE.ConeGeometry(3.8, 8.8, 7);
-      for (let z = 104; z <= 220; z += 11) {
+      // 重生點後方入口緊密掩蔽灌木、岩壁與高大古松（雙側僅留 ~2.8m 窄縫，入口處有低矮遮蔽草叢玩家可直接鑽過！）
+      const gsBushGeo = new THREE.DodecahedronGeometry(2.1, 0);
+      const gsRockGeo = new THREE.DodecahedronGeometry(3.2, 0);
+      const gsTrunkGeo = new THREE.CylinderGeometry(0.42, 0.64, 6.6, 7);
+      const gsCrownGeo = new THREE.ConeGeometry(3.5, 9.2, 7);
+      for (let z = 103; z <= 222; z += 8.5) {
         for (const side of [-1, 1]) {
-          // 靠近小路入口 (z: 104..118) 放置低垂草叢半遮掩小路
-          const bx = side * (z < 120 ? 3.8 : 6.2 + (z % 5) * 0.6);
+          // 入口處 (z: 103..116) 灌木半掩中央，從村裡望去就像一片密林死路
+          const bx = side * (z < 118 ? 2.15 : 3.0 + (z % 3) * 0.35);
           const bush = new THREE.Mesh(gsBushGeo, gsLeafMat);
-          bush.scale.set(1.2, 0.72, 1.1);
-          bush.position.set(bx, getHeightAt(bx, z) + 1.1, z);
+          bush.scale.set(1.15, 0.78, 1.05);
+          bush.position.set(bx, getHeightAt(bx, z) + 1.05, z);
           goldSanctumGroup.add(bush);
 
-          const rx = side * (11.5 + (z % 7));
+          const rx = side * (5.2 + (z % 4) * 0.7);
           const rk = new THREE.Mesh(gsRockGeo, gsStoneMat);
-          rk.scale.set(1.3, 1.6, 1.2);
-          rk.position.set(rx, getHeightAt(rx, z) + 2.5, z + 3);
+          rk.scale.set(1.25, 1.75, 1.25);
+          rk.position.set(rx, getHeightAt(rx, z) + 2.4, z + 2.2);
           goldSanctumGroup.add(rk);
 
-          const tx = side * (8.5 + (z % 6));
+          const tx = side * (4.3 + (z % 3) * 0.65);
           const ty = getHeightAt(tx, z);
-          const tr = new THREE.Mesh(gsTrunkGeo, gsBarkMat); tr.position.set(tx, ty + 3.1, z);
-          const cr = new THREE.Mesh(gsCrownGeo, gsLeafMat); cr.position.set(tx, ty + 8.6, z);
+          const tr = new THREE.Mesh(gsTrunkGeo, gsBarkMat); tr.position.set(tx, ty + 3.3, z);
+          const cr = new THREE.Mesh(gsCrownGeo, gsLeafMat); cr.position.set(tx, ty + 8.9, z);
           goldSanctumGroup.add(tr, cr);
         }
       }
@@ -7309,9 +7309,9 @@ window.World3D = (() => {
         }
       }
 
-      // 新手村後方【隱密小路】與【妖族護族機關・黃金神殿核心】邊界碰撞（絕不掉出戰場！）
+      // 新手村後方【隱密窄小路】與【妖族護族機關・黃金神殿核心】邊界碰撞（絕不掉出戰場！）
       if (posObj.z > 106 && posObj.z < 228) {
-        posObj.x = Math.max(-13.5, Math.min(13.5, posObj.x));
+        posObj.x = Math.max(-3.6, Math.min(3.6, posObj.x));
       } else if (posObj.z >= 228) {
         const gdx = posObj.x - GOLD_GOD_ARENA_CENTER.x;
         const gdz = posObj.z - GOLD_GOD_ARENA_CENTER.z;

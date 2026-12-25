@@ -111,6 +111,9 @@
     goldGodShacklesBroken: false,     // 擊敗金神再開兩道枷鎖（第 32、33 道）
     firePillarsSkyUnlocked: false,    // 火之最終式大成：【火・火柱鋪天】
     goldBootsUnlocked: false,         // 神物【金靴】：連按兩下空格踏金飛空！
+    laolaoDefeated: 0,                // 擊敗妖族古木林 Boss【千手樹妖・姥姥】次數
+    laolaoShacklesBroken: false,      // 擊敗姥姥再開兩道枷鎖（第 34、35 道）
+    thousandHandsVineUnlocked: false, // 木系神通【木・千手藤獄】
     hasIceSpecialSword: false,        // 特級冰特種神器：【冰劍・太一寒霜】
     swampDragonDefeated: 0,           // 擊敗第四章迷霧沼澤 Boss【沼澤毒蛟】次數
     foodFullness: 0,              // 無主之城餐館飽食度（0~5，吃滿 5 次即吃飽，隨時間慢慢消化！）
@@ -468,6 +471,9 @@
     }
     if (state.firePillarsSkyUnlocked && !state.unlockedAbilities.includes('fire_pillars_sky')) {
       state.unlockedAbilities.push('fire_pillars_sky');
+    }
+    if (state.thousandHandsVineUnlocked && !state.unlockedAbilities.includes('thousand_hands_vine_prison')) {
+      state.unlockedAbilities.push('thousand_hands_vine_prison');
     }
     state.abilitySlots = Array.isArray(parsed.abilitySlots) && parsed.abilitySlots.length === DATA.MAX_ABILITY_SLOTS
       ? parsed.abilitySlots.slice()
@@ -1175,6 +1181,7 @@
     else if (abilityId === 'meteor_fall') performMeteorFall();
     else if (abilityId === 'summon_ice_dragon') performSummonIceDragon();
     else if (abilityId === 'fire_pillars_sky') performFirePillarsSky();
+    else if (abilityId === 'thousand_hands_vine_prison') performThousandHandsVinePrison();
     else if (abilityId === 'giant_water_blade') performGiantWaterBlade();
     else if (abilityId === 'water_beam') {
       if (player.waterBeamActive) stopWaterBeam();
@@ -1264,6 +1271,9 @@
     skillMeteorFallCooldown: 0,
     skillSummonIceDragonCooldown: 0,
     skillFirePillarsSkyCooldown: 0,
+    skillThousandHandsVineCooldown: 0,
+    laolaoBloodVineTimer: 0,
+    laolaoBloodVineTick: 0,
     treantBindTimer: 0,
     goldBootsFlight: false,
     goldBootsAlt: 0,
@@ -6571,6 +6581,9 @@
       if (lengWushuangBoss && lengWushuangBoss.alive && inR(lengWushuangBoss.pos, 4.0)) damageLengWushuangBoss(d, true);
       if (swampDragonBoss && swampDragonBoss.alive && inR(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(d, true);
       if (goldGodBoss && goldGodBoss.alive && inR(goldGodBoss.pos, 4.4)) damageGoldGodBoss(d, true);
+      if (laolaoBoss && laolaoBoss.alive && inR(laolaoBoss.pos, 5.4)) damageLaolaoBoss(d, true);
+      laolaoShadows.forEach((sh) => { if (sh.alive && inR(sh.pos, 2.2)) damageLaolaoShadow(sh, d, true); });
+      laolaoDecoys.forEach((dc) => { if (dc.alive && inR(dc.pos, 2.8)) damageLaolaoDecoy(dc, d); });
       garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.4)) damageGarudaGuard(gg, d, true); });
       elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 1.8)) damageElderClone(cl, d, true); });
       ancientWaterSouls.forEach((as) => { if (as.alive && inR(as.pos, 1.2)) damageAncientWaterSoul(as, d, true); });
@@ -10401,6 +10414,8 @@
     mobs.forEach((m) => { if (m.alive) list.push({ pos: m.pos, ref: m, isBoss: false, radius: m.enemyKey === 'desert_sandworm' ? 2.4 : 1.15, hit: (d) => damageMob(m, d, true), atk: (m.cfg && m.cfg.damage) || 80 }); });
     elderClones.forEach((cl) => { if (cl.alive) list.push({ pos: cl.pos, ref: cl, isBoss: false, radius: 1.8, hit: (d) => damageElderClone(cl, d, true), atk: cl.damage || 500 }); });
     garudaSummonedGuards.forEach((gg) => { if (gg.alive) list.push({ pos: gg.pos, ref: gg, isBoss: false, radius: 2.2, hit: (d) => damageGarudaGuard(gg, d, true), atk: 1000 }); });
+    laolaoShadows.forEach((sh) => { if (sh.alive) list.push({ pos: sh.pos, ref: sh, isBoss: false, radius: 2.2, hit: (d) => damageLaolaoShadow(sh, d, true), atk: 4500 }); });
+    laolaoDecoys.forEach((dc) => { if (dc.alive) list.push({ pos: dc.pos, ref: dc, isBoss: false, radius: 2.8, hit: (d) => damageLaolaoDecoy(dc, d), atk: 0 }); });
     const bosses = [
       [boss, damageBoss, 60, 1.8], [corpseDaoist, damageCorpseDaoist, 80, 1.5], [bloodWolfKing, damageBloodWolfKing, 120, 2.3],
       [bloodWolfGod, damageBloodWolfGod, 250, 3.6], [thousandFaces, damageThousandFaces, 100, 1.6], [poisonWidow, damagePoisonWidow, 120, 1.6],
@@ -10409,7 +10424,7 @@
       [gateGolemBoss, damageGateGolemBoss, 700, 2.9], [secondElderBoss, damageSecondElderBoss, 550, 2.8], [firstElderBoss, damageFirstElderBoss, 650, 2.8],
       [sectMasterBoss, damageSectMasterBoss, 750, 3.0], [berserkApeBoss, damageBerserkApeBoss, 850, 3.8], [redScorpionBoss, damageRedScorpionBoss, 1000, 3.4],
       [sandwormKingBoss, damageSandwormKingBoss, 1500, 14.0], [garudaPriestBoss, damageGarudaPriestBoss, 1200, 3.8],
-      [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8], [goldGodBoss, damageGoldGodBoss, 4500, 4.4]
+      [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8], [goldGodBoss, damageGoldGodBoss, 4500, 4.4], [laolaoBoss, damageLaolaoBoss, 4500, 5.4]
     ];
     bosses.forEach(([b, fn, atk, radius]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, isBoss: true, radius, hit: (d) => fn(d, true), atk }); });
     return list;
@@ -11203,6 +11218,7 @@
         if ('inFrostWorldDomain' in d.ref) d.ref.inFrostWorldDomain = false;
         if ('inDesertSeaDomain' in d.ref) d.ref.inDesertSeaDomain = false;
         if ('inGoldDreamDomain' in d.ref) d.ref.inGoldDreamDomain = false;
+        if ('inNightmareDomain' in d.ref) d.ref.inNightmareDomain = false;
         if (d.ref.meshData && d.ref.meshData.root) {
           d.ref.meshData.root.position.copy(d.pos);
           d.ref.meshData.root.visible = true;
@@ -11256,6 +11272,10 @@
       clashedEnemyDomain = '掏金人的夢想';
       exitGoldDreamDomain(true);
       playerDomainState.playerReturnPos.set(world.GOLD_GOD_ARENA_CENTER.x, 2.0, world.GOLD_GOD_ARENA_CENTER.z - 42);
+    } else if (laolaoBoss && laolaoBoss.alive && laolaoBoss.inNightmareDomain) {
+      clashedEnemyDomain = '十歲屠村之夜';
+      exitLaolaoNightmareDomain(false, true);
+      playerDomainState.playerReturnPos.set(world.YAOZU_LAOLAO_CENTER.x, 6.0, world.YAOZU_LAOLAO_CENTER.z + 42);
     } else {
       playerDomainState.playerReturnPos.copy(player.pos);
     }
@@ -12243,6 +12263,9 @@
     if (lengWushuangBoss && lengWushuangBoss.alive) hitTarget('leng_wushuang', lengWushuangBoss.pos, 4.0, () => damageLengWushuangBoss(dmg, true));
     if (swampDragonBoss && swampDragonBoss.alive) hitTarget('swamp_dragon', swampDragonBoss.pos, 5.5, () => damageSwampDragonBoss(dmg, true));
     if (goldGodBoss && goldGodBoss.alive) hitTarget('gold_god', goldGodBoss.pos, 4.4, () => damageGoldGodBoss(dmg, true));
+    if (laolaoBoss && laolaoBoss.alive) hitTarget('laolao', laolaoBoss.pos, 5.4, () => damageLaolaoBoss(dmg, true));
+    laolaoShadows.forEach((sh, si) => { if (sh.alive) hitTarget('laolao_shadow_' + si, sh.pos, 2.4, () => damageLaolaoShadow(sh, dmg, true)); });
+    laolaoDecoys.forEach((dc, di) => { if (dc.alive) hitTarget('laolao_decoy_' + di, dc.pos, 3.0, () => damageLaolaoDecoy(dc, dmg)); });
     garudaSummonedGuards.forEach((gg, gi) => { if (gg.alive) hitTarget('garuda_guard_' + gi, gg.pos, 2.5, () => damageGarudaGuard(gg, dmg, true)); });
     elderClones.forEach((cl, ci) => { if (cl.alive) hitTarget('elder_clone_' + ci, cl.pos, 2.2, () => damageElderClone(cl, dmg, true)); });
   }
@@ -21967,6 +21990,7 @@
     let h = 1.6;
     if (r === swampDragonBoss) h = 5.2;
     else if (r === goldGodBoss) h = 4.6;
+    else if (r === laolaoBoss) h = 6.2;
     else if (r === sandwormKingBoss) h = 8.0;
     else if (r === giantTurtleBoss || r === berserkApeBoss) h = 3.2;
     else if (t.isBoss) h = 2.4;
@@ -22019,6 +22043,7 @@
       let bossScale = Math.max(1.55, Math.min(6.2, (radiusHint || 2.8) * 0.72));
       if (targetRef === swampDragonBoss) bossScale = 3.4;
       else if (targetRef === goldGodBoss) bossScale = 3.0;
+      else if (targetRef === laolaoBoss) bossScale = 3.6;
       else if (targetRef === sandwormKingBoss) bossScale = 6.2;
       _attachOrRefreshIceBlock(targetRef, targetPos, bossScale);
       AUDIO.bossCharge(false);
@@ -22751,7 +22776,7 @@
 
   function startSwampDomainExpandCutscene() {
     const b = swampDragonBoss;
-    if (!b || !b.alive || swampDomainExpandAnim.active) return;
+    if (!b || !b.alive || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active) return;
     clearHeldInputs();
     closeModals();
     _cleanupSwampDomainExpandAnim();
@@ -24350,6 +24375,798 @@
       } else if (chosen === 'gold_iron_array') {
         _spawnGoldIronArray();
         b.skillCooldown = 2.8;
+      }
+      updateBossHUD();
+    }
+
+    if (b.meshData && b.meshData.root) {
+      b.meshData.root.position.copy(b.pos);
+      b.meshData.root.rotation.y = b.rotY;
+    }
+  }
+
+
+  // ============================================================================
+  // 妖族古木林深處 Boss：【千手樹妖・姥姥】（650 萬血 · 6 大精血千手神技 ＋ 50% 十歲屠村之夜幻境！）
+  // 戰後獎勵：再開兩道枷鎖（#34・#35）＋【木・千手藤獄】＋彩色吸血飾品【枯心血燈】！
+  // ============================================================================
+  let laolaoBoss = null;
+  const laolaoGhostHands = [];      // 【千手抓天】16 隻蒼白枯手 & 【鬼手連拍】
+  const laolaoBloodLeafZones = [];  // 【血雨凋零】6 秒暗紅血葉毒雨區
+  const laolaoDecoys = [];          // 【枯木替身】15 萬血假分身（打錯爆毒霧！）
+  const laolaoShadows = [];         // 【十歲屠村之夜】3 個黑衣神秘人剪影（各 10 萬血）
+  const laolaoShadowSlashes = [];   // 夢魘黑衣人揮出的 4,500 傷赤金斬擊
+  const playerThousandHandsPrisons = []; // 玩家獎勵神通【木・千手藤獄】
+  let laolaoSiphonBeamMesh = null;
+  let playerBloodVineMesh = null;
+  let laolaoNightmareAnim = { active: false, timer: 0, teleported: false, bossPos: new THREE.Vector3(), sphere: null };
+  let _lastBloodLanternHealAt = 0;
+
+  function triggerBloodLanternLifesteal(rawDmg) {
+    if (player.dead || rawDmg <= 0) return;
+    const acc = state.equipped && state.equipped.accessory;
+    if (!acc || !(acc.isBloodLantern || acc.id === 'relic_blood_lantern')) return;
+    const now = performance.now();
+    if (now - _lastBloodLanternHealAt < 180) return;
+    _lastBloodLanternHealAt = now;
+    const stats = getComputedStats();
+    const pct = acc.lifestealPct || 0.01;
+    const cap = acc.lifestealCap || 2500;
+    const heal = Math.min(cap, Math.max(1, Math.round(rawDmg * pct)));
+    if (player.hp < stats.maxHp) {
+      player.hp = Math.min(stats.maxHp, player.hp + heal);
+      addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 2.6, player.pos.z), `🩸+${heal.toLocaleString()}`, '#ff6b7a', 16);
+    }
+  }
+
+  function performThousandHandsVinePrison() {
+    if (!state.thousandHandsVineUnlocked && !state.unlockedAbilities.includes('thousand_hands_vine_prison')) {
+      showToast('尚未解鎖木系神通【木・千手藤獄】！（擊敗千手樹妖・姥姥覺醒）', 'warn');
+      return;
+    }
+    if (player.skillThousandHandsVineCooldown > 0) {
+      showToast(`【木・千手藤獄】冷卻中（剩餘 ${player.skillThousandHandsVineCooldown.toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    if (!consumeEnergy(200)) {
+      showToast('靈氣不足！施展【木・千手藤獄】需要 200 能量。', 'warn');
+      return;
+    }
+    player.skillThousandHandsVineCooldown = 22.0;
+    player.castingTimer = 0.42;
+
+    const targets = _getAllAliveCombatTargets();
+    let best = null, bestD = 52;
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      if (!t || !t.ref || !t.ref.alive) continue;
+      if (t.ref === thousandFaces && !thousandFaces.engaged) continue;
+      const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
+      if (d < bestD) { bestD = d; best = t; }
+    }
+    const fwdX = Math.sin(player.rotY), fwdZ = Math.cos(player.rotY);
+    const cx = best ? best.pos.x : player.pos.x + fwdX * 14;
+    const cz = best ? best.pos.z : player.pos.z + fwdZ * 14;
+    const cy = world.getHeightAt(cx, cz);
+
+    const mesh = window.Entities3D.createPlayerThousandHandsPrisonMesh(10.5);
+    mesh.position.set(cx, cy, cz);
+    scene.add(mesh);
+    playerThousandHandsPrisons.push({
+      mesh,
+      pos: new THREE.Vector3(cx, cy, cz),
+      radius: 10.5,
+      timer: 3.0,
+      tick: 0.05
+    });
+    AUDIO.floorSmash();
+    spawnRingVfx(new THREE.Vector3(cx, cy + 0.3, cz), 1.5, 13.0, 0x4effa6, 0.85, 0.3);
+    showToast('🌿 【木・千手藤獄】8 隻青靈巨木手破土抓握敵陣 3 秒（每秒 1 倍基傷＋吸血 10%）！', 'gold');
+    updateHUD();
+  }
+
+  function updatePlayerThousandHandsPrisons(dt, elapsed) {
+    if (playerThousandHandsPrisons.length === 0) return;
+    const stats = getComputedStats();
+    const tickDmg = Math.max(10, Math.round(stats.attack * 0.25)); // 每秒 1 倍基傷（0.25s 一跳）
+    const targets = _getAllAliveCombatTargets();
+    for (let i = playerThousandHandsPrisons.length - 1; i >= 0; i--) {
+      const pr = playerThousandHandsPrisons[i];
+      pr.timer -= dt;
+      pr.tick -= dt;
+      if (pr.mesh.userData && pr.mesh.userData.hands) {
+        const grip = Math.sin(elapsed * 8.0) * 0.12;
+        pr.mesh.userData.hands.forEach((h) => { h.rotation.x = grip; });
+      }
+      if (pr.tick <= 0) {
+        pr.tick = 0.25;
+        let totalDealt = 0;
+        for (let k = 0; k < targets.length; k++) {
+          const t = targets[k];
+          if (!t || !t.ref || !t.ref.alive) continue;
+          if (Math.hypot(t.pos.x - pr.pos.x, t.pos.z - pr.pos.z) <= pr.radius + (t.radius || 1.5)) {
+            t.hit(tickDmg, false);
+            totalDealt += tickDmg;
+            if ('rootedTimer' in t.ref) t.ref.rootedTimer = Math.max(t.ref.rootedTimer || 0, 0.6);
+          }
+        }
+        if (totalDealt > 0 && !player.dead) {
+          const heal = Math.min(8000, Math.max(1, Math.round(totalDealt * 0.10)));
+          player.hp = Math.min(stats.maxHp, player.hp + heal);
+          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 2.8, player.pos.z), `🌿吸血 +${heal.toLocaleString()}`, '#62ff9b', 18);
+        }
+      }
+      if (pr.timer <= 0) {
+        scene.remove(pr.mesh);
+        playerThousandHandsPrisons.splice(i, 1);
+      }
+    }
+  }
+
+  function initLaolaoBoss() {
+    if (!world || !world.YAOZU_LAOLAO_CENTER) return;
+    const cfg = DATA.ENEMIES.boss_laolao;
+    const c = world.YAOZU_LAOLAO_CENTER;
+    const gy = world.getHeightAt(c.x, c.z);
+    const md = window.Entities3D.createLaolaoBossMesh();
+    md.root.position.set(c.x, gy, c.z);
+    scene.add(md.root);
+
+    laolaoBoss = {
+      cfg,
+      meshData: md,
+      home: new THREE.Vector3(c.x, gy, c.z),
+      pos: new THREE.Vector3(c.x, gy, c.z),
+      rotY: 0,
+      hp: cfg.maxHp,
+      maxHp: cfg.maxHp,
+      alive: true,
+      engaged: false,
+      respawnTimer: 0,
+      hitFlash: 0,
+      state: 'chase',
+      stateTimer: 0,
+      subPhase: '',
+      skillCooldown: 1.8,
+      skillCycle: 0,
+      slapCooldown: 0,
+      crawlPhase: 0,
+      decoy70Used: false,
+      decoy40Used: false,
+      siphonTick: 0,
+      weakStunTimer: 0,
+      domainTriggered: false,
+      inNightmareDomain: false,
+      domainTimer: 0
+    };
+  }
+
+  function clearLaolaoEffects() {
+    while (laolaoGhostHands.length) { const h = laolaoGhostHands.pop(); if (h.mesh) scene.remove(h.mesh); }
+    while (laolaoBloodLeafZones.length) { const z = laolaoBloodLeafZones.pop(); if (z.mesh) scene.remove(z.mesh); }
+    while (laolaoDecoys.length) { const d = laolaoDecoys.pop(); if (d.mesh) scene.remove(d.mesh); }
+    while (laolaoShadows.length) { const s = laolaoShadows.pop(); if (s.mesh) scene.remove(s.mesh); }
+    while (laolaoShadowSlashes.length) { const sl = laolaoShadowSlashes.pop(); if (sl.mesh) scene.remove(sl.mesh); }
+    if (laolaoSiphonBeamMesh) laolaoSiphonBeamMesh.visible = false;
+    player.laolaoBloodVineTimer = 0;
+  }
+
+  function _cleanupLaolaoNightmareAnim() {
+    if (laolaoNightmareAnim.sphere) { scene.remove(laolaoNightmareAnim.sphere); laolaoNightmareAnim.sphere = null; }
+  }
+
+  function exitLaolaoNightmareDomain(shatteredByShadows = false, wasCountered = false) {
+    const b = laolaoBoss;
+    if (!b || !b.inNightmareDomain) return;
+    b.inNightmareDomain = false;
+    b.domainTimer = 0;
+    clearLaolaoEffects();
+    if (b.meshData && b.meshData.root) b.meshData.root.visible = b.alive;
+    if (!wasCountered && b.alive) {
+      const c = world.YAOZU_LAOLAO_CENTER;
+      b.pos.set(c.x, world.getHeightAt(c.x, c.z), c.z);
+      if (b.meshData) b.meshData.root.position.copy(b.pos);
+      if (!player.dead) {
+        const px = c.x, pz = c.z + 42;
+        player.pos.set(px, world.getHeightAt(px, pz), pz);
+        if (player.meshData) player.meshData.root.position.copy(player.pos);
+      }
+      if (shatteredByShadows) {
+        b.weakStunTimer = (b.cfg.skills.nightmareDomain && b.cfg.skills.nightmareDomain.weakStunDuration) || 5.0;
+        b.state = 'chase';
+        AUDIO.bossHeavySlam();
+        spawnRingVfx(b.pos, 2.0, 32.0, 0xffe066, 0.95, 0.4);
+        addFloatingText(new THREE.Vector3(b.pos.x, b.pos.y + 12.0, b.pos.z), '💥 心魔已破！虛弱暈眩 5 秒！', '#ffe066', 30);
+        showToast('✨ 你斬碎了十歲屠村之夜的 3 名夢魘黑衣人！幻境徹底崩裂，【千手樹妖・姥姥】遭反噬陷入 5 秒虛弱暈眩！！', 'gold');
+      } else {
+        showToast('🌑 【夢魘領域・十歲屠村之夜】消散，重回枯血古祭壇！', 'info');
+      }
+    }
+    updateBossHUD();
+  }
+
+  function resetLaolaoBoss() {
+    const b = laolaoBoss;
+    if (!b) return;
+    if (b.inNightmareDomain) exitLaolaoNightmareDomain(false, true);
+    clearLaolaoEffects();
+    b.engaged = false;
+    b.hp = b.maxHp;
+    b.pos.copy(b.home);
+    b.rotY = 0;
+    b.state = 'chase';
+    b.stateTimer = 0;
+    b.skillCooldown = 1.8;
+    b.skillCycle = 0;
+    b.decoy70Used = false;
+    b.decoy40Used = false;
+    b.weakStunTimer = 0;
+    b.domainTriggered = false;
+    b.inNightmareDomain = false;
+    b.domainTimer = 0;
+    if (b.meshData) {
+      b.meshData.root.position.copy(b.pos);
+      b.meshData.root.rotation.y = 0;
+      b.meshData.root.visible = true;
+    }
+    updateBossHUD();
+  }
+
+  function startLaolaoNightmareCutscene() {
+    const b = laolaoBoss;
+    if (!b || !b.alive || laolaoNightmareAnim.active) return;
+    clearHeldInputs();
+    closeModals();
+    _cleanupLaolaoNightmareAnim();
+
+    const a = laolaoNightmareAnim;
+    a.active = true;
+    a.timer = 0;
+    a.teleported = false;
+    a.bossPos.copy(b.pos);
+
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1.0, 24, 16),
+      new THREE.MeshBasicMaterial({ color: 0x8f0d1b, transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: false })
+    );
+    sphere.position.set(b.pos.x, b.pos.y + 6.0, b.pos.z);
+    scene.add(sphere);
+    a.sphere = sphere;
+
+    const cine = document.getElementById('cinema-bars');
+    if (cine) cine.classList.remove('hidden');
+    const sub = document.getElementById('cinema-subtitle');
+    if (sub) sub.textContent = '🌳 【千手樹妖・姥姥】陰森狂笑：「小娃娃，你心底最怕的那一晚，姥姥幫你想起來吧——領域展開・十歲屠村之夜！！」';
+    AUDIO.bossCharge(true);
+    camCtrl.shakeIntensity = 2.0;
+  }
+
+  function updateLaolaoNightmareCutscene(dt, elapsed) {
+    const a = laolaoNightmareAnim;
+    const b = laolaoBoss;
+    a.timer += dt;
+    const t = a.timer;
+    const bp = a.bossPos;
+    const sub = document.getElementById('cinema-subtitle');
+
+    if (b && b.meshData) {
+      b.meshData.thousandHandsWheel.rotation.z += dt * 4.2;
+    }
+    if (a.sphere) {
+      const sc = t < 1.25 ? (4 + t * 56) : (74 + (t - 1.25) * 140);
+      a.sphere.scale.setScalar(sc);
+      a.sphere.material.opacity = t < 1.35 ? 0.56 : Math.max(0, 0.56 * (1 - (t - 1.35) / 1.1));
+    }
+    const ang = elapsed * 0.9;
+    camera.position.set(bp.x + Math.sin(ang) * 34, bp.y + 16, bp.z + Math.cos(ang) * 34);
+    camera.lookAt(bp.x, bp.y + 6.0, bp.z);
+
+    if (t >= 1.35 && !a.teleported && b && world.NIGHTMARE_VILLAGE_ARENA) {
+      a.teleported = true;
+      const ar = world.NIGHTMARE_VILLAGE_ARENA;
+      clearLaolaoEffects();
+      b.inNightmareDomain = true;
+      const nd = b.cfg.skills.nightmareDomain;
+      b.domainTimer = nd.duration || 30.0;
+      b.state = 'chase';
+      b.skillCooldown = 1.6;
+      b.pos.set(ar.x, ar.y, ar.z - 42);
+      if (b.meshData) b.meshData.root.position.copy(b.pos);
+      player.pos.set(ar.x, ar.y, ar.z + 24);
+      if (player.meshData) player.meshData.root.position.copy(player.pos);
+
+      // 召喚 3 名【十歲屠村夢魘・黑衣神秘人剪影】（各 10 萬血，斬碎全部即破幻境並令姥姥暈眩 5 秒！）
+      const spots = [[-16, -8], [0, -16], [16, -8]];
+      spots.forEach(([ox, oz], idx) => {
+        const sm = window.Entities3D.createNightmareShadowSilhouetteMesh();
+        sm.position.set(ar.x + ox, ar.y, ar.z + oz);
+        scene.add(sm);
+        laolaoShadows.push({
+          mesh: sm,
+          pos: new THREE.Vector3(ar.x + ox, ar.y, ar.z + oz),
+          hp: nd.shadowHp || 100000,
+          maxHp: nd.shadowHp || 100000,
+          alive: true,
+          slashCd: 1.4 + idx * 0.65
+        });
+      });
+      AUDIO.bossHeavySlam();
+      if (sub) sub.textContent = '🔥 血月當空、村屋焦燃！3 名【屠村夢魘黑衣人（10萬血）】現身——30 秒內斬碎他們即可破除幻境令姥姥暈眩 5 秒！！';
+    }
+
+    if (t >= 2.6) {
+      a.active = false;
+      _cleanupLaolaoNightmareAnim();
+      const cine = document.getElementById('cinema-bars');
+      if (cine) cine.classList.add('hidden');
+      showToast('🌑 【領域展開：十歲屠村之夜】30 秒內斬碎 3 名【夢魘黑衣人（10萬血）】即可破除幻境、讓姥姥虛弱暈眩 5 秒！（或開啟自身領域對轟抵銷！）', 'warn');
+      updateBossHUD();
+    }
+  }
+
+  function damageLaolaoShadow(sh, dmg, isHeavy = false) {
+    if (!sh || !sh.alive) return;
+    sh.hp = Math.max(0, sh.hp - dmg);
+    AUDIO.hit(isHeavy);
+    addFloatingText(new THREE.Vector3(sh.pos.x, sh.pos.y + 4.4, sh.pos.z), `-${Math.round(dmg).toLocaleString()}`, '#ff946b', 20);
+    if (sh.hp <= 0) {
+      sh.alive = false;
+      if (sh.mesh) scene.remove(sh.mesh);
+      spawnRingVfx(sh.pos, 1.0, 10.0, 0xffe066, 0.9, 0.3);
+      const rem = laolaoShadows.filter((x) => x.alive).length;
+      if (rem > 0) {
+        showToast(`⚔️ 斬碎 1 名屠村夢魘黑衣人！剩餘 ${rem} 名即可徹底粉碎幻境！`, 'gold');
+      } else if (laolaoBoss && laolaoBoss.inNightmareDomain) {
+        exitLaolaoNightmareDomain(true, false);
+      }
+      updateBossHUD();
+    }
+  }
+
+  function damageLaolaoDecoy(dc, dmg) {
+    if (!dc || !dc.alive) return;
+    dc.hp = Math.max(0, dc.hp - dmg);
+    AUDIO.hit(false);
+    // 打到假分身立即爆出劇毒毒霧！
+    if (!dc.exploded && (dc.hp <= 0 || dmg > 0)) {
+      dc.exploded = true;
+      dc.alive = false;
+      if (dc.mesh) scene.remove(dc.mesh);
+      spawnRingVfx(dc.pos, 1.5, 16.0, 0x52ff7a, 0.9, 0.35);
+      showToast('☠️ 打中了【枯木替身】假分身！毒霧炸裂！', 'warn');
+      if (!player.dead && Math.hypot(player.pos.x - dc.pos.x, player.pos.z - dc.pos.z) <= 15.0) {
+        damagePlayer((laolaoBoss && laolaoBoss.cfg.skills.witheredDecoy.poisonDamage) || 3000, '☠️ 枯木替身毒爆');
+      }
+    }
+  }
+
+  function damageLaolaoBoss(dmg, isHeavy = false) {
+    const b = laolaoBoss;
+    if (!b || !b.alive) return;
+    if (!b.engaged) { b.engaged = true; updateBossHUD(); }
+    const mult = b.weakStunTimer > 0 ? 1.35 : 1.0; // 破夢魘暈眩期間易傷 +35%！
+    const finalDmg = Math.round(dmg * mult);
+    b.hp = Math.max(0, b.hp - finalDmg);
+    b.hitFlash = 0.14;
+    AUDIO.hit(isHeavy);
+    addFloatingText(
+      new THREE.Vector3(b.pos.x + (Math.random() - 0.5) * 3.5, b.pos.y + 11.8, b.pos.z),
+      `${b.weakStunTimer > 0 ? '💥虛弱' : ''}-${finalDmg.toLocaleString()}`,
+      b.weakStunTimer > 0 ? '#ffe066' : '#ff99a8',
+      isHeavy ? 26 : 19
+    );
+
+    if (b.hp <= 0) {
+      b.alive = false;
+      b.engaged = false;
+      b.respawnTimer = b.cfg.respawnTime || 160;
+      if (b.inNightmareDomain) exitLaolaoNightmareDomain(false, true);
+      clearLaolaoEffects();
+      b.meshData.root.visible = false;
+      state.laolaoDefeated = (state.laolaoDefeated || 0) + 1;
+
+      // 戰後獎勵 1：再開兩道枷鎖（#34・#35）
+      if (!state.laolaoShacklesBroken) {
+        state.laolaoShacklesBroken = true;
+        state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 35);
+        if (state._hiddenShackles) state._hiddenShackles.unlockedCount = Math.max(state._hiddenShackles.unlockedCount || 0, state.shacklesBrokenCount);
+        spawnGoldenBreakthroughVfx(player.pos);
+      }
+      // 戰後獎勵 2：覺醒木系神通【木・千手藤獄】
+      state.thousandHandsVineUnlocked = true;
+      unlockAbility('thousand_hands_vine_prison', true);
+      // 戰後獎勵 3：獲得彩色吸血飾品【枯心血燈】
+      const lantern = DATA.createBloodLanternAccessory();
+      const hasLantern = state.inventory.some((it) => it && it.id === lantern.id) || (state.equipped.accessory && state.equipped.accessory.id === lantern.id);
+      if (!hasLantern) state.inventory.push(lantern);
+
+      AUDIO.bossVictory();
+      gainExp(b.cfg.exp, b.cfg.name);
+      gainSpiritStones(b.cfg.spiritStones || 1200000, player.pos);
+      for (let i = 0; i < 4; i++) {
+        spawnLootOrb(new THREE.Vector3(player.pos.x + (i - 1.5) * 2.8, player.pos.y + 0.5, player.pos.z), DATA.rollBossDrop());
+      }
+      spawnRingVfx(b.pos, 3.0, 50.0, 0xff3b4a, 0.95, 0.45);
+      markUnsaved();
+      updateHUD();
+      updateBossHUD();
+      showToast(`🌳 斬殺古木林千年樹精【千手樹妖・姥姥（650 萬血）】！再開兩道枷鎖（共破 ${state.shacklesBrokenCount} 道）！覺醒【木・千手藤獄（8木手抓握3s＋吸血10%）】並獲得彩色吸血神飾【枯心血燈】！`, 'gold');
+      showToast('📜 【姥姥遺言線索】「屠村當晚的中州聖地強者……也曾闖入妖族聖殿索取那件東西……去問妖皇吧……」', 'warn');
+      return;
+    }
+    updateBossHUD();
+  }
+
+  function _spawnLaolaoThousandHandsAroundPlayer(count = 16) {
+    const sk = laolaoBoss.cfg.skills.thousandHandsGrab;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.25;
+      const rr = i < 4 ? (1.8 + Math.random() * 3.0) : (4.5 + Math.random() * 14.0);
+      const hx = player.pos.x + Math.cos(a) * rr;
+      const hz = player.pos.z + Math.sin(a) * rr;
+      const hy = world.getHeightAt(hx, hz);
+      const hm = window.Entities3D.createLaolaoGhostHandMesh(0.95);
+      hm.position.set(hx, hy, hz);
+      hm.rotation.y = Math.random() * Math.PI * 2;
+      scene.add(hm);
+      laolaoGhostHands.push({
+        mesh: hm, x: hx, y: hy, z: hz,
+        timer: 0, warnTime: sk.warnTime || 0.35,
+        erupted: false,
+        damage: sk.damage || 2500,
+        life: 1.45,
+        batchId: laolaoBoss.skillCycle
+      });
+    }
+  }
+
+  function _triggerLaolaoDecoyEscape() {
+    const b = laolaoBoss;
+    const sk = b.cfg.skills.witheredDecoy;
+    const oldPos = b.pos.clone();
+    // 在原位留下 15 萬血【枯木替身】假分身
+    const dm = window.Entities3D.createLaolaoDecoyMesh();
+    dm.position.copy(oldPos);
+    scene.add(dm);
+    laolaoDecoys.push({ mesh: dm, pos: oldPos, hp: sk.decoyHp || 150000, maxHp: sk.decoyHp || 150000, alive: true, exploded: false, life: 14.0 });
+    // 本體化作枯葉瞬移至場邊！
+    const center = b.inNightmareDomain && world.NIGHTMARE_VILLAGE_ARENA ? world.NIGHTMARE_VILLAGE_ARENA : world.YAOZU_LAOLAO_CENTER;
+    const ang = Math.random() * Math.PI * 2;
+    const nx = center.x + Math.cos(ang) * 44;
+    const nz = center.z + Math.sin(ang) * 44;
+    b.pos.set(nx, world.getHeightAt(nx, nz), nz);
+    if (b.meshData) b.meshData.root.position.copy(b.pos);
+    spawnSparkBurst(oldPos, 0x8f4e24, 24, 14.0);
+    spawnRingVfx(b.pos, 1.5, 16.0, 0x58ffb2, 0.85, 0.3);
+    showToast('🍂 【千手樹妖・枯木替身】姥姥炸成滿地枯葉瞬移逃往場邊，原地留下 15 萬血假樹分身（打錯會爆毒霧）！', 'warn');
+  }
+
+  function updateLaolaoBoss(dt, elapsed) {
+    const b = laolaoBoss;
+    if (!b) return;
+
+    // 1. 持續更新場上所有姥姥技能物件
+    // 1a. 【千手抓天】16 隻蒼白枯手
+    let batchHitsThisFrame = 0;
+    for (let i = laolaoGhostHands.length - 1; i >= 0; i--) {
+      const h = laolaoGhostHands[i];
+      h.timer += dt;
+      h.life -= dt;
+      const ud = h.mesh.userData;
+      if (!h.erupted && h.timer >= h.warnTime) {
+        h.erupted = true;
+        if (ud && ud.hand) ud.hand.scale.set(ud.targetScale, ud.targetScale, ud.targetScale);
+        if (ud && ud.warn) ud.warn.visible = false;
+        if (!player.dead && Math.hypot(player.pos.x - h.x, player.pos.z - h.z) <= 3.1 && player.flightAltOffset < 6.0) {
+          damagePlayer(h.damage, '🖐️ 千手樹妖・千手抓天');
+          batchHitsThisFrame++;
+        }
+      } else if (h.erupted && ud && ud.hand && h.life < 0.35) {
+        ud.hand.scale.y = Math.max(0.04, (h.life / 0.35) * ud.targetScale);
+      }
+      if (h.life <= 0) { scene.remove(h.mesh); laolaoGhostHands.splice(i, 1); }
+    }
+    if (batchHitsThisFrame >= 2 && !player.dead) {
+      player.treantBindTimer = Math.max(player.treantBindTimer || 0, 1.5);
+      addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '🖐️ 遭複數鬼手抓牢 1.5s！', '#ff6b7a', 22);
+    }
+
+    // 1b. 【血雨凋零】6 秒暗紅血葉區域（每秒 1,800 傷）
+    for (let i = laolaoBloodLeafZones.length - 1; i >= 0; i--) {
+      const z = laolaoBloodLeafZones[i];
+      z.life -= dt;
+      z.tick -= dt;
+      if (z.mesh.userData && z.mesh.userData.leaves) {
+        z.mesh.userData.leaves.forEach((lf, idx) => {
+          lf.position.y -= dt * 3.6;
+          lf.rotation.y += dt * 3.0;
+          if (lf.position.y < 0.3) lf.position.y = 12.0 + (idx % 4) * 2.0;
+        });
+      }
+      if (z.tick <= 0 && !player.dead) {
+        z.tick = 0.5;
+        if (Math.hypot(player.pos.x - z.x, player.pos.z - z.z) <= z.radius && player.flightAltOffset < 8.0) {
+          damagePlayer(Math.round(z.dps * 0.5), '🩸 千手樹妖・血雨凋零');
+        }
+      }
+      if (z.life <= 0) { scene.remove(z.mesh); laolaoBloodLeafZones.splice(i, 1); }
+    }
+
+    // 1c. 【萬藤穿心】3 秒血藤持續吸取 1,500 HP/s 反哺姥姥！
+    if ((player.laolaoBloodVineTimer || 0) > 0 && !player.dead) {
+      player.laolaoBloodVineTimer = Math.max(0, player.laolaoBloodVineTimer - dt);
+      player.laolaoBloodVineTick -= dt;
+      if (!playerBloodVineMesh) {
+        playerBloodVineMesh = window.Entities3D.createLaolaoBloodVineMesh();
+        scene.add(playerBloodVineMesh);
+      }
+      playerBloodVineMesh.visible = true;
+      playerBloodVineMesh.position.copy(player.pos);
+      playerBloodVineMesh.rotation.y += dt * 2.0;
+      if (player.laolaoBloodVineTick <= 0) {
+        player.laolaoBloodVineTick = 0.5;
+        const drain = Math.round(((b.cfg.skills.bloodVinePierce && b.cfg.skills.bloodVinePierce.dps) || 1500) * 0.5);
+        damagePlayer(drain, '🩸 萬藤穿心吸魂');
+        if (b.alive) b.hp = Math.min(b.maxHp, b.hp + drain * 20);
+      }
+    } else if (playerBloodVineMesh) {
+      playerBloodVineMesh.visible = false;
+    }
+
+    // 1d. 【枯木替身】壽命倒數
+    for (let i = laolaoDecoys.length - 1; i >= 0; i--) {
+      const dc = laolaoDecoys[i];
+      dc.life -= dt;
+      if (!dc.alive || dc.life <= 0) {
+        if (dc.mesh) scene.remove(dc.mesh);
+        laolaoDecoys.splice(i, 1);
+      }
+    }
+
+    // 1e. 【十歲屠村之夜】3 名夢魘黑衣人剪影 AI & 赤金斬擊波
+    for (let i = laolaoShadows.length - 1; i >= 0; i--) {
+      const sh = laolaoShadows[i];
+      if (!sh.alive) continue;
+      const sdx = player.pos.x - sh.pos.x, sdz = player.pos.z - sh.pos.z;
+      const sd = Math.hypot(sdx, sdz) || 1;
+      sh.mesh.rotation.y = Math.atan2(sdx, sdz);
+      if (sd > 14.0) {
+        sh.pos.x += (sdx / sd) * 8.5 * dt;
+        sh.pos.z += (sdz / sd) * 8.5 * dt;
+        sh.mesh.position.copy(sh.pos);
+      }
+      sh.slashCd -= dt;
+      if (sh.slashCd <= 0 && !player.dead) {
+        sh.slashCd = 2.3;
+        const orig = new THREE.Vector3(sh.pos.x, sh.pos.y + 2.2, sh.pos.z);
+        const dir = new THREE.Vector3(sdx / sd, 0, sdz / sd);
+        const sm = new THREE.Mesh(
+          new THREE.RingGeometry(1.4, 3.2, 16, 1, -0.9, 1.8),
+          new THREE.MeshBasicMaterial({ color: 0xff4228, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
+        );
+        sm.position.copy(orig); sm.lookAt(orig.clone().add(dir)); sm.rotateX(Math.PI * 0.5);
+        scene.add(sm);
+        laolaoShadowSlashes.push({ mesh: sm, pos: orig, dir, speed: 44.0, damage: (b.cfg.skills.nightmareDomain && b.cfg.skills.nightmareDomain.shadowSlashDmg) || 4500, life: 2.2 });
+        AUDIO.swordWave();
+      }
+    }
+    for (let i = laolaoShadowSlashes.length - 1; i >= 0; i--) {
+      const sl = laolaoShadowSlashes[i];
+      sl.life -= dt;
+      sl.pos.addScaledVector(sl.dir, sl.speed * dt);
+      sl.mesh.position.copy(sl.pos);
+      if (!player.dead && Math.hypot(player.pos.x - sl.pos.x, player.pos.z - sl.pos.z) <= 3.0) {
+        damagePlayer(sl.damage, '🌑 屠村夢魘黑衣人斬擊');
+        sl.life = 0;
+      }
+      if (sl.life <= 0) { scene.remove(sl.mesh); laolaoShadowSlashes.splice(i, 1); }
+    }
+
+    if (!b.alive) {
+      b.respawnTimer -= dt;
+      if (b.respawnTimer <= 0) {
+        b.alive = true; b.hp = b.maxHp; b.meshData.root.visible = true; resetLaolaoBoss();
+      }
+      return;
+    }
+
+    // 樹母基礎動畫（18 臂千手枯藤輪扭動＋血紅樹心搏動＋妖魂燈籠輕晃）
+    if (b.meshData) {
+      const pulse = 1 + Math.sin(elapsed * 4.5) * 0.14;
+      b.meshData.bloodCore.scale.setScalar(pulse);
+      b.meshData.thousandHandsWheel.rotation.z = Math.sin(elapsed * 0.9) * 0.18;
+      if (b.meshData.ghostArms) {
+        for (let i = 0; i < b.meshData.ghostArms.length; i++) {
+          const ga = b.meshData.ghostArms[i];
+          ga.grp.rotation.z = ga.baseZ + Math.sin(elapsed * 3.4 + ga.phase) * 0.18;
+        }
+      }
+      if (b.meshData.lanterns) {
+        b.meshData.lanterns.forEach((l) => { l.mesh.position.y = -0.9 + Math.sin(elapsed * 2.8 + l.phase) * 0.25; });
+      }
+      if (b.hitFlash > 0) {
+        b.hitFlash = Math.max(0, b.hitFlash - dt);
+        b.meshData.flashMaterials.forEach((m) => m.emissive.setHex(b.hitFlash > 0 ? 0xffffff : 0x3b1214));
+      }
+    }
+
+    const sk = b.cfg.skills;
+    const distHome = Math.hypot(player.pos.x - b.home.x, player.pos.z - b.home.z);
+    const inPlayerDom = playerDomainState.active && player.pos.z <= -8900;
+
+    if (!b.engaged) {
+      if (!player.dead && !inPlayerDom && distHome <= b.cfg.aggroRange) {
+        b.engaged = true;
+        AUDIO.bossCharge(true);
+        showToast('🌳 12 公尺千年枯木樹精【千手樹妖・姥姥（650 萬血）】自枯血古祭壇甦醒！「新鮮的修士精血……好香啊……」', 'warn');
+        updateBossHUD();
+      }
+      return;
+    }
+
+    if (player.dead || (!inPlayerDom && !b.inNightmareDomain && distHome > b.cfg.leashRange)) {
+      resetLaolaoBoss();
+      return;
+    }
+
+    // 破除十歲屠村幻境後的 5 秒虛弱暈眩期！
+    if (b.weakStunTimer > 0) {
+      b.weakStunTimer = Math.max(0, b.weakStunTimer - dt);
+      if (laolaoSiphonBeamMesh) laolaoSiphonBeamMesh.visible = false;
+      if (b.meshData) b.meshData.body.rotation.x = 0.28;
+      updateBossHUD();
+      return;
+    } else if (b.meshData) {
+      b.meshData.body.rotation.x = 0;
+    }
+
+    // 血量 <= 70% 與 <= 40% 觸發【枯木替身】！
+    if (!b.decoy70Used && b.hp <= b.maxHp * 0.70) {
+      b.decoy70Used = true;
+      _triggerLaolaoDecoyEscape();
+    } else if (!b.decoy40Used && b.hp <= b.maxHp * 0.40) {
+      b.decoy40Used = true;
+      _triggerLaolaoDecoyEscape();
+    }
+
+    // 血量 <= 50% 開啟【領域展開・十歲屠村之夜】！
+    if (!b.domainTriggered && !b.inNightmareDomain && !inPlayerDom && b.hp <= b.maxHp * (sk.nightmareDomain.hpTrigger || 0.5)) {
+      b.domainTriggered = true;
+      startLaolaoNightmareCutscene();
+      return;
+    }
+
+    // 【夢魘領域・十歲屠村之夜】倒數計時（姥姥於場邊持續施放千手抓天）
+    if (b.inNightmareDomain) {
+      b.domainTimer -= dt;
+      if (b.domainTimer <= 0) exitLaolaoNightmareDomain(false, false);
+    }
+
+    const dx = player.pos.x - b.pos.x, dz = player.pos.z - b.pos.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    b.rotY = Math.atan2(dx, dz);
+
+    // 技能狀態：【精血噬魂】（2 秒蓄力 → 4 秒抽血鎖鏈，拉開 > 38m 可掙斷！）
+    if (b.state === 'soul_siphon') {
+      b.stateTimer += dt;
+      if (b.subPhase === 'charge') {
+        if (b.meshData) { b.meshData.armL.rotation.set(-2.2, 0, -0.5); b.meshData.armR.rotation.set(-2.2, 0, 0.5); }
+        if (b.stateTimer >= (sk.soulSiphon.chargeTime || 2.0)) {
+          b.subPhase = 'drain';
+          b.stateTimer = 0;
+          b.siphonTick = 0.05;
+          if (!laolaoSiphonBeamMesh) {
+            laolaoSiphonBeamMesh = window.Entities3D.createLaolaoSoulSiphonBeamMesh();
+            scene.add(laolaoSiphonBeamMesh);
+          }
+          laolaoSiphonBeamMesh.visible = true;
+          AUDIO.bossCharge(true);
+        }
+      } else {
+        if (dist > (sk.soulSiphon.breakDist || 38.0)) {
+          if (laolaoSiphonBeamMesh) laolaoSiphonBeamMesh.visible = false;
+          b.state = 'chase';
+          b.skillCooldown = 2.4;
+          if (b.meshData) { b.meshData.armL.rotation.set(0, 0, 0); b.meshData.armR.rotation.set(0, 0, 0); }
+          showToast('✨ 成功拉開 38 公尺掙斷【精血噬魂】血鎖！', 'gold');
+          return;
+        }
+        const heartPos = new THREE.Vector3(b.pos.x, b.pos.y + 6.8, b.pos.z);
+        const pMid = new THREE.Vector3(player.pos.x, player.pos.y + 1.8, player.pos.z);
+        if (laolaoSiphonBeamMesh) {
+          laolaoSiphonBeamMesh.visible = true;
+          laolaoSiphonBeamMesh.position.copy(heartPos);
+          laolaoSiphonBeamMesh.lookAt(pMid);
+          laolaoSiphonBeamMesh.scale.set(1, 1, Math.max(1, heartPos.distanceTo(pMid)));
+        }
+        b.siphonTick -= dt;
+        if (b.siphonTick <= 0 && !player.dead) {
+          b.siphonTick = 0.5;
+          damagePlayer(Math.round((sk.soulSiphon.dps || 4000) * 0.5), '🩸 千手樹妖・精血噬魂');
+          b.hp = Math.min(b.maxHp, b.hp + Math.round((sk.soulSiphon.totalHeal || 150000) / 8));
+        }
+        if (b.stateTimer >= (sk.soulSiphon.duration || 4.0)) {
+          if (laolaoSiphonBeamMesh) laolaoSiphonBeamMesh.visible = false;
+          b.state = 'chase';
+          b.skillCooldown = 2.6;
+          if (b.meshData) { b.meshData.armL.rotation.set(0, 0, 0); b.meshData.armR.rotation.set(0, 0, 0); }
+        }
+      }
+      b.meshData.root.position.copy(b.pos); b.meshData.root.rotation.y = b.rotY;
+      return;
+    }
+
+    // 樹母八根蠕動推進移動
+    if (b.slapCooldown > 0) b.slapCooldown -= dt;
+    if (!b.inNightmareDomain && dist > 13.0) {
+      const spd = b.cfg.moveSpeed || 9.8;
+      b.pos.x += (dx / dist) * spd * dt;
+      b.pos.z += (dz / dist) * spd * dt;
+      b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
+      b.crawlPhase += dt * 6.5;
+      if (b.meshData && b.meshData.roots) {
+        b.meshData.roots.forEach((rt) => { rt.grp.rotation.x = Math.sin(b.crawlPhase + rt.phase) * 0.35; });
+      }
+    }
+
+    // 近身普攻：【鬼手連拍】（3,500 傷＋回復自身 1% 血量！）
+    if (!b.inNightmareDomain && dist <= (sk.ghostHandSlap.triggerRange || 18.5) && b.slapCooldown <= 0 && b.skillCooldown > 0.5) {
+      b.slapCooldown = 2.6;
+      if (b.meshData) { b.meshData.armL.rotation.x = -1.4; b.meshData.armR.rotation.x = -1.4; }
+      AUDIO.bossHeavySlam();
+      spawnRingVfx(player.pos, 1.2, 10.5, 0xff3b4a, 0.85, 0.25);
+      if (!player.dead && player.dashTimer <= 0) {
+        damagePlayer(sk.ghostHandSlap.damage || 3500, '🖐️ 千手樹妖・鬼手連拍');
+        const healAmt = Math.round(b.maxHp * (sk.ghostHandSlap.healPct || 0.01));
+        b.hp = Math.min(b.maxHp, b.hp + healAmt);
+        addFloatingText(new THREE.Vector3(b.pos.x, b.pos.y + 11.5, b.pos.z), `🩸吸血 +${healAmt.toLocaleString()}`, '#ff5268', 22);
+      }
+      showToast('🖐️ 【千手樹妖・鬼手連拍】雙巨枯手重拍（3,500 傷並吸取精血回血 1%）！', 'warn');
+    }
+
+    b.skillCooldown -= dt;
+    if (b.skillCooldown <= 0) {
+      const order = b.inNightmareDomain
+        ? ['thousand_hands_grab']
+        : ['thousand_hands_grab', 'blood_vine_pierce', 'blood_leaf_rain', 'soul_siphon'];
+      const chosen = order[b.skillCycle % order.length];
+      b.skillCycle += 1;
+
+      if (chosen === 'thousand_hands_grab') {
+        _spawnLaolaoThousandHandsAroundPlayer(sk.thousandHandsGrab.count || 16);
+        b.skillCooldown = b.inNightmareDomain ? 3.8 : 2.8;
+        AUDIO.bossCharge(false);
+        showToast('🖐️ 【千手樹妖・千手抓天】16 隻蒼白枯手自地底猛然竄出亂抓（每隻 2,500 傷，中兩隻定身 1.5 秒）！', 'warn');
+      } else if (chosen === 'blood_vine_pierce') {
+        b.skillCooldown = 3.0;
+        AUDIO.bossCharge(false);
+        if (!player.dead && player.dashTimer <= 0) {
+          player.laolaoBloodVineTimer = Math.max(player.laolaoBloodVineTimer || 0, sk.bloodVinePierce.bindDuration || 3.0);
+          player.laolaoBloodVineTick = 0.2;
+          showToast('🩸 【千手樹妖・萬藤穿心】血藤貫穿纏身 3 秒！每秒狂吸 1,500 氣血反哺姥姥！！', 'warn');
+        } else {
+          showToast('✨ 閃過了【萬藤穿心】血藤！', 'info');
+        }
+      } else if (chosen === 'blood_leaf_rain') {
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * Math.PI * 2 + Math.random() * 0.5;
+          const rr = k === 0 ? 0 : 14.0;
+          const zx = player.pos.x + Math.cos(a) * rr, zz = player.pos.z + Math.sin(a) * rr;
+          const zy = world.getHeightAt(zx, zz);
+          const zm = window.Entities3D.createLaolaoBloodLeafZoneMesh(12.0);
+          zm.position.set(zx, zy, zz);
+          scene.add(zm);
+          laolaoBloodLeafZones.push({ mesh: zm, x: zx, y: zy, z: zz, radius: 12.0, dps: sk.bloodLeafRain.dps || 1800, life: sk.bloodLeafRain.duration || 6.0, tick: 0.25 });
+        }
+        b.skillCooldown = 3.2;
+        AUDIO.bossCharge(true);
+        showToast('🍁 【千手樹妖・血雨凋零】妖魂燈籠炸裂化作漫天血葉，持續 6 秒（範圍內每秒 1,800 傷）！', 'warn');
+      } else if (chosen === 'soul_siphon') {
+        b.state = 'soul_siphon';
+        b.subPhase = 'charge';
+        b.stateTimer = 0;
+        AUDIO.bossCharge(true);
+        showToast('🩸 【千手樹妖・精血噬魂】胸口血心蓄力 2 秒射出三道血鎖！快衝刺拉開超過 38 公尺掙斷（否則 4 秒狂抽 4,000 傷/秒並回血 15 萬）！！', 'warn');
       }
       updateBossHUD();
     }
@@ -26224,6 +27041,8 @@
         if (lengWushuangBoss && lengWushuangBoss.alive && inR(lengWushuangBoss.pos, 4.0)) damageLengWushuangBoss(dmg, true);
         if (swampDragonBoss && swampDragonBoss.alive && inR(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(dmg, true);
         if (goldGodBoss && goldGodBoss.alive && inR(goldGodBoss.pos, 4.4)) damageGoldGodBoss(dmg, true);
+        if (laolaoBoss && laolaoBoss.alive && inR(laolaoBoss.pos, 5.4)) damageLaolaoBoss(dmg, true);
+        laolaoShadows.forEach((sh) => { if (sh.alive && inR(sh.pos, 2.4)) damageLaolaoShadow(sh, dmg, true); });
         garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.5)) damageGarudaGuard(gg, dmg, true); });
         elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 2.2)) damageElderClone(cl, dmg, true); });
       }
@@ -26687,6 +27506,8 @@
       if (lengWushuangBoss && lengWushuangBoss.alive) tryBeamHit(lengWushuangBoss.pos, () => damageLengWushuangBoss(tickDmg, false), 1.6);
       if (swampDragonBoss && swampDragonBoss.alive) tryBeamHit(swampDragonBoss.pos, () => damageSwampDragonBoss(tickDmg, false), 2.2);
       if (goldGodBoss && goldGodBoss.alive) tryBeamHit(goldGodBoss.pos, () => damageGoldGodBoss(tickDmg, false), 2.0);
+      if (laolaoBoss && laolaoBoss.alive) tryBeamHit(laolaoBoss.pos, () => damageLaolaoBoss(tickDmg, false), 2.4);
+      laolaoShadows.forEach((sh) => { if (sh.alive) tryBeamHit(sh.pos, () => damageLaolaoShadow(sh, tickDmg, false), 1.5); });
       garudaSummonedGuards.forEach((gg) => { if (gg.alive) tryBeamHit(gg.pos, () => damageGarudaGuard(gg, tickDmg, false), 1.0); });
       elderClones.forEach((cl) => { if (cl.alive) tryBeamHit(cl.pos, () => damageElderClone(cl, tickDmg, false), 0.7); });
     }
@@ -27354,6 +28175,8 @@
           if (lengWushuangBoss && lengWushuangBoss.alive && hitAt(lengWushuangBoss.pos, 4.0)) damageLengWushuangBoss(fb.damage, true);
           if (swampDragonBoss && swampDragonBoss.alive && hitAt(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(fb.damage, true);
           if (goldGodBoss && goldGodBoss.alive && hitAt(goldGodBoss.pos, 4.4)) damageGoldGodBoss(fb.damage, true);
+          if (laolaoBoss && laolaoBoss.alive && hitAt(laolaoBoss.pos, 5.4)) damageLaolaoBoss(fb.damage, true);
+          laolaoShadows.forEach((sh) => { if (sh.alive && hitAt(sh.pos, 2.4)) damageLaolaoShadow(sh, fb.damage, true); });
           garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitAt(gg.pos, 2.4)) damageGarudaGuard(gg, fb.damage, true); });
           elderClones.forEach((cl) => { if (cl.alive && hitAt(cl.pos, 2.0)) damageElderClone(cl, fb.damage, true); });
           ancientWaterSouls.forEach((as) => { if (as.alive && hitAt(as.pos, 1.3)) damageAncientWaterSoul(as, fb.damage, true); });
@@ -30668,6 +31491,8 @@
             if (lengWushuangBoss && lengWushuangBoss.alive && hitR(lengWushuangBoss.pos, 4.0)) damageLengWushuangBoss(bp.damage, true);
             if (swampDragonBoss && swampDragonBoss.alive && hitR(swampDragonBoss.pos, 5.5)) damageSwampDragonBoss(bp.damage, true);
             if (goldGodBoss && goldGodBoss.alive && hitR(goldGodBoss.pos, 4.4)) damageGoldGodBoss(bp.damage, true);
+            if (laolaoBoss && laolaoBoss.alive && hitR(laolaoBoss.pos, 5.4)) damageLaolaoBoss(bp.damage, true);
+            laolaoShadows.forEach((sh) => { if (sh.alive && hitR(sh.pos, 2.4)) damageLaolaoShadow(sh, bp.damage, true); });
             garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitR(gg.pos, 2.4)) damageGarudaGuard(gg, bp.damage, true); });
             elderClones.forEach((cl) => { if (cl.alive && hitR(cl.pos, 2.0)) damageElderClone(cl, bp.damage, true); });
             ancientWaterSouls.forEach((as) => { if (as.alive && hitR(as.pos, 1.3)) damageAncientWaterSoul(as, bp.damage, true); });
@@ -30994,6 +31819,7 @@
       if (dist <= reach + targetRadius) {
         if (dist < 1.3 || forward.dot(toTarget.normalize()) > -0.18) {
           onHit();
+          triggerBloodLanternLifesteal(dmg);
           if (wieldingIceSword && targetRef && targetRef.alive) {
             applyIceSwordFrostHit(targetRef, isBoss, targetPos, targetRadius);
           }
@@ -31078,6 +31904,15 @@
     if (goldGodBoss && goldGodBoss.alive) {
       checkHit(goldGodBoss.pos, 4.4, () => damageGoldGodBoss(dmg, isThirdHit), goldGodBoss, true);
     }
+    if (laolaoBoss && laolaoBoss.alive) {
+      checkHit(laolaoBoss.pos, 5.4, () => damageLaolaoBoss(dmg, isThirdHit), laolaoBoss, true);
+    }
+    laolaoShadows.forEach((sh) => {
+      if (sh.alive) checkHit(sh.pos, 2.4, () => damageLaolaoShadow(sh, dmg, isThirdHit), sh, false);
+    });
+    laolaoDecoys.forEach((dc) => {
+      if (dc.alive) checkHit(dc.pos, 3.0, () => damageLaolaoDecoy(dc, dmg), dc, false);
+    });
     garudaSummonedGuards.forEach((gg) => {
       if (gg.alive) checkHit(gg.pos, 2.6, () => damageGarudaGuard(gg, dmg, isThirdHit), gg, false);
     });
@@ -31248,6 +32083,8 @@
     if (lengWushuangBoss && lengWushuangBoss.alive && Math.hypot(lengWushuangBoss.pos.x - player.pos.x, lengWushuangBoss.pos.z - player.pos.z) <= radius + 4.0) damageLengWushuangBoss(dmg, true);
     if (swampDragonBoss && swampDragonBoss.alive && Math.hypot(swampDragonBoss.pos.x - player.pos.x, swampDragonBoss.pos.z - player.pos.z) <= radius + 5.5) damageSwampDragonBoss(dmg, true);
     if (goldGodBoss && goldGodBoss.alive && Math.hypot(goldGodBoss.pos.x - player.pos.x, goldGodBoss.pos.z - player.pos.z) <= radius + 4.4) damageGoldGodBoss(dmg, true);
+    if (laolaoBoss && laolaoBoss.alive && Math.hypot(laolaoBoss.pos.x - player.pos.x, laolaoBoss.pos.z - player.pos.z) <= radius + 5.4) damageLaolaoBoss(dmg, true);
+    laolaoShadows.forEach((sh) => { if (sh.alive && Math.hypot(sh.pos.x - player.pos.x, sh.pos.z - player.pos.z) <= radius + 2.4) damageLaolaoShadow(sh, dmg, true); });
     garudaSummonedGuards.forEach((gg) => { if (gg.alive && Math.hypot(gg.pos.x - player.pos.x, gg.pos.z - player.pos.z) <= radius + 2.4) damageGarudaGuard(gg, dmg, true); });
     ancientWaterSouls.forEach((as) => {
       if (as.alive && Math.abs(as.pos.y - player.pos.y) <= 5.5 && Math.hypot(as.pos.x - player.pos.x, as.pos.z - player.pos.z) <= radius + 1.2) {
@@ -32047,6 +32884,7 @@
       player.goldBootsFlight = false;
       player.goldBootsAlt = 0;
       player.treantBindTimer = 0;
+      player.laolaoBloodVineTimer = 0;
       player.flightAltOffset = 0;
       player.respawnTimer -= dt;
       if (player.respawnTimer <= 0) respawnPlayer();
@@ -32311,6 +33149,7 @@
     if (player.skillMeteorFallCooldown > 0) player.skillMeteorFallCooldown = Math.max(0, player.skillMeteorFallCooldown - dt);
     if (player.skillSummonIceDragonCooldown > 0) player.skillSummonIceDragonCooldown = Math.max(0, player.skillSummonIceDragonCooldown - dt);
     if (player.skillFirePillarsSkyCooldown > 0) player.skillFirePillarsSkyCooldown = Math.max(0, player.skillFirePillarsSkyCooldown - dt);
+    if (player.skillThousandHandsVineCooldown > 0) player.skillThousandHandsVineCooldown = Math.max(0, player.skillThousandHandsVineCooldown - dt);
     if (player.skillGiantWaterBladeCooldown > 0) player.skillGiantWaterBladeCooldown = Math.max(0, player.skillGiantWaterBladeCooldown - dt);
     if (bellStrikeCooldown > 0) bellStrikeCooldown = Math.max(0, bellStrikeCooldown - dt);
     if (player.hurtFlash > 0) player.hurtFlash -= dt;
@@ -32568,6 +33407,8 @@
         player.dashTimer = 0;
       } else if ((player.treantBindTimer || 0) > 0) {
         player.treantBindTimer = Math.max(0, player.treantBindTimer - dt);
+        player.dashTimer = 0;
+      } else if ((player.laolaoBloodVineTimer || 0) > 0) {
         player.dashTimer = 0;
       } else {
         const moveVec = getMoveInputVector();
@@ -34038,6 +34879,18 @@
           damageGoldGodBoss(p.damage, true);
         }
       }
+      if (laolaoBoss && laolaoBoss.alive && !p.hitIds.has('laolao')) {
+        if (Math.abs((laolaoBoss.pos.y + 5.5) - p.pos.y) <= 10.5 && Math.hypot(laolaoBoss.pos.x - p.pos.x, laolaoBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 5.0) {
+          p.hitIds.add('laolao');
+          damageLaolaoBoss(p.damage, true);
+        }
+      }
+      laolaoShadows.forEach((sh, si) => {
+        if (sh.alive && !p.hitIds.has('ls_' + si) && Math.hypot(sh.pos.x - p.pos.x, sh.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 2.2) {
+          p.hitIds.add('ls_' + si);
+          damageLaolaoShadow(sh, p.damage, true);
+        }
+      });
       garudaSummonedGuards.forEach((gg, gi) => {
         const key = 'garuda_guard_' + gi;
         if (gg.alive && !p.hitIds.has(key) && Math.hypot(gg.pos.x - p.pos.x, gg.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 1.8) {
@@ -34195,6 +35048,9 @@
         hit = true;
       } else if (goldGodBoss && goldGodBoss.alive && Math.abs((goldGodBoss.pos.y + 4.2) - sp.pos.y) <= 8.5 && Math.hypot(goldGodBoss.pos.x - sp.pos.x, goldGodBoss.pos.z - sp.pos.z) <= 4.6) {
         damageGoldGodBoss(sp.damage, true);
+        hit = true;
+      } else if (laolaoBoss && laolaoBoss.alive && Math.abs((laolaoBoss.pos.y + 5.5) - sp.pos.y) <= 10.5 && Math.hypot(laolaoBoss.pos.x - sp.pos.x, laolaoBoss.pos.z - sp.pos.z) <= 5.4) {
+        damageLaolaoBoss(sp.damage, true);
         hit = true;
       } else if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs((namelessSoulBoss.pos.y + 1.6) - sp.pos.y) <= 3.2 && Math.hypot(namelessSoulBoss.pos.x - sp.pos.x, namelessSoulBoss.pos.z - sp.pos.z) < 2.6) {
         damageNamelessSoulBoss(sp.damage, true);
@@ -34708,6 +35564,27 @@
         overlayCtx.fillStyle = '#62ff9b'; overlayCtx.fillText(sTxt, sp.x, sp.y);
       }
     }
+    if (laolaoBoss && laolaoBoss.alive && Math.hypot(laolaoBoss.pos.x - player.pos.x, laolaoBoss.pos.z - player.pos.z) < 200) {
+      const lp = projectToScreen(new THREE.Vector3(laolaoBoss.pos.x, laolaoBoss.pos.y + 13.0, laolaoBoss.pos.z));
+      if (lp) {
+        overlayCtx.font = '700 14px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        overlayCtx.textAlign = 'center';
+        const lTag = laolaoBoss.weakStunTimer > 0 ? `【💥虛弱暈眩 ${laolaoBoss.weakStunTimer.toFixed(1)}s】` : (laolaoBoss.inNightmareDomain ? '【🌑領域・十歲屠村之夜】' : '【12m 千年樹母】');
+        const lTxt = `🌳 古木林 Boss・千手樹妖姥姥${lTag}（HP ${Math.ceil(laolaoBoss.hp).toLocaleString()} / ${laolaoBoss.maxHp.toLocaleString()}）`;
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.88)'; overlayCtx.fillText(lTxt, lp.x + 1, lp.y + 1);
+        overlayCtx.fillStyle = '#ff6b7a'; overlayCtx.fillText(lTxt, lp.x, lp.y);
+      }
+    }
+    laolaoShadows.forEach((sh) => {
+      if (!sh.alive) return;
+      const sp2 = projectToScreen(new THREE.Vector3(sh.pos.x, sh.pos.y + 4.8, sh.pos.z));
+      if (sp2) {
+        overlayCtx.font = '700 13px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        overlayCtx.textAlign = 'center';
+        overlayCtx.fillStyle = '#ffdf6b';
+        overlayCtx.fillText(`🌑 屠村夢魘黑衣人（${Math.ceil(sh.hp).toLocaleString()}）`, sp2.x, sp2.y);
+      }
+    });
     if (goldGodBoss && goldGodBoss.alive && Math.hypot(goldGodBoss.pos.x - player.pos.x, goldGodBoss.pos.z - player.pos.z) < 200) {
       const gp = projectToScreen(new THREE.Vector3(goldGodBoss.pos.x, goldGodBoss.pos.y + 10.4, goldGodBoss.pos.z));
       if (gp) {
@@ -35774,6 +36651,9 @@
       } else if (abId === 'fire_pillars_sky') {
         setSlotCd(player.skillFirePillarsSkyCooldown, 24.0);
         if (costEl) costEl.textContent = '耗240·5道移動天火×7s';
+      } else if (abId === 'thousand_hands_vine_prison') {
+        setSlotCd(player.skillThousandHandsVineCooldown, 22.0);
+        if (costEl) costEl.textContent = '耗200·8木手3s·吸血10%';
       } else if (abId === 'water_beam') {
         if (cdEl) cdEl.textContent = '';
         if (costEl) costEl.textContent = player.waterBeamActive ? (state.waterBeamMastered ? '大成巨柱噴射中' : '噴射中·跟鼠連爆') : (state.waterBeamMastered ? '大成·3倍巨水柱' : '長按·跟鼠連爆');
@@ -35935,6 +36815,7 @@
     const barWrap = document.getElementById('boss-hud');
     if (!barWrap) return;
 
+    const showLaolao = laolaoBoss && laolaoBoss.alive && laolaoBoss.engaged;
     const showGoldGod = goldGodBoss && goldGodBoss.alive && goldGodBoss.engaged;
     const showSwampDragon = swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.engaged;
     const showLeng = lengWushuangBoss && lengWushuangBoss.alive && lengWushuangBoss.engaged;
@@ -35968,7 +36849,7 @@
       }
     };
 
-    if (!showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showLaolao && !showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       if (AUDIO.setBgmMode) AUDIO.setBgmMode('calm');
       syncBgmBtn('calm');
@@ -35983,6 +36864,27 @@
     const castWrap = document.getElementById('boss-cast-wrap');
     const castName = document.getElementById('boss-cast-name');
     const castFill = document.getElementById('boss-cast-fill');
+
+    if (showLaolao) {
+      const lb = laolaoBoss;
+      const aliveSh = laolaoShadows.filter((s) => s.alive).length;
+      if (tagEl) tagEl.textContent = lb.weakStunTimer > 0
+        ? `💥 【心魔已破・虛弱暈眩中（剩餘 ${lb.weakStunTimer.toFixed(1)}s）】全傷害 +35%！快輸出！`
+        : (lb.inNightmareDomain
+          ? `🌑 【領域・十歲屠村之夜】快斬碎剩餘 ${aliveSh} 名夢魘黑衣人破幻境！`
+          : '🌳 妖族古木林深處 Boss・吞噬修士精血的千年樹精');
+      if (nameEl) nameEl.textContent = lb.cfg.name;
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(lb.hp).toLocaleString()} / ${lb.maxHp.toLocaleString()}`;
+      document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (lb.hp / lb.maxHp) * 100)}%`;
+      if (castWrap) {
+        castWrap.classList.remove('hidden');
+        if (castName) castName.textContent = lb.state === 'soul_siphon'
+          ? '🩸 【精血噬魂】血鎖狂抽！快拉開超過 38 公尺掙斷！'
+          : '🌳 12m 千手樹母蓄勢（鬼手連拍/16千手抓天/萬藤穿心/血雨凋零/枯木替身/50%十歲屠村之夜）';
+        if (castFill) castFill.style.width = `${lb.inNightmareDomain ? Math.max(0, (lb.domainTimer / 30.0) * 100) : 100}%`;
+      }
+      return;
+    }
 
     if (showGoldGod) {
       const gb = goldGodBoss;
@@ -37359,6 +38261,7 @@
     if (lengWushuangBoss && lengWushuangBoss.alive && lengWushuangBoss.engaged) resetLengWushuangBoss();
     if (swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.engaged) resetSwampDragonBoss();
     if (goldGodBoss && goldGodBoss.alive && goldGodBoss.engaged) resetGoldGodBoss();
+    if (laolaoBoss && laolaoBoss.alive && laolaoBoss.engaged) resetLaolaoBoss();
     spiritBoatSailAnim.active = true;
     spiritBoatSailAnim.timer = 0;
     spiritBoatSailAnim.duration = 1.55;
@@ -37612,6 +38515,8 @@
     } else if (abId === 'fire_pillars_sky') {
       state.fireElementUnlocked = true;
       state.firePillarsSkyUnlocked = true;
+    } else if (abId === 'thousand_hands_vine_prison') {
+      state.thousandHandsVineUnlocked = true;
     } else if (abId === 'one_sword_opens_heaven') {
       state.oneSwordOpensHeavenUnlocked = true;
     } else if (abId === 'water_beam') {
@@ -38030,7 +38935,7 @@
         }
         return;
       }
-      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active || ruinsWallAmbushAnim.active || lengShatterExecAnim.active || lengDomainExpandAnim.active || lengDefeatAnim.active || swampBisectExecAnim.active || swampSkewerExecAnim.active || swampDomainExpandAnim.active) return;
+      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active || ruinsWallAmbushAnim.active || lengShatterExecAnim.active || lengDomainExpandAnim.active || lengDefeatAnim.active || swampBisectExecAnim.active || swampSkewerExecAnim.active || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active) return;
 
       const digitMap = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4 };
       if (e.code === 'Digit9') {
@@ -38934,6 +39839,15 @@
           if (playerDomainState.active) endPlayerDomainExpansion(true);
           resetLengWushuangBoss();
           tx = 0; tz = -7155; rotY = Math.PI; yaw = 0; msg = '❄️ 已傳送至【寒霜冰原・太一巡察戰場】！前方為區域守關 300 萬血【聖地巡察使・冷無霜】！'; col = 0x9ef6ff;
+        } else if (dest === 'yaozu_laolao') {
+          state.goldGodDefeated = Math.max(1, state.goldGodDefeated || 0);
+          state.goldBootsUnlocked = true;
+          state.firePillarsSkyUnlocked = true;
+          unlockAbility('fire_pillars_sky', true);
+          if (world && world.setSwampYaozuSpiralOpened) world.setSwampYaozuSpiralOpened(true);
+          tx = world.YAOZU_LAOLAO_CENTER ? world.YAOZU_LAOLAO_CENTER.x : 420;
+          tz = world.YAOZU_LAOLAO_CENTER ? world.YAOZU_LAOLAO_CENTER.z + 72 : -8648;
+          label = '🌳 已傳送至妖族古木林深處【枯血古祭壇】！前方鎮守 650 萬血【千手樹妖・姥姥】！'; col = 0xff3b4a;
         } else if (dest === 'yaozu_inner') {
           state.goldGodDefeated = Math.max(1, state.goldGodDefeated || 0);
           state.goldBootsUnlocked = true;
@@ -39742,6 +40656,7 @@
     initLengWushuangBoss();
     initSwampDragonBoss();
     initGoldGodBoss();
+    initLaolaoBoss();
     if (world && world.setGoldPathHintVisible) world.setGoldPathHintVisible((state.swampDragonDefeated || 0) > 0 && !(state.goldGodDefeated > 0));
     if (world && world.setSwampYaozuSpiralOpened) world.setSwampYaozuSpiralOpened((state.goldGodDefeated || 0) > 0);
     if (world && world.setRuinsNorthWallBroken) {
@@ -39950,6 +40865,12 @@
         updateGoldDreamExpandCutscene(dt, simElapsed);
         updateProjectilesAndVfx(dt, simElapsed);
         render2DOverlay(dt);
+      } else if (laolaoNightmareAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.35, simElapsed, player.pos);
+        updateLaolaoNightmareCutscene(dt, simElapsed);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
       } else if (shackleAnim.active) {
         simElapsed += dt;
         world.update(dt * 0.5, simElapsed, player.pos);
@@ -40019,6 +40940,8 @@
         if (!(lengWushuangBoss && lengWushuangBoss.iceFreezeTimer > 0) && (_bossShouldTick(lengWushuangBoss, 340) || player.pos.z <= -6870 || lengIceProjectiles.length > 0 || lengGiantIceBlocks.length > 0 || lengTenSwords.length > 0 || lengIceDragons.length > 0 || lengFrostGales.length > 0 || lengSpikeRings.length > 0 || lengIceAgeZones.length > 0 || lengIceBlockExplosions.length > 0 || (lengWushuangBoss && (lengWushuangBoss.engaged || lengWushuangBoss.inFrostWorldDomain)))) updateLengWushuangBoss(effDt, simElapsed);
         if (!(swampDragonBoss && swampDragonBoss.iceFreezeTimer > 0) && (_bossShouldTick(swampDragonBoss, 360) || swampSwordQis.length > 0 || swampBreathOrbs.length > 0 || swampBreathExplosions.length > 0 || (swampDragonBoss && (swampDragonBoss.engaged || swampDragonBoss.inMyriadFireDomain)))) updateSwampDragonBoss(effDt, simElapsed);
         if (!(goldGodBoss && goldGodBoss.iceFreezeTimer > 0) && (_bossShouldTick(goldGodBoss, 360) || goldMyriadSpikes.length > 0 || goldGroundSpikes.length > 0 || goldGodWalls.length > 0 || goldColossalBlocks.length > 0 || goldWaistSlashes.length > 0 || goldIronArrays.length > 0 || goldPhantomFists.length > 0 || (goldGodBoss && (goldGodBoss.engaged || goldGodBoss.inGoldDreamDomain)))) updateGoldGodBoss(effDt, simElapsed);
+        if (!(laolaoBoss && laolaoBoss.iceFreezeTimer > 0) && (_bossShouldTick(laolaoBoss, 360) || laolaoGhostHands.length > 0 || laolaoBloodLeafZones.length > 0 || laolaoDecoys.length > 0 || laolaoShadows.length > 0 || laolaoShadowSlashes.length > 0 || (laolaoBoss && (laolaoBoss.engaged || laolaoBoss.inNightmareDomain)))) updateLaolaoBoss(effDt, simElapsed);
+        updatePlayerThousandHandsPrisons(dt, simElapsed);
         updateGoldBootsAndTreantVfx(dt, simElapsed);
         updateIceSwordFrozenEntities(dt, simElapsed);
         updateLengRewardSkillsAndIceSword(dt, simElapsed);

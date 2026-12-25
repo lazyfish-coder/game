@@ -90,6 +90,8 @@ window.World3D = (() => {
   const SWAMP_YAOZU_SPIRAL_POS = { x: 0, z: -8220 };
   const YAOZU_INNER_ENTRY = { x: 420, z: -8180 };
   const YAOZU_INNER_CENTER = { x: 420, z: -8400 };
+  const YAOZU_LAOLAO_CENTER = { x: 420, z: -8720 };
+  const NIGHTMARE_VILLAGE_ARENA = { x: 0, z: -9420, y: 10.0, radius: 78 };
   const IRON_PALM_ARENA_CENTER = { x: 0, z: -1212 };
   const RIVERBANK_CENTER = { x: 0, z: -1288 };
   const GREAT_RIVER_CENTER = { x: 0, z: -1450 };
@@ -6398,6 +6400,75 @@ window.World3D = (() => {
       scene.userData.goldDreamAnim = { gdFloor, gdWall, gdSkyHalo, gdSparks };
       scene.add(goldDreamArenaGroup);
 
+      // ⑧ 【夢魘領域・十歲屠村之夜】(0, 10, -9420, r = 78m)：千手樹妖・姥姥重現主角十歲屠村火海夢魘！
+      const nightmareArenaGroup = new THREE.Group();
+      nightmareArenaGroup.position.set(NIGHTMARE_VILLAGE_ARENA.x, NIGHTMARE_VILLAGE_ARENA.y, NIGHTMARE_VILLAGE_ARENA.z);
+      const nmC = document.createElement('canvas'); nmC.width = nmC.height = 512;
+      const nmg = nmC.getContext('2d');
+      nmg.fillStyle = '#180909'; nmg.fillRect(0, 0, 512, 512);
+      const nmRad = nmg.createRadialGradient(256, 256, 20, 256, 256, 250);
+      nmRad.addColorStop(0, '#3a1410'); nmRad.addColorStop(0.55, '#220b09'); nmRad.addColorStop(1, '#0e0404');
+      nmg.fillStyle = nmRad; nmg.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 180; i++) {
+        nmg.fillStyle = i % 3 === 0 ? 'rgba(255,86,28,0.45)' : 'rgba(140,18,18,0.38)';
+        nmg.beginPath(); nmg.arc((i * 89) % 512, (i * 149) % 512, 3 + (i % 10), 0, Math.PI * 2); nmg.fill();
+      }
+      const nmFloorTex = new THREE.CanvasTexture(nmC);
+      const nmFloor = new THREE.Mesh(new THREE.CircleGeometry(80, 44), new THREE.MeshBasicMaterial({ map: nmFloorTex, side: THREE.DoubleSide }));
+      nmFloor.rotation.x = -Math.PI / 2;
+      const nmBase = new THREE.Mesh(new THREE.CylinderGeometry(81, 83, 4.0, 28), new THREE.MeshLambertMaterial({ color: 0x120505 }));
+      nmBase.position.y = -2.06;
+      const nmWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(79, 76, 44, 40, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x7a0c14, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
+      );
+      nmWall.position.y = 22.0;
+      // 懸於黑夜低空的巨型【血月】
+      const nmBloodMoon = new THREE.Mesh(
+        new THREE.SphereGeometry(16, 20, 16),
+        new THREE.MeshBasicMaterial({ color: 0xd91c28 })
+      );
+      nmBloodMoon.position.set(0, 44, -68);
+      nightmareArenaGroup.add(nmFloor, nmBase, nmWall, nmBloodMoon);
+
+      // 10 座正在熊熊燃燒的焦黑村屋殘影＋火柱（重現十歲屠村當晚火海！）
+      const nmWoodMat = new THREE.MeshLambertMaterial({ color: 0x1c120e });
+      const nmRoofMat = new THREE.MeshLambertMaterial({ color: 0x261410 });
+      const nmFlameMat = new THREE.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+      const nmFlameCoreMat = new THREE.MeshBasicMaterial({ color: 0xffd24d, transparent: true, opacity: 0.9, depthWrite: false });
+      const nmFlames = [];
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + 0.31;
+        const hr = 52 + (i % 3) * 7;
+        const hx = Math.cos(a) * hr, hz = Math.sin(a) * hr;
+        const hut = new THREE.Group();
+        hut.position.set(hx, 0, hz);
+        hut.rotation.y = -a + Math.PI * 0.5;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(9.5, 6.2, 7.2), nmWoodMat); body.position.y = 3.1;
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(7.6, 4.2, 4), nmRoofMat); roof.position.y = 8.2; roof.rotation.y = Math.PI * 0.25;
+        const flOuter = new THREE.Mesh(new THREE.ConeGeometry(3.8, 11.5, 7), nmFlameMat); flOuter.position.set(0, 9.5, 0);
+        const flCore = new THREE.Mesh(new THREE.ConeGeometry(2.0, 8.2, 6), nmFlameCoreMat); flCore.position.set(0, 8.5, 0);
+        hut.add(body, roof, flOuter, flCore);
+        nightmareArenaGroup.add(hut);
+        nmFlames.push({ flOuter, flCore, phase: i * 0.9 });
+      }
+      // 燃燒餘燼粒子
+      const nmAshCount = 260;
+      const nmAshPos = new Float32Array(nmAshCount * 3);
+      for (let i = 0; i < nmAshCount; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const rr = 6 + Math.random() * 68;
+        nmAshPos[i * 3] = Math.cos(a) * rr;
+        nmAshPos[i * 3 + 1] = 1.0 + Math.random() * 34;
+        nmAshPos[i * 3 + 2] = Math.sin(a) * rr;
+      }
+      const nmAshGeo = new THREE.BufferGeometry();
+      nmAshGeo.setAttribute('position', new THREE.BufferAttribute(nmAshPos, 3));
+      const nmAsh = new THREE.Points(nmAshGeo, new THREE.PointsMaterial({ color: 0xff6222, size: 1.15, transparent: true, opacity: 0.85, depthWrite: false }));
+      nightmareArenaGroup.add(nmAsh);
+      scene.userData.nightmareArenaAnim = { nmWall, nmFlames, nmAsh, nmBloodMoon };
+      scene.add(nightmareArenaGroup);
+
       // ======================================================================
       // 新手村重生點正後方【真正隱蔽的曲折山縫密徑】(z: 102..226) → 群山深谷【妖族護族機關・黃金神殿核心】(z: 226..468)
       // 村裡望去只見枯井後方的普通亂石密林與山坡，完全看不出後面藏著神殿；鑽進窄縫拐過山壁才豁然開朗！
@@ -6724,8 +6795,53 @@ window.World3D = (() => {
       yiSporeGeo.setAttribute('position', new THREE.BufferAttribute(yiSporePos, 3));
       const yiSpores = new THREE.Points(yiSporeGeo, new THREE.PointsMaterial({ color: 0x7dffbe, size: 0.95, transparent: true, opacity: 0.82, depthWrite: false }));
       yaozuInnerGroup.add(yiSpores);
+      // ③ 妖林最深處：【枯血古祭壇】（千手樹妖・姥姥戰場, center: 420, 6.0, -8720, r = 104m）
+      const laolaoAltar = new THREE.Group();
+      laolaoAltar.position.set(YAOZU_LAOLAO_CENTER.x, 6.0, YAOZU_LAOLAO_CENTER.z);
+      const laC = document.createElement('canvas'); laC.width = laC.height = 512;
+      const lag = laC.getContext('2d');
+      lag.translate(256, 256);
+      const laRad = lag.createRadialGradient(0, 0, 14, 0, 0, 252);
+      laRad.addColorStop(0, '#4a1014'); laRad.addColorStop(0.42, '#2a1212');
+      laRad.addColorStop(0.78, '#171c15'); laRad.addColorStop(1, '#0d140e');
+      lag.fillStyle = laRad; lag.fillRect(-256, -256, 512, 512);
+      for (let rr = 34; rr <= 238; rr += 34) {
+        lag.strokeStyle = rr % 68 === 0 ? 'rgba(214,42,56,0.62)' : 'rgba(64,196,120,0.36)';
+        lag.lineWidth = rr % 68 === 0 ? 4.5 : 2.2;
+        lag.beginPath(); lag.arc(0, 0, rr, 0, Math.PI * 2); lag.stroke();
+      }
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        lag.strokeStyle = 'rgba(180,28,42,0.45)'; lag.lineWidth = 3.2;
+        lag.beginPath(); lag.moveTo(0, 0); lag.lineTo(Math.cos(a) * 244, Math.sin(a) * 244); lag.stroke();
+      }
+      const laFloorTex = new THREE.CanvasTexture(laC);
+      const laFloor = new THREE.Mesh(new THREE.CircleGeometry(106, 48), new THREE.MeshBasicMaterial({ map: laFloorTex, side: THREE.DoubleSide }));
+      laFloor.rotation.x = -Math.PI / 2; laFloor.position.y = 0.08;
+      laolaoAltar.add(laFloor);
+
+      // 8 棵圍繞祭壇的彎曲千年血枯古樹＋垂吊【幽綠＆暗紅妖魂燈籠】！
+      const laLanterns = [];
+      const laGreenLanternMat = new THREE.MeshBasicMaterial({ color: 0x58ffb2 });
+      const laRedLanternMat = new THREE.MeshBasicMaterial({ color: 0xff3b4a });
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + 0.39;
+        if (Math.sin(a) > 0.85 && Math.abs(Math.cos(a)) < 0.35) continue; // 留出南側古木林入口
+        const tx = Math.cos(a) * 96, tz = Math.sin(a) * 96;
+        const tr = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.8, 30, 8), yiBarkMat);
+        tr.position.set(tx, 15, tz);
+        const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.4, 18, 6), yiBarkMat);
+        branch.position.set(tx * 0.9, 24, tz * 0.9);
+        branch.rotation.z = Math.cos(a) * 0.7; branch.rotation.x = -Math.sin(a) * 0.7;
+        const lnt = new THREE.Mesh(new THREE.OctahedronGeometry(2.2, 0), i % 2 === 0 ? laRedLanternMat : laGreenLanternMat);
+        lnt.position.set(tx * 0.84, 18.5, tz * 0.84);
+        laolaoAltar.add(tr, branch, lnt);
+        laLanterns.push({ mesh: lnt, baseY: 18.5, phase: i * 1.1 });
+      }
+      yaozuInnerGroup.add(laolaoAltar);
+
       scene.add(yaozuInnerGroup);
-      scene.userData.yaozuSpiralAnim = { swampYaozuSpiralGroup, yaozuReturnSpiral, yiSpores };
+      scene.userData.yaozuSpiralAnim = { swampYaozuSpiralGroup, yaozuReturnSpiral, yiSpores, laLanterns };
 
       // 核心廣場外圍城牆碰撞（配合四座角樓與連接城牆）
       boxWalls.push({ minX: -162, maxX: -154, minZ: -2598, maxZ: -2529, minY: 9.0, maxY: 42.0 });
@@ -7458,10 +7574,10 @@ window.World3D = (() => {
 
       // 六大領域空間圓形邊界碰撞（火獄 / 劍獄 / 森林 / 沙漠之海 / 冰封世界 / 萬火，絕不掉出領域！）
       if (posObj.z <= -9000) {
-        const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA, FROST_WORLD_ARENA, MYRIAD_FIRE_ARENA, GOLD_DREAM_ARENA];
+        const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA, FROST_WORLD_ARENA, MYRIAD_FIRE_ARENA, GOLD_DREAM_ARENA, NIGHTMARE_VILLAGE_ARENA];
         for (let i = 0; i < arenas.length; i++) {
           const ar = arenas[i];
-          if (Math.abs(posObj.x - ar.x) <= 95) {
+          if (Math.abs(posObj.x - ar.x) <= 95 && Math.abs(posObj.z - ar.z) <= 95) {
             const cdx = posObj.x - ar.x;
             const cdz = posObj.z - ar.z;
             const d = Math.hypot(cdx, cdz);
@@ -7475,10 +7591,10 @@ window.World3D = (() => {
         }
       }
 
-      // 【妖族內部・參天古木妖林】邊界約束
-      if (posObj.x >= 260 && posObj.z <= -8120 && posObj.z >= -8720) {
+      // 【妖族內部・參天古木妖林 ＆ 枯血古祭壇】邊界約束
+      if (posObj.x >= 260 && posObj.z <= -8120 && posObj.z >= -8860) {
         posObj.x = Math.max(292, Math.min(548, posObj.x));
-        posObj.z = Math.max(-8655, Math.min(-8155, posObj.z));
+        posObj.z = Math.max(-8820, Math.min(-8155, posObj.z));
       }
 
       // 新手村後方【曲折隱蔽山縫密徑】與【妖族護族機關・黃金神殿核心】邊界碰撞（順著 S 彎平順導引，絕不掉出戰場！）
@@ -7834,6 +7950,21 @@ window.World3D = (() => {
         if (gda.gdSparks) gda.gdSparks.rotation.y += dt * 0.65;
       }
 
+      // 身處【夢魘領域・十歲屠村之夜】時，驅動燃燒村屋烈焰、血月脈動與飄散餘燼！
+      const nma = scene.userData.nightmareArenaAnim;
+      if (nma && Math.abs(fz - NIGHTMARE_VILLAGE_ARENA.z) < 120 && Math.abs(fx - NIGHTMARE_VILLAGE_ARENA.x) < 120) {
+        nma.nmWall.rotation.y += dt * 0.18;
+        if (nma.nmAsh) nma.nmAsh.rotation.y -= dt * 0.42;
+        if (nma.nmFlames) {
+          for (let i = 0; i < nma.nmFlames.length; i++) {
+            const fl = nma.nmFlames[i];
+            const sc = 0.85 + Math.sin(elapsed * 9.5 + fl.phase) * 0.22;
+            fl.flOuter.scale.set(1, sc, 1);
+            fl.flCore.scale.set(1, 0.8 + Math.cos(elapsed * 11 + fl.phase) * 0.24, 1);
+          }
+        }
+      }
+
       // 身處新手村後方【隱密小路】或【妖族護族機關・黃金神殿核心】時，轉動巨型機關齒輪與引路金光！
       const gsa = scene.userData.goldSanctumAnim;
       if (gsa && fz > 70) {
@@ -7864,6 +7995,13 @@ window.World3D = (() => {
           }
         }
         if (ysa.yiSpores && fx > 240) ysa.yiSpores.position.y = Math.sin(elapsed * 1.1) * 0.85;
+        if (ysa.laLanterns && fx > 240) {
+          for (let i = 0; i < ysa.laLanterns.length; i++) {
+            const l = ysa.laLanterns[i];
+            l.mesh.position.y = l.baseY + Math.sin(elapsed * 2.4 + l.phase) * 0.65;
+            l.mesh.rotation.y += dt * 1.2;
+          }
+        }
       }
 
       // 身處【迷霧毒瘴沼澤】時，驅動冒泡毒潭、低空飄移迷霧雲層、毒瘴孢子與龍骨星陣！
@@ -8179,6 +8317,8 @@ window.World3D = (() => {
       SWAMP_YAOZU_SPIRAL_POS,
       YAOZU_INNER_ENTRY,
       YAOZU_INNER_CENTER,
+      YAOZU_LAOLAO_CENTER,
+      NIGHTMARE_VILLAGE_ARENA,
       setSwampYaozuSpiralOpened: (flag) => {
         if (scene.userData.yaozuSpiralAnim && scene.userData.yaozuSpiralAnim.swampYaozuSpiralGroup) {
           scene.userData.yaozuSpiralAnim.swampYaozuSpiralGroup.visible = Boolean(flag);

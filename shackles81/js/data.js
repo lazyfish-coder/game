@@ -1802,6 +1802,67 @@ window.GAME_DATA = (() => {
           duration: 28.0
         }
       }
+    },
+    boss_laolao: {
+      id: 'boss_laolao',
+      name: '千手樹妖・姥姥',
+      shortName: '千手樹妖・姥姥',
+      title: '妖族古木林深處 Boss・吞噬修士精血的千年樹精',
+      maxHp: 6500000,        // 血量 650 萬！
+      exp: 480000,
+      spiritStones: 1200000,
+      moveSpeed: 9.8,
+      aggroRange: 96,
+      leashRange: 250,
+      respawnTime: 160,
+      skills: {
+        ghostHandSlap: {
+          name: '鬼手連拍',
+          triggerRange: 18.5,
+          damage: 3500,        // 每掌 3,500 傷
+          healPct: 0.01        // 命中吸血回復 1% 血量！
+        },
+        thousandHandsGrab: {
+          name: '千手抓天',
+          count: 16,           // 16 隻蒼白枯手猛然竄出
+          warnTime: 0.35,
+          damage: 2500,        // 每隻 2,500 傷
+          rootDuration: 1.5    // 同時被 2 隻抓中定身 1.5 秒
+        },
+        bloodVinePierce: {
+          name: '萬藤穿心',
+          warnTime: 0.3,
+          bindDuration: 3.0,   // 樹捆 3 秒
+          dps: 1500            // 每秒吸取 1,500 血反哺姥姥
+        },
+        bloodLeafRain: {
+          name: '血雨凋零',
+          duration: 6.0,       // 持續 6 秒暗紅血葉區域
+          dps: 1800            // 每秒 1,800 傷
+        },
+        soulSiphon: {
+          name: '精血噬魂',
+          chargeTime: 2.0,     // 蓄力 2 秒
+          duration: 4.0,       // 持續 4 秒抽血
+          breakDist: 38.0,     // 拉開 > 38m 可掙斷！
+          dps: 4000,           // 每秒 4,000 傷
+          totalHeal: 150000    // 替姥姥回血 15 萬
+        },
+        witheredDecoy: {
+          name: '枯木替身',
+          decoyHp: 150000,     // 假分身 15 萬血，打錯爆毒霧！
+          poisonDamage: 3000
+        },
+        nightmareDomain: {
+          name: '領域・十歲屠村之夜',
+          hpTrigger: 0.5,      // 血量 <= 50% 開啟！
+          duration: 30.0,
+          shadowCount: 3,      // 3 個黑衣神秘人剪影（各 10 萬血）
+          shadowHp: 100000,
+          shadowSlashDmg: 4500,
+          weakStunDuration: 5.0 // 斬碎 3 個剪影破幻境，姥姥暈眩虛弱 5 秒！
+        }
+      }
     }
   };
 
@@ -2121,6 +2182,14 @@ window.GAME_DATA = (() => {
       category: '火之最終式大成',
       costText: '耗240·5道移動天火柱·每秒2倍基傷×7秒·CD24s',
       desc: '擊敗【九大元素之神・金神分身】再開兩道枷鎖覺醒的火之最終式大成！天穹降下 5 道通天烈焰光柱不斷巡遊追蹤敵陣，凡觸碰者每秒承受基礎傷害 2 倍的焚天灼燒，持續 7 秒！（冷卻 24 秒）'
+    },
+    thousand_hands_vine_prison: {
+      id: 'thousand_hands_vine_prison',
+      name: '木・千手藤獄',
+      icon: '🌿',
+      category: '古木千手神通',
+      costText: '耗200·8木手抓握3s·1倍傷/s＋吸血10%·CD22s',
+      desc: '擊敗妖族古木林 Boss【千手樹妖・姥姥】再開兩道枷鎖覺醒的木系神通！於目標區域召喚 8 隻青靈巨木手抓握周圍敵人 3 秒，每秒造成基礎傷害 1 倍的絞殺傷害，並將造成傷害的 10% 轉化為自身氣血回復！（冷卻 22 秒）'
     }
   };
 
@@ -2231,6 +2300,21 @@ window.GAME_DATA = (() => {
     };
   }
 
+  function createBloodLanternAccessory() {
+    return {
+      id: 'relic_blood_lantern',
+      name: '枯心血燈',
+      slot: 'accessory',
+      rarity: 'rainbow',
+      bonus: 140,
+      isBloodLantern: true,
+      lifestealPct: 0.01,
+      lifestealCap: 2500,
+      locked: true,
+      desc: '【彩色神飾】擊敗千年樹精【千手樹妖・姥姥】奪得的精血妖燈（能量上限 +140%）！裝備後每次攻擊命中皆會吸取造成傷害的 1% 轉化為自身氣血（單次上限 2,500 血量，續戰極強！）。'
+    };
+  }
+
   return {
     PROLOGUE_CHAPTERS,
     REALM_STAGES,
@@ -2260,6 +2344,7 @@ window.GAME_DATA = (() => {
     createWanHuoSword,
     createReviveAmulet,
     createIceSpecialSword,
+    createBloodLanternAccessory,
     rollEquipment,
     rollMobDrop,
     rollBossDrop,

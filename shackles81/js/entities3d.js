@@ -13710,6 +13710,287 @@ window.Entities3D = (() => {
     return grp;
   }
 
+  // ============================================================================
+  // 妖族古木林 Boss：【千手樹妖・姥姥】（12m 千年枯木樹母＋8條蠕動根鬚＋血紅精血樹心＋18臂千手枯藤輪＋妖魂燈籠！）
+  // ============================================================================
+  let _laolaoShared = null;
+  function _getLaolaoShared() {
+    if (_laolaoShared) return _laolaoShared;
+    _laolaoShared = {
+      barkMat: new THREE.MeshStandardMaterial({ color: 0x2a1b14, roughness: 0.92 }),
+      darkWoodMat: new THREE.MeshStandardMaterial({ color: 0x1a100c, roughness: 0.95 }),
+      paleWoodMat: new THREE.MeshStandardMaterial({ color: 0xd9cbb8, emissive: 0x3b2c20, emissiveIntensity: 0.25, roughness: 0.72 }),
+      bloodCoreMat: new THREE.MeshStandardMaterial({ color: 0xff2438, emissive: 0xc20c1e, emissiveIntensity: 1.25, roughness: 0.2 }),
+      bloodVineMat: new THREE.MeshStandardMaterial({ color: 0x991220, emissive: 0x5c0810, emissiveIntensity: 0.65, roughness: 0.5 }),
+      emeraldGlowMat: new THREE.MeshBasicMaterial({ color: 0x58ffb2 }),
+      crimsonGlowMat: new THREE.MeshBasicMaterial({ color: 0xff3b4a }),
+      leafCanopyMat: new THREE.MeshStandardMaterial({ color: 0x1d2b1c, emissive: 0x1a080a, emissiveIntensity: 0.3, roughness: 0.85 })
+    };
+    return _laolaoShared;
+  }
+
+  function createLaolaoBossMesh() {
+    const sh = _getLaolaoShared();
+    const root = new THREE.Group();
+    const body = new THREE.Group();
+    root.add(body);
+    const bMat = new THREE.MeshStandardMaterial({ color: 0x2a1b14, roughness: 0.92 });
+    const pMat = new THREE.MeshStandardMaterial({ color: 0xd9cbb8, emissive: 0x3b2c20, emissiveIntensity: 0.25, roughness: 0.72 });
+    const cMat = new THREE.MeshStandardMaterial({ color: 0xff2438, emissive: 0xc20c1e, emissiveIntensity: 1.25, roughness: 0.2 });
+    const flashMaterials = [bMat, pMat, cMat];
+
+    // 1. 下半身 8 條盤根錯節、會蠕動抓地推進的古樹根鬚 (y: 0..3.6m)
+    const roots = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const rg = new THREE.Group();
+      rg.position.set(Math.cos(a) * 1.4, 2.8, Math.sin(a) * 1.4);
+      rg.rotation.y = -a + Math.PI * 0.5;
+      const rUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 2.6, 6), bMat);
+      rUpper.position.set(0, -1.1, 0.8); rUpper.rotation.x = 0.55;
+      const rTip = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.4, 5), sh.darkWoodMat);
+      rTip.position.set(0, -2.3, 2.1); rTip.rotation.x = 1.15;
+      rg.add(rUpper, rTip);
+      body.add(rg);
+      roots.push({ grp: rg, phase: i * 0.8 });
+    }
+
+    // 2. 佝僂扭曲的千年樹母主軀幹＋裂開樹皮中搏動的【血紅精血樹心】 (y: 2.6..9.5m)
+    const lowerTrunk = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 2.35, 3.8, 10), bMat);
+    lowerTrunk.position.y = 4.2;
+    const upperTrunk = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.6, 3.6, 10), bMat);
+    upperTrunk.position.set(0, 7.2, 0.45); upperTrunk.rotation.x = 0.18;
+    const bloodCore = new THREE.Mesh(new THREE.OctahedronGeometry(1.05, 1), cMat);
+    bloodCore.position.set(0, 6.8, 1.95);
+    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.12, 6, 20), sh.bloodVineMat);
+    coreRing.position.set(0, 6.8, 1.88);
+    body.add(lowerTrunk, upperTrunk, bloodCore, coreRing);
+
+    // 3. 陰森慘白木雕老嫗面孔、幽綠血瞳與垂掛 6 盞【妖魂燈籠】的枯枝樹冠 (y: 9.2..12.2m)
+    const head = new THREE.Group();
+    head.position.set(0, 9.6, 1.25);
+    const skull = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 0), pMat);
+    skull.scale.set(0.92, 1.18, 0.96);
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), sh.emeraldGlowMat); eyeL.position.set(-0.36, 0.18, 0.88);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), sh.crimsonGlowMat); eyeR.position.set(0.36, 0.18, 0.88);
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.25), sh.darkWoodMat); mouth.position.set(0, -0.42, 0.86);
+    head.add(skull, eyeL, eyeR, mouth);
+    body.add(head);
+
+    const crownGrp = new THREE.Group();
+    crownGrp.position.set(0, 10.6, 0.4);
+    const crownMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(2.8, 0), sh.leafCanopyMat);
+    crownMesh.scale.set(1.55, 0.65, 1.25);
+    crownGrp.add(crownMesh);
+    const lanterns = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.26, 4.2, 5), sh.darkWoodMat);
+      br.position.set(Math.cos(a) * 2.8, 0.2, Math.sin(a) * 2.8);
+      br.rotation.z = -Math.cos(a) * 1.1; br.rotation.x = Math.sin(a) * 1.1;
+      const lnt = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), i % 2 === 0 ? sh.crimsonGlowMat : sh.emeraldGlowMat);
+      lnt.position.set(Math.cos(a) * 4.4, -0.9, Math.sin(a) * 4.4);
+      crownGrp.add(br, lnt);
+      lanterns.push({ mesh: lnt, phase: i * 1.05 });
+    }
+    body.add(crownGrp);
+
+    // 4. 左右巨型枯枝雙主臂
+    const buildMainArm = (side) => {
+      const ag = new THREE.Group(); ag.position.set(side * 2.35, 8.2, 0.6);
+      const u = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 3.2, 6), bMat); u.position.y = -1.5;
+      const f = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 3.4, 6), pMat); f.position.set(0, -4.1, 0.7); f.rotation.x = -0.35;
+      for (let cl = -1; cl <= 1; cl++) {
+        const finger = new THREE.Mesh(new THREE.ConeGeometry(0.11, 1.5, 4), pMat);
+        finger.position.set(cl * 0.26, -5.8, 1.25); finger.rotation.x = Math.PI - 0.3;
+        ag.add(finger);
+      }
+      ag.add(u, f);
+      return ag;
+    };
+    const armL = buildMainArm(-1);
+    const armR = buildMainArm(1);
+    body.add(armL, armR);
+
+    // 5. 背後展開【千手枯藤輪】（18 隻會扭動抓空氣的蒼白枯枝鬼手！）
+    const thousandHandsWheel = new THREE.Group();
+    thousandHandsWheel.position.set(0, 7.6, -1.65);
+    const wheelRing = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.28, 6, 28), sh.bloodVineMat);
+    thousandHandsWheel.add(wheelRing);
+    const ghostArms = [];
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const ga = new THREE.Group();
+      ga.position.set(Math.cos(a) * 4.0, Math.sin(a) * 4.0, 0);
+      ga.rotation.z = a - Math.PI * 0.5;
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 3.6 + (i % 3) * 0.8, 5), i % 2 === 0 ? pMat : bMat);
+      seg.position.y = 1.9;
+      const palm = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), pMat);
+      palm.position.y = 3.8 + (i % 3) * 0.8;
+      for (let f = -1; f <= 1; f++) {
+        const fg = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.95, 4), pMat);
+        fg.position.set(f * 0.22, 4.45 + (i % 3) * 0.8, 0.1); fg.rotation.z = -f * 0.28;
+        ga.add(fg);
+      }
+      ga.add(seg, palm);
+      thousandHandsWheel.add(ga);
+      ghostArms.push({ grp: ga, baseZ: a - Math.PI * 0.5, phase: i * 0.65 });
+    }
+    body.add(thousandHandsWheel);
+
+    return { root, body, roots, bloodCore, armL, armR, thousandHandsWheel, ghostArms, lanterns, flashMaterials };
+  }
+
+  // 【千手抓天 / 鬼手連拍】蒼白枯木巨爪鬼手
+  function createLaolaoGhostHandMesh(scale = 1.0) {
+    const sh = _getLaolaoShared();
+    const grp = new THREE.Group();
+    const warn = new THREE.Mesh(
+      new THREE.RingGeometry(1.8, 3.0, 20),
+      new THREE.MeshBasicMaterial({ color: 0xff3b4a, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false })
+    );
+    warn.rotation.x = -Math.PI * 0.5; warn.position.y = 0.14;
+    const hand = new THREE.Group();
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 4.2, 6), sh.barkMat); forearm.position.y = 2.1;
+    const palm = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), sh.paleWoodMat); palm.position.y = 4.5;
+    hand.add(forearm, palm);
+    for (let i = -2; i <= 2; i++) {
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.16, 2.1, 4), sh.paleWoodMat);
+      f.position.set(i * 0.34, 5.8, Math.abs(i) * 0.12); f.rotation.z = -i * 0.18; f.rotation.x = 0.28;
+      hand.add(f);
+    }
+    hand.scale.set(scale, 0.04, scale);
+    grp.add(warn, hand);
+    grp.userData = { warn, hand, targetScale: scale };
+    return grp;
+  }
+
+  // 【萬藤穿心】血色荊棘吸魂藤蔓牢籠
+  function createLaolaoBloodVineMesh() {
+    const sh = _getLaolaoShared();
+    const grp = new THREE.Group();
+    for (let i = 0; i < 4; i++) {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(1.05 - i * 0.04, 0.14, 6, 18), sh.bloodVineMat);
+      r.rotation.x = Math.PI * 0.5 + (i % 2 === 0 ? 0.25 : -0.25);
+      r.position.y = 0.45 + i * 0.48;
+      grp.add(r);
+    }
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      const th = new THREE.Mesh(new THREE.ConeGeometry(0.18, 2.4, 4), sh.crimsonGlowMat);
+      th.position.set(Math.cos(a) * 1.0, 1.2, Math.sin(a) * 1.0);
+      grp.add(th);
+    }
+    return grp;
+  }
+
+  // 【血雨凋零】暗紅血葉毒雨區域
+  function createLaolaoBloodLeafZoneMesh(radius = 12.0) {
+    const grp = new THREE.Group();
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(radius, 28),
+      new THREE.MeshBasicMaterial({ color: 0x8f0d1b, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false })
+    );
+    disc.rotation.x = -Math.PI * 0.5; disc.position.y = 0.18;
+    const rim = new THREE.Mesh(
+      new THREE.RingGeometry(radius - 0.8, radius, 28),
+      new THREE.MeshBasicMaterial({ color: 0xff3b4a, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false })
+    );
+    rim.rotation.x = -Math.PI * 0.5; rim.position.y = 0.22;
+    const leaves = [];
+    const lGeo = new THREE.BoxGeometry(0.7, 0.08, 1.1);
+    const lMat = new THREE.MeshBasicMaterial({ color: 0xff2a3c });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const rr = (0.2 + (i % 4) * 0.22) * radius;
+      const lf = new THREE.Mesh(lGeo, lMat);
+      lf.position.set(Math.cos(a) * rr, 2 + (i % 6) * 2.2, Math.sin(a) * rr);
+      grp.add(lf);
+      leaves.push(lf);
+    }
+    grp.add(disc, rim);
+    grp.userData = { leaves };
+    return grp;
+  }
+
+  // 【精血噬魂】3 條血色吸魂鎖鏈光束
+  function createLaolaoSoulSiphonBeamMesh() {
+    const grp = new THREE.Group();
+    const mat1 = new THREE.MeshBasicMaterial({ color: 0xff1e36, transparent: true, opacity: 0.86, side: THREE.DoubleSide, depthWrite: false });
+    const mat2 = new THREE.MeshBasicMaterial({ color: 0xffa6b0, transparent: true, opacity: 0.92, depthWrite: false });
+    for (let i = -1; i <= 1; i++) {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.0, 6, 1, true), i === 0 ? mat2 : mat1);
+      b.rotation.x = Math.PI * 0.5;
+      b.position.set(i * 0.55, Math.abs(i) * 0.35, 0.5);
+      grp.add(b);
+    }
+    return grp;
+  }
+
+  // 【枯木替身】15 萬血假樹分身（打錯爆毒霧！）
+  function createLaolaoDecoyMesh() {
+    const sh = _getLaolaoShared();
+    const grp = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.8, 7.5, 8), sh.barkMat); trunk.position.y = 3.75;
+    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), sh.paleWoodMat); head.position.set(0, 8.2, 0.5);
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), sh.emeraldGlowMat); eyeL.position.set(-0.3, 8.3, 1.2);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), sh.emeraldGlowMat); eyeR.position.set(0.3, 8.3, 1.2);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.2, 6, 20), sh.bloodVineMat); ring.position.set(0, 6.2, -1.1);
+    grp.add(trunk, head, eyeL, eyeR, ring);
+    return grp;
+  }
+
+  // 【十歲屠村之夜】夢魘黑衣神秘人剪影（10 萬血 · 揮出 4,500 傷赤金斬擊！）
+  function createNightmareShadowSilhouetteMesh() {
+    const grp = new THREE.Group();
+    const blackMat = new THREE.MeshStandardMaterial({ color: 0x09080c, emissive: 0x26060a, emissiveIntensity: 0.45, roughness: 0.85 });
+    const eyeGoldMat = new THREE.MeshBasicMaterial({ color: 0xffd23f });
+    const bladeMat = new THREE.MeshBasicMaterial({ color: 0xff4228 });
+    const cloak = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.4, 8), blackMat); cloak.position.y = 1.7;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.52, 8, 8), blackMat); head.position.y = 3.55;
+    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.1, 7), blackMat); hood.position.set(0, 3.9, -0.1);
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.08), eyeGoldMat); eyeL.position.set(-0.18, 3.6, 0.46);
+    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.08), eyeGoldMat); eyeR.position.set(0.18, 3.6, 0.46);
+    const armR = new THREE.Group(); armR.position.set(0.85, 2.75, 0.2);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.4, 0.42), bladeMat);
+    blade.position.set(0, 0.5, 1.1); blade.rotation.x = 0.85;
+    armR.add(blade);
+    const aura = new THREE.Mesh(new THREE.RingGeometry(1.4, 2.1, 20), new THREE.MeshBasicMaterial({ color: 0xff3b28, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }));
+    aura.rotation.x = -Math.PI * 0.5; aura.position.y = 0.14;
+    grp.add(cloak, head, hood, eyeL, eyeR, armR, aura);
+    grp.userData = { armR, aura };
+    return grp;
+  }
+
+  // 【木・千手藤獄】（玩家獎勵神通）：8 隻青靈巨木手環形合攏抓取敵人 3 秒！
+  function createPlayerThousandHandsPrisonMesh(radius = 10.0) {
+    const grp = new THREE.Group();
+    const jadeWoodMat = new THREE.MeshStandardMaterial({ color: 0x1eb864, emissive: 0x0c6b38, emissiveIntensity: 0.65, roughness: 0.45 });
+    const glowTipMat = new THREE.MeshBasicMaterial({ color: 0x7dffbe });
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(radius - 1.2, radius, 28),
+      new THREE.MeshBasicMaterial({ color: 0x4effa6, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI * 0.5; ring.position.y = 0.2;
+    grp.add(ring);
+    const hands = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const hg = new THREE.Group();
+      hg.position.set(Math.cos(a) * radius, 0, Math.sin(a) * radius);
+      hg.rotation.y = -a - Math.PI * 0.5;
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.75, 6.2, 6), jadeWoodMat);
+      arm.position.set(0, 3.0, 1.4); arm.rotation.x = 0.35;
+      const palm = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), glowTipMat);
+      palm.position.set(0, 6.0, 2.6);
+      hg.add(arm, palm);
+      grp.add(hg);
+      hands.push(hg);
+    }
+    grp.userData = { hands, ring };
+    return grp;
+  }
+
   return {
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
@@ -13857,6 +14138,14 @@ window.Entities3D = (() => {
     createYaozuTreantMesh,
     createTreantVineBindMesh,
     createGoldBootsTileMesh,
+    createLaolaoBossMesh,
+    createLaolaoGhostHandMesh,
+    createLaolaoBloodVineMesh,
+    createLaolaoBloodLeafZoneMesh,
+    createLaolaoSoulSiphonBeamMesh,
+    createLaolaoDecoyMesh,
+    createNightmareShadowSilhouetteMesh,
+    createPlayerThousandHandsPrisonMesh,
     createSmallSandwormMesh,
     animateSmallSandworm,
     createLootOrbMesh

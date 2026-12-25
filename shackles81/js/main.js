@@ -11966,9 +11966,10 @@
     for (let i = 0; i < lawlessCityNpcs.length; i++) {
       const n = lawlessCityNpcs[i];
       if (!nearCity || Math.abs(n.pos.x - player.pos.x) > 185 || Math.abs(n.pos.z - player.pos.z) > 185) {
-        if (n.meshData.root.visible) n.meshData.root.visible = false;
+        _setEntityInScene(n.meshData.root, false);
         continue;
       }
+      _setEntityInScene(n.meshData.root, true);
       if (!n.meshData.root.visible) n.meshData.root.visible = true;
       let moving = false;
       if (n.wait > 0) {
@@ -25542,7 +25543,7 @@
     b.flyAlt = 7.5;
     b.rotY = Math.PI * 0.5;
     if (b.meshData) {
-      b.meshData.root.visible = true;
+      _setEntityInScene(b.meshData.root, true);
       b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
       b.meshData.root.rotation.y = b.rotY;
     }
@@ -25779,7 +25780,7 @@
       a.startPos.copy(b.pos);
       a.startAlt = b.flyAlt;
       if (b.meshData) {
-        b.meshData.root.visible = true;
+        _setEntityInScene(b.meshData.root, true);
         b.meshData.root.scale.setScalar(1.0);
         b.meshData.body.rotation.set(0, 0, 0);
         if (b.meshData.tail) { b.meshData.tail.visible = true; b.meshData.tail.scale.setScalar(1.0); }
@@ -27113,7 +27114,7 @@
     if (b) {
       b.pos.set(dst.x, gy, dst.z);
       b.rotY = -Math.PI * 0.5;
-      if (b.meshData) { b.meshData.root.visible = true; b.meshData.root.position.copy(b.pos); b.meshData.root.scale.setScalar(1.0); }
+      if (b.meshData) { _setEntityInScene(b.meshData.root, true); b.meshData.root.position.copy(b.pos); b.meshData.root.scale.setScalar(1.0); }
     }
     player.pos.set(dst.x - 42, gy, dst.z);
     player.rotY = Math.PI * 0.5;
@@ -30711,11 +30712,10 @@
     // 玩家真正下山接近市集（<= 86m）時才啟動民眾，在黑風山頂絕不白跑 18 名市民繪製與碰撞！
     const nearMarket = Math.abs(player.pos.z - (-528)) <= 86;
     if (!nearMarket) {
-      for (let i = 0; i < marketCitizens.length; i++) {
-        if (marketCitizens[i].meshData.root.visible) marketCitizens[i].meshData.root.visible = false;
-      }
+      for (let i = 0; i < marketCitizens.length; i++) _setEntityInScene(marketCitizens[i].meshData.root, false);
       return;
     }
+    for (let i = 0; i < marketCitizens.length; i++) _setEntityInScene(marketCitizens[i].meshData.root, true);
     const panicNow = Boolean(thousandFaces && thousandFaces.alive && thousandFaces.engaged);
     for (let i = 0; i < marketCitizens.length; i++) {
       const c = marketCitizens[i];
@@ -30816,13 +30816,10 @@
     // 僅在內門演武廣場區域（z: -2045 .. -2358）啟用更新與繪製；步入核心 Boss 廣場立刻剔除零耗能！
     const nearInnerSect = player.pos.z <= -2045 && player.pos.z >= -2358;
     if (!nearInnerSect) {
-      for (let i = 0; i < qingyunPasserbyDisciples.length; i++) {
-        if (qingyunPasserbyDisciples[i].meshData.root.visible) {
-          qingyunPasserbyDisciples[i].meshData.root.visible = false;
-        }
-      }
+      for (let i = 0; i < qingyunPasserbyDisciples.length; i++) _setEntityInScene(qingyunPasserbyDisciples[i].meshData.root, false);
       return;
     }
+    for (let i = 0; i < qingyunPasserbyDisciples.length; i++) _setEntityInScene(qingyunPasserbyDisciples[i].meshData.root, true);
 
     for (let i = 0; i < qingyunPasserbyDisciples.length; i++) {
       const d = qingyunPasserbyDisciples[i];
@@ -36271,13 +36268,13 @@
         continue;
       }
 
-      // 遠距小怪（距離玩家 > 95m，或步入核心 Boss 廣場時隱藏內門演武隊列）直接跳過骨架動畫與碰撞！
+      // 遠距小怪（距離玩家 > 95m）直接從 scene 卸載並跳過骨架動畫與碰撞（徹底消除千級無用矩陣計算！）
       if (Math.abs(m.pos.z - player.pos.z) > 95 || Math.abs(m.pos.x - player.pos.x) > 135 || (m.isInnerPlazaSquad && !innerPlazaBattleActive && player.pos.z < -2365)) {
-        if (m.meshData.root.visible) m.meshData.root.visible = false;
+        _setEntityInScene(m.meshData.root, false);
         if (m.beamMesh && m.beamMesh.visible) m.beamMesh.visible = false;
         continue;
       }
-      if (!m.meshData.root.visible) m.meshData.root.visible = true;
+      _setEntityInScene(m.meshData.root, true);
 
       if (m.attackCd > 0) m.attackCd -= dt;
       if (m.attackAnim > 0) m.attackAnim -= dt;
@@ -43448,6 +43445,17 @@
   let shadowFrameToggle = 0;
   let bossCullTimer = 99;
 
+  function _setEntityInScene(root, show) {
+    if (!root) return;
+    if (show) {
+      root.visible = true;
+      if (root.parent !== scene) scene.add(root);
+    } else {
+      root.visible = false;
+      if (root.parent === scene) scene.remove(root);
+    }
+  }
+
   function _bossShouldTick(b, maxZ = 165, maxX = 240) {
     if (!b) return false;
     if (!b.alive || b.engaged) return true;
@@ -43468,11 +43476,14 @@
     for (let i = 0; i < allBosses.length; i++) {
       const b = allBosses[i];
       if (!b || !b.meshData || !b.meshData.root) continue;
-      if (!b.alive) continue;
+      if (!b.alive) {
+        if (!rocDefeatAnim.active && !lavaDefeatAnim.active && b.meshData.root.parent === scene) scene.remove(b.meshData.root);
+        continue;
+      }
       const rX = (b === sandwormKingBoss) ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 185);
       const rZ = (b === sandwormKingBoss) ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 155);
       const vis = Boolean(b.engaged) || (Math.abs(b.pos.z - player.pos.z) <= rZ && Math.abs(b.pos.x - player.pos.x) <= rX);
-      if (b.meshData.root.visible !== vis) b.meshData.root.visible = vis;
+      _setEntityInScene(b.meshData.root, vis);
     }
   }
 

@@ -7637,20 +7637,30 @@ window.World3D = (() => {
     ]);
     pooledLights.forEach((l) => excludedFromCull.add(l));
 
+    const ch4Set = new Set();
+    if (scene.userData.ch4ZoneGroups) {
+      Object.values(scene.userData.ch4ZoneGroups).forEach((g) => { if (g) ch4Set.add(g); });
+    }
     const cullables = [];
     if (Array.isArray(scene.userData.extraCullables)) {
-      scene.userData.extraCullables.forEach((ec) => cullables.push(ec));
+      scene.userData.extraCullables.forEach((ec) => {
+        if (ec && ec.obj) {
+          ec.parentRef = ec.obj.parent || scene;
+          ec.inScene = true;
+          cullables.push(ec);
+        }
+      });
     }
     const tmpBox = new THREE.Box3();
     scene.children.forEach((child) => {
-      if (excludedFromCull.has(child) || child.isLight) return;
+      if (excludedFromCull.has(child) || ch4Set.has(child) || child.isLight) return;
       tmpBox.setFromObject(child);
       if (!tmpBox.isEmpty()) {
         const cx = (tmpBox.min.x + tmpBox.max.x) * 0.5;
         const halfX = (tmpBox.max.x - tmpBox.min.x) * 0.5;
         const cz = (tmpBox.min.z + tmpBox.max.z) * 0.5;
         const halfZ = (tmpBox.max.z - tmpBox.min.z) * 0.5;
-        cullables.push({ obj: child, x: cx, halfX, z: cz, halfZ });
+        cullables.push({ obj: child, parentRef: scene, inScene: true, x: cx, halfX, z: cz, halfZ });
       }
     });
 
@@ -8436,16 +8446,38 @@ window.World3D = (() => {
           if (insideSectMasterHall && (c.obj === scene.userData.firstElderHallGroup || c.obj === scene.userData.secondElderHallGroup || c.obj === scene.userData.innerPlazaGroup)) {
             vis = false;
           }
-          if (c.obj.visible !== vis) c.obj.visible = vis;
+          if (vis) {
+            if (!c.inScene) {
+              c.obj.visible = true;
+              if (c.parentRef && c.obj.parent !== c.parentRef) c.parentRef.add(c.obj);
+              c.inScene = true;
+            } else if (!c.obj.visible) {
+              c.obj.visible = true;
+            }
+          } else {
+            if (c.inScene) {
+              c.obj.visible = false;
+              if (c.obj.parent) c.obj.parent.remove(c.obj);
+              c.inScene = false;
+            } else if (c.obj.visible) {
+              c.obj.visible = false;
+            }
+          }
         }
-        // 第四章三大獨立戰場嚴格區域剔除（避免古木林、懸空山巔、地心火山與萬劫火獄重疊渲染拖慢幀率！）
+        // 第四章四大獨立戰場直接從 scene 卸載／掛載（讓 Three.js r128 每幀完全跳過萬級矩陣更新！）
         const ch4 = scene.userData.ch4ZoneGroups;
         if (ch4) {
           const inCh4Z = (fz < -7800 && fz > -9000);
-          ch4.yaozuInnerGroup.visible = inCh4Z && fx >= 160 && fx <= 690;
-          ch4.rocPeakGroup.visible = inCh4Z && fx >= 510 && fx <= 965;
-          ch4.volcanoCoreGroup.visible = inCh4Z && fx >= 900;
-          ch4.kalpaFireGroup.visible = Math.abs(fx - KALPA_FIRE_ARENA.x) <= 165 && Math.abs(fz - KALPA_FIRE_ARENA.z) <= 165;
+          const _syncCh4 = (grp, show) => {
+            if (!grp) return;
+            grp.visible = show;
+            if (show) { if (grp.parent !== scene) scene.add(grp); }
+            else { if (grp.parent === scene) scene.remove(grp); }
+          };
+          _syncCh4(ch4.yaozuInnerGroup, inCh4Z && fx >= 160 && fx <= 690);
+          _syncCh4(ch4.rocPeakGroup, inCh4Z && fx >= 510 && fx <= 965);
+          _syncCh4(ch4.volcanoCoreGroup, inCh4Z && fx >= 900);
+          _syncCh4(ch4.kalpaFireGroup, Math.abs(fx - KALPA_FIRE_ARENA.x) <= 165 && Math.abs(fz - KALPA_FIRE_ARENA.z) <= 165);
         }
 
         // 挑出距離玩家最近的 3 處光源錨點（自動避開隱藏群組內的光源）

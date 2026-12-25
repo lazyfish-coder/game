@@ -1873,7 +1873,7 @@ window.GAME_DATA = (() => {
       exp: 620000,
       spiritStones: 1600000,
       moveSpeed: 28.0,
-      hoverAlt: 18.0,        // 平時常駐飛在天上！
+      hoverAlt: 11.5,        // 平時常駐凌空飛在天上！
       aggroRange: 140,
       leashRange: 380,
       respawnTime: 180,

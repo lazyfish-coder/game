@@ -7676,8 +7676,8 @@ window.World3D = (() => {
         }
       }
 
-      // 【妖族內部・參天古木妖林 ＆ 枯血古祭壇】邊界約束
-      if (posObj.x >= 260 && posObj.z <= -8120 && posObj.z >= -8860) {
+      // 【妖族內部・參天古木妖林 ＆ 枯血古祭壇】邊界約束（嚴格限定 x < 595，絕不把懸空山巔 x=740 的玩家拉回樹林！）
+      if (posObj.x >= 260 && posObj.x < 595 && posObj.z <= -8120 && posObj.z >= -8860) {
         posObj.x = Math.max(292, Math.min(548, posObj.x));
         posObj.z = Math.max(-8820, Math.min(-8155, posObj.z));
       }
@@ -7985,11 +7985,13 @@ window.World3D = (() => {
       moonHalo.position.x = fx - 76;
       moonHalo.position.z = fz - 220;
 
-      // 進入太古沙海盆地（250m 沙蟲王戰場）時大幅拉遠能見度並放大天空穹頂，讓 300m 遠處的巨蟲與沙丘一覽無遺！
+      // 進入太古沙海盆地（250m 沙蟲王戰場）或【懸空山巔・金翅大鵬王戰場】時大幅拉遠能見度並放大天空穹頂！
       const inSandwormBasin = (fz < -5150 && fz > -7200);
-      skyMesh.scale.setScalar(inSandwormBasin ? 2.45 : 1.0);
+      const inRocPeak = (fx >= 595 && fz <= -8560 && fz >= -8880);
+      skyMesh.scale.setScalar(inRocPeak ? 2.85 : (inSandwormBasin ? 2.45 : 1.0));
+      skyMesh.position.y = inRocPeak ? 65 : 0;
       if (scene.fog) {
-        const targetDensity = (fz < -6360 && fz > -7100) ? 0.0018 : (inSandwormBasin ? 0.00072 : 0.0074);
+        const targetDensity = inRocPeak ? 0.00048 : ((fz < -6360 && fz > -7100) ? 0.0018 : (inSandwormBasin ? 0.00072 : 0.0074));
         scene.fog.density += (targetDensity - scene.fog.density) * Math.min(1, dt * 3.0);
       }
       if (scene.userData.ruinsSinkSwirl && fz < -5800 && fz > -6600) {

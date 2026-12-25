@@ -25383,23 +25383,31 @@
     updateBossHUD();
   }
 
-  // 🎬 【金翅大鵬王登場過場】：打敗姥姥後出現在玩家身後，雙翅一拍狂風將玩家吹越整座大山直抵懸空山巔！
+  // 🎬 【金翅大鵬王登場過場】：打敗姥姥後人型金翼大鵬王直接現身玩家身後，雙翅一拍狂風將玩家吹越整座大山直抵懸空山巔！
   function startRocAmbushCutscene() {
     const b = rocKingBoss;
     if (!b || !b.alive || !world.ROC_PEAK_CENTER) return;
     clearHeldInputs();
     closeModals();
+    player.swordFlight = false;
+    player.goldBootsFlight = false;
+    player.wingsFlight = false;
+    player.flightAltOffset = 0;
     const a = rocAmbushAnim;
     a.active = true;
     a.timer = 0;
-    a.startPos.copy(player.pos);
+    a.galeFired = false;
+    a.startPos.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
     const dst = world.ROC_PEAK_CENTER;
-    a.endPos.set(dst.x, 72.0, dst.z + 56);
+    a.endPos.set(dst.x, 72.0, dst.z + 62);
 
-    // 大鵬王直接現身在玩家正身後！
-    const bx = player.pos.x - 14, bz = player.pos.z;
+    // 視距拉遠，確保過場中清晰看見隔山巨峰與遠方懸空山巔！
+    if (camera) { camera.far = 950; camera.updateProjectionMatrix(); }
+
+    // 人型金翅大鵬王直接現身於玩家身後高空（面朝玩家與東方巨山！）
+    const bx = a.startPos.x - 16, bz = a.startPos.z;
     b.pos.set(bx, world.getHeightAt(bx, bz), bz);
-    b.flyAlt = 10.0;
+    b.flyAlt = 7.5;
     b.rotY = Math.PI * 0.5;
     if (b.meshData) {
       b.meshData.root.visible = true;
@@ -25407,16 +25415,16 @@
       b.meshData.root.rotation.y = b.rotY;
     }
     if (a.galeMesh) scene.remove(a.galeMesh);
-    a.galeMesh = window.Entities3D.createRocGaleWaveMesh(2.4);
+    a.galeMesh = window.Entities3D.createRocGaleWaveMesh(2.5);
     a.galeMesh.visible = false;
     scene.add(a.galeMesh);
 
     const cine = document.getElementById('cinema-bars');
     if (cine) cine.classList.remove('hidden');
     const sub = document.getElementById('cinema-subtitle');
-    if (sub) sub.textContent = '🦅 剛斬殺千手樹妖，身後驟然金影遮天——妖族速度之王【金翅大鵬王（750萬血）】現身！！';
+    if (sub) sub.textContent = '🦅 剛斬殺千手樹妖，身後驟然金光萬丈——人型雙翼・妖族速度之王【金翅大鵬王（750萬血）】凌空現身！！';
     AUDIO.bossCharge(true);
-    camCtrl.shakeIntensity = 1.6;
+    camCtrl.shakeIntensity = 1.4;
   }
 
   function updateRocAmbushCutscene(dt, elapsed) {
@@ -25427,54 +25435,73 @@
     const sub = document.getElementById('cinema-subtitle');
 
     if (b && b.meshData) {
-      b.meshData.wingL.rotation.z = Math.sin(elapsed * 14) * 0.55;
-      b.meshData.wingR.rotation.z = -Math.sin(elapsed * 14) * 0.55;
+      const fl = Math.sin(elapsed * 12);
+      b.meshData.wingL.rotation.y = fl * 0.48;
+      b.meshData.wingR.rotation.y = -fl * 0.48;
+      b.meshData.wingL.rotation.z = fl * 0.16;
+      b.meshData.wingR.rotation.z = -fl * 0.16;
+      if (b.meshData.tail) b.meshData.tail.rotation.z += dt * 1.8;
     }
 
-    if (t < 0.95) {
-      camera.position.set(player.pos.x + 22, player.pos.y + 14, player.pos.z + 24);
-      camera.lookAt(b.pos.x, b.pos.y + 12, b.pos.z);
-    } else if (t < 2.75) {
-      // 雙翅猛拍狂風把玩家吹飛越過 96m 巨山直抵懸空山巔！
-      const p = (t - 0.95) / 1.8;
+    if (t < 1.35) {
+      // 第一段：清楚特寫出現在身後的人型金翅大鵬王張開雙翼！
+      camera.position.set(a.startPos.x + 18, a.startPos.y + 11, a.startPos.z + 20);
+      camera.lookAt(b.pos.x + 4, b.pos.y + 12, b.pos.z);
+    } else if (t < 3.35) {
+      // 第二段：雙翅猛拍狂風，清晰看見玩家被狂風吹起越過 96m 隔山巨峰飛向雲巔戰場！
+      if (!a.galeFired) {
+        a.galeFired = true;
+        AUDIO.bossHeavySlam();
+        camCtrl.shakeIntensity = 2.4;
+      }
+      const p = (t - 1.35) / 2.0;
+      const sm = p * p * (3 - 2 * p);
       if (a.galeMesh) {
         a.galeMesh.visible = true;
-        a.galeMesh.position.copy(player.pos);
+        a.galeMesh.position.set(player.pos.x - 4, player.pos.y + 1.5, player.pos.z);
         a.galeMesh.rotation.y = Math.PI * 0.5;
-        a.galeMesh.scale.setScalar(0.8 + p * 1.4);
+        a.galeMesh.scale.setScalar(1.0 + p * 1.3);
       }
-      if (sub) sub.textContent = '🌪️ 金翅大鵬王雙翅一拍掀起遮天金色狂風——你被直接吹飛越過整座大山，拋向萬丈雲海之上的【懸空山巔】！！';
-      const curX = a.startPos.x + (a.endPos.x - a.startPos.x) * p;
-      const curZ = a.startPos.z + (a.endPos.z - a.startPos.z) * p;
-      const arcY = a.startPos.y + (a.endPos.y - a.startPos.y) * p + Math.sin(p * Math.PI) * 95.0;
+      if (sub) sub.textContent = '🌪️ 金翅大鵬王雙翅一拍掀起遮天狂風——你被直接吹飛越過整座大山，拋向萬丈雲海之上的【懸空山巔】！！';
+      const curX = a.startPos.x + (a.endPos.x - a.startPos.x) * sm;
+      const curZ = a.startPos.z + (a.endPos.z - a.startPos.z) * sm;
+      const baseLineY = a.startPos.y + (a.endPos.y - a.startPos.y) * sm;
+      const arcY = baseLineY + Math.sin(p * Math.PI) * 112.0;
       player.pos.set(curX, arcY, curZ);
       if (player.meshData) {
         player.meshData.root.position.copy(player.pos);
-        player.meshData.root.rotation.x = p * Math.PI * 4;
+        player.meshData.root.rotation.x = p * Math.PI * 3.0;
       }
-      camera.position.set(curX - 24, arcY + 18, curZ + 38);
-      camera.lookAt(curX, arcY, curZ);
+      camera.position.set(curX - 30, arcY + 18, curZ + 44);
+      camera.lookAt(curX + 18, arcY - 6, curZ);
     } else {
+      // 第三段：穩穩落腳【懸空山巔・大鵬神台】南緣，大鵬王凌空懸浮正前方，絲滑切回戰鬥鏡頭！
       player.pos.copy(a.endPos);
+      player.rotY = Math.PI;
       if (player.meshData) {
         player.meshData.root.position.copy(player.pos);
         player.meshData.root.rotation.x = 0;
+        player.meshData.root.rotation.y = player.rotY;
       }
       if (b) {
         b.pos.set(world.ROC_PEAK_CENTER.x, 72.0, world.ROC_PEAK_CENTER.z - 28);
-        b.flyAlt = b.cfg.hoverAlt || 18.0;
+        b.flyAlt = b.cfg.hoverAlt || 11.5;
+        b.rotY = 0;
         b.engaged = true;
         b.state = 'hover';
-        b.skillCooldown = 2.0;
-        if (b.meshData) b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+        b.skillCooldown = 2.8;
+        if (b.meshData) {
+          b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
+          b.meshData.root.rotation.y = b.rotY;
+        }
       }
       if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
-      if (sub) sub.textContent = '🦅 落腳【懸空山巔】！金翅大鵬王凌空盤踞雲巔，準備迎戰妖族極速之王！！';
-      camera.position.set(player.pos.x, player.pos.y + 14, player.pos.z + 28);
-      camera.lookAt(b.pos.x, b.pos.y + 20, b.pos.z);
+      if (sub) sub.textContent = '🦅 已抵達【懸空山巔】戰場！人型金翅大鵬王凌空盤踞雲巔，迎戰妖族極速之王！！';
+      camera.position.set(player.pos.x, player.pos.y + 15, player.pos.z + 30);
+      camera.lookAt(b.pos.x, b.pos.y + b.flyAlt + 6, b.pos.z);
     }
 
-    if (t >= 3.25) {
+    if (t >= 4.25) {
       a.active = false;
       if (a.galeMesh) { scene.remove(a.galeMesh); a.galeMesh = null; }
       const cine = document.getElementById('cinema-bars');
@@ -25670,21 +25697,33 @@
       return;
     }
 
-    // 巨翼拍動動畫（收翅俯衝時緊收雙翼，平時霸氣高空振翅！）
-    const tucked = (b.state === 'dash_and_breath' && b.subPhase === 'dash') || (b.state === 'extreme_dive' && b.subPhase === 'dive') || b.state === 'searing_carry';
+    // 人型金翅大鵬王雙翼振翅＋雙臂爪擊動態（收翅俯衝緊收雙翼，平時威嚴振翅懸空！）
+    const tucked = (b.state === 'dash_and_breath' && b.subPhase === 'dash') || (b.state === 'extreme_dive' && b.subPhase === 'dive') || (b.state === 'searing_carry' && b.subPhase !== 'windup');
     if (b.meshData) {
       if (tucked) {
-        b.meshData.wingL.rotation.z = -0.95;
-        b.meshData.wingR.rotation.z = 0.95;
-        b.meshData.wingL.rotation.y = 0.85;
-        b.meshData.wingR.rotation.y = -0.85;
+        b.meshData.wingL.rotation.y = 1.05;
+        b.meshData.wingR.rotation.y = -1.05;
+        b.meshData.wingL.rotation.z = -0.55;
+        b.meshData.wingR.rotation.z = 0.55;
+        b.meshData.body.rotation.x = 0.48;
       } else {
-        const fl = Math.sin(elapsed * 7.5);
-        b.meshData.wingL.rotation.z = fl * 0.48;
-        b.meshData.wingR.rotation.z = -fl * 0.48;
-        b.meshData.wingL.rotation.y = 0;
-        b.meshData.wingR.rotation.y = 0;
+        const fl = Math.sin(elapsed * 6.8);
+        b.meshData.wingL.rotation.y = fl * 0.45;
+        b.meshData.wingR.rotation.y = -fl * 0.45;
+        b.meshData.wingL.rotation.z = fl * 0.16;
+        b.meshData.wingR.rotation.z = -fl * 0.16;
+        b.meshData.body.rotation.x = 0;
       }
+      if (b.meshData.talonL && b.meshData.talonR) {
+        if (b.state === 'back_claw_frenzy') {
+          b.meshData.talonL.rotation.x = -1.1 + Math.sin(elapsed * 26) * 0.85;
+          b.meshData.talonR.rotation.x = -1.1 - Math.sin(elapsed * 26) * 0.85;
+        } else {
+          b.meshData.talonL.rotation.x = -0.18 + Math.sin(elapsed * 3.0) * 0.08;
+          b.meshData.talonR.rotation.x = -0.18 - Math.sin(elapsed * 3.0) * 0.08;
+        }
+      }
+      if (b.meshData.tail) b.meshData.tail.rotation.z += dt * 1.5;
       b.meshData.solarCore.rotation.y += dt * 3.5;
       if (b.hitFlash > 0) {
         b.hitFlash = Math.max(0, b.hitFlash - dt);
@@ -25839,23 +25878,34 @@
       return;
     }
 
-    // 技能 4：【炙熱】收翅降下以 300 速朝玩家衝刺而來 → 刺中帶到高空再用光線打下來（共 10,000 傷！）
+    // 技能 4：【炙熱】先收翅蓄勢 0.45 秒 → 以 300 速朝玩家俯衝直刺 → 刺中帶到高空再用光線打下來（共 10,000 傷！）
     if (b.state === 'searing_carry') {
       b.stateTimer += dt;
-      const totalD = Math.max(8, b.dashStart.distanceTo(b.dashTarget));
-      const dur = totalD / (sk.searingCarry.dashSpeed || 300.0);
-      const p = Math.min(1, b.stateTimer / Math.max(0.22, dur));
-      b.pos.lerpVectors(b.dashStart, b.dashTarget, p);
-      b.flyAlt = 20.0 * (1 - p) + 1.5;
-      if (p >= 1) {
-        if (!player.dead && player.dashTimer <= 0 && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= 12.5) {
-          startRocSearingCarryAnim();
-          return;
-        } else {
-          addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '✨ 閃過炙熱俯衝！', '#7dffbe', 22);
-          b.flyAlt = b.cfg.hoverAlt || 18.0;
-          b.state = 'hover';
-          b.skillCooldown = 2.4;
+      if (b.subPhase === 'windup') {
+        b.flyAlt = 20.0;
+        if (b.stateTimer >= 0.45) {
+          b.subPhase = 'dive';
+          b.stateTimer = 0;
+          b.dashStart.copy(b.pos);
+          b.dashTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
+          AUDIO.dash();
+        }
+      } else {
+        const totalD = Math.max(8, b.dashStart.distanceTo(b.dashTarget));
+        const dur = totalD / (sk.searingCarry.dashSpeed || 300.0);
+        const p = Math.min(1, b.stateTimer / Math.max(0.24, dur));
+        b.pos.lerpVectors(b.dashStart, b.dashTarget, p);
+        b.flyAlt = 20.0 * (1 - p) + 1.5;
+        if (p >= 1) {
+          if (!player.dead && player.dashTimer <= 0 && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= 11.5) {
+            startRocSearingCarryAnim();
+            return;
+          } else {
+            addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '✨ 閃過炙熱俯衝！', '#7dffbe', 22);
+            b.flyAlt = b.cfg.hoverAlt || 11.5;
+            b.state = 'hover';
+            b.skillCooldown = 2.8;
+          }
         }
       }
       b.meshData.root.position.set(b.pos.x, b.pos.y + b.flyAlt, b.pos.z);
@@ -25935,12 +25985,19 @@
       return;
     }
 
-    // 常駐高空懸浮盤旋追擊
-    b.flyAlt = (b.cfg.hoverAlt || 18.0) + Math.sin(elapsed * 2.8) * 1.8;
-    if (dist > 26.0) {
+    // 常駐高空懸浮盤旋追擊（始終穩定保持於懸空山巔內，視野與打擊手感清楚不混亂！）
+    b.flyAlt = (b.cfg.hoverAlt || 11.5) + Math.sin(elapsed * 2.6) * 1.3;
+    if (dist > 22.0) {
       const spd = b.cfg.moveSpeed || 28.0;
       b.pos.x += (dx / dist) * spd * dt;
       b.pos.z += (dz / dist) * spd * dt;
+    }
+    if (!inPlayerDom && world.ROC_PEAK_CENTER) {
+      const cdx = b.pos.x - world.ROC_PEAK_CENTER.x, cdz = b.pos.z - world.ROC_PEAK_CENTER.z;
+      const cd = Math.hypot(cdx, cdz);
+      if (cd > 106.0) { b.pos.x = world.ROC_PEAK_CENTER.x + (cdx / cd) * 106.0; b.pos.z = world.ROC_PEAK_CENTER.z + (cdz / cd) * 106.0; }
+      b.pos.y = 72.0;
+    } else {
       b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
     }
 
@@ -25953,7 +26010,9 @@
       if (chosen === 'dash_and_breath') {
         b.state = 'dash_and_breath'; b.subPhase = 'retreat'; b.stateTimer = 0;
         b.dashStart.copy(b.pos);
-        const backX = -dx / dist, backZ = -dz / dist;
+        let backX = -dx / dist, backZ = -dz / dist;
+        // 若往後飛會退向西側巨山，改往開闊的北東雲海方向後飛 200m，全程視線無遮擋！
+        if (backX < -0.35) { backX = 0.45; backZ = backZ >= 0 ? 0.89 : -0.89; }
         const retDist = sk.dashAndBreath.retreatDist || 200.0;
         b.dashTarget.set(player.pos.x + backX * retDist, b.home.y, player.pos.z + backZ * retDist);
         AUDIO.dash();
@@ -25978,7 +26037,7 @@
         AUDIO.bossCharge(true);
         showToast('☄️ 【金翅大鵬王・極限】沖天飛至 300 公尺高空！即將以 500 速轟砸大爆炸（中心 10×10 12,000 傷 / 其餘 100×100 2,000 傷）！！', 'warn');
       } else if (chosen === 'searing_carry') {
-        b.state = 'searing_carry'; b.stateTimer = 0;
+        b.state = 'searing_carry'; b.subPhase = 'windup'; b.stateTimer = 0;
         b.dashStart.copy(b.pos);
         b.dashTarget.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
         AUDIO.dash();
@@ -36068,16 +36127,21 @@
     const inMistySwamp = player.pos.z <= -7525 && player.pos.z > -8550;
     const fightingSwampDragon = Boolean(swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.engaged);
     const fightingGoldGod = Boolean(goldGodBoss && goldGodBoss.alive && goldGodBoss.engaged);
+    const inRocPeak = (player.pos.x >= 595 && player.pos.z <= -8560 && player.pos.z >= -8880);
     const fightingRocKing = Boolean(rocKingBoss && rocKingBoss.alive && rocKingBoss.engaged);
     const fightingSandworm = Boolean(sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged);
     const summoningWorm = playerSummonedSandworms.length > 0;
     const castingPurpleMeteors = playerPurpleMeteors.length > 0 || playerPurpleExplosions.length > 0;
-    camCtrl.maxDist = (inSandwormBasin || fightingRocKing) ? 58 : 26;
-    if (!inSandwormBasin && camCtrl.distance > 26) camCtrl.distance = 26;
+    camCtrl.maxDist = (inSandwormBasin || inRocPeak || fightingRocKing) ? 58 : 26;
+    if (!inSandwormBasin && !inRocPeak && !fightingRocKing && camCtrl.distance > 26) camCtrl.distance = 26;
     let goalSwDist = summoningWorm ? Math.max(36.0, fightingSandworm ? 40.0 : 36.0) : (fightingSandworm ? 30.0 : (inSandwormBasin ? 11.0 : 0));
     let goalSwH = summoningWorm ? 15.5 : (fightingSandworm ? 12.0 : (inSandwormBasin ? 4.2 : 0));
-    let goalFov = (fightingSandworm || summoningWorm) ? 64 : (inSandwormBasin ? 60 : 56);
-    let goalFar = (inSandwormBasin || fightingSandworm) ? 1250 : (summoningWorm ? 750 : ((inFrostCanyon || inMistySwamp) ? 620 : (inAncientRuins ? 460 : 220)));
+    let goalFov = (fightingSandworm || summoningWorm) ? 64 : ((inSandwormBasin || inRocPeak || fightingRocKing) ? 62 : 56);
+    let goalFar = (inSandwormBasin || fightingSandworm) ? 1250 : ((inRocPeak || fightingRocKing) ? 950 : (summoningWorm ? 750 : ((inFrostCanyon || inMistySwamp) ? 620 : (inAncientRuins ? 460 : 220))));
+    if (inRocPeak || fightingRocKing) {
+      goalSwDist = Math.max(goalSwDist, 18.0);
+      goalSwH = Math.max(goalSwH, 7.5);
+    }
     if (fightingSwampDragon) {
       goalSwDist = Math.max(goalSwDist, 14.0);
       goalSwH = Math.max(goalSwH, 6.5);

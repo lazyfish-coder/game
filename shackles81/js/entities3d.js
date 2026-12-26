@@ -1261,6 +1261,16 @@ window.Entities3D = (() => {
       robeTint: 0x261a44,
       tier: 6
     },
+    fire_special: {
+      metal: 0xff7b24,
+      trim: 0xffe46b,
+      emissive: 0xe63b06,
+      emissiveInt: 1.05,
+      aura: 0xff6a2b,
+      bladeColor: 0xfff5b8,
+      robeTint: 0x3b1208,
+      tier: 7
+    },
     ice_special: {
       main: 0xbaf7ff,
       emissive: 0x45d6ff,

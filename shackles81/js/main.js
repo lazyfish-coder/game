@@ -386,6 +386,7 @@
     state.upgrades = Object.assign({ attack: 0, hp: 0, energy: 0, energyRegen: 0 }, parsed.upgrades || {});
     state.equipped = Object.assign({ weapon: null, armor: null, accessory: null, boots: null }, parsed.equipped || {});
     state.inventory = Array.isArray(parsed.inventory) ? parsed.inventory : [];
+    _sanitizeGearState();
     state.unlockedAbilities = Array.isArray(parsed.unlockedAbilities)
       ? parsed.unlockedAbilities.slice()
       : ['sword_wave', 'qi_burst', 'heal_breath'];
@@ -2628,8 +2629,8 @@
     state.inventory.push(item);
     markUnsaved();
     if (autoNotify) {
-      const r = DATA.RARITIES[item.rarity];
-      const slot = DATA.EQUIP_SLOTS[item.slot];
+      const r = _getRarity(item.rarity);
+      const slot = DATA.EQUIP_SLOTS[item.slot] || DATA.EQUIP_SLOTS.accessory;
       showToast(`獲得【${r.name}】${item.name}（${slot.statLabel} +${item.bonus}%）`, item.rarity === 'mythic' || item.rarity === 'legendary' ? 'gold' : 'loot');
     }
     updateHUD();
@@ -2656,7 +2657,7 @@
     markUnsaved();
     updateHUD();
     renderBagModal();
-    showToast(`已裝備【${DATA.RARITIES[item.rarity].name}】${item.name}`, 'info');
+    showToast(`已裝備【${_getRarity(item.rarity).name}】${item.name}`, 'info');
   }
 
   function unequipSlot(slotKey) {
@@ -37676,7 +37677,7 @@
         orb.meshData.root.position.set(orb.pos.x, world.getHeightAt(orb.pos.x, orb.pos.z), orb.pos.z);
       }
       if (!player.dead && dist < 1.55 && orb.age > 0.35) {
-        const tier = DATA.RARITIES[orb.item.rarity].tier;
+        const tier = _getRarity(orb.item.rarity).tier;
         AUDIO.loot(tier);
         addItemToInventory(orb.item, true);
         scene.remove(orb.meshData.root);
@@ -38872,7 +38873,7 @@
     ctx.fillRect(toMapX(world.SEAL_GATE_POS.x) - 3, toMapY(world.SEAL_GATE_POS.z) - 2, 6, 4);
 
     lootOrbs.forEach((o) => {
-      ctx.fillStyle = DATA.RARITIES[o.item.rarity].color;
+      ctx.fillStyle = _getRarity(o.item.rarity).color;
       ctx.beginPath();
       ctx.arc(toMapX(o.pos.x), toMapY(o.pos.z), 2.5, 0, Math.PI * 2);
       ctx.fill();
@@ -40308,9 +40309,35 @@
     });
   }
 
+  function _getRarity(key) {
+    if (key && DATA.RARITIES[key]) return DATA.RARITIES[key];
+    if (key === 'rainbow') return DATA.RARITIES.artifact || DATA.RARITIES.mythic || DATA.RARITIES.common;
+    if (key === 'fire_special') return DATA.RARITIES.fire_special || { key: 'fire_special', name: '特級・火', tier: 7, color: '#ff6a2b', glow: 'rgba(255,106,43,0.96)', decomposeExp: 200 };
+    return DATA.RARITIES.common;
+  }
+
+  function _sanitizeGearState() {
+    if (!state) return;
+    if (!Array.isArray(state.inventory)) state.inventory = [];
+    state.inventory = state.inventory.filter((it) => it && typeof it === 'object' && it.slot);
+    const fixIt = (it) => {
+      if (!it) return;
+      if (it.rarity === 'rainbow') it.rarity = 'artifact';
+      if (!it.rarity || !_getRarity(it.rarity)) it.rarity = 'common';
+      if (!DATA.EQUIP_SLOTS[it.slot]) it.slot = 'accessory';
+      if (typeof it.bonus !== 'number') it.bonus = 10;
+    };
+    state.inventory.forEach(fixIt);
+    if (state.equipped) {
+      DATA.SLOT_KEYS.forEach((sk) => {
+        if (state.equipped[sk]) fixIt(state.equipped[sk]);
+      });
+    }
+  }
+
   function createGearCardHTML(item, context) {
-    const r = DATA.RARITIES[item.rarity];
-    const slot = DATA.EQUIP_SLOTS[item.slot];
+    const r = _getRarity(item.rarity);
+    const slot = DATA.EQUIP_SLOTS[item.slot] || DATA.EQUIP_SLOTS.accessory;
     const isSynthSource = synthSourceId === item.id;
     const sourceRef = synthSourceId ? findItemAnywhere(synthSourceId) : null;
     const canBeFodder =
@@ -40327,6 +40354,7 @@
     if (context === 'equipped') {
       actions = `
         <button class="mini-btn" data-action="unequip" data-slot="${item.slot}">卸下</button>
+        ${item.isScorchedJadeFire ? `<button class="mini-btn equip" data-action="toggle-jade-fire">${state.scorchedJadeFireMode ? '🔥 火模式：開' : '⚪ 火模式：關'}</button>` : ''}
         <button class="mini-btn synth ${isSynthSource ? 'active' : ''}" data-action="select-synth" data-id="${item.id}">
           ${isSynthSource ? '取消合成' : '作為主裝合成'}
         </button>
@@ -40378,6 +40406,7 @@
   }
 
   function renderBagModal() {
+    _sanitizeGearState();
     const pillsWrap = document.getElementById('bag-pills-bar');
     if (pillsWrap) {
       const bpCnt = state.bodyPills || 0;
@@ -40428,7 +40457,7 @@
     const banner = document.getElementById('synth-banner');
     const sourceRef = synthSourceId ? findItemAnywhere(synthSourceId) : null;
     if (sourceRef) {
-      const r = DATA.RARITIES[sourceRef.item.rarity];
+      const r = _getRarity(sourceRef.item.rarity);
       const allFodders = getEligibleSynthFodders(synthSourceId);
       const pickedCnt = allFodders.filter((i) => synthSelectedIds.has(i.id)).length;
       const nextRKey = RARITY_UPGRADE_CHAIN[sourceRef.item.rarity];
@@ -40463,7 +40492,7 @@
     const filtered = state.inventory
       .filter((i) => bagFilterSlot === 'all' || i.slot === bagFilterSlot)
       .slice()
-      .sort((a, b) => DATA.RARITIES[b.rarity].tier - DATA.RARITIES[a.rarity].tier || b.bonus - a.bonus);
+      .sort((a, b) => _getRarity(b.rarity).tier - _getRarity(a.rarity).tier || (b.bonus || 0) - (a.bonus || 0));
 
     if (filtered.length === 0) {
       listWrap.innerHTML = `<div class="bag-empty">行囊空空如也——去擊敗「幫派小弟」或挑戰「刀疤劉」奪取裝備吧！</div>`;
@@ -41055,6 +41084,10 @@
       renderRestaurantModal();
       const rm = document.getElementById('modal-restaurant');
       if (rm) rm.classList.remove('hidden');
+    } else if (name === 'forge') {
+      renderForgeModal();
+      const fm = document.getElementById('modal-forge');
+      if (fm) fm.classList.remove('hidden');
     } else if (name === 'region-map') {
       renderRegionMapModal(getCurrentRegionKey());
       document.getElementById('modal-region-map').classList.remove('hidden');
@@ -41108,7 +41141,7 @@
     closeSavePasswordDialog();
     activeModal = null;
     synthSourceId = null;
-    ['modal-cultivation', 'modal-bag', 'modal-abilities', 'modal-market-shop', 'modal-restaurant', 'modal-region-map', 'modal-spirit-boat', 'modal-relic', 'modal-boss-rewards', 'modal-save', 'modal-author', 'modal-author-auth'].forEach((id) => {
+    ['modal-cultivation', 'modal-bag', 'modal-abilities', 'modal-market-shop', 'modal-restaurant', 'modal-forge', 'modal-region-map', 'modal-spirit-boat', 'modal-relic', 'modal-boss-rewards', 'modal-save', 'modal-author', 'modal-author-auth'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -41298,7 +41331,7 @@
           </div>
         `;
       }
-      const r = DATA.RARITIES[item.rarity];
+      const r = _getRarity(item.rarity);
       return `
         <div class="auth-eq-row">
           <span class="auth-eq-label" style="color:${r.color}">${slot.icon} ${item.name}</span>
@@ -43205,6 +43238,8 @@
         equipItem(btn.dataset.id);
       } else if (action === 'unequip') {
         unequipSlot(btn.dataset.slot);
+      } else if (action === 'toggle-jade-fire') {
+        toggleScorchedJadeFireMode();
       } else if (action === 'decompose') {
         decomposeItem(btn.dataset.id);
       } else if (action === 'select-synth') {

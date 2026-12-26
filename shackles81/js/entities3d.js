@@ -15439,6 +15439,68 @@ window.Entities3D = (() => {
     return grp;
   }
 
+  // 【本命神兵・焦黑玉佩（特級火）胸口射出烈焰火柱】（敵人靠近即從玩家胸前法陣射出一道翻湧火柱直轟敵人！）
+  function createPendantChestFireBeamMesh() {
+    const grp = new THREE.Group();
+    const flameTex = _getLavaFlameScrollTex();
+
+    // 胸前旋轉浴火玉印法陣
+    const chestSeal = new THREE.Group();
+    const sealOuter = new THREE.Mesh(
+      new THREE.TorusGeometry(0.72, 0.065, 6, 22),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.92, depthWrite: false })
+    );
+    const sealInner = new THREE.Mesh(
+      new THREE.TorusGeometry(0.42, 0.045, 6, 18),
+      new THREE.MeshBasicMaterial({ color: 0xff5a12, transparent: true, opacity: 0.88, depthWrite: false })
+    );
+    const sealCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfff8cc, transparent: true, opacity: 0.96, depthWrite: false })
+    );
+    chestSeal.add(sealOuter, sealInner, sealCore);
+
+    // 三層同軸流動烈焰火柱（長度沿 +Z 軸歸一化 0..1，執行時直接依距離縮放！）
+    const core = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.36, 1.0, 10, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xfffbe0, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false })
+    );
+    core.rotation.x = Math.PI * 0.5; core.position.z = 0.5;
+
+    const mid = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.56, 0.82, 1.0, 12, 1, true),
+      new THREE.MeshBasicMaterial({ map: flameTex, color: 0xff7b14, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false })
+    );
+    mid.rotation.x = Math.PI * 0.5; mid.position.z = 0.5;
+
+    const outer = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.86, 1.24, 1.0, 12, 1, true),
+      new THREE.MeshBasicMaterial({ map: flameTex, color: 0xe62e08, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false })
+    );
+    outer.rotation.x = Math.PI * 0.5; outer.position.z = 0.5;
+
+    // 4 道由胸口沿火柱高速衝向敵人的烈焰氣環
+    const pulseRings = [];
+    const prMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.86, depthWrite: false });
+    for (let r = 0; r < 4; r++) {
+      const rg = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.085, 6, 18), prMat);
+      rg.position.z = (r + 0.5) / 4;
+      grp.add(rg);
+      pulseRings.push({ mesh: rg, phase: r / 4 });
+    }
+
+    // 命中點爆炎球
+    const impactCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.95, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff981c, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    impactCore.position.z = 1.0;
+
+    grp.add(chestSeal, core, mid, outer, impactCore);
+    grp.userData = { chestSeal, sealOuter, sealInner, core, mid, outer, pulseRings, impactCore, flameTex };
+    return grp;
+  }
+
   // 【本命神兵・焦黑玉佩（特級火）「遇火重生」華麗浴火鳳凰重生特效！】
   function createPhoenixRebirthVfxMesh() {
     const grp = new THREE.Group();
@@ -15672,6 +15734,7 @@ window.Entities3D = (() => {
     createGrandEruptionPillarMesh,
     createLavaHeavenFirePillarMesh,
     createLavaHomingFireballMesh,
+    createPendantChestFireBeamMesh,
     createPhoenixRebirthVfxMesh,
     createLightSpeedAuraMesh,
     createSmallSandwormMesh,

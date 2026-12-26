@@ -26574,6 +26574,7 @@
   let lavaMagmaBeamMesh = null;
   let lavaMagmaImpactMesh = null;
   let playerLightSpeedAura = null;
+  let pendantChestFireBeam = null;
   let phoenixRebirthVfx = { active: false, timer: 0, mesh: null };
   let volcanoDropAnim = { active: false, timer: 0, startPos: new THREE.Vector3(), endPos: new THREE.Vector3() };
   let lavaKalpaDomainAnim = { active: false, timer: 0 };
@@ -26683,27 +26684,85 @@
       if (p >= 1) { scene.remove(m); phoenixRebirthVfx.mesh = null; phoenixRebirthVfx.active = false; }
     }
 
-    // 2. 本命神兵【焦黑玉佩・特級火】火模式靠近噴火（每秒基傷 1/4！）
+    // 2. 本命神兵【焦黑玉佩・特級火】火模式：敵人靠近時從玩家胸口射出烈焰火柱直轟敵人（每秒基傷 1/4！）
     if (!player.dead && isPlayerWearingFireScorchedJade()) {
+      const targets = _getAllAliveCombatTargets();
+      let nearest = null, nearestDist = 999;
+      for (let i = 0; i < targets.length; i++) {
+        const t = targets[i];
+        if (!t || !t.ref || !t.ref.alive) continue;
+        const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
+        if (d <= 18.0 + (t.radius || 2.0) && d < nearestDist) {
+          nearestDist = d;
+          nearest = t;
+        }
+      }
+      if (nearest) {
+        if (!pendantChestFireBeam) {
+          pendantChestFireBeam = window.Entities3D.createPendantChestFireBeamMesh();
+          scene.add(pendantChestFireBeam);
+        }
+        if (pendantChestFireBeam.parent !== scene) scene.add(pendantChestFireBeam);
+        pendantChestFireBeam.visible = true;
+        const chestOrigin = new THREE.Vector3(
+          player.pos.x + Math.sin(player.rotY) * 0.45,
+          player.pos.y + 1.48,
+          player.pos.z + Math.cos(player.rotY) * 0.45
+        );
+        const enemyAim = new THREE.Vector3(
+          nearest.pos.x,
+          nearest.pos.y + (nearest.isBoss ? 3.2 : 1.6),
+          nearest.pos.z
+        );
+        const beamLen = Math.max(1.2, chestOrigin.distanceTo(enemyAim));
+        pendantChestFireBeam.position.copy(chestOrigin);
+        pendantChestFireBeam.lookAt(enemyAim);
+        pendantChestFireBeam.scale.set(1, 1, beamLen);
+        const bu = pendantChestFireBeam.userData;
+        if (bu) {
+          const invZ = 1.0 / Math.max(1, beamLen);
+          if (bu.flameTex && bu.flameTex.offset) bu.flameTex.offset.y -= dt * 4.2;
+          if (bu.chestSeal) {
+            bu.chestSeal.scale.set(1, 1, invZ);
+            if (bu.sealOuter) bu.sealOuter.rotation.z += dt * 7.5;
+            if (bu.sealInner) bu.sealInner.rotation.z -= dt * 10.5;
+          }
+          if (bu.core) bu.core.rotation.y += dt * 12.0;
+          if (bu.mid) bu.mid.rotation.y -= dt * 8.5;
+          if (bu.impactCore) {
+            const ips = 0.85 + Math.sin(elapsed * 26) * 0.25;
+            bu.impactCore.scale.set(ips, ips, ips * invZ);
+          }
+          if (bu.pulseRings) {
+            for (let r = 0; r < bu.pulseRings.length; r++) {
+              const pr = bu.pulseRings[r];
+              pr.phase = (pr.phase + dt * 2.8) % 1.0;
+              pr.mesh.position.z = pr.phase;
+              pr.mesh.scale.set(0.8 + pr.phase * 0.55, 0.8 + pr.phase * 0.55, invZ);
+            }
+          }
+        }
+      } else if (pendantChestFireBeam) {
+        pendantChestFireBeam.visible = false;
+      }
+
       player.pendantFireAuraTick = (player.pendantFireAuraTick || 0) - dt;
       if (player.pendantFireAuraTick <= 0) {
         player.pendantFireAuraTick = 0.5;
         const stats = getComputedStats();
         const halfSecDmg = Math.max(10, Math.round(stats.attack * 0.25 * 0.5));
-        const targets = _getAllAliveCombatTargets();
-        let hitAny = false;
         for (let i = 0; i < targets.length; i++) {
           const t = targets[i];
           if (!t || !t.ref || !t.ref.alive) continue;
           const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
-          if (d <= 15.0 + (t.radius || 2.0)) {
+          if (d <= 18.0 + (t.radius || 2.0)) {
             t.hit(halfSecDmg, false);
             spawnSparkBurst(new THREE.Vector3(t.pos.x, t.pos.y + 2.2, t.pos.z), 0xff6a18, 5, 10.0);
-            hitAny = true;
           }
         }
-        if (hitAny) spawnRingVfx(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), 1.5, 14.5, 0xff6b14, 0.72, 0.24);
       }
+    } else if (pendantChestFireBeam) {
+      pendantChestFireBeam.visible = false;
     }
 
     // 3. 上古鍛造鼎【火屬性附魔】反燒敵人（每秒基傷 1/5！）

@@ -2701,7 +2701,7 @@ window.World3D = (() => {
         bctx.stroke();
       });
       // 八方位卦象條紋（乾坤震巽坎離艮兌）
-      const trigrams = [[1,1,1],[0,0,0],[1,0,0],[0,1,1],[0,1,0],[1,0,1],[0,0,1],[1,1,0]];
+      const trigrams = [[1, 1, 1], [0, 0, 0], [1, 0, 0], [0, 1, 1], [0, 1, 0], [1, 0, 1], [0, 0, 1], [1, 1, 0]];
       for (let t = 0; t < 8; t++) {
         bctx.save();
         bctx.rotate((t * Math.PI) / 4);
@@ -2879,58 +2879,58 @@ window.World3D = (() => {
         animatedProps.push({ mesh: lotus, type: 'floatSpin', baseY: wtY - 0.08 + (idx % 3) * 0.03 });
       });
 
-    // 浩瀚大河流動水波紋理（清澈碧藍水體＋月光碎波＋交錯漣漪，於 update() 即時流動閃爍！）
-    function createRiverWaterTexture(isShimmer = false) {
-      const cv = document.createElement('canvas');
-      cv.width = 256;
-      cv.height = 256;
-      const c = cv.getContext('2d');
-      if (!isShimmer) {
-        const g = c.createLinearGradient(0, 0, 256, 256);
-        g.addColorStop(0, '#0a4c68');
-        g.addColorStop(0.5, '#126d8a');
-        g.addColorStop(1, '#0c5270');
-        c.fillStyle = g;
-        c.fillRect(0, 0, 256, 256);
-        // 交錯柔和水流波帶
-        for (let i = 0; i < 42; i++) {
-          const y = (i / 42) * 256;
-          c.strokeStyle = i % 3 === 0 ? 'rgba(110, 236, 255, 0.24)' : 'rgba(18, 152, 188, 0.28)';
-          c.lineWidth = i % 3 === 0 ? 2.2 : 4.5;
-          c.beginPath();
-          for (let x = 0; x <= 256; x += 16) {
-            const wy = y + Math.sin((x / 256) * Math.PI * 2 + i * 0.9) * 5;
-            if (x === 0) c.moveTo(x, wy);
-            else c.lineTo(x, wy);
+      // 浩瀚大河流動水波紋理（清澈碧藍水體＋月光碎波＋交錯漣漪，於 update() 即時流動閃爍！）
+      function createRiverWaterTexture(isShimmer = false) {
+        const cv = document.createElement('canvas');
+        cv.width = 256;
+        cv.height = 256;
+        const c = cv.getContext('2d');
+        if (!isShimmer) {
+          const g = c.createLinearGradient(0, 0, 256, 256);
+          g.addColorStop(0, '#0a4c68');
+          g.addColorStop(0.5, '#126d8a');
+          g.addColorStop(1, '#0c5270');
+          c.fillStyle = g;
+          c.fillRect(0, 0, 256, 256);
+          // 交錯柔和水流波帶
+          for (let i = 0; i < 42; i++) {
+            const y = (i / 42) * 256;
+            c.strokeStyle = i % 3 === 0 ? 'rgba(110, 236, 255, 0.24)' : 'rgba(18, 152, 188, 0.28)';
+            c.lineWidth = i % 3 === 0 ? 2.2 : 4.5;
+            c.beginPath();
+            for (let x = 0; x <= 256; x += 16) {
+              const wy = y + Math.sin((x / 256) * Math.PI * 2 + i * 0.9) * 5;
+              if (x === 0) c.moveTo(x, wy);
+              else c.lineTo(x, wy);
+            }
+            c.stroke();
           }
-          c.stroke();
-        }
-        // 水面銀青碎波亮點
-        for (let i = 0; i < 140; i++) {
-          c.fillStyle = i % 4 === 0 ? 'rgba(200, 252, 255, 0.32)' : 'rgba(82, 224, 245, 0.22)';
-          c.fillRect((i * 73) % 256, (i * 41) % 256, 10 + (i % 14), 2);
-        }
-      } else {
-        c.clearRect(0, 0, 256, 256);
-        for (let i = 0; i < 36; i++) {
-          const y = (i * 37) % 256;
-          c.strokeStyle = i % 2 === 0 ? 'rgba(168, 248, 255, 0.34)' : 'rgba(92, 226, 255, 0.22)';
-          c.lineWidth = 1.8;
-          c.beginPath();
-          for (let x = 0; x <= 256; x += 16) {
-            const wy = y + Math.cos((x / 256) * Math.PI * 2 + i * 1.1) * 4;
-            if (x === 0) c.moveTo(x, wy);
-            else c.lineTo(x, wy);
+          // 水面銀青碎波亮點
+          for (let i = 0; i < 140; i++) {
+            c.fillStyle = i % 4 === 0 ? 'rgba(200, 252, 255, 0.32)' : 'rgba(82, 224, 245, 0.22)';
+            c.fillRect((i * 73) % 256, (i * 41) % 256, 10 + (i % 14), 2);
           }
-          c.stroke();
+        } else {
+          c.clearRect(0, 0, 256, 256);
+          for (let i = 0; i < 36; i++) {
+            const y = (i * 37) % 256;
+            c.strokeStyle = i % 2 === 0 ? 'rgba(168, 248, 255, 0.34)' : 'rgba(92, 226, 255, 0.22)';
+            c.lineWidth = 1.8;
+            c.beginPath();
+            for (let x = 0; x <= 256; x += 16) {
+              const wy = y + Math.cos((x / 256) * Math.PI * 2 + i * 1.1) * 4;
+              if (x === 0) c.moveTo(x, wy);
+              else c.lineTo(x, wy);
+            }
+            c.stroke();
+          }
         }
+        const tex = new THREE.CanvasTexture(cv);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(isShimmer ? 14 : 18, isShimmer ? 16 : 20);
+        return tex;
       }
-      const tex = new THREE.CanvasTexture(cv);
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(isShimmer ? 14 : 18, isShimmer ? 16 : 20);
-      return tex;
-    }
 
       // (6) 新地圖：【大河河岸】（z: -1258 .. -1312）與【浩瀚大河水域】（z: -1312 .. -1592）！
       const bankMat = new THREE.MeshStandardMaterial({ color: 0x5c5346, roughness: 0.92 });
@@ -5156,626 +5156,626 @@ window.World3D = (() => {
       // 古國壁畫神殿 (z=-6655..-6925, 小 Boss 古國祭司・迦樓羅 ＋ 八十一道金光太古壁畫！)
       // ======================================================================
       {
-      const ancientRuinsGroup = new THREE.Group();
-      const ruinsGoldMat = new THREE.MeshLambertMaterial({ color: 0xd9a84e, emissive: 0x4a2f08, emissiveIntensity: 0.35 });
-      const ruinsSandstoneMat = new THREE.MeshLambertMaterial({ color: 0xb88c52, emissive: 0x2c1b0a, emissiveIntensity: 0.22 });
-      const ruinsDarkStoneMat = new THREE.MeshLambertMaterial({ color: 0x5c3f22, emissive: 0x1e1106, emissiveIntensity: 0.25 });
-      const ruinsCarpetMat = new THREE.MeshLambertMaterial({ color: 0x8f1d1d, emissive: 0x3b0909, emissiveIntensity: 0.35 });
-      const ruinsTealGlowMat = new THREE.MeshBasicMaterial({ color: 0x45f5d8, transparent: true, opacity: 0.9 });
-      const ruinsSunbeamMat = new THREE.MeshBasicMaterial({ color: 0xffe49e, transparent: true, opacity: 0.14, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+        const ancientRuinsGroup = new THREE.Group();
+        const ruinsGoldMat = new THREE.MeshLambertMaterial({ color: 0xd9a84e, emissive: 0x4a2f08, emissiveIntensity: 0.35 });
+        const ruinsSandstoneMat = new THREE.MeshLambertMaterial({ color: 0xb88c52, emissive: 0x2c1b0a, emissiveIntensity: 0.22 });
+        const ruinsDarkStoneMat = new THREE.MeshLambertMaterial({ color: 0x5c3f22, emissive: 0x1e1106, emissiveIntensity: 0.25 });
+        const ruinsCarpetMat = new THREE.MeshLambertMaterial({ color: 0x8f1d1d, emissive: 0x3b0909, emissiveIntensity: 0.35 });
+        const ruinsTealGlowMat = new THREE.MeshBasicMaterial({ color: 0x45f5d8, transparent: true, opacity: 0.9 });
+        const ruinsSunbeamMat = new THREE.MeshBasicMaterial({ color: 0xffe49e, transparent: true, opacity: 0.14, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
 
-      // A. 盆地北方巨型【沙洞遺跡入口】(z = -6300) ＋ 四根古國方尖碑 ＋ 下沉沙石巨坡
-      const sinkRim = new THREE.Mesh(new THREE.TorusGeometry(30, 3.6, 8, 32), ruinsSandstoneMat);
-      sinkRim.rotation.x = Math.PI * 0.5;
-      sinkRim.position.set(0, 6.4, RUINS_SANDHOLE_POS.z);
-      const sinkSwirl = new THREE.Mesh(new THREE.RingGeometry(18, 29, 32), new THREE.MeshBasicMaterial({ color: 0xffc864, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
-      sinkSwirl.rotation.x = -Math.PI * 0.5;
-      sinkSwirl.position.set(0, 6.2, RUINS_SANDHOLE_POS.z);
-      ancientRuinsGroup.add(sinkRim, sinkSwirl);
-      scene.userData.ruinsSinkSwirl = sinkSwirl;
+        // A. 盆地北方巨型【沙洞遺跡入口】(z = -6300) ＋ 四根古國方尖碑 ＋ 下沉沙石巨坡
+        const sinkRim = new THREE.Mesh(new THREE.TorusGeometry(30, 3.6, 8, 32), ruinsSandstoneMat);
+        sinkRim.rotation.x = Math.PI * 0.5;
+        sinkRim.position.set(0, 6.4, RUINS_SANDHOLE_POS.z);
+        const sinkSwirl = new THREE.Mesh(new THREE.RingGeometry(18, 29, 32), new THREE.MeshBasicMaterial({ color: 0xffc864, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+        sinkSwirl.rotation.x = -Math.PI * 0.5;
+        sinkSwirl.position.set(0, 6.2, RUINS_SANDHOLE_POS.z);
+        ancientRuinsGroup.add(sinkRim, sinkSwirl);
+        scene.userData.ruinsSinkSwirl = sinkSwirl;
 
-      const obeliskGeo = new THREE.CylinderGeometry(1.6, 3.8, 34, 4);
-      const obeliskCapGeo = new THREE.ConeGeometry(2.2, 5.5, 4);
-      [[-34, -6268], [34, -6268], [-34, -6332], [34, -6332]].forEach(([ox, oz]) => {
-        const og = new THREE.Group();
-        og.position.set(ox, getHeightAt(ox, oz) - 1, oz);
-        const shaft = new THREE.Mesh(obeliskGeo, ruinsSandstoneMat); shaft.position.y = 17;
-        const cap = new THREE.Mesh(obeliskCapGeo, ruinsGoldMat); cap.position.y = 36.5;
-        const glowBand = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.2, 3.8), ruinsTealGlowMat); glowBand.position.y = 26;
-        og.add(shaft, cap, glowBand);
-        ancientRuinsGroup.add(og);
-      });
+        const obeliskGeo = new THREE.CylinderGeometry(1.6, 3.8, 34, 4);
+        const obeliskCapGeo = new THREE.ConeGeometry(2.2, 5.5, 4);
+        [[-34, -6268], [34, -6268], [-34, -6332], [34, -6332]].forEach(([ox, oz]) => {
+          const og = new THREE.Group();
+          og.position.set(ox, getHeightAt(ox, oz) - 1, oz);
+          const shaft = new THREE.Mesh(obeliskGeo, ruinsSandstoneMat); shaft.position.y = 17;
+          const cap = new THREE.Mesh(obeliskCapGeo, ruinsGoldMat); cap.position.y = 36.5;
+          const glowBand = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.2, 3.8), ruinsTealGlowMat); glowBand.position.y = 26;
+          og.add(shaft, cap, glowBand);
+          ancientRuinsGroup.add(og);
+        });
 
-      const rampGeo = new THREE.PlaneGeometry(76, 168, 4, 16);
-      rampGeo.rotateX(-Math.PI * 0.5);
-      rampGeo.translate(0, 0, -6340);
-      const rPos = rampGeo.attributes.position;
-      for (let i = 0; i < rPos.count; i++) {
-        rPos.setY(i, getHeightAt(rPos.getX(i), rPos.getZ(i)));
-      }
-      rampGeo.computeVertexNormals();
-      ancientRuinsGroup.add(new THREE.Mesh(rampGeo, ruinsSandstoneMat));
-      for (const side of [-1, 1]) {
-        const rw = new THREE.Mesh(new THREE.BoxGeometry(6, 26, 166), ruinsDarkStoneMat);
-        rw.position.set(side * 40, -5, -6340);
-        ancientRuinsGroup.add(rw);
-        boxWalls.push({ minX: side * 40 - 3.5, maxX: side * 40 + 3.5, minZ: -6422, maxZ: -6258 });
-      }
-
-      // B. 地下古國遺跡豪宅主體地板（前殿 z=-6420..-6655 + 壁畫神殿 z=-6655..-6930, y = -16.0）
-      const floorY = -16.0;
-      const palaceFloor = new THREE.Mesh(new THREE.PlaneGeometry(162, 520), ruinsSandstoneMat);
-      palaceFloor.rotation.x = -Math.PI * 0.5;
-      palaceFloor.position.set(0, floorY, -6675);
-      const carpet = new THREE.Mesh(new THREE.PlaneGeometry(24, 480), ruinsCarpetMat);
-      carpet.rotation.x = -Math.PI * 0.5;
-      carpet.position.set(0, floorY + 0.08, -6668);
-      const carpetTrimL = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 480), ruinsGoldMat);
-      carpetTrimL.rotation.x = -Math.PI * 0.5; carpetTrimL.position.set(-12.6, floorY + 0.1, -6668);
-      const carpetTrimR = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 480), ruinsGoldMat);
-      carpetTrimR.rotation.x = -Math.PI * 0.5; carpetTrimR.position.set(12.6, floorY + 0.1, -6668);
-      ancientRuinsGroup.add(palaceFloor, carpet, carpetTrimL, carpetTrimR);
-
-      const sideWallGeo = new THREE.BoxGeometry(8, 56, 520);
-      for (const side of [-1, 1]) {
-        const sw = new THREE.Mesh(sideWallGeo, ruinsDarkStoneMat);
-        sw.position.set(side * 76, floorY + 28, -6675);
-        ancientRuinsGroup.add(sw);
-        boxWalls.push({ minX: side * 76 - 4.5, maxX: side * 76 + 4.5, minZ: -6936, maxZ: -6418 });
-      }
-      // 北側牆壁左右翼永久實體＋中央可轟碎冰裂石牆 (x: -16..+16, h: 22m)，上方高懸【八十一道金光太古壁畫】！
-      for (const side of [-1, 1]) {
-        const nwWing = new THREE.Mesh(new THREE.BoxGeometry(64, 56, 8), ruinsDarkStoneMat);
-        nwWing.position.set(side * 48, floorY + 28, -6925);
-        ancientRuinsGroup.add(nwWing);
-        boxWalls.push({ minX: side * 48 - 32, maxX: side * 48 + 32, minZ: -6932, maxZ: -6912 });
-      }
-      const nwUpper = new THREE.Mesh(new THREE.BoxGeometry(36, 34, 8), ruinsDarkStoneMat);
-      nwUpper.position.set(0, floorY + 39, -6925);
-      ancientRuinsGroup.add(nwUpper);
-
-      const ruinsWallIntactGroup = new THREE.Group();
-      const ruinsWallCenter = new THREE.Mesh(new THREE.BoxGeometry(34, 23, 8.2), ruinsDarkStoneMat);
-      ruinsWallCenter.position.set(0, floorY + 11.5, -6925);
-      ruinsWallIntactGroup.add(ruinsWallCenter);
-      const frostSeamMat = new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false });
-      for (let c = 0; c < 6; c++) {
-        const crack = new THREE.Mesh(new THREE.BoxGeometry(0.45 + (c % 2) * 0.25, 13 + (c % 3) * 3, 0.3), frostSeamMat);
-        crack.position.set((c - 2.5) * 4.8, floorY + 11 + (c % 2) * 2, -6920.6);
-        crack.rotation.z = (c % 2 === 0 ? 0.24 : -0.28);
-        ruinsWallIntactGroup.add(crack);
-      }
-      ancientRuinsGroup.add(ruinsWallIntactGroup);
-
-      const ruinsWallBrokenGroup = new THREE.Group();
-      ruinsWallBrokenGroup.visible = false;
-      const frostPortalGlow = new THREE.Mesh(new THREE.PlaneGeometry(31, 21), new THREE.MeshBasicMaterial({ color: 0x9befff, transparent: true, opacity: 0.24, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-      frostPortalGlow.position.set(0, floorY + 10.5, -6925);
-      ruinsWallBrokenGroup.add(frostPortalGlow);
-      for (let rb = 0; rb < 10; rb++) {
-        const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4 + (rb % 3) * 0.7, 0), ruinsDarkStoneMat);
-        chunk.position.set((rb < 5 ? -18.5 : 18.5) + (rb % 3 - 1) * 2.2, floorY + 1.2, -6924 - (rb % 5) * 2.6);
-        ruinsWallBrokenGroup.add(chunk);
-      }
-      ancientRuinsGroup.add(ruinsWallBrokenGroup);
-      scene.userData.ruinsWallIntactGroup = ruinsWallIntactGroup;
-      scene.userData.ruinsWallBrokenGroup = ruinsWallBrokenGroup;
-      boxWalls.push({ minX: -17, maxX: 17, minZ: -6932, maxZ: -6912, tag: 'ruins_north_wall', active: true });
-      for (const side of [-1, 1]) {
-        const swin = new THREE.Mesh(new THREE.BoxGeometry(44, 56, 8), ruinsDarkStoneMat);
-        swin.position.set(side * 56, floorY + 28, -6420);
-        ancientRuinsGroup.add(swin);
-        boxWalls.push({ minX: side * 56 - 22, maxX: side * 56 + 22, minZ: -6425, maxZ: -6415 });
-      }
-
-      const archPillarGeo = new THREE.BoxGeometry(12, 42, 12);
-      for (const side of [-1, 1]) {
-        const ap = new THREE.Mesh(archPillarGeo, ruinsSandstoneMat);
-        ap.position.set(side * 28, floorY + 21, -6655);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(14, 3, 14), ruinsGoldMat);
-        cap.position.set(side * 28, floorY + 42, -6655);
-        ancientRuinsGroup.add(ap, cap);
-      }
-      const archLint = new THREE.Mesh(new THREE.BoxGeometry(72, 7.5, 13), ruinsGoldMat);
-      archLint.position.set(0, floorY + 44, -6655);
-      ancientRuinsGroup.add(archLint);
-
-      const colShaftGeo = new THREE.CylinderGeometry(2.6, 3.2, 42, 10);
-      const colCapGeo = new THREE.CylinderGeometry(4.8, 2.6, 4.2, 10);
-      const brazierGeo = new THREE.CylinderGeometry(2.2, 1.2, 2.4, 8);
-      const flameGeo = new THREE.OctahedronGeometry(1.5, 0);
-      const beamGeo = new THREE.CylinderGeometry(4.5, 12.0, 56, 10, 1, true);
-      const roofRibGeo = new THREE.BoxGeometry(156, 4.5, 7.0);
-      const zRows = [-6465, -6515, -6565, -6615, -6705, -6765, -6825];
-      zRows.forEach((rz, idx) => {
+        const rampGeo = new THREE.PlaneGeometry(76, 168, 4, 16);
+        rampGeo.rotateX(-Math.PI * 0.5);
+        rampGeo.translate(0, 0, -6340);
+        const rPos = rampGeo.attributes.position;
+        for (let i = 0; i < rPos.count; i++) {
+          rPos.setY(i, getHeightAt(rPos.getX(i), rPos.getZ(i)));
+        }
+        rampGeo.computeVertexNormals();
+        ancientRuinsGroup.add(new THREE.Mesh(rampGeo, ruinsSandstoneMat));
         for (const side of [-1, 1]) {
-          const cx = side * 38;
-          const col = new THREE.Mesh(colShaftGeo, ruinsSandstoneMat);
-          col.position.set(cx, floorY + 21, rz);
-          const cap = new THREE.Mesh(colCapGeo, ruinsGoldMat);
-          cap.position.set(cx, floorY + 42, rz);
-          const braz = new THREE.Mesh(brazierGeo, ruinsDarkStoneMat);
-          braz.position.set(side * 24, floorY + 1.2, rz);
-          const fl = new THREE.Mesh(flameGeo, ruinsTealGlowMat);
-          fl.position.set(side * 24, floorY + 3.4, rz);
-          ancientRuinsGroup.add(col, cap, braz, fl);
-          obstacles.push({ x: cx, z: rz, r: 3.4 });
+          const rw = new THREE.Mesh(new THREE.BoxGeometry(6, 26, 166), ruinsDarkStoneMat);
+          rw.position.set(side * 40, -5, -6340);
+          ancientRuinsGroup.add(rw);
+          boxWalls.push({ minX: side * 40 - 3.5, maxX: side * 40 + 3.5, minZ: -6422, maxZ: -6258 });
         }
-        const rib = new THREE.Mesh(roofRibGeo, ruinsDarkStoneMat);
-        rib.position.set(0, floorY + 48, rz);
-        ancientRuinsGroup.add(rib);
-        if (idx % 2 === 0) {
-          const sunBeam = new THREE.Mesh(beamGeo, ruinsSunbeamMat);
-          sunBeam.position.set((idx % 4 === 0 ? -10 : 10), floorY + 28, rz);
-          sunBeam.rotation.z = idx % 4 === 0 ? 0.14 : -0.14;
-          ancientRuinsGroup.add(sunBeam);
+
+        // B. 地下古國遺跡豪宅主體地板（前殿 z=-6420..-6655 + 壁畫神殿 z=-6655..-6930, y = -16.0）
+        const floorY = -16.0;
+        const palaceFloor = new THREE.Mesh(new THREE.PlaneGeometry(162, 520), ruinsSandstoneMat);
+        palaceFloor.rotation.x = -Math.PI * 0.5;
+        palaceFloor.position.set(0, floorY, -6675);
+        const carpet = new THREE.Mesh(new THREE.PlaneGeometry(24, 480), ruinsCarpetMat);
+        carpet.rotation.x = -Math.PI * 0.5;
+        carpet.position.set(0, floorY + 0.08, -6668);
+        const carpetTrimL = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 480), ruinsGoldMat);
+        carpetTrimL.rotation.x = -Math.PI * 0.5; carpetTrimL.position.set(-12.6, floorY + 0.1, -6668);
+        const carpetTrimR = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 480), ruinsGoldMat);
+        carpetTrimR.rotation.x = -Math.PI * 0.5; carpetTrimR.position.set(12.6, floorY + 0.1, -6668);
+        ancientRuinsGroup.add(palaceFloor, carpet, carpetTrimL, carpetTrimR);
+
+        const sideWallGeo = new THREE.BoxGeometry(8, 56, 520);
+        for (const side of [-1, 1]) {
+          const sw = new THREE.Mesh(sideWallGeo, ruinsDarkStoneMat);
+          sw.position.set(side * 76, floorY + 28, -6675);
+          ancientRuinsGroup.add(sw);
+          boxWalls.push({ minX: side * 76 - 4.5, maxX: side * 76 + 4.5, minZ: -6936, maxZ: -6418 });
         }
-      });
+        // 北側牆壁左右翼永久實體＋中央可轟碎冰裂石牆 (x: -16..+16, h: 22m)，上方高懸【八十一道金光太古壁畫】！
+        for (const side of [-1, 1]) {
+          const nwWing = new THREE.Mesh(new THREE.BoxGeometry(64, 56, 8), ruinsDarkStoneMat);
+          nwWing.position.set(side * 48, floorY + 28, -6925);
+          ancientRuinsGroup.add(nwWing);
+          boxWalls.push({ minX: side * 48 - 32, maxX: side * 48 + 32, minZ: -6932, maxZ: -6912 });
+        }
+        const nwUpper = new THREE.Mesh(new THREE.BoxGeometry(36, 34, 8), ruinsDarkStoneMat);
+        nwUpper.position.set(0, floorY + 39, -6925);
+        ancientRuinsGroup.add(nwUpper);
 
-      // C. 神殿中央【迦樓羅祭壇高台】(z = -6790) ＋ 盡頭巨型發光【八十一道金光太古壁畫】(z = -6905)！
-      const altar1 = new THREE.Mesh(new THREE.CylinderGeometry(24, 28, 1.2, 20), ruinsDarkStoneMat);
-      altar1.position.set(0, floorY + 0.6, GARUDA_SANCTUM_CENTER.z);
-      const altarRing = new THREE.Mesh(new THREE.RingGeometry(20, 23, 32), new THREE.MeshBasicMaterial({ color: 0xffd25a, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
-      altarRing.rotation.x = -Math.PI * 0.5;
-      altarRing.position.set(0, floorY + 1.25, GARUDA_SANCTUM_CENTER.z);
-      ancientRuinsGroup.add(altar1, altarRing);
+        const ruinsWallIntactGroup = new THREE.Group();
+        const ruinsWallCenter = new THREE.Mesh(new THREE.BoxGeometry(34, 23, 8.2), ruinsDarkStoneMat);
+        ruinsWallCenter.position.set(0, floorY + 11.5, -6925);
+        ruinsWallIntactGroup.add(ruinsWallCenter);
+        const frostSeamMat = new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false });
+        for (let c = 0; c < 6; c++) {
+          const crack = new THREE.Mesh(new THREE.BoxGeometry(0.45 + (c % 2) * 0.25, 13 + (c % 3) * 3, 0.3), frostSeamMat);
+          crack.position.set((c - 2.5) * 4.8, floorY + 11 + (c % 2) * 2, -6920.6);
+          crack.rotation.z = (c % 2 === 0 ? 0.24 : -0.28);
+          ruinsWallIntactGroup.add(crack);
+        }
+        ancientRuinsGroup.add(ruinsWallIntactGroup);
 
-      const muralCanvas = document.createElement('canvas');
-      muralCanvas.width = 1024; muralCanvas.height = 512;
-      const mg = muralCanvas.getContext('2d');
-      const mBg = mg.createLinearGradient(0, 0, 0, 512);
-      mBg.addColorStop(0, '#2a1b0d'); mBg.addColorStop(0.5, '#472f16'); mBg.addColorStop(1, '#221409');
-      mg.fillStyle = mBg; mg.fillRect(0, 0, 1024, 512);
-      const mx0 = 512, my0 = 370;
-      for (let b = 0; b < 81; b++) {
-        const ang = -Math.PI * 0.92 + (b / 80) * Math.PI * 0.84;
-        const len = 330 + (b % 3) * 45;
-        mg.strokeStyle = b % 9 === 0 ? 'rgba(255, 244, 170, 0.92)' : 'rgba(255, 198, 72, 0.55)';
-        mg.lineWidth = b % 9 === 0 ? 3.2 : 1.5;
-        mg.beginPath();
-        mg.moveTo(mx0, my0);
-        mg.lineTo(mx0 + Math.cos(ang) * len, my0 + Math.sin(ang) * len);
-        mg.stroke();
-      }
-      for (let r = 1; r <= 9; r++) {
-        mg.strokeStyle = r % 3 === 0 ? 'rgba(255, 230, 120, 0.85)' : 'rgba(235, 165, 58, 0.45)';
-        mg.lineWidth = r % 3 === 0 ? 3.0 : 1.6;
-        mg.beginPath();
-        mg.arc(mx0, my0, 32 + r * 24, Math.PI * 1.04, Math.PI * 1.96);
-        mg.stroke();
-      }
-      mg.fillStyle = '#ffe999';
-      mg.beginPath(); mg.arc(mx0, my0 - 44, 18, 0, Math.PI * 2); mg.fill();
-      mg.fillRect(mx0 - 16, my0 - 22, 32, 68);
-      mg.strokeStyle = '#ffd86b'; mg.lineWidth = 6; mg.strokeRect(18, 18, 988, 476);
-      mg.fillStyle = '#fff0b8';
-      mg.font = 'bold 34px serif'; mg.textAlign = 'center';
-      mg.fillText('太 古 秘 錄 ・ 八 十 一 道 金 光 即 八 十 一 枷 鎖', 512, 68);
-      const muralTex = new THREE.CanvasTexture(muralCanvas);
-      const muralMesh = new THREE.Mesh(new THREE.PlaneGeometry(72, 26), new THREE.MeshBasicMaterial({ map: muralTex }));
-      muralMesh.position.set(0, floorY + 37, MURAL_WALL_Z);
-      const muralFrame = new THREE.Mesh(new THREE.BoxGeometry(76, 29, 2.4), ruinsGoldMat);
-      muralFrame.position.set(0, floorY + 37, MURAL_WALL_Z - 1.5);
-      const muralLight = new THREE.PointLight(0xffd266, 2.2, 95);
-      muralLight.position.set(0, floorY + 32, MURAL_WALL_Z + 18);
-      const hallLight1 = new THREE.PointLight(0xffcb78, 1.8, 140);
-      hallLight1.position.set(0, floorY + 28, ANCIENT_RUINS_HALL_CENTER.z);
-      const hallLight2 = new THREE.PointLight(0x52ffd8, 1.5, 130);
-      hallLight2.position.set(0, floorY + 26, GARUDA_SANCTUM_CENTER.z);
-      ancientRuinsGroup.add(muralFrame, muralMesh, muralLight, hallLight1, hallLight2);
+        const ruinsWallBrokenGroup = new THREE.Group();
+        ruinsWallBrokenGroup.visible = false;
+        const frostPortalGlow = new THREE.Mesh(new THREE.PlaneGeometry(31, 21), new THREE.MeshBasicMaterial({ color: 0x9befff, transparent: true, opacity: 0.24, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+        frostPortalGlow.position.set(0, floorY + 10.5, -6925);
+        ruinsWallBrokenGroup.add(frostPortalGlow);
+        for (let rb = 0; rb < 10; rb++) {
+          const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4 + (rb % 3) * 0.7, 0), ruinsDarkStoneMat);
+          chunk.position.set((rb < 5 ? -18.5 : 18.5) + (rb % 3 - 1) * 2.2, floorY + 1.2, -6924 - (rb % 5) * 2.6);
+          ruinsWallBrokenGroup.add(chunk);
+        }
+        ancientRuinsGroup.add(ruinsWallBrokenGroup);
+        scene.userData.ruinsWallIntactGroup = ruinsWallIntactGroup;
+        scene.userData.ruinsWallBrokenGroup = ruinsWallBrokenGroup;
+        boxWalls.push({ minX: -17, maxX: 17, minZ: -6932, maxZ: -6912, tag: 'ruins_north_wall', active: true });
+        for (const side of [-1, 1]) {
+          const swin = new THREE.Mesh(new THREE.BoxGeometry(44, 56, 8), ruinsDarkStoneMat);
+          swin.position.set(side * 56, floorY + 28, -6420);
+          ancientRuinsGroup.add(swin);
+          boxWalls.push({ minX: side * 56 - 22, maxX: side * 56 + 22, minZ: -6425, maxZ: -6415 });
+        }
 
-      desertRegionGroup.add(ancientRuinsGroup);
-      scene.userData.ancientRuinsGroup = ancientRuinsGroup;
-      scene.userData.extraCullables.push({ obj: ancientRuinsGroup, x: 0, z: -6600, halfX: 140, halfZ: 420 });
+        const archPillarGeo = new THREE.BoxGeometry(12, 42, 12);
+        for (const side of [-1, 1]) {
+          const ap = new THREE.Mesh(archPillarGeo, ruinsSandstoneMat);
+          ap.position.set(side * 28, floorY + 21, -6655);
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(14, 3, 14), ruinsGoldMat);
+          cap.position.set(side * 28, floorY + 42, -6655);
+          ancientRuinsGroup.add(ap, cap);
+        }
+        const archLint = new THREE.Mesh(new THREE.BoxGeometry(72, 7.5, 13), ruinsGoldMat);
+        archLint.position.set(0, floorY + 44, -6655);
+        ancientRuinsGroup.add(archLint);
+
+        const colShaftGeo = new THREE.CylinderGeometry(2.6, 3.2, 42, 10);
+        const colCapGeo = new THREE.CylinderGeometry(4.8, 2.6, 4.2, 10);
+        const brazierGeo = new THREE.CylinderGeometry(2.2, 1.2, 2.4, 8);
+        const flameGeo = new THREE.OctahedronGeometry(1.5, 0);
+        const beamGeo = new THREE.CylinderGeometry(4.5, 12.0, 56, 10, 1, true);
+        const roofRibGeo = new THREE.BoxGeometry(156, 4.5, 7.0);
+        const zRows = [-6465, -6515, -6565, -6615, -6705, -6765, -6825];
+        zRows.forEach((rz, idx) => {
+          for (const side of [-1, 1]) {
+            const cx = side * 38;
+            const col = new THREE.Mesh(colShaftGeo, ruinsSandstoneMat);
+            col.position.set(cx, floorY + 21, rz);
+            const cap = new THREE.Mesh(colCapGeo, ruinsGoldMat);
+            cap.position.set(cx, floorY + 42, rz);
+            const braz = new THREE.Mesh(brazierGeo, ruinsDarkStoneMat);
+            braz.position.set(side * 24, floorY + 1.2, rz);
+            const fl = new THREE.Mesh(flameGeo, ruinsTealGlowMat);
+            fl.position.set(side * 24, floorY + 3.4, rz);
+            ancientRuinsGroup.add(col, cap, braz, fl);
+            obstacles.push({ x: cx, z: rz, r: 3.4 });
+          }
+          const rib = new THREE.Mesh(roofRibGeo, ruinsDarkStoneMat);
+          rib.position.set(0, floorY + 48, rz);
+          ancientRuinsGroup.add(rib);
+          if (idx % 2 === 0) {
+            const sunBeam = new THREE.Mesh(beamGeo, ruinsSunbeamMat);
+            sunBeam.position.set((idx % 4 === 0 ? -10 : 10), floorY + 28, rz);
+            sunBeam.rotation.z = idx % 4 === 0 ? 0.14 : -0.14;
+            ancientRuinsGroup.add(sunBeam);
+          }
+        });
+
+        // C. 神殿中央【迦樓羅祭壇高台】(z = -6790) ＋ 盡頭巨型發光【八十一道金光太古壁畫】(z = -6905)！
+        const altar1 = new THREE.Mesh(new THREE.CylinderGeometry(24, 28, 1.2, 20), ruinsDarkStoneMat);
+        altar1.position.set(0, floorY + 0.6, GARUDA_SANCTUM_CENTER.z);
+        const altarRing = new THREE.Mesh(new THREE.RingGeometry(20, 23, 32), new THREE.MeshBasicMaterial({ color: 0xffd25a, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+        altarRing.rotation.x = -Math.PI * 0.5;
+        altarRing.position.set(0, floorY + 1.25, GARUDA_SANCTUM_CENTER.z);
+        ancientRuinsGroup.add(altar1, altarRing);
+
+        const muralCanvas = document.createElement('canvas');
+        muralCanvas.width = 1024; muralCanvas.height = 512;
+        const mg = muralCanvas.getContext('2d');
+        const mBg = mg.createLinearGradient(0, 0, 0, 512);
+        mBg.addColorStop(0, '#2a1b0d'); mBg.addColorStop(0.5, '#472f16'); mBg.addColorStop(1, '#221409');
+        mg.fillStyle = mBg; mg.fillRect(0, 0, 1024, 512);
+        const mx0 = 512, my0 = 370;
+        for (let b = 0; b < 81; b++) {
+          const ang = -Math.PI * 0.92 + (b / 80) * Math.PI * 0.84;
+          const len = 330 + (b % 3) * 45;
+          mg.strokeStyle = b % 9 === 0 ? 'rgba(255, 244, 170, 0.92)' : 'rgba(255, 198, 72, 0.55)';
+          mg.lineWidth = b % 9 === 0 ? 3.2 : 1.5;
+          mg.beginPath();
+          mg.moveTo(mx0, my0);
+          mg.lineTo(mx0 + Math.cos(ang) * len, my0 + Math.sin(ang) * len);
+          mg.stroke();
+        }
+        for (let r = 1; r <= 9; r++) {
+          mg.strokeStyle = r % 3 === 0 ? 'rgba(255, 230, 120, 0.85)' : 'rgba(235, 165, 58, 0.45)';
+          mg.lineWidth = r % 3 === 0 ? 3.0 : 1.6;
+          mg.beginPath();
+          mg.arc(mx0, my0, 32 + r * 24, Math.PI * 1.04, Math.PI * 1.96);
+          mg.stroke();
+        }
+        mg.fillStyle = '#ffe999';
+        mg.beginPath(); mg.arc(mx0, my0 - 44, 18, 0, Math.PI * 2); mg.fill();
+        mg.fillRect(mx0 - 16, my0 - 22, 32, 68);
+        mg.strokeStyle = '#ffd86b'; mg.lineWidth = 6; mg.strokeRect(18, 18, 988, 476);
+        mg.fillStyle = '#fff0b8';
+        mg.font = 'bold 34px serif'; mg.textAlign = 'center';
+        mg.fillText('太 古 秘 錄 ・ 八 十 一 道 金 光 即 八 十 一 枷 鎖', 512, 68);
+        const muralTex = new THREE.CanvasTexture(muralCanvas);
+        const muralMesh = new THREE.Mesh(new THREE.PlaneGeometry(72, 26), new THREE.MeshBasicMaterial({ map: muralTex }));
+        muralMesh.position.set(0, floorY + 37, MURAL_WALL_Z);
+        const muralFrame = new THREE.Mesh(new THREE.BoxGeometry(76, 29, 2.4), ruinsGoldMat);
+        muralFrame.position.set(0, floorY + 37, MURAL_WALL_Z - 1.5);
+        const muralLight = new THREE.PointLight(0xffd266, 2.2, 95);
+        muralLight.position.set(0, floorY + 32, MURAL_WALL_Z + 18);
+        const hallLight1 = new THREE.PointLight(0xffcb78, 1.8, 140);
+        hallLight1.position.set(0, floorY + 28, ANCIENT_RUINS_HALL_CENTER.z);
+        const hallLight2 = new THREE.PointLight(0x52ffd8, 1.5, 130);
+        hallLight2.position.set(0, floorY + 26, GARUDA_SANCTUM_CENTER.z);
+        ancientRuinsGroup.add(muralFrame, muralMesh, muralLight, hallLight1, hallLight2);
+
+        desertRegionGroup.add(ancientRuinsGroup);
+        scene.userData.ancientRuinsGroup = ancientRuinsGroup;
+        scene.userData.extraCullables.push({ obj: ancientRuinsGroup, x: 0, z: -6600, halfX: 140, halfZ: 420 });
       }
 
       // ----------------------------------------------------------------------
       // 5j. 轟碎地下遺跡北牆衝出 → 【寒霜冰原・太一巡察戰場】（區域守關：聖地巡察使・冷無霜）
       // ----------------------------------------------------------------------
       {
-      const frostCanyonGroup = new THREE.Group();
-      const iceFloorY = 6.0;
-      const frostRockMat = new THREE.MeshLambertMaterial({ color: 0x204868 });
-      const frostCrystalMat = new THREE.MeshStandardMaterial({
-        color: 0x8ef2ff,
-        emissive: 0x1a78a8,
-        emissiveIntensity: 0.62,
-        roughness: 0.16,
-        metalness: 0.35,
-        transparent: true,
-        opacity: 0.9
-      });
-      const frostGlowMat = new THREE.MeshBasicMaterial({
-        color: 0x56c8f5,
-        transparent: true,
-        opacity: 0.52,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      });
+        const frostCanyonGroup = new THREE.Group();
+        const iceFloorY = 6.0;
+        const frostRockMat = new THREE.MeshLambertMaterial({ color: 0x204868 });
+        const frostCrystalMat = new THREE.MeshStandardMaterial({
+          color: 0x8ef2ff,
+          emissive: 0x1a78a8,
+          emissiveIntensity: 0.62,
+          roughness: 0.16,
+          metalness: 0.35,
+          transparent: true,
+          opacity: 0.9
+        });
+        const frostGlowMat = new THREE.MeshBasicMaterial({
+          color: 0x56c8f5,
+          transparent: true,
+          opacity: 0.52,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
 
-      // A. 登出斜坡冰岩隧道 (z: -6925 .. -7045)
-      const exitRampGeo = new THREE.PlaneGeometry(36, 126, 6, 18);
-      exitRampGeo.rotateX(-Math.PI * 0.5);
-      const erPos = exitRampGeo.attributes.position;
-      for (let i = 0; i < erPos.count; i++) {
-        const gz = -6985 + erPos.getZ(i);
-        const upT = Math.max(0, Math.min(1, (-6925 - gz) / 120));
-        const upSm = upT * upT * (3 - 2 * upT);
-        erPos.setY(i, -16.0 + upSm * 22.0);
-      }
-      exitRampGeo.computeVertexNormals();
-      const exitRampMesh = new THREE.Mesh(exitRampGeo, frostRockMat);
-      exitRampMesh.position.set(0, 0, -6985);
-      frostCanyonGroup.add(exitRampMesh);
-      for (const side of [-1, 1]) {
-        const tw = new THREE.Mesh(new THREE.BoxGeometry(8, 36, 126), frostRockMat);
-        tw.position.set(side * 22, -4, -6985);
-        frostCanyonGroup.add(tw);
-        boxWalls.push({ minX: side * 22 - 4.5, maxX: side * 22 + 4.5, minZ: -7048, maxZ: -6924 });
-      }
+        // A. 登出斜坡冰岩隧道 (z: -6925 .. -7045)
+        const exitRampGeo = new THREE.PlaneGeometry(36, 126, 6, 18);
+        exitRampGeo.rotateX(-Math.PI * 0.5);
+        const erPos = exitRampGeo.attributes.position;
+        for (let i = 0; i < erPos.count; i++) {
+          const gz = -6985 + erPos.getZ(i);
+          const upT = Math.max(0, Math.min(1, (-6925 - gz) / 120));
+          const upSm = upT * upT * (3 - 2 * upT);
+          erPos.setY(i, -16.0 + upSm * 22.0);
+        }
+        exitRampGeo.computeVertexNormals();
+        const exitRampMesh = new THREE.Mesh(exitRampGeo, frostRockMat);
+        exitRampMesh.position.set(0, 0, -6985);
+        frostCanyonGroup.add(exitRampMesh);
+        for (const side of [-1, 1]) {
+          const tw = new THREE.Mesh(new THREE.BoxGeometry(8, 36, 126), frostRockMat);
+          tw.position.set(side * 22, -4, -6985);
+          frostCanyonGroup.add(tw);
+          boxWalls.push({ minX: side * 22 - 4.5, maxX: side * 22 + 4.5, minZ: -7048, maxZ: -6924 });
+        }
 
-      // B. 廣闊極寒冰原決戰場 (360m × 480m, z: -7045 .. -7525, y = 6.0m · 深藍高對比不刺眼！)
-      const fcCanvas = document.createElement('canvas'); fcCanvas.width = fcCanvas.height = 512;
-      const fcg = fcCanvas.getContext('2d');
-      const fcGrad = fcg.createRadialGradient(256, 256, 20, 256, 256, 256);
-      fcGrad.addColorStop(0, '#366f96');
-      fcGrad.addColorStop(0.35, '#25557a');
-      fcGrad.addColorStop(0.75, '#163854');
-      fcGrad.addColorStop(1, '#0b1e30');
-      fcg.fillStyle = fcGrad; fcg.fillRect(0, 0, 512, 512);
-      for (let rr = 42; rr <= 238; rr += 38) {
-        fcg.strokeStyle = rr % 76 === 0 ? 'rgba(130,218,250,0.48)' : 'rgba(82,185,235,0.3)';
-        fcg.lineWidth = rr % 76 === 0 ? 4.0 : 2.0;
-        fcg.beginPath(); fcg.arc(256, 256, rr, 0, Math.PI * 2); fcg.stroke();
-      }
-      for (let k = 0; k < 12; k++) {
-        const a = (k / 12) * Math.PI * 2;
-        fcg.strokeStyle = 'rgba(125,212,248,0.32)'; fcg.lineWidth = 2.2;
-        fcg.beginPath(); fcg.moveTo(256 + Math.cos(a) * 32, 256 + Math.sin(a) * 32);
-        fcg.lineTo(256 + Math.cos(a) * 244, 256 + Math.sin(a) * 244); fcg.stroke();
-      }
-      const fcFloorTex = new THREE.CanvasTexture(fcCanvas);
-      const fcFloor = new THREE.Mesh(
-        new THREE.PlaneGeometry(360, 480),
-        new THREE.MeshStandardMaterial({ map: fcFloorTex, roughness: 0.82, metalness: 0.06 })
-      );
-      fcFloor.rotation.x = -Math.PI * 0.5;
-      fcFloor.position.set(0, iceFloorY - 0.04, -7285);
-      frostCanyonGroup.add(fcFloor);
+        // B. 廣闊極寒冰原決戰場 (360m × 480m, z: -7045 .. -7525, y = 6.0m · 深藍高對比不刺眼！)
+        const fcCanvas = document.createElement('canvas'); fcCanvas.width = fcCanvas.height = 512;
+        const fcg = fcCanvas.getContext('2d');
+        const fcGrad = fcg.createRadialGradient(256, 256, 20, 256, 256, 256);
+        fcGrad.addColorStop(0, '#366f96');
+        fcGrad.addColorStop(0.35, '#25557a');
+        fcGrad.addColorStop(0.75, '#163854');
+        fcGrad.addColorStop(1, '#0b1e30');
+        fcg.fillStyle = fcGrad; fcg.fillRect(0, 0, 512, 512);
+        for (let rr = 42; rr <= 238; rr += 38) {
+          fcg.strokeStyle = rr % 76 === 0 ? 'rgba(130,218,250,0.48)' : 'rgba(82,185,235,0.3)';
+          fcg.lineWidth = rr % 76 === 0 ? 4.0 : 2.0;
+          fcg.beginPath(); fcg.arc(256, 256, rr, 0, Math.PI * 2); fcg.stroke();
+        }
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2;
+          fcg.strokeStyle = 'rgba(125,212,248,0.32)'; fcg.lineWidth = 2.2;
+          fcg.beginPath(); fcg.moveTo(256 + Math.cos(a) * 32, 256 + Math.sin(a) * 32);
+          fcg.lineTo(256 + Math.cos(a) * 244, 256 + Math.sin(a) * 244); fcg.stroke();
+        }
+        const fcFloorTex = new THREE.CanvasTexture(fcCanvas);
+        const fcFloor = new THREE.Mesh(
+          new THREE.PlaneGeometry(360, 480),
+          new THREE.MeshStandardMaterial({ map: fcFloorTex, roughness: 0.82, metalness: 0.06 })
+        );
+        fcFloor.rotation.x = -Math.PI * 0.5;
+        fcFloor.position.set(0, iceFloorY - 0.04, -7285);
+        frostCanyonGroup.add(fcFloor);
 
-      // 太一聖地極寒戰陣環印
-      const taiyiRing = new THREE.Mesh(new THREE.RingGeometry(46, 52, 48), frostGlowMat);
-      taiyiRing.rotation.x = -Math.PI * 0.5;
-      taiyiRing.position.set(0, iceFloorY + 0.08, LENG_WUSHUANG_CENTER.z);
-      const taiyiInnerRing = new THREE.Mesh(new THREE.RingGeometry(20, 23, 36), frostGlowMat);
-      taiyiInnerRing.rotation.x = -Math.PI * 0.5;
-      taiyiInnerRing.position.set(0, iceFloorY + 0.1, LENG_WUSHUANG_CENTER.z);
-      frostCanyonGroup.add(taiyiRing, taiyiInnerRing);
+        // 太一聖地極寒戰陣環印
+        const taiyiRing = new THREE.Mesh(new THREE.RingGeometry(46, 52, 48), frostGlowMat);
+        taiyiRing.rotation.x = -Math.PI * 0.5;
+        taiyiRing.position.set(0, iceFloorY + 0.08, LENG_WUSHUANG_CENTER.z);
+        const taiyiInnerRing = new THREE.Mesh(new THREE.RingGeometry(20, 23, 36), frostGlowMat);
+        taiyiInnerRing.rotation.x = -Math.PI * 0.5;
+        taiyiInnerRing.position.set(0, iceFloorY + 0.1, LENG_WUSHUANG_CENTER.z);
+        frostCanyonGroup.add(taiyiRing, taiyiInnerRing);
 
-      // C. 環繞決戰場的 28 座聳立巨型冰川晶峰與太一極冰碑陣
-      const spireGeo = new THREE.ConeGeometry(12, 62, 6);
-      const subSpireGeo = new THREE.ConeGeometry(6.5, 34, 5);
-      for (let i = 0; i < 28; i++) {
-        const ang = (i / 28) * Math.PI * 2;
-        const rx = Math.cos(ang) * 168;
-        const rz = -7265 + Math.sin(ang) * 212;
-        if (rz > -7068 && Math.abs(rx) < 38) continue; // 保留南側出口通道
-        const sp = new THREE.Mesh(spireGeo, i % 2 === 0 ? frostCrystalMat : frostRockMat);
-        sp.position.set(rx, iceFloorY + 26 + (i % 3) * 6, rz);
-        sp.rotation.z = (i % 2 === 0 ? 0.14 : -0.14);
-        sp.scale.set(1.0 + (i % 3) * 0.25, 0.85 + (i % 4) * 0.2, 1.0 + (i % 2) * 0.25);
-        const sub = new THREE.Mesh(subSpireGeo, frostCrystalMat);
-        sub.position.set(rx * 0.91, iceFloorY + 14, rz + (i % 2 === 0 ? 6 : -6));
-        frostCanyonGroup.add(sp, sub);
-      }
-      // 8 座懸浮太一寒霜晶碑
-      const obGeo = new THREE.OctahedronGeometry(5.5, 0);
-      const frostObelisks = [];
-      for (let i = 0; i < 8; i++) {
-        const ang = (i / 8) * Math.PI * 2;
-        const ox = Math.cos(ang) * 92;
-        const oz = LENG_WUSHUANG_CENTER.z + Math.sin(ang) * 92;
-        const ob = new THREE.Mesh(obGeo, frostCrystalMat);
-        ob.scale.set(0.65, 2.2, 0.65);
-        ob.position.set(ox, iceFloorY + 16, oz);
-        frostCanyonGroup.add(ob);
-        frostObelisks.push({ mesh: ob, baseY: iceFloorY + 16, phase: i * 0.85 });
-      }
-      // 戰場四邊不可越出之寒冰絕壁碰撞牆（正北中央 x:-26..+26 敞開直通第四章・萬妖山脈迷霧沼澤！）
-      boxWalls.push({ minX: -178, maxX: -168, minZ: -7515, maxZ: -7045 });
-      boxWalls.push({ minX: 168, maxX: 178, minZ: -7515, maxZ: -7045 });
-      boxWalls.push({ minX: -178, maxX: -26, minZ: -7525, maxZ: -7508 });
-      boxWalls.push({ minX: 26, maxX: 178, minZ: -7525, maxZ: -7508 });
-      for (const side of [-1, 1]) {
-        boxWalls.push({ minX: side * 102 - 76, maxX: side * 102 + 76, minZ: -7052, maxZ: -7042 });
-      }
+        // C. 環繞決戰場的 28 座聳立巨型冰川晶峰與太一極冰碑陣
+        const spireGeo = new THREE.ConeGeometry(12, 62, 6);
+        const subSpireGeo = new THREE.ConeGeometry(6.5, 34, 5);
+        for (let i = 0; i < 28; i++) {
+          const ang = (i / 28) * Math.PI * 2;
+          const rx = Math.cos(ang) * 168;
+          const rz = -7265 + Math.sin(ang) * 212;
+          if (rz > -7068 && Math.abs(rx) < 38) continue; // 保留南側出口通道
+          const sp = new THREE.Mesh(spireGeo, i % 2 === 0 ? frostCrystalMat : frostRockMat);
+          sp.position.set(rx, iceFloorY + 26 + (i % 3) * 6, rz);
+          sp.rotation.z = (i % 2 === 0 ? 0.14 : -0.14);
+          sp.scale.set(1.0 + (i % 3) * 0.25, 0.85 + (i % 4) * 0.2, 1.0 + (i % 2) * 0.25);
+          const sub = new THREE.Mesh(subSpireGeo, frostCrystalMat);
+          sub.position.set(rx * 0.91, iceFloorY + 14, rz + (i % 2 === 0 ? 6 : -6));
+          frostCanyonGroup.add(sp, sub);
+        }
+        // 8 座懸浮太一寒霜晶碑
+        const obGeo = new THREE.OctahedronGeometry(5.5, 0);
+        const frostObelisks = [];
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2;
+          const ox = Math.cos(ang) * 92;
+          const oz = LENG_WUSHUANG_CENTER.z + Math.sin(ang) * 92;
+          const ob = new THREE.Mesh(obGeo, frostCrystalMat);
+          ob.scale.set(0.65, 2.2, 0.65);
+          ob.position.set(ox, iceFloorY + 16, oz);
+          frostCanyonGroup.add(ob);
+          frostObelisks.push({ mesh: ob, baseY: iceFloorY + 16, phase: i * 0.85 });
+        }
+        // 戰場四邊不可越出之寒冰絕壁碰撞牆（正北中央 x:-26..+26 敞開直通第四章・萬妖山脈迷霧沼澤！）
+        boxWalls.push({ minX: -178, maxX: -168, minZ: -7515, maxZ: -7045 });
+        boxWalls.push({ minX: 168, maxX: 178, minZ: -7515, maxZ: -7045 });
+        boxWalls.push({ minX: -178, maxX: -26, minZ: -7525, maxZ: -7508 });
+        boxWalls.push({ minX: 26, maxX: 178, minZ: -7525, maxZ: -7508 });
+        for (const side of [-1, 1]) {
+          boxWalls.push({ minX: side * 102 - 76, maxX: side * 102 + 76, minZ: -7052, maxZ: -7042 });
+        }
 
-      // 240 粒寒霜戰場漫天飛雪微塵
-      const fcSnowCnt = 240;
-      const fcSnowPos = new Float32Array(fcSnowCnt * 3);
-      for (let i = 0; i < fcSnowCnt; i++) {
-        fcSnowPos[i * 3] = (Math.random() - 0.5) * 320;
-        fcSnowPos[i * 3 + 1] = iceFloorY + 1.0 + Math.random() * 44;
-        fcSnowPos[i * 3 + 2] = -7055 - Math.random() * 440;
-      }
-      const fcSnowGeo = new THREE.BufferGeometry();
-      fcSnowGeo.setAttribute('position', new THREE.BufferAttribute(fcSnowPos, 3));
-      const fcSnowPts = new THREE.Points(fcSnowGeo, new THREE.PointsMaterial({ color: 0xe0fbff, size: 1.05, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false }));
-      frostCanyonGroup.add(fcSnowPts);
+        // 240 粒寒霜戰場漫天飛雪微塵
+        const fcSnowCnt = 240;
+        const fcSnowPos = new Float32Array(fcSnowCnt * 3);
+        for (let i = 0; i < fcSnowCnt; i++) {
+          fcSnowPos[i * 3] = (Math.random() - 0.5) * 320;
+          fcSnowPos[i * 3 + 1] = iceFloorY + 1.0 + Math.random() * 44;
+          fcSnowPos[i * 3 + 2] = -7055 - Math.random() * 440;
+        }
+        const fcSnowGeo = new THREE.BufferGeometry();
+        fcSnowGeo.setAttribute('position', new THREE.BufferAttribute(fcSnowPos, 3));
+        const fcSnowPts = new THREE.Points(fcSnowGeo, new THREE.PointsMaterial({ color: 0xe0fbff, size: 1.05, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false }));
+        frostCanyonGroup.add(fcSnowPts);
 
-      const frostLight1 = new THREE.PointLight(0x52b8e8, 0.45, 190);
-      frostLight1.position.set(0, iceFloorY + 42, LENG_WUSHUANG_CENTER.z);
-      frostCanyonGroup.add(frostLight1);
+        const frostLight1 = new THREE.PointLight(0x52b8e8, 0.45, 190);
+        frostLight1.position.set(0, iceFloorY + 42, LENG_WUSHUANG_CENTER.z);
+        frostCanyonGroup.add(frostLight1);
 
-      desertRegionGroup.add(frostCanyonGroup);
-      scene.userData.frostCanyonGroup = frostCanyonGroup;
-      scene.userData.frostCanyonAnim = { taiyiRing, taiyiInnerRing, frostObelisks, fcSnowGeo, fcSnowCnt };
-      scene.userData.extraCullables.push({ obj: frostCanyonGroup, x: 0, z: -7240, halfX: 220, halfZ: 340 });
+        desertRegionGroup.add(frostCanyonGroup);
+        scene.userData.frostCanyonGroup = frostCanyonGroup;
+        scene.userData.frostCanyonAnim = { taiyiRing, taiyiInnerRing, frostObelisks, fcSnowGeo, fcSnowCnt };
+        scene.userData.extraCullables.push({ obj: frostCanyonGroup, x: 0, z: -7240, halfX: 220, halfZ: 340 });
       }
 
       // ----------------------------------------------------------------------
       // 5k. 第四章：萬妖山脈・十萬大山【迷霧毒瘴沼澤】（AAA 精雕毒瘴大澤・盤根參天古木・冒泡毒潭・萬妖界碑・龍骨祭壇！）
       // ----------------------------------------------------------------------
       {
-      const mistySwampGroup = new THREE.Group();
-      const swY = 6.0;
-      const barkMat = new THREE.MeshStandardMaterial({ color: 0x261d16, roughness: 0.92, metalness: 0.04 });
-      const mossStoneMat = new THREE.MeshStandardMaterial({ color: 0x2c3f34, roughness: 0.85, metalness: 0.08 });
-      const darkCliffMat = new THREE.MeshStandardMaterial({ color: 0x182622, roughness: 0.92 });
-      const canopyMat = new THREE.MeshStandardMaterial({ color: 0x143d2c, roughness: 0.88 });
-      const canopyAltMat = new THREE.MeshStandardMaterial({ color: 0x1d4d32, roughness: 0.85 });
-      const vineMat = new THREE.MeshBasicMaterial({ color: 0x38d878, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false });
-      const venomPoolMat = new THREE.MeshBasicMaterial({ color: 0x2ae878, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false });
-      const lanternMat = new THREE.MeshBasicMaterial({ color: 0x62ff9b });
-      const violetMushMat = new THREE.MeshStandardMaterial({ color: 0x9b4dff, emissive: 0x5b21b6, emissiveIntensity: 0.78, roughness: 0.3 });
-      const boneMat = new THREE.MeshStandardMaterial({ color: 0x9ca89e, emissive: 0x1b3b2c, emissiveIntensity: 0.35, roughness: 0.65 });
+        const mistySwampGroup = new THREE.Group();
+        const swY = 6.0;
+        const barkMat = new THREE.MeshStandardMaterial({ color: 0x261d16, roughness: 0.92, metalness: 0.04 });
+        const mossStoneMat = new THREE.MeshStandardMaterial({ color: 0x2c3f34, roughness: 0.85, metalness: 0.08 });
+        const darkCliffMat = new THREE.MeshStandardMaterial({ color: 0x182622, roughness: 0.92 });
+        const canopyMat = new THREE.MeshStandardMaterial({ color: 0x143d2c, roughness: 0.88 });
+        const canopyAltMat = new THREE.MeshStandardMaterial({ color: 0x1d4d32, roughness: 0.85 });
+        const vineMat = new THREE.MeshBasicMaterial({ color: 0x38d878, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false });
+        const venomPoolMat = new THREE.MeshBasicMaterial({ color: 0x2ae878, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false });
+        const lanternMat = new THREE.MeshBasicMaterial({ color: 0x62ff9b });
+        const violetMushMat = new THREE.MeshStandardMaterial({ color: 0x9b4dff, emissive: 0x5b21b6, emissiveIntensity: 0.78, roughness: 0.3 });
+        const boneMat = new THREE.MeshStandardMaterial({ color: 0x9ca89e, emissive: 0x1b3b2c, emissiveIntensity: 0.35, roughness: 0.65 });
 
-      // A. 高精細深墨綠毒瘴泥沼地坪＋中央青苔石道 (380m × 980m, z: -7525 .. -8505)
-      const swCanvas = document.createElement('canvas'); swCanvas.width = swCanvas.height = 512;
-      const swg = swCanvas.getContext('2d');
-      swg.fillStyle = '#0e2019'; swg.fillRect(0, 0, 512, 512);
-      // 泥沼蜿蜒暗溪與幽紫毒氣斑紋
-      for (let p = 0; p < 34; p++) {
-        const px = (p * 97 + 31) % 512, py = (p * 151 + 19) % 512, pr = 30 + (p % 5) * 24;
-        const g = swg.createRadialGradient(px, py, 3, px, py, pr);
-        if (p % 3 === 0) {
-          g.addColorStop(0, 'rgba(54, 212, 118, 0.36)');
-          g.addColorStop(0.55, 'rgba(20, 86, 56, 0.24)');
-          g.addColorStop(1, 'rgba(14, 32, 25, 0)');
-        } else if (p % 3 === 1) {
-          g.addColorStop(0, 'rgba(124, 58, 200, 0.3)');
-          g.addColorStop(0.55, 'rgba(42, 22, 68, 0.2)');
-          g.addColorStop(1, 'rgba(14, 32, 25, 0)');
-        } else {
-          g.addColorStop(0, 'rgba(28, 46, 36, 0.45)');
-          g.addColorStop(1, 'rgba(14, 32, 25, 0)');
+        // A. 高精細深墨綠毒瘴泥沼地坪＋中央青苔石道 (380m × 980m, z: -7525 .. -8505)
+        const swCanvas = document.createElement('canvas'); swCanvas.width = swCanvas.height = 512;
+        const swg = swCanvas.getContext('2d');
+        swg.fillStyle = '#0e2019'; swg.fillRect(0, 0, 512, 512);
+        // 泥沼蜿蜒暗溪與幽紫毒氣斑紋
+        for (let p = 0; p < 34; p++) {
+          const px = (p * 97 + 31) % 512, py = (p * 151 + 19) % 512, pr = 30 + (p % 5) * 24;
+          const g = swg.createRadialGradient(px, py, 3, px, py, pr);
+          if (p % 3 === 0) {
+            g.addColorStop(0, 'rgba(54, 212, 118, 0.36)');
+            g.addColorStop(0.55, 'rgba(20, 86, 56, 0.24)');
+            g.addColorStop(1, 'rgba(14, 32, 25, 0)');
+          } else if (p % 3 === 1) {
+            g.addColorStop(0, 'rgba(124, 58, 200, 0.3)');
+            g.addColorStop(0.55, 'rgba(42, 22, 68, 0.2)');
+            g.addColorStop(1, 'rgba(14, 32, 25, 0)');
+          } else {
+            g.addColorStop(0, 'rgba(28, 46, 36, 0.45)');
+            g.addColorStop(1, 'rgba(14, 32, 25, 0)');
+          }
+          swg.fillStyle = g; swg.fillRect(px - pr, py - pr, pr * 2, pr * 2);
         }
-        swg.fillStyle = g; swg.fillRect(px - pr, py - pr, pr * 2, pr * 2);
-      }
-      // 地面細碎青苔裂石紋理
-      swg.strokeStyle = 'rgba(72, 168, 112, 0.16)'; swg.lineWidth = 2;
-      for (let k = 0; k < 24; k++) {
-        swg.beginPath(); swg.moveTo((k * 43) % 512, 0); swg.bezierCurveTo((k * 71) % 512, 180, (k * 29) % 512, 340, (k * 83) % 512, 512); swg.stroke();
-      }
-      const swFloorTex = new THREE.CanvasTexture(swCanvas);
-      swFloorTex.wrapS = swFloorTex.wrapT = THREE.RepeatWrapping;
-      swFloorTex.repeat.set(4, 9);
-      const swFloor = new THREE.Mesh(
-        new THREE.PlaneGeometry(380, 980),
-        new THREE.MeshStandardMaterial({ map: swFloorTex, roughness: 0.85, metalness: 0.08 })
-      );
-      swFloor.rotation.x = -Math.PI * 0.5;
-      swFloor.position.set(0, swY - 0.04, -8015);
-      mistySwampGroup.add(swFloor);
+        // 地面細碎青苔裂石紋理
+        swg.strokeStyle = 'rgba(72, 168, 112, 0.16)'; swg.lineWidth = 2;
+        for (let k = 0; k < 24; k++) {
+          swg.beginPath(); swg.moveTo((k * 43) % 512, 0); swg.bezierCurveTo((k * 71) % 512, 180, (k * 29) % 512, 340, (k * 83) % 512, 512); swg.stroke();
+        }
+        const swFloorTex = new THREE.CanvasTexture(swCanvas);
+        swFloorTex.wrapS = swFloorTex.wrapT = THREE.RepeatWrapping;
+        swFloorTex.repeat.set(4, 9);
+        const swFloor = new THREE.Mesh(
+          new THREE.PlaneGeometry(380, 980),
+          new THREE.MeshStandardMaterial({ map: swFloorTex, roughness: 0.85, metalness: 0.08 })
+        );
+        swFloor.rotation.x = -Math.PI * 0.5;
+        swFloor.position.set(0, swY - 0.04, -8015);
+        mistySwampGroup.add(swFloor);
 
-      // B. 邊境宏偉【萬妖山脈古石牌坊】＋ 懸掛妖火石燈 ＋ 太一聖地通緝令石碑 (z = -7565)
-      for (const side of [-1, 1]) {
-        const gp = new THREE.Mesh(new THREE.BoxGeometry(8.5, 30, 8.5), mossStoneMat);
-        gp.position.set(side * 25, swY + 15, -7565);
-        const plinth = new THREE.Mesh(new THREE.BoxGeometry(11.5, 4, 11.5), darkCliffMat);
-        plinth.position.set(side * 25, swY + 2, -7565);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(7.8, 7.5, 4), darkCliffMat);
-        roof.position.set(side * 25, swY + 33.5, -7565); roof.rotation.y = Math.PI * 0.25;
-        const lant = new THREE.Mesh(new THREE.OctahedronGeometry(1.5, 0), lanternMat);
-        lant.position.set(side * 19, swY + 22, -7565);
-        mistySwampGroup.add(gp, plinth, roof, lant);
-      }
-      const gateBeam1 = new THREE.Mesh(new THREE.BoxGeometry(62, 5.2, 7.5), mossStoneMat);
-      gateBeam1.position.set(0, swY + 26.5, -7565);
-      const gateBeam2 = new THREE.Mesh(new THREE.BoxGeometry(66, 3.0, 9.2), darkCliffMat);
-      gateBeam2.position.set(0, swY + 30.5, -7565);
-      // 牌坊匾額文字「萬妖山脈・十萬大山」
-      const signC = document.createElement('canvas'); signC.width = 512; signC.height = 128;
-      const sg = signC.getContext('2d');
-      sg.fillStyle = '#18241d'; sg.fillRect(0, 0, 512, 128);
-      sg.strokeStyle = '#4ade80'; sg.lineWidth = 6; sg.strokeRect(6, 6, 500, 116);
-      sg.fillStyle = '#a7f3d0'; sg.font = 'bold 46px serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle';
-      sg.fillText('萬 妖 山 脈 ・ 迷 霧 沼 澤', 256, 66);
-      const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(28, 7), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(signC) }));
-      signMesh.position.set(0, swY + 26.5, -7561.1);
-      mistySwampGroup.add(gateBeam1, gateBeam2, signMesh);
+        // B. 邊境宏偉【萬妖山脈古石牌坊】＋ 懸掛妖火石燈 ＋ 太一聖地通緝令石碑 (z = -7565)
+        for (const side of [-1, 1]) {
+          const gp = new THREE.Mesh(new THREE.BoxGeometry(8.5, 30, 8.5), mossStoneMat);
+          gp.position.set(side * 25, swY + 15, -7565);
+          const plinth = new THREE.Mesh(new THREE.BoxGeometry(11.5, 4, 11.5), darkCliffMat);
+          plinth.position.set(side * 25, swY + 2, -7565);
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(7.8, 7.5, 4), darkCliffMat);
+          roof.position.set(side * 25, swY + 33.5, -7565); roof.rotation.y = Math.PI * 0.25;
+          const lant = new THREE.Mesh(new THREE.OctahedronGeometry(1.5, 0), lanternMat);
+          lant.position.set(side * 19, swY + 22, -7565);
+          mistySwampGroup.add(gp, plinth, roof, lant);
+        }
+        const gateBeam1 = new THREE.Mesh(new THREE.BoxGeometry(62, 5.2, 7.5), mossStoneMat);
+        gateBeam1.position.set(0, swY + 26.5, -7565);
+        const gateBeam2 = new THREE.Mesh(new THREE.BoxGeometry(66, 3.0, 9.2), darkCliffMat);
+        gateBeam2.position.set(0, swY + 30.5, -7565);
+        // 牌坊匾額文字「萬妖山脈・十萬大山」
+        const signC = document.createElement('canvas'); signC.width = 512; signC.height = 128;
+        const sg = signC.getContext('2d');
+        sg.fillStyle = '#18241d'; sg.fillRect(0, 0, 512, 128);
+        sg.strokeStyle = '#4ade80'; sg.lineWidth = 6; sg.strokeRect(6, 6, 500, 116);
+        sg.fillStyle = '#a7f3d0'; sg.font = 'bold 46px serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle';
+        sg.fillText('萬 妖 山 脈 ・ 迷 霧 沼 澤', 256, 66);
+        const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(28, 7), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(signC) }));
+        signMesh.position.set(0, swY + 26.5, -7561.1);
+        mistySwampGroup.add(gateBeam1, gateBeam2, signMesh);
 
-      // C. 破敗青苔妖道石柱陣 ＋ 斷裂古石棧橋 (z: -7610 .. -7980)
-      const roadSlabGeo = new THREE.BoxGeometry(16, 0.55, 11);
-      const ruinColGeo = new THREE.CylinderGeometry(2.1, 2.7, 16, 8);
-      for (let r = 0; r < 14; r++) {
-        const rz = -7615 - r * 28;
-        const sl = new THREE.Mesh(roadSlabGeo, mossStoneMat);
-        sl.position.set(Math.sin(r * 0.7) * 5.5, swY + 0.2, rz);
-        sl.rotation.y = Math.sin(r) * 0.08;
-        mistySwampGroup.add(sl);
-        if (r % 2 === 0) {
-          for (const side of [-1, 1]) {
-            const colH = 11 + ((r + (side > 0 ? 1 : 0)) % 3) * 4;
-            const col = new THREE.Mesh(ruinColGeo, mossStoneMat);
-            col.scale.y = colH / 16;
-            col.position.set(side * 24, swY + colH * 0.5, rz);
-            col.rotation.z = side * (0.04 + (r % 3) * 0.03);
-            const braz = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), lanternMat);
-            braz.position.set(side * 24, swY + colH + 1.2, rz);
-            mistySwampGroup.add(col, braz);
+        // C. 破敗青苔妖道石柱陣 ＋ 斷裂古石棧橋 (z: -7610 .. -7980)
+        const roadSlabGeo = new THREE.BoxGeometry(16, 0.55, 11);
+        const ruinColGeo = new THREE.CylinderGeometry(2.1, 2.7, 16, 8);
+        for (let r = 0; r < 14; r++) {
+          const rz = -7615 - r * 28;
+          const sl = new THREE.Mesh(roadSlabGeo, mossStoneMat);
+          sl.position.set(Math.sin(r * 0.7) * 5.5, swY + 0.2, rz);
+          sl.rotation.y = Math.sin(r) * 0.08;
+          mistySwampGroup.add(sl);
+          if (r % 2 === 0) {
+            for (const side of [-1, 1]) {
+              const colH = 11 + ((r + (side > 0 ? 1 : 0)) % 3) * 4;
+              const col = new THREE.Mesh(ruinColGeo, mossStoneMat);
+              col.scale.y = colH / 16;
+              col.position.set(side * 24, swY + colH * 0.5, rz);
+              col.rotation.z = side * (0.04 + (r % 3) * 0.03);
+              const braz = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), lanternMat);
+              braz.position.set(side * 24, swY + colH + 1.2, rz);
+              mistySwampGroup.add(col, braz);
+            }
           }
         }
-      }
 
-      // D. 14 座冒泡發光毒瘴沼澤毒潭（實時上升冒氣泡！）
-      const swampBubbles = [];
-      const poolGeo = new THREE.CircleGeometry(10.5, 20);
-      const bubGeo = new THREE.SphereGeometry(0.9, 8, 6);
-      const poolCoords = [
-        [-42, -7680], [45, -7710], [-52, -7790], [48, -7825], [-40, -7900], [52, -7940],
-        [-78, -8080], [78, -8080], [-95, -8210], [95, -8210], [-72, -8340], [72, -8340], [-36, -8410], [36, -8410]
-      ];
-      poolCoords.forEach(([px, pz], idx) => {
-        const pm = new THREE.Mesh(poolGeo, venomPoolMat);
-        pm.rotation.x = -Math.PI * 0.5;
-        pm.scale.setScalar(0.85 + (idx % 3) * 0.35);
-        pm.position.set(px, swY + 0.08, pz);
-        mistySwampGroup.add(pm);
-        for (let b = 0; b < 2; b++) {
-          const bm = new THREE.Mesh(bubGeo, lanternMat);
-          bm.position.set(px + (b - 0.5) * 6, swY + 0.4, pz + (b % 2) * 4);
-          mistySwampGroup.add(bm);
-          swampBubbles.push({ mesh: bm, baseY: swY + 0.25, phase: idx * 0.9 + b * 2.1 });
+        // D. 14 座冒泡發光毒瘴沼澤毒潭（實時上升冒氣泡！）
+        const swampBubbles = [];
+        const poolGeo = new THREE.CircleGeometry(10.5, 20);
+        const bubGeo = new THREE.SphereGeometry(0.9, 8, 6);
+        const poolCoords = [
+          [-42, -7680], [45, -7710], [-52, -7790], [48, -7825], [-40, -7900], [52, -7940],
+          [-78, -8080], [78, -8080], [-95, -8210], [95, -8210], [-72, -8340], [72, -8340], [-36, -8410], [36, -8410]
+        ];
+        poolCoords.forEach(([px, pz], idx) => {
+          const pm = new THREE.Mesh(poolGeo, venomPoolMat);
+          pm.rotation.x = -Math.PI * 0.5;
+          pm.scale.setScalar(0.85 + (idx % 3) * 0.35);
+          pm.position.set(px, swY + 0.08, pz);
+          mistySwampGroup.add(pm);
+          for (let b = 0; b < 2; b++) {
+            const bm = new THREE.Mesh(bubGeo, lanternMat);
+            bm.position.set(px + (b - 0.5) * 6, swY + 0.4, pz + (b % 2) * 4);
+            mistySwampGroup.add(bm);
+            swampBubbles.push({ mesh: bm, baseY: swY + 0.25, phase: idx * 0.9 + b * 2.1 });
+          }
+        });
+
+        // E. 盤根錯節【參天古妖巨木】（多根拱形樹根＋彎曲樹幹＋三叉巨枝＋層疊樹冠＋垂掛發光青藤！）
+        const buildTwistedSwampTree = (tx, tz, sc, flip) => {
+          const tg = new THREE.Group();
+          tg.position.set(tx, swY, tz);
+          // 4 條拱形巨根深入泥沼
+          for (let rt = 0; rt < 4; rt++) {
+            const a = (rt / 4) * Math.PI * 2 + 0.4;
+            const rootSeg = new THREE.Mesh(new THREE.CylinderGeometry(1.1 * sc, 2.2 * sc, 11 * sc, 6), barkMat);
+            rootSeg.position.set(Math.cos(a) * 3.8 * sc, 3.2 * sc, Math.sin(a) * 3.8 * sc);
+            rootSeg.rotation.z = Math.cos(a) * -0.55; rootSeg.rotation.x = Math.sin(a) * 0.55;
+            tg.add(rootSeg);
+          }
+          // 兩段扭曲粗壯樹幹
+          const tr1 = new THREE.Mesh(new THREE.CylinderGeometry(2.6 * sc, 4.2 * sc, 28 * sc, 8), barkMat);
+          tr1.position.set(0, 14 * sc, 0); tr1.rotation.z = flip * 0.08;
+          const tr2 = new THREE.Mesh(new THREE.CylinderGeometry(1.7 * sc, 2.7 * sc, 26 * sc, 7), barkMat);
+          tr2.position.set(-flip * 2.2 * sc, 38 * sc, 0); tr2.rotation.z = -flip * 0.1;
+          tg.add(tr1, tr2);
+          // 三道向外伸展的粗大分枝＋層疊樹冠＋垂墜青藤！
+          for (let br = 0; br < 3; br++) {
+            const ba = (br / 3) * Math.PI * 2 + flip * 0.5;
+            const bLen = (16 + br * 2) * sc;
+            const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.75 * sc, 1.45 * sc, bLen, 6), barkMat);
+            limb.position.set(Math.cos(ba) * bLen * 0.42, (42 + br * 3) * sc, Math.sin(ba) * bLen * 0.42);
+            limb.rotation.z = Math.cos(ba) * -0.82; limb.rotation.x = Math.sin(ba) * 0.82;
+            const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry((10.5 + (br % 2) * 3) * sc, 0), br % 2 === 0 ? canopyMat : canopyAltMat);
+            leaf.scale.set(1.35, 0.72, 1.35);
+            leaf.position.set(Math.cos(ba) * bLen * 0.78, (48 + br * 3.5) * sc, Math.sin(ba) * bLen * 0.78);
+            const vine = new THREE.Mesh(new THREE.PlaneGeometry(1.4 * sc, 18 * sc), vineMat);
+            vine.position.set(Math.cos(ba) * bLen * 0.75, (36 + br * 2) * sc, Math.sin(ba) * bLen * 0.75);
+            tg.add(limb, leaf, vine);
+          }
+          return tg;
+        };
+        const mushStemGeo = new THREE.CylinderGeometry(1.0, 1.4, 4.6, 6);
+        const mushCapGeo = new THREE.ConeGeometry(4.2, 2.8, 8);
+        for (let i = 0; i < 26; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          const tz = -7590 - Math.floor(i / 2) * 72;
+          const tx = side * (128 + (i % 3) * 20);
+          mistySwampGroup.add(buildTwistedSwampTree(tx, tz, 0.88 + (i % 3) * 0.16, side));
+          for (let m = 0; m < 2; m++) {
+            const ms = new THREE.Mesh(mushStemGeo, mossStoneMat);
+            const mc = new THREE.Mesh(mushCapGeo, violetMushMat);
+            const mx = tx - side * (22 + m * 12), mz = tz + (m - 0.5) * 18;
+            ms.position.set(mx, swY + 2.2, mz); mc.position.set(mx, swY + 5.0, mz);
+            mistySwampGroup.add(ms, mc);
+          }
         }
-      });
 
-      // E. 盤根錯節【參天古妖巨木】（多根拱形樹根＋彎曲樹幹＋三叉巨枝＋層疊樹冠＋垂掛發光青藤！）
-      const buildTwistedSwampTree = (tx, tz, sc, flip) => {
-        const tg = new THREE.Group();
-        tg.position.set(tx, swY, tz);
-        // 4 條拱形巨根深入泥沼
-        for (let rt = 0; rt < 4; rt++) {
-          const a = (rt / 4) * Math.PI * 2 + 0.4;
-          const rootSeg = new THREE.Mesh(new THREE.CylinderGeometry(1.1 * sc, 2.2 * sc, 11 * sc, 6), barkMat);
-          rootSeg.position.set(Math.cos(a) * 3.8 * sc, 3.2 * sc, Math.sin(a) * 3.8 * sc);
-          rootSeg.rotation.z = Math.cos(a) * -0.55; rootSeg.rotation.x = Math.sin(a) * 0.55;
-          tg.add(rootSeg);
+        // F. 遠景險峻【十萬大山漆黑妖峰群】＋ 低空緩慢飄移的【24 團毒瘴迷霧雲層】！
+        const peakGeo = new THREE.ConeGeometry(46, 135, 6);
+        for (let i = 0; i < 22; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          const pz = -7550 - Math.floor(i / 2) * 95;
+          const pk = new THREE.Mesh(peakGeo, darkCliffMat);
+          pk.position.set(side * (235 + (i % 3) * 35), swY + 58, pz);
+          pk.scale.set(1.2, 0.8 + (i % 4) * 0.22, 1.3);
+          mistySwampGroup.add(pk);
         }
-        // 兩段扭曲粗壯樹幹
-        const tr1 = new THREE.Mesh(new THREE.CylinderGeometry(2.6 * sc, 4.2 * sc, 28 * sc, 8), barkMat);
-        tr1.position.set(0, 14 * sc, 0); tr1.rotation.z = flip * 0.08;
-        const tr2 = new THREE.Mesh(new THREE.CylinderGeometry(1.7 * sc, 2.7 * sc, 26 * sc, 7), barkMat);
-        tr2.position.set(-flip * 2.2 * sc, 38 * sc, 0); tr2.rotation.z = -flip * 0.1;
-        tg.add(tr1, tr2);
-        // 三道向外伸展的粗大分枝＋層疊樹冠＋垂墜青藤！
-        for (let br = 0; br < 3; br++) {
-          const ba = (br / 3) * Math.PI * 2 + flip * 0.5;
-          const bLen = (16 + br * 2) * sc;
-          const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.75 * sc, 1.45 * sc, bLen, 6), barkMat);
-          limb.position.set(Math.cos(ba) * bLen * 0.42, (42 + br * 3) * sc, Math.sin(ba) * bLen * 0.42);
-          limb.rotation.z = Math.cos(ba) * -0.82; limb.rotation.x = Math.sin(ba) * 0.82;
-          const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry((10.5 + (br % 2) * 3) * sc, 0), br % 2 === 0 ? canopyMat : canopyAltMat);
-          leaf.scale.set(1.35, 0.72, 1.35);
-          leaf.position.set(Math.cos(ba) * bLen * 0.78, (48 + br * 3.5) * sc, Math.sin(ba) * bLen * 0.78);
-          const vine = new THREE.Mesh(new THREE.PlaneGeometry(1.4 * sc, 18 * sc), vineMat);
-          vine.position.set(Math.cos(ba) * bLen * 0.75, (36 + br * 2) * sc, Math.sin(ba) * bLen * 0.75);
-          tg.add(limb, leaf, vine);
+        const swampFogBanks = [];
+        const fogBankMat = new THREE.MeshBasicMaterial({ color: 0x1e5c42, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+        const fogBankGeo = new THREE.CircleGeometry(36, 14);
+        for (let i = 0; i < 24; i++) {
+          const fb = new THREE.Mesh(fogBankGeo, fogBankMat);
+          fb.rotation.x = -Math.PI * 0.5;
+          fb.position.set(((i * 73) % 280) - 140, swY + 2.2 + (i % 4) * 1.8, -7600 - i * 36);
+          mistySwampGroup.add(fb);
+          swampFogBanks.push({ mesh: fb, speed: (i % 2 === 0 ? 1 : -1) * (2.2 + (i % 3) * 1.1) });
         }
-        return tg;
-      };
-      const mushStemGeo = new THREE.CylinderGeometry(1.0, 1.4, 4.6, 6);
-      const mushCapGeo = new THREE.ConeGeometry(4.2, 2.8, 8);
-      for (let i = 0; i < 26; i++) {
-        const side = i % 2 === 0 ? -1 : 1;
-        const tz = -7590 - Math.floor(i / 2) * 72;
-        const tx = side * (128 + (i % 3) * 20);
-        mistySwampGroup.add(buildTwistedSwampTree(tx, tz, 0.88 + (i % 3) * 0.16, side));
-        for (let m = 0; m < 2; m++) {
-          const ms = new THREE.Mesh(mushStemGeo, mossStoneMat);
-          const mc = new THREE.Mesh(mushCapGeo, violetMushMat);
-          const mx = tx - side * (22 + m * 12), mz = tz + (m - 0.5) * 18;
-          ms.position.set(mx, swY + 2.2, mz); mc.position.set(mx, swY + 5.0, mz);
-          mistySwampGroup.add(ms, mc);
+
+        // G. 沼澤毒蛟核心戰場：【太古毒蛟龍骨星陣祭壇】(z = -8220)！
+        const altarC = document.createElement('canvas'); altarC.width = altarC.height = 512;
+        const ag = altarC.getContext('2d');
+        ag.translate(256, 256);
+        const agRad = ag.createRadialGradient(0, 0, 12, 0, 0, 252);
+        agRad.addColorStop(0, 'rgba(30, 120, 74, 0.36)');
+        agRad.addColorStop(0.65, 'rgba(18, 66, 46, 0.22)');
+        agRad.addColorStop(1, 'rgba(14, 32, 25, 0)');
+        ag.fillStyle = agRad; ag.fillRect(-256, -256, 512, 512);
+        [238, 214, 162, 110].forEach((r, idx) => {
+          ag.strokeStyle = idx % 2 === 0 ? 'rgba(68, 238, 138, 0.72)' : 'rgba(168, 85, 247, 0.52)';
+          ag.lineWidth = idx === 0 ? 6 : 3.2;
+          ag.beginPath(); ag.arc(0, 0, r, 0, Math.PI * 2); ag.stroke();
+        });
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          ag.strokeStyle = 'rgba(74, 222, 128, 0.65)'; ag.lineWidth = 3.5;
+          ag.beginPath(); ag.moveTo(Math.cos(a) * 44, Math.sin(a) * 44); ag.lineTo(Math.cos(a) * 234, Math.sin(a) * 234); ag.stroke();
         }
-      }
+        const swampBossRing = new THREE.Mesh(
+          new THREE.CircleGeometry(56, 44),
+          new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(altarC), transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+        );
+        swampBossRing.rotation.x = -Math.PI * 0.5;
+        swampBossRing.position.set(0, swY + 0.14, SWAMP_DRAGON_CENTER.z);
+        mistySwampGroup.add(swampBossRing);
 
-      // F. 遠景險峻【十萬大山漆黑妖峰群】＋ 低空緩慢飄移的【24 團毒瘴迷霧雲層】！
-      const peakGeo = new THREE.ConeGeometry(46, 135, 6);
-      for (let i = 0; i < 22; i++) {
-        const side = i % 2 === 0 ? -1 : 1;
-        const pz = -7550 - Math.floor(i / 2) * 95;
-        const pk = new THREE.Mesh(peakGeo, darkCliffMat);
-        pk.position.set(side * (235 + (i % 3) * 35), swY + 58, pz);
-        pk.scale.set(1.2, 0.8 + (i % 4) * 0.22, 1.3);
-        mistySwampGroup.add(pk);
-      }
-      const swampFogBanks = [];
-      const fogBankMat = new THREE.MeshBasicMaterial({ color: 0x1e5c42, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
-      const fogBankGeo = new THREE.CircleGeometry(36, 14);
-      for (let i = 0; i < 24; i++) {
-        const fb = new THREE.Mesh(fogBankGeo, fogBankMat);
-        fb.rotation.x = -Math.PI * 0.5;
-        fb.position.set(((i * 73) % 280) - 140, swY + 2.2 + (i % 4) * 1.8, -7600 - i * 36);
-        mistySwampGroup.add(fb);
-        swampFogBanks.push({ mesh: fb, speed: (i % 2 === 0 ? 1 : -1) * (2.2 + (i % 3) * 1.1) });
-      }
+        // 環繞戰場的 8 座彎曲太古巨龍肋骨石碑＋幽綠妖火盆！
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          const rx = Math.cos(a) * 72, rz = SWAMP_DRAGON_CENTER.z + Math.sin(a) * 72;
+          const rib = new THREE.Mesh(new THREE.ConeGeometry(2.6, 26, 5), boneMat);
+          rib.position.set(rx, swY + 12, rz);
+          rib.rotation.z = Math.cos(a) * 0.34; rib.rotation.x = -Math.sin(a) * 0.34;
+          const fl = new THREE.Mesh(new THREE.OctahedronGeometry(1.9, 0), lanternMat);
+          fl.position.set(rx * 0.88, swY + 4.8, SWAMP_DRAGON_CENTER.z + Math.sin(a) * 63);
+          mistySwampGroup.add(rib, fl);
+        }
 
-      // G. 沼澤毒蛟核心戰場：【太古毒蛟龍骨星陣祭壇】(z = -8220)！
-      const altarC = document.createElement('canvas'); altarC.width = altarC.height = 512;
-      const ag = altarC.getContext('2d');
-      ag.translate(256, 256);
-      const agRad = ag.createRadialGradient(0, 0, 12, 0, 0, 252);
-      agRad.addColorStop(0, 'rgba(30, 120, 74, 0.36)');
-      agRad.addColorStop(0.65, 'rgba(18, 66, 46, 0.22)');
-      agRad.addColorStop(1, 'rgba(14, 32, 25, 0)');
-      ag.fillStyle = agRad; ag.fillRect(-256, -256, 512, 512);
-      [238, 214, 162, 110].forEach((r, idx) => {
-        ag.strokeStyle = idx % 2 === 0 ? 'rgba(68, 238, 138, 0.72)' : 'rgba(168, 85, 247, 0.52)';
-        ag.lineWidth = idx === 0 ? 6 : 3.2;
-        ag.beginPath(); ag.arc(0, 0, r, 0, Math.PI * 2); ag.stroke();
-      });
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        ag.strokeStyle = 'rgba(74, 222, 128, 0.65)'; ag.lineWidth = 3.5;
-        ag.beginPath(); ag.moveTo(Math.cos(a) * 44, Math.sin(a) * 44); ag.lineTo(Math.cos(a) * 234, Math.sin(a) * 234); ag.stroke();
-      }
-      const swampBossRing = new THREE.Mesh(
-        new THREE.CircleGeometry(56, 44),
-        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(altarC), transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
-      );
-      swampBossRing.rotation.x = -Math.PI * 0.5;
-      swampBossRing.position.set(0, swY + 0.14, SWAMP_DRAGON_CENTER.z);
-      mistySwampGroup.add(swampBossRing);
+        // 迷霧沼澤四邊界限牆
+        boxWalls.push({ minX: -186, maxX: -176, minZ: -8495, maxZ: -7525 });
+        boxWalls.push({ minX: 176, maxX: 186, minZ: -8495, maxZ: -7525 });
+        boxWalls.push({ minX: -186, maxX: 186, minZ: -8505, maxZ: -8488 });
 
-      // 環繞戰場的 8 座彎曲太古巨龍肋骨石碑＋幽綠妖火盆！
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        const rx = Math.cos(a) * 72, rz = SWAMP_DRAGON_CENTER.z + Math.sin(a) * 72;
-        const rib = new THREE.Mesh(new THREE.ConeGeometry(2.6, 26, 5), boneMat);
-        rib.position.set(rx, swY + 12, rz);
-        rib.rotation.z = Math.cos(a) * 0.34; rib.rotation.x = -Math.sin(a) * 0.34;
-        const fl = new THREE.Mesh(new THREE.OctahedronGeometry(1.9, 0), lanternMat);
-        fl.position.set(rx * 0.88, swY + 4.8, SWAMP_DRAGON_CENTER.z + Math.sin(a) * 63);
-        mistySwampGroup.add(rib, fl);
-      }
+        // 320 粒飄蕩於迷霧沼澤的幽綠毒瘴孢子微塵
+        const swMoteCnt = 320;
+        const swMotePos = new Float32Array(swMoteCnt * 3);
+        for (let i = 0; i < swMoteCnt; i++) {
+          swMotePos[i * 3] = (Math.random() - 0.5) * 340;
+          swMotePos[i * 3 + 1] = swY + 1.0 + Math.random() * 28;
+          swMotePos[i * 3 + 2] = -7560 - Math.random() * 900;
+        }
+        const swMoteGeo = new THREE.BufferGeometry();
+        swMoteGeo.setAttribute('position', new THREE.BufferAttribute(swMotePos, 3));
+        const swMotePts = new THREE.Points(swMoteGeo, new THREE.PointsMaterial({ color: 0x62ff9b, size: 1.25, transparent: true, opacity: 0.78, depthWrite: false }));
+        mistySwampGroup.add(swMotePts);
 
-      // 迷霧沼澤四邊界限牆
-      boxWalls.push({ minX: -186, maxX: -176, minZ: -8495, maxZ: -7525 });
-      boxWalls.push({ minX: 176, maxX: 186, minZ: -8495, maxZ: -7525 });
-      boxWalls.push({ minX: -186, maxX: 186, minZ: -8505, maxZ: -8488 });
+        const swampLight = new THREE.PointLight(0x38d878, 0.55, 220);
+        swampLight.position.set(0, swY + 38, SWAMP_DRAGON_CENTER.z);
+        mistySwampGroup.add(swampLight);
 
-      // 320 粒飄蕩於迷霧沼澤的幽綠毒瘴孢子微塵
-      const swMoteCnt = 320;
-      const swMotePos = new Float32Array(swMoteCnt * 3);
-      for (let i = 0; i < swMoteCnt; i++) {
-        swMotePos[i * 3] = (Math.random() - 0.5) * 340;
-        swMotePos[i * 3 + 1] = swY + 1.0 + Math.random() * 28;
-        swMotePos[i * 3 + 2] = -7560 - Math.random() * 900;
-      }
-      const swMoteGeo = new THREE.BufferGeometry();
-      swMoteGeo.setAttribute('position', new THREE.BufferAttribute(swMotePos, 3));
-      const swMotePts = new THREE.Points(swMoteGeo, new THREE.PointsMaterial({ color: 0x62ff9b, size: 1.25, transparent: true, opacity: 0.78, depthWrite: false }));
-      mistySwampGroup.add(swMotePts);
-
-      const swampLight = new THREE.PointLight(0x38d878, 0.55, 220);
-      swampLight.position.set(0, swY + 38, SWAMP_DRAGON_CENTER.z);
-      mistySwampGroup.add(swampLight);
-
-      desertRegionGroup.add(mistySwampGroup);
-      scene.userData.mistySwampGroup = mistySwampGroup;
-      scene.userData.mistySwampAnim = { swampBossRing, swampBubbles, swampFogBanks, swMoteGeo, swMoteCnt };
-      scene.userData.extraCullables.push({ obj: mistySwampGroup, x: 0, z: -8015, halfX: 280, halfZ: 560 });
+        desertRegionGroup.add(mistySwampGroup);
+        scene.userData.mistySwampGroup = mistySwampGroup;
+        scene.userData.mistySwampAnim = { swampBossRing, swampBubbles, swampFogBanks, swMoteGeo, swMoteCnt };
+        scene.userData.extraCullables.push({ obj: mistySwampGroup, x: 0, z: -8015, halfX: 280, halfZ: 560 });
       }
 
 
@@ -7546,9 +7546,9 @@ window.World3D = (() => {
     const zmCol = new Float32Array(zoneMoteCount * 3);
     const zoneSpecs = [
       { zMin: -245, zMax: -155, spreadX: 60, r: 0.42, g: 0.96, b: 0.56 }, // 亂葬崗幽綠靈塵
-      { zMin: -410, zMax: -252, spreadX: 52, r: 1.0,  g: 0.34, b: 0.38 }, // 黑風山血焰飛塵
-      { zMin: -584, zMax: -472, spreadX: 62, r: 1.0,  g: 0.82, b: 0.42 }, // 邊境市集暖燈金塵
-      { zMin: -810, zMax: -632, spreadX: 46, r: 0.72, g: 0.42, b: 1.0  }, // 地下黑市紫翠毒霧塵
+      { zMin: -410, zMax: -252, spreadX: 52, r: 1.0, g: 0.34, b: 0.38 }, // 黑風山血焰飛塵
+      { zMin: -584, zMax: -472, spreadX: 62, r: 1.0, g: 0.82, b: 0.42 }, // 邊境市集暖燈金塵
+      { zMin: -810, zMax: -632, spreadX: 46, r: 0.72, g: 0.42, b: 1.0 }, // 地下黑市紫翠毒霧塵
       { zMin: -1010, zMax: -870, spreadX: 46, r: 1.0, g: 0.88, b: 0.58 }, // 青雲古鐘峰金霞微塵
       { zMin: -1245, zMax: -1075, spreadX: 78, r: 0.46, g: 0.96, b: 0.92 } // 青雲水鄉煙雨青螢
     ];
@@ -7612,7 +7612,7 @@ window.World3D = (() => {
     });
     fireLights.length = 0;
 
-      // 固定 3 盞可複用動態火光點光源（降低片元著色器光影開銷，全圖穩跑 60FPS！）
+    // 固定 3 盞可複用動態火光點光源（降低片元著色器光影開銷，全圖穩跑 60FPS！）
     const pooledLights = [];
     for (let i = 0; i < 3; i++) {
       const pl = new THREE.PointLight(0xffaa44, 0, 44);

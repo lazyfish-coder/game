@@ -2001,6 +2001,70 @@ window.GAME_DATA = (() => {
           duration: 28.0
         }
       }
+    },
+    boss_nine_tail_empress: {
+      id: 'boss_nine_tail_empress',
+      name: '萬妖女皇・九尾天狐',
+      shortName: '九尾天狐',
+      title: '第四章區域守關・妖族至高統治者',
+      maxHp: 12000000,       // 血量 1,200 萬！
+      exp: 3600000,
+      spiritStones: 8000000,
+      moveSpeed: 58.0,       // 極高機動性，500×500 戰場四處飛奔閃現！
+      aggroRange: 340,
+      leashRange: 560,
+      respawnTime: 240,
+      skills: {
+        nineTailLamps: {
+          name: '九尾魂燈',
+          count: 9,            // 九條尾巴同時蓄力射出 9 道藍色魂火
+          damage: 12000        // 每道傷害 12,000！
+        },
+        heavenLight: {
+          name: '天光',
+          chaseSpeed: 60.0,    // 天上裂縫降下神光追蹤速度 60！
+          dps: 7000,           // 每秒傷害 7,000
+          duration: 6.5
+        },
+        foxLampBeam: {
+          name: '妖燈光束',
+          dps: 10000,          // 嘴巴射出藍色光束，每秒傷害 10,000！
+          duration: 4.5
+        },
+        blueClawDash: {
+          name: '爪擊',
+          dashSpeed: 300.0,    // 以 300 速度奔來射出藍色爪擊！
+          damage: 15000        // 傷害 15,000！
+        },
+        chaosBell: {
+          name: '混沌鐘',
+          damage: 30000,       // 蓋住全身散出神光 30,000 傷（無法逃跑，只能衝刺閃避！）
+          chargeTime: 1.25
+        },
+        taixuDomain: {
+          name: '九尾焚天・太虛幻界',
+          duration: 24.0       // 類似金神領域：打亂 WASD 與技能鍵位！
+        },
+        empressPressure: {
+          name: '威壓',
+          duration: 10.0,      // 玩家全數據少一半持續 10 秒！
+          statMult: 0.5
+        },
+        spaceBlink: {
+          name: '空間之力'     // 瞬移
+        },
+        timeBind: {
+          name: '時間之力',
+          duration: 10.0,      // 玩家速度慢一半持續 10 秒！
+          speedMult: 0.5
+        },
+        illusionSunFall: {
+          name: '幻日墮落',
+          size: 300.0,         // 300×300 超大太陽落下（500×500 巨型戰場！）
+          damage: 45000,
+          fallDuration: 4.2
+        }
+      }
     }
   };
 
@@ -2360,6 +2424,22 @@ window.GAME_DATA = (() => {
       category: '炎魔神通',
       costText: '耗260·5顆20×20岩漿大隕石3.5倍基傷·CD22s',
       desc: '擊敗【熔岩巨獸・炎魔】奪得的熔岩神通！召下 5 顆 20×20 公尺華麗燃燒的岩漿大隕石轟擊前方戰場，每顆皆引發多層火山大爆炸並造成 3.5 倍基礎傷害！（冷卻 22 秒）'
+    },
+    light_jet: {
+      id: 'light_jet',
+      name: '光・光噴射',
+      icon: '🌟',
+      category: '光之力',
+      costText: '耗60/s·瞄準滑鼠持續光束0.5倍基傷/秒',
+      desc: '擊敗【萬妖女皇・九尾天狐】再開三道枷鎖覺醒的光道秘術！朝滑鼠所在位置持續射出璀璨聖光洪流（再按或耗盡能量收招），對光束路徑與落點敵人造成每秒 0.5 倍基礎傷害！'
+    },
+    illusion_sun_fall: {
+      id: 'illusion_sun_fall',
+      name: '日・幻日墮落',
+      icon: '☀️',
+      category: '女皇究極大招',
+      costText: '耗420·300×300大日降世18倍毀滅基傷·CD45s',
+      desc: '擊敗【萬妖女皇・九尾天狐】奪得的當前最強究極神通！鏡頭拉遠見證一顆遮天蔽日的黃金幻日自蒼穹緩緩墜落，轟然引爆超新星級耀斑大爆炸，對大範圍敵人造成驚天 18 倍基礎傷害！（冷卻 45 秒）'
     }
   };
 

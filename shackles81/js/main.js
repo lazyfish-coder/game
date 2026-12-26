@@ -122,6 +122,11 @@
     lavaBehemothShacklesBroken: false,// 擊敗炎魔再開兩道枷鎖（第 38、39 道，解開光之力！）
     lightSpeedUnlocked: false,        // 光之力：【光・光速遁行】(光速 200 自由飛翔！)
     lavaMeteorsUnlocked: false,       // 炎魔神通：【火・岩漿流星】
+    nineTailEmpressDefeated: 0,       // 擊敗第四章區域守關【萬妖女皇・九尾天狐（1200萬血）】次數
+    nineTailEmpressShacklesBroken: false, // 擊敗九尾女皇再開三道枷鎖（第 40、41、42 道！）
+    hasLivingKeyTruth: false,         // 從九尾女皇口中獲知「八十一道金光＝天道源流・活體鑰匙」驚天秘密！
+    lightJetUnlocked: false,          // 光之力進階：【光・光噴射】（射向滑鼠，每秒 0.5 倍基傷！）
+    illusionSunFallUnlocked: false,   // 女皇究極大招：【日・幻日墮落】（18 倍基傷！）
     scorchedJadeFireAwakened: false,  // 本命神兵【焦黑玉佩】已重鑄為【特級・火】！
     scorchedJadeFireMode: true,       // 焦黑玉佩【火模式】開關（靠近敵人每秒1/4基傷火噴＋遇火重生完全復活！）
     hasIceSpecialSword: false,        // 特級冰特種神器：【冰劍・太一寒霜】
@@ -602,6 +607,9 @@
     player.waterSinkTimer = 0;
     player.knockbackTimer = 0;
     stopWaterBeam();
+    stopPlayerLightJet(true);
+    player.empressPressureTimer = 0;
+    player.empressTimeSlowTimer = 0;
     if (player.wolfForm) exitWolfForm(false);
     const bleedEl = document.getElementById('blood-bleed-overlay');
     if (bleedEl) bleedEl.classList.add('hidden');
@@ -632,6 +640,8 @@
     if (world.isInSwordTomb && world.isInSwordTomb(player.pos.x, player.pos.z)) return '青雲宗秘境・萬古劍冢';
     if (player.pos.x <= -54 && player.pos.z <= -2016 && player.pos.z >= -2054) return '青雲禁地小徑（通往萬古劍冢）';
     if (player.pos.z <= -8900) {
+      if (world.TAIXU_ILLUSION_ARENA && Math.hypot(player.pos.x - world.TAIXU_ILLUSION_ARENA.x, player.pos.z - world.TAIXU_ILLUSION_ARENA.z) <= 135) return '女皇領域・九尾焚天太虛幻界';
+      if (world.KALPA_FIRE_ARENA && Math.hypot(player.pos.x - world.KALPA_FIRE_ARENA.x, player.pos.z - world.KALPA_FIRE_ARENA.z) <= 135) return '炎魔領域・萬劫火獄';
       if (player.pos.x > 540) return '毒蛟領域・萬火';
       if (player.pos.x < -330) return '冷無霜領域・冰封世界';
       if (player.pos.x > 330) return '赤蠍領域・沙漠之海';
@@ -639,6 +649,9 @@
       if (player.pos.x > 110) return '領域展開・太古森林';
       return '領域展開・焦炎火獄';
     }
+    if (player.pos.x >= 1570 && player.pos.z <= -8440 && player.pos.z >= -9010) return '萬妖聖殿・九尾女皇天宮（500×500）';
+    if (player.pos.x >= 960 && player.pos.x < 1570 && player.pos.z <= -8500 && player.pos.z >= -8940) return '地心火山・熔岩鍛造裂谷（炎魔）';
+    if (player.pos.x >= 595 && player.pos.x < 960 && player.pos.z <= -8560 && player.pos.z >= -8880) return '萬妖山脈・懸空山巔（金翅大鵬王）';
     if (player.pos.z <= -8000 && player.pos.z > -8900) return '萬妖山脈・迷霧毒瘴沼澤（沼澤毒蛟）';
     if (player.pos.z <= -7525 && player.pos.z > -8000) return '萬妖山脈・迷霧毒瘴沼澤（小妖棲地）';
     if (player.pos.z <= -7045 && player.pos.z > -7525) return '寒霜冰原・太一巡察戰場（冷無霜）';
@@ -1045,24 +1058,28 @@
     const fHpMult = 1 + (fb ? Math.min(1.0, Math.max(0, fb.hpPct || 0)) : 0) / 100;
     const fEnMult = 1 + (fb ? Math.min(1.0, Math.max(0, fb.energyPct || 0)) : 0) / 100;
     const fSpdMult = 1 + (fb ? Math.min(1.0, Math.max(0, fb.speedPct || 0)) : 0) / 100;
+    // 🦊 【萬妖女皇・威壓】：10 秒內玩家全數據減半（×0.5）！
+    const empressPressured = (typeof player !== 'undefined' && player && (player.empressPressureTimer || 0) > 0);
+    const pressureMult = empressPressured ? 0.5 : 1.0;
+
     const maxMoveSpeed = +(base.moveSpeed * (base.maxMoveSpeedMult || 7.5)).toFixed(2);
     const uncappedMoveSpeed = rawSpeed * (1 + bootsPct / 100) * totalMult * fSpdMult;
-    const cappedMoveSpeed = +Math.min(maxMoveSpeed, uncappedMoveSpeed).toFixed(2);
+    const cappedMoveSpeed = +(Math.min(maxMoveSpeed, uncappedMoveSpeed) * pressureMult).toFixed(2);
 
-    const maxHp = Math.round(rawHp * (1 + armorPct / 100) * totalMult * fHpMult);
-    const maxEnergy = Math.round(rawEnergy * (1 + accPct / 100) * totalMult * fEnMult);
+    const maxHp = Math.max(1, Math.round(rawHp * (1 + armorPct / 100) * totalMult * fHpMult * pressureMult));
+    const maxEnergy = Math.max(1, Math.round(rawEnergy * (1 + accPct / 100) * totalMult * fEnMult * pressureMult));
     // 回血與回能速度上限：最高不超過各自上限的 1/50（每秒 2%）；最低回能速度保底至少 5/秒
     const regenRatio = base.maxRegenRatio || 0.02;
     const minEnergyRegen = base.minEnergyRegen || 5;
     const maxHpRegen = +(maxHp * regenRatio).toFixed(1);
-    const maxEnergyRegen = +Math.max(minEnergyRegen, maxEnergy * regenRatio).toFixed(1);
-    const uncappedHpRegen = rawHpRegen * (1 + armorPct / 100) * totalMult;
-    const uncappedEnergyRegen = energyRegen * totalMult;
+    const maxEnergyRegen = +Math.max(minEnergyRegen * pressureMult, maxEnergy * regenRatio).toFixed(1);
+    const uncappedHpRegen = rawHpRegen * (1 + armorPct / 100) * totalMult * pressureMult;
+    const uncappedEnergyRegen = energyRegen * totalMult * pressureMult;
     const cappedHpRegen = +Math.min(maxHpRegen, uncappedHpRegen).toFixed(1);
     const rawCappedEnergyRegen = Math.min(maxEnergyRegen, uncappedEnergyRegen);
     const cappedEnergyRegen = +(ov.energyRegen !== null && ov.energyRegen !== undefined
       ? rawCappedEnergyRegen
-      : Math.max(minEnergyRegen, rawCappedEnergyRegen)).toFixed(1);
+      : Math.max(minEnergyRegen * pressureMult, rawCappedEnergyRegen)).toFixed(1);
 
     return {
       rawAttack,
@@ -1077,7 +1094,8 @@
       bodyPillCount,
       bodyPillBonusPct,
       bodyPillMult,
-      attack: Math.round(rawAttack * (1 + weaponPct / 100) * totalMult * fAtkMult),
+      empressPressured,
+      attack: Math.max(1, Math.round(rawAttack * (1 + weaponPct / 100) * totalMult * fAtkMult * pressureMult)),
       maxHp,
       maxEnergy,
       energyRegen: cappedEnergyRegen,
@@ -1089,7 +1107,7 @@
       hpRegen: cappedHpRegen,
       maxHpRegen,
       hpRegenCapped: uncappedHpRegen > maxHpRegen,
-      healSkillValue: Math.round(base.healSkillAmount * (1 + armorPct / 100) * totalMult)
+      healSkillValue: Math.max(1, Math.round(base.healSkillAmount * (1 + armorPct / 100) * totalMult * pressureMult))
     };
   }
 
@@ -1203,6 +1221,8 @@
     else if (abilityId === 'roc_gale') performRocGale();
     else if (abilityId === 'light_speed') performLightSpeed();
     else if (abilityId === 'lava_meteors') performPlayerLavaMeteors();
+    else if (abilityId === 'light_jet') togglePlayerLightJet();
+    else if (abilityId === 'illusion_sun_fall') performPlayerIllusionSunFall();
     else if (abilityId === 'giant_water_blade') performGiantWaterBlade();
     else if (abilityId === 'water_beam') {
       if (player.waterBeamActive) stopWaterBeam();
@@ -1215,7 +1235,7 @@
       showToast(`⛓️ 正被【金鐵陣】牢籠鎖死（剩餘 ${player.goldIronStunTimer.toFixed(1)} 秒），無法施法！`, 'warn');
       return;
     }
-    if (goldGodBoss && goldGodBoss.alive && goldGodBoss.inGoldDreamDomain) {
+    if ((goldGodBoss && goldGodBoss.alive && goldGodBoss.inGoldDreamDomain) || (nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.inTaixuDomain)) {
       const pool = (state.unlockedAbilities && state.unlockedAbilities.length > 0)
         ? state.unlockedAbilities.filter((aid) => DATA.ABILITIES && DATA.ABILITIES[aid])
         : state.abilitySlots.filter(Boolean);
@@ -1298,10 +1318,20 @@
     skillRocGaleCooldown: 0,
     wingsFlight: false,
     wingsAlt: 0,
+    wingsVelY: 0,
+    wingsPitch: 0,
+    wingsBank: 0,
+    wingsLastYaw: Math.PI,
     skillLightSpeedCooldown: 0,
     lightSpeedTimer: 0,
     lightSpeedAlt: 0,
     skillLavaMeteorsCooldown: 0,
+    empressPressureTimer: 0,
+    empressTimeSlowTimer: 0,
+    lightJetActive: false,
+    lightJetTickTimer: 0,
+    lightJetMesh: null,
+    skillIllusionSunCooldown: 0,
     pendantFireAuraTick: 0,
     phoenixRebirthCd: 0,
     laolaoBloodVineTimer: 0,
@@ -6618,6 +6648,7 @@
       if (laolaoBoss && laolaoBoss.alive && inR(laolaoBoss.pos, 5.4)) damageLaolaoBoss(d, true);
       if (rocKingBoss && rocKingBoss.alive && inR(rocKingBoss.pos, 8.5)) damageRocKingBoss(d, true);
       if (lavaBehemothBoss && lavaBehemothBoss.alive && inR(lavaBehemothBoss.pos, 11.5)) damageLavaBehemothBoss(d, true);
+      if (nineTailEmpressBoss && nineTailEmpressBoss.alive && inR(nineTailEmpressBoss.pos, 9.0)) damageNineTailEmpressBoss(d, true);
       laolaoShadows.forEach((sh) => { if (sh.alive && inR(sh.pos, 2.2)) damageLaolaoShadow(sh, d, true); });
       laolaoDecoys.forEach((dc) => { if (dc.alive && inR(dc.pos, 2.8)) damageLaolaoDecoy(dc, d); });
       garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.4)) damageGarudaGuard(gg, d, true); });
@@ -10460,7 +10491,7 @@
       [gateGolemBoss, damageGateGolemBoss, 700, 2.9], [secondElderBoss, damageSecondElderBoss, 550, 2.8], [firstElderBoss, damageFirstElderBoss, 650, 2.8],
       [sectMasterBoss, damageSectMasterBoss, 750, 3.0], [berserkApeBoss, damageBerserkApeBoss, 850, 3.8], [redScorpionBoss, damageRedScorpionBoss, 1000, 3.4],
       [sandwormKingBoss, damageSandwormKingBoss, 1500, 14.0], [garudaPriestBoss, damageGarudaPriestBoss, 1200, 3.8],
-      [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8], [goldGodBoss, damageGoldGodBoss, 4500, 4.4], [laolaoBoss, damageLaolaoBoss, 4500, 5.4], [rocKingBoss, damageRocKingBoss, 5500, 7.2], [lavaBehemothBoss, damageLavaBehemothBoss, 6500, 10.5]
+      [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8], [goldGodBoss, damageGoldGodBoss, 4500, 4.4], [laolaoBoss, damageLaolaoBoss, 4500, 5.4], [rocKingBoss, damageRocKingBoss, 5500, 7.2], [lavaBehemothBoss, damageLavaBehemothBoss, 6500, 10.5], [nineTailEmpressBoss, damageNineTailEmpressBoss, 12000, 8.8]
     ];
     bosses.forEach(([b, fn, atk, radius]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, isBoss: true, radius, hit: (d) => fn(d, true), atk }); });
     return list;
@@ -11255,6 +11286,7 @@
         if ('inDesertSeaDomain' in d.ref) d.ref.inDesertSeaDomain = false;
         if ('inGoldDreamDomain' in d.ref) d.ref.inGoldDreamDomain = false;
         if ('inNightmareDomain' in d.ref) d.ref.inNightmareDomain = false;
+        if ('inTaixuDomain' in d.ref) d.ref.inTaixuDomain = false;
         if (d.ref.meshData && d.ref.meshData.root) {
           d.ref.meshData.root.position.copy(d.pos);
           d.ref.meshData.root.visible = true;
@@ -11312,6 +11344,10 @@
       clashedEnemyDomain = '十歲屠村之夜';
       exitLaolaoNightmareDomain(false, true);
       playerDomainState.playerReturnPos.set(world.YAOZU_LAOLAO_CENTER.x, 6.0, world.YAOZU_LAOLAO_CENTER.z + 42);
+    } else if (nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.inTaixuDomain) {
+      clashedEnemyDomain = '九尾焚天・太虛幻界';
+      exitEmpressTaixuDomain(true);
+      playerDomainState.playerReturnPos.set(world.EMPRESS_PALACE_CENTER.x - 120, 12.0, world.EMPRESS_PALACE_CENTER.z);
     } else {
       playerDomainState.playerReturnPos.copy(player.pos);
     }
@@ -12303,6 +12339,7 @@
     if (laolaoBoss && laolaoBoss.alive) hitTarget('laolao', laolaoBoss.pos, 5.4, () => damageLaolaoBoss(dmg, true));
     if (rocKingBoss && rocKingBoss.alive) hitTarget('roc_king', rocKingBoss.pos, 8.5, () => damageRocKingBoss(dmg, true));
     if (lavaBehemothBoss && lavaBehemothBoss.alive) hitTarget('lava_behemoth', lavaBehemothBoss.pos, 11.5, () => damageLavaBehemothBoss(dmg, true));
+    if (nineTailEmpressBoss && nineTailEmpressBoss.alive) hitTarget('nine_tail_empress', nineTailEmpressBoss.pos, 9.0, () => damageNineTailEmpressBoss(dmg, true));
     laolaoShadows.forEach((sh, si) => { if (sh.alive) hitTarget('laolao_shadow_' + si, sh.pos, 2.4, () => damageLaolaoShadow(sh, dmg, true)); });
     laolaoDecoys.forEach((dc, di) => { if (dc.alive) hitTarget('laolao_decoy_' + di, dc.pos, 3.0, () => damageLaolaoDecoy(dc, dmg)); });
     garudaSummonedGuards.forEach((gg, gi) => { if (gg.alive) hitTarget('garuda_guard_' + gi, gg.pos, 2.5, () => damageGarudaGuard(gg, dmg, true)); });
@@ -22818,7 +22855,7 @@
 
   function startSwampDomainExpandCutscene() {
     const b = swampDragonBoss;
-    if (!b || !b.alive || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active || rocAmbushAnim.active || rocSearingCarryAnim.active || rocDefeatAnim.active || volcanoDropAnim.active || lavaKalpaDomainAnim.active || lavaDefeatAnim.active) return;
+    if (!b || !b.alive || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active || rocAmbushAnim.active || rocSearingCarryAnim.active || rocDefeatAnim.active || volcanoDropAnim.active || lavaKalpaDomainAnim.active || lavaDefeatAnim.active || empressTaixuDomainAnim.active || empressDefeatAnim.active) return;
     clearHeldInputs();
     closeModals();
     _cleanupSwampDomainExpandAnim();
@@ -27724,6 +27761,1083 @@
     }
   }
 
+  // ============================================================================
+  // 🦊 第四章區域守關・最終 Boss【萬妖女皇・九尾天狐】（1,200 萬血 · 500×500 天宮 · 10 大神通＋300×300 幻日墮落）
+  //    ＋ 戰勝揭示「天道源流・活體鑰匙」真相 ＋ 再破三鎖（40~42鎖）＋ 玩家【光・光噴射】＆【日・幻日墮落（18倍）】
+  // ============================================================================
+  let nineTailEmpressBoss = null;
+  const empressLampBolts = [];       // 九尾魂燈：9 道藍色魂火彈（每道 12,000 傷）
+  const empressHeavenLights = [];    // 天光：天空裂縫降下追蹤神光（追蹤速度 60，7,000/s）
+  const empressClawSlashes = [];     // 爪擊：300 速衝刺射出藍色爪氣（15,000 傷）
+  const empressFallingSuns = [];     // 幻日墮落（Boss 300×300 ＆ 玩家 18 倍究極版！）
+  const empressSunExplosions = [];   // 幻日超新星爆炸特效列表
+  const empressTimeRings = [];       // 時間之力時鐘光環特效
+  const empressTaixuDomainAnim = { active: false, timer: 0, duration: 2.35, phase: 0 };
+  const empressDefeatAnim = { active: false, timer: 0, duration: 5.8, finalized: false };
+
+  function initNineTailEmpressBoss() {
+    if (!world || !world.EMPRESS_PALACE_CENTER) return;
+    const cfg = DATA.ENEMIES.boss_nine_tail_empress;
+    const c = world.EMPRESS_PALACE_CENTER;
+    const gy = world.getHeightAt(c.x, c.z); // 12.0m 500×500 黃金天宮！
+    const meshData = window.Entities3D.createNineTailEmpressBossMesh();
+    const homeX = c.x + 120;
+    const homeZ = c.z;
+    meshData.root.position.set(homeX, gy, homeZ);
+    meshData.root.rotation.y = -Math.PI * 0.5;
+    scene.add(meshData.root);
+
+    const beamMesh = window.Entities3D.createFoxBlueBeamMesh();
+    beamMesh.visible = false;
+    scene.add(beamMesh);
+
+    const bellMesh = window.Entities3D.createChaosBellMesh();
+    bellMesh.visible = false;
+    scene.add(bellMesh);
+
+    nineTailEmpressBoss = {
+      cfg,
+      meshData,
+      beamMesh,
+      bellMesh,
+      home: new THREE.Vector3(homeX, gy, homeZ),
+      pos: new THREE.Vector3(homeX, gy, homeZ),
+      rotY: -Math.PI * 0.5,
+      hp: cfg.maxHp,
+      maxHp: cfg.maxHp,
+      alive: true,
+      engaged: false,
+      respawnTimer: 0,
+      flashTimer: 0,
+      iceFreezeTimer: 0,
+      state: 'idle',
+      stateTimer: 0,
+      skillCooldown: 1.8,
+      skillSeq: 0,
+      strafeDir: 1,
+      strafeSwapTimer: 2.2,
+      // 九尾魂燈蓄力
+      lampChargeTimer: 0,
+      // 妖燈光束
+      beamTimer: 0,
+      beamTick: 0,
+      beamAngle: 0,
+      // 300 速爪擊衝刺
+      clawDir: new THREE.Vector3(1, 0, 0),
+      clawHasHit: false,
+      // 混沌鐘
+      bellCharging: false,
+      bellTimer: 0,
+      bellBlastTimer: 0,
+      bellTriggeredDmg: false,
+      // 太虛幻界領域
+      domainTriggered: false,
+      inTaixuDomain: false,
+      domainTimer: 0,
+      domainShuffleTick: 0,
+      domainSlotTick: 0,
+      // 幻日冷卻避免連發重疊
+      sunFallCd: 6.0,
+      pressureCd: 10.0,
+      timeBindCd: 8.0
+    };
+  }
+
+  function clearNineTailEmpressEffects() {
+    while (empressLampBolts.length > 0) { const x = empressLampBolts.pop(); if (x.mesh) scene.remove(x.mesh); }
+    while (empressHeavenLights.length > 0) { const x = empressHeavenLights.pop(); if (x.mesh) scene.remove(x.mesh); }
+    while (empressClawSlashes.length > 0) { const x = empressClawSlashes.pop(); if (x.mesh) scene.remove(x.mesh); }
+    for (let i = empressFallingSuns.length - 1; i >= 0; i--) {
+      if (empressFallingSuns[i].isBoss) {
+        const s = empressFallingSuns[i];
+        if (s.sunMesh) scene.remove(s.sunMesh);
+        if (s.warnMesh) scene.remove(s.warnMesh);
+        empressFallingSuns.splice(i, 1);
+      }
+    }
+    while (empressTimeRings.length > 0) { const x = empressTimeRings.pop(); if (x.mesh) scene.remove(x.mesh); }
+    if (nineTailEmpressBoss) {
+      if (nineTailEmpressBoss.beamMesh) nineTailEmpressBoss.beamMesh.visible = false;
+      if (nineTailEmpressBoss.bellMesh) nineTailEmpressBoss.bellMesh.visible = false;
+      nineTailEmpressBoss.beamTimer = 0;
+      nineTailEmpressBoss.bellCharging = false;
+      nineTailEmpressBoss.bellBlastTimer = 0;
+    }
+  }
+
+  function exitEmpressTaixuDomain(silent = false) {
+    const b = nineTailEmpressBoss;
+    if (!b || !b.inTaixuDomain) return;
+    b.inTaixuDomain = false;
+    b.domainTimer = 0;
+    _restoreGoldDreamHotbarVisuals();
+    clearNineTailEmpressEffects();
+    const c = world && world.EMPRESS_PALACE_CENTER ? world.EMPRESS_PALACE_CENTER : { x: 1860, z: -8720 };
+    const gy = world ? world.getHeightAt(c.x, c.z) : 12.0;
+    b.pos.set(c.x + 85, gy, c.z);
+    if (b.meshData && b.meshData.root) b.meshData.root.position.copy(b.pos);
+    if (!player.dead && !playerDomainState.active) {
+      player.pos.set(c.x - 110, gy, c.z);
+      if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
+    }
+    if (!silent) {
+      showToast('✨ 【九尾焚天・太虛幻界】消散，WASD 方向與招式列恢復正常，重返 500×500 黃金天宮！', 'gold');
+    }
+    updateHUD();
+  }
+
+  function resetNineTailEmpressBoss() {
+    const b = nineTailEmpressBoss;
+    if (!b) return;
+    if (b.inTaixuDomain) exitEmpressTaixuDomain(true);
+    clearNineTailEmpressEffects();
+    b.hp = b.maxHp;
+    b.engaged = false;
+    b.state = 'idle';
+    b.stateTimer = 0;
+    b.skillCooldown = 1.8;
+    b.skillSeq = 0;
+    b.lampChargeTimer = 0;
+    b.beamTimer = 0;
+    b.bellCharging = false;
+    b.bellTimer = 0;
+    b.bellBlastTimer = 0;
+    b.domainTriggered = false;
+    b.inTaixuDomain = false;
+    b.domainTimer = 0;
+    b.sunFallCd = 6.0;
+    b.pressureCd = 10.0;
+    b.timeBindCd = 8.0;
+    b.pos.copy(b.home);
+    b.rotY = -Math.PI * 0.5;
+    if (b.meshData) {
+      b.meshData.root.position.copy(b.pos);
+      b.meshData.root.rotation.set(0, b.rotY, 0);
+      b.meshData.root.scale.setScalar(1.0);
+    }
+    player.empressPressureTimer = 0;
+    player.empressTimeSlowTimer = 0;
+    updateBossHUD();
+  }
+
+  function startEmpressTaixuDomainCutscene() {
+    if (!nineTailEmpressBoss || !nineTailEmpressBoss.alive || !world || !world.TAIXU_ILLUSION_ARENA) return;
+    if (empressTaixuDomainAnim.active) return;
+    clearNineTailEmpressEffects();
+    empressTaixuDomainAnim.active = true;
+    empressTaixuDomainAnim.timer = 0;
+    empressTaixuDomainAnim.phase = 0;
+    AUDIO.bossCharge(true);
+    AUDIO.bossHeavySlam();
+    camCtrl.shake = Math.max(camCtrl.shake, 1.35);
+    showToast('🦊✨ 【領域展開・九尾焚天太虛幻界】九尾女皇掀翻虛空！心智錯亂——WASD 與 1~5 招式列徹底顛倒！', 'warn');
+  }
+
+  function updateEmpressTaixuDomainCutscene(dt) {
+    const b = nineTailEmpressBoss;
+    empressTaixuDomainAnim.timer += dt;
+    const t = empressTaixuDomainAnim.timer;
+    if (!b || !b.alive || !world || !world.TAIXU_ILLUSION_ARENA) {
+      empressTaixuDomainAnim.active = false;
+      return;
+    }
+    const ar = world.TAIXU_ILLUSION_ARENA;
+    if (t < 1.25) {
+      camCtrl.shake = Math.max(camCtrl.shake, 0.9);
+      if (b.meshData && b.meshData.backHalo) b.meshData.backHalo.rotation.z += dt * 7.5;
+      const lookTarget = new THREE.Vector3(b.pos.x, b.pos.y + 8.5, b.pos.z);
+      const ang = t * 1.4;
+      camera.position.set(b.pos.x + Math.cos(ang) * 46, b.pos.y + 20 + t * 6, b.pos.z + Math.sin(ang) * 46);
+      camera.lookAt(lookTarget);
+    } else if (empressTaixuDomainAnim.phase === 0) {
+      empressTaixuDomainAnim.phase = 1;
+      b.inTaixuDomain = true;
+      b.domainTimer = (b.cfg.skills.taixuDomain && b.cfg.skills.taixuDomain.duration) || 24.0;
+      b.domainShuffleTick = 0;
+      b.domainSlotTick = 0;
+      _reshuffleGoldDreamKeys();
+      b.pos.set(ar.x + 28, ar.y, ar.z);
+      player.pos.set(ar.x - 32, ar.y, ar.z);
+      player.flightAltOffset = 0;
+      if (b.meshData) b.meshData.root.position.copy(b.pos);
+      if (player.meshData) player.meshData.root.position.copy(player.pos);
+      AUDIO.bossHeavySlam();
+      spawnSparkBurst(new THREE.Vector3(ar.x, ar.y + 6, ar.z), 0x4fd4ff, 40, 38.0);
+    } else {
+      const lookTarget = new THREE.Vector3(ar.x, ar.y + 7.5, ar.z);
+      camera.position.set(ar.x - 52, ar.y + 26, ar.z + 44);
+      camera.lookAt(lookTarget);
+    }
+    if (t >= empressTaixuDomainAnim.duration) {
+      empressTaixuDomainAnim.active = false;
+      b.state = 'chase';
+      b.skillCooldown = 1.4;
+      updateBossHUD();
+      updateHUD();
+    }
+  }
+
+  function startEmpressDefeatCutscene() {
+    const b = nineTailEmpressBoss;
+    if (!b || empressDefeatAnim.active) return;
+    if (b.inTaixuDomain) exitEmpressTaixuDomain(true);
+    clearNineTailEmpressEffects();
+    empressDefeatAnim.active = true;
+    empressDefeatAnim.timer = 0;
+    empressDefeatAnim.finalized = false;
+    player.empressPressureTimer = 0;
+    player.empressTimeSlowTimer = 0;
+    AUDIO.bossCharge(true);
+    camCtrl.shake = 1.4;
+    showToast('🦊✨ 【萬妖女皇・九尾天狐】敗北！黃金九尾緩緩收攏，她凝視你體內的八十一道金光……', 'gold');
+  }
+
+  function updateEmpressDefeatCutscene(dt, elapsed) {
+    const b = nineTailEmpressBoss;
+    empressDefeatAnim.timer += dt;
+    const t = empressDefeatAnim.timer;
+    if (!b) { empressDefeatAnim.active = false; return; }
+
+    if (b.meshData && b.meshData.root) {
+      _setEntityInScene(b.meshData.root, true);
+      b.meshData.root.visible = true;
+      if (b.meshData.backHalo) b.meshData.backHalo.rotation.z += dt * 2.4;
+      if (t > 4.2) {
+        const fade = Math.max(0.05, 1 - (t - 4.2) / 1.6);
+        b.meshData.root.scale.setScalar(fade);
+        b.meshData.root.position.y = b.pos.y + (t - 4.2) * 8.0;
+      }
+    }
+
+    // 戲劇化鏡頭環繞女皇與玩家
+    const midX = (b.pos.x + player.pos.x) * 0.5;
+    const midZ = (b.pos.z + player.pos.z) * 0.5;
+    const ang = t * 0.42;
+    camera.position.set(midX + Math.cos(ang) * 44, b.pos.y + 18 + Math.sin(t * 0.8) * 3, midZ + Math.sin(ang) * 44);
+    camera.lookAt(b.pos.x, b.pos.y + 8.0, b.pos.z);
+
+    if (Math.floor((t - dt) / 1.45) < Math.floor(t / 1.45)) {
+      const idx = Math.floor(t / 1.45);
+      if (idx === 1) {
+        showToast('🦊 女皇震驚：「你體內沉睡的……竟是完整的【八十一道金光】？！」', 'gold');
+        spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 4, player.pos.z), 0xffe46b, 32, 22.0);
+      } else if (idx === 2) {
+        showToast('📜 【驚天秘密】當年人族聖地聯手封印「天道源流」，把封印打入凡人血脈……', 'gold');
+      } else if (idx === 3) {
+        showToast('🔑 女皇長嘆：「而你，就是萬古以來意外覺醒的——【活體鑰匙】！」', 'gold');
+        AUDIO.bossHeavySlam();
+        spawnSparkBurst(new THREE.Vector3(b.pos.x, b.pos.y + 8, b.pos.z), 0x4fd4ff, 45, 36.0);
+      }
+    }
+
+    if (t >= empressDefeatAnim.duration && !empressDefeatAnim.finalized) {
+      empressDefeatAnim.finalized = true;
+      empressDefeatAnim.active = false;
+      if (b.meshData && b.meshData.root) {
+        b.meshData.root.scale.setScalar(1.0);
+        scene.remove(b.meshData.root);
+      }
+      state.nineTailEmpressDefeated = (state.nineTailEmpressDefeated || 0) + 1;
+      state.hasLivingKeyTruth = true;
+      AUDIO.bossVictory();
+      gainExp(b.cfg.exp || 3600000, b.cfg.name);
+      gainSpiritStones(b.cfg.spiritStones || 8000000, player.pos);
+      for (let i = 0; i < 5; i++) {
+        spawnLootOrb(new THREE.Vector3(player.pos.x + (i - 2.0) * 3.0, player.pos.y + 0.5, player.pos.z), DATA.rollBossDrop());
+      }
+
+      if (!state.nineTailEmpressShacklesBroken) {
+        state.nineTailEmpressShacklesBroken = true;
+        state.shacklesBrokenCount = Math.max(42, (state.shacklesBrokenCount || 39) + 3);
+        if (state._hiddenShackles) {
+          state._hiddenShackles.unlockedCount = Math.max(state._hiddenShackles.unlockedCount || 0, state.shacklesBrokenCount);
+          if (!state._hiddenShackles.unlockedElements.includes('light')) state._hiddenShackles.unlockedElements.push('light');
+        }
+        spawnGoldenBreakthroughVfx(player.pos);
+        state.lightJetUnlocked = true;
+        state.illusionSunFallUnlocked = true;
+        unlockAbility('light_jet', true);
+        unlockAbility('illusion_sun_fall', true);
+        showToast('💥✨ 第四章通關！連破三道枷鎖（累計第 40、41、42 鎖）！解鎖【光・光噴射】與【日・幻日墮落（18倍基傷）】！', 'gold');
+        addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 5.0, player.pos.z), '🔓 連破三鎖！光噴射＋幻日墮落(18倍)！', '#ffe46b', 28);
+      } else {
+        showToast('🦊 再次擊敗【萬妖女皇・九尾天狐】！獲得 360 萬經驗與 800 萬靈石！', 'gold');
+      }
+      markUnsaved();
+      if (typeof saveGame === 'function') saveGame();
+      updateHUD();
+      updateBossHUD();
+    }
+  }
+
+  function damageNineTailEmpressBoss(dmg, isHeavy = false) {
+    const b = nineTailEmpressBoss;
+    if (!b || !b.alive || empressDefeatAnim.active || empressTaixuDomainAnim.active) return;
+    if (!b.engaged) {
+      b.engaged = true;
+      b.state = 'chase';
+      b.skillCooldown = 1.1;
+      AUDIO.bossCharge(true);
+      showToast('🦊✨ 【區域守關・萬妖女皇・九尾天狐（1,200萬血）】現身 500×500 黃金天宮！小心混沌鐘（僅能衝刺閃避）與 300×300 幻日墮落！', 'warn');
+    }
+    const finalDmg = Math.max(1, Math.round(dmg));
+    b.hp = Math.max(0, b.hp - finalDmg);
+    b.flashTimer = 0.14;
+    addFloatingText(
+      new THREE.Vector3(b.pos.x + (Math.random() - 0.5) * 4, b.pos.y + 11.5, b.pos.z + (Math.random() - 0.5) * 4),
+      `-${finalDmg.toLocaleString()}`,
+      isHeavy ? '#ffe46b' : '#ffffff',
+      isHeavy ? 24 : 18
+    );
+    if (b.hp <= 0) {
+      b.hp = 0;
+      b.alive = false;
+      b.engaged = false;
+      b.respawnTimer = b.cfg.respawnTime || 240;
+      startEmpressDefeatCutscene();
+    }
+    updateBossHUD();
+  }
+
+  // ── 玩家神通 1：【光・光噴射】（瞄準滑鼠持續射出聖光光束，每秒 0.5 倍基礎傷害！）──
+  function stopPlayerLightJet(silent = false) {
+    player.lightJetActive = false;
+    if (player.lightJetMesh) player.lightJetMesh.visible = false;
+    if (!silent) updateHUD();
+  }
+
+  function togglePlayerLightJet() {
+    if (!state.lightJetUnlocked && !state.unlockedAbilities.includes('light_jet')) {
+      showToast('尚未解鎖【光・光噴射】！（擊敗第四章區域守關・萬妖女皇九尾天狐解鎖）', 'warn');
+      return;
+    }
+    if (player.lightJetActive) {
+      stopPlayerLightJet(false);
+      showToast('🌟 收起【光・光噴射】！', 'info');
+      return;
+    }
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy) && player.energy < 25) {
+      showToast('能量不足，無法催動【光・光噴射】！', 'warn');
+      return;
+    }
+    player.lightJetActive = true;
+    player.lightJetTickTimer = 0.18;
+    if (!player.lightJetMesh) {
+      player.lightJetMesh = window.Entities3D.createPlayerLightJetMesh();
+      scene.add(player.lightJetMesh);
+    }
+    player.lightJetMesh.visible = true;
+    AUDIO.bossCharge(false);
+    showToast('🌟 【光・光噴射】開啟！光束直指滑鼠位置持續轟擊（每秒 0.5 倍基礎傷害 · 再按關閉）！', 'gold');
+    updateHUD();
+  }
+
+  function updatePlayerLightJet(dt, elapsed) {
+    if (!player.lightJetActive) {
+      if (player.lightJetMesh) player.lightJetMesh.visible = false;
+      return;
+    }
+    if (player.dead || activeModal) { stopPlayerLightJet(false); return; }
+    const costPerSec = 60;
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy)) {
+      player.energy -= costPerSec * dt;
+      if (player.energy <= 0) {
+        player.energy = 0;
+        stopPlayerLightJet(false);
+        showToast('🌟 能量耗盡，【光・光噴射】自動停止！', 'warn');
+        return;
+      }
+    }
+    const impact = getMouseGroundAimPoint(165);
+    const dx = impact.x - player.pos.x;
+    const dz = impact.z - player.pos.z;
+    const dist2d = Math.max(0.5, Math.hypot(dx, dz));
+    const fwdX = dx / dist2d, fwdZ = dz / dist2d;
+    player.rotY = Math.atan2(dx, dz);
+
+    const origin = new THREE.Vector3(player.pos.x + fwdX * 0.75, player.pos.y + 1.48, player.pos.z + fwdZ * 0.75);
+    const hit3D = new THREE.Vector3(impact.x, impact.y + 0.35, impact.z);
+    const beamLen = Math.max(1.2, origin.distanceTo(hit3D));
+
+    if (!player.lightJetMesh) {
+      player.lightJetMesh = window.Entities3D.createPlayerLightJetMesh();
+      scene.add(player.lightJetMesh);
+    }
+    const lm = player.lightJetMesh;
+    lm.visible = true;
+    lm.position.copy(origin);
+    lm.lookAt(hit3D);
+    lm.scale.set(1.0, 1.0, beamLen);
+    if (lm.userData) {
+      const pulse = 1.0 + Math.sin(elapsed * 26) * 0.14;
+      lm.userData.muzzle.scale.set(pulse, pulse, 1 / beamLen);
+      lm.userData.mRing1.rotation.z += dt * 7.5;
+      lm.userData.mRing2.rotation.z -= dt * 5.2;
+      lm.userData.impact.scale.set(1.2 * pulse, 1.2 * pulse, (1.2 * pulse) / beamLen);
+      lm.userData.impact.rotation.y += dt * 8.0;
+      if (lm.userData.pulseRings) {
+        lm.userData.pulseRings.forEach((pr) => {
+          pr.phase = (pr.phase + dt * 2.2) % 1.0;
+          pr.mesh.position.z = pr.phase;
+          pr.mesh.scale.set(1.0, 1.0, 1 / beamLen);
+        });
+      }
+    }
+
+    // 每 0.2 秒結算一次傷害（= 0.1 × baseAtk，合每秒 0.5 × baseAtk！）
+    player.lightJetTickTimer += dt;
+    if (player.lightJetTickTimer >= 0.2) {
+      player.lightJetTickTimer -= 0.2;
+      const stats = getComputedStats();
+      const tickDmg = Math.max(1, Math.round(stats.attack * 0.5 * 0.2));
+      const targets = _getAllAliveCombatTargets();
+      const bx = hit3D.x - origin.x, bz = hit3D.z - origin.z;
+      const bLenSq = Math.max(0.01, bx * bx + bz * bz);
+      targets.forEach((t) => {
+        const px = t.pos.x - origin.x, pz = t.pos.z - origin.z;
+        const proj = Math.max(0, Math.min(1, (px * bx + pz * bz) / bLenSq));
+        const cx = origin.x + bx * proj, cz = origin.z + bz * proj;
+        const perp = Math.hypot(t.pos.x - cx, t.pos.z - cz);
+        const endDist = Math.hypot(t.pos.x - impact.x, t.pos.z - impact.z);
+        if (perp <= (t.radius || 2.0) + 2.4 || endDist <= (t.radius || 2.0) + 5.0) {
+          t.hit(tickDmg);
+        }
+      });
+    }
+  }
+
+  // ── 玩家神通 2：【日・幻日墮落】（拉遠視角降下遮天黃金幻日，轟爆 18 倍基礎傷害！CD 45s）──
+  function performPlayerIllusionSunFall() {
+    if (!state.illusionSunFallUnlocked && !state.unlockedAbilities.includes('illusion_sun_fall')) {
+      showToast('尚未解鎖【日・幻日墮落】！（擊敗第四章區域守關・萬妖女皇九尾天狐獲得）', 'warn');
+      return;
+    }
+    if ((player.skillIllusionSunCooldown || 0) > 0) {
+      showToast(`【日・幻日墮落】冷卻中（剩餘 ${player.skillIllusionSunCooldown.toFixed(1)} 秒）`, 'warn');
+      return;
+    }
+    const cost = 420;
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy) && player.energy < cost) {
+      showToast(`能量不足！（施放【日・幻日墮落】需 ${cost} 能量）`, 'warn');
+      return;
+    }
+    if (!(state.authorOverrides && state.authorOverrides.infiniteEnergy)) player.energy -= cost;
+    player.skillIllusionSunCooldown = 45.0;
+    player.castingTimer = 0.7;
+
+    const stats = getComputedStats();
+    const dmg = Math.max(1, Math.round(stats.attack * 18));
+    const impact = getMouseGroundAimPoint(180);
+    const ty = world ? world.getHeightAt(impact.x, impact.z) : impact.y;
+    const target = new THREE.Vector3(impact.x, ty, impact.z);
+
+    const warnMesh = window.Entities3D.createIllusionSunWarnMesh(160.0);
+    warnMesh.position.copy(target);
+    scene.add(warnMesh);
+
+    const sunMesh = window.Entities3D.createIllusionSunMesh(74.0);
+    sunMesh.position.set(target.x, target.y + 320, target.z);
+    scene.add(sunMesh);
+
+    empressFallingSuns.push({
+      isBoss: false,
+      sunMesh,
+      warnMesh,
+      target,
+      startY: target.y + 320,
+      endY: target.y + 52,
+      age: 0,
+      duration: 2.35,
+      radius: 150.0,
+      damage: dmg
+    });
+
+    AUDIO.bossCharge(true);
+    camCtrl.shake = Math.max(camCtrl.shake, 1.0);
+    showToast(`☀️🔥 【究極大招・幻日墮落】蒼穹裂開，黃金大日轟然墜落！（預定造成 ${dmg.toLocaleString()}【18 倍基傷】毀滅打擊！）`, 'gold');
+    updateHUD();
+  }
+
+  function _spawnIllusionSunExplosion(pos, scale = 1.0) {
+    const ex = window.Entities3D.createIllusionSunExplosionMesh(scale);
+    ex.position.copy(pos);
+    scene.add(ex);
+    empressSunExplosions.push({ mesh: ex, age: 0, maxAge: 2.4 });
+  }
+
+  function updateEmpressSunsAndExplosions(dt, elapsed) {
+    for (let i = empressFallingSuns.length - 1; i >= 0; i--) {
+      const s = empressFallingSuns[i];
+      s.age += dt;
+      const p = Math.min(1, s.age / s.duration);
+      const easeIn = p * p * (1.6 - 0.6 * p);
+      const curY = s.startY + (s.endY - s.startY) * easeIn;
+      if (s.sunMesh) {
+        s.sunMesh.position.set(s.target.x, curY, s.target.z);
+        const u = s.sunMesh.userData;
+        if (u) {
+          if (u.photosphere) { u.photosphere.rotation.y += dt * 0.48; u.photosphere.rotation.x += dt * 0.16; }
+          if (u.flaresGrp) u.flaresGrp.rotation.y -= dt * 0.35;
+          if (u.surfTex) { u.surfTex.offset.x += dt * 0.08; u.surfTex.offset.y += dt * 0.05; }
+          if (u.ring1) u.ring1.rotation.z += dt * 0.85;
+          if (u.ring2) u.ring2.rotation.y -= dt * 0.72;
+          if (u.ring3) u.ring3.rotation.x += dt * 0.65;
+          if (u.corona) u.corona.scale.setScalar(1.0 + Math.sin(elapsed * 9.0) * 0.055);
+        }
+      }
+      if (s.warnMesh && s.warnMesh.userData) {
+        s.warnMesh.userData.disc.rotation.z += dt * 0.55;
+        const sc = Math.max(0.06, 1.0 - p);
+        s.warnMesh.userData.innerCountdown.scale.setScalar(sc);
+      }
+      if (p >= 1) {
+        if (s.sunMesh) scene.remove(s.sunMesh);
+        if (s.warnMesh) scene.remove(s.warnMesh);
+        empressFallingSuns.splice(i, 1);
+        _spawnIllusionSunExplosion(s.target, s.isBoss ? 1.45 : 1.05);
+        AUDIO.bossHeavySlam();
+        camCtrl.shake = Math.max(camCtrl.shake, s.isBoss ? 2.6 : 1.9);
+        if (s.isBoss) {
+          const dP = Math.hypot(player.pos.x - s.target.x, player.pos.z - s.target.z);
+          if (dP <= s.radius) {
+            damagePlayer(s.damage, '☀️ 幻日墮落・超新星毀滅日爆');
+          } else {
+            addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.2, player.pos.z), '✨ 逃離幻日核心區！', '#ffe46b', 22);
+          }
+        } else {
+          const targets = _getAllAliveCombatTargets();
+          let hitCount = 0;
+          targets.forEach((t) => {
+            if (Math.hypot(t.pos.x - s.target.x, t.pos.z - s.target.z) <= s.radius + (t.radius || 2.0)) {
+              t.hit(s.damage);
+              hitCount++;
+            }
+          });
+          addFloatingText(new THREE.Vector3(s.target.x, s.target.y + 18, s.target.z), `☀️ 幻日墮落！${s.damage.toLocaleString()} (×${hitCount})`, '#ffe46b', 30);
+        }
+      }
+    }
+
+    for (let i = empressSunExplosions.length - 1; i >= 0; i--) {
+      const ex = empressSunExplosions[i];
+      ex.age += dt;
+      const p = Math.min(1, ex.age / ex.maxAge);
+      const easeOut = 1 - Math.pow(1 - p, 2.5);
+      const fade = Math.max(0, 1 - p);
+      const u = ex.mesh.userData;
+      if (u) {
+        u.core.scale.setScalar(0.5 + easeOut * 1.9);
+        u.dome.scale.setScalar(0.45 + easeOut * 2.25);
+        u.pillar.scale.set(0.6 + easeOut * 1.45, 0.4 + easeOut * 1.5, 0.6 + easeOut * 1.45);
+        u.pillar.rotation.y += dt * 2.2;
+        u.rings.forEach((rg, idx) => {
+          rg.scale.setScalar(0.5 + easeOut * (2.2 + idx * 0.35));
+          rg.rotation.z += dt * (1.2 - idx * 0.14);
+        });
+        if (u.disposeMats) {
+          u.disposeMats.forEach((m) => { m.opacity = fade * 0.92; });
+        }
+      }
+      if (ex.age >= ex.maxAge) {
+        if (u && u.disposeMats) u.disposeMats.forEach((m) => m.dispose());
+        scene.remove(ex.mesh);
+        empressSunExplosions.splice(i, 1);
+      }
+    }
+  }
+
+  function updateNineTailEmpressBoss(dt, elapsed) {
+    const b = nineTailEmpressBoss;
+    if (!b) return;
+
+    // 時鐘光環動畫
+    for (let i = empressTimeRings.length - 1; i >= 0; i--) {
+      const tr = empressTimeRings[i];
+      tr.age += dt;
+      tr.mesh.position.set(player.pos.x, player.pos.y + 0.35, player.pos.z);
+      tr.mesh.rotation.y += dt * 1.8;
+      if (tr.age >= tr.maxAge) { scene.remove(tr.mesh); empressTimeRings.splice(i, 1); }
+    }
+
+    // 九尾魂燈藍火彈更新
+    for (let i = empressLampBolts.length - 1; i >= 0; i--) {
+      const lb = empressLampBolts[i];
+      lb.life -= dt;
+      // 微追蹤玩家
+      const tx = player.pos.x - lb.pos.x, tz = player.pos.z - lb.pos.z;
+      const td = Math.max(0.1, Math.hypot(tx, tz));
+      lb.dir.x += (tx / td - lb.dir.x) * Math.min(1, dt * 1.45);
+      lb.dir.z += (tz / td - lb.dir.z) * Math.min(1, dt * 1.45);
+      const dl = Math.max(0.01, Math.hypot(lb.dir.x, lb.dir.z));
+      lb.dir.x /= dl; lb.dir.z /= dl;
+      lb.pos.x += lb.dir.x * lb.speed * dt;
+      lb.pos.z += lb.dir.z * lb.speed * dt;
+      lb.pos.y = (world ? world.getHeightAt(lb.pos.x, lb.pos.z) : b.pos.y) + 3.2;
+      lb.mesh.position.copy(lb.pos);
+      lb.mesh.lookAt(lb.pos.x + lb.dir.x * 8, lb.pos.y, lb.pos.z + lb.dir.z * 8);
+      if (lb.mesh.userData && lb.mesh.userData.ring) lb.mesh.userData.ring.rotation.z += dt * 8.5;
+      if (Math.hypot(lb.pos.x - player.pos.x, lb.pos.z - player.pos.z) <= 3.6 && Math.abs(player.pos.y - lb.pos.y) <= 6.5) {
+        damagePlayer(lb.damage, '🔥 九尾魂燈・蒼藍魂火');
+        spawnSparkBurst(lb.pos, 0x38c8ff, 14, 14.0);
+        scene.remove(lb.mesh); empressLampBolts.splice(i, 1);
+        continue;
+      }
+      if (lb.life <= 0) { scene.remove(lb.mesh); empressLampBolts.splice(i, 1); }
+    }
+
+    // 天光：天空裂縫降下追蹤神光（追蹤速度 60，每秒 7,000 傷！）
+    for (let i = empressHeavenLights.length - 1; i >= 0; i--) {
+      const hl = empressHeavenLights[i];
+      hl.life -= dt;
+      const dx = player.pos.x - hl.pos.x, dz = player.pos.z - hl.pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.4) {
+        const step = Math.min(dist, hl.chaseSpeed * dt);
+        hl.pos.x += (dx / dist) * step;
+        hl.pos.z += (dz / dist) * step;
+      }
+      hl.pos.y = world ? world.getHeightAt(hl.pos.x, hl.pos.z) : b.pos.y;
+      hl.mesh.position.copy(hl.pos);
+      const u = hl.mesh.userData;
+      if (u) {
+        u.riftHalo.rotation.z += dt * 2.8;
+        u.mid.rotation.y += dt * 2.4;
+        if (u.blueTex) u.blueTex.offset.y -= dt * 1.4;
+        if (u.rings) {
+          u.rings.forEach((rg) => {
+            rg.phase = (rg.phase - dt * 0.85 + 1.0) % 1.0;
+            rg.mesh.position.y = rg.phase * 95;
+          });
+        }
+      }
+      hl.tick += dt;
+      if (hl.tick >= 0.25) {
+        hl.tick -= 0.25;
+        if (Math.hypot(player.pos.x - hl.pos.x, player.pos.z - hl.pos.z) <= 8.5) {
+          damagePlayer(Math.round(hl.dps * 0.25), '🌟 萬妖女皇・天光追蹤神柱');
+        }
+      }
+      if (hl.life <= 0) { scene.remove(hl.mesh); empressHeavenLights.splice(i, 1); }
+    }
+
+    // 藍色爪擊斬波更新
+    for (let i = empressClawSlashes.length - 1; i >= 0; i--) {
+      const cl = empressClawSlashes[i];
+      cl.life -= dt;
+      cl.pos.x += cl.dir.x * cl.speed * dt;
+      cl.pos.z += cl.dir.z * cl.speed * dt;
+      cl.mesh.position.copy(cl.pos);
+      if (!cl.hit && Math.hypot(cl.pos.x - player.pos.x, cl.pos.z - player.pos.z) <= 10.5 && Math.abs(player.pos.y - cl.pos.y) <= 9.0) {
+        cl.hit = true;
+        damagePlayer(cl.damage, '🐾 九尾天狐・蒼藍裂空爪擊');
+      }
+      if (cl.life <= 0) { scene.remove(cl.mesh); empressClawSlashes.splice(i, 1); }
+    }
+
+    if (!b.alive) {
+      b.respawnTimer -= dt;
+      if (b.respawnTimer <= 0) {
+        b.alive = true;
+        b.hp = b.maxHp;
+        resetNineTailEmpressBoss();
+        if (b.meshData && b.meshData.root) {
+          _setEntityInScene(b.meshData.root, true);
+          b.meshData.root.visible = true;
+        }
+      }
+      return;
+    }
+
+    // 受擊閃白
+    if (b.flashTimer > 0) {
+      b.flashTimer = Math.max(0, b.flashTimer - dt);
+      const fl = b.flashTimer > 0;
+      if (b.meshData && b.meshData.flashMaterials) {
+        b.meshData.flashMaterials.forEach((m) => { if (m && m.emissiveIntensity !== undefined) m.emissiveIntensity = fl ? 2.4 : 0.42; });
+      }
+    }
+
+    const dxP = player.pos.x - b.pos.x;
+    const dzP = player.pos.z - b.pos.z;
+    const distP = Math.hypot(dxP, dzP);
+    const inPlayerDom = playerDomainState.active && playerDomainState.draggedSet.has(b);
+
+    // 黃金九尾狐動畫：9 條尾巴各自波動＋藍魂燈脈動＋四肢飛奔！
+    const md = b.meshData;
+    const isMoving = b.engaged && (b.state === 'chase' || b.state === 'claw_dash');
+    if (md) {
+      if (md.backHalo) md.backHalo.rotation.z += dt * (b.engaged ? 1.85 : 0.7);
+      if (md.tails) {
+        const tailAmp = b.lampChargeTimer > 0 ? 0.32 : (b.engaged ? 0.24 : 0.14);
+        const tailSpd = b.lampChargeTimer > 0 ? 11.0 : (b.engaged ? 5.2 : 2.6);
+        md.tails.forEach((tl, idx) => {
+          if (tl.grp) {
+            tl.grp.rotation.y = tl.baseYaw + Math.sin(elapsed * tailSpd + (tl.phase || idx * 0.72)) * tailAmp;
+            tl.grp.rotation.x = tl.basePitch + Math.cos(elapsed * (tailSpd * 0.85) + (tl.phase || idx * 0.6)) * (tailAmp * 0.65);
+            tl.grp.rotation.z = (tl.baseRoll || 0) + Math.sin(elapsed * (tailSpd * 0.7) + idx) * (tailAmp * 0.35);
+          }
+        });
+      }
+      if (md.tailLamps) {
+        const lampScale = b.lampChargeTimer > 0 ? (1.65 + Math.sin(elapsed * 26) * 0.45) : (0.95 + Math.sin(elapsed * 5.0) * 0.16);
+        md.tailLamps.forEach((lp) => lp.scale.setScalar(lampScale));
+      }
+      if (md.jawGroup) {
+        md.jawGroup.rotation.x = b.beamTimer > 0 ? 0.58 : (b.lampChargeTimer > 0 ? 0.34 : 0.08 + Math.sin(elapsed * 2.5) * 0.04);
+      }
+      const stride = isMoving ? Math.sin(elapsed * (b.state === 'claw_dash' ? 28 : 13.5)) * 0.78 : Math.sin(elapsed * 2.2) * 0.06;
+      if (md.legFL) md.legFL.rotation.x = stride;
+      if (md.legBR) md.legBR.rotation.x = stride;
+      if (md.legFR) md.legFR.rotation.x = -stride;
+      if (md.legBL) md.legBL.rotation.x = -stride;
+      if (md.body) md.body.position.y = 6.2 + (isMoving ? Math.abs(Math.sin(elapsed * 13.5)) * 0.85 : Math.sin(elapsed * 2.4) * 0.28);
+    }
+
+    // 觸發開戰
+    if (!b.engaged) {
+      if (!player.dead && distP <= b.cfg.aggroRange && player.pos.x >= 1580) {
+        b.engaged = true;
+        b.state = 'chase';
+        b.skillCooldown = 1.2;
+        AUDIO.bossCharge(true);
+        showToast('🦊✨ 【區域守關・萬妖女皇・九尾天狐（1,200萬血）】俯瞰黃金天宮：「凡人，讓本皇親手驗證你體內的八十一道金光！」', 'warn');
+        updateBossHUD();
+      }
+      return;
+    }
+
+    const distHome = Math.hypot(b.pos.x - b.home.x, b.pos.z - b.home.z);
+    if (player.dead || (!inPlayerDom && !b.inTaixuDomain && distHome > b.cfg.leashRange)) {
+      resetNineTailEmpressBoss();
+      return;
+    }
+
+    const sk = b.cfg.skills;
+    b.sunFallCd = Math.max(0, b.sunFallCd - dt);
+    b.pressureCd = Math.max(0, b.pressureCd - dt);
+    b.timeBindCd = Math.max(0, b.timeBindCd - dt);
+
+    // 血量 <= 60% 開啟【九尾焚天・太虛幻界】！
+    if (!b.domainTriggered && !b.inTaixuDomain && !inPlayerDom && b.hp <= b.maxHp * 0.6) {
+      b.domainTriggered = true;
+      startEmpressTaixuDomainCutscene();
+      return;
+    }
+
+    // 【太虛幻界】運轉：每 3.5 秒重洗 WASD ＋ 0.11 秒招式列瘋狂跳動！
+    if (b.inTaixuDomain) {
+      b.domainTimer -= dt;
+      b.domainShuffleTick += dt;
+      b.domainSlotTick += dt;
+      if (b.domainShuffleTick >= 3.5) {
+        b.domainShuffleTick = 0;
+        _reshuffleGoldDreamKeys();
+        showToast('🌀 【太虛幻界】太虛鏡像逆轉——WASD 方向再次錯亂！', 'warn');
+      }
+      if (b.domainSlotTick >= 0.11) {
+        b.domainSlotTick = 0;
+        _jitterGoldDreamHotbar();
+      }
+      if (b.domainTimer <= 0) {
+        exitEmpressTaixuDomain(false);
+      }
+    }
+
+    // ── 技能狀態機 ──
+    if (b.state === 'lamp_charge') {
+      b.lampChargeTimer -= dt;
+      b.rotY = Math.atan2(dxP, dzP);
+      if (b.lampChargeTimer <= 0) {
+        const cnt = sk.nineTailLamps.count || 9;
+        const baseAng = Math.atan2(dxP, dzP);
+        for (let k = 0; k < cnt; k++) {
+          const spread = (k - (cnt - 1) / 2) * 0.18;
+          const ang = baseAng + spread;
+          const bolt = window.Entities3D.createFoxBlueLampBoltMesh();
+          const startPos = new THREE.Vector3(
+            b.pos.x - Math.sin(b.rotY) * 6 + Math.cos(b.rotY) * (k - 4) * 2.4,
+            b.pos.y + 7.5 + (k % 3) * 1.4,
+            b.pos.z - Math.cos(b.rotY) * 6 - Math.sin(b.rotY) * (k - 4) * 2.4
+          );
+          bolt.position.copy(startPos);
+          scene.add(bolt);
+          empressLampBolts.push({
+            mesh: bolt, pos: startPos,
+            dir: new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)),
+            speed: 78.0, life: 5.5, damage: sk.nineTailLamps.damage || 12000
+          });
+        }
+        AUDIO.swordWave();
+        b.state = 'chase';
+        b.skillCooldown = 2.0;
+      }
+    } else if (b.state === 'fox_beam') {
+      b.beamTimer -= dt;
+      const targetAng = Math.atan2(dxP, dzP);
+      let dAng = targetAng - b.beamAngle;
+      while (dAng > Math.PI) dAng -= Math.PI * 2;
+      while (dAng < -Math.PI) dAng += Math.PI * 2;
+      b.beamAngle += Math.max(-1.05 * dt, Math.min(1.05 * dt, dAng));
+      b.rotY = b.beamAngle;
+      const mouth = new THREE.Vector3(b.pos.x + Math.sin(b.rotY) * 9.5, b.pos.y + 8.6, b.pos.z + Math.cos(b.rotY) * 9.5);
+      const bLen = 195;
+      const endPt = new THREE.Vector3(mouth.x + Math.sin(b.rotY) * bLen, Math.max(b.pos.y + 1.5, player.pos.y + 1.4), mouth.z + Math.cos(b.rotY) * bLen);
+      if (b.beamMesh) {
+        b.beamMesh.visible = true;
+        b.beamMesh.position.copy(mouth);
+        b.beamMesh.lookAt(endPt);
+        b.beamMesh.scale.set(1, 1, mouth.distanceTo(endPt));
+        if (b.beamMesh.userData && b.beamMesh.userData.blueTex) b.beamMesh.userData.blueTex.offset.y -= dt * 2.5;
+      }
+      b.beamTick += dt;
+      if (b.beamTick >= 0.25) {
+        b.beamTick -= 0.25;
+        const bx = endPt.x - mouth.x, bz = endPt.z - mouth.z;
+        const bSq = Math.max(1, bx * bx + bz * bz);
+        const proj = Math.max(0, Math.min(1, ((player.pos.x - mouth.x) * bx + (player.pos.z - mouth.z) * bz) / bSq));
+        const perp = Math.hypot(player.pos.x - (mouth.x + bx * proj), player.pos.z - (mouth.z + bz * proj));
+        if (perp <= 5.2 && Math.abs(player.pos.y - mouth.y) <= 12.0) {
+          damagePlayer(Math.round((sk.foxLampBeam.dps || 10000) * 0.25), '🔵 九尾天狐・妖燈藍色光束');
+        }
+      }
+      if (b.beamTimer <= 0) {
+        if (b.beamMesh) b.beamMesh.visible = false;
+        b.state = 'chase';
+        b.skillCooldown = 2.0;
+      }
+    } else if (b.state === 'claw_windup') {
+      b.stateTimer -= dt;
+      b.rotY = Math.atan2(dxP, dzP);
+      if (b.stateTimer <= 0) {
+        b.state = 'claw_dash';
+        b.stateTimer = 0.72;
+        b.clawHasHit = false;
+        b.clawDir.set(Math.sin(b.rotY), 0, Math.cos(b.rotY));
+        AUDIO.dash();
+      }
+    } else if (b.state === 'claw_dash') {
+      b.stateTimer -= dt;
+      const spd = sk.blueClawDash.dashSpeed || 300.0;
+      b.pos.x += b.clawDir.x * spd * dt;
+      b.pos.z += b.clawDir.z * spd * dt;
+      if (!b.clawHasHit && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= 13.5) {
+        b.clawHasHit = true;
+        damagePlayer(sk.blueClawDash.damage || 15000, '🐾 九尾天狐・300速蒼藍爪擊');
+        // 同時往前揮出一道蒼藍巨爪斬波！
+        const cm = window.Entities3D.createFoxBlueClawMesh();
+        const cp = new THREE.Vector3(b.pos.x, b.pos.y + 5.0, b.pos.z);
+        cm.position.copy(cp);
+        cm.rotation.y = b.rotY;
+        scene.add(cm);
+        empressClawSlashes.push({ mesh: cm, pos: cp, dir: b.clawDir.clone(), speed: 120.0, life: 1.6, hit: true, damage: sk.blueClawDash.damage || 15000 });
+      }
+      if (b.stateTimer <= 0) {
+        if (!b.clawHasHit) {
+          const cm = window.Entities3D.createFoxBlueClawMesh();
+          const cp = new THREE.Vector3(b.pos.x, b.pos.y + 5.0, b.pos.z);
+          cm.position.copy(cp);
+          cm.rotation.y = b.rotY;
+          scene.add(cm);
+          empressClawSlashes.push({ mesh: cm, pos: cp, dir: b.clawDir.clone(), speed: 140.0, life: 1.8, hit: false, damage: sk.blueClawDash.damage || 15000 });
+        }
+        b.state = 'chase';
+        b.skillCooldown = 1.8;
+      }
+    } else if (b.state === 'chaos_bell') {
+      b.bellTimer -= dt;
+      if (b.bellMesh) {
+        b.bellMesh.visible = true;
+        b.bellMesh.position.set(b.pos.x, b.pos.y, b.pos.z);
+        const u = b.bellMesh.userData;
+        if (b.bellTimer > 0) {
+          const p = 1 - b.bellTimer / (sk.chaosBell.chargeTime || 1.25);
+          if (u) {
+            if (u.bellBody) u.bellBody.rotation.y += dt * 3.5;
+            if (u.runeBand) { u.runeBand.scale.setScalar(1.0); u.runeBand.rotation.z -= dt * 4.2; }
+            if (u.waveDome) {
+              u.waveDome.scale.setScalar(0.45 + p * 0.85);
+              if (u.waveDome.material) u.waveDome.material.opacity = 0.18 + p * 0.36;
+            }
+          }
+        } else if (!b.bellTriggeredDmg) {
+          b.bellTriggeredDmg = true;
+          b.bellBlastTimer = 0.85;
+          AUDIO.bossHeavySlam();
+          camCtrl.shake = Math.max(camCtrl.shake, 2.1);
+          // 🔔 混沌鐘：無法靠逃跑拉遠躲避，只能按下衝刺（dashTimer > 0）精準閃避！
+          if (player.dashTimer > 0) {
+            addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.2, player.pos.z), '⚡ 衝刺精準閃避【混沌鐘】！', '#7df9ff', 24);
+            showToast('⚡ 極限操作！以衝刺無敵幀完美閃避【混沌鐘】30,000 神光衝擊！', 'gold');
+          } else {
+            damagePlayer(sk.chaosBell.damage || 30000, '🔔 混沌鐘・滅世神光（僅能衝刺閃避！）');
+          }
+        } else {
+          b.bellBlastTimer -= dt;
+          const bp = 1 - Math.max(0, b.bellBlastTimer) / 0.85;
+          if (u) {
+            if (u.runeBand) u.runeBand.scale.setScalar(1.0 + bp * 14.0);
+            if (u.waveDome) {
+              u.waveDome.scale.setScalar(1.2 + bp * 16.0);
+              if (u.waveDome.material) u.waveDome.material.opacity = Math.max(0, 0.78 * (1 - bp));
+            }
+          }
+          if (b.bellBlastTimer <= 0) {
+            b.bellMesh.visible = false;
+            b.bellCharging = false;
+            b.state = 'chase';
+            b.skillCooldown = 2.4;
+          }
+        }
+      }
+    } else {
+      // 高機動游走（moveSpeed: 58，在 500×500 天宮中極速繞行衝刺！）
+      b.strafeSwapTimer -= dt;
+      if (b.strafeSwapTimer <= 0) {
+        b.strafeSwapTimer = 1.6 + Math.random() * 1.6;
+        b.strafeDir = -b.strafeDir;
+      }
+      const desiredDist = 52;
+      const nx = distP > 0.1 ? dxP / distP : 1;
+      const nz = distP > 0.1 ? dzP / distP : 0;
+      const tx = -nz * b.strafeDir;
+      const tz = nx * b.strafeDir;
+      const radialFactor = distP > desiredDist + 15 ? 0.78 : (distP < desiredDist - 15 ? -0.55 : 0.12);
+      const mvX = nx * radialFactor + tx * 0.88;
+      const mvZ = nz * radialFactor + tz * 0.88;
+      const mvLen = Math.max(0.01, Math.hypot(mvX, mvZ));
+      const spd = b.cfg.moveSpeed || 58.0;
+      b.pos.x += (mvX / mvLen) * spd * dt;
+      b.pos.z += (mvZ / mvLen) * spd * dt;
+      b.rotY = Math.atan2(mvX, mvZ);
+
+      b.skillCooldown -= dt;
+      if (b.skillCooldown <= 0) {
+        const rotation = ['nine_tail_lamps', 'heaven_light', 'fox_lamp_beam', 'blue_claw_dash', 'chaos_bell', 'empress_pressure', 'space_blink', 'time_bind', 'illusion_sun_fall'];
+        let chosen = rotation[b.skillSeq % rotation.length];
+        if (chosen === 'illusion_sun_fall' && b.inTaixuDomain) chosen = 'nine_tail_lamps';
+        b.skillSeq++;
+
+        if (chosen === 'nine_tail_lamps') {
+          b.state = 'lamp_charge';
+          b.lampChargeTimer = 0.65;
+          AUDIO.bossCharge(false);
+          showToast('🔥🔵 【九尾女皇・九尾魂燈】九尾齊亮蓄力，射出 9 道蒼藍魂火（每道 12,000 傷）！！', 'warn');
+        } else if (chosen === 'heaven_light') {
+          const hm = window.Entities3D.createEmpressHeavenLightMesh();
+          const hp = new THREE.Vector3(player.pos.x + (Math.random() - 0.5) * 18, b.pos.y, player.pos.z + (Math.random() - 0.5) * 18);
+          hm.position.copy(hp);
+          scene.add(hm);
+          empressHeavenLights.push({
+            mesh: hm, pos: hp,
+            chaseSpeed: sk.heavenLight.chaseSpeed || 60.0,
+            dps: sk.heavenLight.dps || 7000,
+            life: sk.heavenLight.duration || 6.5,
+            tick: 0.2
+          });
+          b.skillCooldown = 2.6;
+          AUDIO.bossCharge(true);
+          showToast('🌟 【九尾女皇・天光】蒼穹撕裂降下追蹤神光（移速 60 · 每秒 7,000 傷）！！', 'warn');
+        } else if (chosen === 'fox_lamp_beam') {
+          b.state = 'fox_beam';
+          b.beamTimer = sk.foxLampBeam.duration || 4.5;
+          b.beamTick = 0.2;
+          b.beamAngle = Math.atan2(dxP, dzP);
+          AUDIO.bossCharge(true);
+          showToast('🔵 【九尾女皇・妖燈光束】巨口張開射出蒼藍毀滅光束（每秒 10,000 傷）！！', 'warn');
+        } else if (chosen === 'blue_claw_dash') {
+          b.state = 'claw_windup';
+          b.stateTimer = 0.36;
+          AUDIO.bossCharge(false);
+          showToast('🐾 【九尾女皇・蒼藍爪擊】300 極速奔襲撕裂（15,000 傷）！！', 'warn');
+        } else if (chosen === 'chaos_bell') {
+          b.state = 'chaos_bell';
+          b.bellCharging = true;
+          b.bellTimer = sk.chaosBell.chargeTime || 1.25;
+          b.bellBlastTimer = 0;
+          b.bellTriggeredDmg = false;
+          AUDIO.bossCharge(true);
+          showToast('🔔⚠️ 【九尾女皇・混沌鐘】混沌鐘覆蓋全身！30,000 滅世神光無法逃跑，快按 Shift 衝刺閃避！！', 'warn');
+        } else if (chosen === 'empress_pressure') {
+          b.pressureCd = 20.0;
+          player.empressPressureTimer = sk.empressPressure.duration || 10.0;
+          spawnSparkBurst(new THREE.Vector3(b.pos.x, b.pos.y + 8, b.pos.z), 0xffd23f, 34, 34.0);
+          AUDIO.bossHeavySlam();
+          camCtrl.shake = Math.max(camCtrl.shake, 1.15);
+          showToast('👑⚠️ 【萬妖女皇・威壓】至高妖皇威壓降臨！玩家全數據減半（-50%）持續 10 秒！！', 'warn');
+          b.skillCooldown = 2.0;
+          updateHUD();
+        } else if (chosen === 'space_blink') {
+          spawnSparkBurst(new THREE.Vector3(b.pos.x, b.pos.y + 6, b.pos.z), 0x4fd4ff, 22, 22.0);
+          const ang = Math.random() * Math.PI * 2;
+          const r = 65 + Math.random() * 55;
+          b.pos.x = player.pos.x + Math.cos(ang) * r;
+          b.pos.z = player.pos.z + Math.sin(ang) * r;
+          spawnSparkBurst(new THREE.Vector3(b.pos.x, b.pos.y + 6, b.pos.z), 0xffe46b, 26, 26.0);
+          AUDIO.dash();
+          showToast('🌌 【萬妖女皇・空間之力】撕裂虛空瞬間挪移！', 'warn');
+          b.skillCooldown = 1.05;
+        } else if (chosen === 'time_bind') {
+          b.timeBindCd = 18.0;
+          player.empressTimeSlowTimer = sk.timeBind.duration || 10.0;
+          const tr = window.Entities3D.createRocTimeClockRingMesh();
+          tr.position.set(player.pos.x, player.pos.y + 0.35, player.pos.z);
+          scene.add(tr);
+          empressTimeRings.push({ mesh: tr, age: 0, maxAge: 2.2 });
+          AUDIO.bossCharge(false);
+          showToast('⏳⚠️ 【萬妖女皇・時間之力】時間凝滯降臨！你的移動速度減半（×0.5）持續 10 秒！！', 'warn');
+          b.skillCooldown = 1.9;
+        } else if (chosen === 'illusion_sun_fall') {
+          b.sunFallCd = 26.0;
+          const c = world && world.EMPRESS_PALACE_CENTER ? world.EMPRESS_PALACE_CENTER : { x: 1860, z: -8720 };
+          // 300×300 超大太陽落點限制在 500×500 天宮內，保留外圍給玩家衝刺／光速飛出躲避！
+          const sx = Math.max(c.x - 95, Math.min(c.x + 95, player.pos.x));
+          const sz = Math.max(c.z - 95, Math.min(c.z + 95, player.pos.z));
+          const sy = world ? world.getHeightAt(sx, sz) : 12.0;
+          const target = new THREE.Vector3(sx, sy, sz);
+          const warnMesh = window.Entities3D.createIllusionSunWarnMesh(300.0);
+          warnMesh.position.copy(target);
+          scene.add(warnMesh);
+          const sunMesh = window.Entities3D.createIllusionSunMesh(150.0);
+          sunMesh.position.set(sx, sy + 390, sz);
+          scene.add(sunMesh);
+          empressFallingSuns.push({
+            isBoss: true,
+            sunMesh, warnMesh, target,
+            startY: sy + 390, endY: sy + 95,
+            age: 0, duration: sk.illusionSunFall.fallDuration || 4.2,
+            radius: 150.0, damage: sk.illusionSunFall.damage || 45000
+          });
+          AUDIO.bossCharge(true);
+          camCtrl.shake = Math.max(camCtrl.shake, 1.5);
+          showToast('☀️🔥 【女皇究極大招・幻日墮落】一顆 300×300 遮天黃金幻日自蒼穹墜落！快往 500×500 天宮邊緣極速逃離！！', 'warn');
+          b.skillCooldown = 4.6;
+        }
+        updateBossHUD();
+      }
+    }
+
+    // 場地約束（太虛幻界圓形 ／ 500×500 黃金天宮方形）
+    if (b.inTaixuDomain && world && world.TAIXU_ILLUSION_ARENA) {
+      const ar = world.TAIXU_ILLUSION_ARENA;
+      const d = Math.hypot(b.pos.x - ar.x, b.pos.z - ar.z);
+      if (d > ar.radius - 10) {
+        b.pos.x = ar.x + ((b.pos.x - ar.x) / d) * (ar.radius - 10);
+        b.pos.z = ar.z + ((b.pos.z - ar.z) / d) * (ar.radius - 10);
+      }
+      b.pos.y = ar.y;
+    } else if (!inPlayerDom && world && world.EMPRESS_PALACE_CENTER) {
+      const c = world.EMPRESS_PALACE_CENTER;
+      b.pos.x = Math.max(c.x - 232, Math.min(c.x + 232, b.pos.x));
+      b.pos.z = Math.max(c.z - 232, Math.min(c.z + 232, b.pos.z));
+      b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
+    }
+
+    if (b.meshData && b.meshData.root) {
+      b.meshData.root.position.copy(b.pos);
+      b.meshData.root.rotation.y = b.rotY;
+    }
+  }
+
   function _getSectMasterArenaInfo() {
     if (sectMasterBoss && sectMasterBoss.domainPhase === 'fire' && world && world.FIRE_PRISON_ARENA) {
       const a = world.FIRE_PRISON_ARENA;
@@ -29591,6 +30705,7 @@
         if (laolaoBoss && laolaoBoss.alive && inR(laolaoBoss.pos, 5.4)) damageLaolaoBoss(dmg, true);
         if (rocKingBoss && rocKingBoss.alive && inR(rocKingBoss.pos, 8.5)) damageRocKingBoss(dmg, true);
         if (lavaBehemothBoss && lavaBehemothBoss.alive && inR(lavaBehemothBoss.pos, 11.5)) damageLavaBehemothBoss(dmg, true);
+        if (nineTailEmpressBoss && nineTailEmpressBoss.alive && inR(nineTailEmpressBoss.pos, 9.0)) damageNineTailEmpressBoss(dmg, true);
         laolaoShadows.forEach((sh) => { if (sh.alive && inR(sh.pos, 2.4)) damageLaolaoShadow(sh, dmg, true); });
         garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.5)) damageGarudaGuard(gg, dmg, true); });
         elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 2.2)) damageElderClone(cl, dmg, true); });
@@ -30058,6 +31173,7 @@
       if (laolaoBoss && laolaoBoss.alive) tryBeamHit(laolaoBoss.pos, () => damageLaolaoBoss(tickDmg, false), 2.4);
       if (rocKingBoss && rocKingBoss.alive) tryBeamHit(rocKingBoss.pos, () => damageRocKingBoss(tickDmg, false), 4.2);
       if (lavaBehemothBoss && lavaBehemothBoss.alive) tryBeamHit(lavaBehemothBoss.pos, () => damageLavaBehemothBoss(tickDmg, false), 8.2);
+      if (nineTailEmpressBoss && nineTailEmpressBoss.alive) tryBeamHit(nineTailEmpressBoss.pos, () => damageNineTailEmpressBoss(tickDmg, false), 7.5);
       laolaoShadows.forEach((sh) => { if (sh.alive) tryBeamHit(sh.pos, () => damageLaolaoShadow(sh, tickDmg, false), 1.5); });
       garudaSummonedGuards.forEach((gg) => { if (gg.alive) tryBeamHit(gg.pos, () => damageGarudaGuard(gg, tickDmg, false), 1.0); });
       elderClones.forEach((cl) => { if (cl.alive) tryBeamHit(cl.pos, () => damageElderClone(cl, tickDmg, false), 0.7); });
@@ -30729,6 +31845,7 @@
           if (laolaoBoss && laolaoBoss.alive && hitAt(laolaoBoss.pos, 5.4)) damageLaolaoBoss(fb.damage, true);
           if (rocKingBoss && rocKingBoss.alive && hitAt(rocKingBoss.pos, 8.5)) damageRocKingBoss(fb.damage, true);
           if (lavaBehemothBoss && lavaBehemothBoss.alive && hitAt(lavaBehemothBoss.pos, 11.5)) damageLavaBehemothBoss(fb.damage, true);
+          if (nineTailEmpressBoss && nineTailEmpressBoss.alive && hitAt(nineTailEmpressBoss.pos, 9.0)) damageNineTailEmpressBoss(fb.damage, true);
           laolaoShadows.forEach((sh) => { if (sh.alive && hitAt(sh.pos, 2.4)) damageLaolaoShadow(sh, fb.damage, true); });
           garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitAt(gg.pos, 2.4)) damageGarudaGuard(gg, fb.damage, true); });
           elderClones.forEach((cl) => { if (cl.alive && hitAt(cl.pos, 2.0)) damageElderClone(cl, fb.damage, true); });
@@ -34043,6 +35160,7 @@
             if (laolaoBoss && laolaoBoss.alive && hitR(laolaoBoss.pos, 5.4)) damageLaolaoBoss(bp.damage, true);
             if (rocKingBoss && rocKingBoss.alive && hitR(rocKingBoss.pos, 8.5)) damageRocKingBoss(bp.damage, true);
             if (lavaBehemothBoss && lavaBehemothBoss.alive && hitR(lavaBehemothBoss.pos, 11.5)) damageLavaBehemothBoss(bp.damage, true);
+            if (nineTailEmpressBoss && nineTailEmpressBoss.alive && hitR(nineTailEmpressBoss.pos, 9.0)) damageNineTailEmpressBoss(bp.damage, true);
             laolaoShadows.forEach((sh) => { if (sh.alive && hitR(sh.pos, 2.4)) damageLaolaoShadow(sh, bp.damage, true); });
             garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitR(gg.pos, 2.4)) damageGarudaGuard(gg, bp.damage, true); });
             elderClones.forEach((cl) => { if (cl.alive && hitR(cl.pos, 2.0)) damageElderClone(cl, bp.damage, true); });
@@ -34211,6 +35329,9 @@
     player.waterSinkTimer = 0;
     player.knockbackTimer = 0;
     stopWaterBeam();
+    stopPlayerLightJet(true);
+    player.empressPressureTimer = 0;
+    player.empressTimeSlowTimer = 0;
     if (player.wolfForm) exitWolfForm(false);
     const bleedEl = document.getElementById('blood-bleed-overlay');
     if (bleedEl) bleedEl.classList.add('hidden');
@@ -34282,6 +35403,8 @@
     if (garudaPriestBoss && garudaPriestBoss.alive && garudaPriestBoss.engaged) {
       resetGarudaPriestBoss();
     }
+    if (lavaBehemothBoss && lavaBehemothBoss.alive && lavaBehemothBoss.engaged) resetLavaBehemothBoss();
+    if (nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.engaged) resetNineTailEmpressBoss();
     clearEnemyProjectilesAndPrisons();
 
     const overlay = document.getElementById('death-overlay');
@@ -34473,6 +35596,9 @@
     if (lavaBehemothBoss && lavaBehemothBoss.alive) {
       checkHit(lavaBehemothBoss.pos, 11.5, () => damageLavaBehemothBoss(dmg, isThirdHit), lavaBehemothBoss, true);
     }
+    if (nineTailEmpressBoss && nineTailEmpressBoss.alive) {
+      checkHit(nineTailEmpressBoss.pos, 9.2, () => damageNineTailEmpressBoss(dmg, isThirdHit), nineTailEmpressBoss, true);
+    }
     laolaoShadows.forEach((sh) => {
       if (sh.alive) checkHit(sh.pos, 2.4, () => damageLaolaoShadow(sh, dmg, isThirdHit), sh, false);
     });
@@ -34652,6 +35778,7 @@
     if (laolaoBoss && laolaoBoss.alive && Math.hypot(laolaoBoss.pos.x - player.pos.x, laolaoBoss.pos.z - player.pos.z) <= radius + 5.4) damageLaolaoBoss(dmg, true);
     if (rocKingBoss && rocKingBoss.alive && Math.hypot(rocKingBoss.pos.x - player.pos.x, rocKingBoss.pos.z - player.pos.z) <= radius + 8.5) damageRocKingBoss(dmg, true);
     if (lavaBehemothBoss && lavaBehemothBoss.alive && Math.hypot(lavaBehemothBoss.pos.x - player.pos.x, lavaBehemothBoss.pos.z - player.pos.z) <= radius + 11.5) damageLavaBehemothBoss(dmg, true);
+    if (nineTailEmpressBoss && nineTailEmpressBoss.alive && Math.hypot(nineTailEmpressBoss.pos.x - player.pos.x, nineTailEmpressBoss.pos.z - player.pos.z) <= radius + 9.0) damageNineTailEmpressBoss(dmg, true);
     laolaoShadows.forEach((sh) => { if (sh.alive && Math.hypot(sh.pos.x - player.pos.x, sh.pos.z - player.pos.z) <= radius + 2.4) damageLaolaoShadow(sh, dmg, true); });
     garudaSummonedGuards.forEach((gg) => { if (gg.alive && Math.hypot(gg.pos.x - player.pos.x, gg.pos.z - player.pos.z) <= radius + 2.4) damageGarudaGuard(gg, dmg, true); });
     ancientWaterSouls.forEach((as) => {
@@ -35415,8 +36542,8 @@
   function getMoveInputVector() {
     let f = 0;
     let r = 0;
-    if (goldGodBoss && goldGodBoss.alive && goldGodBoss.inGoldDreamDomain) {
-      // 💰 【領域・掏金人的夢想】WASD 方向鍵全數錯亂壞掉！
+    if ((goldGodBoss && goldGodBoss.alive && goldGodBoss.inGoldDreamDomain) || (nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.inTaixuDomain)) {
+      // 💰🦊 【掏金人的夢想 ／ 太虛幻界】WASD 方向鍵全數錯亂壞掉！
       if (keys['KeyW'] || keys['ArrowUp']) { r += goldDreamKeyMap.w[0]; f += goldDreamKeyMap.w[1]; }
       if (keys['KeyS'] || keys['ArrowDown']) { r += goldDreamKeyMap.s[0]; f += goldDreamKeyMap.s[1]; }
       if (keys['KeyD'] || keys['ArrowRight']) { r += goldDreamKeyMap.d[0]; f += goldDreamKeyMap.d[1]; }
@@ -35726,6 +36853,20 @@
     if (player.skillRocGaleCooldown > 0) player.skillRocGaleCooldown = Math.max(0, player.skillRocGaleCooldown - dt);
     if (player.skillLightSpeedCooldown > 0) player.skillLightSpeedCooldown = Math.max(0, player.skillLightSpeedCooldown - dt);
     if (player.skillLavaMeteorsCooldown > 0) player.skillLavaMeteorsCooldown = Math.max(0, player.skillLavaMeteorsCooldown - dt);
+    if (player.skillIllusionSunCooldown > 0) player.skillIllusionSunCooldown = Math.max(0, player.skillIllusionSunCooldown - dt);
+    if (player.empressPressureTimer > 0) {
+      player.empressPressureTimer = Math.max(0, player.empressPressureTimer - dt);
+      if (player.empressPressureTimer <= 0) {
+        showToast('✨ 【萬妖女皇・威壓】消散，全屬性恢復正常！', 'gold');
+        updateHUD();
+      }
+    }
+    if (player.empressTimeSlowTimer > 0) {
+      player.empressTimeSlowTimer = Math.max(0, player.empressTimeSlowTimer - dt);
+      if (player.empressTimeSlowTimer <= 0) {
+        showToast('⏳ 【時間之力】解除，移動速度恢復正常！', 'info');
+      }
+    }
     if (player.phoenixRebirthCd > 0) player.phoenixRebirthCd = Math.max(0, player.phoenixRebirthCd - dt);
     if (player.skillGiantWaterBladeCooldown > 0) player.skillGiantWaterBladeCooldown = Math.max(0, player.skillGiantWaterBladeCooldown - dt);
     if (bellStrikeCooldown > 0) bellStrikeCooldown = Math.max(0, bellStrikeCooldown - dt);
@@ -35940,7 +37081,8 @@
       if (world && world.resolveCollision) world.resolveCollision(player.pos, 0.72);
     }
     const frozenMult = player.frozenTimer > 0 ? 0.0 : 1.0;
-    const moveMult = (player.swordFlight ? 1.85 : 1.0) * slowMult * waterSlowMult * chargeMoveMult * wolfMoveMult * desertSoftenMult * desertSeaSlowMult * frozenMult;
+    const empressTimeMult = (player.empressTimeSlowTimer || 0) > 0 ? 0.5 : 1.0;
+    const moveMult = (player.swordFlight ? 1.85 : 1.0) * slowMult * waterSlowMult * chargeMoveMult * wolfMoveMult * desertSoftenMult * desertSeaSlowMult * frozenMult * empressTimeMult;
     // 最終移動速度上限：最高不超過初始移速的 7.5 倍（71.25），兼顧爽快感與後期操控穩定
     const effectiveMoveSpeed = (player.lightSpeedTimer || 0) > 0 ? 200.0 : Math.min(stats.maxMoveSpeed, stats.moveSpeed * moveMult);
     const effectiveDashSpeed = Math.min(stats.maxMoveSpeed * 1.45, stats.moveSpeed * 2.75);
@@ -36020,24 +37162,24 @@
         if (!isPlayerWearingRocWingsArmor()) {
           player.wingsFlight = false;
           player.wingsAlt = 0;
+          player.wingsVelY = 0;
         } else {
           const inHall = world.isInsideGrandHall(player.pos.x, player.pos.z, 0);
           const maxAlt = inHall ? world.HALL_BOUNDS.wallH - 4.2 : 95;
-          if (keys['Space']) player.wingsAlt += 18.0 * dt;
-          if (keys['KeyC'] || keys['ControlLeft']) {
-            player.wingsAlt -= 18.0 * dt;
-            if (player.wingsAlt <= 0.4) { player.wingsAlt = 0; player.wingsFlight = false; }
+          // 🦅 絲滑慣性垂直飛行物理（告別生硬直線升降！）
+          const targetVy = keys['Space'] ? 24.0 : ((keys['KeyC'] || keys['ControlLeft']) ? -24.0 : 0.0);
+          player.wingsVelY = (player.wingsVelY || 0) + (targetVy - (player.wingsVelY || 0)) * Math.min(1, dt * 6.8);
+          player.wingsAlt = Math.max(0, Math.min(maxAlt, player.wingsAlt + player.wingsVelY * dt));
+          if ((keys['KeyC'] || keys['ControlLeft']) && player.wingsAlt <= 0.45) {
+            player.wingsAlt = 0;
+            player.wingsVelY = 0;
+            player.wingsFlight = false;
+          } else {
+            player.wingsAlt = Math.max(0.85, player.wingsAlt);
           }
-          player.wingsAlt = Math.max(0.5, Math.min(maxAlt, player.wingsAlt));
-          player.flightAltOffset += (player.wingsAlt - player.flightAltOffset) * Math.min(1, dt * 14);
-          // 拍動背後金色大鵬神翼！
-          if (player.meshData && player.meshData.playerRocWingsGroup && player.meshData.playerRocWingsGroup.userData) {
-            const wu = player.meshData.playerRocWingsGroup.userData;
-            const flapSpd = keys['Space'] ? 14.0 : 8.5;
-            const fl = Math.sin(elapsed * flapSpd) * 0.48;
-            wu.wingL.rotation.y = fl;
-            wu.wingR.rotation.y = -fl;
-          }
+          const hoverBob = Math.sin(elapsed * 3.1) * 0.24;
+          const desiredAlt = player.wingsAlt + hoverBob;
+          player.flightAltOffset += (desiredAlt - player.flightAltOffset) * Math.min(1, dt * 10.5);
         }
       } else if (player.goldBootsFlight) {
         const inHall = world.isInsideGrandHall(player.pos.x, player.pos.z, 0);
@@ -36277,6 +37419,62 @@
         dt,
         elapsed
       );
+      // 🦅 絲滑雙關節【金鵬神翼】地面優雅收攏微擺 ＋ 飛行波浪振翅與機身前傾側傾！
+      if (md.playerRocWingsGroup && md.playerRocWingsGroup.userData && isPlayerWearingRocWingsArmor()) {
+        const wu = md.playerRocWingsGroup.userData;
+        const flyingNow = Boolean(player.wingsFlight || (player.lightSpeedTimer || 0) > 0);
+        const targetFold = flyingNow ? 0.0 : 1.0;
+        wu.foldBlend = (typeof wu.foldBlend === 'number' ? wu.foldBlend : 1.0) + (targetFold - (typeof wu.foldBlend === 'number' ? wu.foldBlend : 1.0)) * Math.min(1, dt * 7.2);
+        const fb = wu.foldBlend; // 1 = 地面微收, 0 = 空中展翅
+
+        // 地面姿勢：優雅向後收攏 + 呼吸起伏 + 奔跑時流暢隨步伐微蕩！
+        const breath = Math.sin(elapsed * 2.4) * 0.045;
+        const runSway = moving ? Math.sin(elapsed * 10.5) * 0.095 : 0;
+        const gInnerY = 0.66 + breath + (moving ? 0.14 : 0);
+        const gInnerZ = -0.34 - (moving ? 0.08 : 0) + breath * 0.5;
+        const gTipY = 0.36 + runSway;
+        const gTipZ = -0.22 - runSway * 0.45;
+
+        // 飛行姿勢：雙關節自然波浪拍翼（外節 tip 延遲 0.85 rad 形成真實羽毛波浪！）
+        const climbing = Boolean(keys['Space']);
+        const gliding = moving && !climbing && Math.abs(player.wingsVelY || 0) < 3.0;
+        const flapFreq = climbing ? 11.2 : (gliding ? 4.4 : 6.6);
+        const flapAmp = climbing ? 0.56 : (gliding ? 0.22 : 0.36);
+        const phase = elapsed * flapFreq;
+        const fInnerY = Math.sin(phase) * flapAmp - (gliding ? 0.16 : 0.04);
+        const fInnerZ = Math.cos(phase) * (flapAmp * 0.48) + (climbing ? 0.18 : 0.06);
+        const fTipY = Math.sin(phase - 0.85) * (flapAmp * 0.85) + 0.08;
+        const fTipZ = Math.cos(phase - 0.85) * (flapAmp * 0.52);
+
+        const inY = fInnerY * (1 - fb) + gInnerY * fb;
+        const inZ = fInnerZ * (1 - fb) + gInnerZ * fb;
+        const tpY = fTipY * (1 - fb) + gTipY * fb;
+        const tpZ = fTipZ * (1 - fb) + gTipZ * fb;
+
+        if (wu.wingL && wu.wingR) {
+          wu.wingL.rotation.set(0.08 * fb + (moving && flyingNow ? 0.16 : 0), inY, inZ);
+          wu.wingR.rotation.set(0.08 * fb + (moving && flyingNow ? 0.16 : 0), -inY, -inZ);
+        }
+        if (wu.tipL && wu.tipR) {
+          wu.tipL.rotation.set(0, tpY, tpZ);
+          wu.tipR.rotation.set(0, -tpY, -tpZ);
+        }
+
+        // 機身平滑前傾（飛行加速）與轉彎側傾（Bank）！
+        let dyaw = player.rotY - (player.wingsLastYaw || player.rotY);
+        while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+        while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+        player.wingsLastYaw = player.rotY;
+        const targetPitch = flyingNow ? (moving ? 0.26 : 0.06) + Math.max(-0.18, Math.min(0.18, -(player.wingsVelY || 0) * 0.008)) : 0;
+        const targetBank = flyingNow ? Math.max(-0.34, Math.min(0.34, -dyaw * 2.8)) : 0;
+        player.wingsPitch = (player.wingsPitch || 0) + (targetPitch - (player.wingsPitch || 0)) * Math.min(1, dt * 7.5);
+        player.wingsBank = (player.wingsBank || 0) + (targetBank - (player.wingsBank || 0)) * Math.min(1, dt * 7.5);
+        md.root.rotation.x = player.wingsPitch;
+        md.root.rotation.z = player.wingsBank;
+      } else {
+        if (Math.abs(md.root.rotation.x) > 0.001) md.root.rotation.x *= Math.max(0, 1 - dt * 10);
+        if (Math.abs(md.root.rotation.z) > 0.001) md.root.rotation.z *= Math.max(0, 1 - dt * 10);
+      }
     }
 
     // 移動離開上次存檔位置超過 3.5m 即標記為有未儲存進度
@@ -37826,18 +39024,33 @@
     const fightingSwampDragon = Boolean(swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.engaged);
     const fightingGoldGod = Boolean(goldGodBoss && goldGodBoss.alive && goldGodBoss.engaged);
     const inRocPeak = (player.pos.x >= 595 && player.pos.x < 945 && player.pos.z <= -8560 && player.pos.z >= -8880);
-    const inVolcanoCore = (player.pos.x >= 960 && player.pos.z <= -8500 && player.pos.z >= -8940);
+    const inVolcanoCore = (player.pos.x >= 960 && player.pos.x < 1570 && player.pos.z <= -8500 && player.pos.z >= -8940);
+    const inEmpressPalace = (player.pos.x >= 1570 && player.pos.z <= -8440 && player.pos.z >= -9010);
     const fightingRocKing = Boolean(rocKingBoss && rocKingBoss.alive && rocKingBoss.engaged);
     const fightingLavaBehemoth = Boolean(lavaBehemothBoss && lavaBehemothBoss.alive && lavaBehemothBoss.engaged);
+    const fightingEmpress = Boolean(nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.engaged);
+    const illusionSunActive = empressFallingSuns.length > 0 || empressSunExplosions.length > 0;
     const fightingSandworm = Boolean(sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged);
     const summoningWorm = playerSummonedSandworms.length > 0;
     const castingPurpleMeteors = playerPurpleMeteors.length > 0 || playerPurpleExplosions.length > 0;
-    camCtrl.maxDist = (inSandwormBasin || inRocPeak || fightingRocKing || inVolcanoCore || fightingLavaBehemoth) ? 58 : 26;
-    if (!inSandwormBasin && !inRocPeak && !fightingRocKing && !inVolcanoCore && !fightingLavaBehemoth && camCtrl.distance > 26) camCtrl.distance = 26;
+    camCtrl.maxDist = (inEmpressPalace || fightingEmpress || illusionSunActive) ? 68 : ((inSandwormBasin || inRocPeak || fightingRocKing || inVolcanoCore || fightingLavaBehemoth) ? 58 : 26);
+    if (!inSandwormBasin && !inRocPeak && !fightingRocKing && !inVolcanoCore && !fightingLavaBehemoth && !inEmpressPalace && !fightingEmpress && !illusionSunActive && camCtrl.distance > 26) camCtrl.distance = 26;
     let goalSwDist = summoningWorm ? Math.max(36.0, fightingSandworm ? 40.0 : 36.0) : (fightingSandworm ? 30.0 : (inSandwormBasin ? 11.0 : 0));
     let goalSwH = summoningWorm ? 15.5 : (fightingSandworm ? 12.0 : (inSandwormBasin ? 4.2 : 0));
     let goalFov = (fightingSandworm || summoningWorm) ? 64 : ((inSandwormBasin || inRocPeak || fightingRocKing) ? 62 : 56);
     let goalFar = (inSandwormBasin || fightingSandworm) ? 1250 : ((inRocPeak || fightingRocKing || inVolcanoCore || fightingLavaBehemoth) ? 950 : (summoningWorm ? 750 : ((inFrostCanyon || inMistySwamp) ? 620 : (inAncientRuins ? 460 : 220))));
+    if (inEmpressPalace || fightingEmpress) {
+      goalSwDist = Math.max(goalSwDist, fightingEmpress ? 34.0 : 22.0);
+      goalSwH = Math.max(goalSwH, fightingEmpress ? 14.5 : 9.5);
+      goalFov = Math.max(goalFov, 65);
+      goalFar = Math.max(goalFar, 1450);
+    }
+    if (illusionSunActive) {
+      goalSwDist = Math.max(goalSwDist, 78.0);
+      goalSwH = Math.max(goalSwH, 38.0);
+      goalFov = Math.max(goalFov, 70);
+      goalFar = Math.max(goalFar, 1800);
+    }
     if (inRocPeak || fightingRocKing || inVolcanoCore || fightingLavaBehemoth) {
       goalSwDist = Math.max(goalSwDist, 18.0);
       goalSwH = Math.max(goalSwH, 7.5);
@@ -38242,6 +39455,67 @@
         overlayCtx.fillStyle = 'rgba(0,0,0,0.88)'; overlayCtx.fillText(fTxt, fp.x + 1, fp.y + 1);
         overlayCtx.fillStyle = '#ffd23f'; overlayCtx.fillText(fTxt, fp.x, fp.y);
       }
+    }
+    if (world.EMPRESS_PORTAL_POS && Math.hypot(world.EMPRESS_PORTAL_POS.x - player.pos.x, world.EMPRESS_PORTAL_POS.z - player.pos.z) < 150) {
+      const ep = projectToScreen(new THREE.Vector3(world.EMPRESS_PORTAL_POS.x, -12.0, world.EMPRESS_PORTAL_POS.z));
+      if (ep) {
+        overlayCtx.font = '700 15px "PingFang TC", "Microsoft JhengHei", sans-serif'; overlayCtx.textAlign = 'center';
+        const eTxt = '🦊✨ 萬妖女皇登天傳送陣（靠近按 9 飛升 500×500 黃金天宮・迎戰 1,200 萬血九尾天狐！）';
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.9)'; overlayCtx.fillText(eTxt, ep.x + 1, ep.y + 1);
+        overlayCtx.fillStyle = '#ffe46b'; overlayCtx.fillText(eTxt, ep.x, ep.y);
+      }
+    }
+    if (nineTailEmpressBoss && nineTailEmpressBoss.alive && Math.hypot(nineTailEmpressBoss.pos.x - player.pos.x, nineTailEmpressBoss.pos.z - player.pos.z) < 460) {
+      const np = projectToScreen(new THREE.Vector3(nineTailEmpressBoss.pos.x, nineTailEmpressBoss.pos.y + 17.0, nineTailEmpressBoss.pos.z));
+      if (np) {
+        overlayCtx.font = '700 16px "PingFang TC", "Microsoft JhengHei", sans-serif'; overlayCtx.textAlign = 'center';
+        const nTag = nineTailEmpressBoss.inTaixuDomain ? '【🌀太虛幻界】' : (nineTailEmpressBoss.bellCharging ? '【🔔混沌鐘蓄力・快衝刺！】' : '【區域守關】');
+        const nTxt = `🦊 萬妖女皇・九尾天狐${nTag}（HP ${Math.ceil(nineTailEmpressBoss.hp).toLocaleString()} / ${nineTailEmpressBoss.maxHp.toLocaleString()}）`;
+        overlayCtx.fillStyle = 'rgba(0,0,0,0.92)'; overlayCtx.fillText(nTxt, np.x + 1, np.y + 1);
+        overlayCtx.fillStyle = nineTailEmpressBoss.bellCharging ? '#7df9ff' : '#ffe46b'; overlayCtx.fillText(nTxt, np.x, np.y);
+      }
+    }
+    // 🦊 女皇戰即時狀態警告橫幅（威壓 -50% / 時間之力 -50% / 混沌鐘衝刺提醒 / 幻日墮落）
+    const _empW = window.innerWidth || 1280;
+    let empBannerY = 122;
+    if ((player.empressPressureTimer || 0) > 0) {
+      overlayCtx.save();
+      overlayCtx.fillStyle = 'rgba(120, 18, 28, 0.78)';
+      overlayCtx.fillRect(_empW * 0.5 - 230, empBannerY - 20, 460, 28);
+      overlayCtx.font = '700 15px "PingFang TC", "Microsoft JhengHei", sans-serif'; overlayCtx.textAlign = 'center';
+      overlayCtx.fillStyle = '#ffe082';
+      overlayCtx.fillText(`👑 【女皇威壓】全數據減半（-50%）！剩餘 ${player.empressPressureTimer.toFixed(1)} 秒`, _empW * 0.5, empBannerY);
+      overlayCtx.restore();
+      empBannerY += 32;
+    }
+    if ((player.empressTimeSlowTimer || 0) > 0) {
+      overlayCtx.save();
+      overlayCtx.fillStyle = 'rgba(20, 62, 118, 0.78)';
+      overlayCtx.fillRect(_empW * 0.5 - 210, empBannerY - 20, 420, 28);
+      overlayCtx.font = '700 15px "PingFang TC", "Microsoft JhengHei", sans-serif'; overlayCtx.textAlign = 'center';
+      overlayCtx.fillStyle = '#9ef6ff';
+      overlayCtx.fillText(`⏳ 【時間之力】移動速度減半（×0.5）！剩餘 ${player.empressTimeSlowTimer.toFixed(1)} 秒`, _empW * 0.5, empBannerY);
+      overlayCtx.restore();
+      empBannerY += 32;
+    }
+    if (nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.bellCharging && nineTailEmpressBoss.bellTimer > 0) {
+      overlayCtx.save();
+      overlayCtx.fillStyle = 'rgba(180, 96, 8, 0.88)';
+      overlayCtx.fillRect(_empW * 0.5 - 265, empBannerY - 22, 530, 32);
+      overlayCtx.font = '900 17px "PingFang TC", "Microsoft JhengHei", sans-serif'; overlayCtx.textAlign = 'center';
+      overlayCtx.fillStyle = '#ffffff';
+      overlayCtx.fillText(`🔔 【混沌鐘即將引爆 ${nineTailEmpressBoss.bellTimer.toFixed(2)}s】無法逃跑！按 Shift 衝刺閃避 30,000 傷！`, _empW * 0.5, empBannerY);
+      overlayCtx.restore();
+      empBannerY += 36;
+    }
+    if (empressFallingSuns.some((s) => s.isBoss)) {
+      overlayCtx.save();
+      overlayCtx.fillStyle = 'rgba(175, 42, 8, 0.88)';
+      overlayCtx.fillRect(_empW * 0.5 - 260, empBannerY - 22, 520, 32);
+      overlayCtx.font = '900 17px "PingFang TC", "Microsoft JhengHei", sans-serif'; overlayCtx.textAlign = 'center';
+      overlayCtx.fillStyle = '#fff59d';
+      overlayCtx.fillText('☀️ 【幻日墮落】300×300 超大幻日降世！快往 500×500 天宮外緣極速逃離！！', _empW * 0.5, empBannerY);
+      overlayCtx.restore();
     }
     if (lavaBehemothBoss && lavaBehemothBoss.alive && Math.hypot(lavaBehemothBoss.pos.x - player.pos.x, lavaBehemothBoss.pos.z - player.pos.z) < 320) {
       const lp = projectToScreen(new THREE.Vector3(lavaBehemothBoss.pos.x, lavaBehemothBoss.pos.y + 16.5, lavaBehemothBoss.pos.z));
@@ -39366,6 +40640,13 @@
       } else if (abId === 'lava_meteors') {
         setSlotCd(player.skillLavaMeteorsCooldown, 22.0);
         if (costEl) costEl.textContent = '耗260·5顆20×20流星';
+      } else if (abId === 'light_jet') {
+        if (cdEl) cdEl.textContent = '';
+        if (costEl) costEl.textContent = player.lightJetActive ? '光噴射中·瞄準滑鼠' : '耗60/s·0.5倍基傷/s';
+        if (btnEl) btnEl.classList.toggle('active-flight', Boolean(player.lightJetActive));
+      } else if (abId === 'illusion_sun_fall') {
+        setSlotCd(player.skillIllusionSunCooldown, 45.0);
+        if (costEl) costEl.textContent = '耗420·幻日18倍基傷';
       } else if (abId === 'water_beam') {
         if (cdEl) cdEl.textContent = '';
         if (costEl) costEl.textContent = player.waterBeamActive ? (state.waterBeamMastered ? '大成巨柱噴射中' : '噴射中·跟鼠連爆') : (state.waterBeamMastered ? '大成·3倍巨水柱' : '長按·跟鼠連爆');
@@ -39527,6 +40808,7 @@
     const barWrap = document.getElementById('boss-hud');
     if (!barWrap) return;
 
+    const showNineTailEmpress = nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.engaged;
     const showLavaBehemoth = lavaBehemothBoss && lavaBehemothBoss.alive && lavaBehemothBoss.engaged;
     const showRocKing = rocKingBoss && rocKingBoss.alive && rocKingBoss.engaged;
     const showLaolao = laolaoBoss && laolaoBoss.alive && laolaoBoss.engaged;
@@ -39563,7 +40845,7 @@
       }
     };
 
-    if (!showLavaBehemoth && !showRocKing && !showLaolao && !showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showNineTailEmpress && !showLavaBehemoth && !showRocKing && !showLaolao && !showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       if (AUDIO.setBgmMode) AUDIO.setBgmMode('calm');
       syncBgmBtn('calm');
@@ -39578,6 +40860,26 @@
     const castWrap = document.getElementById('boss-cast-wrap');
     const castName = document.getElementById('boss-cast-name');
     const castFill = document.getElementById('boss-cast-fill');
+
+    if (showNineTailEmpress) {
+      const nb = nineTailEmpressBoss;
+      if (tagEl) tagEl.textContent = nb.inTaixuDomain
+        ? '🌀 領域展開：九尾焚天・太虛幻界（WASD 錯亂＋招式列瘋狂跳動！）'
+        : (nb.bellCharging ? '🔔 混沌鐘充能中！（無法逃跑，僅能按 Shift 衝刺閃避 30,000 傷！）' : '🦊 第四章區域守關・萬妖女皇（九尾魂燈/天光/妖燈光束/300速爪擊/混沌鐘/威壓/時空之力/300×300幻日墮落）');
+      if (nameEl) nameEl.textContent = nb.cfg.name;
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(nb.hp).toLocaleString()} / ${nb.maxHp.toLocaleString()}`;
+      document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (nb.hp / nb.maxHp) * 100)}%`;
+      if (castWrap) {
+        castWrap.classList.remove('hidden');
+        if (castName) {
+          castName.textContent = nb.inTaixuDomain
+            ? `🌀 【太虛幻界】剩餘 ${nb.domainTimer.toFixed(1)}s（可用自身領域對轟粉碎！）`
+            : (nb.bellCharging ? `🔔 【混沌鐘】倒數 ${Math.max(0, nb.bellTimer).toFixed(2)}s — 按 Shift 衝刺閃避！` : '🦊 萬妖女皇高速游走蓄勢（500×500 黃金天宮 · 究極大招 300×300 幻日墮落）');
+        }
+        if (castFill) castFill.style.width = nb.inTaixuDomain ? `${Math.max(0, (nb.domainTimer / 24.0) * 100)}%` : '100%';
+      }
+      return;
+    }
 
     if (showLavaBehemoth) {
       const lb = lavaBehemothBoss;
@@ -41046,6 +42348,7 @@
     if (laolaoBoss && laolaoBoss.alive && laolaoBoss.engaged) resetLaolaoBoss();
     if (rocKingBoss && rocKingBoss.alive && rocKingBoss.engaged) resetRocKingBoss();
     if (lavaBehemothBoss && lavaBehemothBoss.alive && lavaBehemothBoss.engaged) resetLavaBehemothBoss();
+    if (nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.engaged) resetNineTailEmpressBoss();
     spiritBoatSailAnim.active = true;
     spiritBoatSailAnim.timer = 0;
     spiritBoatSailAnim.duration = 1.55;
@@ -41727,7 +43030,7 @@
         }
         return;
       }
-      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active || ruinsWallAmbushAnim.active || lengShatterExecAnim.active || lengDomainExpandAnim.active || lengDefeatAnim.active || swampBisectExecAnim.active || swampSkewerExecAnim.active || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active || rocAmbushAnim.active || rocSearingCarryAnim.active || rocDefeatAnim.active || volcanoDropAnim.active || lavaKalpaDomainAnim.active || lavaDefeatAnim.active) return;
+      if (activeModal || bossDefeatAnim.active || nameless10800Anim.active || waterTransitionAnim.active || zhaoDeathAnim.active || fountainOraAnim.active || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active || garudaDeathAnim.active || ruinsWallAmbushAnim.active || lengShatterExecAnim.active || lengDomainExpandAnim.active || lengDefeatAnim.active || swampBisectExecAnim.active || swampSkewerExecAnim.active || swampDomainExpandAnim.active || goldDreamDomainAnim.active || laolaoNightmareAnim.active || rocAmbushAnim.active || rocSearingCarryAnim.active || rocDefeatAnim.active || volcanoDropAnim.active || lavaKalpaDomainAnim.active || lavaDefeatAnim.active || empressTaixuDomainAnim.active || empressDefeatAnim.active) return;
 
       const digitMap = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4 };
       if (e.code === 'KeyG') {
@@ -41735,6 +43038,18 @@
         return;
       }
       if (e.code === 'Digit9') {
+        if (world && world.EMPRESS_PORTAL_POS && Math.hypot(player.pos.x - world.EMPRESS_PORTAL_POS.x, player.pos.z - world.EMPRESS_PORTAL_POS.z) <= 36.0) {
+          const pc = world.EMPRESS_PALACE_CENTER || { x: 1860, z: -8720 };
+          player.pos.set(pc.x - 195, world.getHeightAt(pc.x - 195, pc.z), pc.z);
+          player.rotY = Math.PI * 0.5;
+          camCtrl.yaw = -Math.PI * 0.5;
+          player.flightAltOffset = 0;
+          if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
+          AUDIO.bossCharge(true);
+          showToast('🦊✨ 踏入登天傳送陣！已飛升至 500×500【萬妖聖殿・九尾女皇天宮】，前方迎戰 1,200 萬血【萬妖女皇・九尾天狐】！', 'gold');
+          updateHUD();
+          return;
+        }
         if (world && world.FORGE_CAULDRON_POS && Math.hypot(player.pos.x - world.FORGE_CAULDRON_POS.x, player.pos.z - world.FORGE_CAULDRON_POS.z) <= 34.0) {
           openForgeModal();
           return;
@@ -41817,7 +43132,7 @@
         }
       } else if (e.code in digitMap) {
         const sIdx = digitMap[e.code];
-        if (goldGodBoss && goldGodBoss.alive && goldGodBoss.inGoldDreamDomain) {
+        if ((goldGodBoss && goldGodBoss.alive && goldGodBoss.inGoldDreamDomain) || (nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.inTaixuDomain)) {
           if (!e.repeat) triggerAbilitySlot(sIdx);
         } else if (state.abilitySlots[sIdx] === 'giant_gold_block') {
           if (!e.repeat) startGoldBlockCharge(e.code);
@@ -42661,6 +43976,16 @@
           if (playerDomainState.active) endPlayerDomainExpansion(true);
           resetLengWushuangBoss();
           tx = 0; tz = -7155; rotY = Math.PI; yaw = 0; msg = '❄️ 已傳送至【寒霜冰原・太一巡察戰場】！前方為區域守關 300 萬血【聖地巡察使・冷無霜】！'; col = 0x9ef6ff;
+        } else if (dest === 'nine_tail_empress') {
+          state.goldGodDefeated = Math.max(1, state.goldGodDefeated || 0);
+          state.laolaoDefeated = Math.max(1, state.laolaoDefeated || 0);
+          state.rocKingDefeated = Math.max(1, state.rocKingDefeated || 0);
+          state.lavaBehemothDefeated = Math.max(1, state.lavaBehemothDefeated || 0);
+          tx = world.EMPRESS_PALACE_CENTER ? world.EMPRESS_PALACE_CENTER.x - 190 : 1670;
+          tz = world.EMPRESS_PALACE_CENTER ? world.EMPRESS_PALACE_CENTER.z : -8720;
+          rotY = Math.PI * 0.5;
+          yaw = -Math.PI * 0.5;
+          label = '🦊 已傳送至 500×500【萬妖聖殿・九尾女皇天宮】！迎戰 1,200 萬血最終區域守關【萬妖女皇・九尾天狐】！'; col = 0xffe46b;
         } else if (dest === 'volcano_core') {
           state.goldGodDefeated = Math.max(1, state.goldGodDefeated || 0);
           state.laolaoDefeated = Math.max(1, state.laolaoDefeated || 0);
@@ -43510,6 +44835,7 @@
     ];
     lavaGolemCoords.forEach(([lx, lz]) => mobs.push(createMob({ x: lx, z: lz }, 'mob_lava_golem')));
     initLavaBehemothBoss();
+    initNineTailEmpressBoss();
     if (world && world.setGoldPathHintVisible) world.setGoldPathHintVisible((state.swampDragonDefeated || 0) > 0 && !(state.goldGodDefeated > 0));
     if (world && world.setSwampYaozuSpiralOpened) world.setSwampYaozuSpiralOpened((state.goldGodDefeated || 0) > 0);
     if (world && world.setRuinsNorthWallBroken) {
@@ -43566,17 +44892,17 @@
       boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces,
       poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss,
       zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss, sectMasterBoss, berserkApeBoss, redScorpionBoss,
-      sandwormKingBoss, garudaPriestBoss, lengWushuangBoss, swampDragonBoss, goldGodBoss, laolaoBoss, rocKingBoss, lavaBehemothBoss
+      sandwormKingBoss, garudaPriestBoss, lengWushuangBoss, swampDragonBoss, goldGodBoss, laolaoBoss, rocKingBoss, lavaBehemothBoss, nineTailEmpressBoss
     ];
     for (let i = 0; i < allBosses.length; i++) {
       const b = allBosses[i];
       if (!b || !b.meshData || !b.meshData.root) continue;
       if (!b.alive) {
-        if (!rocDefeatAnim.active && !lavaDefeatAnim.active && b.meshData.root.parent === scene) scene.remove(b.meshData.root);
+        if (!rocDefeatAnim.active && !lavaDefeatAnim.active && !empressDefeatAnim.active && b.meshData.root.parent === scene) scene.remove(b.meshData.root);
         continue;
       }
-      const rX = (b === sandwormKingBoss) ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 185);
-      const rZ = (b === sandwormKingBoss) ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 155);
+      const rX = (b === sandwormKingBoss || b === nineTailEmpressBoss) ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 185);
+      const rZ = (b === sandwormKingBoss || b === nineTailEmpressBoss) ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 155);
       const vis = Boolean(b.engaged) || (Math.abs(b.pos.z - player.pos.z) <= rZ && Math.abs(b.pos.x - player.pos.x) <= rX);
       _setEntityInScene(b.meshData.root, vis);
     }
@@ -43778,6 +45104,18 @@
         updateLavaDefeatCutscene(dt, simElapsed);
         updateProjectilesAndVfx(dt, simElapsed);
         render2DOverlay(dt);
+      } else if (empressTaixuDomainAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.4, simElapsed, player.pos);
+        updateEmpressTaixuDomainCutscene(dt);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
+      } else if (empressDefeatAnim.active) {
+        simElapsed += dt;
+        world.update(dt * 0.4, simElapsed, player.pos);
+        updateEmpressDefeatCutscene(dt, simElapsed);
+        updateProjectilesAndVfx(dt, simElapsed);
+        render2DOverlay(dt);
       } else if (shackleAnim.active) {
         simElapsed += dt;
         world.update(dt * 0.5, simElapsed, player.pos);
@@ -43856,6 +45194,9 @@
         updatePlayerRocGaleWaves(dt);
         if (!(lavaBehemothBoss && lavaBehemothBoss.iceFreezeTimer > 0) && (_bossShouldTick(lavaBehemothBoss, 460) || lavaFloorVents.length > 0 || lavaMeteorList.length > 0 || lavaMeteorExplosions.length > 0 || lavaGrandEruptions.length > 0 || lavaHomingFireballs.length > 0 || lavaHeavenPillars.length > 0 || (lavaBehemothBoss && (lavaBehemothBoss.engaged || lavaBehemothBoss.inKalpaFireDomain)))) updateLavaBehemothBoss(effDt, simElapsed);
         updateLavaRewardPassives(dt, simElapsed);
+        if (!(nineTailEmpressBoss && nineTailEmpressBoss.iceFreezeTimer > 0) && (_bossShouldTick(nineTailEmpressBoss, 560, 560) || empressLampBolts.length > 0 || empressHeavenLights.length > 0 || empressClawSlashes.length > 0 || (nineTailEmpressBoss && (nineTailEmpressBoss.engaged || nineTailEmpressBoss.inTaixuDomain)))) updateNineTailEmpressBoss(effDt, simElapsed);
+        updatePlayerLightJet(dt, simElapsed);
+        if (empressFallingSuns.length > 0 || empressSunExplosions.length > 0) updateEmpressSunsAndExplosions(dt, simElapsed);
         updateGoldBootsAndTreantVfx(dt, simElapsed);
         updateIceSwordFrozenEntities(dt, simElapsed);
         updateLengRewardSkillsAndIceSword(dt, simElapsed);

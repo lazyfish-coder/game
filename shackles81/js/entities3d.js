@@ -15580,24 +15580,26 @@ window.Entities3D = (() => {
   // ============================================================================
   let _empressSunSurfTexCache = null;
   let _empressSunWarnTexCache = null;
-  let _empressBlueFlameTexCache = null;
 
   function _getEmpressSunSurfTex() {
     if (_empressSunSurfTexCache) return _empressSunSurfTexCache;
     const c = document.createElement('canvas'); c.width = c.height = 512;
     const g = c.getContext('2d');
-    const bg = g.createRadialGradient(256, 256, 18, 256, 256, 256);
-    bg.addColorStop(0, '#fffef0'); bg.addColorStop(0.35, '#ffe066');
-    bg.addColorStop(0.72, '#ff7b14'); bg.addColorStop(1, '#d92804');
-    g.fillStyle = bg; g.fillRect(0, 0, 512, 512);
-    // 沸騰太陽米粒組織與耀斑絲帶
-    for (let i = 0; i < 90; i++) {
-      const x = (i * 67) % 512, y = (i * 113) % 512, r = 10 + (i % 6) * 8;
-      g.fillStyle = i % 3 === 0 ? 'rgba(255, 252, 210, 0.55)' : (i % 3 === 1 ? 'rgba(255, 138, 18, 0.45)' : 'rgba(200, 32, 6, 0.35)');
-      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ff7a12'; g.fillRect(0, 0, 512, 512);
+    // 沸騰米粒組織：小顆柔光斑，左右上下都補畫一份，球面接縫才不會露出來
+    let sd = 11; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    for (let i = 0; i < 620; i++) {
+      const x = rnd() * 512, y = rnd() * 512, r = 7 + rnd() * 24, k = i % 4;
+      const col = k === 0 ? '196, 34, 4' : (k === 1 ? '255, 244, 176' : (k === 2 ? '255, 190, 60' : '255, 122, 16'));
+      for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) {
+        if (x + ox < -r || x + ox > 512 + r || y + oy < -r || y + oy > 512 + r) continue;
+        const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+        gr.addColorStop(0, `rgba(${col}, 0.6)`); gr.addColorStop(1, `rgba(${col}, 0)`);
+        g.fillStyle = gr; g.beginPath(); g.arc(x + ox, y + oy, r, 0, Math.PI * 2); g.fill();
+      }
     }
     const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 2);
     _empressSunSurfTexCache = tex;
     return tex;
   }
@@ -15627,28 +15629,6 @@ window.Entities3D = (() => {
     return _empressSunWarnTexCache;
   }
 
-  function _getEmpressBlueFlameTex() {
-    if (_empressBlueFlameTexCache) return _empressBlueFlameTexCache;
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d');
-    g.clearRect(0, 0, 256, 256);
-    for (let i = 0; i < 18; i++) {
-      const x = (i / 18) * 256, w = 10 + (i % 4) * 6;
-      const gr = g.createLinearGradient(x, 0, x, 256);
-      gr.addColorStop(0, 'rgba(30, 144, 255, 0.08)');
-      gr.addColorStop(0.35, 'rgba(64, 200, 255, 0.8)');
-      gr.addColorStop(0.55, 'rgba(225, 250, 255, 0.96)');
-      gr.addColorStop(0.85, 'rgba(36, 120, 255, 0.65)');
-      gr.addColorStop(1, 'rgba(30, 144, 255, 0.08)');
-      g.fillStyle = gr; g.fillRect(x, 0, w, 256);
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(2.0, 2.0);
-    _empressBlueFlameTexCache = tex;
-    return tex;
-  }
-
   function createNineTailEmpressBossMesh() {
     const root = new THREE.Group();
     const body = new THREE.Group();
@@ -15660,6 +15640,7 @@ window.Entities3D = (() => {
     const royalCrimsonMat = new THREE.MeshStandardMaterial({ color: 0xc92228, emissive: 0x6b0c12, emissiveIntensity: 0.48, roughness: 0.35 });
     const blueLampMat = new THREE.MeshBasicMaterial({ color: 0x5ce8ff, transparent: true, opacity: 0.95 });
     const blueAuraMat = new THREE.MeshBasicMaterial({ color: 0x2299ff, transparent: true, opacity: 0.45, depthWrite: false });
+    const lampGlowMat = new THREE.SpriteMaterial({ map: _texGlow(), color: 0x2f9dff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     const flashMaterials = [goldFurMat, brightGoldMat, pearlFurMat];
 
     // 1. 優雅修長、高貴威嚴的黃金九尾狐軀幹與雪白胸鬃 (y: 4.5 .. 8.8m)
@@ -15753,7 +15734,8 @@ window.Entities3D = (() => {
       lampGrp.position.set(0, 5.6, -13.6);
       const lampCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), blueLampMat);
       const lampHalo = new THREE.Mesh(new THREE.SphereGeometry(1.65, 10, 8), blueAuraMat);
-      lampGrp.add(lampCore, lampHalo);
+      const lampGlow = new THREE.Sprite(lampGlowMat); lampGlow.scale.set(7, 7, 1);
+      lampGrp.add(lampCore, lampHalo, lampGlow);
 
       tg.add(seg1, seg2, seg3, lampGrp);
       body.add(tg);
@@ -15769,193 +15751,582 @@ window.Entities3D = (() => {
     return { root, body, headGroup, jawGroup, legFL, legFR, legBL, legBR, tails, tailLamps, backHalo, flashMaterials };
   }
 
-  // 【九尾魂燈】9 道藍色魂火彈
+  // ==========================================================================
+  // 🦊 九尾天狐特效套件：幾何／貼圖全部共用快取，材質隨物件池重複使用（由 main.js 回收，不需 dispose）
+  //    每個物件的動畫都在 userData.anim(...)，只由時間推算、沒有累積狀態，因此可安全重複取用
+  // ==========================================================================
+  const _efxGeo = {};
+  const _efxTex = {};
+  const _efxG = (k, fn) => _efxGeo[k] || (_efxGeo[k] = fn());
+  const _sat = (v) => Math.max(0, Math.min(1, v));
+  const _easeOut = (v, n = 3) => 1 - Math.pow(1 - _sat(v), n);
+  const _pulseIn = (p, a, b) => _sat(p / a) * _sat((1 - p) / b); // 快速淡入、尾段淡出
+
+  function _efxCanvasTex(key, size, draw, repeat) {
+    if (_efxTex[key]) return _efxTex[key];
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const g = c.getContext('2d');
+    draw(g, size);
+    const t = new THREE.CanvasTexture(c);
+    if (repeat) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
+    _efxTex[key] = t;
+    return t;
+  }
+  const _texGlow = () => _efxCanvasTex('glow', 128, (g, s) => {
+    const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.18, 'rgba(255,255,255,0.72)');
+    r.addColorStop(0.45, 'rgba(255,255,255,0.22)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = r; g.fillRect(0, 0, s, s);
+  });
+  // 柔光圓環：亮峰固定在半徑的 90%，搭配 _setRingR() 可精準對齊判定半徑
+  const _texRing = () => _efxCanvasTex('ring', 512, (g, s) => {
+    const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.6, 'rgba(255,255,255,0.02)');
+    r.addColorStop(0.84, 'rgba(255,255,255,0.28)'); r.addColorStop(0.9, 'rgba(255,255,255,1)');
+    r.addColorStop(0.93, 'rgba(255,255,255,0.3)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = r; g.fillRect(0, 0, s, s);
+  });
+  // 可無縫捲動的能量流（光柱、光束、火尾共用；由 tickEmpressFxTextures 統一捲動）
+  const _texFlow = () => _efxCanvasTex('flow', 256, (g, s) => {
+    for (let i = 0; i < 46; i++) {
+      const x = (i * 97) % s, y = (i * 61) % s, w = 3 + (i % 5) * 3, h = 60 + (i % 4) * 34, a = 0.25 + (i % 4) * 0.18;
+      for (const oy of [0, -s]) {
+        const gr = g.createLinearGradient(0, y + oy, 0, y + oy + h);
+        gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.6, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(x, y + oy, w, h);
+      }
+    }
+  }, [3, 2]);
+  const _texLine = () => _efxCanvasTex('line', 64, (g, s) => {
+    const l = g.createLinearGradient(0, 0, 0, s);
+    l.addColorStop(0, 'rgba(255,255,255,0)'); l.addColorStop(0.5, 'rgba(255,255,255,1)'); l.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = l; g.fillRect(0, 0, s, s);
+  });
+  // 不規則撕裂：由鋸齒折線逐層疊出發光邊緣（直向）
+  const _texRift = () => _efxCanvasTex('rift', 512, (g, s) => {
+    const n = 18, L = [], R = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, w = Math.sin(t * Math.PI) * s * 0.105, j = ((i * 53) % 17) / 17 - 0.5, k = ((i * 37) % 13) / 13;
+      const cx = s / 2 + j * s * 0.12 * Math.sin(t * Math.PI), y = s * 0.04 + t * s * 0.92;
+      L.push([cx - w * (0.45 + k * 0.75), y]); R.push([cx + w * (1.15 - k * 0.6), y]);
+    }
+    const trace = () => {
+      g.beginPath(); g.moveTo(L[0][0], L[0][1]);
+      L.forEach((p) => g.lineTo(p[0], p[1])); R.slice().reverse().forEach((p) => g.lineTo(p[0], p[1]));
+      g.closePath();
+    };
+    g.lineJoin = 'round';
+    for (const [w, a] of [[64, 0.05], [42, 0.08], [24, 0.14], [12, 0.3], [5, 0.9]]) {
+      g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w; trace(); g.stroke();
+    }
+    g.fillStyle = 'rgba(255,255,255,0.4)'; trace(); g.fill();
+  });
+  const _texCrack = () => _efxCanvasTex('crack', 1024, (g, s) => {
+    const h = s / 2;
+    let sd = 7; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    const branch = (x, y, a, len, w, depth) => {
+      const segs = 7;
+      for (let i = 0; i < segs; i++) {
+        a += (rnd() - 0.5) * 0.75;
+        const nx = x + Math.cos(a) * len / segs, ny = y + Math.sin(a) * len / segs;
+        const lw = w * (1 - i / segs * 0.75);
+        for (const [m, al] of [[4.5, 0.1], [2.2, 0.25], [1, 0.95]]) {
+          g.strokeStyle = `rgba(255,255,255,${al})`; g.lineWidth = lw * m;
+          g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
+        }
+        if (depth < 2 && rnd() < 0.42) branch(nx, ny, a + (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.5), len * 0.42, lw * 0.6, depth + 1);
+        x = nx; y = ny;
+      }
+    };
+    g.lineCap = 'round';
+    for (let i = 0; i < 13; i++) branch(h, h, (i / 13) * Math.PI * 2 + rnd() * 0.3, h * (0.68 + rnd() * 0.26), 6, 0);
+  });
+  // 法陣盤：雙圈、符文刻度、九芒星（clock = 時鐘刻度版）
+  const _texSeal = (clock) => _efxCanvasTex(clock ? 'clock' : 'seal', 1024, (g, s) => {
+    const h = s / 2; g.translate(h, h); g.strokeStyle = 'rgba(255,255,255,0.95)'; g.fillStyle = 'rgba(255,255,255,0.95)';
+    for (const [r, w] of [[492, 8], [468, 3], [380, 5], [250, 3], [120, 5]]) { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); }
+    const n = clock ? 60 : 36;
+    for (let i = 0; i < n; i++) {
+      g.save(); g.rotate((i / n) * Math.PI * 2);
+      const big = i % (clock ? 5 : 4) === 0;
+      g.fillRect(-(big ? 5 : 2), -462, big ? 10 : 4, big ? 72 : 30);
+      if (!clock && !big) g.strokeRect(-11, -426, 22, 28);
+      g.restore();
+    }
+    if (clock) {
+      g.font = 'bold 62px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'].forEach((ch, i) => {
+        const a = (i / 12) * Math.PI * 2 - Math.PI / 2; g.fillText(ch, Math.cos(a) * 315, Math.sin(a) * 315);
+      });
+    } else {
+      g.lineWidth = 4;
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2, b = ((i + 4) / 9) * Math.PI * 2;
+        g.beginPath(); g.moveTo(Math.cos(a) * 380, Math.sin(a) * 380); g.lineTo(Math.cos(b) * 380, Math.sin(b) * 380); g.stroke();
+      }
+    }
+  });
+  const _texRays = () => _efxCanvasTex('rays', 512, (g, s) => {
+    g.translate(s / 2, s / 2);
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * Math.PI * 2, len = s * (0.3 + ((i * 7) % 11) / 11 * 0.19), w = 0.018 + ((i * 5) % 7) / 7 * 0.035;
+      const gr = g.createRadialGradient(0, 0, s * 0.08, 0, 0, len);
+      gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a - w) * len, Math.sin(a - w) * len); g.lineTo(Math.cos(a + w) * len, Math.sin(a + w) * len); g.closePath(); g.fill();
+    }
+  });
+  // 衝刺路徑箭頭（v 往 +z 方向流動）
+  const _texLane = () => _efxCanvasTex('lane', 256, (g, s) => {
+    const e = g.createLinearGradient(0, 0, s, 0);
+    e.addColorStop(0, 'rgba(255,255,255,0.95)'); e.addColorStop(0.05, 'rgba(255,255,255,0.32)'); e.addColorStop(0.5, 'rgba(255,255,255,0.08)');
+    e.addColorStop(0.95, 'rgba(255,255,255,0.32)'); e.addColorStop(1, 'rgba(255,255,255,0.95)');
+    g.fillStyle = e; g.fillRect(0, 0, s, s);
+    g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 20; g.lineJoin = 'miter';
+    g.beginPath(); g.moveTo(s * 0.24, s * 0.3); g.lineTo(s * 0.5, s * 0.66); g.lineTo(s * 0.76, s * 0.3); g.stroke();
+  }, [1, 7]);
+  // 女皇法相：九尾展開的巨狐剪影（正面）；眼睛另外一張以便獨立發亮
+  const _texPhantom = () => _efxCanvasTex('phantom', 1024, (g, s) => {
+    const cx = s / 2, by = s * 0.8;
+    g.lineCap = 'round';
+    for (let i = 0; i < 9; i++) {
+      const f = (i - 4) / 4, ex = cx + f * s * 0.41, ey = s * (0.1 + Math.abs(f) * Math.abs(f) * 0.34);
+      const mx = cx + f * s * 0.46, my = s * 0.62;
+      // 沿曲線疊圓點：根部細、中段蓬鬆、尾尖收束
+      for (let k = 0; k <= 70; k++) {
+        const t = k / 70, u = 1 - t, x0 = cx + f * 40;
+        const x = u * u * x0 + 2 * u * t * mx + t * t * ex, y = u * u * by + 2 * u * t * my + t * t * ey;
+        const rad = 7 + 50 * Math.pow(Math.sin(Math.PI * Math.pow(t, 1.5)), 0.8);
+        g.fillStyle = `rgba(255,255,255,${0.05 + t * 0.05})`; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
+      }
+      g.strokeStyle = 'rgba(255,255,255,0.4)'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(cx + f * 40, by); g.quadraticCurveTo(mx, my, ex, ey); g.stroke();
+    }
+    const head = () => {
+      g.beginPath(); g.moveTo(cx, s * 0.8);
+      g.lineTo(cx - s * 0.055, s * 0.7); g.lineTo(cx - s * 0.17, s * 0.6); g.lineTo(cx - s * 0.155, s * 0.49); g.lineTo(cx - s * 0.2, s * 0.29);
+      g.lineTo(cx - s * 0.075, s * 0.43); g.lineTo(cx, s * 0.415); g.lineTo(cx + s * 0.075, s * 0.43);
+      g.lineTo(cx + s * 0.2, s * 0.29); g.lineTo(cx + s * 0.155, s * 0.49); g.lineTo(cx + s * 0.17, s * 0.6); g.lineTo(cx + s * 0.055, s * 0.7); g.closePath();
+    };
+    const hg = g.createLinearGradient(0, s * 0.3, 0, s * 0.8);
+    hg.addColorStop(0, 'rgba(255,255,255,0.75)'); hg.addColorStop(1, 'rgba(255,255,255,0.35)');
+    g.fillStyle = hg; head(); g.fill();
+    for (const [w, a] of [[26, 0.12], [12, 0.3], [4, 0.95]]) { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w; head(); g.stroke(); }
+  });
+  const _texEyes = () => _efxCanvasTex('eyes', 512, (g, s) => {
+    for (const d of [-1, 1]) {
+      const x = s / 2 + d * s * 0.082, y = s * 0.565;
+      const r = g.createRadialGradient(x, y, 0, x, y, s * 0.075);
+      r.addColorStop(0, 'rgba(255,255,255,0.85)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = r; g.fillRect(x - s * 0.08, y - s * 0.08, s * 0.16, s * 0.16);
+      g.fillStyle = 'rgba(255,255,255,1)'; g.beginPath(); g.moveTo(x - d * s * 0.042, y + s * 0.014);
+      g.quadraticCurveTo(x, y - s * 0.03, x + d * s * 0.055, y - s * 0.032); g.quadraticCurveTo(x + d * s * 0.02, y + s * 0.026, x - d * s * 0.042, y + s * 0.014); g.fill();
+    }
+  });
+  function tickEmpressFxTextures(dt) {
+    const f = _efxTex.flow, l = _efxTex.lane;
+    if (f) f.offset.y = (f.offset.y - dt * 2.1) % 1;
+    if (l) l.offset.y = (l.offset.y + dt * 2.6) % 1;
+  }
+
+  const _gFlat = () => _efxG('flat', () => { const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); return g; });
+  const _gCyl = () => _efxG('cyl', () => new THREE.CylinderGeometry(1, 1, 1, 28, 1, true));
+  const _gTaper = () => _efxG('taper', () => new THREE.CylinderGeometry(0.55, 1, 1, 28, 1, true));
+  const _gBall = () => _efxG('ball', () => new THREE.SphereGeometry(1, 28, 20));
+  const _gFace = () => _efxG('face', () => new THREE.PlaneGeometry(1, 1));
+  // 螺旋光帶：沿 z 由 0 到 1，半徑 1（taper = 尾端收攏）
+  const _gHelix = (turns, width, taper) => _efxG(`helix${turns}_${width}_${taper}`, () => {
+    const N = Math.max(24, turns * 22), pos = new Float32Array(N * 18), uv = new Float32Array(N * 12);
+    const pt = (i, e) => { const t = i / N, a = t * turns * Math.PI * 2 + e * width, r = taper ? Math.pow(1 - t, 0.7) : 1; return [Math.cos(a) * r, Math.sin(a) * r, t]; };
+    for (let i = 0; i < N; i++) {
+      const q = [[i, 0], [i + 1, 0], [i + 1, 1], [i, 0], [i + 1, 1], [i, 1]];
+      q.forEach(([k, e], j) => { pos.set(pt(k, e), (i * 6 + j) * 3); uv.set([k / N, e], (i * 6 + j) * 2); });
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    return g;
+  });
+  // 粒子雲：mode = ball（球形炸開）／ring（貼地環狀）／column（向上飄升）
+  const _gCloud = (mode, n) => _efxG(`cloud_${mode}_${n}`, () => {
+    const pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, r = 0.35 + Math.random() * 0.65, u = Math.random() * 2 - 1, k = Math.sqrt(1 - u * u);
+      if (mode === 'ball') pos.set([Math.cos(a) * k * r, u * r, Math.sin(a) * k * r], i * 3);
+      else if (mode === 'ring') pos.set([Math.cos(a) * r, Math.random() * 0.12, Math.sin(a) * r], i * 3);
+      else pos.set([Math.cos(a) * r, Math.random(), Math.sin(a) * r], i * 3);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    return g;
+  });
+  const _setRingR = (m, r) => m.scale.set(r * 2 / 0.9, 1, r * 2 / 0.9);
+
+  // 發光疊加材質必須 fog:false，否則霧色會被加進畫面形成方塊
+  function _efx() {
+    const g = new THREE.Group(), mats = [];
+    g.userData = { mats };
+    // 藍色若用疊加，疊到金色光效或亮色地面會被洗成淡黃白；所以藍色系走一般混色墊底，白／金色才疊加發光
+    const isBlue = (c) => (c & 255) > 0xc0 && (c >> 16) < 0xa0;
+    const base = (color, opacity, map) => ({ color, opacity, map: map || null, transparent: true, blending: isBlue(color) ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const put = (m, color, parent) => { if (isBlue(color)) m.renderOrder = -1; mats.push(m.material); (parent || g).add(m); return m; };
+    return {
+      g,
+      mesh(geo, color, op, map, parent) {
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial(Object.assign(base(color, op, map), { side: THREE.DoubleSide })));
+        return put(m, color, parent);
+      },
+      sprite(color, op, size, map, parent) {
+        const m = new THREE.Sprite(new THREE.SpriteMaterial(base(color, op, map || _texGlow())));
+        m.scale.set(size, size, 1); return put(m, color, parent);
+      },
+      points(geo, color, op, size, parent) {
+        const m = new THREE.Points(geo, new THREE.PointsMaterial(Object.assign(base(color, op, _texGlow()), { size, sizeAttenuation: true })));
+        return put(m, color, parent);
+      }
+    };
+  }
+
+  // ── 一次性特效：createEmpressFx(kind)，anim(p, age, elapsed, opts)，p = 0..1 ──
+  const EMPRESS_FX = {
+    // 魂燈聚氣：光點吸入燈芯後閃亮
+    gather() {
+      const f = _efx();
+      const pt = f.points(_gCloud('ball', 26), 0x7fe9ff, 1, 0.9), gl = f.sprite(0x39bfff, 0, 8), hot = f.sprite(0xffffff, 0, 3);
+      f.g.userData.anim = (p) => {
+        const q = _sat(p / 0.6);
+        pt.scale.setScalar(0.2 + (1 - q) * 6.5); pt.rotation.y = p * 5; pt.material.opacity = q < 1 ? 0.25 + q * 0.75 : 0;
+        const k = _pulseIn(p, 0.6, 0.4); gl.material.opacity = k * 0.95; hot.material.opacity = k; gl.scale.setScalar(4 + k * 7);
+      };
+      return f.g;
+    },
+    // 藍色狐火花（出手、命中、衝刺撞擊共用；opts.scale 控制大小）
+    burst() {
+      const f = _efx();
+      const fl = f.sprite(0xffffff, 1, 6), gl = f.sprite(0x2f9dff, 1, 14), rg = f.sprite(0x86efff, 1, 4, _texRing());
+      const pt = f.points(_gCloud('ball', 44), 0x7fe2ff, 1, 1.3);
+      const petals = [];
+      for (let i = 0; i < 5; i++) { const m = f.mesh(_gFace(), 0x46b6ff, 0.8, _texRift()); m.rotation.y = (i / 5) * Math.PI; petals.push(m); }
+      f.g.userData.anim = (p) => {
+        const e = _easeOut(p), k = 1 - p;
+        fl.material.opacity = _sat(1 - p * 4); gl.material.opacity = k * k; rg.material.opacity = k; pt.material.opacity = k;
+        rg.scale.setScalar(3 + e * 17); gl.scale.setScalar(9 + e * 9); pt.scale.set(e * 9, e * 7 + p * p * 3, e * 9);
+        petals.forEach((m, i) => { m.scale.set(4 + e * 3, 3 + e * (9 + i % 3 * 2), 1); m.position.y = e * 3.4; m.material.opacity = k * k * 0.8; });
+      };
+      return f.g;
+    },
+    // 天光灼痕：貼地裂紋逐漸冷卻
+    scorch() {
+      const f = _efx();
+      const ck = f.mesh(_gFlat(), 0xffc14a, 0.9, _texCrack()), gl = f.mesh(_gFlat(), 0xff8a1e, 0.5, _texGlow());
+      ck.position.y = 0.32; gl.position.y = 0.28;
+      f.g.userData.anim = (p, a, el, o) => {
+        ck.rotation.y = o.seed || 0; ck.scale.set(17, 1, 17); gl.scale.set(19, 1, 19);
+        ck.material.opacity = (1 - p) * 0.9; gl.material.opacity = (1 - p) * (1 - p) * 0.45;
+      };
+      return f.g;
+    },
+    // 爪擊衝刺路徑：寬度＝實際判定（±13.5m），長度＝300 速 × 0.72s
+    lane() {
+      const f = _efx();
+      const ln = f.mesh(_gFlat(), 0x37b4ff, 0, _texLane()), nose = f.mesh(_gFlat(), 0xbff4ff, 0, _texRing());
+      nose.position.y = 0.42;
+      f.g.userData.anim = (p, age) => {
+        const grow = _easeOut(age / 0.24), k = p < 0.55 ? 0.45 + 0.55 * _sat(age / 0.3) : _sat((1 - p) / 0.45);
+        const len = 216 * grow; ln.scale.set(27, 1, Math.max(0.1, len)); ln.position.set(0, 0.36, len / 2); ln.material.opacity = k * 0.9;
+        _setRingR(nose, 13.5); nose.material.opacity = k;
+      };
+      return f.g;
+    },
+    // 狐形殘影（衝刺與瞬移共用；opts.delay 可依序浮現）
+    ghost() {
+      const f = _efx();
+      const mt = f.mesh(_gBall(), 0x3aaeff, 0.5).material;
+      const body = f.g.children[0]; body.scale.set(2.3, 2.2, 5.6); body.position.set(0, 12.2, 0);
+      const part = (geo, sx, sy, sz, x, y, z, rx, ry) => { const m = new THREE.Mesh(geo, mt); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, 0); f.g.add(m); };
+      const cone = _efxG('cone', () => new THREE.ConeGeometry(1, 1, 8));
+      part(_gBall(), 1.8, 1.7, 2.5, 0, 14.8, 6.8);
+      for (const s of [-1, 1]) part(cone, 0.75, 3.2, 0.75, s * 1.15, 17.2, 6);
+      for (let i = 0; i < 5; i++) { const n = (i - 2) / 2; part(cone, 1.5, 11, 1.5, n * 5, 16 - Math.abs(n) * 1.6, -9.5, -1.0, 0); }
+      f.g.userData.anim = (p, a, el, o) => {
+        const d = o.delay || 0, q = _sat((p - d) / (1 - d));
+        mt.opacity = p < d ? 0 : (1 - q) * (1 - q) * 0.5; if (mt.color.setHex) mt.color.setHex(o.gold ? 0xffc545 : 0x3aaeff);
+      };
+      return f.g;
+    },
+    // 混沌鐘時機提示：套在玩家身上的收縮圈，歸零瞬間即為衝刺時機
+    bellCue() {
+      const f = _efx();
+      const rg = f.mesh(_gFlat(), 0xffd35a, 1, _texRing()), inn = f.mesh(_gFlat(), 0x8df4ff, 1, _texRing()), gl = f.mesh(_gFlat(), 0x8df4ff, 0, _texGlow());
+      rg.position.y = 0.4; inn.position.y = 0.42; gl.position.y = 0.38;
+      f.g.userData.anim = (p, age, el) => {
+        const hot = p > 0.8;
+        _setRingR(rg, 6 + (1 - p) * 26); _setRingR(inn, 6); gl.scale.set(26, 1, 26);
+        if (rg.material.color.setHex) rg.material.color.setHex(hot ? 0x9ffbff : 0xffd35a);
+        inn.material.opacity = 0.55 + 0.45 * Math.sin(el * 20); gl.material.opacity = hot ? 0.9 : p * 0.25;
+      };
+      return f.g;
+    },
+    // 威壓：女皇法相自背後升起，金瞳睜開後消散
+    phantom() {
+      const f = _efx();
+      const au = f.sprite(0xff9a1e, 0, 110), fx = f.sprite(0xffb83a, 0, 92, _texPhantom()), rim = f.sprite(0x55c8ff, 0, 97, _texPhantom()), ey = f.sprite(0xfff0a0, 0, 92, _texEyes());
+      const waves = [0, 1, 2].map(() => f.mesh(_gFlat(), 0xffc53d, 0, _texRing()));
+      const sl = f.mesh(_gFlat(), 0xffc53d, 0, _texSeal(false)); sl.position.y = 0.4;
+      f.g.userData.anim = (p, age) => {
+        const k = _pulseIn(p, 0.22, 0.32), y = 20 + _easeOut(p, 2) * 24;
+        [au, fx, rim, ey].forEach((m) => { m.position.y = y; });
+        const s = 0.8 + _easeOut(p) * 0.25; fx.scale.set(92 * s, 92 * s, 1); rim.scale.set(97 * s, 97 * s, 1); ey.scale.set(92 * s, 92 * s, 1);
+        au.material.opacity = k * 0.22; fx.material.opacity = k * 0.9; rim.material.opacity = k * 0.3;
+        ey.material.opacity = _sat((p - 0.18) / 0.08) * _sat((1 - p) / 0.15);
+        waves.forEach((w, i) => { const q = _sat((p - i * 0.13) / 0.55); w.position.y = 0.4 + i * 0.05; _setRingR(w, 6 + _easeOut(q, 2) * 150); w.material.opacity = q > 0 ? (1 - q) * 0.95 : 0; });
+        sl.rotation.y = age * 0.6; sl.scale.set(64, 1, 64); sl.material.opacity = k * 0.75;
+      };
+      return f.g;
+    },
+    // 空間裂隙：撕開 → 吞吐光點 → 閉合
+    rift() {
+      const f = _efx();
+      const bl = f.sprite(0x2f8dff, 0, 30, _texRift()), go = f.sprite(0xffd15a, 0, 26, _texRift()), wh = f.sprite(0xffffff, 0, 22, _texRift());
+      const gl = f.sprite(0x3aa0ff, 0, 40), rg = f.mesh(_gFlat(), 0x7fdcff, 0, _texRing()), pt = f.points(_gCloud('ball', 40), 0xffe08a, 0, 1.3);
+      [bl, go, wh, gl, pt].forEach((m) => { m.position.y = 11; }); rg.position.y = 0.4;
+      f.g.userData.anim = (p) => {
+        const op = _easeOut(p / 0.22) * _easeOut((1 - p) / 0.45, 2);
+        bl.scale.set(34 * op + 0.5, 36, 1); go.scale.set(24 * op + 0.4, 31, 1); wh.scale.set(12 * op + 0.3, 26, 1);
+        bl.material.opacity = op; go.material.opacity = op * 0.9; wh.material.opacity = op; gl.material.opacity = op * 0.55;
+        const e = _easeOut(p); _setRingR(rg, 3 + e * 26); rg.material.opacity = 1 - p; pt.scale.setScalar(2 + e * 17); pt.material.opacity = 1 - p;
+      };
+      return f.g;
+    },
+    // 時間之力：時鐘陣展開，指針倒轉後凝滯，外圈光點停在半空
+    clock() {
+      const f = _efx();
+      const dial = f.mesh(_gFlat(), 0x7fe6ff, 0, _texSeal(true)), rim = f.mesh(_gFlat(), 0xffd76a, 0, _texRing()), gl = f.mesh(_gFlat(), 0x2a78ff, 0, _texGlow());
+      const hand = (len, w, col) => { const pv = new THREE.Group(); const m = f.mesh(_gFlat(), col, 0, _texLine(), pv); m.scale.set(len, 1, w); m.position.x = len / 2 - 1; pv.position.y = 0.6; f.g.add(pv); return { pv, m }; };
+      const hl = hand(13, 1.8, 0xffffff), hs = hand(8.5, 2.4, 0xffd76a);
+      const motes = []; for (let i = 0; i < 12; i++) motes.push(f.sprite(i % 3 ? 0x8ff0ff : 0xffe08a, 0, 2.2));
+      dial.position.y = 0.45; rim.position.y = 0.5; gl.position.y = 0.4;
+      f.g.userData.anim = (p, age, el) => {
+        const k = _pulseIn(p, 0.12, 0.3), e = _easeOut(p / 0.22), turn = _easeOut(p / 0.75, 3);
+        dial.scale.set(34 * e, 1, 34 * e); dial.rotation.y = turn * 1.4; dial.material.opacity = k; _setRingR(rim, 17 * e + 0.1); rim.material.opacity = k * 0.9;
+        gl.scale.set(40, 1, 40); gl.material.opacity = k * 0.4;
+        hl.pv.rotation.y = turn * Math.PI * 7; hs.pv.rotation.y = 1.2 + turn * Math.PI * 2; hl.m.material.opacity = hs.m.material.opacity = k;
+        motes.forEach((m, i) => { const a = (i / 12) * Math.PI * 2 + turn * 2.2; m.position.set(Math.cos(a) * 15, 1.5 + turn * (2.5 + (i * 5 % 7)), Math.sin(a) * 15); m.material.opacity = k * (0.7 + 0.3 * Math.sin(el * 6 + i)); });
+      };
+      return f.g;
+    }
+  };
+  function createEmpressFx(kind) { return EMPRESS_FX[kind](); }
+
+  // 【九尾魂燈】魂火彈：白熱核心＋藍焰光暈＋雙螺旋拖尾
   function createFoxBlueLampBoltMesh() {
-    const grp = new THREE.Group();
-    const core = new THREE.Mesh(new THREE.SphereGeometry(1.8, 10, 8), new THREE.MeshBasicMaterial({ color: 0xe6fbff }));
-    const shell = new THREE.Mesh(new THREE.SphereGeometry(2.7, 10, 8), new THREE.MeshBasicMaterial({ color: 0x2ec8ff, transparent: true, opacity: 0.65, depthWrite: false }));
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(2.4, 14.0, 10, 1, true), new THREE.MeshBasicMaterial({ map: _getEmpressBlueFlameTex(), color: 0x38b6ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
-    tail.rotation.x = -Math.PI * 0.5; tail.position.z = -7.0;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.22, 6, 18), new THREE.MeshBasicMaterial({ color: 0x8cf4ff, transparent: true, opacity: 0.9 }));
-    grp.add(core, shell, tail, ring);
-    grp.userData = { ring };
-    return grp;
+    const f = _efx();
+    const halo = f.sprite(0x1f8cff, 0.95, 13), inner = f.sprite(0x9cf3ff, 1, 6);
+    const core = f.mesh(_gBall(), 0xffffff, 1); core.scale.setScalar(1.25);
+    const tail = f.mesh(_gTaper(), 0x2b98ff, 0.85, _texFlow()); tail.rotation.x = -Math.PI * 0.5; tail.scale.set(2.1, 17, 2.1); tail.position.z = -8.5;
+    const spin = new THREE.Group(); f.g.add(spin);
+    for (let i = 0; i < 2; i++) {
+      const h = f.mesh(_gHelix(3, 0.55, true), i ? 0xffffff : 0x59d8ff, 0.9, _texLine(), spin);
+      h.scale.set(2.7, 2.7, -20); h.rotation.z = i * Math.PI;
+    }
+    const ring = f.sprite(0x8cf4ff, 0.7, 8, _texRing());
+    f.g.userData.ring = ring;
+    f.g.userData.anim = (el, i) => {
+      spin.rotation.z = el * 13; const k = 1 + Math.sin(el * 31 + i * 1.7) * 0.13;
+      halo.scale.set(13 * k, 13 * k, 1); inner.scale.set(6 * k, 6 * k, 1); ring.scale.set(6.5 + (el * 2.4 + i * 0.3) % 1 * 5, 6.5 + (el * 2.4 + i * 0.3) % 1 * 5, 1);
+      ring.material.opacity = 0.85 * (1 - (el * 2.4 + i * 0.3) % 1);
+    };
+    return f.g;
   }
 
-  // 【天光】天上裂縫降下 60 速追蹤神光柱！
+  // 【天光】蒼穹撕裂＋螺旋神光柱；地面亮圈＝8.5m 判定
   function createEmpressHeavenLightMesh() {
-    const grp = new THREE.Group();
-    const blueTex = _getEmpressBlueFlameTex();
-    const skyRift = new THREE.Mesh(new THREE.PlaneGeometry(36, 12), new THREE.MeshBasicMaterial({ color: 0xdcf8ff, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false }));
-    skyRift.rotation.x = Math.PI * 0.5; skyRift.position.y = 95;
-    const riftHalo = new THREE.Mesh(new THREE.TorusGeometry(18, 1.2, 6, 28), new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.88, depthWrite: false }));
-    riftHalo.rotation.x = Math.PI * 0.5; riftHalo.position.y = 94.5;
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.4, 96, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xfffef0, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false }));
-    core.position.y = 48;
-    const mid = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 8.2, 96, 14, 1, true), new THREE.MeshBasicMaterial({ map: blueTex, color: 0xffe066, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }));
-    mid.position.y = 48;
-    const outer = new THREE.Mesh(new THREE.CylinderGeometry(9.2, 11.2, 96, 14, 1, true), new THREE.MeshBasicMaterial({ map: blueTex, color: 0x4fd4ff, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false }));
-    outer.position.y = 48;
+    const f = _efx();
+    const sky = new THREE.Group(); sky.position.y = 95; f.g.add(sky);
+    const skyRift = f.mesh(_gFlat(), 0xffffff, 0.95, _texRift(), sky), riftGold = f.mesh(_gFlat(), 0xffb52e, 0.9, _texRift(), sky), riftHalo = f.mesh(_gFlat(), 0xffd76a, 0.85, _texSeal(false), sky);
+    riftHalo.position.y = 1.5; const skyGlow = f.sprite(0xffc84a, 0.5, 90, null, sky);
+    const shaft = new THREE.Group(); f.g.add(shaft);
+    const cyl = (r, col, op, map) => { const m = f.mesh(_gCyl(), col, op, map, shaft); m.scale.set(r, 96, r); m.position.y = 48; m.rotation.x = Math.PI; return m; };
+    const core = cyl(1.7, 0xffe6a8, 0.4), mid = cyl(4.8, 0xffcf4a, 0.75, _texFlow()), outer = cyl(8.2, 0x45b8ff, 0.42, _texFlow());
+    const coil = new THREE.Group(); shaft.add(coil);
+    for (let i = 0; i < 2; i++) { const h = f.mesh(_gHelix(5, 0.42, false), i ? 0x66d9ff : 0xffe28a, 0.85, _texLine(), coil); h.rotation.x = -Math.PI / 2; h.rotation.z = i * Math.PI; h.scale.set(7.2, 7.2, 96); }
     const rings = [];
-    const rMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.86, depthWrite: false });
-    for (let i = 0; i < 5; i++) {
-      const rg = new THREE.Mesh(new THREE.TorusGeometry(9.6, 0.45, 6, 24), rMat);
-      rg.rotation.x = Math.PI * 0.5; rg.position.y = (i / 5) * 95;
-      grp.add(rg); rings.push({ mesh: rg, phase: i / 5 });
-    }
-    grp.add(skyRift, riftHalo, core, mid, outer);
-    grp.userData = { skyRift, riftHalo, core, mid, outer, rings, blueTex };
-    return grp;
+    for (let i = 0; i < 5; i++) rings.push({ mesh: f.mesh(_gFlat(), 0xffe28a, 0.8, _texRing(), shaft), phase: i / 5 });
+    const edge = f.mesh(_gFlat(), 0xffe9a0, 1, _texRing()), pool = f.mesh(_gFlat(), 0xffc23a, 0.8, _texGlow());
+    edge.position.y = 0.45; pool.position.y = 0.38; _setRingR(edge, 8.5); pool.scale.set(24, 1, 24);
+    const hit = f.sprite(0xffc860, 0.45, 18), pt = f.points(_gCloud('column', 46), 0xffe28a, 0.95, 1.1); hit.position.y = 1.5;
+    Object.assign(f.g.userData, { skyRift, riftHalo, core, mid, outer, rings });
+    f.g.userData.anim = (el, age, life) => {
+      const open = _easeOut(age / 0.45), close = _sat(life / 0.4), k = open * close, r = (0.3 + 0.7 * open) * close;
+      skyRift.scale.set(20 * k + 1, 1, 74); riftGold.scale.set(34 * k + 1, 1, 84); riftHalo.scale.set(66 * k + 1, 1, 66 * k + 1); riftHalo.rotation.y = el * 0.7; skyGlow.material.opacity = 0.5 * k;
+      shaft.scale.set(r + 0.001, 1, r + 0.001); coil.rotation.y = -el * 5; core.material.opacity = 0.34 + Math.sin(el * 40) * 0.08;
+      rings.forEach((q) => { const t = (q.phase + 1 - (el * 0.95) % 1) % 1; q.mesh.position.y = t * 95; _setRingR(q.mesh, 8.4 + (1 - t) * 2.2); });
+      edge.material.opacity = close; hit.scale.setScalar((16 + Math.sin(el * 27) * 3) * r + 0.01);
+      pt.scale.set(8.5, 9 + Math.sin(el * 4) * 2, 8.5); pt.rotation.y = el * 2.2; pt.position.y = (el * 6) % 3; pt.material.opacity = 0.9 * k;
+    };
+    return f.g;
   }
 
-  // 【妖燈光束】嘴巴射出的湛藍螺旋魂火光束！
+  // 【妖燈光束】z 軸長度由 main.js 縮放，所以只使用平面環與精靈，避免被拉長變形；外層半徑＝5.2m 判定
   function createFoxBlueBeamMesh() {
-    const grp = new THREE.Group();
-    const blueTex = _getEmpressBlueFlameTex();
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 1.0, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xeefcff, transparent: true, opacity: 0.98, side: THREE.DoubleSide, depthWrite: false }));
-    core.rotation.x = Math.PI * 0.5; core.position.z = 0.5;
-    const mid = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 1.0, 14, 1, true), new THREE.MeshBasicMaterial({ map: blueTex, color: 0x38c8ff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
-    mid.rotation.x = Math.PI * 0.5; mid.position.z = 0.5;
-    const outer = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.6, 1.0, 14, 1, true), new THREE.MeshBasicMaterial({ map: blueTex, color: 0x1266ff, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }));
-    outer.rotation.x = Math.PI * 0.5; outer.position.z = 0.5;
-    const muzzleGrp = new THREE.Group();
-    const muzzleRing1 = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.32, 8, 24), new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.94, depthWrite: false }));
-    const muzzleRing2 = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.22, 6, 6), new THREE.MeshBasicMaterial({ color: 0x2288ff, transparent: true, opacity: 0.85, depthWrite: false }));
-    muzzleGrp.add(muzzleRing1, muzzleRing2);
+    const f = _efx();
+    const tube = new THREE.Group(); f.g.add(tube);
+    const cyl = (r, col, op, map) => { const m = f.mesh(_gCyl(), col, op, map, tube); m.rotation.x = Math.PI * 0.5; m.position.z = 0.5; m.scale.set(r, 1, r); return m; };
+    const core = cyl(1.2, 0xf2fdff, 0.95), mid = cyl(2.9, 0x3cc6ff, 0.85, _texFlow()), outer = cyl(5.2, 0x1a5cff, 0.5, _texFlow());
+    const coil = new THREE.Group(); tube.add(coil);
+    for (let i = 0; i < 2; i++) { const h = f.mesh(_gHelix(9, 0.5, false), i ? 0xffffff : 0x63dcff, 0.85, _texLine(), coil); h.scale.set(4.1, 4.1, 1); h.rotation.z = i * Math.PI; }
     const pulseRings = [];
-    const prMat = new THREE.MeshBasicMaterial({ color: 0x8cf4ff, transparent: true, opacity: 0.88, depthWrite: false });
-    for (let r = 0; r < 5; r++) {
-      const rg = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.24, 6, 18), prMat);
-      rg.position.z = (r + 0.5) / 5;
-      grp.add(rg); pulseRings.push({ mesh: rg, phase: r / 5 });
-    }
-    grp.add(core, mid, outer, muzzleGrp);
-    grp.userData = { core, mid, outer, muzzleGrp, muzzleRing1, muzzleRing2, pulseRings, blueTex };
-    return grp;
+    for (let r = 0; r < 7; r++) pulseRings.push({ mesh: f.mesh(_gFace(), 0x9df2ff, 0.9, _texRing(), tube), phase: r / 7 });
+    const muzzleGrp = new THREE.Group(); f.g.add(muzzleGrp);
+    const muzzleRing1 = f.mesh(_gFace(), 0x9df2ff, 0.95, _texSeal(false), muzzleGrp), muzzleRing2 = f.mesh(_gFace(), 0x2f7dff, 0.9, _texRing(), muzzleGrp);
+    const flare = f.sprite(0x49b8ff, 1, 26), hot = f.sprite(0xffffff, 1, 10), end = f.sprite(0x49b8ff, 1, 34), endHot = f.sprite(0xffffff, 1, 14), endRing = f.sprite(0x9df2ff, 1, 20, _texRing());
+    end.position.z = endHot.position.z = endRing.position.z = 1;
+    Object.assign(f.g.userData, { core, mid, outer, muzzleGrp, muzzleRing1, muzzleRing2, pulseRings });
+    f.g.userData.anim = (el, age, left) => {
+      const on = _easeOut(age / 0.28) * _sat(left / 0.3), k = Math.max(0.02, on) * (1 + Math.sin(el * 46) * 0.05);
+      tube.scale.set(k, k, 1); coil.rotation.z = el * 9;
+      pulseRings.forEach((q) => { const t = (q.phase + el * 1.5) % 1; q.mesh.position.z = t; q.mesh.scale.set(10 + t * 5, 10 + t * 5, 1); q.mesh.material.opacity = 0.9 * Math.sin(t * Math.PI); });
+      muzzleRing1.rotation.z = el * 3; muzzleRing2.rotation.z = -el * 5; muzzleRing1.scale.setScalar(17 * on + 0.1); muzzleRing2.scale.setScalar(13 * on + (el * 3 % 1) * 6);
+      flare.scale.set(26 * k, 26 * k, 1); hot.scale.set(10 * k, 10 * k, 1); end.scale.set(34 * k, 34 * k, 1); endHot.scale.set(14 * k, 14 * k, 1);
+      const w = (el * 2.6) % 1; endRing.scale.set(14 + w * 34, 14 + w * 34, 1); endRing.material.opacity = (1 - w) * on;
+    };
+    return f.g;
   }
 
-  // 【爪擊】300 速奔襲藍色五刃裂空狐爪！
+  // 【爪擊】五道裂空爪痕：由細到寬撕開，尾段錯位碎散
   function createFoxBlueClawMesh() {
-    const grp = new THREE.Group();
-    const outerMat = new THREE.MeshBasicMaterial({ color: 0x1e96ff, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false });
+    const f = _efx();
+    const shape = _efxG('clawShape', () => { const sh = new THREE.Shape(); sh.moveTo(-1, -0.2); sh.quadraticCurveTo(0, 0.42, 1, -0.2); sh.quadraticCurveTo(0, 0.1, -1, -0.2); return new THREE.ShapeGeometry(sh, 16); });
+    const blades = [];
     for (let i = -2; i <= 2; i++) {
-      const sc = 1.0 - Math.abs(i) * 0.13;
-      const sh = new THREE.Shape();
-      sh.moveTo(-6.2 * sc, -0.45); sh.quadraticCurveTo(0, 1.9 * sc, 6.2 * sc, -0.45); sh.quadraticCurveTo(0, 0.75 * sc, -6.2 * sc, -0.45);
-      const oa = new THREE.Mesh(new THREE.ShapeGeometry(sh, 10), outerMat); oa.position.set(0, i * 0.95, 0);
-      const ia = new THREE.Mesh(new THREE.ShapeGeometry(sh, 10), coreMat); ia.position.set(0, i * 0.95, 0.08); ia.scale.set(0.92, 0.55, 1);
-      grp.add(oa, ia);
+      const pv = new THREE.Group(); f.g.add(pv);
+      const a = f.mesh(shape, 0x1c7dff, 0.95, null, pv), b = f.mesh(shape, 0x6fe4ff, 0.95, null, pv), c = f.mesh(shape, 0xffffff, 1, null, pv);
+      const w = 10.5 - Math.abs(i) * 1.5; a.scale.set(w * 1.12, 7.5, 1); b.scale.set(w, 5, 1); c.scale.set(w * 0.9, 2.2, 1); b.position.z = 0.1; c.position.z = 0.2;
+      blades.push({ pv, i, m: [a.material, b.material, c.material] });
     }
-    grp.userData = { outerMat, coreMat };
-    return grp;
+    const gl = f.sprite(0x1668ff, 0.45, 30), pt = f.points(_gCloud('ball', 40), 0x8feaff, 1, 1.2);
+    f.g.userData.outerMat = blades[0].m[0]; f.g.userData.coreMat = blades[0].m[2];
+    f.g.userData.anim = (age, life) => {
+      const e = _easeOut(age / 0.16), end = _sat(life / 0.5), br = 1 - end;
+      blades.forEach((b) => {
+        const q = _easeOut((age - (b.i + 2) * 0.025) / 0.16);
+        b.pv.scale.set(0.1 + q * 0.9 + br * 0.5, 0.15 + q * 0.85 * end, 1); b.pv.position.set(b.i * br * 4, b.i * (1.7 + br * 2.4), -Math.abs(b.i) * 0.7); b.pv.rotation.z = 0.32 + b.i * br * 0.22;
+        b.m.forEach((m) => { m.opacity = end; });
+      });
+      gl.material.opacity = 0.45 * end; pt.scale.set(11 * e + br * 8, 7 * e + br * 8, 6); pt.position.z = -5; pt.material.opacity = end;
+    };
+    return f.g;
   }
 
-  // 【混沌鐘】（蓋住女皇全身的巨型上古黃金混沌鐘＋全場神光擴散波！）
+  // 【混沌鐘】自天而降罩住女皇 → 三圈符文依序點亮 → 收縮蓄爆 → 多層金色音波
   function createChaosBellMesh() {
-    const grp = new THREE.Group();
+    const f = _efx();
+    const bell = new THREE.Group(); f.g.add(bell);
     const bellMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xc27808, emissiveIntensity: 0.82, metalness: 0.92, roughness: 0.16, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
-    const bellBody = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 13.5, 19.5, 24, 1, true), bellMat);
-    bellBody.position.y = 10.5;
-    const bellTop = new THREE.Mesh(new THREE.SphereGeometry(8.6, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), bellMat);
-    bellTop.position.y = 20.2;
-    const bellRim = new THREE.Mesh(new THREE.TorusGeometry(13.5, 0.95, 8, 32), new THREE.MeshBasicMaterial({ color: 0xfff8cc }));
-    bellRim.rotation.x = Math.PI * 0.5; bellRim.position.y = 0.8;
-    const runeBand = new THREE.Mesh(new THREE.TorusGeometry(11.4, 0.45, 6, 32), new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.9 }));
-    runeBand.rotation.x = Math.PI * 0.5; runeBand.position.y = 10.0;
-    const waveDome = new THREE.Mesh(new THREE.SphereGeometry(15.0, 18, 14), new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false }));
-    waveDome.position.y = 8.0;
-    grp.add(bellBody, bellTop, bellRim, runeBand, waveDome);
-    grp.userData = { bellBody, runeBand, waveDome };
-    return grp;
+    // 鐘形剖面以多段圓台堆疊：肩窄、腰直、口沿外擴
+    const prof = [[0, 14.6], [2.2, 13.2], [6, 11.8], [12, 10.9], [17, 10], [20.5, 8.2], [23, 5], [24, 1.2]];
+    const bellBody = new THREE.Group(); bell.add(bellBody);
+    for (let i = 0; i < prof.length - 1; i++) {
+      const [y0, r0] = prof[i], [y1, r1] = prof[i + 1];
+      const m = new THREE.Mesh(_efxG(`bell${i}`, () => new THREE.CylinderGeometry(r1, r0, y1 - y0, 32, 1, true)), bellMat); m.position.y = (y0 + y1) / 2; bellBody.add(m);
+    }
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2, m = new THREE.Mesh(_efxG('bellRib', () => new THREE.BoxGeometry(0.5, 8, 0.5)), bellMat); m.position.set(Math.cos(a) * 11.3, 10.4, Math.sin(a) * 11.3); bellBody.add(m); }
+    const torus = (r) => _efxG(`bellRing${r}`, () => new THREE.TorusGeometry(r, 0.42, 8, 48));
+    const bands = [[14.6, 0.6], [11.9, 6.2], [10.9, 14.5]].map(([r, y]) => { const m = f.mesh(torus(r), 0x8df4ff, 0.2, null, bell); m.rotation.x = Math.PI / 2; m.position.y = y; return m; });
+    const runeBand = f.mesh(_gFlat(), 0xffdf80, 0.9, _texSeal(false)); runeBand.position.y = 0.5;
+    const waveDome = f.mesh(_gBall(), 0xffc23a, 0); waveDome.position.y = 8;
+    const aura = f.sprite(0xffb52e, 0.4, 60), flash = f.sprite(0xffffff, 0, 60); aura.position.y = flash.position.y = 12;
+    const waves = [0, 1, 2, 3].map((i) => f.mesh(_gFlat(), i % 2 ? 0x7fe6ff : 0xffcf4a, 0, _texRing()));
+    const pt = f.points(_gCloud('ring', 90), 0xffe28a, 0, 2.4);
+    f.g.userData.mats.push(bellMat);
+    Object.assign(f.g.userData, { bellBody, runeBand, waveDome });
+    // charge：0..1 蓄力；blast：0..1 爆發（尚未爆發傳 -1）
+    f.g.userData.anim = (el, charge, blast) => {
+      if (blast < 0) {
+        const drop = _easeOut(charge / 0.34, 2), sq = charge > 0.8 ? (charge - 0.8) / 0.2 : 0;
+        bell.visible = true; bell.position.y = (1 - drop) * 62; bell.scale.set(1 - sq * 0.16, 1 - sq * 0.08, 1 - sq * 0.16); bellBody.rotation.y = el * 1.6 + sq * 2;
+        bellMat.opacity = 0.35 + drop * 0.5; bellMat.emissiveIntensity = 0.6 + charge * 0.4 + sq * 0.7;
+        bands.forEach((b, i) => { b.material.opacity = charge > 0.34 + i * 0.16 ? 1 : 0.15; });
+        runeBand.scale.set(46 * drop + 1, 1, 46 * drop + 1); runeBand.rotation.y = -el * 1.5; runeBand.material.opacity = drop * 0.9;
+        waveDome.scale.setScalar(20 - sq * 6); waveDome.material.opacity = sq * 0.2; aura.material.opacity = 0.25 + charge * 0.4; aura.scale.setScalar(60 - sq * 18);
+        flash.material.opacity = sq * sq * 0.8; flash.scale.setScalar(40 - sq * 16); waves.forEach((w) => { w.material.opacity = 0; }); pt.material.opacity = 0;
+      } else {
+        const e = _easeOut(blast, 2), k = 1 - blast;
+        bell.position.y = 0; bell.visible = blast < 0.55; bell.scale.setScalar(1 + blast * 0.35); bellMat.opacity = _sat(1 - blast / 0.5) * 0.85;
+        bands.forEach((b) => { b.material.opacity = k; });
+        waveDome.scale.setScalar(16 + e * 230); waveDome.material.opacity = k * k * 0.12; runeBand.scale.set(46 + e * 260, 1, 46 + e * 260); runeBand.material.opacity = k * 0.8;
+        aura.scale.setScalar(60 + e * 110); aura.material.opacity = k * 0.8; flash.scale.setScalar(70 + e * 90); flash.material.opacity = _sat(1 - blast * 3.4);
+        waves.forEach((w, i) => { const q = _sat((blast - i * 0.12) / 0.62); w.position.y = 0.6 + i * 3.2; _setRingR(w, 14 + _easeOut(q, 2) * 250); w.material.opacity = q > 0 ? 1 - q : 0; });
+        pt.scale.set(14 + e * 170, 40 * e + 1, 14 + e * 170); pt.material.opacity = k;
+      }
+    };
+    return f.g;
   }
 
-  // 🌟 【幻日墮落】整個遊戲目前最華麗的大招：300×300m 超大黃金幻日（半徑 150m！沸騰太陽表面＋雙層日冕＋12道日珥火環＋3道巨型星軌神環！）
+  // 🌟 【幻日墮落】300×300m 幻日：沸騰本體＋發光日冕＋旋轉光芒＋星軌神環＋墜落火尾
   function createIllusionSunMesh(radius = 150.0) {
-    const grp = new THREE.Group();
-    const s = radius / 150.0;
-    const surfTex = _getEmpressSunSurfTex();
-
-    // 1. 300×300m 沸騰黃金太陽本體（半徑 150m）
-    const photosphere = new THREE.Mesh(
-      new THREE.SphereGeometry(150 * s, 28, 22),
-      new THREE.MeshBasicMaterial({ map: surfTex, color: 0xffe888 })
-    );
-    // 2. 外層半透明耀眼日冕光球
-    const corona = new THREE.Mesh(
-      new THREE.SphereGeometry(168 * s, 24, 18),
-      new THREE.MeshBasicMaterial({ color: 0xff8c18, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
-    );
-    // 3. 三道遮天蔽日的交錯旋轉【太古星軌神環】（直徑高達 460m！）
-    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(186 * s, 4.2 * s, 8, 56), new THREE.MeshBasicMaterial({ color: 0xfff6b8, transparent: true, opacity: 0.9, depthWrite: false }));
-    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(212 * s, 3.2 * s, 8, 56), new THREE.MeshBasicMaterial({ color: 0xff981c, transparent: true, opacity: 0.82, depthWrite: false }));
-    ring2.rotation.x = Math.PI * 0.42; ring2.rotation.y = 0.5;
-    const ring3 = new THREE.Mesh(new THREE.TorusGeometry(236 * s, 2.6 * s, 8, 56), new THREE.MeshBasicMaterial({ color: 0x62e2ff, transparent: true, opacity: 0.72, depthWrite: false }));
-    ring3.rotation.x = -Math.PI * 0.38; ring3.rotation.z = 0.7;
-
-    // 4. 12 道從太陽表面噴湧而出的巨型【日珥烈焰弧】
-    const flaresGrp = new THREE.Group();
-    const flareMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.78, depthWrite: false });
-    for (let f = 0; f < 12; f++) {
-      const a = (f / 12) * Math.PI * 2;
-      const fl = new THREE.Mesh(new THREE.TorusGeometry(32 * s, 3.6 * s, 6, 18, Math.PI), flareMat);
-      fl.position.set(Math.cos(a) * 144 * s, (f % 3 - 1) * 42 * s, Math.sin(a) * 144 * s);
-      fl.rotation.y = -a + Math.PI * 0.5;
-      flaresGrp.add(fl);
+    const f = _efx(), grp = f.g, s = radius / 150.0, surfTex = _getEmpressSunSurfTex();
+    const photosphere = new THREE.Mesh(_gBall(), new THREE.MeshBasicMaterial({ map: surfTex, color: 0xffe9a0, fog: false }));
+    photosphere.scale.setScalar(150 * s); grp.add(photosphere); grp.userData.mats.push(photosphere.material);
+    const corona = f.sprite(0xff8a1c, 0.95, 620 * s), halo = f.sprite(0xffd870, 0.7, 460 * s), rays = f.sprite(0xffb640, 0.75, 780 * s, _texRays()), rays2 = f.sprite(0xff6a14, 0.6, 660 * s, _texRays());
+    const skin = f.mesh(_gBall(), 0xffa428, 0.55, _texFlow()); skin.scale.setScalar(154 * s);
+    const ring = (r, w, col, op) => f.mesh(_efxG(`sunRing${r}`, () => new THREE.TorusGeometry(r, w, 8, 72)), col, op);
+    const ring1 = ring(186, 2.6, 0xfff0a8, 0.9), ring2 = ring(212, 2.0, 0xff981c, 0.85), ring3 = ring(236, 1.6, 0x4fc8ff, 0.8);
+    [ring1, ring2, ring3].forEach((r) => r.scale.setScalar(s));
+    const flaresGrp = new THREE.Group(); grp.add(flaresGrp);
+    const fg = _efxG('sunFlare', () => new THREE.TorusGeometry(32, 1.3, 6, 28, Math.PI));
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2, y = (i % 3 - 1) * 0.42, k = Math.sqrt(1 - y * y), fl = f.mesh(fg, i % 2 ? 0xffc23a : 0xff7a1c, 0.8, null, flaresGrp);
+      fl.position.set(Math.cos(a) * 148 * s * k, y * 148 * s, Math.sin(a) * 148 * s * k); fl.rotation.y = -a + Math.PI * 0.5; fl.scale.setScalar(s * (0.8 + (i % 4) * 0.22));
     }
-
-    grp.add(photosphere, corona, ring1, ring2, ring3, flaresGrp);
-    grp.userData = { photosphere, corona, ring1, ring2, ring3, flaresGrp, surfTex };
+    const wake = f.mesh(_gTaper(), 0xff8a1c, 0.6, _texFlow()); wake.scale.set(146 * s, 330 * s, 146 * s); wake.position.y = 175 * s;
+    Object.assign(grp.userData, { photosphere, corona, ring1, ring2, ring3, flaresGrp, surfTex });
+    grp.userData.anim = (el, p) => {
+      photosphere.rotation.set(el * 0.16, el * 0.48, 0); skin.rotation.y = -el * 0.6; flaresGrp.rotation.y = -el * 0.35;
+      ring1.rotation.set(1.2, 0, el * 0.85); ring2.rotation.set(Math.PI * 0.42, 0.5 - el * 0.72, 0); ring3.rotation.set(-Math.PI * 0.38 + el * 0.65, 0, 0.7);
+      const b = 1 + Math.sin(el * 7) * 0.04 + p * 0.12; corona.scale.set(620 * s * b, 620 * s * b, 1); halo.scale.set(460 * s * b, 460 * s * b, 1);
+      rays.material.rotation = el * 0.12; rays2.material.rotation = -el * 0.19; wake.material.opacity = 0.25 + p * 0.5; wake.rotation.y = el * 0.9;
+    };
     return grp;
   }
 
-  // 【幻日墮落】地面 300×300m 太陽神印預警陣＋貫穿蒼穹 450m 金光柱！
+  // 【幻日墮落】預警：外圈固定＝判定邊界；內圈分四段收緊；裂紋隨墜落蔓延
   function createIllusionSunWarnMesh(size = 300.0) {
-    const grp = new THREE.Group();
-    const disc = new THREE.Mesh(
-      new THREE.PlaneGeometry(size, size),
-      new THREE.MeshBasicMaterial({ map: _getEmpressSunWarnTex(), transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false })
-    );
-    disc.rotation.x = -Math.PI * 0.5; disc.position.y = 0.35;
-    const innerCountdown = new THREE.Mesh(
-      new THREE.RingGeometry(size * 0.44, size * 0.48, 48),
-      new THREE.MeshBasicMaterial({ color: 0xfff8cc, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
-    );
-    innerCountdown.rotation.x = -Math.PI * 0.5; innerCountdown.position.y = 0.45;
-    const skyPillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(size * 0.08, size * 0.16, 440, 16, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
-    );
-    skyPillar.position.y = 220;
-    grp.add(disc, innerCountdown, skyPillar);
-    grp.userData = { disc, innerCountdown, skyPillar };
+    const f = _efx(), grp = f.g;
+    const disc = new THREE.Mesh(_gFlat(), new THREE.MeshBasicMaterial({ map: _getEmpressSunWarnTex(), transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+    disc.scale.set(size, 1, size); disc.position.y = 0.35; grp.add(disc); grp.userData.mats.push(disc.material);
+    const edge = f.mesh(_gFlat(), 0xffe07a, 1, _texRing()), innerCountdown = f.mesh(_gFlat(), 0xffffff, 1, _texRing()), crack = f.mesh(_gFlat(), 0xff7a1c, 0, _texCrack()), glow = f.mesh(_gFlat(), 0xff9a2a, 0, _texGlow());
+    const skyPillar = f.mesh(_gTaper(), 0xffc23a, 0.35, _texFlow()); skyPillar.scale.set(size * 0.13, 440, size * 0.13); skyPillar.position.y = 220;
+    edge.position.y = 0.6; innerCountdown.position.y = 0.65; crack.position.y = 0.5; glow.position.y = 0.45; _setRingR(edge, size / 2); glow.scale.set(size, 1, size);
+    Object.assign(grp.userData, { disc, innerCountdown, skyPillar });
+    grp.userData.anim = (el, p) => {
+      const q = p * 4, st = Math.floor(q), step = Math.min(1, (st + _easeOut((q - st) / 0.35)) / 4);
+      disc.rotation.y = el * 0.55; _setRingR(innerCountdown, size * 0.5 * Math.max(0.04, 1 - step));
+      edge.material.opacity = 0.7 + 0.3 * Math.sin(el * (6 + p * 22)); const c = size * (0.25 + 0.75 * step); crack.scale.set(c, 1, c); crack.material.opacity = 0.3 + step * 0.7; glow.material.opacity = p * p * 0.8;
+      skyPillar.rotation.y = el; skyPillar.material.opacity = 0.35 * (1 - p * 0.6);
+    };
     return grp;
   }
 
-  // 🌟 【幻日墮落】超新星級耀斑大爆炸（橫掃整個 500×500m 聖殿的史詩終極爆破！）
+  // 🌟 【幻日墮落】爆炸：白光一瞬 → 火球與衝擊波 → 火柱、餘燼、灼地裂紋
   function createIllusionSunExplosionMesh(scale = 1.0) {
-    const grp = new THREE.Group();
-    const s = scale;
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfffef0, transparent: true, opacity: 0.96, depthWrite: false });
-    const domeMat = new THREE.MeshBasicMaterial({ color: 0xff981c, transparent: true, opacity: 0.72, depthWrite: false });
-    const pillarMat = new THREE.MeshBasicMaterial({ map: _getLavaFlameScrollTex(), color: 0xffd23f, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
-    const ringMatA = new THREE.MeshBasicMaterial({ color: 0xfff5b8, transparent: true, opacity: 0.94, depthWrite: false });
-    const ringMatB = new THREE.MeshBasicMaterial({ color: 0xff5a12, transparent: true, opacity: 0.86, depthWrite: false });
-    const ringMatC = new THREE.MeshBasicMaterial({ color: 0x62e2ff, transparent: true, opacity: 0.82, depthWrite: false });
-
-    const core = new THREE.Mesh(new THREE.SphereGeometry(52 * s, 18, 14), coreMat);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(85 * s, 20, 16), domeMat);
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(36 * s, 68 * s, 260 * s, 18, 1, true), pillarMat);
-    pillar.position.y = 130 * s;
+    const f = _efx(), grp = f.g, s = scale;
+    const flash = f.sprite(0xffffff, 1, 420 * s), bloom = f.sprite(0xffa630, 1, 500 * s), rays = f.sprite(0xffd870, 1, 520 * s, _texRays());
+    const core = f.mesh(_gBall(), 0xfff2c0, 0.9), dome = f.mesh(_gBall(), 0xff7a18, 0.6, _texFlow()), pillar = f.mesh(_gTaper(), 0xffa62a, 0.9, _texFlow()), pillarIn = f.mesh(_gTaper(), 0xfff0b0, 0.8, _texFlow());
     const rings = [];
-    for (let i = 0; i < 6; i++) {
-      const m = i % 3 === 0 ? ringMatA : (i % 3 === 1 ? ringMatB : ringMatC);
-      const rg = new THREE.Mesh(new THREE.TorusGeometry((56 + i * 24) * s, (4.2 - i * 0.4) * s, 8, 42), m);
-      rg.rotation.x = Math.PI * 0.5; rg.position.y = (6 + i * 16) * s;
-      grp.add(rg); rings.push(rg);
-    }
-    grp.add(core, dome, pillar);
-    grp.userData = { core, dome, pillar, rings, disposeMats: [coreMat, domeMat, pillarMat, ringMatA, ringMatB, ringMatC] };
+    for (let i = 0; i < 5; i++) { const r = f.mesh(_gFlat(), [0xfff0b0, 0xff7a1c, 0x55c8ff][i % 3], 0.9, _texRing()); r.position.y = (1 + i * 9) * s; rings.push(r); }
+    const crack = f.mesh(_gFlat(), 0xff8a22, 1, _texCrack()), ground = f.mesh(_gFlat(), 0xff6a10, 0.8, _texGlow()); crack.position.y = 0.55; ground.position.y = 0.5;
+    const sparks = f.points(_gCloud('ball', 150), 0xffd870, 1, 5 * s), embers = f.points(_gCloud('column', 130), 0xff9a30, 1, 3.4 * s);
+    bloom.position.y = rays.position.y = flash.position.y = 40 * s;
+    Object.assign(grp.userData, { core, dome, pillar, rings, disposeMats: grp.userData.mats });
+    grp.userData.anim = (p, el) => {
+      const t = _sat((p - 0.035) / 0.965), e = _easeOut(t, 2.5), k = 1 - t, on = p > 0.035 ? 1 : 0;
+      flash.material.opacity = _sat(1 - p / 0.13); flash.scale.setScalar((300 + p * 2200) * s);
+      bloom.material.opacity = k * k; bloom.scale.setScalar((260 + e * 260) * s); rays.material.opacity = on * k * k * 0.9; rays.material.rotation = el * 0.3; rays.scale.setScalar((260 + e * 380) * s);
+      core.scale.setScalar((16 + e * 62) * s); core.material.opacity = on * _sat(1 - t / 0.4) * 0.9; dome.scale.setScalar((30 + e * 135) * s); dome.material.opacity = on * k * k * 0.75; dome.rotation.y = el;
+      const h = _easeOut(t / 0.35), th = _sat((1 - t) / 0.6); pillar.scale.set(62 * s * th + 0.1, 400 * s * h + 1, 62 * s * th + 0.1); pillar.position.y = 200 * s * h; pillar.material.opacity = on * th * 0.9; pillar.rotation.y = el * 2.2;
+      pillarIn.scale.set(28 * s * th + 0.1, 430 * s * h + 1, 28 * s * th + 0.1); pillarIn.position.y = 215 * s * h; pillarIn.material.opacity = on * th; pillarIn.rotation.y = -el * 3;
+      rings.forEach((r, i) => { const q = _sat((t - i * 0.07) / 0.6); _setRingR(r, (20 + _easeOut(q, 2) * (190 - i * 18)) * s); r.material.opacity = q > 0 ? 1 - q : 0; });
+      crack.scale.set(205 * s, 1, 205 * s); crack.material.opacity = on * _sat(k * 1.6); ground.scale.set(260 * s, 1, 260 * s); ground.material.opacity = k * 0.8;
+      sparks.scale.set(e * 170 * s, (e * 110 - t * t * 55) * s + 1, e * 170 * s); sparks.material.opacity = on * k; embers.scale.set(105 * s, (15 + t * 120) * s, 105 * s); embers.rotation.y = el * 0.25; embers.material.opacity = on * _sat(t * 6) * k;
+    };
     return grp;
   }
 
@@ -16166,6 +16537,8 @@ window.Entities3D = (() => {
     createPhoenixRebirthVfxMesh,
     createLightSpeedAuraMesh,
     createNineTailEmpressBossMesh,
+    createEmpressFx,
+    tickEmpressFxTextures,
     createFoxBlueLampBoltMesh,
     createEmpressHeavenLightMesh,
     createFoxBlueBeamMesh,

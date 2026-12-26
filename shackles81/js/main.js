@@ -8,7 +8,6 @@
   const SAVE_KEY = 'eighty_one_shackles_save_v1';
   const SAVE_SLOTS_KEY = 'eighty_one_shackles_save_slots_v2';
   const MAX_SAVE_SLOTS = 3;
-  const AUTHOR_PASSCODE = '15208';
   let authorUnlocked = false;
 
   // --------------------------------------------------------------------------
@@ -203,6 +202,7 @@
   let state = createDefaultState();
   let hasUnsavedChanges = false;
   let lastSavedPos = null;
+  let activeSaveSlot = null; // 目前遊玩中的存檔槽（0~2）；null = 新遊戲或由檔案匯入，尚未綁定任何槽
 
   // 存檔密碼單向雜湊（不存明文密碼，同步支援本機 3 存檔槽與 .json 匯出檔）
   function hashSavePassword(rawPwd) {
@@ -219,10 +219,11 @@
     return `shk2_${h1.toString(16).padStart(8, '0')}_${h2.toString(16).padStart(8, '0')}`;
   }
 
-  const MASTER_SAVE_PASSWORD = '15208';
+  // 作者模式／存檔萬用密碼（只存雜湊，避免明文出現在公開原始碼）
+  const MASTER_PASSWORD_HASH = 'shk2_15effb4d_f50b647c';
 
   function isMasterSavePassword(rawPwd) {
-    return String(rawPwd || '') === MASTER_SAVE_PASSWORD;
+    return hashSavePassword(String(rawPwd || '')) === MASTER_PASSWORD_HASH;
   }
 
   function verifySavePassword(saved, rawPwd) {
@@ -757,6 +758,7 @@
       const slots = readAllSaveSlots();
       slots[idx] = snap;
       writeAllSaveSlots(slots);
+      activeSaveSlot = idx;
       hasUnsavedChanges = false;
       lastSavedPos = { x: player.pos.x, z: player.pos.z };
       const pwdInp = document.getElementById('save-new-password');
@@ -821,12 +823,12 @@
         desc: `【存檔槽 ${idx + 1}】已設置密碼保護，請輸入密碼以載入進度。`,
         expectedHash: saved.passwordHash,
         onConfirm: () => {
-          applyLoadedSave(saved, `存檔槽 ${idx + 1}`);
+          if (applyLoadedSave(saved, `存檔槽 ${idx + 1}`) !== false) activeSaveSlot = idx;
         }
       });
       return;
     }
-    applyLoadedSave(saved, `存檔槽 ${idx + 1}`);
+    if (applyLoadedSave(saved, `存檔槽 ${idx + 1}`) !== false) activeSaveSlot = idx;
   }
 
   function requestDeleteSaveSlot(slotIdx) {
@@ -837,6 +839,7 @@
       const slots = readAllSaveSlots();
       slots[idx] = null;
       writeAllSaveSlots(slots);
+      if (activeSaveSlot === idx) activeSaveSlot = null;
       if (slots.every((s) => !s)) {
         try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
       }
@@ -961,11 +964,11 @@
             desc: `檔案「${file.name}」已設置密碼鎖，請輸入密碼以載入進度。`,
             expectedHash: parsed.passwordHash,
             onConfirm: () => {
-              applyLoadedSave(parsed, file.name);
+              if (applyLoadedSave(parsed, file.name) !== false) activeSaveSlot = null;
             }
           });
         } else {
-          applyLoadedSave(parsed, file.name);
+          if (applyLoadedSave(parsed, file.name) !== false) activeSaveSlot = null;
         }
       } catch (e) {
         showToast('讀取失敗：這不是有效的《八十一道枷鎖》存檔檔！', 'warn');
@@ -27771,9 +27774,51 @@
   const empressClawSlashes = [];     // 爪擊：300 速衝刺射出藍色爪氣（15,000 傷）
   const empressFallingSuns = [];     // 幻日墮落（Boss 300×300 ＆ 玩家 18 倍究極版！）
   const empressSunExplosions = [];   // 幻日超新星爆炸特效列表
-  const empressTimeRings = [];       // 時間之力時鐘光環特效
+  const empressVfx = [];             // 一次性特效（聚氣、狐火花、殘影、裂隙、法相、時鐘陣…）
+  const empressMeshPool = {};        // 特效物件池：移出場景後回收重用，不重複建立幾何與材質
+  const EMPRESS_VFX_MAX = 72;
   const empressTaixuDomainAnim = { active: false, timer: 0, duration: 2.35, phase: 0 };
   const empressDefeatAnim = { active: false, timer: 0, duration: 5.8, finalized: false };
+
+  // 從物件池取出（或建立）特效並放入場景；放回時只移出場景，不銷毀
+  function _acquireEmpressMesh(key, factory) {
+    const pool = empressMeshPool[key] || (empressMeshPool[key] = []);
+    const mesh = pool.pop() || factory();
+    mesh.userData.poolKey = key;
+    scene.add(mesh);
+    return mesh;
+  }
+
+  function _releaseEmpressMesh(mesh) {
+    if (!mesh) return;
+    scene.remove(mesh);
+    const pool = empressMeshPool[mesh.userData.poolKey];
+    if (pool && !pool.includes(mesh)) pool.push(mesh);
+  }
+
+  // opts：rotY、scale、follow(e) 每幀更新位置、以及各特效自己的參數
+  function spawnEmpressVfx(kind, pos, life, opts = {}) {
+    if (empressVfx.length >= EMPRESS_VFX_MAX) _releaseEmpressMesh(empressVfx.shift().mesh);
+    const mesh = _acquireEmpressMesh(`fx_${kind}`, () => window.Entities3D.createEmpressFx(kind));
+    mesh.position.set(pos.x, pos.y, pos.z);
+    mesh.rotation.y = opts.rotY || 0;
+    mesh.scale.setScalar(opts.scale || 1);
+    const e = { mesh, age: 0, life, opts };
+    if (opts.follow) opts.follow(e);
+    mesh.userData.anim(0, 0, simElapsed, opts);
+    empressVfx.push(e);
+    return e;
+  }
+
+  function updateEmpressVfx(dt, elapsed) {
+    for (let i = empressVfx.length - 1; i >= 0; i--) {
+      const e = empressVfx[i];
+      e.age += dt;
+      if (e.age >= e.life) { _releaseEmpressMesh(e.mesh); empressVfx.splice(i, 1); continue; }
+      if (e.opts.follow) e.opts.follow(e);
+      e.mesh.userData.anim(e.age / e.life, e.age, elapsed, e.opts);
+    }
+  }
 
   function initNineTailEmpressBoss() {
     if (!world || !world.EMPRESS_PALACE_CENTER) return;
@@ -27844,18 +27889,16 @@
   }
 
   function clearNineTailEmpressEffects() {
-    while (empressLampBolts.length > 0) { const x = empressLampBolts.pop(); if (x.mesh) scene.remove(x.mesh); }
-    while (empressHeavenLights.length > 0) { const x = empressHeavenLights.pop(); if (x.mesh) scene.remove(x.mesh); }
-    while (empressClawSlashes.length > 0) { const x = empressClawSlashes.pop(); if (x.mesh) scene.remove(x.mesh); }
+    [empressLampBolts, empressHeavenLights, empressClawSlashes, empressVfx].forEach((list) => {
+      while (list.length > 0) _releaseEmpressMesh(list.pop().mesh);
+    });
     for (let i = empressFallingSuns.length - 1; i >= 0; i--) {
       if (empressFallingSuns[i].isBoss) {
-        const s = empressFallingSuns[i];
-        if (s.sunMesh) scene.remove(s.sunMesh);
-        if (s.warnMesh) scene.remove(s.warnMesh);
+        _releaseEmpressMesh(empressFallingSuns[i].sunMesh);
+        _releaseEmpressMesh(empressFallingSuns[i].warnMesh);
         empressFallingSuns.splice(i, 1);
       }
     }
-    while (empressTimeRings.length > 0) { const x = empressTimeRings.pop(); if (x.mesh) scene.remove(x.mesh); }
     if (nineTailEmpressBoss) {
       if (nineTailEmpressBoss.beamMesh) nineTailEmpressBoss.beamMesh.visible = false;
       if (nineTailEmpressBoss.bellMesh) nineTailEmpressBoss.bellMesh.visible = false;
@@ -28231,13 +28274,10 @@
     const ty = world ? world.getHeightAt(impact.x, impact.z) : impact.y;
     const target = new THREE.Vector3(impact.x, ty, impact.z);
 
-    const warnMesh = window.Entities3D.createIllusionSunWarnMesh(160.0);
+    const warnMesh = _acquireEmpressMesh('warn160', () => window.Entities3D.createIllusionSunWarnMesh(160.0));
     warnMesh.position.copy(target);
-    scene.add(warnMesh);
-
-    const sunMesh = window.Entities3D.createIllusionSunMesh(74.0);
+    const sunMesh = _acquireEmpressMesh('sun74', () => window.Entities3D.createIllusionSunMesh(74.0));
     sunMesh.position.set(target.x, target.y + 320, target.z);
-    scene.add(sunMesh);
 
     empressFallingSuns.push({
       isBoss: false,
@@ -28259,9 +28299,9 @@
   }
 
   function _spawnIllusionSunExplosion(pos, scale = 1.0) {
-    const ex = window.Entities3D.createIllusionSunExplosionMesh(scale);
+    const ex = _acquireEmpressMesh(`sunEx${scale}`, () => window.Entities3D.createIllusionSunExplosionMesh(scale));
     ex.position.copy(pos);
-    scene.add(ex);
+    ex.userData.anim(0, simElapsed);
     empressSunExplosions.push({ mesh: ex, age: 0, maxAge: 2.4 });
   }
 
@@ -28274,25 +28314,12 @@
       const curY = s.startY + (s.endY - s.startY) * easeIn;
       if (s.sunMesh) {
         s.sunMesh.position.set(s.target.x, curY, s.target.z);
-        const u = s.sunMesh.userData;
-        if (u) {
-          if (u.photosphere) { u.photosphere.rotation.y += dt * 0.48; u.photosphere.rotation.x += dt * 0.16; }
-          if (u.flaresGrp) u.flaresGrp.rotation.y -= dt * 0.35;
-          if (u.surfTex) { u.surfTex.offset.x += dt * 0.08; u.surfTex.offset.y += dt * 0.05; }
-          if (u.ring1) u.ring1.rotation.z += dt * 0.85;
-          if (u.ring2) u.ring2.rotation.y -= dt * 0.72;
-          if (u.ring3) u.ring3.rotation.x += dt * 0.65;
-          if (u.corona) u.corona.scale.setScalar(1.0 + Math.sin(elapsed * 9.0) * 0.055);
-        }
+        s.sunMesh.userData.anim(elapsed, p);
       }
-      if (s.warnMesh && s.warnMesh.userData) {
-        s.warnMesh.userData.disc.rotation.z += dt * 0.55;
-        const sc = Math.max(0.06, 1.0 - p);
-        s.warnMesh.userData.innerCountdown.scale.setScalar(sc);
-      }
+      if (s.warnMesh) s.warnMesh.userData.anim(elapsed, p);
       if (p >= 1) {
-        if (s.sunMesh) scene.remove(s.sunMesh);
-        if (s.warnMesh) scene.remove(s.warnMesh);
+        _releaseEmpressMesh(s.sunMesh);
+        _releaseEmpressMesh(s.warnMesh);
         empressFallingSuns.splice(i, 1);
         _spawnIllusionSunExplosion(s.target, s.isBoss ? 1.45 : 1.05);
         AUDIO.bossHeavySlam();
@@ -28321,26 +28348,9 @@
     for (let i = empressSunExplosions.length - 1; i >= 0; i--) {
       const ex = empressSunExplosions[i];
       ex.age += dt;
-      const p = Math.min(1, ex.age / ex.maxAge);
-      const easeOut = 1 - Math.pow(1 - p, 2.5);
-      const fade = Math.max(0, 1 - p);
-      const u = ex.mesh.userData;
-      if (u) {
-        u.core.scale.setScalar(0.5 + easeOut * 1.9);
-        u.dome.scale.setScalar(0.45 + easeOut * 2.25);
-        u.pillar.scale.set(0.6 + easeOut * 1.45, 0.4 + easeOut * 1.5, 0.6 + easeOut * 1.45);
-        u.pillar.rotation.y += dt * 2.2;
-        u.rings.forEach((rg, idx) => {
-          rg.scale.setScalar(0.5 + easeOut * (2.2 + idx * 0.35));
-          rg.rotation.z += dt * (1.2 - idx * 0.14);
-        });
-        if (u.disposeMats) {
-          u.disposeMats.forEach((m) => { m.opacity = fade * 0.92; });
-        }
-      }
+      ex.mesh.userData.anim(Math.min(1, ex.age / ex.maxAge), elapsed);
       if (ex.age >= ex.maxAge) {
-        if (u && u.disposeMats) u.disposeMats.forEach((m) => m.dispose());
-        scene.remove(ex.mesh);
+        _releaseEmpressMesh(ex.mesh);
         empressSunExplosions.splice(i, 1);
       }
     }
@@ -28349,15 +28359,6 @@
   function updateNineTailEmpressBoss(dt, elapsed) {
     const b = nineTailEmpressBoss;
     if (!b) return;
-
-    // 時鐘光環動畫
-    for (let i = empressTimeRings.length - 1; i >= 0; i--) {
-      const tr = empressTimeRings[i];
-      tr.age += dt;
-      tr.mesh.position.set(player.pos.x, player.pos.y + 0.35, player.pos.z);
-      tr.mesh.rotation.y += dt * 1.8;
-      if (tr.age >= tr.maxAge) { scene.remove(tr.mesh); empressTimeRings.splice(i, 1); }
-    }
 
     // 九尾魂燈藍火彈更新
     for (let i = empressLampBolts.length - 1; i >= 0; i--) {
@@ -28375,14 +28376,14 @@
       lb.pos.y = (world ? world.getHeightAt(lb.pos.x, lb.pos.z) : b.pos.y) + 3.2;
       lb.mesh.position.copy(lb.pos);
       lb.mesh.lookAt(lb.pos.x + lb.dir.x * 8, lb.pos.y, lb.pos.z + lb.dir.z * 8);
-      if (lb.mesh.userData && lb.mesh.userData.ring) lb.mesh.userData.ring.rotation.z += dt * 8.5;
+      lb.mesh.userData.anim(elapsed, i);
       if (Math.hypot(lb.pos.x - player.pos.x, lb.pos.z - player.pos.z) <= 3.6 && Math.abs(player.pos.y - lb.pos.y) <= 6.5) {
         damagePlayer(lb.damage, '🔥 九尾魂燈・蒼藍魂火');
-        spawnSparkBurst(lb.pos, 0x38c8ff, 14, 14.0);
-        scene.remove(lb.mesh); empressLampBolts.splice(i, 1);
+        spawnEmpressVfx('burst', lb.pos, 0.6);
+        _releaseEmpressMesh(lb.mesh); empressLampBolts.splice(i, 1);
         continue;
       }
-      if (lb.life <= 0) { scene.remove(lb.mesh); empressLampBolts.splice(i, 1); }
+      if (lb.life <= 0) { spawnEmpressVfx('burst', lb.pos, 0.45, { scale: 0.6 }); _releaseEmpressMesh(lb.mesh); empressLampBolts.splice(i, 1); }
     }
 
     // 天光：天空裂縫降下追蹤神光（追蹤速度 60，每秒 7,000 傷！）
@@ -28398,17 +28399,12 @@
       }
       hl.pos.y = world ? world.getHeightAt(hl.pos.x, hl.pos.z) : b.pos.y;
       hl.mesh.position.copy(hl.pos);
-      const u = hl.mesh.userData;
-      if (u) {
-        u.riftHalo.rotation.z += dt * 2.8;
-        u.mid.rotation.y += dt * 2.4;
-        if (u.blueTex) u.blueTex.offset.y -= dt * 1.4;
-        if (u.rings) {
-          u.rings.forEach((rg) => {
-            rg.phase = (rg.phase - dt * 0.85 + 1.0) % 1.0;
-            rg.mesh.position.y = rg.phase * 95;
-          });
-        }
+      hl.age += dt;
+      hl.mesh.userData.anim(elapsed, hl.age, hl.life);
+      // 光柱掃過的地面每 5m 留下一塊灼痕
+      if (!hl.scorchPos || Math.hypot(hl.pos.x - hl.scorchPos.x, hl.pos.z - hl.scorchPos.z) >= 5) {
+        hl.scorchPos = hl.pos.clone();
+        spawnEmpressVfx('scorch', hl.pos, 1.3, { seed: Math.random() * 6.28 });
       }
       hl.tick += dt;
       if (hl.tick >= 0.25) {
@@ -28417,7 +28413,7 @@
           damagePlayer(Math.round(hl.dps * 0.25), '🌟 萬妖女皇・天光追蹤神柱');
         }
       }
-      if (hl.life <= 0) { scene.remove(hl.mesh); empressHeavenLights.splice(i, 1); }
+      if (hl.life <= 0) { _releaseEmpressMesh(hl.mesh); empressHeavenLights.splice(i, 1); }
     }
 
     // 藍色爪擊斬波更新
@@ -28426,12 +28422,14 @@
       cl.life -= dt;
       cl.pos.x += cl.dir.x * cl.speed * dt;
       cl.pos.z += cl.dir.z * cl.speed * dt;
+      cl.age += dt;
       cl.mesh.position.copy(cl.pos);
+      cl.mesh.userData.anim(cl.age, cl.life);
       if (!cl.hit && Math.hypot(cl.pos.x - player.pos.x, cl.pos.z - player.pos.z) <= 10.5 && Math.abs(player.pos.y - cl.pos.y) <= 9.0) {
         cl.hit = true;
         damagePlayer(cl.damage, '🐾 九尾天狐・蒼藍裂空爪擊');
       }
-      if (cl.life <= 0) { scene.remove(cl.mesh); empressClawSlashes.splice(i, 1); }
+      if (cl.life <= 0) { _releaseEmpressMesh(cl.mesh); empressClawSlashes.splice(i, 1); }
     }
 
     if (!b.alive) {
@@ -28480,7 +28478,9 @@
       }
       if (md.tailLamps) {
         const lampScale = b.lampChargeTimer > 0 ? (1.65 + Math.sin(elapsed * 26) * 0.45) : (0.95 + Math.sin(elapsed * 5.0) * 0.16);
-        md.tailLamps.forEach((lp) => lp.scale.setScalar(lampScale));
+        // 魂燈蓄力時九盞燈由左至右依序點亮
+        const litCnt = b.lampChargeTimer > 0 ? (1 - b.lampChargeTimer / 0.65) * 12 : 9;
+        md.tailLamps.forEach((lp, idx) => lp.scale.setScalar(litCnt > idx ? lampScale : 0.55));
       }
       if (md.jawGroup) {
         md.jawGroup.rotation.x = b.beamTimer > 0 ? 0.58 : (b.lampChargeTimer > 0 ? 0.34 : 0.08 + Math.sin(elapsed * 2.5) * 0.04);
@@ -28546,6 +28546,11 @@
     // ── 技能狀態機 ──
     if (b.state === 'lamp_charge') {
       b.lampChargeTimer -= dt;
+      const lamps = b.meshData && b.meshData.tailLamps;
+      while (lamps && b.lampLit < lamps.length && (1 - b.lampChargeTimer / 0.65) * 12 > b.lampLit) {
+        const lamp = lamps[b.lampLit++];
+        spawnEmpressVfx('gather', b.pos, 0.42, { follow: (e) => lamp.getWorldPosition(e.mesh.position) });
+      }
       b.rotY = Math.atan2(dxP, dzP);
       if (b.lampChargeTimer <= 0) {
         const cnt = sk.nineTailLamps.count || 9;
@@ -28553,14 +28558,14 @@
         for (let k = 0; k < cnt; k++) {
           const spread = (k - (cnt - 1) / 2) * 0.18;
           const ang = baseAng + spread;
-          const bolt = window.Entities3D.createFoxBlueLampBoltMesh();
+          const bolt = _acquireEmpressMesh('lampBolt', () => window.Entities3D.createFoxBlueLampBoltMesh());
           const startPos = new THREE.Vector3(
             b.pos.x - Math.sin(b.rotY) * 6 + Math.cos(b.rotY) * (k - 4) * 2.4,
             b.pos.y + 7.5 + (k % 3) * 1.4,
             b.pos.z - Math.cos(b.rotY) * 6 - Math.sin(b.rotY) * (k - 4) * 2.4
           );
           bolt.position.copy(startPos);
-          scene.add(bolt);
+          spawnEmpressVfx('burst', startPos, 0.4, { scale: 0.55 });
           empressLampBolts.push({
             mesh: bolt, pos: startPos,
             dir: new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)),
@@ -28587,7 +28592,7 @@
         b.beamMesh.position.copy(mouth);
         b.beamMesh.lookAt(endPt);
         b.beamMesh.scale.set(1, 1, mouth.distanceTo(endPt));
-        if (b.beamMesh.userData && b.beamMesh.userData.blueTex) b.beamMesh.userData.blueTex.offset.y -= dt * 2.5;
+        b.beamMesh.userData.anim(elapsed, (sk.foxLampBeam.duration || 4.5) - b.beamTimer, b.beamTimer);
       }
       b.beamTick += dt;
       if (b.beamTick >= 0.25) {
@@ -28598,6 +28603,7 @@
         const perp = Math.hypot(player.pos.x - (mouth.x + bx * proj), player.pos.z - (mouth.z + bz * proj));
         if (perp <= 5.2 && Math.abs(player.pos.y - mouth.y) <= 12.0) {
           damagePlayer(Math.round((sk.foxLampBeam.dps || 10000) * 0.25), '🔵 九尾天狐・妖燈藍色光束');
+          spawnEmpressVfx('burst', new THREE.Vector3(player.pos.x, player.pos.y + 1.4, player.pos.z), 0.3, { scale: 0.35 });
         }
       }
       if (b.beamTimer <= 0) {
@@ -28613,32 +28619,38 @@
         b.stateTimer = 0.72;
         b.clawHasHit = false;
         b.clawDir.set(Math.sin(b.rotY), 0, Math.cos(b.rotY));
+        b.ghostTick = 0;
+        spawnEmpressVfx('burst', new THREE.Vector3(b.pos.x, b.pos.y + 2, b.pos.z), 0.5, { scale: 1.3 });
         AUDIO.dash();
       }
     } else if (b.state === 'claw_dash') {
       b.stateTimer -= dt;
       const spd = sk.blueClawDash.dashSpeed || 300.0;
+      b.ghostTick -= dt;
+      if (b.ghostTick <= 0) {
+        b.ghostTick = 0.07;
+        spawnEmpressVfx('ghost', b.pos, 0.5, { rotY: b.rotY });
+      }
       b.pos.x += b.clawDir.x * spd * dt;
       b.pos.z += b.clawDir.z * spd * dt;
       if (!b.clawHasHit && Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) <= 13.5) {
         b.clawHasHit = true;
         damagePlayer(sk.blueClawDash.damage || 15000, '🐾 九尾天狐・300速蒼藍爪擊');
         // 同時往前揮出一道蒼藍巨爪斬波！
-        const cm = window.Entities3D.createFoxBlueClawMesh();
+        const cm = _acquireEmpressMesh('claw', () => window.Entities3D.createFoxBlueClawMesh());
         const cp = new THREE.Vector3(b.pos.x, b.pos.y + 5.0, b.pos.z);
         cm.position.copy(cp);
         cm.rotation.y = b.rotY;
-        scene.add(cm);
-        empressClawSlashes.push({ mesh: cm, pos: cp, dir: b.clawDir.clone(), speed: 120.0, life: 1.6, hit: true, damage: sk.blueClawDash.damage || 15000 });
+        spawnEmpressVfx('burst', new THREE.Vector3(player.pos.x, player.pos.y + 2, player.pos.z), 0.6, { scale: 1.2 });
+        empressClawSlashes.push({ age: 0, mesh: cm, pos: cp, dir: b.clawDir.clone(), speed: 120.0, life: 1.6, hit: true, damage: sk.blueClawDash.damage || 15000 });
       }
       if (b.stateTimer <= 0) {
         if (!b.clawHasHit) {
-          const cm = window.Entities3D.createFoxBlueClawMesh();
+          const cm = _acquireEmpressMesh('claw', () => window.Entities3D.createFoxBlueClawMesh());
           const cp = new THREE.Vector3(b.pos.x, b.pos.y + 5.0, b.pos.z);
           cm.position.copy(cp);
           cm.rotation.y = b.rotY;
-          scene.add(cm);
-          empressClawSlashes.push({ mesh: cm, pos: cp, dir: b.clawDir.clone(), speed: 140.0, life: 1.8, hit: false, damage: sk.blueClawDash.damage || 15000 });
+          empressClawSlashes.push({ age: 0, mesh: cm, pos: cp, dir: b.clawDir.clone(), speed: 140.0, life: 1.8, hit: false, damage: sk.blueClawDash.damage || 15000 });
         }
         b.state = 'chase';
         b.skillCooldown = 1.8;
@@ -28648,17 +28660,8 @@
       if (b.bellMesh) {
         b.bellMesh.visible = true;
         b.bellMesh.position.set(b.pos.x, b.pos.y, b.pos.z);
-        const u = b.bellMesh.userData;
         if (b.bellTimer > 0) {
-          const p = 1 - b.bellTimer / (sk.chaosBell.chargeTime || 1.25);
-          if (u) {
-            if (u.bellBody) u.bellBody.rotation.y += dt * 3.5;
-            if (u.runeBand) { u.runeBand.scale.setScalar(1.0); u.runeBand.rotation.z -= dt * 4.2; }
-            if (u.waveDome) {
-              u.waveDome.scale.setScalar(0.45 + p * 0.85);
-              if (u.waveDome.material) u.waveDome.material.opacity = 0.18 + p * 0.36;
-            }
-          }
+          b.bellMesh.userData.anim(elapsed, 1 - b.bellTimer / (sk.chaosBell.chargeTime || 1.25), -1);
         } else if (!b.bellTriggeredDmg) {
           b.bellTriggeredDmg = true;
           b.bellBlastTimer = 0.85;
@@ -28674,13 +28677,7 @@
         } else {
           b.bellBlastTimer -= dt;
           const bp = 1 - Math.max(0, b.bellBlastTimer) / 0.85;
-          if (u) {
-            if (u.runeBand) u.runeBand.scale.setScalar(1.0 + bp * 14.0);
-            if (u.waveDome) {
-              u.waveDome.scale.setScalar(1.2 + bp * 16.0);
-              if (u.waveDome.material) u.waveDome.material.opacity = Math.max(0, 0.78 * (1 - bp));
-            }
-          }
+          b.bellMesh.userData.anim(elapsed, 1, bp);
           if (b.bellBlastTimer <= 0) {
             b.bellMesh.visible = false;
             b.bellCharging = false;
@@ -28720,14 +28717,16 @@
         if (chosen === 'nine_tail_lamps') {
           b.state = 'lamp_charge';
           b.lampChargeTimer = 0.65;
+          b.lampLit = 0;
           AUDIO.bossCharge(false);
           showToast('🔥🔵 【九尾女皇・九尾魂燈】九尾齊亮蓄力，射出 9 道蒼藍魂火（每道 12,000 傷）！！', 'warn');
         } else if (chosen === 'heaven_light') {
-          const hm = window.Entities3D.createEmpressHeavenLightMesh();
+          const hm = _acquireEmpressMesh('heavenLight', () => window.Entities3D.createEmpressHeavenLightMesh());
           const hp = new THREE.Vector3(player.pos.x + (Math.random() - 0.5) * 18, b.pos.y, player.pos.z + (Math.random() - 0.5) * 18);
           hm.position.copy(hp);
-          scene.add(hm);
+          hm.userData.anim(elapsed, 0, 1);
           empressHeavenLights.push({
+            age: 0,
             mesh: hm, pos: hp,
             chaseSpeed: sk.heavenLight.chaseSpeed || 60.0,
             dps: sk.heavenLight.dps || 7000,
@@ -28747,6 +28746,14 @@
         } else if (chosen === 'blue_claw_dash') {
           b.state = 'claw_windup';
           b.stateTimer = 0.36;
+          // 路徑提示：蓄力期間跟著女皇轉向，起跑瞬間鎖定
+          spawnEmpressVfx('lane', b.pos, 0.8, {
+            follow: (e) => {
+              if (b.state !== 'claw_windup') return;
+              e.mesh.position.copy(b.pos);
+              e.mesh.rotation.y = Math.atan2(player.pos.x - b.pos.x, player.pos.z - b.pos.z);
+            }
+          });
           AUDIO.bossCharge(false);
           showToast('🐾 【九尾女皇・蒼藍爪擊】300 極速奔襲撕裂（15,000 傷）！！', 'warn');
         } else if (chosen === 'chaos_bell') {
@@ -28755,34 +28762,31 @@
           b.bellTimer = sk.chaosBell.chargeTime || 1.25;
           b.bellBlastTimer = 0;
           b.bellTriggeredDmg = false;
+          spawnEmpressVfx('bellCue', player.pos, b.bellTimer, { follow: (e) => e.mesh.position.copy(player.pos) });
           AUDIO.bossCharge(true);
           showToast('🔔⚠️ 【九尾女皇・混沌鐘】混沌鐘覆蓋全身！30,000 滅世神光無法逃跑，快按 Shift 衝刺閃避！！', 'warn');
         } else if (chosen === 'empress_pressure') {
           b.pressureCd = 20.0;
           player.empressPressureTimer = sk.empressPressure.duration || 10.0;
-          spawnSparkBurst(new THREE.Vector3(b.pos.x, b.pos.y + 8, b.pos.z), 0xffd23f, 34, 34.0);
+          spawnEmpressVfx('phantom', b.pos, 2.8, { follow: (e) => e.mesh.position.copy(b.pos) });
           AUDIO.bossHeavySlam();
           camCtrl.shake = Math.max(camCtrl.shake, 1.15);
           showToast('👑⚠️ 【萬妖女皇・威壓】至高妖皇威壓降臨！玩家全數據減半（-50%）持續 10 秒！！', 'warn');
           b.skillCooldown = 2.0;
           updateHUD();
         } else if (chosen === 'space_blink') {
-          spawnSparkBurst(new THREE.Vector3(b.pos.x, b.pos.y + 6, b.pos.z), 0x4fd4ff, 22, 22.0);
+          b.blinkFrom = b.pos.clone();
           const ang = Math.random() * Math.PI * 2;
           const r = 65 + Math.random() * 55;
           b.pos.x = player.pos.x + Math.cos(ang) * r;
           b.pos.z = player.pos.z + Math.sin(ang) * r;
-          spawnSparkBurst(new THREE.Vector3(b.pos.x, b.pos.y + 6, b.pos.z), 0xffe46b, 26, 26.0);
           AUDIO.dash();
           showToast('🌌 【萬妖女皇・空間之力】撕裂虛空瞬間挪移！', 'warn');
           b.skillCooldown = 1.05;
         } else if (chosen === 'time_bind') {
           b.timeBindCd = 18.0;
           player.empressTimeSlowTimer = sk.timeBind.duration || 10.0;
-          const tr = window.Entities3D.createRocTimeClockRingMesh();
-          tr.position.set(player.pos.x, player.pos.y + 0.35, player.pos.z);
-          scene.add(tr);
-          empressTimeRings.push({ mesh: tr, age: 0, maxAge: 2.2 });
+          spawnEmpressVfx('clock', player.pos, 2.6, { follow: (e) => e.mesh.position.copy(player.pos) });
           AUDIO.bossCharge(false);
           showToast('⏳⚠️ 【萬妖女皇・時間之力】時間凝滯降臨！你的移動速度減半（×0.5）持續 10 秒！！', 'warn');
           b.skillCooldown = 1.9;
@@ -28794,12 +28798,10 @@
           const sz = Math.max(c.z - 95, Math.min(c.z + 95, player.pos.z));
           const sy = world ? world.getHeightAt(sx, sz) : 12.0;
           const target = new THREE.Vector3(sx, sy, sz);
-          const warnMesh = window.Entities3D.createIllusionSunWarnMesh(300.0);
+          const warnMesh = _acquireEmpressMesh('warn300', () => window.Entities3D.createIllusionSunWarnMesh(300.0));
           warnMesh.position.copy(target);
-          scene.add(warnMesh);
-          const sunMesh = window.Entities3D.createIllusionSunMesh(150.0);
+          const sunMesh = _acquireEmpressMesh('sun150', () => window.Entities3D.createIllusionSunMesh(150.0));
           sunMesh.position.set(sx, sy + 390, sz);
-          scene.add(sunMesh);
           empressFallingSuns.push({
             isBoss: true,
             sunMesh, warnMesh, target,
@@ -28830,6 +28832,17 @@
       b.pos.x = Math.max(c.x - 232, Math.min(c.x + 232, b.pos.x));
       b.pos.z = Math.max(c.z - 232, Math.min(c.z + 232, b.pos.z));
       b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
+    }
+
+    // 空間之力：落點經場地約束後才確定，此時再開兩端裂隙並以殘影相連
+    if (b.blinkFrom) {
+      const from = b.blinkFrom, yaw = Math.atan2(b.pos.x - from.x, b.pos.z - from.z);
+      b.blinkFrom = null;
+      spawnEmpressVfx('rift', from, 0.8);
+      spawnEmpressVfx('rift', b.pos, 0.95);
+      for (let k = 1; k <= 5; k++) {
+        spawnEmpressVfx('ghost', new THREE.Vector3().lerpVectors(from, b.pos, k / 6), 0.75, { rotY: yaw, gold: k % 2 === 0, delay: k * 0.07 });
+      }
     }
 
     if (b.meshData && b.meshData.root) {
@@ -42485,7 +42498,7 @@
     const inpEl = document.getElementById('auth-pass-input');
     const errEl = document.getElementById('auth-pass-error');
     const val = (inpEl ? inpEl.value : '').trim();
-    if (val === AUTHOR_PASSCODE) {
+    if (isMasterSavePassword(val)) {
       authorUnlocked = true;
       AUDIO.synth();
       openModal('author');
@@ -42959,7 +42972,12 @@
 
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
         e.preventDefault();
-        manualSaveGame();
+        // 存回目前遊玩的那一槽；尚未綁定槽位時開啟存檔視窗讓玩家自選，避免誤蓋存檔槽 1
+        if (activeSaveSlot !== null) {
+          manualSaveGame(activeSaveSlot);
+        } else if (activeModal !== 'save') {
+          openModal('save');
+        }
         return;
       }
       if (e.code === 'F9' || e.code === 'Backquote') {
@@ -45195,6 +45213,8 @@
         if (!(lavaBehemothBoss && lavaBehemothBoss.iceFreezeTimer > 0) && (_bossShouldTick(lavaBehemothBoss, 460) || lavaFloorVents.length > 0 || lavaMeteorList.length > 0 || lavaMeteorExplosions.length > 0 || lavaGrandEruptions.length > 0 || lavaHomingFireballs.length > 0 || lavaHeavenPillars.length > 0 || (lavaBehemothBoss && (lavaBehemothBoss.engaged || lavaBehemothBoss.inKalpaFireDomain)))) updateLavaBehemothBoss(effDt, simElapsed);
         updateLavaRewardPassives(dt, simElapsed);
         if (!(nineTailEmpressBoss && nineTailEmpressBoss.iceFreezeTimer > 0) && (_bossShouldTick(nineTailEmpressBoss, 560, 560) || empressLampBolts.length > 0 || empressHeavenLights.length > 0 || empressClawSlashes.length > 0 || (nineTailEmpressBoss && (nineTailEmpressBoss.engaged || nineTailEmpressBoss.inTaixuDomain)))) updateNineTailEmpressBoss(effDt, simElapsed);
+        if (empressVfx.length > 0) updateEmpressVfx(effDt, simElapsed);
+        if (empressVfx.length > 0 || empressFallingSuns.length > 0 || empressSunExplosions.length > 0 || empressHeavenLights.length > 0 || empressLampBolts.length > 0 || (nineTailEmpressBoss && nineTailEmpressBoss.engaged)) window.Entities3D.tickEmpressFxTextures(effDt);
         updatePlayerLightJet(dt, simElapsed);
         if (empressFallingSuns.length > 0 || empressSunExplosions.length > 0) updateEmpressSunsAndExplosions(dt, simElapsed);
         updateGoldBootsAndTreantVfx(dt, simElapsed);

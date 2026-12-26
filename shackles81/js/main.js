@@ -26606,7 +26606,7 @@
     jade.bonus = Math.max(jade.bonus || 0, 185);
     jade.isScorchedJadeFire = true;
     jade.locked = true;
-    jade.desc = '【特級・火｜本命神兵重鑄】父親遺留的焦黑玉佩經上古鍛造爐火靈重鑄覺醒！按 [G] 或於鍛造鼎切換火模式：火模式下敵人靠近自動噴火焚燒（每秒基傷 1/4），且瀕死時觸發【遇火重生】華麗鳳凰浴火完全復活！';
+    jade.desc = '【特級・火】按 G 切火模式：胸口火柱(1/4基傷/秒)＋遇火重生完全復活！';
   }
 
   function toggleScorchedJadeFireMode() {
@@ -40385,6 +40385,7 @@
       if (!it.rarity || !_getRarity(it.rarity)) it.rarity = 'common';
       if (!DATA.EQUIP_SLOTS[it.slot]) it.slot = 'accessory';
       if (typeof it.bonus !== 'number') it.bonus = 10;
+      if (it.isScorchedJadeFire && it.desc && it.desc.length > 48) it.desc = '【特級・火】按 G 切火模式：胸口火柱(1/4基傷/秒)＋遇火重生完全復活！';
     };
     state.inventory.forEach(fixIt);
     if (state.equipped) {

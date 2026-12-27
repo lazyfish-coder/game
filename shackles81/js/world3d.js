@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -760, maxX: 3900, minZ: -9600, maxZ: 520 };
+  const WORLD_BOUNDS = { minX: -760, maxX: 7600, minZ: -9600, maxZ: 520 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -108,9 +108,12 @@ window.World3D = (() => {
   // 冰晶宮殿（雪姬）：天機閣外圍陣眼；入口在猛獁王冰湖東岸
   const ICE_PALACE = { x: 3300, z: -8525, y: 14.0, radius: 100 };
   const ICE_PALACE_GATE = { x: 3678, z: -7450 };
-  const isInIcePalace = (x, z) => x >= 2700 && z < -8150 && z > -8900;
-  const isInIceField = (x, z) => x >= 2700 && Math.abs(z - ICE_FIELD.z) <= 700;
-  const isInAntarctic = (x, z) => x >= 2700 && z <= -8900;
+  // 天機閣・機關城：冰晶宮殿以東的浮空城；長街（gateX→cityX1）通往天工演武場（圓形，機關戰車玄武）
+  const TIANJI = { x: 5600, z: -7450, y: 20.0, gateX: 5000, cityX1: 5660, arenaX: 6020, arenaR: 372 };
+  const isInTianji = (x, z) => x >= 4600;
+  const isInIcePalace = (x, z) => x >= 2700 && x < 4600 && z < -8150 && z > -8900;
+  const isInIceField = (x, z) => x >= 2700 && x < 4600 && Math.abs(z - ICE_FIELD.z) <= 700;
+  const isInAntarctic = (x, z) => x >= 2700 && x < 4600 && z <= -8900;
   // 冰封區域（寒冰戰衣生效）：寒霜冰原、冰封世界、極北冰原、南極
   const isInFrozenArea = (x, z) => isInIceField(x, z) || isInAntarctic(x, z) || isInIcePalace(x, z) || (x < 960 && z <= -7045 && z > -7525) || Math.hypot(x - FROST_WORLD_ARENA.x, z - FROST_WORLD_ARENA.z) < 100;
   const _sst = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -174,6 +177,7 @@ window.World3D = (() => {
   // 地形高度函數（青石鎮 -> 大殿 -> 亂葬崗 -> 黑風山頂 -> 市集 -> 地下黑市 -> 破天登峰青雲古鐘 -> 青雲水鄉）
   // --------------------------------------------------------------------------
   function getHeightAt(x, z) {
+    if (isInTianji(x, z)) return TIANJI.y;
     // 0-gold. 新手村重生點正後方【隱蔽曲折山縫小路】(z: 104..225) 與群山環抱之【妖族護族機關・黃金神殿核心】(z >= 225)
     if (z >= 220) {
       return 2.0;
@@ -647,9 +651,11 @@ window.World3D = (() => {
     lava: { fog: 0x3c140a, top: 0x0c0406, mid: 0x2a0c08, glow: 0xff5a18, sky: 0xd89880, gnd: 0x5a2010, si: 0.8, sun: 0xffb080, li: 0.92, mtn: 0.8, cloud: 1, star: 0, aur: 0, moss: 0 },
     palace: { fog: 0x3a2c5c, top: 0x0a0820, mid: 0x2c2054, glow: 0xffb878, sky: 0xc8b8f0, gnd: 0x443450, si: 0.84, sun: 0xffe4c0, li: 1.0, mtn: 0.5, cloud: 0.8, star: 1, aur: 0.5, moss: 0 },
     arctic: { fog: 0x34557a, top: 0x040a1e, mid: 0x15325a, glow: 0x5cc8c4, sky: 0x8fb4e0, gnd: 0x2c4260, si: 0.6, sun: 0xe6eeff, li: 0.8, mtn: 1, cloud: 0.45, star: 1, aur: 1, moss: 0 },
+    tianji: { fog: 0x3a4a5c, top: 0x070d1c, mid: 0x1c3046, glow: 0xe0954a, sky: 0xb0c4dc, gnd: 0x4a3c2a, si: 0.92, sun: 0xffdcae, li: 1.05, mtn: 0.6, cloud: 0.9, star: 1, aur: 0.3, moss: 0 },
     domain: { fog: 0x151a26, top: 0x080c18, mid: 0x162035, glow: 0x613d30, sky: 0x90a4d0, gnd: 0x332820, si: 0.78, sun: 0xffd2a0, li: 0.98, mtn: 0, cloud: 0.3, star: 1, aur: 0, moss: 0 }
   };
   function wdMoodAt(x, z) {
+    if (isInTianji(x, z)) return 'tianji';
     if (isInIceField(x, z) || isInAntarctic(x, z) || isInIcePalace(x, z)) return 'arctic';
     if (z > 215) return 'gold';
     if (z > -248) return 'village';
@@ -7634,15 +7640,87 @@ window.World3D = (() => {
       const pTower = (x, z, w, h, k) => { put(icePalaceGroup, cyl(0.86, 1, 10), k % 2 ? pDarkMat : pWallMat, x, h / 2 - 40, z, w, h + 80, w); for (let j = 1; j < 4; j++) put(icePalaceGroup, cyl(1, 1, 10), pTrimMat, x, h * j / 3.4, z, w * 1.05, 1.6, w * 1.05); put(icePalaceGroup, cyl(1.18, 0.9, 10), pTrimMat, x, h + 2.5, z, w, 5, w); put(icePalaceGroup, spGeo, iceSpireMat, x, h + 5 + w * 2.2, z, w * 1.02, w * 4.4, w * 1.02); for (let j = 0; j < 6; j++) { const a = j / 6 * 6.283 + k; put(icePalaceGroup, spGeo, iceSpireMat, x + Math.cos(a) * w, h + 7 + w * 0.5, z + Math.sin(a) * w, w * 0.18, w * 1.3, w * 0.18); } for (let j = 0; j < 5; j++) put(icePalaceGroup, box, tjWinMatIce, x - w * 0.9, h * (0.25 + j * 0.15), z, w * 0.16, w * 0.62, w * 0.3); };
       const tjWinMatIce = new THREE.MeshBasicMaterial({ color: 0x9fe8ff }); pTower(196, 0, 30, 118, 0); for (const e of [-1, 1]) { pTower(172, e * 48, 17, 82, 1); pTower(214, e * 74, 20, 98, 2); pTower(158, e * 96, 13, 60, 3); pTower(230, e * 34, 14, 142, 5); pTower(120, e * 138, 12, 46, 4); put(icePalaceGroup, box, pWallMat, 166, 14, e * 72, 9, 60, 50); } const pHalo = gear(icePalaceGroup, 46, pTrimMat, 226, 128, 0); pHalo.rotation.y = Math.PI / 2; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, d = 150 + ihs(i + 60) * 160, s2 = 7 + ihs(i + 61) * 14; if (Math.cos(a) > 0.55) continue; const m = put(icePalaceGroup, rkGeo, iceSpireMat, Math.cos(a) * d, -10 + ihs(i + 62) * 60, Math.sin(a) * d, s2, s2 * 1.7, s2); pSpin.push([m, m.position.y, i]); }
       scene.add(iceFieldGroup, antarcticGroup, icePalaceGroup);
-      scene.userData.iceWorldAnim = { portal: icePortalA, palaceGate: icePortalC, spin: icePortalSpin, update(dt, el, fx, fy, fz) {
+      // ══ 天機閣・機關城：浮空長街、城門、天工演武場與天樞塔（材質相同者合併，減少繪製次數）══
+      const tianjiGroup = new THREE.Group(), tc = TIANJI, tjSpin2 = [], TB = {};
+      tianjiGroup.position.set(tc.x, tc.y, tc.z);
+      const tw3 = (key, o) => TB[key] || (TB[key] = { mat: new THREE.MeshStandardMaterial(Object.assign({ name: 'd:metal' }, o)), P: [], N: [], U: [] });
+      tw3('bronze', { color: 0xa9793a, emissive: 0x3c2206, emissiveIntensity: 0.5, metalness: 0.7, roughness: 0.38 }); tw3('iron', { color: 0x3c4a5c, emissive: 0x0c1826, emissiveIntensity: 0.6, metalness: 0.65, roughness: 0.45 }); tw3('dark', { color: 0x232c3a, emissive: 0x080e18, emissiveIntensity: 0.6, metalness: 0.5, roughness: 0.6 });
+      tw3('roof', { name: 'd:roof', color: 0x1f6a72, emissive: 0x07282e, emissiveIntensity: 0.7, roughness: 0.5 }); tw3('red', { name: 'd:none', color: 0x8e2a24, emissive: 0x320a08, emissiveIntensity: 0.6, roughness: 0.6 }); tw3('stone', { name: 'd:rock', color: 0x59636f, roughness: 0.9 });
+      TB.win = { mat: tjWallMat, P: [], N: [], U: [] }; TB.glow = { mat: tjGlowMat, P: [], N: [], U: [] }; TB.cyan = { mat: tjCyanMat, P: [], N: [], U: [] };
+      // 把一個幾何體以「縮放→旋轉(x,y,z)→平移」寫進同材質的批次
+      const bat = (k, geo, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) => {
+        const A = geo.attributes, B = TB[k]; if (!A || !A.normal || !A.position.getX) return; const ix = geo.index, n = ix ? ix.count : A.position.count, cy = Math.cos(ry), sy2 = Math.sin(ry), cx = Math.cos(rx), sx2 = Math.sin(rx), cz = Math.cos(rz), sz2 = Math.sin(rz);
+        const R = (a, b, c) => { let u = a * cz - b * sz2, v = a * sz2 + b * cz, w = c; const v2 = v * cx - w * sx2, w2 = v * sx2 + w * cx; return [u * cy + w2 * sy2, v2, -u * sy2 + w2 * cy]; };
+        for (let i = 0; i < n; i++) { const j = ix ? ix.getX(i) : i, p = R(A.position.getX(j) * sx, A.position.getY(j) * sy, A.position.getZ(j) * sz), q = R(A.normal.getX(j) / sx, A.normal.getY(j) / sy, A.normal.getZ(j) / sz), l = Math.hypot(q[0], q[1], q[2]) || 1; B.P.push(p[0] + x, p[1] + y, p[2] + z); B.N.push(q[0] / l, q[1] / l, q[2] / l); B.U.push(A.uv ? A.uv.getX(j) : 0, A.uv ? A.uv.getY(j) : 0); }
+      };
+      const c8 = cyl(1, 1, 8), c16 = cyl(1, 1, 16), c48 = cyl(1, 1, 64), tor = new THREE.TorusGeometry(1, 0.05, 6, 48), sph = new THREE.SphereGeometry(1, 12, 8);
+      // 中式翹角屋頂：四片內凹曲面
+      const rfG = new THREE.BufferGeometry(); { const P = [], N = 7, M = 8, at = (s, u, v) => { const r = 1.18 - v * 1.12, y = Math.pow(v, 1.7) + Math.pow(Math.abs(u), 5) * 0.22 * (1 - v), a = s * Math.PI / 2, x = u * r, z = r; return [x * Math.cos(a) + z * Math.sin(a), y, -x * Math.sin(a) + z * Math.cos(a)]; }; for (let s = 0; s < 4; s++) for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const u0 = j / M * 2 - 1, u1 = (j + 1) / M * 2 - 1, a = at(s, u0, i / N), b = at(s, u1, i / N), c = at(s, u1, (i + 1) / N), d = at(s, u0, (i + 1) / N); P.push(...a, ...b, ...c, ...a, ...c, ...d); } rfG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); rfG.computeVertexNormals(); }
+      TB.roof.mat.side = THREE.DoubleSide;
+      const bgear = (k, R, x, y, z, ry, rx, n = 14, dp = 1) => { bat(k, ggT, x, y, z, R, R, R * 1.4 * dp, ry, rx); for (let i = 0; i < n; i++) { const a = i / n * 6.2832, cx = Math.cos(a) * R * 1.16, cyy = Math.sin(a) * R * 1.16, v2 = cyy * Math.cos(rx), w2 = cyy * Math.sin(rx); bat(k, box, x + cx * Math.cos(ry) + w2 * Math.sin(ry), y + v2, z - cx * Math.sin(ry) + w2 * Math.cos(ry), R * 0.24, R * 0.24, R * 0.26 * dp, ry, rx, a); } };
+      // 樓閣：每層＝牆身、立柱、腰簷、翹角屋頂
+      const pagoda = (x, z, w, n, h, ry = 0, y0 = 0) => {
+        const c = Math.cos(ry), s = Math.sin(ry), L = (a, b) => [x + a * c + b * s, z - a * s + b * c]; let y = y0; bat('stone', box, x, y + 1.5, z, w * 1.2, 3, w * 1.2, ry); y += 3;
+        for (let i = 0; i < n; i++) { const q = w * (1 - i * 0.15), hh = h * (1 - i * 0.08); bat('win', box, x, y + hh / 2, z, q * 0.88, hh, q * 0.88, ry); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 1], [0, -1], [1, 0], [-1, 0]]) { const [px, pz] = L(a * q * 0.46, b * q * 0.46); bat('red', c8, px, y + hh / 2, pz, q * 0.035, hh, q * 0.035); } bat('bronze', box, x, y + hh * 0.98, z, q * 1.02, hh * 0.09, q * 1.02, ry); bat('bronze', box, x, y + 0.6, z, q * 1.04, 1.2, q * 1.04, ry); bat('roof', rfG, x, y + hh, z, q * 0.62, q * 0.34, q * 0.62, ry); y += hh + q * 0.15; }
+        const q = w * (1 - n * 0.15); bat('bronze', c8, x, y + q * 0.42, z, w * 0.03, q * 0.9, w * 0.03); bat('glow', sph, x, y + q * 0.9, z, w * 0.055, w * 0.055, w * 0.055); return y;
+      };
+      const chimney = (x, z, r, h) => { bat('iron', cyl(0.72, 1, 14), x, h / 2, z, r, h, r); for (let i = 1; i < 5; i++) bat('bronze', c16, x, h * i / 4.6, z, r * (1.05 - i * 0.055), 1.6, r * (1.05 - i * 0.055)); bat('glow', c16, x, h + 0.2, z, r * 0.6, 0.6, r * 0.6); };
+      // 傀儡守衛：立於長街兩側，持戟
+      const golem = (x, z, ry) => { const c = Math.cos(ry), s = Math.sin(ry), at = (k, g, a, y, b, sx, sy, sz, rx = 0, rz = 0) => bat(k, g, x + a * c + b * s, y, z - a * s + b * c, sx, sy, sz, ry, rx, rz); at('stone', box, 0, 1.5, 0, 9, 3, 9); for (const e of [-1, 1]) { at('iron', box, e * 1.7, 6, 0, 1.9, 6.4, 2.2); at('bronze', box, e * 1.7, 3.6, 0.5, 2.5, 1.4, 3.4); at('bronze', sph, e * 1.7, 9, 0.2, 1.4, 1.4, 1.4); at('bronze', sph, e * 3.9, 15.6, 0, 2, 1.7, 2); at('iron', box, e * 4.2, 12.4, 0.5, 1.5, 5, 1.6, -0.12); at('iron', box, e * 4, 9.6, 2, 1.3, 4, 1.4, -1.1); } at('iron', cyl(1, 0.72, 8), 0, 12.8, 0, 3.4, 6.8, 2.5); at('bronze', box, 0, 9.8, 0, 5, 1.3, 3.6); at('cyan', sph, 0, 13.6, 2.2, 0.95, 0.95, 0.6); at('bronze', box, 0, 17.8, 0, 2.5, 2.8, 2.6); at('cyan', box, 0, 18, 1.35, 1.7, 0.4, 0.2); at('bronze', cyl(0.05, 1, 6), 0, 20.6, 0, 1.6, 2.8, 1.6); at('dark', c8, 4.6, 12, 3.6, 0.28, 24, 0.28); at('bronze', cyl(0, 1, 4), 4.6, 25.8, 3.6, 0.9, 4.4, 0.35); };
+      const lantern = (x, z, h = 11) => { bat('dark', c8, x, h / 2, z, 0.4, h, 0.4); bat('bronze', box, x, h, z, 4.4, 0.4, 0.4); for (const e of [-1, 1]) { bat('glow', sph, x + e * 1.9, h - 1.9, z, 0.85, 1.15, 0.85); bat('bronze', c8, x + e * 1.9, h - 0.7, z, 0.6, 0.3, 0.6); } };
+      const X0 = tc.gateX - tc.x, X1 = tc.cityX1 - tc.x, AX = tc.arenaX - tc.x, AR = tc.arenaR;
+      // 地面貼圖：青銅地磚、能量溝槽；演武場為八卦星盤
+      const mkCan = (n, fn) => { const c = document.createElement('canvas'); c.width = c.height = n; fn(c.getContext('2d'), n); const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t; };
+      const roadT = mkCan(1024, (g, n) => { g.fillStyle = '#2c3340'; g.fillRect(0, 0, n, n); for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const v = ihs(i * 13 + j * 7); g.fillStyle = (i + j) % 2 ? `rgb(${66 + v * 26 | 0},${72 + v * 22 | 0},${84 + v * 20 | 0})` : `rgb(${92 + v * 30 | 0},${72 + v * 20 | 0},${46 + v * 12 | 0})`; g.fillRect(i * 128 + 4, j * 128 + 4, 120, 120); g.strokeStyle = 'rgba(20,16,12,0.7)'; g.lineWidth = 3; g.strokeRect(i * 128 + 13, j * 128 + 13, 102, 102); g.fillStyle = '#c49a50'; for (const [a, b] of [[18, 18], [110, 18], [18, 110], [110, 110]]) { g.beginPath(); g.arc(i * 128 + a, j * 128 + b, 3.6, 0, 7); g.fill(); } }
+        g.translate(n / 2, n / 2); for (const [r, w, c] of [[330, 26, '#b88a44'], [300, 6, '#6fe8ff'], [190, 14, '#b88a44'], [120, 5, '#6fe8ff']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); } g.fillStyle = '#b88a44'; for (let i = 0; i < 24; i++) { g.save(); g.rotate(i / 24 * 6.2832); g.fillRect(-16, -366, 32, 34); g.restore(); } for (let i = 0; i < 6; i++) { g.save(); g.rotate(i / 6 * 6.2832); g.fillRect(-9, -300, 18, 112); g.restore(); } });
+      roadT.wrapS = roadT.wrapT = THREE.RepeatWrapping; roadT.repeat.set(9, 1.5);
+      const arT = mkCan(2048, (g, n) => { const h = n / 2, bg = g.createRadialGradient(h, h, 60, h, h, h); bg.addColorStop(0, '#574a34'); bg.addColorStop(0.45, '#36414f'); bg.addColorStop(1, '#262d3a'); g.fillStyle = bg; g.fillRect(0, 0, n, n); g.translate(h, h);
+        for (let k = 0; k < 14; k++) { const m = 12 + k * 8, r0 = 90 + k * 66; for (let i = 0; i < m; i++) { const a0 = i / m * 6.2832 + (k % 2) * 0.05, a1 = a0 + 6.2832 / m, v = ihs(i * 7 + k * 31); g.beginPath(); g.arc(0, 0, r0 + 63, a0, a1); g.arc(0, 0, r0, a1, a0, true); g.closePath(); g.fillStyle = v > 0.72 ? `rgba(196,142,66,${0.16 + v * 0.16})` : `rgba(130,160,190,${v * 0.14})`; g.fill(); g.strokeStyle = 'rgba(8,12,18,0.85)'; g.lineWidth = 3; g.stroke(); } }
+        for (const [r, w, c] of [[1000, 16, '#c0924a'], [972, 5, '#6fe8ff'], [742, 20, '#a97e3c'], [716, 5, '#6fe8ff'], [430, 16, '#c0924a'], [406, 4, '#6fe8ff'], [210, 12, '#e0b060']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+        g.fillStyle = '#c0924a'; const GUA = [7, 3, 5, 1, 0, 4, 2, 6]; GUA.forEach((q, i) => { g.save(); g.rotate(i / 8 * 6.2832); for (let k = 0; k < 3; k++) { const y = -640 + k * 44; if (q >> k & 1) g.fillRect(-90, y, 180, 24); else { g.fillRect(-90, y, 76, 24); g.fillRect(14, y, 76, 24); } } g.restore(); }); for (let i = 0; i < 48; i++) { g.save(); g.rotate(i / 48 * 6.2832); g.fillRect(-14, -790, 28, 40); g.restore(); }
+        g.strokeStyle = 'rgba(111,232,255,0.6)'; g.lineWidth = 6; for (let i = 0; i < 8; i++) { g.save(); g.rotate((i + 0.5) / 8 * 6.2832); g.beginPath(); g.moveTo(0, -215); g.lineTo(0, -400); g.moveTo(0, -435); g.lineTo(0, -712); g.moveTo(0, -745); g.lineTo(0, -968); g.stroke(); g.restore(); }
+        g.fillStyle = '#6fe8ff'; for (let i = 0; i < 28; i++) { const a = i * 4 % 28 / 28 * 6.2832 + 0.1, r = 840 + ihs(i) * 90; g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 7, 0, 7); g.fill(); }
+        for (const e of [0, 1]) { g.save(); g.rotate(e * Math.PI); g.fillStyle = e ? '#e6c27a' : '#18202c'; g.beginPath(); g.arc(0, 0, 196, -Math.PI / 2, Math.PI / 2); g.arc(0, 98, 98, Math.PI / 2, -Math.PI / 2, true); g.arc(0, -98, 98, Math.PI / 2, -Math.PI / 2); g.fill(); g.restore(); } for (const e of [-1, 1]) { g.fillStyle = e > 0 ? '#18202c' : '#e6c27a'; g.beginPath(); g.arc(0, e * 98, 26, 0, 7); g.fill(); } });
+      const fMat = (t) => new THREE.MeshStandardMaterial({ name: 'd:none', map: t, roughness: 0.42, metalness: 0.4, emissive: 0x1a222e, emissiveIntensity: 0.55 });
+      const road = put(tianjiGroup, new THREE.PlaneGeometry(1, 1), fMat(roadT), (X0 + X1) / 2 + 60, 0, 0, X1 - X0 + 120, 84, 1); road.rotation.x = -Math.PI / 2; put(tianjiGroup, gCirc, fMat(arT), AX, 0.06, 0, AR, 1, AR);
+      const plT = roadT.clone ? roadT.clone() : roadT; if (plT.repeat && plT !== roadT) { plT.repeat.set(1.6, 1.6); plT.needsUpdate = true; } put(tianjiGroup, gCirc, fMat(plT), X0, 0.04, 0, 66, 1, 66);
+      // 浮島底座
+      bat('iron', box, (X0 + X1) / 2 + 60, -5.2, 0, X1 - X0 + 130, 10, 96); bat('dark', box, (X0 + X1) / 2 + 60, -16, 0, X1 - X0 + 120, 14, 72); bat('iron', c48, X0, -5.1, 0, 70, 10, 70); bat('iron', c48, AX, -6.1, 0, AR + 16, 12, AR + 16); bat('dark', cyl(1, 0.42, 40), AX, -72, 0, AR, 120, AR); bat('stone', cyl(1, 0.1, 11), AX, -200, 0, AR * 0.46, 170, AR * 0.46); for (const [R, y] of [[1.0, -34], [0.84, -72], [0.64, -112]]) bgear('bronze', AR * R, AX, y, 0, 0, Math.PI / 2, 48, 0.2);
+      // 長街兩側：能量溝、欄杆、傀儡、宮燈、樓群
+      for (const e of [-1, 1]) { bat('cyan', box, (X0 + X1) / 2 + 60, 0.12, e * 41, X1 - X0, 0.3, 1.4); bat('bronze', box, (X0 + X1) / 2 + 60, 1.3, e * 44, X1 - X0, 2.6, 1.6); }
+      for (let i = 0; i < 9; i++) for (const e of [-1, 1]) { const x = X0 + 88 + i * 70; if (x > X1 + 30) continue; golem(x, e * 56, e > 0 ? Math.PI : 0); bat('stone', box, x, -3, e * 56, 14, 6, 14); lantern(x + 35, e * 38.4); }
+      for (let i = 0; i < 9; i++) for (const e of [-1, 1]) { const x = X0 + 118 + i * 68, d = 92 + ihs(i + e * 5) * 22, w = 34 + ihs(i * 3 + e) * 16, n = 2 + Math.floor(ihs(i * 5 + e * 2) * 3); if (x > X1 + 20) continue; bat('iron', box, x, -9, e * (d + 4), 62, 18, 66); bat('dark', cyl(1, 0.3, 7), x, -44, e * (d + 4), 36, 54, 36); pagoda(x, e * d, w, n, 19 + ihs(i + 9) * 7, e > 0 ? Math.PI : 0);
+        if (i % 3 === 1) chimney(x + 30, e * (d + 22), 6, 78 + ihs(i) * 34); if (i % 3 !== 0) { const R = 11 + ihs(i + 20) * 9, G = gear(tianjiGroup, R, i % 2 ? tjBrassMat : tjIronMat, x - 30, 22 + R * 0.6, e * (d - w * 0.5 - 1.5)); tjSpin2.push([G, (i % 2 ? 1 : -1) * 4 / R]); const G2 = gear(tianjiGroup, R * 0.55, tjIronMat, x - 30 + R * 1.62, 22 + R * 0.95, e * (d - w * 0.5 - 1.5)); tjSpin2.push([G2, (i % 2 ? -1 : 1) * 4 / R / 0.55]); }
+        bat('iron', box, x, -6, e * 62, 26, 6, 40); }
+      for (let i = 0; i < 12; i++) for (const e of [-1, 1]) { const x = X0 + 60 + i * 62, d = 190 + ihs(i * 2 + e) * 90, w = 52 + ihs(i + 33) * 26; if (x > X1 + 40) continue; bat('dark', cyl(1, 0.2, 9), x, -58, e * d, w * 0.9, 116, w * 0.9); pagoda(x, e * d, w, 3 + i % 4, 24, ihs(i) * 0.6); }
+      // 飛橋：橫跨長街
+      for (const x of [X0 + 230, X0 + 436]) { for (let k = -6; k <= 6; k++) { const y = 44 - k * k * 0.42; bat('red', box, x, y, k * 7.4, 9, 1.4, 8, 0, k * 0.11); bat('bronze', box, x - 4.4, y + 2.2, k * 7.4, 0.6, 3, 8, 0, k * 0.11); bat('bronze', box, x + 4.4, y + 2.2, k * 7.4, 0.6, 3, 8, 0, k * 0.11); if (k % 2 === 0) { bat('dark', c8, x, y - 3, k * 7.4, 0.12, 5, 0.12); bat('glow', sph, x, y - 6.4, k * 7.4, 1.2, 1.6, 1.2); } } }
+      // 城門（牌樓）：題字「天機閣」
+      const gateAt = (x, W, H, txt) => { for (const e of [-1, 1]) for (const f of [1, 0.55]) { bat('red', c16, x, H / 2, e * W * f, 2.8, H, 2.8); bat('bronze', c16, x, 3, e * W * f, 4.2, 6, 4.2); bat('bronze', c16, x, H * 0.72, e * W * f, 3.3, 1.6, 3.3); } bat('iron', box, x, H * 0.8, 0, 4, 6, W * 2.2); bat('bronze', box, x, H, 0, 5, 3.4, W * 2.3); for (const [w, y, d] of [[W * 0.78, H + 1, 0], [W * 0.42, H - 4, -W * 0.78], [W * 0.42, H - 4, W * 0.78]]) bat('roof', rfG, x, y + 1.6, d, 9, 12, w * 0.92); bgear('bronze', 13, x, H + 26, 0, Math.PI / 2, 0, 16);
+        const pl = put(tianjiGroup, new THREE.PlaneGeometry(38, 13), new THREE.MeshBasicMaterial({ map: mkCan(512, (g, n) => { g.fillStyle = '#10161f'; g.fillRect(0, 0, n, n); g.strokeStyle = '#d9a84e'; g.lineWidth = 22; g.strokeRect(11, 11, n - 22, n - 22); g.save(); g.scale(1, 2.9); g.fillStyle = '#ffdf90'; g.font = '900 118px "Kaiti TC","STKaiti","Noto Serif TC",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, n / 2, n / 5.8); g.restore(); }), fog: false }), x - 4.2, H * 0.8 + 3, 0); pl.rotation.y = -Math.PI / 2; };
+      gateAt(X0 + 64, 40, 40, '天機閣'); gateAt(X1 + 4, 40, 46, '天工演武場');
+      // 演武場：城垣、哨塔、弩砲台
+      const NS = 40; for (let i = 0; i < NS; i++) { const a = i / NS * 6.2832, R = AR + 7; if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < 0.13) continue; const x = AX + Math.cos(a) * R, z = Math.sin(a) * R, L2 = 2 * Math.PI * R / NS + 1; bat('iron', box, x, 9, z, 9, 18, L2, -a); bat('bronze', box, x, 18.4, z, 11, 1.6, L2, -a); bat('cyan', box, x - Math.cos(a) * 4.7, 12, z - Math.sin(a) * 4.7, 0.3, 0.9, L2 * 0.8, -a); for (let k = -2; k <= 2; k++) bat('iron', box, x - Math.sin(a) * k * L2 / 5, 21, z + Math.cos(a) * k * L2 / 5, 8, 4, L2 / 9, -a);
+        if (i % 4 === 2) { const tx = AX + Math.cos(a) * (R + 22), tz = Math.sin(a) * (R + 22); bat('dark', cyl(1, 0.3, 9), tx, -40, tz, 24, 84, 24); pagoda(tx, tz, 34, 3, 24, -a); lantern(x - Math.cos(a) * 12, z - Math.sin(a) * 12, 15); } if (i % 4 === 0) { const R2 = 17, G = gear(tianjiGroup, R2, tjBrassMat, x + Math.cos(a) * 3, 27, z + Math.sin(a) * 3); G.rotation.y = Math.PI / 2 - a; tjSpin2.push([G, i % 8 ? 0.3 : -0.3]); } }
+      // 天樞塔：東方主樓與渾天儀
+      const TX = AX + AR + 150; bat('dark', cyl(1, 0.3, 24), TX, -92, 0, 150, 186, 150); bat('iron', c48, TX, 3, 0, 128, 12, 128); bat('bronze', c48, TX, 9.4, 0, 120, 1.2, 120); pagoda(TX, 0, 112, 6, 42, 0, 9); for (const e of [-1, 1]) { pagoda(TX - 62, e * 82, 44, 4, 27, 0, 9); pagoda(TX + 30, e * 150, 58, 4, 34); bat('dark', cyl(1, 0.2, 9), TX + 30, -60, e * 150, 50, 120, 50); chimney(TX - 20, e * 66, 9, 170); }
+      const armil = new THREE.Group(); armil.position.set(TX - 40, 318, 0); tianjiGroup.add(armil); put(armil, sph, tjCyanMat, 0, 0, 0, 13, 13, 13); const arm2 = [[96, tjBrassMat, 0.3, 0], [84, tjCyanMat, 1.3, 0.5], [74, tjBrassMat, 0.7, 1.7], [58, tjBrassMat, 2.2, 0.9], [44, tjCyanMat, 1.1, 2.4]].map(([R, m, rx, ry], i) => { const h = new THREE.Group(); h.rotation.set(rx, ry, 0); armil.add(h); const g = i % 2 ? put(h, tor, m, 0, 0, 0, R, R, R) : gear(h, R, m, 0, 0, 0); return g; });
+      // 遠方懸浮齒輪與浮島、雲海
+      for (let i = 0; i < 18; i++) { const a = i * 2.39996, d = 640 + ihs(i) * 420, s = 18 + ihs(i + 4) * 46, x = AX + Math.cos(a) * d, z = Math.sin(a) * d; if (Math.abs(z) < 260 && x < AX) continue; const y = -40 + ihs(i + 8) * 260; if (i % 3) { const G = gear(tianjiGroup, s, i % 2 ? tjBrassMat : tjIronMat, x, y, z); G.rotation.set(ihs(i) * 2, a, 0); tjSpin2.push([G, 0.1]); } else { bat('stone', cyl(1, 0.1, 9), x, y - s, z, s * 1.3, s * 2.4, s * 1.3); pagoda(x, z, s * 0.9, 3, s * 0.5, a, y + s * 0.2); } }
+      const tjMist = new THREE.MeshBasicMaterial({ map: wdDotTexture(), color: 0x7d93a8, transparent: true, opacity: 0.42, depthWrite: false, fog: false }); for (let i = 0; i < 44; i++) { const w = 260 + ihs(i + 4) * 340, x = X0 - 200 + ihs(i * 3) * 1900, z = (ihs(i * 7) - 0.5) * 1500, m = put(tianjiGroup, gCirc, tjMist, x, -46 - ihs(i + 8) * 60, z, w, 1, w * 0.6); m.rotation.y = i; }
+      for (const k in TB) { const B = TB[k]; if (!B.P.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(B.P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(B.N), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(B.U), 2)); const m = new THREE.Mesh(g, B.mat); m.frustumCulled = false; tianjiGroup.add(m); B.P = B.N = B.U = null; }
+      const tjPortalA = mkPortal(); tjPortalA.position.set(ICE_PALACE.radius * 0.62, 0, ICE_PALACE.radius * 0.62); tjPortalA.rotation.y = -Math.PI * 0.75; tjPortalA.visible = false; icePalaceGroup.add(tjPortalA);
+      const tjPortalB = mkPortal(); tjPortalB.position.set(X0 - 46, 0, 0); tjPortalB.rotation.y = Math.PI / 2; tianjiGroup.add(tjPortalB); scene.add(tianjiGroup);
+      scene.userData.iceWorldAnim = { tianjiGate: tjPortalA, portal: icePortalA, palaceGate: icePortalC, spin: icePortalSpin, update(dt, el, fx, fy, fz) {
         for (let i = 0; i < snN; i++) { const j = i * 3, k = 0.6 + (i % 7) * 0.13; snP[j] = wrap(snP[j] - (15 + Math.sin(el * 0.4) * 7) * k * dt, fx, 75); snP[j + 1] = wrap(snP[j + 1] - 7.5 * k * dt, fy + 22, 30); snP[j + 2] = wrap(snP[j + 2] + Math.sin(el * 0.9 + i) * 3.4 * dt, fz, 75); }
         snG.attributes.position.needsUpdate = true; this.t = el;
+        if (isInTianji(fx, fz)) { tjSpin2.forEach(([g, v]) => { g.rotation.z += v * dt; }); arm2.forEach((g, i) => { g.rotation.z += dt * (0.12 + i * 0.05) * (i % 2 ? -1 : 1); }); armil.rotation.y = el * 0.07; return; }
         if (isInIcePalace(fx, fz)) { pHalo.rotation.z += dt * 0.06; pSpin.forEach(([m, y, i]) => { m.position.y = y + Math.sin(el * 0.6 + i) * 0.7; m.rotation.y = el * 0.25 + i; }); return; }
         if (isInIceField(fx, fz)) { tj.position.y = 205 + Math.sin(el * 0.25) * 6; tjSpin.forEach((g, i) => { g.rotation.z += dt * (i < 3 ? 0.05 : 0.22) * (i % 2 ? -1 : 1); }); } else antarcticGroup.children[0].position.y = -5 + Math.sin(el * 0.8) * 0.35;
       }, snow };
 
       scene.add(volcanoCoreGroup, kalpaFireGroup);
-      scene.userData.ch4ZoneGroups = { yaozuInnerGroup, rocPeakGroup, volcanoCoreGroup, kalpaFireGroup, empressPalaceGroup, taixuIllusionGroup, iceFieldGroup, antarcticGroup, icePalaceGroup };
+      scene.userData.ch4ZoneGroups = { yaozuInnerGroup, rocPeakGroup, volcanoCoreGroup, kalpaFireGroup, empressPalaceGroup, taixuIllusionGroup, iceFieldGroup, antarcticGroup, icePalaceGroup, tianjiGroup };
       scene.userData.volcanoWorldAnim = { volcanoLavaTex, dbBeacon, cauldronFlame, cauldronRingA, cauldronRingB, kfWall, kfSkyHalo };
 
       scene.add(yaozuInnerGroup);
@@ -8252,6 +8330,7 @@ window.World3D = (() => {
     });
     const wdBlocked = (x, z, mood) => {
       const ax = Math.abs(x);
+      if (mood === 'tianji') return true;
       if (mood === 'village') { if (ax < (z > 102 ? 0 : 4.4) || (z < -20 && z > -142 && ax < 47) || Math.hypot(x - PLAZA_CENTER.x, z - PLAZA_CENTER.z) < 14 || Math.hypot(x, z - 98) < 4) return true; }
       else if (mood === 'wolf') { if (z > -352 && Math.abs(x - getMountainTrailCenterX(z)) < 5 || z <= -412 && ax < 7 || Math.hypot(x, z + 380) < 20 || (x < -24 && z < -350 && z > -410)) return true; }
       else if (mood === 'market') { if (ax < 62) return true; }
@@ -8460,6 +8539,13 @@ window.World3D = (() => {
         }
       }
 
+      if (isInTianji(posObj.x, posObj.z)) { // 可走範圍＝入口廣場 ∪ 長街 ∪ 演武場
+        const T = TIANJI, zz = posObj.z - T.z, inside = (cx, R) => Math.hypot(posObj.x - cx, zz) <= R - radius;
+        if (!inside(T.gateX, 60) && !inside(T.arenaX, T.arenaR - 4) && !(posObj.x > T.gateX && posObj.x < T.arenaX && Math.abs(zz) <= 40 - radius)) {
+          const c = [[T.gateX, 60], [T.arenaX, T.arenaR - 4]].map(([cx, R]) => { const dx = posObj.x - cx, d = Math.hypot(dx, zz) || 1, k = (R - radius) / d; return [cx + dx * k, T.z + zz * k]; }); c.push([Math.max(T.gateX, Math.min(T.arenaX, posObj.x)), T.z + Math.max(-40 + radius, Math.min(40 - radius, zz))]);
+          c.sort((a, b) => Math.hypot(a[0] - posObj.x, a[1] - posObj.z) - Math.hypot(b[0] - posObj.x, b[1] - posObj.z)); posObj.x = c[0][0]; posObj.z = c[0][1];
+        }
+      }
       if (isInIcePalace(posObj.x, posObj.z)) {
         const px = posObj.x - ICE_PALACE.x, pz = posObj.z - ICE_PALACE.z, pd = Math.hypot(px, pz), pm = ICE_PALACE.radius - 4 - radius;
         if (pd > pm) { posObj.x = ICE_PALACE.x + px / pd * pm; posObj.z = ICE_PALACE.z + pz / pd * pm; }
@@ -8822,23 +8908,23 @@ window.World3D = (() => {
       if (wdSky) wdUpdate(dt, elapsed, fx, fz);
 
       // 進入太古沙海盆地（250m 沙蟲王戰場）或【懸空山巔・金翅大鵬王戰場】時大幅拉遠能見度並放大天空穹頂！
-      const inIce = isInIceField(fx, fz) || isInAntarctic(fx, fz) || isInIcePalace(fx, fz);
-      const inSandwormBasin = (fz < -5150 && fz > -7200 && !inIce);
+      const inIce = isInIceField(fx, fz) || isInAntarctic(fx, fz) || isInIcePalace(fx, fz), inTj = isInTianji(fx, fz);
+      const inSandwormBasin = (fz < -5150 && fz > -7200 && !inIce && !inTj);
       const inRocPeak = (fx >= 595 && fx < 945 && fz <= -8560 && fz >= -8880);
       const inVolcanoCore = (fx >= 960 && fx < 1560 && fz <= -8500 && fz >= -8940);
       const inEmpressPalace = isInEmpressPalace(fx, fz);
       const inKalpaFire = (Math.abs(fx - KALPA_FIRE_ARENA.x) < 120 && Math.abs(fz - KALPA_FIRE_ARENA.z) < 120);
       const inTaixuDomain = (Math.abs(fx - TAIXU_ILLUSION_ARENA.x) < 140 && Math.abs(fz - TAIXU_ILLUSION_ARENA.z) < 140);
-      skyMesh.scale.setScalar(inEmpressPalace || inIce ? 3.8 : ((inRocPeak || inVolcanoCore || inKalpaFire || inTaixuDomain) ? 2.85 : (inSandwormBasin ? 2.45 : 1.0)));
+      skyMesh.scale.setScalar(inEmpressPalace || inIce || inTj ? 3.8 : ((inRocPeak || inVolcanoCore || inKalpaFire || inTaixuDomain) ? 2.85 : (inSandwormBasin ? 2.45 : 1.0)));
       skyMesh.position.y = inRocPeak ? 65 : (inVolcanoCore ? -40 : (inEmpressPalace ? 12 : 0));
       if (scene.fog) {
-        const targetDensity = inIce ? 0.00105 : inEmpressPalace ? 0.0003 : ((inRocPeak || inVolcanoCore || inKalpaFire || inTaixuDomain) ? 0.0005 : ((fz < -6360 && fz > -7100) ? 0.0018 : (inSandwormBasin ? 0.00072 : 0.0074)));
+        const targetDensity = inTj ? 0.00062 : inIce ? 0.00105 : inEmpressPalace ? 0.0003 : ((inRocPeak || inVolcanoCore || inKalpaFire || inTaixuDomain) ? 0.0005 : ((fz < -6360 && fz > -7100) ? 0.0018 : (inSandwormBasin ? 0.00072 : 0.0074)));
         scene.fog.density += (targetDensity - scene.fog.density) * Math.min(1, dt * 3.0);
       }
       const iwa = scene.userData.iceWorldAnim;
       if (iwa) {
-        if (iwa.portal.visible && (inEmpressPalace || inIce)) iwa.spin.forEach((o, i) => { o.rotation.z += dt * (i % 2 ? -0.5 : 0.35); });
-        iwa.snow.visible = inIce; if (inIce) iwa.update(dt, elapsed, fx, fy, fz);
+        if (iwa.portal.visible && (inEmpressPalace || inIce || inTj)) iwa.spin.forEach((o, i) => { o.rotation.z += dt * (i % 2 ? -0.5 : 0.35); });
+        iwa.snow.visible = inIce || inTj; if (inIce || inTj) iwa.update(dt, elapsed, fx, fy, fz);
       }
       const ewa = scene.userData.empressWorldAnim;
       if (ewa) {
@@ -9132,6 +9218,7 @@ window.World3D = (() => {
           _syncCh4(ch4.iceFieldGroup, isInIceField(fx, fz));
           _syncCh4(ch4.antarcticGroup, isInAntarctic(fx, fz));
           _syncCh4(ch4.icePalaceGroup, isInIcePalace(fx, fz));
+          _syncCh4(ch4.tianjiGroup, isInTianji(fx, fz));
           _syncCh4(ch4.kalpaFireGroup, Math.abs(fx - KALPA_FIRE_ARENA.x) <= 165 && Math.abs(fz - KALPA_FIRE_ARENA.z) <= 165);
           _syncCh4(ch4.taixuIllusionGroup, Math.abs(fx - TAIXU_ILLUSION_ARENA.x) <= 185 && Math.abs(fz - TAIXU_ILLUSION_ARENA.z) <= 185);
         }
@@ -9336,6 +9423,9 @@ window.World3D = (() => {
       ICE_PALACE,
       ICE_PALACE_GATE,
       isInIcePalace,
+      TIANJI,
+      isInTianji,
+      setTianjiOpened: (flag) => { if (scene.userData.iceWorldAnim) scene.userData.iceWorldAnim.tianjiGate.visible = Boolean(flag); },
       setIcePalaceOpened: (flag) => { if (scene.userData.iceWorldAnim) scene.userData.iceWorldAnim.palaceGate.visible = Boolean(flag); },
       isInIceField,
       isInAntarctic,

@@ -2065,6 +2065,29 @@ window.GAME_DATA = (() => {
         god: { name: '冰神', damage: 10000, count: 12 }
       }
     },
+    boss_xuanwu_tank: {
+      id: 'boss_xuanwu_tank',
+      name: '天機傀儡・玄武型',
+      shortName: '玄武型',
+      title: '機關城 Boss・天機閣巨型戰爭機關',
+      maxHp: 20000000,
+      exp: 6500000,
+      spiritStones: 14000000,
+      moveSpeed: 15.0,
+      aggroRange: 360,
+      respawnTime: 300,
+      height: 60,
+      skills: {
+        cannon: { name: '大砲', damage: 20000, size: 150 },
+        laser: { name: '雷射炮', dps: 10000, duration: 5 },
+        heaven: { name: '天意大砲', dps: 15000, duration: 5 },
+        crush: { name: '輾壓', damage: 15000 },
+        gatling: { name: '雷射機槍', damage: 5000, count: 100 },
+        arm: { name: '機械手臂', damage: 25000 },
+        orbital: { name: '太空狙擊', damage: 20000, count: 10, size: 100 },
+        ult: { name: '幻滅神砲', damage: 30000, size: 300 }
+      }
+    },
     boss_nine_tail_empress: {
       id: 'boss_nine_tail_empress',
       name: '萬妖女皇・九尾天狐',
@@ -2512,6 +2535,22 @@ window.GAME_DATA = (() => {
       costText: '耗180·5倍基傷＋爆炸再5倍·CD9s',
       desc: '擊敗【冰原猛獁王】連破兩道枷鎖後領悟的光之力絕殺！一道快到看不見的光刃瞬間劃過戰場，路徑上的敵人受到 5 倍基礎傷害，光刃盡頭隨即聖光爆裂，再造成 5 倍基礎傷害！（冷卻 9 秒）'
     },
+    light_kick: {
+      id: 'light_kick',
+      name: '光・光速踢',
+      icon: '🦵',
+      category: '光之力絕殺',
+      costText: '耗90·瞬移踢擊2倍基傷·CD4s',
+      desc: '擊敗【天機傀儡・玄武型】連破兩道枷鎖後領悟！「你被光速踢過嗎？」整個人化作光粒，瞬間出現在準心旁的敵人面前踢出一腳，造成 2 倍基礎傷害，踢擊的光柱會貫穿後方 34 公尺內的敵人。（冷卻 4 秒）'
+    },
+    void_cannon: {
+      id: 'void_cannon',
+      name: '幻・幻滅神砲',
+      icon: '🌸',
+      category: '機關絕殺',
+      costText: '耗480·300×300·20倍基傷·CD60s',
+      desc: '擊敗【天機傀儡・玄武型】奪得的機關城終極兵器！頭頂浮現玄武神砲，砲口如萬花筒綻放，續力 2.2 秒後轟出全遊戲範圍最大的 300×300 毀滅爆炸，造成 20 倍基礎傷害！（冷卻 60 秒）'
+    },
     ice_hand: {
       id: 'ice_hand',
       name: '冰・冰手',
@@ -2587,7 +2626,9 @@ window.GAME_DATA = (() => {
     { id: 'swamp_dragon', region: '第四章・萬妖山脈', name: '迷霧毒瘴沼澤（沼澤毒蛟）', desc: '萬妖山脈十萬大山第一道天塹・10隻 15,000 血小妖與 320 萬血 10m 龍翼巨劍 Boss【沼澤毒蛟】', x: 0, z: -7720, radius: 220 },
     { id: 'ice_field', region: '第五章・極北冰原', name: '極北冰原（猛獁象群）', desc: '萬里冰封、極光雪原・20 隻冰原猛獁象棲地，遠方懸浮機關城「天機閣」', x: 2876, z: -7450, radius: 170 },
     { id: 'mammoth_king', region: '第五章・極北冰原', name: '猛獁王冰湖（冰原猛獁王）', desc: '1,300 萬血史前巨獸【冰原猛獁王】盤踞的冰湖', x: 3440, z: -7450, radius: 110 },
-    { id: 'ice_palace', region: '第五章・極北冰原', name: '冰晶宮殿（寒冰魔女・雪姬）', desc: '天機閣外圍大陣的陣眼・1,400 萬血冰系大能【雪姬】', x: 3238, z: -8525, radius: 100 }
+    { id: 'ice_palace', region: '第五章・極北冰原', name: '冰晶宮殿（寒冰魔女・雪姬）', desc: '天機閣外圍大陣的陣眼・1,400 萬血冰系大能【雪姬】', x: 3238, z: -8525, radius: 100 },
+    { id: 'tianji_city', region: '第五章・天機閣', name: '天機閣機關城', desc: '懸浮於暴風雪之上的機械傀儡城，長街盡頭是天工演武場', x: 5000, z: -7450, radius: 90 },
+    { id: 'xuanwu_tank', region: '第五章・天機閣', name: '天工演武場（天機傀儡・玄武型）', desc: '2,000 萬血巨型戰爭機關【天機傀儡・玄武型】', x: 6020, z: -7450, radius: 340 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)

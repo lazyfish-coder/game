@@ -173,6 +173,16 @@
       B: ['3\':4 6\':2 5\':2|4\':3 3\' 2\':4|2\':4 5\':2 4\':2|3\':6 0:2|1\':4 3\':2 2\':2|1\':3 7 6:4|7:3 1\' 2\':2 7:2|6:6 0:2', '6m|2m|5|1|4|6m|3|6m'],
       C: ['6:2 0 6 7:2 1\':2|7:2 #5:2 3:4|4:2 0 4 6:2 1\':2|7:6 0:2|1\':2 0 1\' 2\':2 3\':2|4\':2 3\':2 2\':4|7:2 1\' 7 #5:2 7:2|6:2 6 6 6:2 0:2', '6m|3|4|3|6m|2m|3|6m'] },
       form: [['A', 'pipa', 0, 'dbl:zheng', 'pad', 'drive', 'd:war'], ['B', 'erhu', -12, 'choir', 'strum', 'drive', 'd:war'], ['A', 'dizi', 0, 'dbl:pipa', 'spic', 'drive', 'd:war'], ['C', 'bianz', 0, 'choir', 'drive', 'd:tribal'], ['B', 'erhu', -12, 'dbl:horn', 'choir', 'spic', 'drive', 'd:war']] },
+    jiguan: { name: '天機輪轉', key: 57, bpm: 96, mel: {
+      A: ['6:2 6 1\' 3\':2 2\' 1\'|2\':3 1\' 6:4|5:2 5 6 1\':2 6 5|3:6 5:2|6:2 6 1\' 3\':2 5\' 3\'|2\':3 3\' 1\':4|6:2 1\' 6 5:2 3 5|6:6 0:2', '6m|4|1/5|1|6m|4|6m/1|6m'],
+      B: ['3\':3 2\' 1\':2 6:2|1\':4 2\':2 1\':2|6:3 5 3:2 5:2|6:6 0:2|3\':3 5\' 6\':2 5\':2|3\':4 2\':2 1\':2|2\':2 3\' 2\' 1\':2 7:2|6:6 0:2', '6m|4|1|6m|6m|1|5|6m'],
+      C: ['6 3 6 1\' 7 3 7 2\'|1\' 6 1\' 3\' 2\':2 1\':2|6 4 6 1\' 6 4 6 1\'|7 3 #5 7 3\':4|6 3 6 1\' 7 3 7 2\'|3\':4 5\':4|4\':2 3\' 2\' 1\':2 2\':2|1\':2 7:2 6:4', '6m/5|6m|4|3|6m/5|1|4|6m'] },
+      form: [['A', 'pipa', 0, 'lh', 'pad', 'bass', 'd:soft'], ['B', 'xiao', 0, 'arp', 'pad', 'bass', 'd:soft'], ['C', 'chime', 0, 'arp', 'bass', 'd:tribal'], ['A', 'zheng', 0, 'dbl:pipa', 'lh', 'pad', 'bass', 'd:soft'], ['B', 'erhu', 0, 'arp', 'pad', 'bass', 'd:tribal']] },
+    b_engine: { name: '玄武開城', boss: 1, key: 62, bpm: 134, mel: {
+      A: ['6 6 3\' 6 2\' 6 1\' 6|7 5 2\' 5 7 5 2\':2|4 4 1\' 4 6 4 1\':2|3 #5 7 #5 3\':4|6 6 3\' 6 5\' 6 3\' 6|2\':3 3\' 5\':4|4\':2 3\' 2\' 1\' 6 4:2|6:6 0:2', '6m|5|4|3|6m|5|4|6m'],
+      B: ['6:4 1\':4|3\':6 2\' 1\'|2\':4 5:4|7:6 5:2|6:4 1\':4|4\':6 3\' 2\'|3\':4 #5:4|6:6 0:2', '6m|6m|5|5|4|4|3|6m'],
+      C: ['6\':3 5\' 3\':4|5\':3 3\' 2\':4|4\':2 3\' 2\' 1\':2 4\':2|3\':2 2\' 7 #5:4|6\':3 5\' 3\':4|2\':2 3\' 5\' 6\':4|4\':2 3\':2 2\':2 7:2|6:6 0:2', '6m|5|4|3|6m|4|2m/3|6m'] },
+      form: [['A', 'pipa', 0, 'dbl:zheng', 'spic', 'drive', 'd:epic'], ['B', 'horn', -12, 'choir', 'spic', 'drive', 'd:epic'], ['C', 'suona', -12, 'dbl:horn', 'choir', 'drive', 'd:epic'], ['A', 'chime', 0, 'dbl:pipa', 'bass', 'd:tribal'], ['B', 'erhu', 0, 'dbl:horn', 'choir', 'spic', 'drive', 'd:epic']] },
     b_doom: { name: '天劫', boss: 1, key: 63, bpm: 126, mel: {
       A: ['6:3 1\' 3\':4|2\':3 1\' 7:4|1\':3 6 4\':4|3\':6 0:2|6:3 1\' 3\':2 6\':2|5\':3 3\' 2\':4|4\':2 3\' 2\' 1\':2 7:2|6:6 0:2', '6m|5|4|1|6m|1/5|2m/3|6m'],
       B: ['6 7 1\' 7 6 3 6:2|5 6 7 6 5 2 5:2|4 5 6 5 4 1 4:2|3 #5 7 #5 3:4|6 7 1\' 2\' 3\' 2\' 1\':2|7 1\' 2\' 3\' 5\' 3\' 2\':2|4\' 3\' 2\' 1\' 7 1\' 7:2|6:2 6 6 6:2 0:2', '6m|5|4|3|6m|5|2m/3|6m'],
@@ -308,6 +318,6 @@
     };
   }
   // 地區氛圍 → 曲子（domain＝Boss 領域內，沿用原曲）
-  const ZONE = { village: 'qingshi', market: 'qingshi', wolf: 'forest', cave: 'forest', tomb: 'forest', swamp: 'forest', lava: 'forest', mist: 'qingyun', sect: 'qingyun', desert: 'desert', ruins: 'desert', frost: 'ice', arctic: 'ice', palace: 'heaven', gold: 'heaven', peak: 'heaven', sea: 'heaven' };
+  const ZONE = { village: 'qingshi', market: 'qingshi', wolf: 'forest', cave: 'forest', tomb: 'forest', swamp: 'forest', lava: 'forest', mist: 'qingyun', sect: 'qingyun', desert: 'desert', ruins: 'desert', frost: 'ice', arctic: 'ice', tianji: 'jiguan', palace: 'heaven', gold: 'heaven', peak: 'heaven', sea: 'heaven' };
   return { create, TUNES, INST, ZONE, barEvents };
 })();

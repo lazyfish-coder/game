@@ -10229,35 +10229,13 @@
     const tx = player.pos.x + dir.x * 16;
     const tz = player.pos.z + dir.z * 16;
     const gy = world.getHeightAt(tx, tz);
-    const axeMesh = window.Entities3D.createPanguAxeMesh();
-    axeMesh.scale.setScalar(0.92);
-    axeMesh.position.set(tx, gy + 34, tz);
+    const axeMesh = bossFxMesh('HeroPanguAxe', new THREE.Vector3(tx, gy + 34, tz));
     axeMesh.rotation.set(-0.42, player.rotY, 0);
-    scene.add(axeMesh);
-
-    const telRing = new THREE.Mesh(
-      new THREE.RingGeometry(26.2, 28.0, 48),
-      new THREE.MeshBasicMaterial({ color: 0xff6218, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    telRing.rotation.x = -Math.PI / 2;
-    telRing.position.set(tx, gy + 0.18, tz);
-    scene.add(telRing);
-
-    const telFill = new THREE.Mesh(
-      new THREE.CircleGeometry(28.0, 40),
-      new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    telFill.rotation.x = -Math.PI / 2;
-    telFill.position.set(tx, gy + 0.15, tz);
-    telFill.scale.set(0.05, 0.05, 1);
-    scene.add(telFill);
-
-    const skyBeam = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.6, 5.2, 56, 12, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.34, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    skyBeam.position.set(tx, gy + 28, tz);
-    scene.add(skyBeam);
+    axeMesh.rotation.order = 'YXZ'; // 先轉向再前劈，任何朝向都往前方劈落
+    axeMesh.userData.anim(1, 0);
+    const warnMesh = bossFxMesh('HeroAxeWarn', new THREE.Vector3(tx, gy, tz)); // 圈＝判定半徑 28m
+    warnMesh.rotation.y = player.rotY;
+    warnMesh.userData.anim(0, 0);
 
     heavenCamZoom.focusPos.set(tx, gy, tz);
     heavenCamZoom.holdTimer = Math.max(heavenCamZoom.holdTimer, 2.0);
@@ -10266,10 +10244,8 @@
     showToast('🪓 神器絕學【超大斧氣】！召喚太古盤古開天巨斧自九天劈落！', 'gold');
     playerPanguAxeAnims.push({
       mesh: axeMesh,
-      telRing,
-      telFill,
-      skyBeam,
-      cleavePillar: null,
+      warnMesh,
+      yaw: player.rotY,
       tx, tz, gy,
       age: 0,
       windup: 0.42,
@@ -10357,16 +10333,8 @@
     for (let i = playerPanguAxeAnims.length - 1; i >= 0; i--) {
       const a = playerPanguAxeAnims[i];
       a.age += dt;
-      if (a.telRing) {
-        a.telRing.rotation.z += dt * 1.5;
-      }
-      if (a.telFill) {
-        const fillP = Math.min(1, a.age / Math.max(0.05, a.windup));
-        a.telFill.scale.set(0.05 + fillP * 0.95, 0.05 + fillP * 0.95, 1);
-      }
-      if (a.skyBeam) {
-        a.skyBeam.rotation.y += dt * 2.6;
-      }
+      if (a.warnMesh) a.warnMesh.userData.anim(Math.min(1, a.age / a.windup), a.age);
+      if (!a.impacted) a.mesh.userData.anim(1, a.age);
       if (a.age < a.windup) {
         const p = a.age / a.windup;
         a.mesh.position.y = a.gy + 34 - p * 4;
@@ -10378,30 +10346,20 @@
         if (fp >= 1) {
           a.impacted = true;
           a.impactTime = a.age;
-          if (a.telRing) { scene.remove(a.telRing); a.telRing = null; }
-          if (a.telFill) { scene.remove(a.telFill); a.telFill = null; }
-          if (a.skyBeam) { scene.remove(a.skyBeam); a.skyBeam = null; }
+          _releaseEmpressMesh(a.warnMesh); a.warnMesh = null;
           heavenCamZoom.focusPos.set(a.tx, a.gy, a.tz);
           heavenCamZoom.holdTimer = Math.max(heavenCamZoom.holdTimer, 1.75);
           AUDIO.heavenSplitExplosion(false);
           camCtrl.shakeIntensity = 1.65;
-          spawnPanguGiantExplosion(a.tx, a.gy, a.tz, 28.0);
+          spawnBossVfx('heroAxeBlast', new THREE.Vector3(a.tx, a.gy, a.tz), 2.4, { rotY: a.yaw });
           addFloatingText(new THREE.Vector3(a.tx, a.gy + 8.5, a.tz), '💥 開天闢地・盤古巨爆！(12倍毀滅傷)', '#ffe066', 26);
           damageAllEnemiesInRadius(new THREE.Vector3(a.tx, a.gy, a.tz), 28.0, a.damage, true, false);
         }
       } else {
         const fadeP = Math.min(1, (a.age - (a.impactTime || a.windup)) / 0.7);
-        if (a.mesh.userData) {
-          if (a.mesh.userData.handleMat) a.mesh.userData.handleMat.opacity = (1 - fadeP) * 0.95;
-          if (a.mesh.userData.bladeOuterMat) a.mesh.userData.bladeOuterMat.opacity = (1 - fadeP) * 0.88;
-          if (a.mesh.userData.bladeCoreMat) a.mesh.userData.bladeCoreMat.opacity = (1 - fadeP) * 0.98;
-          if (a.mesh.userData.haloMat) a.mesh.userData.haloMat.opacity = (1 - fadeP) * 0.68;
-        }
+        a.mesh.userData.anim(1 - fadeP, a.age);
         if (fadeP >= 1) {
-          if (a.telRing) scene.remove(a.telRing);
-          if (a.telFill) scene.remove(a.telFill);
-          if (a.skyBeam) scene.remove(a.skyBeam);
-          scene.remove(a.mesh);
+          _releaseEmpressMesh(a.mesh);
           playerPanguAxeAnims.splice(i, 1);
         }
       }
@@ -16837,6 +16795,15 @@
   const playerHeavenlyFires = [];
   const playerSummonedSandworms = [];
 
+  // 光束類神通（噴火大成、光噴射）：光束由掌前指向落點，落點特效貼地
+  function _poseHeroBeam(mesh, from, to, ground, len, age) {
+    const u = mesh.userData;
+    u.beam.position.copy(from); u.beam.lookAt(to); u.beam.scale.set(1, 1, len);
+    u.head.position.copy(from); u.head.lookAt(to);
+    u.hit.position.copy(ground);
+    u.anim(age);
+  }
+
   function performFireBreathArrays() {
     if (!state.fireBreathArraysUnlocked && !state.unlockedAbilities.includes('fire_breath_arrays')) {
       showToast('尚未解鎖【火・噴火】！（擊敗沙盜之王・赤蠍再破兩鎖覺醒）', 'warn');
@@ -16855,7 +16822,7 @@
     playerFireBreath.mastered = Boolean(state.fireBreathMastered);
     if (playerFireBreath.mastered) {
       if (!playerFireBreath.masteredMesh) {
-        playerFireBreath.masteredMesh = window.Entities3D.createMasteredFirePillarMesh();
+        playerFireBreath.masteredMesh = window.Entities3D.createHeroFireBeamMesh();
         scene.add(playerFireBreath.masteredMesh);
       }
       if (playerFireBreath.mesh) playerFireBreath.mesh.visible = false;
@@ -16863,13 +16830,14 @@
       showToast('🔥 施展【火・噴火大成】！熾烈聚能火柱直貫滑鼠所指之處，匯聚成焚天炎柱持續灼燒！', 'gold');
     } else {
       if (!playerFireBreath.mesh) {
-        playerFireBreath.mesh = window.Entities3D.createPlayerTwinFireArraysMesh();
+        playerFireBreath.mesh = window.Entities3D.createHeroTwinFireMesh();
         scene.add(playerFireBreath.mesh);
       }
       if (playerFireBreath.masteredMesh) playerFireBreath.masteredMesh.visible = false;
       playerFireBreath.mesh.visible = true;
       showToast('🔥 施展火系神通【火・噴火】！雙側烈焰法陣展開，每秒噴吐基傷一半的灼炎火柱！', 'gold');
     }
+    spawnBossVfx('heroFireStart', player.pos, 0.9);
     AUDIO.bossCharge(true);
     updateHUD();
   }
@@ -16901,11 +16869,10 @@
     }
     aim.y = world.getHeightAt(aim.x, aim.z);
     const isMasteredHF = Boolean(state.heavenlyFireMastered);
-    const hfVisualRad = isMasteredHF ? 28.0 : 14.0;
     const hfHitRad = isMasteredHF ? 35.0 : 17.5;
-    const mesh = window.Entities3D.createPlayerHeavenlyFireMesh(hfVisualRad);
-    mesh.position.copy(aim);
-    scene.add(mesh);
+    const mesh = bossFxMesh('HeroHeavenlyFire', aim);
+    mesh.scale.set(hfHitRad / 17.5, 1, hfHitRad / 17.5);
+    mesh.userData.anim(0, 5);
     playerHeavenlyFires.push({
       mesh,
       pos: aim.clone(),
@@ -16916,7 +16883,6 @@
     });
     AUDIO.heavenSplitExplosion(true);
     camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, isMasteredHF ? 1.85 : 1.35);
-    spawnRingVfx(aim, isMasteredHF ? 6.0 : 3.0, isMasteredHF ? 52.0 : 26.0, 0xff5a1f, 0.95, 0.4);
     showToast(
       isMasteredHF
         ? '☄️ 施展【火・天火大成】！體積翻倍的超巨型焚天光柱自九霄轟然降臨，每秒造成 2 倍基傷持續 5 秒！！'
@@ -16952,9 +16918,8 @@
       const px = centerX + Math.cos(a) * dist;
       const pz = centerZ + Math.sin(a) * dist;
       const py = world.getHeightAt(px, pz);
-      const mesh = window.Entities3D.createPlayerHeavenlyFireMesh(14.0);
-      mesh.position.set(px, py, pz);
-      scene.add(mesh);
+      const mesh = bossFxMesh('HeroSkyPillar', new THREE.Vector3(px, py, pz));
+      mesh.userData.anim(0, 7);
       playerHeavenlyFires.push({
         mesh,
         pos: new THREE.Vector3(px, py, pz),
@@ -16970,7 +16935,7 @@
     }
     AUDIO.heavenSplitExplosion(true);
     camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.0);
-    spawnRingVfx(new THREE.Vector3(centerX, world.getHeightAt(centerX, centerZ) + 0.5, centerZ), 4.0, 42.0, 0xff5a18, 0.92, 0.4);
+    spawnBossVfx('heroFireStart', player.pos, 0.9);
     showToast('🔥 【火・火柱鋪天】火之最終式大成！九天降下 5 道移動通天火柱，每秒造成 2 倍基礎傷害，持續 7 秒！！', 'gold');
     updateHUD();
   }
@@ -17019,9 +16984,8 @@
     const diveZ = pos.z + fwdZ * 26.0;
     const divePos = new THREE.Vector3(diveX, world.getHeightAt(diveX, diveZ), diveZ);
 
-    const crater = window.Entities3D.createSandHoleMesh(14.5);
-    crater.position.set(pos.x, pos.y + 0.12, pos.z);
-    scene.add(crater);
+    const crater = bossFxMesh('HeroWormMaw', pos);
+    crater.userData.anim(0, 0.3, 1);
 
     playerSummonedSandworms.push({
       meshData,
@@ -17039,7 +17003,6 @@
     AUDIO.bossCharge(true);
     AUDIO.bossHeavySlam();
     camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.35);
-    spawnRingVfx(pos, 3.0, 28.0, 0xefc878, 0.85, 0.35);
     showToast('🪱 施展【召喚沙蟲】！正版 15 公尺寬太古巨型沙蟲破土沖天，血盆巨口猛咬造成 5 倍基礎傷害！！', 'gold');
     updateHUD();
   }
@@ -17112,17 +17075,7 @@
         const startPos = new THREE.Vector3(player.pos.x, player.pos.y + 2.2, player.pos.z);
         const endPos = new THREE.Vector3(aim.x, aim.y + 1.6, aim.z);
         const dist = Math.max(2.0, startPos.distanceTo(endPos));
-        const mu = mm.userData;
-        if (mu) {
-          mu.beamGrp.position.copy(startPos);
-          mu.beamGrp.lookAt(endPos);
-          mu.beamGrp.scale.set(1, 1, dist);
-          mu.impactGrp.position.copy(aim);
-          mu.iCol.rotation.y += dt * 7.5;
-          mu.iRing.rotation.z -= dt * 5.2;
-          if (mu.outerMat && mu.outerMat.map) mu.outerMat.map.offset.y = (mu.outerMat.map.offset.y - dt * 4.5) % 1;
-          if (mu.midMat && mu.midMat.map) mu.midMat.map.offset.y = (mu.midMat.map.offset.y - dt * 3.8) % 1;
-        }
+        _poseHeroBeam(mm, startPos, endPos, aim, dist, 8.0 - playerFireBreath.timer);
         player.rotY = Math.atan2(aim.x - player.pos.x, aim.z - player.pos.z);
         playerFireBreath.tick -= dt;
         if (playerFireBreath.tick <= 0) {
@@ -17150,13 +17103,7 @@
         playerFireBreath.mesh.visible = true;
         playerFireBreath.mesh.position.copy(player.pos);
         playerFireBreath.mesh.rotation.y = player.rotY;
-        const fu = playerFireBreath.mesh.userData;
-        if (fu) {
-          if (fu.spinDiscs) fu.spinDiscs.forEach((d, idx) => { d.rotation.z += dt * (idx === 0 ? 9.5 : -9.5); });
-          if (fu.cones) fu.cones.forEach((c, idx) => { c.rotation.y += dt * (idx % 2 === 0 ? 8.0 : -10.5); });
-          if (fu.flameOuterMat && fu.flameOuterMat.map) fu.flameOuterMat.map.offset.y = (fu.flameOuterMat.map.offset.y - dt * 3.4) % 1;
-          if (fu.flameMidMat && fu.flameMidMat.map) fu.flameMidMat.map.offset.y = (fu.flameMidMat.map.offset.y - dt * 4.2) % 1;
-        }
+        playerFireBreath.mesh.userData.anim(8.0 - playerFireBreath.timer);
         playerFireBreath.tick -= dt;
         if (playerFireBreath.tick <= 0) {
           playerFireBreath.tick = 0.5;
@@ -17213,17 +17160,7 @@
         hf.pos.y = world.getHeightAt(hf.pos.x, hf.pos.z);
         hf.mesh.position.copy(hf.pos);
       }
-      const u = hf.mesh.userData;
-      if (u) {
-        u.outer.rotation.y += dt * 4.8;
-        u.mid.rotation.y -= dt * 6.5;
-        u.skySeal.rotation.z += dt * 3.2;
-        u.midSeal.rotation.z -= dt * 4.4;
-        if (u.outerMat && u.outerMat.map) u.outerMat.map.offset.y = (u.outerMat.map.offset.y + dt * 3.8) % 1;
-        if (u.midMat && u.midMat.map) u.midMat.map.offset.y = (u.midMat.map.offset.y + dt * 5.2) % 1;
-        const fade = hf.timer < 0.65 ? Math.max(0.05, hf.timer / 0.65) : 1.0;
-        hf.mesh.scale.set(fade, 1, fade);
-      }
+      hf.mesh.userData.anim(hf.duration - hf.timer, Math.max(0, hf.timer));
       hf.tick -= dt;
       if (hf.tick <= 0 && hf.timer > 0) {
         hf.tick = 0.5;
@@ -17240,7 +17177,7 @@
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.35);
       }
       if (hf.timer <= 0) {
-        scene.remove(hf.mesh);
+        _releaseEmpressMesh(hf.mesh);
         playerHeavenlyFires.splice(i, 1);
       }
     }
@@ -17250,12 +17187,10 @@
       const sw = playerSummonedSandworms[i];
       sw.timer += dt;
       const t = sw.timer;
-      if (sw.crater && sw.crater.userData && sw.crater.userData.swirl) {
-        sw.crater.userData.swirl.rotation.z += dt * 6.5;
-      }
-      if (sw.craterOut && sw.craterOut.userData && sw.craterOut.userData.swirl) {
-        sw.craterOut.userData.swirl.rotation.z -= dt * 7.2;
-      }
+      const closing = Math.max(0, Math.min(1, (sw.duration - t) / 0.35)); // 收招：沙渦合攏
+      if (sw.crater) sw.crater.userData.anim(t, 0.3, Math.min(closing, Math.max(0.01, (1.9 - t) / 0.4)));
+      if (sw.craterOut) sw.craterOut.userData.anim(t - 1.45, 0.25, closing);
+      if (!sw.burst && t >= 0.2) { sw.burst = true; spawnBossVfx('wormBurst', sw.pos, 1.5, { scale: 0.72 }); }
 
       const evalSwPos = (st) => {
         if (st <= 0.0) {
@@ -17311,31 +17246,23 @@
         AUDIO.bossHeavySlam();
         AUDIO.wolfHowl();
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.65);
-        spawnRingVfx(sw.pos, 4.0, 36.0, 0xffaa3b, 0.9, 0.42);
         spawnSparkBurst(new THREE.Vector3(sw.pos.x, sw.pos.y + 10.0, sw.pos.z), 0xefc878, 36, 20.0);
         addFloatingText(new THREE.Vector3(sw.pos.x, sw.pos.y + 16.0, sw.pos.z), '🪱 巨蟲破土猛咬 5 倍傷！！', '#ffd866', 26);
       }
 
       if (!sw.craterOut && t >= 1.45) {
-        const cOut = window.Entities3D.createSandHoleMesh(14.5);
-        cOut.position.set(sw.divePos.x, sw.divePos.y + 0.12, sw.divePos.z);
-        scene.add(cOut);
+        const cOut = bossFxMesh('HeroWormMaw', sw.divePos);
+        cOut.userData.anim(0, 0.25, 1);
+        spawnBossVfx('wormBurst', sw.divePos, 1.3, { scale: 0.6 });
         sw.craterOut = cOut;
         AUDIO.bossHeavySlam();
-        spawnRingVfx(sw.divePos, 3.0, 26.0, 0xefc878, 0.8, 0.3);
         spawnSparkBurst(new THREE.Vector3(sw.divePos.x, sw.divePos.y + 4.0, sw.divePos.z), 0xf3cf86, 24, 15.0);
-      }
-
-      if (t >= sw.duration - 0.35) {
-        const fade = Math.max(0.05, (sw.duration - t) / 0.35);
-        if (sw.crater) sw.crater.scale.setScalar(fade);
-        if (sw.craterOut) sw.craterOut.scale.setScalar(fade);
       }
 
       if (t >= sw.duration) {
         scene.remove(sw.meshData.root);
-        if (sw.crater) scene.remove(sw.crater);
-        if (sw.craterOut) scene.remove(sw.craterOut);
+        _releaseEmpressMesh(sw.crater);
+        _releaseEmpressMesh(sw.craterOut);
         playerSummonedSandworms.splice(i, 1);
       }
     }
@@ -21804,18 +21731,11 @@
       const tx = center.x + o.dx;
       const tz = center.z + o.dz;
       const ty = world.getHeightAt(tx, tz);
-      const warn = new THREE.Mesh(
-        new THREE.RingGeometry(21.0, 26.5, 40),
-        new THREE.MeshBasicMaterial({ color: 0xd946ef, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-      );
-      warn.rotation.x = -Math.PI * 0.5;
-      warn.position.set(tx, ty + 0.25, tz);
-      scene.add(warn);
-
-      const mesh = window.Entities3D.createPurpleMeteorMesh();
+      const warn = bossFxMesh('HeroMeteorWarn', new THREE.Vector3(tx, ty, tz)); // 圈＝實際判定半徑
+      warn.userData.anim(0, 0);
+      const mesh = bossFxMesh('HeroMeteor');
       mesh.position.set(tx + 35, ty + 165, tz + 28);
       mesh.visible = o.delay <= 0;
-      scene.add(mesh);
 
       playerPurpleMeteors.push({
         mesh, warn,
@@ -21829,6 +21749,7 @@
       });
     });
 
+    spawnBossVfx('heroSkyRift', new THREE.Vector3(center.x + 14, world.getHeightAt(center.x, center.z) + 105, center.z + 10), 2.7);
     AUDIO.bossCharge(true);
     camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.2);
     showToast('🟣🔥 施展火行最終能力大圓滿【火・流星降落】！！三顆 50×50 公尺滅世紫色隕石接連轟落（每顆 5 倍基傷）！！', 'gold');
@@ -22219,6 +22140,8 @@
     // 4. 【火・流星降落】：3 顆 50×50m 紫色隕石墜落 ＋ 最頂級滅世星爆特效！
     for (let i = playerPurpleMeteors.length - 1; i >= 0; i--) {
       const m = playerPurpleMeteors[i];
+      m.age = (m.age || 0) + dt;
+      m.warn.userData.anim(m.delay > 0 ? 0 : Math.min(1, m.timer / m.fallTime), m.age);
       if (m.delay > 0) {
         m.delay -= dt;
         if (m.delay <= 0) m.mesh.visible = true;
@@ -22228,30 +22151,20 @@
       const p = Math.min(1, m.timer / m.fallTime);
       const ease = p * p;
       m.mesh.position.lerpVectors(m.startPos, m.targetPos, ease);
-      const u = m.mesh.userData;
-      if (u) {
-        u.meteorCore.rotation.y += dt * 2.2;
-        u.veinShell.rotation.x -= dt * 3.1;
-        u.ring1.rotation.z += dt * 4.5;
-        u.ring2.rotation.x += dt * 3.8;
-      }
+      m.mesh.userData.anim(m.age);
       if (p >= 1) {
-        scene.remove(m.mesh);
-        scene.remove(m.warn);
+        _releaseEmpressMesh(m.mesh);
+        _releaseEmpressMesh(m.warn);
         playerPurpleMeteors.splice(i, 1);
 
         // 最頂級紫色隕石爆炸特效＋5倍基傷毀滅衝擊！
         const impPos = new THREE.Vector3(m.targetPos.x, m.groundY, m.targetPos.z);
-        const expMesh = window.Entities3D.createPurpleMeteorExplosionMesh();
-        expMesh.position.copy(impPos);
-        scene.add(expMesh);
-        playerPurpleExplosions.push({ mesh: expMesh, timer: 0, duration: 2.35 });
+        spawnBossVfx('heroMeteorBlast', impPos, 2.35);
+        playerPurpleExplosions.push({ timer: 0, duration: 2.35 }); // 只記時間：鏡頭拉遠用
 
         AUDIO.bossHeavySlam();
         AUDIO.bossCharge(true);
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.8);
-        spawnRingVfx(impPos, 6.0, 58.0, 0xd946ef, 1.0, 0.48);
-        spawnRingVfx(impPos, 3.0, 44.0, 0xf5d0fe, 0.9, 0.38);
 
         const meteorDmg = Math.max(50, Math.round(stats.attack * 5.0)); // 每顆 5 倍基傷！
         const targets = _getAllAliveCombatTargets();
@@ -22268,40 +22181,7 @@
     for (let i = playerPurpleExplosions.length - 1; i >= 0; i--) {
       const ex = playerPurpleExplosions[i];
       ex.timer += dt;
-      const p = Math.min(1, ex.timer / ex.duration);
-      const u = ex.mesh.userData;
-      if (u) {
-        const domeSc = 0.6 + p * 2.8;
-        u.flashCore.scale.setScalar(Math.max(0.01, (1 - p * 2.2) * 3.2));
-        u.flashCore.material.opacity = Math.max(0, 1 - p * 2.4);
-        u.plasmaDome.scale.setScalar(domeSc);
-        u.plasmaDome.material.opacity = Math.max(0, (1 - p) * 0.82);
-        u.outerDome.scale.setScalar(domeSc * 1.18);
-        u.outerDome.material.opacity = Math.max(0, (1 - p) * 0.58);
-        u.mushroomPillar.scale.set(1 + p * 0.85, 0.4 + Math.min(1.1, p * 2.2), 1 + p * 0.85);
-        u.mushroomPillar.material.opacity = Math.max(0, (1 - p) * 0.78);
-        u.mushroomCap.scale.set(1.2 + p * 1.5, 0.55 + p * 0.45, 1.2 + p * 1.5);
-        u.mushroomCap.material.opacity = Math.max(0, (1 - p) * 0.78);
-        u.rings.forEach((r, idx) => {
-          r.scale.setScalar(0.8 + p * (2.6 + idx * 0.65));
-          r.rotation.z += dt * (2.4 + idx);
-          r.material.opacity = Math.max(0, (1 - p) * 0.92);
-        });
-        u.bolts.forEach((bl) => {
-          bl.rotation.y += dt * 7.0;
-          bl.material.opacity = Math.max(0, (1 - p * 1.6) * 0.95);
-        });
-        u.debris.forEach((db) => {
-          db.vy -= 32 * dt;
-          db.mesh.position.x += db.vx * dt;
-          db.mesh.position.y = Math.max(0.5, db.mesh.position.y + db.vy * dt);
-          db.mesh.position.z += db.vz * dt;
-          db.mesh.rotation.x += dt * 5;
-          db.mesh.scale.setScalar(Math.max(0.05, 1 - p));
-        });
-        u.crater.material.opacity = Math.max(0, (1 - p) * 0.85);
-      }
-      if (ex.timer >= ex.duration) { scene.remove(ex.mesh); playerPurpleExplosions.splice(i, 1); }
+      if (ex.timer >= ex.duration) playerPurpleExplosions.splice(i, 1);
     }
   }
 
@@ -25219,10 +25099,9 @@
     const dmg = Math.max(50, Math.round(stats.attack * 4.5));
     const dir = new THREE.Vector3(Math.sin(player.rotY), 0, Math.cos(player.rotY)).normalize();
     const orig = new THREE.Vector3(player.pos.x + dir.x * 3.0, player.pos.y + 1.5, player.pos.z + dir.z * 3.0);
-    const mesh = window.Entities3D.createRocGaleWaveMesh(1.55);
-    mesh.position.copy(orig);
-    mesh.lookAt(orig.clone().add(dir));
-    scene.add(mesh);
+    const mesh = bossFxMesh('HeroGale', new THREE.Vector3(orig.x, world.getHeightAt(orig.x, orig.z), orig.z));
+    mesh.rotation.y = player.rotY;
+    mesh.userData.anim(0, 1.65);
     playerRocGaleWaves.push({ mesh, pos: orig, dir, speed: 56.0, radius: 15.5, damage: dmg, life: 1.65, hitSet: new Set() });
     AUDIO.bossHeavySlam();
     AUDIO.swordWave();
@@ -25237,9 +25116,8 @@
       const g = playerRocGaleWaves[i];
       g.life -= dt;
       g.pos.addScaledVector(g.dir, g.speed * dt);
-      g.mesh.position.copy(g.pos);
-      const gAge = 1.0 - Math.max(0, g.life / 1.65);
-      if (window.Entities3D.animateRocGaleWaveMesh) window.Entities3D.animateRocGaleWaveMesh(g.mesh, dt, simElapsed, gAge);
+      g.mesh.position.set(g.pos.x, Math.max(world.getHeightAt(g.pos.x, g.pos.z), g.pos.y - 6), g.pos.z);
+      g.mesh.userData.anim(1.65 - g.life, Math.max(0, g.life));
       g._wakeAcc = (g._wakeAcc || 0) + dt;
       if (g._wakeAcc >= 0.09) { g._wakeAcc = 0; spawnSparkBurst(new THREE.Vector3(g.pos.x, g.pos.y + 3.0, g.pos.z), 0xffe46b, 4, 12.0); }
       for (let k = 0; k < targets.length; k++) {
@@ -25256,7 +25134,7 @@
           spawnSparkBurst(t.pos, 0xffe066, 8, 9.0);
         }
       }
-      if (g.life <= 0) { scene.remove(g.mesh); playerRocGaleWaves.splice(i, 1); }
+      if (g.life <= 0) { _releaseEmpressMesh(g.mesh); playerRocGaleWaves.splice(i, 1); }
     }
   }
 
@@ -26596,23 +26474,17 @@
     if (player.lightSpeedTimer > 0 && !player.dead) {
       player.lightSpeedTimer = Math.max(0, player.lightSpeedTimer - dt);
       if (!playerLightSpeedAura) {
-        playerLightSpeedAura = window.Entities3D.createLightSpeedAuraMesh();
+        playerLightSpeedAura = window.Entities3D.createHeroLightWingsMesh();
         scene.add(playerLightSpeedAura);
       }
       playerLightSpeedAura.visible = true;
-      playerLightSpeedAura.position.set(player.pos.x, player.pos.y + player.flightAltOffset, player.pos.z);
+      playerLightSpeedAura.position.copy(player.pos); // pos.y 已含飛行高度，不可再加一次
       playerLightSpeedAura.rotation.y = player.rotY;
-      const u = playerLightSpeedAura.userData;
-      if (u) {
-        if (u.ring1) u.ring1.rotation.z += dt * 16.0;
-        if (u.ring2) u.ring2.rotation.z -= dt * 12.0;
-        const fl = Math.sin(elapsed * 22) * 0.28;
-        if (u.wingL) u.wingL.rotation.y = fl;
-        if (u.wingR) u.wingR.rotation.y = -fl;
-      }
+      playerLightSpeedAura.userData.anim(12.0 - player.lightSpeedTimer, player.lightSpeedTimer);
       if (player.lightSpeedTimer <= 0) {
         player.lightSpeedAlt = 0;
         playerLightSpeedAura.visible = false;
+        spawnBossVfx('heroLightBurst', playerLightSpeedAura.position, 0.8);
         showToast('✨ 【光・光速遁行】聖光收斂，平順落回地面！', 'info');
       }
     } else if (playerLightSpeedAura) {
@@ -26675,7 +26547,7 @@
     player.wingsFlight = false;
     AUDIO.dash();
     AUDIO.bellToll();
-    spawnRingVfx(player.pos, 2.0, 28.0, 0xfffce0, 0.95, 0.35);
+    spawnBossVfx('heroLightBurst', player.pos, 1.0);
     showToast('✨⚡ 【光之力・光速遁行】啟動！化身聖光以 200 光速自由飛翔 12 秒（按 Space 急升、C 下降、再按提前落地）！！', 'gold');
     updateHUD();
   }
@@ -28011,8 +27883,9 @@
     }
     player.lightJetActive = true;
     player.lightJetTickTimer = 0.18;
+    player.lightJetAge = 0;
     if (!player.lightJetMesh) {
-      player.lightJetMesh = window.Entities3D.createPlayerLightJetMesh();
+      player.lightJetMesh = window.Entities3D.createHeroLightBeamMesh();
       scene.add(player.lightJetMesh);
     }
     player.lightJetMesh.visible = true;
@@ -28049,29 +27922,13 @@
     const beamLen = Math.max(1.2, origin.distanceTo(hit3D));
 
     if (!player.lightJetMesh) {
-      player.lightJetMesh = window.Entities3D.createPlayerLightJetMesh();
+      player.lightJetMesh = window.Entities3D.createHeroLightBeamMesh();
       scene.add(player.lightJetMesh);
     }
     const lm = player.lightJetMesh;
     lm.visible = true;
-    lm.position.copy(origin);
-    lm.lookAt(hit3D);
-    lm.scale.set(1.0, 1.0, beamLen);
-    if (lm.userData) {
-      const pulse = 1.0 + Math.sin(elapsed * 26) * 0.14;
-      lm.userData.muzzle.scale.set(pulse, pulse, 1 / beamLen);
-      lm.userData.mRing1.rotation.z += dt * 7.5;
-      lm.userData.mRing2.rotation.z -= dt * 5.2;
-      lm.userData.impact.scale.set(1.2 * pulse, 1.2 * pulse, (1.2 * pulse) / beamLen);
-      lm.userData.impact.rotation.y += dt * 8.0;
-      if (lm.userData.pulseRings) {
-        lm.userData.pulseRings.forEach((pr) => {
-          pr.phase = (pr.phase + dt * 2.2) % 1.0;
-          pr.mesh.position.z = pr.phase;
-          pr.mesh.scale.set(1.0, 1.0, 1 / beamLen);
-        });
-      }
-    }
+    player.lightJetAge = (player.lightJetAge || 0) + dt;
+    _poseHeroBeam(lm, origin, hit3D, impact, beamLen, player.lightJetAge);
 
     // 每 0.2 秒結算一次傷害（= 0.1 × baseAtk，合每秒 0.5 × baseAtk！）
     player.lightJetTickTimer += dt;

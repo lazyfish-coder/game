@@ -10484,44 +10484,6 @@ window.Entities3D = (() => {
   }
 
   // 【火・噴火】玩家雙側懸浮精細赤炎六芒法陣＋三層咆哮烈焰火柱！
-  function createPlayerTwinFireArraysMesh() {
-    const tex = _getApeVfxTextures();
-    const grp = new THREE.Group();
-    const arrMat = new THREE.MeshBasicMaterial({ color: 0xff4514, transparent: true, opacity: 0.94, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffe478, transparent: true, opacity: 0.95, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const flameOuterMat = new THREE.MeshBasicMaterial({ map: tex.windStreakTex, color: 0xff3b0f, transparent: true, opacity: 0.8, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const flameMidMat = new THREE.MeshBasicMaterial({ map: tex.sandstormTex, color: 0xff9a26, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const flameCoreMat = new THREE.MeshBasicMaterial({ map: tex.windStreakTex, color: 0xfff5c0, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const spinDiscs = [];
-    const cones = [];
-
-    [-1, 1].forEach((side) => {
-      const sideGrp = new THREE.Group();
-      sideGrp.position.set(side * 2.25, 1.9, 0.25);
-      const disc = new THREE.Group();
-      const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.1, 6, 28), arrMat);
-      const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.07, 6, 20), goldMat);
-      const star1 = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.24, 3), goldMat);
-      const star2 = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.24, 3), goldMat);
-      star2.rotation.z = Math.PI;
-      const nozzleGlow = new THREE.Mesh(new THREE.SphereGeometry(0.52, 8, 6), goldMat);
-      disc.add(r1, r2, star1, star2, nozzleGlow);
-      spinDiscs.push(disc);
-
-      const outerCone = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 0.7, 19.5, 16, 1, true), flameOuterMat);
-      outerCone.rotation.x = Math.PI * 0.5; outerCone.position.z = 9.9;
-      const midCone = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 0.5, 18.2, 14, 1, true), flameMidMat);
-      midCone.rotation.x = Math.PI * 0.5; midCone.position.z = 9.3;
-      const innerCone = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.32, 17.0, 12, 1, true), flameCoreMat);
-      innerCone.rotation.x = Math.PI * 0.5; innerCone.position.z = 8.7;
-      cones.push(outerCone, midCone, innerCone);
-
-      sideGrp.add(disc, outerCone, midCone, innerCone);
-      grp.add(sideGrp);
-    });
-    grp.userData = { spinDiscs, cones, flameOuterMat, flameMidMat, flameCoreMat };
-    return grp;
-  }
 
   // ==========================================================================
   // 太古巨型沙蟲（赤蠍死亡動畫升級超大版：粗 26m / 體長超巨多節重甲巨蟲＋22 根旋轉利齒血盆大口！）
@@ -10656,65 +10618,8 @@ window.Entities3D = (() => {
   }
 
   // 【玩家新絕學・天火】：從九霄降下的巨大無比焚天火光柱（直徑 24m × 高 165m！）
-  function createPlayerHeavenlyFireMesh(radius = 12.5) {
-    const tex = _getApeVfxTextures();
-    const grp = new THREE.Group();
-    const outerMat = new THREE.MeshBasicMaterial({ map: tex.sandstormTex, color: 0xff3b0f, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const midMat = new THREE.MeshBasicMaterial({ map: tex.windStreakTex, color: 0xff9d24, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff8d6, transparent: true, opacity: 0.96, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffc84a, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-
-    const h = 165;
-    const outer = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.15, radius, h, 22, 1, true), outerMat);
-    outer.position.y = h * 0.5;
-    const mid = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.68, radius * 0.62, h, 18, 1, true), midMat);
-    mid.position.y = h * 0.5;
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.3, radius * 0.28, h, 14, 1, true), coreMat);
-    core.position.y = h * 0.5;
-
-    const baseRing = new THREE.Mesh(new THREE.RingGeometry(radius * 0.85, radius * 1.42, 32), ringMat);
-    baseRing.rotation.x = -Math.PI * 0.5; baseRing.position.y = 0.22;
-    const skySeal = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.35, 0.65, 6, 32), ringMat);
-    skySeal.rotation.x = Math.PI * 0.5; skySeal.position.y = 58;
-    const midSeal = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.1, 0.45, 6, 28), ringMat);
-    midSeal.rotation.x = Math.PI * 0.5; midSeal.position.y = 26;
-    grp.add(outer, mid, core, baseRing, skySeal, midSeal);
-    grp.userData = { outer, mid, core, outerMat, midMat, ringMat, skySeal, midSeal };
-    return grp;
-  }
 
   // 【玩家新能力・噴火大成】：雙側法陣化為超熾熱集中火柱，直貫並聚集到滑鼠指向之處！
-  function createMasteredFirePillarMesh() {
-    const tex = _getApeVfxTextures();
-    const grp = new THREE.Group();
-    const outerMat = new THREE.MeshBasicMaterial({ map: tex.windStreakTex, color: 0xff3b0f, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const midMat = new THREE.MeshBasicMaterial({ map: tex.sandstormTex, color: 0xff9a26, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff5c0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
-
-    // 從玩家連到滑鼠落點的伸縮火柱 (基準長度 1.0，動態 scale.z = dist)
-    const beamGrp = new THREE.Group();
-    const bOut = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 1.35, 1.0, 14, 1, true), outerMat);
-    bOut.rotation.x = Math.PI * 0.5; bOut.position.z = 0.5;
-    const bMid = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 0.85, 1.0, 12, 1, true), midMat);
-    bMid.rotation.x = Math.PI * 0.5; bMid.position.z = 0.5;
-    const bCore = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.42, 1.0, 10, 1, true), coreMat);
-    bCore.rotation.x = Math.PI * 0.5; bCore.position.z = 0.5;
-    beamGrp.add(bOut, bMid, bCore);
-
-    // 滑鼠落點聚集升騰的熾烈旋渦火柱！
-    const impactGrp = new THREE.Group();
-    const iCol = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 3.6, 22.0, 16, 1, true), outerMat);
-    iCol.position.y = 11.0;
-    const iCore = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 1.8, 20.0, 12, 1, true), coreMat);
-    iCore.position.y = 10.0;
-    const iRing = new THREE.Mesh(new THREE.RingGeometry(4.2, 6.8, 24), midMat);
-    iRing.rotation.x = -Math.PI * 0.5; iRing.position.y = 0.25;
-    impactGrp.add(iCol, iCore, iRing);
-
-    grp.add(beamGrp, impactGrp);
-    grp.userData = { beamGrp, impactGrp, outerMat, midMat, iCol, iRing };
-    return grp;
-  }
 
   // 【玩家新能力・召喚沙蟲】：於敵人腳下召喚正版 15m 體寬太古巨型沙蟲破土衝天猛咬一口（5 倍基傷）！
   function createPlayerSummonSandwormMesh() {
@@ -11724,125 +11629,7 @@ window.Entities3D = (() => {
     return grp;
   }
 
-  function createPurpleMeteorMesh() {
-    const grp = new THREE.Group();
-    const rockGeo = new THREE.IcosahedronGeometry(25.0, 2);
-    const rockMat = new THREE.MeshStandardMaterial({
-      color: 0x2c0a4a,
-      emissive: 0x9b1dff,
-      emissiveIntensity: 1.15,
-      roughness: 0.58,
-      metalness: 0.25
-    });
-    const meteorCore = new THREE.Mesh(rockGeo, rockMat);
-    const veinShell = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(25.6, 1),
-      new THREE.MeshBasicMaterial({ color: 0xe879f9, wireframe: true, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    const plasmaShell = new THREE.Mesh(
-      new THREE.SphereGeometry(27.8, 22, 16),
-      new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
-    );
-    const tailOuter = new THREE.Mesh(
-      new THREE.ConeGeometry(27.0, 96.0, 16, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0x9333ea, transparent: true, opacity: 0.44, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
-    );
-    tailOuter.position.y = 52.0;
-    const tailInner = new THREE.Mesh(
-      new THREE.ConeGeometry(16.0, 74.0, 12, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xf5d0fe, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
-    );
-    tailInner.position.y = 42.0;
-    const ring1 = new THREE.Mesh(
-      new THREE.TorusGeometry(30.5, 1.5, 8, 32),
-      new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    ring1.rotation.x = Math.PI * 0.45;
-    const ring2 = new THREE.Mesh(
-      new THREE.TorusGeometry(33.0, 1.1, 8, 32),
-      new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    ring2.rotation.y = Math.PI * 0.38;
 
-    grp.add(meteorCore, veinShell, plasmaShell, tailOuter, tailInner, ring1, ring2);
-    grp.userData = { meteorCore, veinShell, plasmaShell, tailOuter, tailInner, ring1, ring2 };
-    return grp;
-  }
-
-  function createPurpleMeteorExplosionMesh() {
-    const grp = new THREE.Group();
-    const flashCore = new THREE.Mesh(
-      new THREE.SphereGeometry(14, 18, 14),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1.0, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    const plasmaDome = new THREE.Mesh(
-      new THREE.SphereGeometry(22, 22, 16),
-      new THREE.MeshBasicMaterial({ color: 0xc026d3, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
-    );
-    const outerDome = new THREE.Mesh(
-      new THREE.SphereGeometry(28, 22, 16),
-      new THREE.MeshBasicMaterial({ color: 0x7e22ce, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
-    );
-    const mushroomPillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(16, 26, 86, 16, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
-    );
-    mushroomPillar.position.y = 43;
-    const mushroomCap = new THREE.Mesh(
-      new THREE.SphereGeometry(34, 20, 14),
-      new THREE.MeshBasicMaterial({ color: 0xd946ef, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    mushroomCap.scale.set(1.35, 0.55, 1.35);
-    mushroomCap.position.y = 82;
-
-    const rings = [];
-    const ringColors = [0xf5d0fe, 0xe879f9, 0x9333ea];
-    for (let i = 0; i < 3; i++) {
-      const r = new THREE.Mesh(
-        new THREE.TorusGeometry(24 + i * 6, 2.2 - i * 0.4, 8, 40),
-        new THREE.MeshBasicMaterial({ color: ringColors[i], transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
-      );
-      r.rotation.x = Math.PI * 0.5 + (i - 1) * 0.24;
-      r.position.y = 3.0 + i * 5.0;
-      grp.add(r);
-      rings.push(r);
-    }
-
-    const bolts = [];
-    const boltMat = new THREE.MeshBasicMaterial({ color: 0xf5d0fe, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.2, 54, 5), boltMat);
-      b.position.set(Math.cos(a) * 26, 26, Math.sin(a) * 26);
-      b.rotation.z = Math.cos(a) * 0.52;
-      b.rotation.x = -Math.sin(a) * 0.52;
-      grp.add(b);
-      bolts.push(b);
-    }
-
-    const debris = [];
-    const debGeo = new THREE.DodecahedronGeometry(3.2, 0);
-    const debMat = new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
-    for (let i = 0; i < 28; i++) {
-      const d = new THREE.Mesh(debGeo, debMat);
-      const a = (i / 28) * Math.PI * 2 + (i % 3) * 0.18;
-      const spd = 28 + (i % 5) * 14;
-      const vy = 22 + (i % 4) * 14;
-      d.position.set(Math.cos(a) * 10, 4, Math.sin(a) * 10);
-      grp.add(d);
-      debris.push({ mesh: d, vx: Math.cos(a) * spd, vy, vz: Math.sin(a) * spd });
-    }
-
-    const crater = new THREE.Mesh(
-      new THREE.RingGeometry(12, 48, 36),
-      new THREE.MeshBasicMaterial({ color: 0xc026d3, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    crater.rotation.x = -Math.PI * 0.5; crater.position.y = 0.25;
-
-    grp.add(flashCore, plasmaDome, outerDome, mushroomPillar, mushroomCap, crater);
-    grp.userData = { flashCore, plasmaDome, outerDome, mushroomPillar, mushroomCap, rings, bolts, debris, crater };
-    return grp;
-  }
 
   // ==========================================================================
   // 第四章：萬妖山脈・迷霧沼澤【迷霧小妖】＆ AAA 10 公尺高雙持龍翼劍魔【沼澤毒蛟】全套精雕模型！
@@ -14096,29 +13883,6 @@ window.Entities3D = (() => {
   }
 
   // 【光之力・光速遁行（200 速飛行聖光羽翼與破空光錐！）】
-  function createLightSpeedAuraMesh() {
-    const grp = new THREE.Group();
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.4, 9.5, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xfffce8, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }));
-    cone.rotation.x = Math.PI * 0.5; cone.position.set(0, 1.4, -1.6);
-    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.14, 6, 24), new THREE.MeshBasicMaterial({ color: 0xfff8b8, transparent: true, opacity: 0.92, depthWrite: false }));
-    ring1.position.set(0, 1.4, -1.2);
-    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(3.0, 0.11, 6, 24), new THREE.MeshBasicMaterial({ color: 0x9ef8ff, transparent: true, opacity: 0.78, depthWrite: false }));
-    ring2.position.set(0, 1.4, -3.4);
-    const wingMat = new THREE.MeshBasicMaterial({ color: 0xfffbe0, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
-    const makeLightWing = (side) => {
-      const sh = new THREE.Shape();
-      sh.moveTo(0, 0); sh.lineTo(side * 2.8, 1.6); sh.lineTo(side * 5.2, 0.9);
-      sh.lineTo(side * 3.6, -0.4); sh.lineTo(side * 1.4, -0.8); sh.closePath();
-      const wm = new THREE.Mesh(new THREE.ShapeGeometry(sh, 6), wingMat);
-      wm.position.set(side * 0.4, 1.6, -0.5);
-      return wm;
-    };
-    const wingL = makeLightWing(-1);
-    const wingR = makeLightWing(1);
-    grp.add(cone, ring1, ring2, wingL, wingR);
-    grp.userData = { cone, ring1, ring2, wingL, wingR };
-    return grp;
-  }
 
   // ============================================================================
   // 🦊 第四章區域守關：【萬妖女皇・九尾天狐】（16m 長威嚴華美黃金九尾天狐＋九尾靈動擺尾＋藍炎魂燈！）
@@ -14742,7 +14506,8 @@ window.Entities3D = (() => {
   const _fxTime = { value: 0 };
   const _FX_PAL = { // [亮部, 中間, 暗部, 遮蔽度（0＝純發光、1＝實色）]
     fire: [0xffd870, 0xff7410, 0xa81402, 0.85], ice: [0xd2f5ff, 0x3aa6ff, 0x0b48b8, 0.95], sand: [0xffe9b8, 0xd8933c, 0x5e3310, 0.95],
-    blood: [0xffd4dc, 0xf01840, 0x48000f, 0.8], ghost: [0xeaffe2, 0x46f090, 0x064a30, 0.7], gold: [0xfff2b8, 0xffb430, 0xc06a08, 0.8]
+    blood: [0xffd4dc, 0xf01840, 0x48000f, 0.8], ghost: [0xeaffe2, 0x46f090, 0x064a30, 0.7], gold: [0xfff2b8, 0xffb430, 0xc06a08, 0.8],
+    violet: [0xffdcff, 0xc13cff, 0x3c0a78, 0.85], holy: [0xffffff, 0xffe696, 0xd89a30, 0.6], wind: [0xfffbe0, 0xffd66a, 0xa8782a, 0.7]
   };
   const _FX_VS = `varying vec2 vUv; varying vec3 vN, vV;
     void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
@@ -15671,6 +15436,202 @@ window.Entities3D = (() => {
     }
   });
 
+  // ══ 玩家後期神通特效 ══ 由 main.js 的 bossFxMesh／spawnBossVfx 取用並回收；尺寸對齊實際判定半徑
+  const _gFar = (near) => _efxG('far' + near, () => { const g = new THREE.CylinderGeometry(1, near, 1, 28, 8, true); g.rotateX(Math.PI / 2); g.translate(0, 0, 0.5); return g; }); // 沿 +z 噴出、末端較寬
+  const _poolR = (m, r) => m.scale.set(r * 2.1, 1, r * 2.1);
+  // 羽翼：sp 展幅、n 片羽毛，v 由羽根流向羽尖
+  const _gFeatherWing = (side, sp, n) => _efxG(`fwing${side}_${sp}_${n}`, () => {
+    const b = _loftBuilder(); for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) {
+      const t = i / (n - 1), x0 = t * sp * 0.55, y0 = Math.sin(t * 2.2) * sp * 0.2, a = 2.5 - t * 1.45, L = sp * (0.34 + t * 0.3) * (1 - k * 0.27), w = sp * 0.075;
+      b.surf(2, 7, (u, v) => { const q = (u - 0.5) * 2 * w * Math.pow(Math.sin((v * 0.93 + 0.07) * Math.PI), 0.6), d = v * L; return [side * (x0 + Math.sin(a) * d + Math.cos(a) * q), y0 + Math.cos(a) * d - Math.sin(a) * q, -k * sp * 0.02 - v * v * L * 0.22, 0xffffff]; });
+    }
+    return b.build();
+  });
+  const _heroRock = (hot, warm) => _sculptMat({ rough: 0.8, ns: 0.16, bump: 0.9, vary: 0.7, crack: 1.5, cs: 0.085, cw: 0.24, hot, warm, rim: 0.7, rimC: warm });
+  const _gHeroMeteor = () => _efxG('heroMeteor', () => _loftBuilder().surf(44, 30, (u, v) => {
+    const a = u * Math.PI * 2, b = v * Math.PI, x = Math.sin(b) * Math.cos(a), y = Math.cos(b), z = Math.sin(b) * Math.sin(a);
+    const n = Math.sin(x * 3.1 + 1) * Math.sin(y * 3.7 + 2) * Math.sin(z * 3.3 + 0.5), m = Math.abs(Math.sin(x * 7 + z * 4) * Math.sin(y * 6 - x * 3)), r = 23.5 * (1 + n * 0.16 - Math.pow(m, 3) * 0.12);
+    return [x * r, y * r, z * r, m > 0.7 ? 0x2a1238 : 0x5c3a70];
+  }).build());
+
+  // 【流星降落】落點預警：圈＝判定半徑 38m；anim(k 0..1, age)
+  function createHeroMeteorWarnMesh() {
+    const f = _efx(), pool = _fxAdd(f, 'pool', _gFlat(), 'violet', { s: 5, bias: -0.12, spd: 2 }), seal = f.mesh(_gFlat(), 0xe070ff, 0, _texSeal(false)), ring = f.mesh(_gFlat(), 0xffc0ff, 0, _texRing());
+    pool.position.y = 0.5; _poolR(pool, 38); seal.position.y = 0.6; seal.scale.set(52, 1, 52); ring.position.y = 0.7;
+    f.g.userData.anim = (k, age) => { const o = _sat(age / 0.2); pool.o(o * 0.6); pool.fill(0.05 + k * 0.95); seal.rotation.y = age * 1.4; seal.material.opacity = o * 0.7; _setRingR(ring, 38 - k * 30); ring.material.opacity = o * k; };
+    return f.g;
+  }
+  // 【流星降落】50m 紫晶巨隕：熔裂岩體＋包覆烈焰＋長尾；anim(age)
+  function createHeroMeteorMesh() {
+    const f = _efx(), rock = new THREE.Mesh(_gHeroMeteor(), _heroRock(0xffe0ff, 0xc02cff)); f.g.add(rock);
+    const tilt = new THREE.Group(); tilt.rotation.set(0.19, 0, -0.24); f.g.add(tilt); // 尾焰對齊來向
+    const T = (geo, pal, o, r, h, y) => { const m = _fxAdd(f, 'flame', geo, pal, o, tilt); m.scale.set(r, h, r); m.position.y = y; return m; };
+    T(_gBall(), 'violet', { p: 8, s: 3, spd: 3, tip: -0.5, bias: -0.2, rim: 0.3, a: 0.01, b: 0.01 }, 27.5, 28, 1);
+    T(_gSpike(), 'violet', { p: 9, s: 2.4, spd: 3.6, tip: 0.5, bias: 0.4, b: 0.6 }, 29, 150, 68); T(_gSpike(), 'blood', { p: 7, s: 2, spd: 4.6, tip: 0.6, bias: 0.35, b: 0.6 }, 19, 120, 56); T(_gSpike(), 'violet', { p: 5, s: 2, spd: 6, tip: 0.7, bias: 0.8, rim: 1.8, b: 0.6 }, 10, 90, 44);
+    const nose = f.sprite(0xff9aff, 0.55, 62), em = f.points(_gCloud('column', 90), 0xf0b0ff, 0.95, 3.4, tilt); nose.position.y = -20; em.scale.set(27, 130, 27);
+    f.g.userData.anim = (age) => { rock.rotation.set(age * 1.3, age * 1.7, 0); em.position.y = 8 + (age * 90) % 18; em.rotation.y = age * 4; nose.material.opacity = 0.5 + Math.sin(age * 30) * 0.1; };
+    return f.g;
+  }
+  // 三招共用的巨型爆炸骨架：R＝判定半徑；冲擊環、火牆、蕈狀雲、裂地、碎岩。只在外圈堆亮度，中央保留能看清敵人的空間
+  function _heroBlast(o) {
+    const f = _efx(), R = o.R, P = o.pal, ck = f.mesh(_gFlat(), o.c1, 0, _texCrack()), gl = f.mesh(_gFlat(), o.c1, 0, _texGlow()), rg = [0, 1, 2].map((i) => f.mesh(_gFlat(), i ? o.c1 : o.c0, 0, _texRing())), rays = f.sprite(o.c0, 0, 1, _texRays());
+    const F = (geo, pal, q) => _fxAdd(f, 'flame', geo, pal, q);
+    const wall = F(_gCyl(), P, { p: 22, s: 1.1, spd: 2, tip: 0.85, bias: 0.4, a: 0.03, b: 0.6, rim: 0.4 }), col = F(_gVase(), P, { p: 8, s: 2.2, spd: 2.8, tip: 0.4, bias: 0.35, b: 0.3 }), core = F(_gCyl(), o.pal2, { p: 5, s: 2, spd: 4, tip: 0.5, bias: 0.6, rim: 1.8 }), cap = F(_gBall(), P, { p: 9, s: 3, spd: 1.1, tip: 0, bias: 0.3, rim: 0.7, a: 0.01, b: 0.01 }), dome = F(_gBall(), P, { p: 10, s: 4, spd: 1.4, tip: 0.2, bias: 0, rim: 0.2, a: 0.01, b: 0.01 });
+    const fl = f.sprite(o.c0, 0, 60), pt = f.points(_gCloud('ball', 110), o.c0, 0, R * 0.075), deb = _fxDebris(f, 18, _heroRock(o.hot, o.warm), R * 0.075, R * 0.95, _efxG('heroShard', () => { const g = new THREE.IcosahedronGeometry(1, 0), n = g.attributes && g.attributes.position && g.attributes.position.count; if (n && THREE.BufferAttribute) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(0.4), 3)); return g; }));
+    ck.position.y = 0.6; gl.position.y = 0.5; rg.forEach((r, i) => { r.position.y = 0.8 + i * R * 0.09; }); fl.position.y = rays.position.y = R * 0.3;
+    f.g.userData.anim = (p, age, el, opts) => {
+      const e = _easeOut(p, 3), k = 1 - p, q = _easeOut(age / 0.5);
+      fl.material.opacity = _sat(1 - p * 6) * 0.85; fl.scale.setScalar(R * (1.2 + e)); rays.material.opacity = _sat(1 - p * 3) * 0.8; rays.scale.setScalar(R * (1.5 + e * 2)); rays.material.rotation = age;
+      ck.scale.set(R * 2.2, 1, R * 2.2); ck.material.opacity = _sat(k * 1.6); gl.scale.set(R * 2.8, 1, R * 2.8); gl.material.opacity = k * k * 0.75;
+      rg.forEach((r, i) => { const t = _sat((p - i * 0.06) / 0.55); _setRingR(r, R * (0.2 + _easeOut(t) * (1.25 - i * 0.22))); r.material.opacity = t > 0 ? (1 - t) : 0; });
+      const w = R * (0.25 + _easeOut(p / 0.6) * 0.78); wall.scale.set(w, R * 0.42 * k + 0.1, w); wall.position.y = R * 0.21 * k; wall.o(_sat(k * 1.5));
+      dome.scale.set(w * 0.8, R * 0.55 * q, w * 0.8); dome.o(_sat(1 - p * 2.4) * 0.6);
+      const h = R * o.h * q; col.scale.set(R * (0.2 + e * 0.1), h + 0.1, R * (0.2 + e * 0.1)); col.position.y = h / 2; col.material.fx.uBias.value = 0.4 - p * 0.6; col.o(_sat(k * 1.6)); core.scale.set(R * 0.085 * k + 0.05, h * 1.1 + 0.1, R * 0.085 * k + 0.05); core.position.y = h * 0.55; core.o(_sat(1 - p * 1.8));
+      const c = R * (0.2 + e * 0.36); cap.scale.set(c, c * 0.5, c); cap.position.y = h * 0.95; cap.material.fx.uBias.value = 0.35 - p * 0.55; cap.o(_sat(p * 7) * _sat(k * 1.6)); cap.rotation.y = age * 0.7;
+      pt.scale.set(R * e * 1.15, R * e * 0.9, R * e * 1.15); pt.position.y = R * 0.2; pt.material.opacity = k; deb(age, R * 1.7); if (o.extra) o.extra(f, p, age, opts || {});
+    };
+    return f.g;
+  }
+
+  // 天穹裂口：兩招共用的頂端雲火漩渦（朝下看得到的圓盤）
+  const _skyMouth = (f, pal, y, r) => { const m = _fxAdd(f, 'pool', _gFlat(), pal, { s: 2.6, bias: 0.3, spd: 4 }); m.position.y = y; _poolR(m, r); return m; };
+  // 【火・天火】白金天罰光柱：四重天陣＋螺旋金帶；anim(age, left)；尺寸以小成（判定 17.5m）為準，大成由 scale.x/z 放大
+  function createHeroHeavenlyFireMesh() {
+    const f = _efx(), H = 130, F = (geo, pal, o) => _fxAdd(f, 'flame', geo, pal, o);
+    const out = F(_gTaper(), 'fire', { p: 10, s: 3.4, spd: -3.6, tip: 0, bias: 0.12, a: 0.02, b: 0.05, rim: 0.8 }), mid = F(_gCyl(), 'gold', { p: 7, s: 3, spd: -5.4, tip: 0, bias: 0.15, a: 0.02, b: 0.05 }), core = F(_gCyl(), 'holy', { p: 4, s: 2, spd: -8, tip: 0, bias: 1, a: 0.02, b: 0.05, rim: 1.6 });
+    const seals = [[30, 26, 1.1], [46, 38, -0.8], [66, 54, 0.5], [90, 78, -0.35]].map(([y, d, sp], i) => { const m = f.mesh(_gFlat(), i % 2 ? 0xff9a3a : 0xffe29a, 0, _texSeal(i % 2 === 1)); m.position.y = y; m.scale.set(d, 1, d); m.userData.sp = sp; return m; });
+    const mouth = _skyMouth(f, 'gold', 92, 46), pool = _fxAdd(f, 'pool', _gFlat(), 'fire', { s: 5, bias: -0.1, spd: 2.4 }), ck = f.mesh(_gFlat(), 0xffb040, 0, _texCrack()), gl = f.mesh(_gFlat(), 0xffa030, 0, _texGlow()), spl = F(_gVase(), 'gold', { p: 11, s: 1.4, spd: 2.6, tip: 0.85, bias: 0.4, a: 0.2, b: 0.6 });
+    const hx = [0, 1].map((i) => { const h = f.mesh(_gHelix(5, 0.3, false), i ? 0xff9a30 : 0xfff0b8, 0, _texLine()); h.rotation.x = -Math.PI / 2; return h; }), rg = [0, 1, 2].map(() => f.mesh(_gFlat(), 0xffe0a0, 0, _texRing())), em = f.points(_gCloud('column', 100), 0xffe0a0, 0, 1.5), fl = f.sprite(0xffc060, 0, 60);
+    pool.position.y = 0.45; _poolR(pool, 17.5); ck.position.y = 0.55; ck.scale.set(36, 1, 36); gl.position.y = 0.4; gl.scale.set(56, 1, 56); em.scale.set(15, 60, 15); fl.position.y = 6;
+    f.g.userData.anim = (age, left) => {
+      const y = _easeOut(age / 0.28), o = _sat(left / 0.6), k = _sat(age / 0.12) * o, h = H * y + 0.1, b = 1 + Math.sin(age * 23) * 0.05;
+      [[out, 10.5 * b], [mid, 6.6], [core, 3.1 / b]].forEach(([m, r]) => { r *= 0.25 + 0.75 * o; m.scale.set(r, h, r); m.position.y = H - h / 2; m.o(k); });
+      seals.forEach((s, i) => { s.rotation.y = age * s.userData.sp * 2; s.material.opacity = k * _sat(age * 5 - i * 0.2) * 0.9; }); mouth.o(k * 0.9); const g = _sat((age - 0.18) / 0.2) * o;
+      pool.o(g * 0.7); ck.material.opacity = g * 0.45; gl.material.opacity = g * 0.22; spl.scale.set(13 * b, 9, 13 * b); spl.position.y = 4.5; spl.o(g * 0.75); hx.forEach((q, i) => { const r = 9 + i * 2.6; q.scale.set(r, r, H * 0.8); q.rotation.z = age * (i ? 5 : -6.5); q.material.opacity = g * 0.75; });
+      rg.forEach((r, i) => { const q = (age * 1.1 + i / 3) % 1; r.position.y = 0.7 + i * 0.05; _setRingR(r, 5 + q * 15); r.material.opacity = (1 - q) * g * 0.45; }); em.rotation.y = age * 1.8; em.position.y = (age * 22) % 9; em.material.opacity = g; fl.material.opacity = _sat(1 - Math.abs(age - 0.25) * 6) * 0.4;
+    };
+    return f.g;
+  }
+  // 【火・火柱鋪天】赤焰龍捲柱：扭轉的火龍捲、柱腳捲起火浪；anim(age, left)
+  function createHeroSkyPillarMesh() {
+    const f = _efx(), H = 105, twist = _efxG('fireTwist', () => { const g = new THREE.CylinderGeometry(1.25, 0.8, 1, 24, 26, true), p = g.attributes && g.attributes.position; if (p && p.getX && p.setXYZ) for (let i = 0; i < p.count; i++) { const y = p.getY(i) + 0.5, k = 1 + Math.pow(1 - y, 6) * 1.1 + Math.sin(y * 21) * 0.09, w = 0.24 * y * (1.6 - y); p.setXYZ(i, p.getX(i) * k + Math.sin(y * 9) * w, y, p.getZ(i) * k + Math.cos(y * 9) * w); } return g; });
+    const L = [['fire', 7.2, { p: 8, s: 5, spd: -2.4, bias: 0.22, rim: 0.9 }], ['blood', 5.4, { p: 7, s: 5, spd: -3.6, bias: 0.15 }], ['gold', 2.9, { p: 5, s: 4, spd: -5, bias: 0.6, rim: 1.6 }]].map(([pal, r, o]) => { const m = _fxAdd(f, 'flame', twist, pal, Object.assign({ tip: 0, a: 0.01, b: 0.05 }, o)); m.userData.r = r; return m; });
+    const mouth = _skyMouth(f, 'fire', 84, 30), pool = _fxAdd(f, 'pool', _gFlat(), 'fire', { s: 4, bias: 0.05, spd: 3 }), wave = _fxAdd(f, 'flame', _gVase(), 'fire', { p: 13, s: 1.3, spd: 2.2, tip: 0.9, bias: 0.45, a: 0.12, b: 0.6, rim: 0.6 }), hx = f.mesh(_gHelix(6, 0.35, false), 0xffc050, 0, _texLine()), em = f.points(_gCloud('column', 60), 0xffa040, 0, 1.4);
+    pool.position.y = 0.45; _poolR(pool, 17.5); hx.rotation.x = -Math.PI / 2; em.scale.set(12, 46, 12);
+    f.g.userData.anim = (age, left) => {
+      const y = _easeOut(age / 0.4), o = _sat(left / 0.6), k = _sat(age / 0.12) * o, h = H * y + 0.1; L.forEach((m, i) => { const r = m.userData.r * (0.3 + 0.7 * o); m.scale.set(r, h, r); m.position.y = H - h; m.rotation.y = age * (5 + i * 2.5); m.o(k); });
+      const g = _sat((age - 0.3) / 0.2) * o; mouth.o(k * 0.9); mouth.rotation.y = -age * 3; pool.o(g * 0.5); wave.scale.set(14, 8 + Math.sin(age * 8), 14); wave.position.y = 4; wave.rotation.y = age * 4; wave.o(g); hx.scale.set(8.5, 8.5, 70); hx.rotation.z = age * 9; hx.material.opacity = g * 0.7; em.rotation.y = age * 5; em.position.y = (age * 16) % 7; em.material.opacity = g;
+    };
+    return f.g;
+  }
+
+  // 光束零件：beam 沿 +z 長度 1（main.js 以 scale.z 拉長），hit 為落點；噴火大成與光噴射共用
+  function _heroBeam(cfg) {
+    const f = _efx(), beam = new THREE.Group(), hit = new THREE.Group(), head = new THREE.Group(); f.g.add(beam, hit, head);
+    const L = cfg.layers.map(([pal, r, o]) => { const m = _fxAdd(f, 'flame', cfg.near ? _gFar(cfg.near) : _gPipe(), pal, Object.assign({ tip: 0, a: 0.01, b: 0.02 }, o), beam); m.userData.r = r; return m; }), hx = cfg.helix.map(([c, r, n]) => { const h = f.mesh(_gHelix(n, 0.32, false), c, 0.5, _texLine(), beam); h.userData.r = r; return h; });
+    const seals = cfg.seals.map(([c, d, z], i) => { const m = f.mesh(_gFace(), c, 0.95, _texSeal(i % 2 === 1), head); m.scale.set(d, d, 1); m.position.z = z; return m; }), hg = f.sprite(cfg.c1, 0.8, cfg.hs * 0.55, null, head);
+    const R = cfg.R, pool = _fxAdd(f, 'pool', _gFlat(), cfg.pal, { s: 4, bias: 0.15, spd: 3 }, hit), spl = _fxAdd(f, 'flame', _gVase(), cfg.pal, { p: 10, s: 1.5, spd: 3, tip: 0.8, bias: 0.45, a: 0.08, b: 0.6 }, hit), col = _fxAdd(f, 'flame', _gCyl(), cfg.pal2, { p: 6, s: 2, spd: 4, tip: 0.8, bias: 0.6, rim: 1.4, b: 0.6 }, hit), ck = f.mesh(_gFlat(), cfg.c1, 0.9, _texCrack(), hit), gl = f.sprite(cfg.c1, 0.35, R * 2.4, null, hit), rays = f.sprite(cfg.c0, 0.45, R * 2.6, _texRays(), hit), rg = [0, 1].map(() => f.mesh(_gFlat(), cfg.c0, 0, _texRing(), hit)), pt = f.points(_gCloud('ball', 50), cfg.c0, 0.95, cfg.ps, hit);
+    pool.position.y = 0.4; _poolR(pool, R); ck.position.y = 0.5; ck.scale.set(R * 2, 1, R * 2); gl.position.y = rays.position.y = R * 0.25;
+    f.g.userData = Object.assign(f.g.userData, { beam, hit, head, anim: (age) => {
+      const s = _easeOut(age / 0.22) * (1 + Math.sin(age * 41) * 0.06); L.forEach((m) => m.scale.set(m.userData.r * s, m.userData.r * s, 1)); hx.forEach((h, i) => { const r = h.userData.r * s; h.scale.set(r, r, 1); h.rotation.z = age * (i % 2 ? 13 : -10); });
+      seals.forEach((m, i) => { m.rotation.z = age * (i % 2 ? -3.4 : 2.4); }); hg.scale.setScalar(cfg.hs * (0.5 + Math.sin(age * 33) * 0.06)); const b = 1 + Math.sin(age * 27) * 0.08;
+      spl.scale.set(R * 0.72 * b, R * 0.95, R * 0.72 * b); spl.position.y = R * 0.47; spl.rotation.y = age * 3; col.scale.set(R * 0.26, R * cfg.colH * b, R * 0.26); col.position.y = R * cfg.colH * 0.5; rays.material.rotation = age * 2.4; gl.scale.setScalar(R * 2.3 * b); hit.visible = age > 0.1;
+      rg.forEach((r, i) => { const q = (age * 2.2 + i / 2) % 1; r.position.y = 0.6; _setRingR(r, R * (0.25 + q * 0.95)); r.material.opacity = (1 - q) * 0.9; }); const q = (age * 1.9) % 1; pt.scale.set(R * q * 1.2, R * q, R * q * 1.2); pt.rotation.y = age; pt.material.opacity = 1 - q;
+    } });
+    return f.g;
+  }
+  // 【火・噴火】大成：聚能火龍柱（落點判定 9.5m）
+  const createHeroFireBeamMesh = () => _heroBeam({ near: 0.42, R: 9.5, pal: 'fire', pal2: 'gold', c0: 0xffe0a0, c1: 0xff7a20, hs: 3.6, ps: 1.1, colH: 2.2, layers: [['fire', 2.7, { p: 7, s: 5, spd: 7, bias: 0.3, rim: 0.9 }], ['blood', 1.9, { p: 6, s: 5, spd: 9, bias: 0.3 }], ['gold', 1.05, { p: 4, s: 4, spd: 13, bias: 0.8, rim: 1.7 }]], helix: [[0xffc860, 2.9, 5]], seals: [[0xffa040, 3.4, 1.1], [0xffe0a0, 2.3, 2.2], [0xff6a20, 4.6, 0.1]] });
+  // 【光・光噴射】聖光洪流
+  const createHeroLightBeamMesh = () => _heroBeam({ near: 0.55, R: 5.5, pal: 'holy', pal2: 'holy', c0: 0xfffbe0, c1: 0xffdc80, hs: 2.6, ps: 0.7, colH: 3, layers: [['gold', 1.7, { p: 6, s: 7, spd: 12, bias: 0.05, rim: 0.7 }], ['holy', 0.95, { p: 5, s: 5, spd: 16, bias: 0.2 }], ['holy', 0.42, { p: 3, s: 3, spd: 22, bias: 1.1, rim: 1.4 }]], helix: [[0xffdc80, 1.5, 3]], seals: [[0xffe08a, 2.3, 0.9], [0xffc860, 3.2, 0]] });
+  // 【火・噴火】雙側火龍法陣；anim(age)
+  function createHeroTwinFireMesh() {
+    const f = _efx(), S = [-1, 1].map((s) => {
+      const g = new THREE.Group(); g.position.set(s * 2.1, 1.9, 0.4); f.g.add(g);
+      const seals = [[0xff8a30, 2.5, 0, 0], [0xffd080, 1.6, 0.5, 1]].map(([c, d, z, k]) => { const m = f.mesh(_gFace(), c, 0.95, _texSeal(k === 1), g); m.material.opacity = 0.8; m.scale.set(d, d, 1); m.position.z = z; return m; });
+      const L = [['fire', 3, 19.5, { p: 7, s: 3, spd: 3, tip: 0.15, bias: 0.6, rim: 0.5, b: 0.3 }], ['blood', 2.2, 17, { p: 6, s: 3, spd: 3.8, tip: 0.25, bias: 0.55, rim: 0.8, b: 0.4 }], ['gold', 1.3, 13, { p: 5, s: 2.4, spd: 5, tip: 0.6, bias: 0.75, rim: 1.6, b: 0.5 }]].map(([pal, r, l, o]) => { const m = _fxAdd(f, 'flame', _gFar(0.2), pal, Object.assign({ a: 0.02 }, o), g); m.userData.r = r; m.userData.l = l; m.position.z = 0.8; return m; });
+      const gl = f.sprite(0xffa040, 0.8, 3, null, g), hx = f.mesh(_gHelix(3, 0.4, false), 0xffb850, 0.3, _texLine(), g), pt = f.points(_gCloud('ball', 40), 0xffc060, 0.9, 0.55, g); gl.position.z = 0.8; hx.position.z = 1; return { s, seals, L, gl, hx, pt };
+    });
+    f.g.userData.anim = (age) => S.forEach((q) => { const e = _easeOut(age / 0.35), b = 1 + Math.sin(age * 31 + q.s) * 0.06; q.seals.forEach((m, i) => { m.rotation.z = q.s * age * (i % 2 ? -3.2 : 2.2); }); q.L.forEach((m) => m.scale.set(m.userData.r * b * e, m.userData.r * b * e, m.userData.l * e + 0.01)); q.hx.scale.set(1.9 * e, 1.9 * e, 15 * e + 0.01); q.hx.rotation.z = q.s * age * 11; q.gl.scale.setScalar(2.6 * b); q.pt.scale.set(2.3, 1.8, 8); q.pt.position.z = 8 + (age * 14) % 5; });
+    return f.g;
+  }
+  // 【光・光速遁行】光羽＋音爆錐＋翼尖流光。鏡頭就在背後，身後只留兩側細流光；anim(age, left)
+  function createHeroLightWingsMesh() {
+    const f = _efx(), wings = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(s * 0.25, 1.75, -0.35); f.g.add(g); [['gold', 6.2, 7], ['holy', 5, 6]].forEach(([pal, sp, n], i) => { const m = _fxAdd(f, 'flame', _gFeatherWing(s, sp, n), pal, { p: 3, s: 1.6, spd: 1.6, tip: 0.25, bias: 0.55 + i * 0.2, a: 0.02, b: 0.35, rim: 0.15 }, g); m.position.z = i * 0.08; }); g.userData.s = s; return g; });
+    const cone = _fxAdd(f, 'flame', _gFar(0.04), 'holy', { p: 8, s: 2, spd: 5, tip: 0.6, bias: 0.1, rim: 0.4, a: 0.02, b: 0.6 }), halo = f.mesh(_gFace(), 0xffe9a8, 0, _texSeal(false)), rg = [0, 1, 2].map(() => f.mesh(_gFace(), 0xfff2c0, 0, _texRing())), pt = f.points(_gCloud('ball', 50), 0xfff2c0, 0, 0.35);
+    const tr = [-1, 1].map((s) => { const m = _fxAdd(f, 'flame', _gFar(0.05), 'holy', { p: 4, s: 3, spd: 6, tip: 0.5, bias: 0.5, a: 0.02, b: 0.6 }); m.rotation.y = Math.PI; m.position.set(s * 5, 2.5, -1); return m; });
+    cone.rotation.y = Math.PI; cone.position.set(0, 1.4, 4.2); halo.position.set(0, 2.1, -0.7);
+    f.g.userData.anim = (age, left) => {
+      const e = _easeOut(age / 0.4), o = _sat(left / 0.4), fl = Math.sin(age * 5.5) * 0.16; wings.forEach((g) => { const s = g.userData.s; g.scale.setScalar(0.2 + 0.8 * e * o); g.rotation.set(0.1, s * (0.32 + fl), s * (0.12 + fl * 0.7)); g.children.forEach((m) => m.o(e * o)); });
+      cone.scale.set(2.6, 2.6, 7); cone.o(o * 0.5); halo.scale.set(3.4 * e, 3.4 * e, 1); halo.rotation.z = age * 1.6; halo.material.opacity = o * 0.6; tr.forEach((m) => { m.scale.set(0.35, 0.35, 16 * e + 0.1); m.o(o * 0.9); });
+      rg.forEach((r, i) => { const q = (age * 1.8 + i / 3) % 1, d = 2 + q * 9; r.position.set(0, 1.4, 4 - q * 11); r.scale.set(d, d, 1); r.material.opacity = (1 - q) * o * 0.45; }); const q = (age * 2) % 1; pt.position.set(0, 1.6, -q * 8); pt.scale.set(5, 2.4, 5); pt.material.opacity = (1 - q) * o;
+    };
+    return f.g;
+  }
+  // 【風・狂風】金鵬法相推著 30m 寬風浪前進（+z 為前）；anim(age, left)
+  function createHeroGaleMesh() {
+    const f = _efx(), wave = (s, k) => _efxG(`galeWave${s}_${k}`, () => _loftBuilder().surf(14, 22, (u, v) => { const a = v * 1.25, h = (8.5 - k * 2) * (1 - v * v * 0.5), r = 15.5 - k * 2.4, c = u * u * 3.6 * (1 - v * 0.4); return [s * Math.sin(a) * r, u * h, Math.cos(a) * r - 11 + c - k * 1.2, 0xffffff]; }).build());
+    const W = []; for (const s of [-1, 1]) [['wind', { p: 9, s: 1.6, spd: 2.6, bias: 0.1 }], ['gold', { p: 11, s: 1.4, spd: 3.6, bias: -0.08 }], ['wind', { p: 14, s: 1.2, spd: 5, bias: -0.08 }]].forEach(([pal, o], k) => { const m = _fxAdd(f, 'flame', wave(s, k), pal, Object.assign({ tip: 0.25, a: 0.001, b: 0.4, rim: 0.25 }, o)); if (s > 0 && m.material.fx) m.material.fx.uSeed.value = W[k].material.fx.uSeed.value; W.push(m); /* 左右同一組雜訊，中線才不會有接縫 */ });
+    const tw = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(s * 12.5, 0, -6); f.g.add(g); const m = _fxAdd(f, 'flame', _gVase(), 'wind', { p: 6, s: 3, spd: 2.4, tip: 0.3, bias: 0.05, rim: 0.7 }, g), h = f.mesh(_gHelix(5, 0.4, true), 0xfff0b0, 0, _texLine(), g); h.rotation.x = -Math.PI / 2; m.scale.set(3.2, 17, 3.2); m.position.y = 8.5; return { g, m, h, s }; });
+    const roc = new THREE.Group(); roc.position.set(0, 8.5, -6); f.g.add(roc); const wings = [-1, 1].map((s) => { const g = new THREE.Group(); roc.add(g); g.userData.s = s; const m = _fxAdd(f, 'flame', _gFeatherWing(s, 20, 9), 'wind', { p: 3, s: 2, spd: 1.8, tip: 0.2, bias: 0.4, b: 0.3, rim: 0.1 }, g); g.userData.m = m; return g; });
+    const body = _fxAdd(f, 'flame', _efxG('rocGhost', () => { const b = _loftBuilder(); b.loft([[0, 0.2, -7, 0.3, 0.3, 0xffffff], [0, 0, -3, 1.7, 1.5, 0xffffff], [0, 0.4, 1, 2.1, 1.9, 0xffffff], [0, 1.8, 4, 1.1, 1.1, 0xffffff], [0, 2.4, 5.6, 1.25, 1.2, 0xffffff], [0, 1.9, 7.4, 0.55, 0.6, 0xffffff], [0, 0.9, 8.6, 0.1, 0.1, 0xffffff]], { seg: 14 }); return b.build(); }), 'gold', { p: 5, s: 2, spd: 1.5, tip: 0, bias: 0.4, a: 0.01, b: 0.01, rim: 0.3 }, roc), eyes = [-1, 1].map((s) => { const m = f.sprite(0xffffff, 0, 1.6, null, roc); m.position.set(s * 0.9, 2.9, 6.2); return m; });
+    const dust = f.points(_gCloud('ring', 90), 0xffe6a8, 0, 1.3), gr = f.mesh(_gFlat(), 0xffd878, 0, _texRing()), st = f.points(_gCloud('ball', 60), 0xffe6a0, 0, 0.6); gr.position.y = 0.5; dust.position.y = 0.5; st.position.set(0, 6, -3);
+    f.g.userData.anim = (age, left) => {
+      const e = _easeOut(age / 0.3), o = _sat(left / 0.4), k = e * o; W.forEach((m, i) => { m.scale.set(0.5 + 0.5 * e, (0.35 + 0.65 * e) * (1 + Math.sin(age * 13 + i % 3) * 0.07), 1); m.o(k * 0.8); });
+      tw.forEach((t) => { t.g.rotation.y = t.s * age * 9; t.g.rotation.z = Math.sin(age * 6 + t.s) * 0.1; t.m.o(k * 0.65); t.h.scale.set(3.6, 3.6, 15); t.h.rotation.z = t.s * age * 10; t.h.material.opacity = k * 0.7; });
+      const fl = Math.sin(age * 7) * 0.4; roc.scale.setScalar(0.4 + 0.6 * e); wings.forEach((g) => { g.rotation.set(0, g.userData.s * 0.25, g.userData.s * (0.15 + fl)); g.userData.m.o(k * 0.85); }); body.o(k * 0.9); eyes.forEach((m) => { m.material.opacity = k; });
+      _setRingR(gr, 15.5); gr.material.opacity = k * 0.4; dust.scale.set(16, 14, 16); dust.rotation.y = age * 5; dust.material.opacity = k * 0.8; st.scale.set(15, 6, 9); st.rotation.y = age * 6; st.material.opacity = k * 0.9;
+    };
+    return f.g;
+  }
+  // 【超大斧氣】落點預警：圈＝判定半徑 28m；anim(k, age)
+  function createHeroAxeWarnMesh() {
+    const f = _efx(), pool = _fxAdd(f, 'pool', _gFlat(), 'fire', { s: 5, bias: -0.15, spd: 2 }), seal = f.mesh(_gFlat(), 0xffc060, 0, _texSeal(false)), line = f.mesh(_gFlat(), 0xffe0a0, 0, _texGlow()); pool.position.y = 0.5; _poolR(pool, 28); seal.position.y = 0.6; seal.scale.set(40, 1, 40); line.position.y = 0.7;
+    f.g.userData.anim = (k, age) => { pool.o(0.75); pool.fill(0.05 + k * 0.95); seal.rotation.y = age * 2; seal.material.opacity = _sat(age * 6) * 0.75; line.scale.set(5, 1, 70 * k + 1); line.material.opacity = k; };
+    return f.g;
+  }
+  // 【超大斧氣】城牆級開天斧：斧刃朝下（刃口 y = 0）、柄朝天，跨幅 56m；anim(o 不透明度, age)
+  function createHeroPanguAxeMesh() {
+    const f = _efx(), mk = (o) => { const m = _sculptMat(o); m.transparent = true; return m; }, stone = mk({ metal: 0.35, rough: 0.45, ns: 0.28, bump: 0.8, vary: 0.5, crack: 1.7, cs: 0.1, cw: 0.2, hot: 0xffe9a0, warm: 0xff6a10, env: 0.35, rim: 0.8, rimC: 0xffb050 }), gold = mk({ metal: 0.6, rough: 0.3, ns: 0.5, bump: 0.25, vary: 0.3, env: 0.6, rim: 0.6, rimC: 0xffe0a0, emissive: 0x7a4408, ei: 0.5 });
+    const blade = _efxG('hAxeBlade', () => { const b = _loftBuilder(); for (const s of [-1, 1]) b.surf(48, 14, (u, v) => { const q = u * 2 - 1, y0 = 10 * q * q, top = 21 + 9 * Math.pow(Math.abs(q), 3), y = y0 + (top - y0) * v, x = q * 28 * (1 - 0.72 * Math.pow(v, 1.5) * (1 - Math.pow(Math.abs(q), 6))), th = 2.4 * Math.pow(v, 0.55) * (1 - Math.pow(Math.abs(q), 4)); return [x, y, s * th, v < 0.09 ? 0xfff0c8 : v < 0.2 ? 0xc87a38 : 0x4c3630]; }); return b.build(); });
+    const deco = _efxG('hAxeDeco', () => { const b = _loftBuilder(), G = 0xe0a030, L = 0xffe09a; b.loft([[0, 17, 0, 3.6, 3.4, G], [0, 25, 0, 3, 3, L], [0, 30, 0, 1.7, 1.7, G], [0, 66, 0, 1.5, 1.5, 0x5a3424], [0, 70, 0, 2.7, 2.7, L], [0, 75, 0, 0.1, 0.1, L]], { seg: 14 }); b.loft(Array.from({ length: 41 }, (_, i) => [Math.cos(i * 0.8) * 1.8, 31 + i * 0.85, Math.sin(i * 0.8) * 1.8, 0.38, 0.38, G]), { seg: 6, sub: 1 });
+      for (const s of [-1, 1]) { b.ring(0, 14.5, s * 2.3, [1, 0, 0], [0, 1, 0], 5.6, 0.75, L, { n: 36, seg: 8 }); b.orb(0, 14.5, s * 2.2, 2.1, 2.1, 1, 0xffd070, 14); for (let i = 0; i < 3; i++) b.tuft([s * 2.5, 24 - i * 2, 0], [s * (11 - i * 2), 34 - i * 5, 0], 1.3, G, L, -1.2); for (const x of [-1, 1]) b.loft([[x * 7, 16, s * 2.1, 0.5, 0.4, G], [x * 14, 12.5, s * 1.9, 0.6, 0.4, L], [x * 20, 14, s * 1.4, 0.4, 0.3, G]], { seg: 6 }); } return b.build(); });
+    const A = new THREE.Mesh(blade, stone), D = new THREE.Mesh(deco, gold); f.g.add(A, D);
+    const aura = _fxAdd(f, 'flame', _gCyl(), 'fire', { p: 12, s: 1.6, spd: 2.6, tip: 0.8, bias: 0.3, a: 0.05, b: 0.6, rim: 0.5 }), tail = _fxAdd(f, 'flame', _gCyl(), 'gold', { p: 14, s: 1.6, spd: 4, tip: 0.7, bias: 0.2, a: 0.05, b: 0.6, rim: 0.3 }), gl = f.sprite(0xffb040, 0, 26), rays = f.sprite(0xffe0a0, 0, 44, _texRays()); aura.scale.set(27, 34, 4.5); aura.position.y = 22; tail.scale.set(22, 60, 3); tail.position.y = 48; gl.position.y = rays.position.y = 14.5;
+    f.g.userData.anim = (o, age) => { stone.opacity = gold.opacity = o; A.visible = D.visible = o > 0.01; aura.o(o * 0.8); tail.o(o * 0.7); gl.material.opacity = o * 0.5; rays.material.opacity = o * 0.4; rays.material.rotation = age; };
+    return f.g;
+  }
+  // 【召喚沙蟲】巨口預兆：沙渦＋一圈蟲牙自沙中豎起；anim(age, warn, out)
+  function createHeroWormMawMesh() {
+    const f = _efx(), sw = createWormCraterMesh(), an = sw.userData.anim; f.g.add(sw); const teeth = new THREE.Mesh(_efxG('wormMaw', () => { const b = _loftBuilder(); for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, r = 13.4 + (i % 2) * 1.1, h = 6 + (i % 3) * 1.7, X = Math.cos(a), Z = Math.sin(a); b.loft([[X * r, -1, Z * r, 1.1, 1.1, 0x6a4830], [X * (r + 0.5), h * 0.5, Z * (r + 0.5), 0.8, 0.8, 0xd8c090], [X * (r - 2), h, Z * (r - 2), 0.05, 0.05, 0xfff2d0]], { seg: 7 }); } return b.build(); }), _sculptMat({ rough: 0.5, ns: 0.8, bump: 0.15, vary: 0.4, rim: 0.5, rimC: 0xffc070 })); f.g.add(teeth);
+    f.g.userData.anim = (age, warn, k) => { an(age, warn); const u = _easeOut(age / warn); teeth.position.y = -9 + 9 * u * k; teeth.rotation.y = age * 0.5; sw.scale.setScalar(0.05 + 0.95 * k); };
+    return f.g;
+  }
+
+  Object.assign(EMPRESS_FX, {
+    // 流星降落：天幕撕裂
+    heroSkyRift() {
+      const f = _efx(), ck = f.mesh(_gFlat(), 0xf0a0ff, 0, _texCrack()), sl = f.mesh(_gFlat(), 0xc060ff, 0, _texSeal(true)), m = _skyMouth(f, 'violet', 0, 40), ry = f.mesh(_gFlat(), 0xe090ff, 0, _texRays());
+      f.g.userData.anim = (p, age) => { const k = _sat(age / 0.25) * _sat((1 - p) * 3), e = _easeOut(age / 0.5); m.o(k); ck.scale.set(120 * e, 1, 120 * e); ck.material.opacity = k; sl.scale.set(95 * e, 1, 95 * e); sl.rotation.y = age; sl.material.opacity = k * 0.8; ry.scale.set(150, 1, 150); ry.rotation.y = -age * 0.6; ry.material.opacity = k * 0.5; };
+      return f.g;
+    },
+    heroMeteorBlast: () => _heroBlast({ R: 38, pal: 'violet', pal2: 'blood', c0: 0xffd8ff, c1: 0xd050ff, hot: 0xffe0ff, warm: 0xc02cff, h: 2 }),
+    heroAxeBlast() { // 大地沿劈砍方向（+z）裂開
+      let rift = null, lips = null;
+      return _heroBlast({ R: 28, pal: 'fire', pal2: 'gold', c0: 0xffe8b0, c1: 0xff8a28, hot: 0xffe9a0, warm: 0xff5a10, h: 1.7, extra: (f, p, age) => {
+        if (!rift) { rift = [-1, 1].map((s) => { const m = _fxAdd(f, 'flame', _efxG('riftWall' + s, () => _loftBuilder().surf(40, 6, (u, v) => { const q = 1 - Math.abs(u * 2 - 1); return [Math.sin(u * 23) * 1.3 + Math.sin(u * 9) * 1.6 + s * q * 1.5, v, (u - 0.32) * 78, 0xffffff]; }).build()), s > 0 ? 'fire' : 'gold', { p: 22, s: 1.2, spd: 2.4, tip: 0.9, bias: 0.6, a: 0.01, b: 0.6, rim: 0.05 }); return m; });
+          lips = new THREE.Mesh(_efxG('riftLips', () => { const b = _loftBuilder(); for (let i = 0; i < 26; i++) { const u = i / 25, s = i % 2 ? 1 : -1, z = (u - 0.32) * 78, x = Math.sin(u * 23) * 1.3 + Math.sin(u * 9) * 1.6 + s * 3.2, h = 2 + (i * 7 % 5) * 0.8; b.loft([[x, -1, z, 1.8, 1.5, 0x4a342c], [x + s * 1.2, h * 0.6, z, 1.2, 1, 0x5a4036], [x + s * 2.4, h, z + 0.6, 0.1, 0.1, 0x7a5a48]], { seg: 5, sub: 1 }); } return b.build(); }), _heroRock(0xffe9a0, 0xff5a10)); f.g.add(lips); }
+        const e = _easeOut(age / 0.25), k = _sat((1 - p) * 2.2); rift.forEach((m, i) => { m.scale.set(1, (i ? 9 : 14) * e * k + 0.05, e); m.o(k); }); lips.position.y = -4 + 4 * e * _sat((1 - p) * 4); lips.scale.set(1, 1, e);
+      } });
+    },
+    heroFireStart() { const f = _efx(), s = f.mesh(_gFlat(), 0xff9a40, 0, _texSeal(false)), w = _fxAdd(f, 'flame', _gCyl(), 'fire', { p: 12, s: 1.2, spd: 2, tip: 0.9, bias: 0.4, b: 0.6, rim: 0.4 }); s.position.y = 0.3; f.g.userData.anim = (p, age) => { const k = _sat(age / 0.1) * _sat((1 - p) * 2.5), e = _easeOut(p); s.scale.set(3 + e * 3.5, 1, 3 + e * 3.5); s.rotation.y = age * 3; s.material.opacity = k * 0.6; w.scale.set(1.8 + e * 2.6, 2.6 * (1 - p) + 0.1, 1.8 + e * 2.6); w.position.y = 1.3 * (1 - p); w.o(k * 0.8); }; return f.g; },
+    // 光速遁行：起飛／落地聖光爆
+    heroLightBurst() {
+      const f = _efx(), sl = f.mesh(_gFlat(), 0xffe9a8, 0, _texSeal(false)), rg = [0, 1, 2].map(() => f.mesh(_gFlat(), 0xfff2c8, 0, _texRing())), col = _fxAdd(f, 'flame', _gCyl(), 'holy', { p: 6, s: 2, spd: 6, tip: 0.6, bias: 0.6, rim: 1.2, b: 0.6 }), ry = f.sprite(0xfff0c0, 0, 1, _texRays()), pt = f.points(_gCloud('ball', 90), 0xfff0c0, 0, 0.7); sl.position.y = 0.3; ry.position.y = 2;
+      f.g.userData.anim = (p, age) => { const e = _easeOut(p), k = 1 - p; sl.scale.set(6 + e * 16, 1, 6 + e * 16); sl.rotation.y = age * 2; sl.material.opacity = k; rg.forEach((r, i) => { const q = _sat(p * 1.5 - i * 0.18); r.position.y = 0.4 + i * 2.2; _setRingR(r, 1 + _easeOut(q) * (22 - i * 5)); r.material.opacity = q > 0 ? 1 - q : 0; }); col.scale.set(2.4 * k + 0.1, 46 * e + 0.1, 2.4 * k + 0.1); col.position.y = 23 * e; col.o(k); ry.scale.setScalar(8 + e * 26); ry.material.opacity = k * k * 0.8; ry.material.rotation = age; pt.scale.setScalar(2 + e * 15); pt.position.y = 2; pt.material.opacity = k; };
+      return f.g;
+    }
+  });
   function createEmpressFx(kind) { return EMPRESS_FX[kind](); }
 
   // 【九尾魂燈】魂火彈：白熱核心＋藍焰光暈＋雙螺旋拖尾
@@ -15889,31 +15850,6 @@ window.Entities3D = (() => {
   }
 
   // ✨ 【玩家光能力：光・光噴射】（朝滑鼠位置持續噴射的璀璨聖光洪流！）
-  function createPlayerLightJetMesh() {
-    const grp = new THREE.Group();
-    const muzzle = new THREE.Group();
-    const mRing1 = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.1, 6, 24), new THREE.MeshBasicMaterial({ color: 0xfff8b8, transparent: true, opacity: 0.95, depthWrite: false }));
-    const mRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.08, 6, 6), new THREE.MeshBasicMaterial({ color: 0x8cf4ff, transparent: true, opacity: 0.88, depthWrite: false }));
-    muzzle.add(mRing1, mRing2);
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 1.0, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, side: THREE.DoubleSide, depthWrite: false }));
-    core.rotation.x = Math.PI * 0.5; core.position.z = 0.5;
-    const mid = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.12, 1.0, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe875, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }));
-    mid.rotation.x = Math.PI * 0.5; mid.position.z = 0.5;
-    const outer = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.65, 1.0, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0x9ef6ff, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false }));
-    outer.rotation.x = Math.PI * 0.5; outer.position.z = 0.5;
-    const pulseRings = [];
-    const prMat = new THREE.MeshBasicMaterial({ color: 0xfff8cc, transparent: true, opacity: 0.88, depthWrite: false });
-    for (let r = 0; r < 4; r++) {
-      const rg = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.1, 6, 18), prMat);
-      rg.position.z = (r + 0.5) / 4;
-      grp.add(rg); pulseRings.push({ mesh: rg, phase: r / 4 });
-    }
-    const impact = new THREE.Mesh(new THREE.OctahedronGeometry(1.45, 0), new THREE.MeshBasicMaterial({ color: 0xfff8cc, transparent: true, opacity: 0.92, depthWrite: false }));
-    impact.position.z = 1.0;
-    grp.add(muzzle, core, mid, outer, impact);
-    grp.userData = { muzzle, mRing1, mRing2, core, mid, outer, pulseRings, impact };
-    return grp;
-  }
 
   return {
     createPlayerMesh,
@@ -16019,14 +15955,11 @@ window.Entities3D = (() => {
     createGroundSandSaberMesh,
     createDesertCageMesh,
     createDesertSoftenVfxMesh,
-    createPlayerTwinFireArraysMesh,
     createGiantSandwormMesh,
     createSandwormKingMesh,
     createSandwormSandBeamMesh,
     createFrostSlashMesh, createFrostBlockMesh, createFrostSwordMesh, createFrostIcicleMesh, createFrostDragonMesh, createFrostWallMesh, createFrostPrisonMesh, createFrostGlacierMesh, createFrostRayMesh, createFrostRayHitMesh, createFrostDomeMesh,
     createWormCraterMesh, createWormTailWarnMesh, createWormLaneMesh, createWormSandTorrentMesh, createWormSandImpactMesh, createWormTwisterMesh,
-    createPlayerHeavenlyFireMesh,
-    createMasteredFirePillarMesh,
     createPlayerSummonSandwormMesh,
     createDesertPriestGuardMesh,
     createGarudaPriestMesh,
@@ -16042,8 +15975,6 @@ window.Entities3D = (() => {
     createFrostGaleWallMesh,
     createIceSpikeMesh,
     createPlayerIceFreezeBlockMesh,
-    createPurpleMeteorMesh,
-    createPurpleMeteorExplosionMesh,
     createSwampMinorDemonMesh,
     createSwampDragonBossMesh,
     createSwampBreathWarnMesh,
@@ -16100,9 +16031,20 @@ window.Entities3D = (() => {
     tickBossFx,
     createPendantChestFireBeamMesh,
     createPhoenixRebirthVfxMesh,
-    createLightSpeedAuraMesh,
     createNineTailEmpressBossMesh,
     createEmpressFx,
+    createHeroMeteorWarnMesh,
+    createHeroMeteorMesh,
+    createHeroHeavenlyFireMesh,
+    createHeroSkyPillarMesh,
+    createHeroFireBeamMesh,
+    createHeroLightBeamMesh,
+    createHeroTwinFireMesh,
+    createHeroLightWingsMesh,
+    createHeroGaleMesh,
+    createHeroAxeWarnMesh,
+    createHeroPanguAxeMesh,
+    createHeroWormMawMesh,
     createEmpressCosmosDome,
     createEmpressSpirit,
     tickEmpressFxTextures,
@@ -16114,7 +16056,6 @@ window.Entities3D = (() => {
     createIllusionSunMesh,
     createIllusionSunWarnMesh,
     createIllusionSunExplosionMesh,
-    createPlayerLightJetMesh,
     createSmallSandwormMesh,
     animateSmallSandworm,
     createLootOrbMesh

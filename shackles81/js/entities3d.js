@@ -16360,6 +16360,140 @@ window.Entities3D = (() => {
     }
   });
 
+  // ── 沙蟲王特效：流沙、沙暴與吐沙巨柱 ──
+  const _wormRock = () => _efxG('wormrockmat', () => new THREE.MeshStandardMaterial({ color: 0xa8763c, roughness: 1, flatShading: true }));
+
+  // 【破土咬預警】流沙漩渦（判定半徑 13.5m）：沙面向內塌陷，外圈收攏；anim(age, warn)
+  function createWormCraterMesh() {
+    const f = _efx(), R = 13.5;
+    const pool = _fxAdd(f, 'pool', _gFlat(), 'sand', { s: 3, bias: -0.05, spd: 2.5 }), hole = _fxAdd(f, 'pool', _gFlat(), 'fire', { s: 5, bias: -0.1, spd: 3 }), ring = f.mesh(_gFlat(), 0xff7a2a, 0, _texRing());
+    const arms = [0, 1, 2].map((i) => { const h = f.mesh(_gHelix(1, 0.9, true), i ? 0xc07a30 : 0xff7a20, 0.6, _texLine()); h.rotation.x = -Math.PI / 2; return h; });
+    const wall = _fxAdd(f, 'flame', _gCyl(), 'sand', { p: 14, s: 1.4, spd: 1.6, tip: 0.9, bias: 0.3, a: 0.1, b: 0.6, rim: 0.4 }), pt = f.points(_gCloud('column', 60), 0xf4cf8c, 0.9, 1.6);
+    pool.position.y = 0.3; pool.scale.set(R * 2.1, 1, R * 2.1); hole.position.y = 0.4; ring.position.y = 0.5; wall.scale.set(R, 5, R); wall.position.y = 2.5; pt.scale.set(R * 0.9, 9, R * 0.9);
+    f.g.userData.anim = (age, warn) => {
+      const w = _sat(age / warn), k = _sat(age / 0.15);
+      pool.o(k); hole.scale.set(R * 1.7 * w + 1, 1, R * 1.7 * w + 1); hole.fill(1); hole.o(k * w); _setRingR(ring, R + (1 - w) * 9); ring.material.opacity = k * (0.65 + 0.35 * Math.sin(age * 26));
+      arms.forEach((h, i) => { const s = R * 0.92; h.scale.set(s, s, 1.2); h.position.y = 0.6; h.rotation.z = -age * (5 + w * 6) + i * 2.1; });
+      wall.o(k * (0.4 + w * 0.6)); pt.rotation.y = age * 5; pt.position.y = (age * 14) % 4 - 1;
+    };
+    return f.g;
+  }
+
+  // 【狂尾橫掃預警】半徑 145m 的沙暴圈，由中心往外填滿；anim(age, warn)
+  function createWormTailWarnMesh() {
+    const f = _efx(), R = 145;
+    const pool = _fxAdd(f, 'pool', _gFlat(), 'fire', { s: 9, bias: -0.12, spd: 2 }), ring = f.mesh(_gFlat(), 0xff8a3a, 0, _texRing()), wall = _fxAdd(f, 'flame', _gCyl(), 'sand', { p: 60, s: 1.2, spd: 1.4, tip: 0.8, bias: 0.35, a: 0.08, b: 0.6, rim: 0.2 }), sw = f.mesh(_gFlat(), 0xffc070, 0, _texRing());
+    pool.scale.set(R * 2.1, 1, R * 2.1); _setRingR(ring, R); ring.position.y = 0.2; sw.position.y = 0.3; wall.scale.set(R, 12, R); wall.position.y = 6;
+    f.g.userData.anim = (age, warn) => { const w = _sat(age / warn), k = _sat(age / 0.2); pool.fill(0.06 + w * 0.94); pool.o(k * 0.6); ring.material.opacity = k; wall.o(k * 0.9); _setRingR(sw, 1 + R * w); sw.material.opacity = k * 0.8; };
+    return f.g;
+  }
+
+  // 【衝刺咬預警】貼著沙丘起伏鋪開的長條，寬度＝判定寬 23m；fit(終點位移 x, z, 取地面高函式) 後 anim(age)
+  function createWormLaneMesh() {
+    const f = _efx(), N = 48;
+    const strips = [[0, 23], [-11.2, 0.8], [11.2, 0.8]].map(([o, w], i) => {
+      const geo = new THREE.PlaneGeometry(1, 1, 1, N);
+      const m = i ? f.mesh(geo, 0xffa040, 1) : _fxAdd(f, 'flame', geo, 'fire', { p: 5, s: 9, spd: 5, tip: 0, bias: -0.08, a: 0.02, b: 0.05, rim: 0 });
+      m.frustumCulled = false; return { m, o, w, p: geo.attributes.position };
+    });
+    f.g.userData.fit = (dx, dz, hAt) => {
+      const l = Math.hypot(dx, dz) || 1, nx = dz / l, nz = -dx / l;
+      strips.forEach(({ o, w, p }, i) => {
+        for (let r = 0; r <= N; r++) for (let c = 0; c < 2; c++) { const k = 1 - r / N, s = o + (c - 0.5) * w, x = dx * k + nx * s, z = dz * k + nz * s; p.setXYZ(r * 2 + c, x, hAt(x, z) + (i ? 1 : 0.8), z); }
+        p.needsUpdate = true;
+      });
+    };
+    f.g.userData.anim = (age) => { const k = _sat(age / 0.25); strips[0].m.o(k * 0.75); strips[1].m.material.opacity = strips[2].m.material.opacity = k * (0.6 + 0.4 * Math.sin(age * 20)); };
+    return f.g;
+  }
+
+  // 【滅世吐沙巨柱】沿 +z（scale.z＝長度），可見半徑＝判定半徑；anim(age)
+  function createWormSandTorrentMesh() {
+    const f = _efx();
+    const out = _fxAdd(f, 'flame', _gPipe(), 'sand', { p: 7, s: 9, spd: 11, tip: 0, bias: 0.42, a: 0.01, b: 0.01, rim: 0.7 }), mid = _fxAdd(f, 'flame', _gPipe(), 'gold', { p: 5, s: 8, spd: 15, tip: 0, bias: 0.4, a: 0.01, b: 0.01, rim: 1 }), core = _fxAdd(f, 'flame', _gPipe(), 'gold', { p: 4, s: 6, spd: 19, tip: 0, bias: 0.9, a: 0.01, b: 0.01, rim: 1.8 });
+    const hx = [0, 1].map((i) => f.mesh(_gHelix(9, 0.3, false), i ? 0xffe0a0 : 0xffa03a, 0.85, _texLine())), gl = f.sprite(0xffb050, 0.9, 30), rg = [0, 1, 2].map(() => { const m = f.mesh(_gFlat(), 0xffd890, 0.8, _texRing()); m.rotation.x = Math.PI / 2; return m; });
+    f.g.userData.anim = (age) => {
+      const s = _easeOut(age / 0.25) * (1 + Math.sin(age * 33) * 0.05); out.scale.set(5.3 * s, 5.3 * s, 1); mid.scale.set(3.7 * s, 3.7 * s, 1); core.scale.set(1.9 * s, 1.9 * s, 1);
+      hx.forEach((h, i) => { h.scale.set(5.8 * s, 5.8 * s, 1); h.rotation.z = -age * 9 + i * Math.PI; }); rg.forEach((r, i) => { const q = (age * 2.2 + i / 3) % 1; r.position.z = q; _setRingR(r, 6 + q * 3); r.material.opacity = (1 - q) * 0.8; }); gl.scale.setScalar(26 + Math.sin(age * 40) * 4);
+    };
+    return f.g;
+  }
+  function createWormSandImpactMesh() {
+    const f = _efx();
+    const pool = _fxAdd(f, 'pool', _gFlat(), 'sand', { s: 3, bias: 0.35, spd: 3 }), spl = _fxAdd(f, 'flame', _gVase(), 'sand', { p: 9, s: 1.5, spd: 3.6, tip: 0.8, bias: 0.55, a: 0.25, b: 0.6 }), hot = _fxAdd(f, 'flame', _gVase(), 'gold', { p: 6, s: 1.6, spd: 4, tip: 0.9, bias: 0.4, a: 0.25, b: 0.6 }), rg = f.mesh(_gFlat(), 0xffd890, 0, _texRing()), pt = f.points(_gCloud('column', 60), 0xffdc9c, 0.95, 1.7);
+    pool.scale.set(15.4, 1, 15.4); pool.position.y = -1.1; spl.position.y = 6; hot.position.y = 4; rg.position.y = -0.9; pt.scale.set(9, 18, 9);
+    f.g.userData.anim = (age) => { const s = 1 + Math.sin(age * 27) * 0.06, q = (age * 2.2) % 1; spl.scale.set(9 * s, 15 * s, 9 * s); hot.scale.set(5 * s, 10 * s, 5 * s); _setRingR(rg, 3 + q * 12); rg.material.opacity = 1 - q; pt.rotation.y = age * 6; pt.position.y = (age * 24) % 6 - 1; };
+    return f.g;
+  }
+
+  // 【狂沙龍捲】三層反向旋轉的漏斗，腳下判定圈半徑 7.5m；anim(age, life 總長)
+  function createWormTwisterMesh() {
+    const f = _efx();
+    const geo = _efxG('twister', () => { const g = new THREE.CylinderGeometry(1, 0.22, 1, 26, 10, true), p = g.attributes.position; if (p.getX) for (let i = 0; i < p.count; i++) { const y = p.getY(i) + 0.5, k = (0.3 + 0.7 * y * y) / (0.22 + 0.78 * y), w = Math.sin(y * 7) * 0.09; p.setXYZ(i, p.getX(i) * k + w, p.getY(i), p.getZ(i) * k + Math.cos(y * 6) * 0.09); } g.translate(0, 0.5, 0); return g; });
+    const L = [['sand', 1, 26, 0.5], ['gold', 0.66, 24, 0.1], ['sand', 1.25, 17, 0.12]].map(([pal, r, h, b], i) => { const m = _fxAdd(f, 'flame', geo, pal, { p: 5, s: 2.4, spd: 1.2 + i * 0.5, tip: 0.15, bias: b, a: 0.03, b: 0.35, rim: 0.7 }); m.userData.r = r * 7.4; m.userData.h = h; return m; });
+    const pool = _fxAdd(f, 'pool', _gFlat(), 'sand', { s: 2.4, bias: 0.15, spd: 3 }), hx = f.mesh(_gHelix(4, 0.35, true), 0xffe2a8, 0.7, _texLine()), pt = f.points(_gCloud('column', 46), 0xf8d8a0, 0.9, 1.3), rk = [0, 1, 2, 3, 4].map(() => { const m = new THREE.Mesh(_gRock(), _wormRock()); f.g.add(m); return m; });
+    pool.position.y = 0.25; pool.scale.set(15.8, 1, 15.8); hx.rotation.x = -Math.PI / 2; hx.position.y = 0.5; pt.scale.set(6, 22, 6);
+    f.g.userData.anim = (age, total) => {
+      const k = _easeOut(age / 0.4) * _sat((total - age) / 0.5);
+      L.forEach((m, i) => { m.scale.set(m.userData.r * (0.4 + 0.6 * k), m.userData.h * k + 0.1, m.userData.r * (0.4 + 0.6 * k)); m.rotation.y = age * (9 - i * 2); m.o(k); });
+      pool.o(k * 0.85); hx.scale.set(6.5 * k + 0.01, 6.5 * k + 0.01, 20 * k + 0.01); hx.rotation.z = age * 10; hx.material.opacity = k * 0.7; pt.rotation.y = age * 9; pt.material.opacity = k;
+      rk.forEach((m, i) => { const c = (age * 0.35 + i / 5) % 1, a = age * 7 + i * 1.9, r = 2.5 + c * 5; m.position.set(Math.cos(a) * r, 1 + c * 20 * k, Math.sin(a) * r); m.rotation.set(age * 5 + i, age * 4, 0); m.scale.setScalar(k * (0.5 + (i % 3) * 0.3)); });
+    };
+    return f.g;
+  }
+
+  Object.assign(EMPRESS_FX, {
+    // 破土：沙柱噴發＋碎岩＋衝擊沙牆
+    wormBurst() {
+      const f = _efx();
+      const col = _fxAdd(f, 'flame', _gVase(), 'sand', { p: 10, s: 2, spd: 2.8, tip: 0.55, bias: 0.6, a: 0.02, b: 0.5 }), hot = _fxAdd(f, 'flame', _gVase(), 'gold', { p: 7, s: 2, spd: 3.6, tip: 0.8, bias: 0.4, a: 0.02, b: 0.6 }), wv = _fxAdd(f, 'flame', _gCyl(), 'sand', { p: 26, s: 1, spd: 1.6, tip: 0.9, bias: 0.5, a: 0.04, b: 0.6, rim: 0.3 });
+      const rg = f.mesh(_gFlat(), 0xffc870, 0, _texRing()), ck = f.mesh(_gFlat(), 0xff8a30, 0, _texCrack()), fl = f.sprite(0xffd080, 0, 40), pt = f.points(_gCloud('ball', 110), 0xffdca0, 0, 2.2), deb = _fxDebris(f, 14, _wormRock(), 2.6, 34);
+      rg.position.y = 0.6; ck.position.y = 0.5; fl.position.y = 8;
+      f.g.userData.anim = (p, age) => {
+        const e = _easeOut(age / 0.45), k = _sat((1 - p) * 1.7), h = 62 * e * (1 - p * 0.45);
+        col.scale.set(13 + e * 5, h + 0.1, 13 + e * 5); col.position.y = h / 2; col.o(k); hot.scale.set(8, h * 0.7 + 0.1, 8); hot.position.y = h * 0.35; hot.o(_sat(1 - p * 1.8));
+        const r = 6 + _easeOut(p) * 44; wv.scale.set(r, 13 * (1 - p) + 0.1, r); wv.position.y = 6.5 * (1 - p); wv.o(k); _setRingR(rg, r + 3); rg.material.opacity = k * 0.8; ck.scale.set(58, 1, 58); ck.material.opacity = k * 0.9;
+        fl.material.opacity = _sat(1 - p * 5); fl.scale.setScalar(30 + p * 90); pt.scale.setScalar(6 + _easeOut(p) * 34); pt.position.y = 12; pt.material.opacity = k; deb(age);
+      };
+      return f.g;
+    },
+    // 狂尾橫掃：沙浪由蟲身推到 145m
+    wormSweep() {
+      const f = _efx();
+      const w = [0, 1, 2].map((i) => _fxAdd(f, 'flame', _gCyl(), i === 1 ? 'gold' : 'sand', { p: 48, s: 1, spd: 1.2 + i * 0.6, tip: 0.85, bias: 0.55 - i * 0.1, a: 0.03, b: 0.6, rim: 0.25 })), rg = f.mesh(_gFlat(), 0xffb050, 0, _texRing()), ck = f.mesh(_gFlat(), 0xff7a28, 0, _texCrack()), pt = f.points(_gCloud('column', 160), 0xffdca0, 0, 2.6);
+      rg.position.y = 0.7; ck.position.y = 0.6;
+      f.g.userData.anim = (p) => {
+        const e = _easeOut(p), k = _sat((1 - p) * 2);
+        w.forEach((m, i) => { const r = 8 + 137 * Math.max(0, e - i * 0.09), h = (22 - i * 5) * (0.4 + k * 0.6); m.scale.set(r, h, r); m.position.y = h / 2; m.o(k); });
+        _setRingR(rg, 8 + 137 * e); rg.material.opacity = k; ck.scale.set(200 * e + 1, 1, 200 * e + 1); ck.material.opacity = k * 0.7; const r = 8 + 130 * e; pt.scale.set(r, 26, r); pt.rotation.y = p * 2; pt.material.opacity = k;
+      };
+      return f.g;
+    },
+    // 衝刺咬：包住蟲首的沙暴尾流（+z 為前進方向）
+    wormDash() {
+      const f = _efx(), g = new THREE.Group(); f.g.add(g); g.rotation.x = -Math.PI / 2;
+      const a = _fxAdd(f, 'flame', _gSpike(), 'sand', { p: 9, s: 3, spd: 4, tip: 0.5, bias: 0.5, a: 0.04, b: 0.4, rim: 0.7 }, g), b = _fxAdd(f, 'flame', _gSpike(), 'fire', { p: 7, s: 3, spd: 6, tip: 0.7, bias: 0.25, a: 0.04, b: 0.4 }, g), rg = [0, 1].map(() => { const m = f.mesh(_gFlat(), 0xffd890, 0, _texRing()); m.rotation.x = Math.PI / 2; return m; });
+      a.scale.set(15, 90, 15); a.position.y = 36; b.scale.set(12, 60, 12); b.position.y = 20;
+      f.g.userData.anim = (p, age) => { const k = _sat(age / 0.15) * _sat((1 - p) * 6); a.o(k); b.o(k * 0.9); rg.forEach((r, i) => { const q = (age * 3 + i * 0.5) % 1; r.position.z = 14 - q * 60; _setRingR(r, 13 + q * 14); r.material.opacity = k * (1 - q); }); };
+      return f.g;
+    },
+    // 吐沙蓄力：沙塵捲入巨口
+    wormInhale() {
+      const f = _efx();
+      const pt = f.points(_gCloud('ball', 120), 0xffd890, 0, 2), gl = f.sprite(0xff9a30, 0, 20), hot = f.sprite(0xfff0c0, 0, 8), rg = [0, 1, 2].map(() => f.sprite(0xffc870, 0, 10, _texRing()));
+      f.g.userData.anim = (p, age) => { const k = _sat(p * 6) * _sat((1 - p) * 10), q = (age * 2) % 1; pt.scale.setScalar(2 + (1 - q) * 32); pt.rotation.set(0, age * 5, age * 3); pt.material.opacity = k; gl.scale.setScalar(12 + p * 26); gl.material.opacity = k; hot.scale.setScalar(3 + p * 13); hot.material.opacity = k * p; rg.forEach((r, i) => { const c = 1 - (age * 1.6 + i / 3) % 1; r.scale.setScalar(8 + c * 52); r.material.opacity = k * (1 - c); }); };
+      return f.g;
+    },
+    // 過熱：核心噴出熱浪，提示可以猛攻
+    wormHeat() {
+      const f = _efx();
+      const a = _fxAdd(f, 'flame', _gVase(), 'gold', { p: 8, s: 2, spd: 1.8, tip: 0.8, bias: 0.3, a: 0.2, b: 0.6 }), b = _fxAdd(f, 'flame', _gVase(), 'fire', { p: 9, s: 1.8, spd: 1.4, tip: 0.8, bias: 0.25, a: 0.2, b: 0.6 }), pool = _fxAdd(f, 'pool', _gFlat(), 'fire', { s: 4, bias: 0.1 }), rays = f.sprite(0xffc050, 0, 60, _texRays()), rg = f.mesh(_gFlat(), 0xffd060, 0, _texRing()), pt = f.points(_gCloud('column', 80), 0xffc860, 0, 1.8);
+      pool.scale.set(56, 1, 56); pool.position.y = -5.5; rg.position.y = -5.2; b.scale.set(20, 34, 20); b.position.y = 11; a.scale.set(11, 30, 11); a.position.y = 11; rays.position.y = 8; pt.scale.set(18, 34, 18);
+      f.g.userData.anim = (p, age) => { const k = _sat(age / 0.4) * _sat((1 - p) * 14), q = (age * 0.9) % 1; a.o(k); b.o(k * 0.8); pool.o(k); rays.material.rotation = age * 0.6; rays.material.opacity = k * 0.55; _setRingR(rg, 4 + q * 40); rg.material.opacity = k * (1 - q); pt.position.y = (age * 16) % 8 - 4; pt.rotation.y = age; pt.material.opacity = k * 0.9; };
+      return f.g;
+    }
+  });
+
   function createEmpressFx(kind) { return EMPRESS_FX[kind](); }
 
   // 【九尾魂燈】魂火彈：白熱核心＋藍焰光暈＋雙螺旋拖尾
@@ -16712,6 +16846,7 @@ window.Entities3D = (() => {
     createGiantSandwormMesh,
     createSandwormKingMesh,
     createSandwormSandBeamMesh,
+    createWormCraterMesh, createWormTailWarnMesh, createWormLaneMesh, createWormSandTorrentMesh, createWormSandImpactMesh, createWormTwisterMesh,
     createPlayerHeavenlyFireMesh,
     createMasteredFirePillarMesh,
     createPlayerSummonSandwormMesh,

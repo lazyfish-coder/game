@@ -18529,24 +18529,18 @@
   const sandwormKingTornadoes = [];
   let sandwormKingWarnCrater = null;
   let sandwormKingTailRing = null;
-  let sandwormKingBeamMesh = null;
+  let sandwormKingBeamMesh = null, sandwormKingBeamHit = null, sandwormKingLane = null;
+  const _dropWorm = (m) => { if (m) _releaseEmpressMesh(m); return null; };
 
   function clearSandwormKingEffects() {
     while (sandwormKingTornadoes.length > 0) {
-      const t = sandwormKingTornadoes.pop();
-      if (t.mesh) scene.remove(t.mesh);
+      _releaseEmpressMesh(sandwormKingTornadoes.pop().mesh);
     }
-    if (sandwormKingWarnCrater) {
-      scene.remove(sandwormKingWarnCrater);
-      sandwormKingWarnCrater = null;
-    }
-    if (sandwormKingTailRing) {
-      scene.remove(sandwormKingTailRing);
-      sandwormKingTailRing = null;
-    }
-    if (sandwormKingBeamMesh) {
-      sandwormKingBeamMesh.visible = false;
-    }
+    sandwormKingWarnCrater = _dropWorm(sandwormKingWarnCrater);
+    sandwormKingTailRing = _dropWorm(sandwormKingTailRing);
+    sandwormKingBeamMesh = _dropWorm(sandwormKingBeamMesh);
+    sandwormKingBeamHit = _dropWorm(sandwormKingBeamHit);
+    sandwormKingLane = _dropWorm(sandwormKingLane);
   }
 
   // 平滑角速度轉向：杜絕 250 公尺沙蟲王任何瞬間轉身！
@@ -18665,10 +18659,6 @@
     meshData.root.position.set(0, 0, 0);
     meshData.root.visible = false;
     scene.add(meshData.root);
-
-    sandwormKingBeamMesh = window.Entities3D.createSandwormSandBeamMesh(340, cfg.skills.sandBeam.beamRadius);
-    sandwormKingBeamMesh.visible = false;
-    scene.add(sandwormKingBeamMesh);
 
     const segPositions = [];
     for (let i = 0; i < meshData.segments.length; i++) {
@@ -18859,10 +18849,9 @@
       if (b.meshData.coreGroup) b.meshData.coreGroup.visible = false;
     }
     b.warnPos.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
-    if (sandwormKingWarnCrater) scene.remove(sandwormKingWarnCrater);
-    sandwormKingWarnCrater = window.Entities3D.createSandHoleMesh(13.5);
-    sandwormKingWarnCrater.position.set(b.warnPos.x, b.warnPos.y + 0.14, b.warnPos.z);
-    scene.add(sandwormKingWarnCrater);
+    _dropWorm(sandwormKingWarnCrater);
+    sandwormKingWarnCrater = bossFxMesh('WormCrater', b.warnPos);
+    b.warnDur = warnDuration;
     AUDIO.bossCharge(true);
     camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.9);
     showToast('⚠️ 腳下沙海劇烈塌陷！15 公尺寬【太古噬沙巨蟲王】即將破土衝天咬（8,000 傷）——快跑出沙坑！', 'warn');
@@ -18880,7 +18869,7 @@
       if (b.meshData && b.meshData.coreGroup) b.meshData.coreGroup.visible = true;
       AUDIO.bossHeavySlam();
       camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.3);
-      spawnRingVfx(b.pos, 4.0, 48.0, 0xffe46b, 1.1, 0.4);
+      spawnBossVfx('wormHeat', b.pos, b.stateTimer, { follow: (e) => { if (!b.coreExposed) e.age = e.life; e.mesh.position.copy(b.pos); } });
       showToast('🔥 【太古噬沙巨蟲王】連釋五招過熱倒地、核心大開！現在攻擊核心造成 10 倍傷害（持續 9 秒）！！', 'gold');
     } else {
       b.state = 'prowl';
@@ -18897,12 +18886,8 @@
       tor.pos.addScaledVector(tor.vel, dt);
       tor.pos.y = world.getHeightAt(tor.pos.x, tor.pos.z);
       tor.mesh.position.copy(tor.pos);
-      const u = tor.mesh.userData;
-      if (u) {
-        if (u.outer) u.outer.rotation.y += dt * 7.5;
-        if (u.mid) u.mid.rotation.y -= dt * 9.0;
-        if (u.outerMat && u.outerMat.map) u.outerMat.map.offset.y = (u.outerMat.map.offset.y - dt * 2.8) % 1;
-      }
+      tor.age += dt;
+      tor.mesh.userData.anim(tor.age, tor.age + tor.life);
       tor.tick -= dt;
       if (tor.tick <= 0 && !player.dead) {
         tor.tick = 0.25;
@@ -18911,7 +18896,7 @@
         }
       }
       if (tor.life <= 0) {
-        scene.remove(tor.mesh);
+        _releaseEmpressMesh(tor.mesh);
         sandwormKingTornadoes.splice(i, 1);
       }
     }
@@ -18961,9 +18946,7 @@
       cu.halo1.rotation.z += dt * 5.2;
       cu.halo2.rotation.y -= dt * 4.2;
     }
-    if (sandwormKingWarnCrater && sandwormKingWarnCrater.userData && sandwormKingWarnCrater.userData.swirl) {
-      sandwormKingWarnCrater.userData.swirl.rotation.z += dt * 6.5;
-    }
+    if (sandwormKingWarnCrater) sandwormKingWarnCrater.userData.anim(b.subPhase === 'warn' ? b.warnDur - b.stateTimer : b.warnDur, b.warnDur);
 
     if (b.state === 'emerge_up' || b.state === 'burrow_emerge') {
       if (b.subPhase === 'burrow') {
@@ -18981,7 +18964,7 @@
         b.stateTimer -= dt;
         if (b.stateTimer > 0.55) {
           b.warnPos.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
-          if (sandwormKingWarnCrater) sandwormKingWarnCrater.position.set(b.warnPos.x, b.warnPos.y + 0.14, b.warnPos.z);
+          if (sandwormKingWarnCrater) sandwormKingWarnCrater.position.copy(b.warnPos);
         }
         if (Math.random() < 0.55) {
           spawnSparkBurst(new THREE.Vector3(b.warnPos.x + (Math.random() - 0.5) * 26, b.warnPos.y + 1.5, b.warnPos.z + (Math.random() - 0.5) * 26), 0xefc878, 5, 14.0);
@@ -18996,8 +18979,7 @@
           AUDIO.bossHeavySlam();
           AUDIO.wolfHowl();
           camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.85);
-          spawnRingVfx(b.warnPos, 4.0, 38.0, 0xffaa33, 1.0, 0.42);
-          spawnSparkBurst(new THREE.Vector3(b.warnPos.x, b.warnPos.y + 12, b.warnPos.z), 0xefc878, 34, 24.0);
+          spawnBossVfx('wormBurst', b.warnPos, 1.7);
           const dmgCfg = b.state === 'emerge_up' ? sk.emergeUp : sk.burrowEmerge;
           const dPlayer = Math.hypot(player.pos.x - b.warnPos.x, player.pos.z - b.warnPos.z);
           if (dPlayer <= dmgCfg.radius) {
@@ -19018,7 +19000,7 @@
         _layoutSandwormKingSegments(b, new THREE.Vector3(b.warnPos.x + (toPx / toPl) * fwdArc, Math.max(b.warnPos.y + 8.5, riseY), b.warnPos.z + (toPz / toPl) * fwdArc), b.headDir, 'vertical_emerge', dt, elapsed);
         if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -(0.85 - p * 0.55); });
         if (b.stateTimer <= 0) {
-          if (sandwormKingWarnCrater) { scene.remove(sandwormKingWarnCrater); sandwormKingWarnCrater = null; }
+          sandwormKingWarnCrater = _dropWorm(sandwormKingWarnCrater);
           if (b.state === 'emerge_up') {
             b.state = 'prowl';
             b.subPhase = 'none';
@@ -19044,7 +19026,7 @@
         _layoutSandwormKingSegments(b, b.pos, b.headDir, 'tail_whip_windup', dt, elapsed);
         if (sandwormKingTailRing) {
           sandwormKingTailRing.position.set(b.pos.x, world.getHeightAt(b.pos.x, b.pos.z) + 0.35, b.pos.z);
-          sandwormKingTailRing.scale.setScalar(0.35 + p * 0.65);
+          sandwormKingTailRing.userData.anim(sk.tailWhip.windup - b.stateTimer, sk.tailWhip.windup);
         }
         if (b.stateTimer <= 0) {
           b.subPhase = 'sweep';
@@ -19052,7 +19034,7 @@
           b.tailDidHit = false;
           AUDIO.bossHeavySlam();
           camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.75);
-          spawnRingVfx(b.pos, 8.0, 145.0, 0xff5a26, 0.9, 0.45);
+          spawnBossVfx('wormSweep', sandwormKingTailRing ? sandwormKingTailRing.position : b.pos, 1.0);
         }
         return;
       }
@@ -19063,7 +19045,7 @@
         _layoutSandwormKingSegments(b, b.pos, b.headDir, 'tail_whip_sweep', dt, elapsed);
         if (!b.tailDidHit && p >= 0.25) {
           b.tailDidHit = true;
-          if (sandwormKingTailRing) { scene.remove(sandwormKingTailRing); sandwormKingTailRing = null; }
+          sandwormKingTailRing = _dropWorm(sandwormKingTailRing);
           const distP = Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z);
           if (distP <= sk.tailWhip.radius) {
             if (player.dashTimer > 0) {
@@ -19085,7 +19067,7 @@
         }
         if (b.stateTimer <= 0) {
           b.tailBaseAngle = null;
-          if (sandwormKingTailRing) { scene.remove(sandwormKingTailRing); sandwormKingTailRing = null; }
+          sandwormKingTailRing = _dropWorm(sandwormKingTailRing);
           _finishSandwormKingSkill(b);
         }
         return;
@@ -19127,6 +19109,11 @@
         b.chargeEnd.set(player.pos.x + (tx / tl) * 55, world.getHeightAt(player.pos.x, player.pos.z) + 8.5, player.pos.z + (tz / tl) * 55);
         _layoutSandwormKingSegments(b, b.pos, b.headDir, 'slither', dt, elapsed);
         if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -0.95; });
+        if (!sandwormKingLane) { sandwormKingLane = bossFxMesh('WormLane'); b.laneAge = 0; }
+        b.laneAge += dt;
+        sandwormKingLane.position.set(b.pos.x, 0, b.pos.z);
+        sandwormKingLane.userData.fit(b.chargeEnd.x - b.pos.x, b.chargeEnd.z - b.pos.z, (x, z) => world.getHeightAt(b.pos.x + x, b.pos.z + z)); // 逐段貼地，不會被沙丘蓋住
+        sandwormKingLane.userData.anim(b.laneAge);
         if (b.stateTimer <= 0 && remAng < 0.35) {
           b.subPhase = 'charge';
           const totalDist = Math.hypot(b.chargeEnd.x - b.pos.x, b.chargeEnd.z - b.pos.z);
@@ -19142,6 +19129,10 @@
         return;
       }
       if (b.subPhase === 'charge') {
+        if (sandwormKingLane) {
+          sandwormKingLane = _dropWorm(sandwormKingLane);
+          spawnBossVfx('wormDash', b.pos, b.stateTimer + 0.2, { follow: (e) => { if (b.state !== 'charge_bite') e.age = Math.max(e.age, e.life - 0.2); e.mesh.position.copy(b.pos); e.mesh.rotation.y = Math.atan2(b.headDir.x, b.headDir.z); } });
+        }
         const dx = b.chargeEnd.x - b.pos.x, dz = b.chargeEnd.z - b.pos.z;
         const dl = Math.hypot(dx, dz) || 1;
         const spd = sk.chargeBite.speed || 230.0;
@@ -19182,7 +19173,7 @@
           b.stateTimer = sk.sandBeam.duration;
           b.beamAimPos.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z) + 1.5, player.pos.z);
           b.beamTick = 0.05;
-          if (sandwormKingBeamMesh) sandwormKingBeamMesh.visible = true;
+          sandwormKingBeamMesh = bossFxMesh('WormSandTorrent'); sandwormKingBeamHit = bossFxMesh('WormSandImpact');
           AUDIO.bossHeavySlam();
         }
         return;
@@ -19206,16 +19197,13 @@
         if (b.meshData.jaws) b.meshData.jaws.forEach((j) => { j.rotation.x = -1.15; });
 
         if (sandwormKingBeamMesh) {
-          sandwormKingBeamMesh.visible = true;
+          const bAge = sk.sandBeam.duration - b.stateTimer;
           sandwormKingBeamMesh.position.copy(mouthPos);
           sandwormKingBeamMesh.lookAt(b.beamAimPos);
-          const bu = sandwormKingBeamMesh.userData;
-          if (bu) {
-            bu.outer.rotation.y += dt * 7.0;
-            bu.mid.rotation.y -= dt * 9.0;
-            if (bu.outerMat && bu.outerMat.map) bu.outerMat.map.offset.y = (bu.outerMat.map.offset.y - dt * 5.0) % 1;
-            if (bu.midMat && bu.midMat.map) bu.midMat.map.offset.y = (bu.midMat.map.offset.y - dt * 6.5) % 1;
-          }
+          sandwormKingBeamMesh.scale.z = Math.max(1, aimVec.length());
+          sandwormKingBeamMesh.userData.anim(bAge);
+          sandwormKingBeamHit.position.copy(b.beamAimPos);
+          sandwormKingBeamHit.userData.anim(bAge);
         }
         b.beamTick -= dt;
         if (b.beamTick <= 0 && !player.dead) {
@@ -19233,7 +19221,7 @@
           }
         }
         if (b.stateTimer <= 0) {
-          if (sandwormKingBeamMesh) sandwormKingBeamMesh.visible = false;
+          sandwormKingBeamMesh = _dropWorm(sandwormKingBeamMesh); sandwormKingBeamHit = _dropWorm(sandwormKingBeamHit);
           _finishSandwormKingSkill(b);
         }
         return;
@@ -19257,11 +19245,10 @@
         const spd = (sk.twentyTornadoes.speed || 26.0) + (idx % 4) * 3.5;
         const spawnX = b.pos.x + Math.sin(baseYaw) * 18.0;
         const spawnZ = b.pos.z + Math.cos(baseYaw) * 18.0;
-        const mesh = window.Entities3D.createSandTornadoMesh(6.2, 26.0);
-        mesh.position.set(spawnX, world.getHeightAt(spawnX, spawnZ), spawnZ);
-        scene.add(mesh);
+        const mesh = bossFxMesh('WormTwister', new THREE.Vector3(spawnX, world.getHeightAt(spawnX, spawnZ), spawnZ));
+        mesh.userData.anim(0, 7.5);
         sandwormKingTornadoes.push({
-          mesh,
+          mesh, age: 0,
           pos: new THREE.Vector3(spawnX, world.getHeightAt(spawnX, spawnZ), spawnZ),
           vel: new THREE.Vector3(Math.sin(baseYaw) * spd, 0, Math.cos(baseYaw) * spd),
           life: sk.twentyTornadoes.duration || 7.5,
@@ -19319,14 +19306,9 @@
         b.subPhase = 'windup';
         b.stateTimer = sk.tailWhip.windup;
         b.tailDidHit = false;
-        if (sandwormKingTailRing) scene.remove(sandwormKingTailRing);
-        sandwormKingTailRing = new THREE.Mesh(
-          new THREE.RingGeometry(10.0, 145.0, 48),
-          new THREE.MeshBasicMaterial({ color: 0xff5a26, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
-        );
-        sandwormKingTailRing.rotation.x = -Math.PI * 0.5;
-        sandwormKingTailRing.position.set(b.pos.x, world.getHeightAt(b.pos.x, b.pos.z) + 0.35, b.pos.z);
-        scene.add(sandwormKingTailRing);
+        _dropWorm(sandwormKingTailRing);
+        sandwormKingTailRing = bossFxMesh('WormTailWarn', new THREE.Vector3(b.pos.x, world.getHeightAt(b.pos.x, b.pos.z) + 0.35, b.pos.z));
+        sandwormKingTailRing.userData.anim(0, sk.tailWhip.windup);
         AUDIO.bossCharge(true);
         showToast('⚠️ 沙蟲王施展【二百五十米狂尾橫掃】！請立刻按衝刺（Shift/空白鍵）閃避，否則受 7,000 傷並擊飛 100 公尺！', 'warn');
       } else if (nextSkill === 'charge_bite') {
@@ -19343,6 +19325,7 @@
         b.state = 'sand_beam';
         b.subPhase = 'windup';
         b.stateTimer = sk.sandBeam.windup;
+        spawnBossVfx('wormInhale', b.pos, sk.sandBeam.windup, { follow: (e) => e.mesh.position.set(b.pos.x + b.headDir.x * 12, b.pos.y + b.headDir.y * 12, b.pos.z + b.headDir.z * 12) });
         AUDIO.bossCharge(true);
         showToast('⚠️ 沙蟲王張開 15 公尺血盆巨口施展【滅世吐沙巨柱】（最快 60m/s · 1,600傷/s）！', 'warn');
       } else if (nextSkill === 'burrow_emerge') {

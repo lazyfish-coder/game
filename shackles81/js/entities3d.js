@@ -15514,6 +15514,256 @@ window.Entities3D = (() => {
       return f.g;
     }
   });
+  // ══════════════════════════════════════════════════════════════════════════
+  // 第五章・極北冰原：冰原猛獁象、冰原猛獁王、虎鯨與全部招式特效
+  // ══════════════════════════════════════════════════════════════════════════
+  // 幾何只建一次，20 隻共用；king＝史前巨王（冰晶背甲、四牙、額甲）。單位：小怪站立頭頂 15m
+  const _mamGeo = (king) => {
+    const T = king ? 'mamK' : 'mamM', G = (k, fn) => _efxG(T + k, () => { const b = _loftBuilder(); if (!king) b.tuft = (p, e, r, c0, c1, bend = 0) => { const m = (k) => p.map((v, j) => v + (e[j] - v) * k), a = m(0.4), d = m(0.75); return b.loft([[...p, r * 0.7, r * 0.55, c0], [a[0], a[1] - bend, a[2], r, r * 0.6, c0], [d[0], d[1] - bend * 0.7, d[2], r * 0.55, r * 0.36, c1], [...e, 0.02, 0.02, c1]], { seg: 4, sub: 1, open: true }); }; fn(b); return b.build(); });
+    const D = king ? 0x2a2430 : 0x3a271c, M = king ? 0x463a48 : 0x5e3f2a, L = king ? 0x7d7488 : 0x8a6442, SN = 0xe8f4ff, SK = king ? 0x4c4654 : 0x5a463c, IV = 0xf6e9cc, IV2 = 0xb99a68, h = (i) => _hsh(i + (king ? 50 : 0));
+    const n = king ? 1.5 : 1;
+    return {
+      body: G('body', (b) => {
+        b.loft([[0, 7.0, -6.3, 0.8, 1.0, D], [0, 7.6, -5.3, 2.5, 2.7, D], [0, 8.3, -3.0, 3.1, 3.2, M], [0, 8.8, -0.2, 3.2, 3.3, M], [0, 9.8, 2.4, 3.2, 3.9, M], [0, 10.4, 4.3, 2.5, 3.2, M], [0, 10.7, 5.8, 1.7, 2.2, D]], { seg: 26, sub: 5, lobes: 5, amp: 0.025, belly: D });
+        // 背上積雪
+        b.loft([[0, 11.0, -3.8, 0.5, 0.2, SN], [0, 11.55, -1.6, 1.5, 0.45, SN], [0, 12.4, 0.6, 1.5, 0.5, SN], [0, 13.6, 2.6, 1.45, 0.5, SN], [0, 13.2, 4.4, 0.5, 0.2, SN]], { seg: 12, sub: 3, lobes: 4, amp: 0.12 });
+      }),
+      fur: G('fur', (b) => {
+        // 側腹長毛裙：三層垂掛，下層最長
+        for (const s of [-1, 1]) for (let r = 0; r < 3; r++) for (let i = 0; i < 13 * n; i++) {
+          const t = i / (13 * n - 1), z = -5.4 + t * 9.6, k = Math.sin(0.35 + t * 2.4), y = 9.3 - r * 1.35 + t * 1.3, x = s * (2.35 + k * 0.85 - r * 0.02), q = h(i * 7 + r * 31 + s), len = 2.6 + q * 1.4 + (r === 2 ? 1.0 : 0);
+          b.tuft([x * (1 - r * 0.05), y, z], [x * 1.04 + s * 0.25, y - len, z - 0.5 + (q - 0.5) * 0.8], 0.58, r ? D : M, q > 0.55 ? L : M, 0.12);
+        }
+        for (let i = 0; i < 9 * n; i++) { const t = i / (9 * n), q = h(i + 300); b.tuft([(q - 0.5) * 2.4, 5.9 + t * 1.2, -3.6 + t * 8], [(q - 0.5) * 2.8, 3.5 + t + q, -4 + t * 8], 0.6, D, M, 0); } // 腹毛
+        for (let i = 0; i < 16 * n; i++) { const t = i / (16 * n), q = h(i + 500), a = (q - 0.5) * 1.8, z = -3 + t * 7.4; b.tuft([Math.sin(a) * 2.4, 11.2 + t * 2.0 - Math.abs(a) * 0.9, z], [Math.sin(a) * 3.4, 11.4 + t * 2.0 - Math.abs(a) * 1.7, z - 1.7], 0.46, M, L, -0.3); }
+        for (let i = 0; i < 12; i++) { const a = (i / 11 - 0.5) * 3.6; b.tuft([Math.sin(a) * 2.2, 10.6 + Math.cos(a) * 2.3, 5.0], [Math.sin(a) * 3.0, 9.0 + Math.cos(a) * 2.6, 4.4 - h(i) * 0.8], 0.6, M, i % 3 ? D : L, -0.2); } // 頸鬃
+      }),
+      leg: G('leg', (b) => { b.loft([[0, 1.0, 0, 1.0, 1.4, D], [0, 0, 0, 1.4, 1.6, M], [0, -1.6, 0, 1.2, 1.35, M], [0, -3.3, 0, 0.98, 1.05, D]], { seg: 16, sub: 4 });
+        for (let i = 0; i < 14; i++) { const a = i * 2.4, q = h(i + 700); b.tuft([Math.cos(a) * 1.15, -0.4 - (i % 3) * 0.8, Math.sin(a) * 1.25], [Math.cos(a) * 1.35, -2.7 - (i % 3) * 0.7 - q, Math.sin(a) * 1.4], 0.42, D, q > 0.6 ? L : M, 0); } }),
+      shin: G('shin', (b) => { b.loft([[0, 0.5, 0, 0.9, 0.95, D], [0, -1.2, 0, 0.92, 0.95, SK], [0, -2.6, 0.05, 1.1, 1.2, SK], [0, -3.45, 0.12, 1.32, 1.42, SK], [0, -3.7, 0.12, 1.25, 1.35, D]], { seg: 16, sub: 3, lobes: 7, amp: 0.02 });
+        for (let i = 0; i < 9; i++) { const a = i * 2.4, q = h(i + 800); b.tuft([Math.cos(a) * 0.8, 0.1, Math.sin(a) * 0.85], [Math.cos(a) * 1.15, -1.7 - q * 1.2, Math.sin(a) * 1.2], 0.36, D, M, 0); }
+        for (let i = -2; i <= 2; i++) b.orb(Math.sin(i * 0.5) * 1.22, -3.35, 0.12 + Math.cos(i * 0.5) * 1.3, 0.3, 0.32, 0.2, IV2, 8); }),
+      head: G('head', (b) => {
+        b.loft([[0, 0.0, -1.2, 1.5, 1.7, M], [0, 0.9, 0.3, 2.0, 2.4, M], [0, 1.2, 1.6, 1.85, 2.3, M], [0, 0.4, 2.7, 1.35, 1.7, SK], [0, -0.7, 3.3, 1.0, 1.1, SK], [0, -1.3, 3.5, 0.7, 0.7, SK]], { seg: 22, sub: 5 });
+        b.orb(0, 3.0, 0.55, 1.4, 1.5, 1.5, M, 16); // 高聳額丘
+        b.loft([[0, -1.2, 0.6, 0.9, 0.7, SK], [0, -1.9, 1.9, 0.75, 0.5, SK], [0, -2.0, 2.8, 0.4, 0.3, SK]], { seg: 12 }); // 下顎
+        for (const s of [-1, 1]) {
+          b.loft([[s * 0.75, 1.55, 2.85, 0.3, 0.3, D], [s * 1.35, 1.6, 2.35, 0.4, 0.35, D], [s * 1.8, 1.4, 1.5, 0.3, 0.3, D]], { seg: 8 });  // 眉骨
+          b.loft([[s * 0.95, 0.2, 2.6, 0.62, 0.7, SK], [s * 1.0, -0.9, 3.0, 0.62, 0.62, SK], [s * 1.05, -1.5, 3.3, 0.5, 0.5, SK]], { seg: 12 }); // 牙根鞘
+          b.loft([[s * 1.65, 1.3, -0.1, 0.3, 0.7, M], [s * 2.5, 0.8, -0.6, 0.24, 1.25, D], [s * 3.0, -0.5, -0.9, 0.16, 1.0, D], [s * 3.0, -1.6, -0.8, 0.05, 0.3, D]], { seg: 12 }); // 耳
+        }
+      }),
+      headFur: G('headfur', (b) => {
+        for (let i = 0; i < 22 * n; i++) { const a = i * 2.4, r = 0.3 + (i / (22 * n)) * 1.2, q = h(i + 900); b.tuft([Math.cos(a) * r, 4.2 - r * r * 0.5, 0.55 + Math.sin(a) * r], [Math.cos(a) * r * 1.7, 4.2 - r * 1.1 - q * 0.7, 0.4 + Math.sin(a) * r * 1.6], 0.36, M, q > 0.5 ? L : D, -0.3); } // 頭頂毛冠
+        for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const q = h(i + 950); b.tuft([s * (1.75 - i * 0.05), 0.6 - i * 0.12, 1.6 - i * 0.36], [s * (2.0 - i * 0.05), -2.3 - q * 1.5, 1.4 - i * 0.4], 0.42, M, q > 0.6 ? L : D, 0); }
+        for (let i = 0; i < 9; i++) b.tuft([(i - 4) * 0.2, -1.9, 1.4 + (i % 3) * 0.4], [(i - 4) * 0.26, -4.0 - h(i + 980) * 1.3, 1.2 + (i % 3) * 0.4], 0.32, D, M, 0); // 下巴長鬚
+      }),
+      tusk: G('tusk', (b) => { for (const s of [-1, 1]) {
+        b.loft([[s * 0.95, -1.1, 2.9, 0.46, 0.46, IV2], [s * 1.5, -2.8, 4.0, 0.46, 0.46, IV], [s * 2.5, -4.0, 5.9, 0.42, 0.42, IV], [s * 3.0, -3.7, 8.1, 0.35, 0.35, IV], [s * 2.5, -2.2, 9.9, 0.24, 0.24, IV], [s * 1.4, -0.5, 10.7, 0.02, 0.02, 0xffffff]], { seg: 14, sub: 6 });
+        for (const [x, y, z] of [[1.1, -1.6, 3.2], [1.3, -2.25, 3.6]]) b.ring(s * x, y, z, [1, 0, 0], [0, 0.55, 0.83], 0.5, 0.1, IV2, { n: 18, seg: 6 });
+        if (king) b.loft([[s * 0.7, -1.7, 2.6, 0.3, 0.3, IV2], [s * 1.3, -3.4, 3.4, 0.3, 0.3, IV], [s * 1.9, -4.8, 5.0, 0.22, 0.22, IV], [s * 1.8, -5.0, 6.8, 0.02, 0.02, 0xffffff]], { seg: 10, sub: 5 });
+      } }),
+      seg: [0, 1, 2, 3, 4, 5].map((i) => G('seg' + i, (b) => { const r0 = 0.92 - i * 0.12, r1 = 0.92 - (i + 1) * 0.12; b.loft([[0, 0.35, 0, r0 * 0.7, r0 * 0.7, SK], [0, 0, 0, r0, r0, SK], [0, -0.42, 0, r0 * 0.93, r0 * 0.93, D], [0, -0.75, 0, (r0 + r1) * 0.52, (r0 + r1) * 0.52, SK], [0, -1.15, 0, r1 * 0.96, r1 * 0.96, D], [0, -1.55, 0, r1, r1, SK]], { seg: 14, sub: 2 }); if (i === 5) { b.loft([[0, -1.4, 0.05, 0.3, 0.3, SK], [0, -1.95, 0.2, 0.2, 0.16, D]], { seg: 8 }); } else for (const s of [-1, 1]) if (i < 3) b.tuft([s * r0 * 0.7, 0, 0], [s * r0 * 1.15, -1.7, 0.1], 0.28, D, M, 0); })),
+      tail: G('tail', (b) => { b.loft([[0, 0.4, 0.4, 0.5, 0.5, M], [0, -0.8, -0.6, 0.32, 0.32, M], [0, -2.6, -0.8, 0.2, 0.2, D]], { seg: 8 }); for (let i = 0; i < 7; i++) b.tuft([Math.cos(i) * 0.12, -2.3, -0.8 + Math.sin(i) * 0.12], [Math.cos(i) * 0.5, -4.3 - h(i), -0.9 + Math.sin(i) * 0.5], 0.22, D, M, 0); })
+    };
+  };
+  // 冰原猛獁：回傳 pose(o) 統一擺姿勢。o：walk 步幅、ph 步伐相位、t 時間、rear 人立、stomp 抬前腳、crouch 蹲、head 低頭、hy 轉頭、raise 舉鼻、sw 甩鼻、curl 捲鼻
+  function _buildMammoth(king) {
+    const g = _mamGeo(king), root = new THREE.Group(), body = new THREE.Group(), inner = new THREE.Group(); root.add(body); body.add(inner); body.position.z = -3.8; inner.position.z = 3.8;
+    const furMat = _sculptMat({ rough: 0.95, ns: 1.1, grain: [3.2, 0.4, 3.2], bump: 0.1, vary: 0.75, rim: king ? 0.7 : 0.45, rimC: king ? 0x78c8ff : 0xbfe0ff, emissive: king ? 0x16283c : 0x1c130c, ei: 0.5 });
+    const hairMat = _sculptMat({ rough: 0.9, ns: 1.4, grain: [4, 0.35, 4], vary: 0.7, sway: 0.16, rim: king ? 0.7 : 0.45, rimC: king ? 0x78c8ff : 0xbfe0ff, emissive: king ? 0x16283c : 0x1c130c, ei: 0.5 });
+    const skinMat = _sculptMat(Object.assign({ rough: 0.8, ns: 2.2, bump: 0.12, vary: 0.6, rim: 0.4, rimC: 0xa8d8ff, emissive: 0x1a1a20, ei: 0.5 }, king ? { crack: 1.3, cs: 0.7, cw: 0.07, hot: 0xeaffff, warm: 0x2f9dff } : {}));
+    const ivory = _sculptMat({ rough: 0.35, ns: 1.6, grain: [1, 1, 1], bump: 0.03, vary: 0.35, env: 0.3, rim: 0.4, rimC: 0xdff2ff, emissive: 0x3a3020, ei: 0.4 });
+    const add = (p, geo, mat) => { const m = new THREE.Mesh(geo, mat); p.add(m); return m; };
+    add(inner, g.body, furMat); add(inner, g.fur, hairMat);
+    const legs = [[-1.75, 3.0, 0], [1.75, 3.0, Math.PI], [-1.7, -3.8, Math.PI * 1.45], [1.7, -3.8, Math.PI * 0.45]].map(([x, z, off]) => {
+      const hip = new THREE.Group(), knee = new THREE.Group(); hip.position.set(x, 7.1, z); knee.position.y = -3.3; hip.add(knee); inner.add(hip); add(hip, g.leg, hairMat); add(knee, g.shin, skinMat); return { hip, knee, off, front: z > 0 };
+    });
+    const headGroup = new THREE.Group(); headGroup.position.set(0, 10.7, 5.5); inner.add(headGroup);
+    add(headGroup, g.head, skinMat); add(headGroup, g.headFur, hairMat); add(headGroup, g.tusk, ivory);
+    const eyeC = king ? 0x9ff0ff : 0xffb040;
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(_gBall(), new THREE.MeshBasicMaterial({ color: eyeC })); e.scale.set(0.16, 0.2, 0.22); e.position.set(s * 1.5, 1.05, 2.3); headGroup.add(e); const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: _texGlow(), color: king ? 0x3aa8ff : 0xff8a20, transparent: true, opacity: king ? 0.95 : 0.5, blending: king ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, fog: false })); gl.scale.set(king ? 2.1 : 1.1, king ? 2.1 : 1.1, 1); gl.position.set(s * 1.62, 1.05, 2.45); headGroup.add(gl); }
+    const trunk = [], yaw = new THREE.Group(); yaw.position.set(0, -0.5, 3.35); headGroup.add(yaw); let par = yaw;
+    for (let i = 0; i < 6; i++) { const j = new THREE.Group(); if (i) j.position.y = -1.5; par.add(j); add(j, g.seg[i], skinMat); trunk.push(j); par = j; }
+    const trunkTip = new THREE.Group(); trunkTip.position.y = -1.8; par.add(trunkTip);
+    const tail = new THREE.Group(); tail.position.set(0, 8.3, -6.0); inner.add(tail); add(tail, g.tail, hairMat);
+    if (king) {
+      const ice = (key, list, parent) => { const m = new THREE.Mesh(_gIce(key, () => list), _iceMat()); parent.add(m); return m; };
+      // 背脊冰晶山脈：中央高聳、兩側外張
+      const L = []; for (let i = 0; i < 9; i++) { const t = i / 8, z = -4.4 + t * 8.2, y = 10.2 + t * 2.6, H = 3.2 + Math.sin(t * Math.PI) * 3.4; L.push([(_hsh(i) - 0.5) * 0.7, z, H, 0.62 + Math.sin(t * 3.1) * 0.35, (_hsh(i + 3) - 0.5) * 0.3, -0.38, y]); for (const s of [-1, 1]) L.push([s * (1.3 + _hsh(i + 9) * 0.5), z + 0.3, H * 0.58, 0.46, s * 0.55, -0.35, y - 0.7], [s * 2.35, z + 0.6, H * 0.36, 0.34, s * 1.0, -0.3, y - 1.9]); }
+      ice('mamback', L, inner);
+      // 額甲冰冠
+      ice('mamcrown', [[0, 1.0, 3.6, 0.5, 0, 0.25, 3.7], [-0.7, 0.8, 2.7, 0.4, -0.4, 0.2, 3.5], [0.7, 0.8, 2.7, 0.4, 0.4, 0.2, 3.5], [-1.25, 0.4, 1.9, 0.32, -0.85, 0.1, 3.0], [1.25, 0.4, 1.9, 0.32, 0.85, 0.1, 3.0], [0, 1.9, 1.7, 0.34, 0, 1.0, 2.7]], headGroup);
+      // 肩甲、腿環冰刺
+      for (const s of [-1, 1]) ice('mamsh' + s, Array.from({ length: 7 }, (_, i) => { const a = -0.9 + i * 0.3; return [s * 2.7, 2.6 + Math.sin(a) * 1.7, 2.2 + _hsh(i) * 1.6, 0.4, s * 0.9, Math.sin(a) * 0.5, 9.4 + Math.cos(a) * 1.5]; }), inner);
+      legs.forEach((l, k) => ice('mamleg', Array.from({ length: 9 }, (_, i) => { const a = i / 9 * 6.283; return [Math.cos(a) * 1.0, Math.sin(a) * 1.05, 1.3, 0.26, Math.cos(a) * 0.7, Math.sin(a) * 0.7, -2.2]; }), l.knee));
+      for (const s of [-1, 1]) { const m = ice('mamtusk', [[2.2, 5.2, 1.7, 0.3, 0.2, 0, -3.7], [2.75, 6.6, 1.4, 0.26, 0.3, 0.1, -3.75], [2.98, 7.9, 1.2, 0.22, 0.2, 0.2, -3.55]], headGroup); m.scale.x = s; }
+    }
+    const pose = (o) => {
+      const w = o.walk || 0, ph = o.ph || 0, t = o.t || 0, rear = o.rear || 0, st = o.stomp || 0, cr = o.crouch || 0, br = Math.sin(t * 1.5) * 0.02;
+      body.rotation.x = -rear * 0.62 - st * 0.1 + (o.lean || 0); body.position.y = Math.abs(Math.sin(ph)) * 0.28 * w - cr * 1.6; inner.rotation.z = Math.sin(ph) * 0.03 * w; inner.scale.set(1 + br, 1 + br * 0.5, 1);
+      legs.forEach((l, i) => {
+        const a = ph + l.off, lift = Math.max(0, Math.cos(a)); let hx = Math.sin(a) * 0.5 * w, kx = lift * 0.75 * w;
+        if (l.front) { hx -= rear * (0.55 + 0.25 * (i ? 1 : 0)) + (i ? st * 0.95 : st * 0.1); kx += rear * 1.25 + (i ? st * 1.3 : 0); } else hx += rear * 0.62;
+        hx -= cr * (l.front ? 0.5 : -0.5) * 0.8; kx += cr * (l.front ? 0.9 : -0.9) * 0.8; if (o.tuck) { hx += (l.front ? -0.7 : 0.8) * o.tuck; kx += (l.front ? 1.1 : -0.2) * o.tuck; }
+        l.hip.rotation.x = hx; l.knee.rotation.x = kx;
+      });
+      headGroup.rotation.set((o.head || 0) + Math.sin(ph * 2) * 0.05 * w + Math.sin(t * 1.1) * 0.03 + rear * 0.25, (o.hy || 0), Math.sin(ph) * 0.03 * w);
+      const R = o.raise || 0, sw = o.sw || 0, c = o.curl === undefined ? 0.7 : o.curl;
+      yaw.rotation.set(0, sw * Math.min(1, R * 1.4), 0);
+      trunk.forEach((j, i) => { const k = i / 5; j.rotation.set((i ? 0 : -0.15 - R * 1.35) - c * 0.24 * k * 1.6 + Math.sin(t * 1.4 - i * 0.6) * 0.07 * (1 - R) , 0, Math.sin(t * 1.1 - i * 0.55) * 0.09 * (1 - R) + (i ? sw * 0.16 : 0) * (1 - R * 0.6)); });
+      tail.rotation.set(0.25 + Math.sin(t * 2.1) * 0.12 + w * 0.3, 0, Math.sin(t * 2.7) * 0.3);
+    };
+    pose({});
+    root.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = !!king; } });
+    return { root, body, headGroup, legs, trunk, trunkTip, tail, pose, flashMaterials: [furMat, hairMat, skinMat] };
+  }
+  function createIceMammothMesh() { return _buildMammoth(false); }
+  function createMammothKingMesh() {
+    const md = _buildMammoth(true), holder = new THREE.Group(), S = 1.75; md.root.scale.setScalar(S); holder.add(md.root); md.model = md.root; md.root = holder; md.S = S;
+    const mist = new THREE.Mesh(_gFlat(), _fxMat('pool', 'ice', { s: 3, spd: 0.6, bias: -0.1 })); mist.scale.set(34, 1, 34); mist.position.y = 0.3; holder.add(mist); md.aura = mist; return md;
+  }
+
+  // 虎鯨：頭朝 +z；swim(t) 擺尾、張嘴
+  function createOrcaMesh() {
+    const root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+    const K = 0x0c1420, W = 0xf2f8ff, G = 0x7f94a6, mat = _sculptMat({ rough: 0.22, metal: 0.1, ns: 1.2, vary: 0.2, env: 0.45, rim: 0.9, rimC: 0x8fd8ff, emissive: 0x0c2438, ei: 0.5 });
+    const A = (p, fn, m) => { const b = _loftBuilder(); fn(b); const x = new THREE.Mesh(b.build(), m || mat); p.add(x); return x; };
+    const up = new THREE.Group(); g.add(up);
+    A(up, (b) => { b.loft([[0, 0, -4.5, 1.2, 1.3, K], [0, 0.1, -1.5, 2.2, 2.3, K], [0, 0.2, 2, 2.6, 2.6, K], [0, 0.4, 5, 2.2, 2.0, K], [0, 0.5, 7.4, 1.4, 1.05, K], [0, 0.4, 8.6, 0.6, 0.4, K]], { seg: 20, sub: 5, belly: W });
+      b.loft([[0, 2.3, 0.6, 0.3, 1.5, K], [0, 4.4, -0.4, 0.22, 1.0, K], [0, 6.6, -1.7, 0.03, 0.15, K]], { seg: 8 });
+      b.loft([[0, 2.55, -1.3, 1.2, 0.2, G], [0, 2.2, -3, 1.4, 0.2, G]], { seg: 8 });
+      for (const s of [-1, 1]) { b.orb(s * 1.75, 1.35, 5.0, 0.3, 0.42, 1.0, W, 10); b.loft([[s * 1.9, -0.8, 3.0, 0.9, 0.3, K], [s * 3.9, -1.9, 2.2, 1.0, 0.2, K], [s * 5.2, -2.9, 1.2, 0.25, 0.06, K]], { seg: 10 }); } });
+    const tm = _sculptMat({ rough: 0.4, vary: 0.2 }), R = new THREE.MeshBasicMaterial({ color: 0xa82038 });
+    const teeth = (p, y, d, z0) => A(p, (b) => { for (const s of [-1, 1]) for (let i = 0; i < 7; i++) b.loft([[s * (1.55 - i * 0.14), y, z0 + i * 0.52, 0.17, 0.17, W], [s * (1.5 - i * 0.14), y + d * 0.75, z0 + i * 0.52, 0.01, 0.01, W]], { seg: 5, sub: 1 }); }, tm); teeth(up, -0.45, -1, 4.6);
+    const jaw = new THREE.Group(); jaw.position.set(0, -0.9, 3.6); g.add(jaw); A(jaw, (b) => b.loft([[0, -0.2, -0.6, 1.8, 0.9, W], [0, -0.1, 1.6, 1.5, 0.65, W], [0, 0.1, 3.6, 0.95, 0.45, W], [0, 0.2, 4.6, 0.3, 0.2, K]], { seg: 14 })); teeth(jaw, 0.4, 1, 1.0);
+    const mouth = new THREE.Mesh(_gBall(), R); mouth.scale.set(1.35, 0.45, 2.2); mouth.position.set(0, 0.35, 1.9); jaw.add(mouth);
+    const t1 = new THREE.Group(); t1.position.z = -4.2; g.add(t1); A(t1, (b) => b.loft([[0, 0, 0.6, 1.25, 1.35, K], [0, 0, -2, 0.75, 0.9, K], [0, 0, -4, 0.4, 0.45, K]], { seg: 14, belly: W }));
+    const t2 = new THREE.Group(); t2.position.z = -4; t1.add(t2); A(t2, (b) => { for (const s of [-1, 1]) b.loft([[0, 0, 0.3, 0.7, 0.3, K], [s * 1.8, 0, -0.8, 0.9, 0.2, K], [s * 3.4, 0, -2.2, 0.15, 0.05, K]], { seg: 8 }); });
+    root.userData.swim = (t, open) => { t1.rotation.x = Math.sin(t * 9) * 0.35; t2.rotation.x = Math.sin(t * 9 - 1) * 0.5; jaw.rotation.x = open * 0.75; up.rotation.x = -open * 0.12; };
+    root.userData.swim(0, 0); return root;
+  }
+
+  const _gChunk = () => _gIce('chunk', () => [[0, 0, 1.5, 0.7, 0.1, 0, -0.5], [0.3, 0.2, 1.0, 0.5, 0.5, 0.2, -0.4], [-0.2, -0.3, 0.9, 0.5, -0.6, -0.2, -0.3]]);
+  // 【冰凍氣息】鼻口噴出的寒流錐（+z，長度由 scale.z 決定，末端半徑＝8m）；anim(age, k)
+  function createMammothBreathMesh() {
+    const f = _efx(), g = new THREE.Group(); f.g.add(g); g.rotation.x = Math.PI / 2;
+    const cone = (r, bias, spd, pal) => { const m = _fxAdd(f, 'flame', _efxG('mamcone', () => new THREE.CylinderGeometry(1, 0.13, 1, 30, 10, true)), pal, { p: 9, s: 2.2, spd, tip: 0.25, bias, a: 0.03, b: 0.35, rim: 0.7 }, g); m.position.y = 0.5; m.scale.set(r, 1, r); return m; };
+    const L = [cone(8, 0.25, 3.4, 'ice'), cone(5.6, 0.45, 4.6, 'ice'), cone(2.6, 0.6, 6, 'holy')], hx = [0, 1, 2].map((i) => { const m = f.mesh(_gHelix(3, 0.4, false), i ? 0x7fd8ff : 0xffffff, 0.7, _texLine()); m.position.z = 0; return m; });
+    const pts = [0, 1, 2].map(() => f.points(_gCloud('ball', 40), 0xc8f2ff, 0.95, 1.3)), gl = f.sprite(0x9fe8ff, 0.9, 8);
+    f.g.userData.anim = (age, k = 1) => { L.forEach((m) => m.o(k)); hx.forEach((m, i) => { m.rotation.z = -age * 9 + i * 2.09; m.scale.set(1.5 + i, 1.5 + i, 1); m.material.opacity = k * 0.55; }); pts.forEach((m, i) => { const q = (age * 1.7 + i / 3) % 1; m.position.z = q; m.scale.set(1 + q * 7, 1 + q * 7, 0.12); m.rotation.z = age * 4; m.material.opacity = k * Math.sin(q * Math.PI); }); gl.scale.set(7 + Math.sin(age * 40), 7, 1); gl.material.opacity = k; };
+    return f.g;
+  }
+
+  // 【冰河時代】冰面以施法點向外蔓延，前緣推著一圈冰晶；anim(半徑, 濃度 0..1, age)
+  const _texIceSheet = () => _efxCanvasTex('icesheet', 1024, (g, s) => {
+    const h = s / 2, r = g.createRadialGradient(h, h, 0, h, h, h); r.addColorStop(0, 'rgba(216,246,255,0.95)'); r.addColorStop(0.5, 'rgba(120,200,240,0.88)'); r.addColorStop(0.93, 'rgba(74,160,220,0.86)'); r.addColorStop(1, 'rgba(190,240,255,0)');
+    g.fillStyle = r; g.beginPath(); for (let i = 0; i <= 90; i++) { const a = i / 90 * 6.2832, q = h * (0.95 + _hsh(i % 90) * 0.05); g.lineTo(h + Math.cos(a) * q, h + Math.sin(a) * q); } g.fill();
+    let sd = 5; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }; g.lineCap = 'round';
+    for (let i = 0; i < 70; i++) { let a = rnd() * 6.283, d = rnd() * h * 0.7, x = h + Math.cos(a) * d, y = h + Math.sin(a) * d, dir = rnd() * 6.283; const w = 1 + rnd() * 3; for (let k = 0; k < 7; k++) { dir += (rnd() - 0.5) * 1.1; const nx = x + Math.cos(dir) * 34, ny = y + Math.sin(dir) * 34; if (Math.hypot(nx - h, ny - h) > h * 0.92) break; g.strokeStyle = 'rgba(8,60,120,0.35)'; g.lineWidth = w * 2.4; g.beginPath(); g.moveTo(x + 2, y + 2); g.lineTo(nx + 2, ny + 2); g.stroke(); g.strokeStyle = 'rgba(245,255,255,0.85)'; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; } }
+  });
+  function createMammothIceAgeMesh() {
+    const f = _efx(), sheet = new THREE.Mesh(_gFlat(), new THREE.MeshStandardMaterial({ map: _texIceSheet(), color: 0xffffff, transparent: true, roughness: 0.08, metalness: 0.2, emissive: 0x1a5f9a, emissiveIntensity: 0.45, depthWrite: false })); f.g.add(sheet); sheet.position.y = 0.34;
+    const ring = f.mesh(_gFlat(), 0x1f8fff, 0, _texRing()), mist = _fxAdd(f, 'flame', _gCyl(), 'ice', { p: 40, s: 1.1, spd: 1.4, tip: 0.8, bias: 0.4, a: 0.04, b: 0.6, rim: 0.2 }), pool = _fxAdd(f, 'pool', _gFlat(), 'ice', { s: 9, bias: -0.18, spd: 0.5 }), pt = f.points(_gCloud('ring', 160), 0xd8f6ff, 0, 1.5); ring.position.y = 0.55; pool.position.y = 0.42;
+    // 前緣冰晶：每根獨立放置，圓周隨半徑擴張
+    const N = 72, sh = Array.from({ length: N }, (_, i) => { const m = _ice(f, 'agefront' + i % 4, () => [[0, 0, 4 + (i % 4) * 1.4, 0.9, 0.12, 0.42], [1.4, 0.3, 3, 0.6, 0.4, 0.35], [-1.3, 0.2, 2.6, 0.6, -0.4, 0.3]]); return { m, a: i / N * Math.PI * 2, k: _hsh(i) }; });
+    f.g.userData.anim = (r, k, age) => {
+      sheet.scale.set(r * 2.05, 1, r * 2.05); sheet.material.opacity = k * 0.92; pool.scale.set(r * 2, 1, r * 2); pool.o(k * 0.5); _setRingR(ring, r); ring.material.opacity = k * 0.9;
+      mist.scale.set(r, 5, r); mist.position.y = 2.4; mist.o(k * 0.85); pt.scale.set(r, 26, r); pt.position.y = (age * 1.5) % 2; pt.material.opacity = k * 0.8;
+      sh.forEach((q) => { q.m.position.set(Math.cos(q.a) * r * 0.985, 0, Math.sin(q.a) * r * 0.985); q.m.rotation.y = Math.PI / 2 - q.a; q.m.scale.setScalar(Math.max(0.01, k * (0.6 + q.k * 0.7) * Math.min(1, r / 30))); });
+    };
+    return f.g;
+  }
+
+  // 【南極・裂冰】半徑 R=7：裂紋預警 → 冰板崩落成黑海洞口 → 重新封凍；anim(age, warn, life)
+  function createAntarcticHoleMesh() {
+    const f = _efx(), R = 7;
+    const water = new THREE.Mesh(_efxG('holewater', () => { const g = new THREE.CircleGeometry(1, 30); g.rotateX(-Math.PI / 2); return g; }), new THREE.MeshStandardMaterial({ color: 0x03182c, roughness: 0.08, metalness: 0.5, emissive: 0x04304e, emissiveIntensity: 0.6 })); f.g.add(water); water.position.y = 0.14;
+    const swirl = _fxAdd(f, 'pool', _gFlat(), 'ice', { s: 2.5, bias: -0.12, spd: 1.8 }), ring = f.mesh(_gFlat(), 0x1f8fff, 0, _texRing()), crack = f.mesh(_gFlat(), 0x0a3f7c, 0, _texCrack()), crack2 = f.mesh(_gFlat(), 0xe8fbff, 0, _texCrack());
+    ring.position.y = 0.32; crack.position.y = 0.22; crack2.position.y = 0.26; swirl.position.y = 0.2; swirl.scale.set(R * 2, 1, R * 2);
+    const slabs = Array.from({ length: 9 }, (_, i) => { const m = _ice(f, 'floe' + i % 3, () => { const o = []; for (let j = 0; j < 4; j++) o.push([(_hsh(i % 3 * 9 + j) - 0.5) * 2.6, (_hsh(i % 3 * 5 + j + 40) - 0.5) * 2.6, 0.9 + j * 0.25, 1.5, 0, 0, -0.7]); return o; }); return { m, a: i / 9 * 6.283, k: _hsh(i + 3) }; });
+    const rim = _ice(f, 'holerim', () => Array.from({ length: 26 }, (_, i) => { const a = i / 26 * 6.283, k = _hsh(i); return [Math.cos(a) * (R + 0.4), Math.sin(a) * (R + 0.4), 0.8 + k * 1.7, 0.8, Math.cos(a) * 0.8, Math.sin(a) * 0.8]; }));
+    const col = _fxAdd(f, 'flame', _gVase(), 'ice', { p: 9, s: 1.4, spd: 2.2, tip: 0.7, bias: 0.35, a: 0.03, b: 0.6 }), deb = _fxDebris(f, 9, _iceMat(), 0.8, 9, _gChunk());
+    f.g.userData.anim = (age, warn, life) => {
+      const p = _sat(age / warn), t = age - warn, end = _sat((life - age) / 0.6), open = t > 0 ? _easeOut(t / 0.25) * end : 0;
+      crack.scale.set(R * 2.6 * (0.3 + p * 0.7), 1, R * 2.6 * (0.3 + p * 0.7)); crack.material.opacity = t > 0 ? 0 : p; crack2.scale.set(crack.scale.x, crack.scale.y, crack.scale.z); crack2.material.opacity = t > 0 ? 0 : p * (0.5 + 0.5 * Math.sin(age * 30));
+      _setRingR(ring, R); ring.material.opacity = t > 0 ? end * 0.8 : 0.5 + p * 0.5; water.visible = t > 0; water.scale.set(R * open + 0.01, 1, R * open + 0.01); swirl.o(open * 0.55); rim.visible = t > 0; rim.scale.set(1, Math.max(0.01, open), 1);
+      slabs.forEach((q) => { q.m.visible = t > 0 && t < 1.2; const d = 2 + q.k * 3.2; q.m.position.set(Math.cos(q.a) * d, 0.3 + Math.sin(Math.min(1, t * 2.4) * 3.14) * 2.2 - t * t * 5, Math.sin(q.a) * d); q.m.rotation.set(t * (1 + q.k * 2), q.a, t * 1.6); });
+      const w = _sat(1 - t * 1.5); col.scale.set(R * 0.9, 9 * _easeOut(t / 0.3) + 0.1, R * 0.9); col.position.y = col.scale.y / 2; col.o(t > 0 ? w : 0); deb(t > 0 ? t : 99);
+    };
+    return f.g;
+  }
+
+  Object.assign(EMPRESS_FX, {
+    // 【震地】環形震波：opts.r0 起始半徑、opts.v 擴張速度，判定半徑＝前緣亮圈
+    mamQuake() {
+      const f = _efx(), rg = f.mesh(_gFlat(), 0x1f8fff, 0, _texRing()), rw = f.mesh(_gFlat(), 0xffffff, 0, _texRing()), cr = f.mesh(_gFlat(), 0x0d4c8c, 0, _texCrack()), wall = [0, 1].map((i) => _fxAdd(f, 'flame', _gCyl(), 'ice', { p: 44, s: 1.1, spd: 2.2 + i, tip: 0.75, bias: 0.45 - i * 0.12, a: 0.03, b: 0.55, rim: 0.2 }));
+      const N = 40, sh = Array.from({ length: N }, (_, i) => ({ m: _ice(f, 'quake' + i % 3, () => [[0, 0, 5 + (i % 3) * 1.6, 1.1, 0, 0.35], [1.7, 0, 3.4, 0.8, 0.35, 0.3], [-1.6, 0.2, 3, 0.7, -0.35, 0.3]]), a: i / N * 6.2832, k: _hsh(i) })), deb = _fxDebris(f, 14, _iceMat(), 1.6, 26, _gChunk()); rg.position.y = 0.5; rw.position.y = 0.6; cr.position.y = 0.3;
+      f.g.userData.anim = (p, age, el, o) => { const r = (o.r0 || 6) + age * (o.v || 40), k = _sat((1 - p) * 4); _setRingR(rg, r); _setRingR(rw, r * 0.97); rg.material.opacity = k; rw.material.opacity = k * 0.8; cr.scale.set(60, 1, 60); cr.material.opacity = _sat((1 - p) * 2) * 0.9; wall.forEach((w, i) => { w.scale.set(r - i * 2.5, 7 - i * 2, r - i * 2.5); w.position.y = w.scale.y / 2 - 0.2; w.o(k * (1 - i * 0.3)); }); sh.forEach((q) => { q.m.position.set(Math.cos(q.a) * r, -0.3, Math.sin(q.a) * r); q.m.rotation.y = Math.PI / 2 - q.a; q.m.scale.setScalar(Math.max(0.01, k * (0.55 + q.k * 0.7))); }); deb(age); };
+      return f.g;
+    },
+    // 【大跳】落點預警：opts.R 判定半徑；亮圈由外收攏
+    mamJumpWarn() {
+      const f = _efx(), pool = _fxAdd(f, 'pool', _gFlat(), 'ice', { s: 5, bias: 0 }), a = f.mesh(_gFlat(), 0x1f8fff, 0, _texRing()), b = f.mesh(_gFlat(), 0xffffff, 0, _texRing()), sh = f.mesh(_gFlat(), 0x02101e, 0, _texGlow()); sh.material.blending = THREE.NormalBlending; pool.position.y = 0.3; sh.position.y = 0.36; a.position.y = 0.45; b.position.y = 0.5;
+      f.g.userData.anim = (p, age, el, o) => { const R = o.R || 22; pool.scale.set(R * 2, 1, R * 2); pool.fill(0.1 + p * 0.9); pool.o(0.55 + p * 0.45); _setRingR(a, R); a.material.opacity = 0.75 + 0.25 * Math.sin(age * 24); _setRingR(b, R * (1 + (1 - p) * 1.1)); b.material.opacity = 0.9; sh.scale.set(R * 2.4 * (0.3 + p * 0.7), 1, R * 2.4 * (0.3 + p * 0.7)); sh.material.opacity = 0.25 + p * 0.5; };
+      return f.g;
+    },
+    // 【巨獸落地】冰爆：opts.R；裂地＋冰峰＋雪浪
+    mamLand() {
+      const f = _efx(), cr = f.mesh(_gFlat(), 0x0d4c8c, 0, _texCrack()), cw = f.mesh(_gFlat(), 0xe8fbff, 0, _texCrack()), sp = [0, 1].map((i) => _ice(f, 'land' + i, i ? _iceRing(22, 13, 21, 12, 1.9, 0.6, 3) : _iceRing(16, 4, 12, 7, 1.4, 0.4, 8))), dome = _fxAdd(f, 'flame', _gVase(), 'ice', { p: 16, s: 1.3, spd: 2, tip: 0.7, bias: 0.45, a: 0.03, b: 0.6 }), wv = _fxAdd(f, 'flame', _gCyl(), 'ice', { p: 40, s: 1, spd: 2, tip: 0.8, bias: 0.4, a: 0.03, b: 0.6, rim: 0.2 }), rg = f.mesh(_gFlat(), 0xffffff, 0, _texRing()), fl = f.sprite(0xbfeaff, 0, 70), pt = f.points(_gCloud('ball', 90), 0xe8faff, 0, 1.7), deb = _fxDebris(f, 18, _iceMat(), 2, 30, _gChunk());
+      cr.position.y = 0.3; cw.position.y = 0.36; rg.position.y = 0.6; fl.position.y = 5;
+      f.g.userData.anim = (p, age) => { const q = _easeOut(age / 0.18), e = _sat((1 - p) * 3.5), w = _easeOut(age / 0.9); cr.scale.set(62, 1, 62); cr.material.opacity = e; cw.scale.set(60, 1, 60); cw.material.opacity = _sat(1 - age * 2.2); sp.forEach((m, i) => { const z = _easeOut((age - i * 0.06) / 0.16); m.visible = z > 0; m.scale.set(1, Math.max(0.01, z * e), 1); }); dome.scale.set(20 + w * 8, 26 * q + 0.1, 20 + w * 8); dome.position.y = dome.scale.y / 2; dome.o(_sat(1 - age * 1.3)); wv.scale.set(8 + w * 38, 8, 8 + w * 38); wv.position.y = 3.6; wv.o(_sat(1 - age * 1.1)); _setRingR(rg, 6 + w * 44); rg.material.opacity = _sat(1 - age * 1.2); fl.material.opacity = _sat(1 - age * 5) * 0.8; pt.scale.set(8 + w * 26, 5 + w * 18, 8 + w * 26); pt.position.y = 5; pt.material.opacity = _sat(1 - age * 0.9); deb(age); };
+      return f.g;
+    },
+    // 【衝撞】路徑預警：+z；opts.len 長、opts.w 寬
+    mamLane() {
+      const f = _efx(), a = f.mesh(_gFlat(), 0x1f8fff, 0, _texLane()), b = f.mesh(_gFlat(), 0x2f7fff, 0), e = [-1, 1].map(() => f.mesh(_gFlat(), 0xffffff, 0)), end = f.mesh(_gFlat(), 0xffffff, 0);
+      f.g.userData.anim = (p, age, el, o) => { const L = o.len || 60, W = o.w || 14, q = _easeOut(age / 0.25), k = _sat((1 - p) * 8); a.rotation.y = Math.PI; a.scale.set(W, 1, L * q + 0.1); a.position.set(0, 0.42, L * q / 2); a.material.opacity = k * 0.95; b.scale.set(W, 1, L * p + 0.1); b.position.set(0, 0.36, L * p / 2); b.material.opacity = k * 0.45; e.forEach((m, i) => { m.scale.set(0.5, 1, L * q + 0.1); m.position.set((i ? 1 : -1) * W / 2, 0.46, L * q / 2); m.material.opacity = k; }); end.scale.set(W, 1, 0.8); end.position.set(0, 0.46, L * p); end.material.opacity = k; };
+      return f.g;
+    },
+    // 【衝撞】身前衝擊錐＋兩側雪浪（follow 跟著巨獸）
+    mamRush() {
+      const f = _efx(), g = new THREE.Group(); f.g.add(g); g.rotation.x = -Math.PI / 2; g.position.set(0, 0, 0);
+      const c = [0, 1].map((i) => { const m = _fxAdd(f, 'flame', _gSpike(), i ? 'holy' : 'ice', { p: 10, s: 2, spd: 3.5 + i, tip: 0.4, bias: 0.35, a: 0.03, b: 0.35, rim: 0.7 }, g); m.scale.set(13 - i * 4, 34, 13 - i * 4); m.rotation.x = Math.PI; return m; }), wk = [-1, 1].map((s) => { const m = _fxAdd(f, 'flame', _gFace(), 'ice', { p: 12, s: 1.2, spd: 2, tip: 0.6, bias: 0.45, a: 0.03, b: 0.5, rim: 0 }); m.scale.set(44, 13, 1); m.position.set(s * 9, 6, -14); m.rotation.y = Math.PI / 2 - s * 0.16; return m; }), pt = f.points(_gCloud('ball', 80), 0xf0fbff, 0, 1.6), rg = [0, 1, 2].map(() => { const m = f.mesh(_gFlat(), 0x7fd0ff, 0, _texRing()); m.rotation.x = Math.PI / 2; return m; });
+      f.g.userData.anim = (p, age) => { const k = _easeOut(age / 0.15) * _sat((1 - p) * 6); c.forEach((m, i) => { m.o(k * 0.75); m.position.set(0, -4, 12); }); wk.forEach((m) => m.o(k)); pt.scale.set(13, 8, 22); pt.position.set(0, 7, -12); pt.rotation.z = age * 6; pt.material.opacity = k; rg.forEach((r, i) => { const q = (age * 3 + i / 3) % 1; r.position.set(0, 12, 22 - q * 46); _setRingR(r, 9 + q * 9); r.material.opacity = k * (1 - q) * 0.8; }); };
+      return f.g;
+    },
+    // 【鼻掃】貼地大月牙＋雪花飛濺（+z 為正前方，半徑＝opts.R）
+    mamSwipe() {
+      const f = _efx(), g = new THREE.Group(); f.g.add(g); const a = [0, 1, 2].map((i) => { const m = _fxAdd(f, 'flame', _gArc(), i === 2 ? 'holy' : 'ice', { p: 12, s: 1.2, spd: 2, tip: -0.6, bias: 0.45 - i * 0.1, a: 0.25, b: 0.02, rim: 0 }, g); m.position.y = 3 - i * 0.9; return m; }), e = f.mesh(_gArc(), 0xffffff, 0, null, g), w = _fxAdd(f, 'flame', _gArc(), 'ice', { p: 14, s: 1.5, spd: 2, tip: -0.3, bias: 0.3, a: 0.2, b: 0.05, rim: 0 }, g), pt = f.points(_gCloud('ring', 70), 0xf0fbff, 0, 1.4, g);
+      f.g.userData.anim = (p, age, el, o) => { const R = o.R || 24, s = o.side || 1, q = _easeOut(p / 0.5), k = _sat((1 - p) * 2.2); g.rotation.y = s * (1.3 - q * 2.1); a.forEach((m, i) => { m.scale.set(R * (1 - i * 0.05), 1, R * (1.05 - i * 0.03)); m.o(k); }); e.scale.set(R * 0.97, 1, R * 0.8); e.position.set(0, 3.4, R * 0.16); e.material.opacity = k; w.scale.set(R * 1.06, 1, R * 1.1); w.position.y = 0.6; w.o(k); pt.scale.set(R, 40, R); pt.material.opacity = k; };
+      return f.g;
+    },
+    // 【南極】領域展開：冰穹合攏＋暴雪漩渦（opts.R）
+    mamDomain() {
+      const f = _efx(), dome = new THREE.Mesh(_efxG('domeIce', () => new THREE.SphereGeometry(1, 40, 20, 0, 6.2832, 0, 1.5708)), _fxMat('flame', 'ice', { p: 18, s: 5, spd: -1.2, tip: -0.2, bias: 0.25, a: 0.01, b: 0.01, rim: 0 })); f.g.add(dome); const seal = f.mesh(_gFlat(), 0x1f8fff, 0, _texSeal(false)), seal2 = f.mesh(_gFlat(), 0xffffff, 0, _texSeal(false)), cr = f.mesh(_gFlat(), 0xe8fbff, 0, _texCrack()), st = [0, 1, 2].map((i) => _fxAdd(f, 'flame', _gCyl(), 'ice', { p: 20, s: 1.4, spd: 1 + i, tip: 0.6, bias: 0.35, a: 0.04, b: 0.5, rim: 0.3 })), pt = [0, 1, 2].map(() => f.points(_gCloud('column', 140), 0xf4fcff, 0, 1.8)), teeth = _ice(f, 'domteeth', () => Array.from({ length: 48 }, (_, i) => { const a = i / 48 * 6.2832, k = _hsh(i); return [Math.cos(a) * 50, Math.sin(a) * 50, 16 + k * 20, 2.6, -Math.cos(a) * 0.35, -Math.sin(a) * 0.35]; }));
+      seal.position.y = 0.5; seal2.position.y = 0.6; cr.position.y = 0.4;
+      f.g.userData.anim = (p, age) => { const q = _easeOut(p / 0.55, 2), c = _sat((p - 0.35) / 0.45); seal.scale.setScalar(110 * q + 0.1); seal.rotation.y = age * 0.7; seal.material.opacity = 0.9; seal2.scale.setScalar(60 * q + 0.1); seal2.rotation.y = -age * 1.2; seal2.material.opacity = 0.8; cr.scale.set(120 * q + 0.1, 1, 120 * q + 0.1); cr.material.opacity = 0.9; teeth.scale.set(1, Math.max(0.01, _easeOut((p - 0.12) / 0.3)), 1); dome.visible = c > 0; dome.scale.set(58, 58 * c + 0.1, 58); dome.material.fx.uO.value = c * 0.9; st.forEach((m, i) => { m.scale.set(52 - i * 13, 16 + p * 34, 52 - i * 13); m.position.y = m.scale.y / 2; m.o(_sat(p * 3) * 0.7); }); pt.forEach((m, i) => { m.scale.set(48, 52, 48); m.rotation.y = age * (2 + i); m.material.opacity = _sat(p * 4); }); };
+      return f.g;
+    },
+    // 虎鯨破水：水柱（opts 無）
+    orcaSplash() {
+      const f = _efx(), a = [0, 1].map((i) => _fxAdd(f, 'flame', _gVase(), 'ice', { p: 10, s: 1.4, spd: 2.6, tip: 0.7, bias: 0.5 - i * 0.1, a: 0.03, b: 0.55 })), rg = f.mesh(_gFlat(), 0xffffff, 0, _texRing()), pt = f.points(_gCloud('ball', 80), 0xeafaff, 0, 1.4), deb = _fxDebris(f, 12, _iceMat(), 1.1, 15, _gChunk()); rg.position.y = 0.5;
+      f.g.userData.anim = (p, age) => { const q = _easeOut(age / 0.35), k = _sat(1 - age * 0.95); a.forEach((m, i) => { m.scale.set(8 - i * 3, (18 + i * 9) * q + 0.1, 8 - i * 3); m.position.y = m.scale.y / 2; m.o(k); }); _setRingR(rg, 5 + q * 12); rg.material.opacity = k; pt.scale.set(7 + q * 5, 7 + q * 9, 7 + q * 5); pt.position.y = 5 + q * 8 - age * age * 9; pt.material.opacity = k; deb(age, 34); };
+      return f.g;
+    },
+    // 【光・光斬】一閃：opts.len 為飛行距離；光刃瞬間劃到底、沿途留下裂空光痕
+    lightSlash() {
+      const f = _efx(), g = new THREE.Group(); f.g.add(g);
+      const b = [0, 1, 2].map((i) => { const m = f.mesh(_gArc(), i === 1 ? 0xffd25a : 0xffffff, 0, null, g); return m; }), fl = _fxAdd(f, 'flame', _gArc(), 'holy', { p: 12, s: 1.2, spd: 3, tip: -0.6, bias: 0.6, a: 0.25, b: 0.01, rim: 0 }, g), gl = f.sprite(0xffe9a8, 0, 20, null, g);
+      const cut = [0, 1].map((i) => f.mesh(_gFlat(), i ? 0xffffff : 0xffc040, 0, _texLine())), wall = f.mesh(_gFace(), 0xffe9a0, 0, _texLine()), pt = f.points(_gCloud('ball', 70), 0xfff0b8, 0, 0.8), hx = [0, 1].map((i) => f.mesh(_gHelix(4, 0.35, false), i ? 0xffffff : 0xffcf50, 0, _texLine())); wall.rotation.y = Math.PI / 2; wall.visible = true; cut.forEach((m) => { m.rotation.y = Math.PI / 2; m.position.y = 0.25; });
+      f.g.userData.anim = (p, age, el, o) => { const L = o.len || 50, q = _sat(age / (o.fly || 0.14)), z = L * q, k = _sat(1 - (age - (o.fly || 0.14)) / 0.12), t = _sat((1 - p) * 1.6); g.position.set(0, 1.9, z); g.rotation.z = o.tilt === undefined ? 0.5 : o.tilt; b[0].scale.set(11, 1, 9); b[1].scale.set(12, 1, 10.6); b[1].position.y = -0.05; b[2].scale.set(10, 1, 6); b[2].position.set(0, 0.06, 0.9); b.forEach((m, i) => { m.material.opacity = k * (i === 1 ? 0.8 : 1); }); fl.scale.set(13, 1, 15); fl.position.z = -2.4; fl.o(k); gl.material.opacity = k * 0.8;
+        cut.forEach((m, i) => { m.scale.set(z + 0.1, 1, (i ? 0.7 : 3.2) * t); m.position.z = z / 2; m.material.opacity = t; }); wall.scale.set(z + 0.1, 3.4 * t + 0.01, 1); wall.position.set(0, 1.9, z / 2); wall.material.opacity = t * 0.45; pt.scale.set(2.5, 2, z / 2 + 0.1); pt.position.set(0, 2, z / 2); pt.material.opacity = t; hx.forEach((h, i) => { h.scale.set(2.4 * t + 0.4, 2.4 * t + 0.4, z + 0.1); h.position.y = 1.9; h.rotation.z = age * 16 + i * Math.PI; h.material.opacity = t * 0.7; }); };
+      return f.g;
+    },
+    // 【光・光斬】終點聖光爆裂：opts.R 爆炸半徑
+    lightSlashBoom() {
+      const f = _efx(), core = f.mesh(_gBall(), 0xffffff, 0), hal = _fxAdd(f, 'flame', _gBall(), 'holy', { p: 10, s: 3, spd: 2, tip: 0, bias: 0.5, a: 0.02, b: 0.02, rim: 0.6 }), ray = [0, 1].map((i) => f.sprite(i ? 0xffffff : 0xffcf60, 0, 10, _texRays())), gl = f.sprite(0xffd060, 0, 10), rg = [0, 1].map((i) => f.mesh(_gFlat(), i ? 0xffffff : 0xffc040, 0, _texRing())), pil = _fxAdd(f, 'flame', _gTaper(), 'holy', { p: 8, s: 2, spd: 3, tip: 0.5, bias: 0.5, a: 0.02, b: 0.5 }), x = [0, 1, 2].map((i) => { const m = f.mesh(_gFace(), 0xffffff, 0, _texLine()); m.rotation.z = i * 1.047 + 0.3; return m; }), cr = f.mesh(_gFlat(), 0xffd060, 0, _texCrack()), pt = f.points(_gCloud('ball', 90), 0xfff0b0, 0, 1.2), wv = _fxAdd(f, 'flame', _gCyl(), 'holy', { p: 24, s: 1, spd: 2, tip: 0.8, bias: 0.4, a: 0.03, b: 0.6, rim: 0.2 });
+      f.g.userData.anim = (p, age, el, o) => { const R = o.R || 14, q = _easeOut(age / 0.25), k = _sat(1 - p * 1.25), h = _sat(1 - age * 4); core.scale.setScalar(R * 0.5 * q * (0.4 + h * 0.6) + 0.01); core.material.opacity = h; hal.scale.setScalar(R * 0.8 * q + 0.01); hal.o(k * 0.85); ray.forEach((m, i) => { const s = R * (3.4 - i) * q; m.scale.set(s, s, 1); m.material.rotation = age * (i ? -1.6 : 1.1); m.material.opacity = k * 0.9; }); gl.scale.set(R * 3.6, R * 3.6, 1); gl.material.opacity = h * 0.8; rg.forEach((m, i) => { m.position.y = -1.4 + i * 0.1; _setRingR(m, R * (0.2 + q * (0.8 + i * 0.35))); m.material.opacity = k; }); pil.scale.set(R * 0.32 * k + 0.01, R * 3.4, R * 0.32 * k + 0.01); pil.position.y = R * 1.6; pil.o(k); x.forEach((m, i) => { m.scale.set(R * 4.4 * q + 0.1, 1.5 * k + 0.01, 1); m.material.opacity = k; }); cr.position.y = -1.5; cr.scale.set(R * 2.3, 1, R * 2.3); cr.material.opacity = k; pt.scale.setScalar(R * (0.3 + q * 1.1)); pt.material.opacity = k; wv.scale.set(R * (0.2 + q), 4, R * (0.2 + q)); wv.position.y = 0.4; wv.o(k * 0.8); };
+      return f.g;
+    }
+  });
+
   function createEmpressFx(kind) { return EMPRESS_FX[kind](); }
 
   // 【九尾魂燈】魂火彈：白熱核心＋藍焰光暈＋雙螺旋拖尾
@@ -15927,6 +16177,12 @@ window.Entities3D = (() => {
     createHeroAxeWarnMesh,
     createHeroPanguAxeMesh,
     createHeroWormMawMesh,
+    createIceMammothMesh,
+    createMammothKingMesh,
+    createOrcaMesh,
+    createMammothBreathMesh,
+    createMammothIceAgeMesh,
+    createAntarcticHoleMesh,
     createEmpressCosmosDome,
     createEmpressSpirit,
     tickEmpressFxTextures,

@@ -2002,6 +2002,46 @@ window.GAME_DATA = (() => {
         }
       }
     },
+    mob_ice_mammoth: {
+      id: 'mob_ice_mammoth',
+      name: '冰原猛獁象',
+      shortName: '冰原猛獁象',
+      title: '極北冰原巨獸',
+      maxHp: 100000,
+      damage: 5000,
+      exp: 26000,
+      spiritStones: 60000,
+      moveSpeed: 11.0,
+      ramSpeed: 48.0,        // 衝刺撞擊
+      ramLength: 50,
+      aggroRange: 52,
+      leashRange: 130,
+      attackCooldown: 3.2,
+      respawnTime: 40,
+      hitR: 4.4,             // 體型碰撞半徑（所有玩家招式的命中判定都加上它）
+      height: 15
+    },
+    boss_mammoth_king: {
+      id: 'boss_mammoth_king',
+      name: '冰原猛獁王',
+      shortName: '冰原猛獁王',
+      title: '極北雪原野外 Boss・史前巨獸',
+      maxHp: 13000000,
+      exp: 4200000,
+      spiritStones: 9000000,
+      moveSpeed: 17.0,
+      aggroRange: 78,
+      respawnTime: 240,
+      skills: {
+        quake: { name: '震地', damage: 13000, speed: 46, range: 108 },
+        charge: { name: '衝撞', damage: 12000, speed: 92, length: 105, width: 17 },
+        breath: { name: '冰凍氣息', duration: 2.6, length: 62, freeze: 2.2 },
+        swipe: { name: '鼻掃', damage: 10000, radius: 31 },
+        jump: { name: '大跳', damage: 13000, radius: 22 },
+        iceAge: { name: '冰河時代', radius: 100, duration: 12, slow: 0.65 },
+        antarctic: { name: '南極', duration: 28, biteDamage: 10000, holeRadius: 7 }
+      }
+    },
     boss_nine_tail_empress: {
       id: 'boss_nine_tail_empress',
       name: '萬妖女皇・九尾天狐',
@@ -2440,6 +2480,14 @@ window.GAME_DATA = (() => {
       category: '女皇究極大招',
       costText: '耗420·300×300大日降世18倍毀滅基傷·CD45s',
       desc: '擊敗【萬妖女皇・九尾天狐】奪得的當前最強究極神通！鏡頭拉遠見證一顆遮天蔽日的黃金幻日自蒼穹緩緩墜落，轟然引爆超新星級耀斑大爆炸，對大範圍敵人造成驚天 18 倍基礎傷害！（冷卻 45 秒）'
+    },
+    light_slash: {
+      id: 'light_slash',
+      name: '光・光斬',
+      icon: '⚔️',
+      category: '光之力絕殺',
+      costText: '耗180·5倍基傷＋爆炸再5倍·CD9s',
+      desc: '擊敗【冰原猛獁王】連破兩道枷鎖後領悟的光之力絕殺！一道快到看不見的光刃瞬間劃過戰場，路徑上的敵人受到 5 倍基礎傷害，光刃盡頭隨即聖光爆裂，再造成 5 倍基礎傷害！（冷卻 9 秒）'
     }
   };
 
@@ -2497,7 +2545,9 @@ window.GAME_DATA = (() => {
     { id: 'sandworm_basin', region: '第四域・西漠罪土', name: '太古沙海盆地（沙蟲王）', desc: '起伏大漠沙丘盆地・體寬 15m 長 250m 的 1,000 萬血太古噬沙巨蟲王', x: 0, z: -5450, radius: 260 },
     { id: 'ancient_ruins', region: '第四域・西漠罪土', name: '沙洞・地下古國遺跡（迦樓羅）', desc: '沙海盡頭巨型沙洞底下的地下古國豪宅遺跡・五名精英保鑣與亡靈大祭司迦樓羅（八十一道金光壁畫）', x: 0, z: -6445, radius: 180 },
     { id: 'frost_canyon', region: '第四域・西漠罪土', name: '寒霜冰原・太一巡察戰場（冷無霜）', desc: '擊碎地下古國北牆衝出後遭冰龍咬飛抵達的極寒決戰場・區域守關 300 萬血聖地巡察使冷無霜', x: 0, z: -7130, radius: 220 },
-    { id: 'swamp_dragon', region: '第四章・萬妖山脈', name: '迷霧毒瘴沼澤（沼澤毒蛟）', desc: '萬妖山脈十萬大山第一道天塹・10隻 15,000 血小妖與 320 萬血 10m 龍翼巨劍 Boss【沼澤毒蛟】', x: 0, z: -7720, radius: 220 }
+    { id: 'swamp_dragon', region: '第四章・萬妖山脈', name: '迷霧毒瘴沼澤（沼澤毒蛟）', desc: '萬妖山脈十萬大山第一道天塹・10隻 15,000 血小妖與 320 萬血 10m 龍翼巨劍 Boss【沼澤毒蛟】', x: 0, z: -7720, radius: 220 },
+    { id: 'ice_field', region: '第五章・極北冰原', name: '極北冰原（猛獁象群）', desc: '萬里冰封、極光雪原・20 隻冰原猛獁象棲地，遠方懸浮機關城「天機閣」', x: 2876, z: -7450, radius: 170 },
+    { id: 'mammoth_king', region: '第五章・極北冰原', name: '猛獁王冰湖（冰原猛獁王）', desc: '1,300 萬血史前巨獸【冰原猛獁王】盤踞的冰湖', x: 3440, z: -7450, radius: 110 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)
@@ -2580,6 +2630,19 @@ window.GAME_DATA = (() => {
     };
   }
 
+  function createIceBattleArmor() {
+    return {
+      id: 'relic_ice_battle_armor',
+      name: '寒冰戰衣',
+      slot: 'armor',
+      rarity: 'ice_special',
+      bonus: 165,
+      isIceBattleArmor: true,
+      locked: true,
+      desc: '【特級・冰特種戰衣】以【冰原猛獁王】萬年冰甲鍛成（血量上限 +165%）！身處冰凍區域（寒霜冰原、冰封世界、極北冰原、南極，或腳踏冰河時代的冰面）時，全屬性再 +10%！'
+    };
+  }
+
   return {
     PROLOGUE_CHAPTERS,
     REALM_STAGES,
@@ -2612,6 +2675,7 @@ window.GAME_DATA = (() => {
     createIceSpecialSword,
     createBloodLanternAccessory,
     createRocWingsArmor,
+    createIceBattleArmor,
     rollEquipment,
     rollMobDrop,
     rollBossDrop,

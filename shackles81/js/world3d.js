@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -760, maxX: 2500, minZ: -9600, maxZ: 520 };
+  const WORLD_BOUNDS = { minX: -760, maxX: 3900, minZ: -9600, maxZ: 520 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -98,7 +98,25 @@ window.World3D = (() => {
   const FORGE_CAULDRON_POS = { x: 1388, z: -8720 };
   const EMPRESS_PORTAL_POS = { x: 1412, z: -8720 };
   const EMPRESS_PALACE_CENTER = { x: 2020, z: -8720, half: 400 }; // half＝半邊長；場地大小只改這裡
-  const isInEmpressPalace = (x, z) => x >= 1560 && Math.abs(z - EMPRESS_PALACE_CENTER.z) <= EMPRESS_PALACE_CENTER.half + 10;
+  const isInEmpressPalace = (x, z) => x >= 1560 && x < 2560 && Math.abs(z - EMPRESS_PALACE_CENTER.z) <= EMPRESS_PALACE_CENTER.half + 10;
+  // 第五章・極北冰原：天宮以東的獨立大地圖；南極為猛獁王的領域空間
+  const ICE_FIELD = { x: 3300, z: -7450, halfX: 480, halfZ: 360 };
+  const ICE_ENTRY_POS = { x: 2856, z: -7450 };
+  const MAMMOTH_KING_CENTER = { x: 3580, z: -7450 };
+  const ICE_PORTAL_POS = { x: 2340, z: -8720 }; // 天宮寶座前，擊敗九尾後開啟
+  const ANTARCTIC_ARENA = { x: 3300, z: -9320, y: 10.0, radius: 94 };
+  const isInIceField = (x, z) => x >= 2700 && Math.abs(z - ICE_FIELD.z) <= 700;
+  const isInAntarctic = (x, z) => x >= 2700 && z <= -8900;
+  // 冰封區域（寒冰戰衣生效）：寒霜冰原、冰封世界、極北冰原、南極
+  const isInFrozenArea = (x, z) => isInIceField(x, z) || isInAntarctic(x, z) || (x < 960 && z <= -7045 && z > -7525) || Math.hypot(x - FROST_WORLD_ARENA.x, z - FROST_WORLD_ARENA.z) < 100;
+  const _sst = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function iceFieldHeight(x, z) {
+    const dk = Math.hypot(x - MAMMOTH_KING_CENTER.x, z - MAMMOTH_KING_CENTER.z), de = Math.hypot(x - ICE_ENTRY_POS.x, z - ICE_ENTRY_POS.z);
+    const flat = _sst(150, 300, dk) * _sst(22, 90, de), out = Math.max(Math.abs(x - ICE_FIELD.x) - ICE_FIELD.halfX, Math.abs(z - ICE_FIELD.z) - ICE_FIELD.halfZ);
+    const w = Math.sin(x * 0.021 + z * 0.013) * 1.7 + Math.cos(x * 0.012 - z * 0.027) * 1.9 + Math.sin((x + z) * 0.041) * 0.55;
+    const e = _sst(-20, 170, out); // 邊界外隆起成連綿雪山
+    return 6.0 + (w + 1.6) * flat + e * (62 + Math.sin(x * 0.031 + z * 0.017) * 24 + Math.sin(z * 0.043 - x * 0.019) * 20 + Math.abs(Math.sin(x * 0.07) * Math.cos(z * 0.061)) * 22);
+  }
   const NIGHTMARE_VILLAGE_ARENA = { x: 0, z: -9420, y: 10.0, radius: 78 };
   const KALPA_FIRE_ARENA = { x: 880, z: -9420, y: 10.0, radius: 76 };
   const TAIXU_ILLUSION_ARENA = { x: 1120, z: -9420, y: 10.0, radius: 92 };
@@ -177,6 +195,8 @@ window.World3D = (() => {
     if (isInEmpressPalace(x, z)) {
       return 12.0;
     }
+    if (isInAntarctic(x, z)) return ANTARCTIC_ARENA.y;
+    if (isInIceField(x, z)) return iceFieldHeight(x, z);
     // -14. 獨立領域空間戰場 (z <= -8900, x < 1560)：平坦領域地坪 y = 10.0m
     if (z <= -8900 && x < 1560) {
       return 10.0;
@@ -621,9 +641,11 @@ window.World3D = (() => {
     peak: { fog: 0x8a6a5c, top: 0x16244e, mid: 0x5a4a6c, glow: 0xffc868, sky: 0xd8c8d8, gnd: 0x54483c, si: 0.82, sun: 0xffe0b0, li: 1.02, mtn: 1, cloud: 1, star: 0.6, aur: 0, moss: 0.2 },
     lava: { fog: 0x3c140a, top: 0x0c0406, mid: 0x2a0c08, glow: 0xff5a18, sky: 0xd89880, gnd: 0x5a2010, si: 0.8, sun: 0xffb080, li: 0.92, mtn: 0.8, cloud: 1, star: 0, aur: 0, moss: 0 },
     palace: { fog: 0x3a2c5c, top: 0x0a0820, mid: 0x2c2054, glow: 0xffb878, sky: 0xc8b8f0, gnd: 0x443450, si: 0.84, sun: 0xffe4c0, li: 1.0, mtn: 0.5, cloud: 0.8, star: 1, aur: 0.5, moss: 0 },
+    arctic: { fog: 0x34557a, top: 0x040a1e, mid: 0x15325a, glow: 0x5cc8c4, sky: 0x8fb4e0, gnd: 0x2c4260, si: 0.6, sun: 0xe6eeff, li: 0.8, mtn: 1, cloud: 0.45, star: 1, aur: 1, moss: 0 },
     domain: { fog: 0x151a26, top: 0x080c18, mid: 0x162035, glow: 0x613d30, sky: 0x90a4d0, gnd: 0x332820, si: 0.78, sun: 0xffd2a0, li: 0.98, mtn: 0, cloud: 0.3, star: 1, aur: 0, moss: 0 }
   };
   function wdMoodAt(x, z) {
+    if (isInIceField(x, z) || isInAntarctic(x, z)) return 'arctic';
     if (z > 215) return 'gold';
     if (z > -248) return 'village';
     if (z > -462) return x <= -110 && z < -316 ? 'cave' : 'wolf';
@@ -688,6 +710,7 @@ window.World3D = (() => {
     tomb: [['grass', 1.25, 0.5, 0.5, 1.15, 0x34504a, 0x5a7a68], ['stone', 3.0, 0.45, 0.12, 0.5, 0x38484a, 0x546668]],
     desert: [['stone', 2.7, 0.34, 0.08, 0.38, 0x9a6a40, 0xc09060], ['dry', 5.4, 0.3, 0.5, 1.2, 0x8a6a3c, 0xb08c50]],
     frost: [['ice', 3.4, 0.34, 0.2, 0.85, 0x9adcf8, 0xe0f6ff], ['snow', 3.0, 0.3, 0.4, 1.2, 0x8fb0cc, 0xb8d0e4]],
+    arctic: [['ice', 4.2, 0.3, 0.2, 1.0, 0x8fd2f4, 0xe0f6ff], ['snow', 2.6, 0.45, 0.5, 1.7, 0x9dbcd8, 0xc8dcec]],
     swamp: [['grass', 0.86, 0.76, 0.6, 1.5, 0x24503a, 0x4f7a3e], ['mush', 4.2, 0.4, 0.35, 1.1, 0x9a5aff, 0x4ad890], ['fern', 3.4, 0.35, 0.8, 1.7, 0x1e5a3c, 0x3c7a48]],
     lava: [['stone', 2.8, 0.5, 0.15, 0.7, 0x2a1c18, 0x4a2a20]]
   };
@@ -7513,8 +7536,84 @@ window.World3D = (() => {
       scene.add(empressPalaceGroup, taixuIllusionGroup);
       scene.userData.empressWorldAnim = { epArchRing, epCloudTex, epSkyHaloA, epSkyHaloB, txCosmos, txWall, txSkyHalo };
 
+      // ----------------------------------------------------------------------
+      // 第五章・極北冰原：萬里雪原、猛獁王冰湖、暴風雪中的機械傀儡城「天機閣」
+      // ----------------------------------------------------------------------
+      const iceFieldGroup = new THREE.Group(), antarcticGroup = new THREE.Group();
+      const ihs = (i) => { const v = Math.sin(i * 91.7 + 2.3) * 43758.5453; return v - Math.floor(v); };
+      const iceSnowMat = new THREE.MeshStandardMaterial({ name: 'd:sand', color: 0xa9bdd2, roughness: 0.92, metalness: 0 });
+      const iceLakeMat = new THREE.MeshStandardMaterial({ name: 'd:ice', color: 0x3f86b8, roughness: 0.16, metalness: 0.28, emissive: 0x0b3a5e, emissiveIntensity: 0.4 });
+      const iceSpireMat = new THREE.MeshStandardMaterial({ name: 'd:ice', color: 0x6fb8e4, roughness: 0.14, metalness: 0.2, emissive: 0x145a8c, emissiveIntensity: 0.5, flatShading: true });
+      const iceRockMat = new THREE.MeshStandardMaterial({ name: 'd:rock', color: 0x5b6b7e, roughness: 0.9 });
+      const tjBrassMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0xb98a44, emissive: 0x4a2c08, emissiveIntensity: 0.5, metalness: 0.75, roughness: 0.34 });
+      const tjIronMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0x48566a, emissive: 0x101c2c, emissiveIntensity: 0.6, metalness: 0.7, roughness: 0.42 });
+      const tjRoofMat = new THREE.MeshStandardMaterial({ name: 'd:roof', color: 0x2f5a72, emissive: 0x0a2434, emissiveIntensity: 0.6, roughness: 0.6 });
+      const tjGlowMat = new THREE.MeshBasicMaterial({ color: 0xffc860, fog: false }), tjCyanMat = new THREE.MeshBasicMaterial({ color: 0x6fe8ff, fog: false });
+      const tjWinC = document.createElement('canvas'); tjWinC.width = tjWinC.height = 128; const twg = tjWinC.getContext('2d'); twg.fillStyle = '#3a4658'; twg.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { twg.fillStyle = (i * 7 + j * 5) % 4 ? '#ffce72' : '#7a5a30'; twg.fillRect(i * 32 + 9, j * 32 + 6, 14, 20); twg.fillStyle = '#2a3342'; twg.fillRect(i * 32 + 15, j * 32 + 6, 2, 20); twg.fillRect(i * 32 + 9, j * 32 + 15, 14, 2); twg.fillStyle = '#a87c3c'; twg.fillRect(i * 32, j * 32 + 29, 32, 2); }
+      const tjWinTex = new THREE.CanvasTexture(tjWinC); tjWinTex.wrapS = tjWinTex.wrapT = THREE.RepeatWrapping; tjWinTex.repeat.set(4, 2);
+      const tjWallMat = new THREE.MeshBasicMaterial({ name: 'd:none', map: tjWinTex, color: 0xd8d0c0 });
+      const put = (p, geo, mat, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); p.add(m); return m; };
+      // 雪原地形：頂點高度與 getHeightAt 同一公式
+      const isg = new THREE.PlaneGeometry(1400, 1160, 200, 166); isg.rotateX(-Math.PI / 2);
+      if (isg.attributes && isg.attributes.position && isg.attributes.position.setY) { const p = isg.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, iceFieldHeight(p.getX(i) + ICE_FIELD.x, p.getZ(i) + ICE_FIELD.z)); isg.computeVertexNormals(); }
+      put(iceFieldGroup, isg, iceSnowMat, ICE_FIELD.x, 0, ICE_FIELD.z).receiveShadow = true;
+      const gCirc = new THREE.CircleGeometry(1, 72); gCirc.rotateX(-Math.PI / 2);
+      // 猛獁王冰湖：不規則湖岸
+      const lkg = new THREE.CircleGeometry(112, 96); lkg.rotateX(-Math.PI / 2);
+      if (lkg.attributes && lkg.attributes.position && lkg.attributes.position.setX) { const p = lkg.attributes.position; for (let i = 1; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + Math.sin(a * 5) * 0.035 + Math.sin(a * 11 + 2) * 0.03; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } }
+      put(iceFieldGroup, lkg, iceLakeMat, MAMMOTH_KING_CENTER.x, 6.06, MAMMOTH_KING_CENTER.z).receiveShadow = true;
+      // 冰柱叢、雪岩：戰場外圍；大型者帶碰撞
+      const spGeo = new THREE.CylinderGeometry(0.12, 1, 1, 6, 1), rkGeo = new THREE.DodecahedronGeometry(1, 1);
+      const cluster = (x, z, s, seed) => { const y = iceFieldHeight(x, z); for (let k = 0; k < 6; k++) { const a = k * 1.13 + seed, d = k ? s * (0.45 + ihs(seed + k) * 0.5) : 0, h = s * (k ? 1.3 + ihs(seed * 3 + k) * 1.6 : 3.8), m = put(iceFieldGroup, spGeo, iceSpireMat, x + Math.cos(a) * d, y + h * 0.42, z + Math.sin(a) * d, s * 0.42, h, s * 0.42); m.rotation.set(k ? Math.sin(a) * 0.42 : 0.05, a, k ? -Math.cos(a) * 0.42 : -0.06); m.castShadow = true; } obstacles.push({ x, z, r: s * 0.95 }); };
+      for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283 + ihs(i) * 0.12, r = 128 + ihs(i + 40) * 26; if (Math.abs(Math.cos(a) + 1) < 0.12) continue; cluster(MAMMOTH_KING_CENTER.x + Math.cos(a) * r, MAMMOTH_KING_CENTER.z + Math.sin(a) * r, 4 + ihs(i + 9) * 5.5, i); }
+      for (let i = 0; i < 26; i++) { const x = 2850 + ihs(i + 70) * 560, z = -7450 + (i % 2 ? 1 : -1) * (150 + ihs(i + 130) * 190); cluster(x, z, 3.5 + ihs(i + 200) * 7, i + 50); }
+      for (let i = 0; i < 24; i++) { const x = 2860 + ihs(i + 300) * 900, z = -7450 + (i % 2 ? 1 : -1) * (120 + ihs(i + 330) * 225), s = 4 + ihs(i + 360) * 9; if (Math.hypot(x - MAMMOTH_KING_CENTER.x, z - MAMMOTH_KING_CENTER.z) < 150) continue; const y = iceFieldHeight(x, z), m = put(iceFieldGroup, rkGeo, iceRockMat, x, y + s * 0.25, z, s, s * 0.8, s * 0.9); m.rotation.y = i; put(iceFieldGroup, rkGeo, iceSnowMat, x, y + s * 0.62, z, s * 0.82, s * 0.5, s * 0.75).rotation.y = i; obstacles.push({ x, z, r: s * 0.95 }); }
+      // 齒輪：天機閣墜落的殘骸與城體共用
+      const ggT = new THREE.TorusGeometry(1, 0.16, 6, 40), ggB = new THREE.BoxGeometry(0.2, 0.3, 0.26), ggS = new THREE.BoxGeometry(0.1, 1.9, 0.12);
+      const gear = (p, R, mat, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(R); put(g, ggT, mat); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, t = put(g, ggB, mat, Math.cos(a) * 1.18, Math.sin(a) * 1.18, 0); t.rotation.z = a; } for (let i = 0; i < 3; i++) put(g, ggS, mat).rotation.z = i * 1.047; put(g, ggT, mat, 0, 0, 0, 0.3, 0.3, 1.4); p.add(g); return g; };
+      for (const [x, z, R, t] of [[2960, -7368, 13, 0.35], [3140, -7588, 20, -0.5], [3330, -7300, 10, 0.8], [3420, -7640, 15, 0.25]]) { const g = gear(iceFieldGroup, R, tjBrassMat, x, iceFieldHeight(x, z) + R * 0.35, z); g.rotation.set(t, t * 5, 0.4); obstacles.push({ x, z, r: R * 0.5 }); }
+      // ── 天機閣：巨型傀儡法身托舉的機關城，懸在東方天際 ──
+      const tj = new THREE.Group(); tj.position.set(4130, 205, -7560); tj.rotation.y = -Math.PI / 2; tj.scale.setScalar(1.25); iceFieldGroup.add(tj);
+      const cyl = (a, b, n = 8) => new THREE.CylinderGeometry(a, b, 1, n, 1), box = new THREE.BoxGeometry(1, 1, 1), tjSpin = [];
+      put(tj, cyl(1, 0.94, 24), tjIronMat, 0, -7, 0, 128, 12, 128); put(tj, cyl(0.9, 0.35, 12), iceRockMat, 0, -48, 0, 122, 74, 122); put(tj, cyl(0.6, 0.02, 9), iceSpireMat, 0, -112, 0, 62, 70, 62);
+      for (const [R, y] of [[150, -4], [112, -24], [76, -52]]) { const g = gear(tj, R, tjBrassMat, 0, y, 0); g.rotation.x = Math.PI / 2; const h = new THREE.Group(); tj.remove(g); h.position.y = y; g.position.set(0, 0, 0); h.add(g); tj.add(h); tjSpin.push(g); }
+      const roofG = new THREE.ConeGeometry(1, 1, 4, 1); roofG.rotateY(Math.PI / 4);
+      const tower = (x, z, w, n, h) => { let y = 0; for (let i = 0; i < n; i++) { const q = w * (1 - i * 0.13); put(tj, box, tjWallMat, x, y + h / 2, z, q, h, q); put(tj, roofG, tjRoofMat, x, y + h + q * 0.13, z, q * 0.98, q * 0.32, q * 0.98); put(tj, box, tjBrassMat, x, y + h * 0.03, z, q * 1.12, h * 0.08, q * 1.12); y += h + q * 0.12; } put(tj, cyl(0.1, 1, 6), tjBrassMat, x, y + w * 0.3, z, w * 0.08, w * 0.9, w * 0.08); const o = put(tj, rkGeo, tjCyanMat, x, y + w * 0.82, z, w * 0.07, w * 0.07, w * 0.07); return o; };
+      tower(0, -20, 62, 5, 34); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + 0.35; tower(Math.cos(a) * 82, Math.sin(a) * 82, 24 + ihs(i) * 10, 2 + i % 3, 20); } for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; put(tj, cyl(1, 1.15, 8), tjIronMat, Math.cos(a) * 118, 6, Math.sin(a) * 118, 5, 26, 5); put(tj, rkGeo, tjGlowMat, Math.cos(a) * 118, 22, Math.sin(a) * 118, 3, 3, 3); }
+      const hal = gear(tj, 74, tjBrassMat, 0, 150, -62); tjSpin.push(hal); const hal2 = gear(tj, 44, tjCyanMat, 0, 150, -56); tjSpin.push(hal2);
+      // 傀儡法身：城下巨像雙臂托城
+      const pp = new THREE.Group(); pp.position.set(0, -150, -40); tj.add(pp); put(pp, cyl(0.8, 0.5, 8), tjIronMat, 0, -28, 0, 60, 96, 42); put(pp, box, tjBrassMat, 0, 14, 4, 104, 20, 44); put(pp, rkGeo, tjCyanMat, 0, -8, 40, 9, 9, 5); put(pp, cyl(0.9, 0.7, 8), tjIronMat, 0, 48, 10, 27, 40, 27); put(pp, box, tjBrassMat, 0, 58, 30, 44, 7, 12); for (const e of [-1, 1]) { put(pp, box, tjCyanMat, e * 11, 48, 35, 10, 4, 3); put(pp, cyl(0.3, 1, 6), tjBrassMat, e * 30, 72, 10, 5, 34, 5).rotation.z = -e * 0.4;
+        const jt = (x, y, z, r) => put(pp, rkGeo, tjBrassMat, x, y, z, r, r, r), bone = (a, b, r) => { const m = put(pp, cyl(1, 0.8, 8), tjIronMat, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, r, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), r); m.rotation.set(Math.atan2(b[2] - a[2], b[1] - a[1]), 0, -Math.asin((b[0] - a[0]) / Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]))); }; const A = [e * 60, 14, 0], B = [e * 142, 34, 30], C = [e * 116, 128, 44]; jt(...A, 20); jt(...B, 16); jt(...C, 17); bone(A, B, 13); bone(B, C, 11); for (let k = 0; k < 4; k++) put(pp, box, tjBrassMat, e * (104 - k * 2), 142, 24 + k * 13, 28, 8, 9).rotation.z = -e * 0.5; }
+      // 斷鏈與浮空零件
+      for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, d = 190 + ihs(i) * 70; const g = gear(tj, 6 + ihs(i + 8) * 13, i % 3 ? tjBrassMat : tjIronMat, Math.cos(a) * d, -60 + ihs(i + 20) * 190, Math.sin(a) * d); g.rotation.set(ihs(i) * 3, ihs(i + 2) * 3, 0); tjSpin.push(g); }
+      // ── 傳送門：機關齒輪環＋寒霧渦 ──
+      const vtC = document.createElement('canvas'); vtC.width = vtC.height = 256; const vtg = vtC.getContext('2d'); vtg.translate(128, 128); for (let i = 0; i < 240; i++) { const t = i / 240, a = t * 5.2; for (let k = 0; k < 4; k++) { vtg.fillStyle = `rgba(${150 + t * 80 | 0},${225 + t * 20 | 0},255,${0.42 * (1 - t) + 0.06})`; vtg.beginPath(); vtg.arc(Math.cos(a + k * 1.57) * t * 120, Math.sin(a + k * 1.57) * t * 120, 5 + t * 12, 0, 6.3); vtg.fill(); } }
+      const vtT = new THREE.CanvasTexture(vtC), icePortalSpin = [];
+      const mkPortal = () => { const g = new THREE.Group(), v = put(g, new THREE.CircleGeometry(8.6, 40), new THREE.MeshBasicMaterial({ map: vtT, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false }), 0, 10, 0), r1 = gear(g, 9.6, tjBrassMat, 0, 10, 0), r2 = put(g, new THREE.TorusGeometry(8.4, 0.25, 6, 48), tjCyanMat, 0, 10, 0); r1.children.slice(-4).forEach((c) => r1.remove(c)); put(g, box, tjIronMat, 0, 0.4, 0, 26, 1.2, 9); for (const e of [-1, 1]) { put(g, spGeo, iceSpireMat, e * 12, 5, 0, 2, 12, 2).rotation.z = -e * 0.16; put(g, spGeo, iceSpireMat, e * 14, 3, 1.5, 1.4, 7, 1.4).rotation.z = -e * 0.4; } icePortalSpin.push(v, r1); return g; };
+      const icePortalA = mkPortal(); icePortalA.position.set(ICE_PORTAL_POS.x - EMPRESS_PALACE_CENTER.x, 0, ICE_PORTAL_POS.z - EMPRESS_PALACE_CENTER.z); icePortalA.rotation.y = -Math.PI / 2; icePortalA.visible = false; empressPalaceGroup.add(icePortalA);
+      const icePortalB = mkPortal(); icePortalB.position.set(ICE_ENTRY_POS.x - 14, 6, ICE_ENTRY_POS.z); icePortalB.rotation.y = Math.PI / 2; iceFieldGroup.add(icePortalB);
+      // ── 南極：四面黑海、浮冰、冰山，中央一塊隨時會裂的浮冰 ──
+      const aa = ANTARCTIC_ARENA, seaMat = new THREE.MeshStandardMaterial({ name: 'd:none', color: 0x0a2a44, roughness: 0.12, metalness: 0.55, emissive: 0x04182a, emissiveIntensity: 0.7 });
+      const antFloorMat = new THREE.MeshStandardMaterial({ name: 'd:ice', color: 0x78b4d8, roughness: 0.2, metalness: 0.15, emissive: 0x0e3f66, emissiveIntensity: 0.4 });
+      antarcticGroup.position.set(aa.x, aa.y, aa.z); put(antarcticGroup, gCirc, seaMat, 0, -5, 0, 1500, 1, 1500);
+      const flo = new THREE.CylinderGeometry(aa.radius + 3, aa.radius - 4, 9, 64, 1); if (flo.attributes && flo.attributes.position && flo.attributes.position.setX) { const p = flo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + Math.abs(Math.sin(a * 7)) * 0.05 + Math.sin(a * 17) * 0.012; p.setX(i, x * k); p.setZ(i, z * k); } flo.computeVertexNormals(); }
+      put(antarcticGroup, flo, antFloorMat, 0, -4.45, 0).receiveShadow = true;
+      for (let i = 0; i < 26; i++) { const a = i * 2.39996, d = 135 + ihs(i) * 420, s = 14 + ihs(i + 5) * 46, m = put(antarcticGroup, rkGeo, i % 3 ? iceSpireMat : iceSnowMat, Math.cos(a) * d, -5 + s * 0.12, Math.sin(a) * d, s, s * (0.35 + ihs(i + 12) * 0.85), s * 0.8); m.rotation.y = i; }
+      for (let i = 0; i < 40; i++) { const a = i * 2.39996 + 1, d = 104 + ihs(i + 60) * 130, s = 3 + ihs(i + 66) * 9; put(antarcticGroup, cyl(1, 0.9, 7), antFloorMat, Math.cos(a) * d, -4.6, Math.sin(a) * d, s, 1.4, s * 0.8).rotation.y = i; }
+      // 暴風雪：雪點圍著玩家循環，不管走到哪都在雪裡
+      const snN = 1500, snP = new Float32Array(snN * 3); for (let i = 0; i < snN; i++) { snP[i * 3] = (ihs(i) - 0.5) * 150; snP[i * 3 + 1] = ihs(i + 0.37) * 60; snP[i * 3 + 2] = (ihs(i + 0.71) - 0.5) * 150; }
+      const snG = new THREE.BufferGeometry(); snG.setAttribute('position', new THREE.BufferAttribute(snP, 3)); const snow = new THREE.Points(snG, new THREE.PointsMaterial({ map: wdDotTexture(), color: 0xf2f9ff, size: 0.5, transparent: true, opacity: 0.85, depthWrite: false, fog: false })); snow.frustumCulled = false; snow.visible = false; scene.add(snow);
+      const wrap = (v, c, h) => { v -= c; return c + (v - Math.floor((v + h) / (2 * h)) * 2 * h); };
+      scene.add(iceFieldGroup, antarcticGroup);
+      scene.userData.iceWorldAnim = { portal: icePortalA, spin: icePortalSpin, update(dt, el, fx, fy, fz) {
+        for (let i = 0; i < snN; i++) { const j = i * 3, k = 0.6 + (i % 7) * 0.13; snP[j] = wrap(snP[j] - (15 + Math.sin(el * 0.4) * 7) * k * dt, fx, 75); snP[j + 1] = wrap(snP[j + 1] - 7.5 * k * dt, fy + 22, 30); snP[j + 2] = wrap(snP[j + 2] + Math.sin(el * 0.9 + i) * 3.4 * dt, fz, 75); }
+        snG.attributes.position.needsUpdate = true; this.t = el;
+        if (isInIceField(fx, fz)) { tj.position.y = 205 + Math.sin(el * 0.25) * 6; tjSpin.forEach((g, i) => { g.rotation.z += dt * (i < 3 ? 0.05 : 0.22) * (i % 2 ? -1 : 1); }); } else antarcticGroup.children[0].position.y = -5 + Math.sin(el * 0.8) * 0.35;
+      }, snow };
+
       scene.add(volcanoCoreGroup, kalpaFireGroup);
-      scene.userData.ch4ZoneGroups = { yaozuInnerGroup, rocPeakGroup, volcanoCoreGroup, kalpaFireGroup, empressPalaceGroup, taixuIllusionGroup };
+      scene.userData.ch4ZoneGroups = { yaozuInnerGroup, rocPeakGroup, volcanoCoreGroup, kalpaFireGroup, empressPalaceGroup, taixuIllusionGroup, iceFieldGroup, antarcticGroup };
       scene.userData.volcanoWorldAnim = { volcanoLavaTex, dbBeacon, cauldronFlame, cauldronRingA, cauldronRingB, kfWall, kfSkyHalo };
 
       scene.add(yaozuInnerGroup);
@@ -8133,6 +8232,7 @@ window.World3D = (() => {
       else if (mood === 'tomb') { if (Math.hypot(x + 248, z + 2035) > 82) return true; }
       else if (mood === 'desert') { if (z > -2760 || (ax < 382 && z < -3605 && z > -4275)) return true; }
       else if (mood === 'frost') { if (z > -7050 || Math.hypot(x, z + 7265) < 30) return true; }
+      else if (mood === 'arctic') { if (z < -8900 || Math.hypot(x - MAMMOTH_KING_CENTER.x, z - MAMMOTH_KING_CENTER.z) < 116 || Math.hypot(x - ICE_ENTRY_POS.x, z - ICE_ENTRY_POS.z) < 16) return true; }
       else if (mood === 'swamp') { if (ax < 7 || (x > 408 && x < 432 && z > -8640) || Math.hypot(x, z + 8220) < 58 || Math.hypot(x - 420, z + 8720) < 104 || (ax > 185 && x < 278) || x > 562) return true; }
       else if (mood === 'lava') { if (Math.hypot(x - 1280, z + 8720) > 134 || Math.hypot(x - 1280, z + 8720) < 60) return true; }
       for (let i = 0; i < nearO.length; i++) { const o = nearO[i], dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz < o.r * o.r) return true; }
@@ -8314,7 +8414,7 @@ window.World3D = (() => {
 
       // 六大領域空間圓形邊界碰撞（火獄 / 劍獄 / 森林 / 沙漠之海 / 冰封世界 / 萬火，絕不掉出領域！）
       if (posObj.z <= -9000) {
-        const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA, FROST_WORLD_ARENA, MYRIAD_FIRE_ARENA, GOLD_DREAM_ARENA, NIGHTMARE_VILLAGE_ARENA, KALPA_FIRE_ARENA, TAIXU_ILLUSION_ARENA];
+        const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA, FROST_WORLD_ARENA, MYRIAD_FIRE_ARENA, GOLD_DREAM_ARENA, NIGHTMARE_VILLAGE_ARENA, KALPA_FIRE_ARENA, TAIXU_ILLUSION_ARENA, ANTARCTIC_ARENA];
         for (let i = 0; i < arenas.length; i++) {
           const ar = arenas[i];
           if (Math.abs(posObj.x - ar.x) <= 95 && Math.abs(posObj.z - ar.z) <= 95) {
@@ -8331,6 +8431,10 @@ window.World3D = (() => {
         }
       }
 
+      if (isInIceField(posObj.x, posObj.z)) {
+        posObj.x = Math.max(ICE_FIELD.x - ICE_FIELD.halfX + radius, Math.min(ICE_FIELD.x + ICE_FIELD.halfX - radius, posObj.x));
+        posObj.z = Math.max(ICE_FIELD.z - ICE_FIELD.halfZ + radius, Math.min(ICE_FIELD.z + ICE_FIELD.halfZ - radius, posObj.z));
+      }
       // 【萬妖女皇・九尾天狐 800×800 妖皇聖殿】方形巨型戰場邊界約束！
       if (isInEmpressPalace(posObj.x, posObj.z)) {
         const eh = EMPRESS_PALACE_CENTER.half - 10 - radius;
@@ -8685,17 +8789,23 @@ window.World3D = (() => {
       if (wdSky) wdUpdate(dt, elapsed, fx, fz);
 
       // 進入太古沙海盆地（250m 沙蟲王戰場）或【懸空山巔・金翅大鵬王戰場】時大幅拉遠能見度並放大天空穹頂！
-      const inSandwormBasin = (fz < -5150 && fz > -7200);
+      const inIce = isInIceField(fx, fz) || isInAntarctic(fx, fz);
+      const inSandwormBasin = (fz < -5150 && fz > -7200 && !inIce);
       const inRocPeak = (fx >= 595 && fx < 945 && fz <= -8560 && fz >= -8880);
       const inVolcanoCore = (fx >= 960 && fx < 1560 && fz <= -8500 && fz >= -8940);
       const inEmpressPalace = isInEmpressPalace(fx, fz);
       const inKalpaFire = (Math.abs(fx - KALPA_FIRE_ARENA.x) < 120 && Math.abs(fz - KALPA_FIRE_ARENA.z) < 120);
       const inTaixuDomain = (Math.abs(fx - TAIXU_ILLUSION_ARENA.x) < 140 && Math.abs(fz - TAIXU_ILLUSION_ARENA.z) < 140);
-      skyMesh.scale.setScalar(inEmpressPalace ? 3.8 : ((inRocPeak || inVolcanoCore || inKalpaFire || inTaixuDomain) ? 2.85 : (inSandwormBasin ? 2.45 : 1.0)));
+      skyMesh.scale.setScalar(inEmpressPalace || inIce ? 3.8 : ((inRocPeak || inVolcanoCore || inKalpaFire || inTaixuDomain) ? 2.85 : (inSandwormBasin ? 2.45 : 1.0)));
       skyMesh.position.y = inRocPeak ? 65 : (inVolcanoCore ? -40 : (inEmpressPalace ? 12 : 0));
       if (scene.fog) {
-        const targetDensity = inEmpressPalace ? 0.0003 : ((inRocPeak || inVolcanoCore || inKalpaFire || inTaixuDomain) ? 0.0005 : ((fz < -6360 && fz > -7100) ? 0.0018 : (inSandwormBasin ? 0.00072 : 0.0074)));
+        const targetDensity = inIce ? 0.00105 : inEmpressPalace ? 0.0003 : ((inRocPeak || inVolcanoCore || inKalpaFire || inTaixuDomain) ? 0.0005 : ((fz < -6360 && fz > -7100) ? 0.0018 : (inSandwormBasin ? 0.00072 : 0.0074)));
         scene.fog.density += (targetDensity - scene.fog.density) * Math.min(1, dt * 3.0);
+      }
+      const iwa = scene.userData.iceWorldAnim;
+      if (iwa) {
+        if (iwa.portal.visible && (inEmpressPalace || inIce)) iwa.spin.forEach((o, i) => { o.rotation.z += dt * (i % 2 ? -0.5 : 0.35); });
+        iwa.snow.visible = inIce; if (inIce) iwa.update(dt, elapsed, fx, fy, fz);
       }
       const ewa = scene.userData.empressWorldAnim;
       if (ewa) {
@@ -8986,6 +9096,8 @@ window.World3D = (() => {
           _syncCh4(ch4.rocPeakGroup, inCh4Z && fx >= 510 && fx <= 965);
           _syncCh4(ch4.volcanoCoreGroup, inCh4Z && fx >= 900 && fx <= 1565);
           _syncCh4(ch4.empressPalaceGroup, fx >= 1490 && isInEmpressPalace(1560, fz));
+          _syncCh4(ch4.iceFieldGroup, isInIceField(fx, fz));
+          _syncCh4(ch4.antarcticGroup, isInAntarctic(fx, fz));
           _syncCh4(ch4.kalpaFireGroup, Math.abs(fx - KALPA_FIRE_ARENA.x) <= 165 && Math.abs(fz - KALPA_FIRE_ARENA.z) <= 165);
           _syncCh4(ch4.taixuIllusionGroup, Math.abs(fx - TAIXU_ILLUSION_ARENA.x) <= 185 && Math.abs(fz - TAIXU_ILLUSION_ARENA.z) <= 185);
         }
@@ -9182,6 +9294,15 @@ window.World3D = (() => {
       NIGHTMARE_VILLAGE_ARENA,
       KALPA_FIRE_ARENA,
       TAIXU_ILLUSION_ARENA,
+      ICE_FIELD,
+      ICE_ENTRY_POS,
+      ICE_PORTAL_POS,
+      MAMMOTH_KING_CENTER,
+      ANTARCTIC_ARENA,
+      isInIceField,
+      isInAntarctic,
+      isInFrozenArea,
+      setIcePortalOpened: (flag) => { if (scene.userData.iceWorldAnim) scene.userData.iceWorldAnim.portal.visible = Boolean(flag); },
       setSwampYaozuSpiralOpened: (flag) => {
         if (scene.userData.yaozuSpiralAnim && scene.userData.yaozuSpiralAnim.swampYaozuSpiralGroup) {
           scene.userData.yaozuSpiralAnim.swampYaozuSpiralGroup.visible = Boolean(flag);

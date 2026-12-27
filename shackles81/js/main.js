@@ -20201,12 +20201,12 @@
   // ==========================================================================
   let lengWushuangBoss = null;
   let playerFreezeBlockMesh = null;
-  let lengFrostBeamMesh = null;
+  let lengFrostBeamMesh = null, lengFrostBeamHit = null;
+  const _dropLeng = (m) => { if (m) _releaseEmpressMesh(m); return null; };
   let lengIceAgeMesh = null;
   const lengIceAgeZones = [];
   const lengIceProjectiles = [];
   const lengGiantIceBlocks = [];
-  const lengIceBlockExplosions = [];
   const lengTenSwords = [];
   const lengIceDragons = [];
   const lengFrostGales = [];
@@ -20233,9 +20233,6 @@
     playerFreezeBlockMesh.visible = false;
     scene.add(playerFreezeBlockMesh);
 
-    lengFrostBeamMesh = window.Entities3D.createFrostBeamMesh();
-    lengFrostBeamMesh.visible = false;
-    scene.add(lengFrostBeamMesh);
 
     // 4 道常駐動態冰劍法陣雷射光束（僅裝備特級冰劍並鎖敵時顯示）
     for (let i = 0; i < 4; i++) {
@@ -20294,17 +20291,8 @@
   }
 
   function clearLengWushuangEffects() {
-    if (lengFrostBeamMesh) lengFrostBeamMesh.visible = false;
-    if (lengIceAgeMesh) { scene.remove(lengIceAgeMesh); lengIceAgeMesh = null; }
-    while (lengIceAgeZones.length > 0) { const z = lengIceAgeZones.pop(); if (z.mesh) scene.remove(z.mesh); }
-    while (lengIceProjectiles.length > 0) { const x = lengIceProjectiles.pop(); if (x.mesh) scene.remove(x.mesh); }
-    while (lengGiantIceBlocks.length > 0) { const x = lengGiantIceBlocks.pop(); if (x.mesh) scene.remove(x.mesh); if (x.warn) scene.remove(x.warn); }
-    while (lengIceBlockExplosions.length > 0) { const x = lengIceBlockExplosions.pop(); if (x.mesh) scene.remove(x.mesh); }
-    while (lengTenSwords.length > 0) { const x = lengTenSwords.pop(); if (x.mesh) scene.remove(x.mesh); if (x.warn) scene.remove(x.warn); if (x.skyPortal) scene.remove(x.skyPortal); }
-    while (lengIceDragons.length > 0) { const x = lengIceDragons.pop(); if (x.mesh) scene.remove(x.mesh); if (x.portal) scene.remove(x.portal); }
-    while (lengFrostGales.length > 0) { const x = lengFrostGales.pop(); if (x.mesh) scene.remove(x.mesh); }
-    while (lengSpikeRings.length > 0) { const x = lengSpikeRings.pop(); if (x.group) scene.remove(x.group); if (x.impaleMesh) scene.remove(x.impaleMesh); }
-    while (lengDomainSpikes.length > 0) { const x = lengDomainSpikes.pop(); if (x.mesh) scene.remove(x.mesh); if (x.warn) scene.remove(x.warn); }
+    lengFrostBeamMesh = _dropLeng(lengFrostBeamMesh); lengFrostBeamHit = _dropLeng(lengFrostBeamHit); lengIceAgeMesh = _dropLeng(lengIceAgeMesh);
+    [lengIceAgeZones, lengIceProjectiles, lengGiantIceBlocks, lengTenSwords, lengIceDragons, lengFrostGales, lengSpikeRings, lengDomainSpikes].forEach((L) => { while (L.length) _dropLeng(L.pop().mesh); });
     while (lengDomainWindVfx.length > 0) { const x = lengDomainWindVfx.pop(); if (x.mesh) scene.remove(x.mesh); }
   }
 
@@ -20737,18 +20725,7 @@
       while (a.slashCount < targetCnt) {
         a.slashCount += 1;
         if (a.slashCount % 3 === 0) {
-          const slGeo = new THREE.BoxGeometry(0.09, 5.4, 0.09);
-          const slMat = new THREE.MeshBasicMaterial({
-            color: a.slashCount % 6 === 0 ? 0xffffff : 0x7df9ff,
-            transparent: true,
-            opacity: 0.95,
-            depthWrite: false
-          });
-          const slMesh = new THREE.Mesh(slGeo, slMat);
-          slMesh.position.set(cp.x + (Math.random() - 0.5) * 1.4, cp.y + 0.6 + Math.random() * 2.4, cp.z + (Math.random() - 0.5) * 1.4);
-          slMesh.rotation.set((Math.random() - 0.5) * 2.8, (Math.random() - 0.5) * 2.8, (Math.random() - 0.5) * 2.8);
-          scene.add(slMesh);
-          a.slashLines.push({ mesh: slMesh, life: 0.32, maxLife: 0.32 });
+          spawnBossVfx('frostCut', new THREE.Vector3(cp.x + (Math.random() - 0.5) * 1.4, cp.y + 0.8 + Math.random() * 2, cp.z + (Math.random() - 0.5) * 1.4), 0.34, { rotY: Math.random() * 6.28, tilt: (Math.random() - 0.5) * 2.8, scale: 0.75 });
         }
         if (a.slashCount % 11 === 0) {
           AUDIO.hit(true);
@@ -20782,7 +20759,7 @@
         }
         AUDIO.bossHeavySlam();
         camCtrl.shakeIntensity = 2.2;
-        spawnRingVfx(cp, 1.0, 20.0, 0x9ef6ff, 0.9, 0.28);
+        spawnBossVfx('frostBlink', cp, 0.7, { scale: 1.6 });
         if (sub) sub.textContent = '❄️ 哢嚓——！！劍光收束瞬間，你的肉身徹底崩裂成【九十九段極冰碎塊】散落冰陣！！';
       }
       const p = (t - 1.25) / 0.8;
@@ -20803,8 +20780,7 @@
         }
         AUDIO.bossHeavySlam();
         camCtrl.shakeIntensity = 2.8;
-        spawnRingVfx(cp, 1.2, 28.0, 0x7df9ff, 0.95, 0.36);
-        spawnRingVfx(cp, 0.8, 16.0, 0xffffff, 0.9, 0.25);
+        spawnBossVfx('frostBlast', cp, 1.3, { scale: 0.3 });
         spawnSparkBurst(new THREE.Vector3(cp.x, cp.y + 1.8, cp.z), 0xc2fbff, 30, 18.0);
         if (sub) sub.textContent = '💥 冷無霜凌空冷笑、玉足猛然用力一踩——轟！！將你九十九段冰晶碎塊全數炸飛！！';
       }
@@ -20888,10 +20864,7 @@
     a.teleported = false;
     a.bossPos.copy(b.pos);
 
-    const sphere = new THREE.Mesh(
-      new THREE.SphereGeometry(1.0, 28, 20),
-      new THREE.MeshBasicMaterial({ color: 0x0e4d7a, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
-    );
+    const sphere = window.Entities3D.createFrostDomeMesh(); sphere.userData.fade(1);
     sphere.position.set(b.pos.x, b.pos.y + 3.0, b.pos.z);
     sphere.scale.setScalar(0.1);
     sphere.visible = false;
@@ -20956,13 +20929,14 @@
       // 第二段：巨型深藍冰川領域穹頂急速向外膨脹吞噬整個戰場！
       const p = (t - 1.2) / 1.35;
       const rad = 2.5 + p * p * 96.0;
+      if (a.sphereMesh) a.sphereMesh.userData.anim(t);
       if (a.sphereMesh) { a.sphereMesh.visible = true; a.sphereMesh.scale.setScalar(rad); }
       if (a.ring1) { a.ring1.visible = true; a.ring1.scale.setScalar(rad); a.ring1.rotation.y += dt * 3.2; a.ring1.rotation.x += dt * 1.8; }
       if (a.ring2) { a.ring2.visible = true; a.ring2.scale.setScalar(rad); a.ring2.rotation.z -= dt * 3.5; }
       if (p < 0.08) {
         AUDIO.bossHeavySlam();
         camCtrl.shakeIntensity = 2.6;
-        spawnRingVfx(bp, 3.0, 48.0, 0x7df9ff, 0.9, 0.35);
+        spawnBossVfx('frostBlast', bp, 1.4, { scale: 0.7 });
       }
       camera.position.set(bp.x + 18 + p * 26, bp.y + 11 + p * 16, bp.z + 24 + p * 26);
       camera.lookAt(bp.x, bp.y + 5.0, bp.z);
@@ -20995,7 +20969,7 @@
         showToast('❄️ 【冷無霜・領域展開：冰封世界】！！每秒 3 根天降冰刺（3,000 傷）＋狂暴冰風持續席捲！！（可開自身領域對轟粉碎！）', 'warn');
         updateBossHUD();
       }
-      if (a.sphereMesh) a.sphereMesh.material.opacity = Math.max(0, (1 - p) * 0.45);
+      if (a.sphereMesh) a.sphereMesh.userData.fade(Math.max(0, 1 - p));
       const ar = world.FROST_WORLD_ARENA;
       camera.position.set(ar.x, ar.y + 16, ar.z + 52);
       camera.lookAt(ar.x, ar.y + 4, ar.z - 10);
@@ -21174,44 +21148,19 @@
   }
 
   function _spawnLengIceSlash(orig, dir, damage, speed = 52.0) {
-    const m = window.Entities3D.createIceSwordProjMesh(false);
-    m.position.copy(orig);
+    const m = bossFxMesh('FrostSlash', orig);
     m.lookAt(orig.clone().add(dir));
-    m.rotateX(Math.PI * 0.5);
-    scene.add(m);
+    m.userData.anim(0);
     lengIceProjectiles.push({ mesh: m, pos: orig.clone(), dir: dir.clone().normalize(), speed, damage, life: 3.0 });
   }
 
   function _spawnLengGiantIceBlock(tx, tz) {
     const gy = world.getHeightAt(tx, tz);
     const sk = DATA.ENEMIES.boss_leng_wushuang.skills.giantIceBlock;
-    const warn = new THREE.Group();
-    warn.position.set(tx, gy + 0.18, tz);
-    const sq = new THREE.Mesh(
-      new THREE.PlaneGeometry(sk.size, sk.size),
-      new THREE.MeshBasicMaterial({ color: 0x0b4c7a, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })
-    );
-    sq.rotation.x = -Math.PI * 0.5;
-    const seal = window.Entities3D.createTaiyiFrostPortalMesh(sk.size * 0.48);
-    seal.rotation.x = -Math.PI * 0.5; seal.position.y = 0.08;
-    warn.add(sq, seal);
-    const cornerGeo = new THREE.ConeGeometry(1.4, 8.5, 4);
-    const cornerMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78, depthWrite: false });
-    for (const cx of [-1, 1]) {
-      for (const cz of [-1, 1]) {
-        const bc = new THREE.Mesh(cornerGeo, cornerMat);
-        bc.position.set(cx * sk.size * 0.48, 4.2, cz * sk.size * 0.48);
-        warn.add(bc);
-      }
-    }
-    scene.add(warn);
-
-    const mesh = window.Entities3D.createGiantIceBlockMesh();
-    mesh.position.set(tx, gy + 112.0, tz);
-    scene.add(mesh);
+    const mesh = bossFxMesh('FrostBlock', new THREE.Vector3(tx, gy, tz)); mesh.userData.anim(0, 0, false);
 
     lengGiantIceBlocks.push({
-      mesh, warn, seal,
+      mesh,
       tx, tz, gy,
       halfSize: sk.size * 0.5,
       damage: sk.damage,
@@ -21227,45 +21176,27 @@
   function _spawnLengTenSword(tx, tz, idx) {
     const gy = world.getHeightAt(tx, tz);
     const sk = DATA.ENEMIES.boss_leng_wushuang.skills.tenIceSwords;
-    const warn = window.Entities3D.createTaiyiFrostPortalMesh(sk.hitRadius);
-    warn.rotation.x = -Math.PI * 0.5;
-    warn.position.set(tx, gy + 0.2, tz);
-    scene.add(warn);
-
-    const skyPortal = window.Entities3D.createTaiyiFrostPortalMesh(sk.hitRadius * 1.25);
-    skyPortal.rotation.x = Math.PI * 0.5;
-    skyPortal.position.set(tx, gy + 68.0, tz);
-    scene.add(skyPortal);
-
-    const mesh = window.Entities3D.createIceSwordProjMesh(true);
-    mesh.rotation.x = Math.PI;
-    mesh.position.set(tx, gy + 70.0, tz);
-    scene.add(mesh);
+    const mesh = bossFxMesh('FrostSword', new THREE.Vector3(tx, gy, tz)); mesh.userData.anim(0, sk.fallTime || 0.65, 9);
 
     lengTenSwords.push({
-      mesh, warn, skyPortal,
+      mesh,
       tx, tz, gy,
       hitRadius: sk.hitRadius,
       damage: sk.damage,
       timer: 0,
       fallTime: sk.fallTime || 0.65,
       impacted: false,
-      linger: 0.38
+      linger: 0.9 // 只是插地冰劍的停留時間，傷害只在落地瞬間判定一次
     });
   }
 
   function _spawnLengIceDragon(orig, dir) {
     const sk = DATA.ENEMIES.boss_leng_wushuang.skills.iceDragonBite;
-    const portal = window.Entities3D.createTaiyiFrostPortalMesh(8.2);
-    portal.position.copy(orig);
-    portal.lookAt(orig.clone().add(dir));
-    scene.add(portal);
-    const mesh = window.Entities3D.createIceDragonMesh(1.45);
-    mesh.position.copy(orig);
-    mesh.lookAt(orig.clone().add(dir));
-    scene.add(mesh);
+    const look = orig.clone().add(dir);
+    spawnBossVfx('frostGate', orig, 1.1).mesh.lookAt(look);
+    const mesh = bossFxMesh('FrostDragon', orig); mesh.lookAt(look); mesh.userData.anim(0);
     lengIceDragons.push({
-      mesh, portal, portalLife: 0.9,
+      mesh, age: 0,
       pos: orig.clone(),
       dir: dir.clone().normalize(),
       speed: sk.speed || 62.0,
@@ -21276,18 +21207,14 @@
       life: 3.4
     });
     AUDIO.bossCharge(true);
-    spawnRingVfx(orig, 1.5, 16.0, 0x9ef6ff, 0.85, 0.3);
     showToast('🐉 冷無霜抬手撕開寒霜龍門，召喚【太一冰龍】撲咬而來！被咬到將被咬飛 100 公尺並受 7,000 傷！', 'warn');
   }
 
   function _spawnLengFrostGale(orig, dir) {
     const sk = DATA.ENEMIES.boss_leng_wushuang.skills.frostGale;
-    const mesh = window.Entities3D.createFrostGaleWallMesh();
-    mesh.position.copy(orig);
-    mesh.lookAt(orig.clone().add(dir));
-    scene.add(mesh);
+    const mesh = bossFxMesh('FrostWall', orig); mesh.lookAt(orig.clone().add(dir)); mesh.userData.anim(0, 3.6);
     lengFrostGales.push({
-      mesh,
+      mesh, age: 0,
       pos: orig.clone(),
       dir: dir.clone().normalize(),
       halfWidth: (sk.width || 48.0) * 0.5,
@@ -21304,32 +21231,17 @@
   function _spawnLengIceSpikeRing(cx, cz) {
     const gy = world.getHeightAt(cx, cz);
     const sk = DATA.ENEMIES.boss_leng_wushuang.skills.iceSpikeRing;
-    const grp = new THREE.Group();
-    grp.position.set(cx, gy, cz);
     const r = sk.ringRadius || 11.5;
-    const warn = new THREE.Mesh(
-      new THREE.RingGeometry(r - 1.2, r + 0.6, 36),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    warn.rotation.x = -Math.PI * 0.5; warn.position.y = 0.2;
-    grp.add(warn);
-    for (let i = 0; i < 16; i++) {
-      const ang = (i / 16) * Math.PI * 2;
-      const sp = window.Entities3D.createIceSpikeMesh(1.35);
-      sp.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
-      grp.add(sp);
-    }
-    scene.add(grp);
+    const mesh = bossFxMesh('FrostPrison', new THREE.Vector3(cx, gy, cz)); mesh.userData.anim(0, sk.escapeTime || 1.45, 9);
     lengSpikeRings.push({
-      group: grp,
-      impaleMesh: null,
+      mesh, age: 0,
       cx, cz, gy,
       radius: r,
       damage: sk.damage || 7000,
       timer: 0,
       escapeTime: sk.escapeTime || 1.45,
       impaled: false,
-      linger: 0.65
+      linger: 1.0
     });
     AUDIO.bossCharge(true);
     showToast('🧊 【冷無霜・冰刺圍殺】一圈極寒冰刺合圍！快按 [Shift 衝刺] 衝出圓圈，否則遭大冰刺刺穿受 7,000 傷！！', 'warn');
@@ -21346,15 +21258,9 @@
     for (let i = lengIceAgeZones.length - 1; i >= 0; i--) {
       const z = lengIceAgeZones[i];
       z.life -= dt;
-      if (z.mesh) {
-        z.mesh.rotation.y += dt * 0.14;
-        if (z.life < 1.5) {
-          const fade = Math.max(0.02, z.life / 1.5);
-          z.mesh.scale.set(z.radius, z.baseScaleY * fade, z.radius);
-        }
-      }
+      z.mesh.userData.anim(z.radius, elapsed, Math.max(0, Math.min(1, z.life / 1.5)));
       if (z.life <= 0) {
-        if (z.mesh) scene.remove(z.mesh);
+        _releaseEmpressMesh(z.mesh);
         lengIceAgeZones.splice(i, 1);
       }
     }
@@ -21363,76 +21269,37 @@
       p.life -= dt;
       p.pos.addScaledVector(p.dir, p.speed * dt);
       p.mesh.position.copy(p.pos);
+      p.mesh.userData.anim(3.0 - p.life);
       if (!player.dead && Math.hypot(player.pos.x - p.pos.x, player.pos.z - p.pos.z) <= 3.0 && Math.abs((player.pos.y + 1.4) - p.pos.y) <= 4.0) {
         damagePlayer(p.damage, '❄️ 冷無霜・冰劍氣');
-        spawnSparkBurst(p.pos, 0x9ef6ff, 8, 6.0);
-        scene.remove(p.mesh); lengIceProjectiles.splice(i, 1);
+        spawnBossVfx('frostCut', p.pos, 0.4, { rotY: Math.atan2(p.dir.x, p.dir.z), tilt: 0.5, scale: 0.7 });
+        _releaseEmpressMesh(p.mesh); lengIceProjectiles.splice(i, 1);
         continue;
       }
-      if (p.life <= 0) { scene.remove(p.mesh); lengIceProjectiles.splice(i, 1); }
-    }
-
-    for (let i = lengIceBlockExplosions.length - 1; i >= 0; i--) {
-      const ex = lengIceBlockExplosions[i];
-      ex.timer += dt;
-      const p = Math.min(1, ex.timer / ex.duration);
-      const u = ex.mesh.userData;
-      if (u) {
-        const sc = 0.55 + p * 2.4;
-        u.dome.scale.setScalar(sc);
-        u.dome.material.opacity = Math.max(0, (1 - p) * 0.45);
-        u.innerDome.scale.setScalar(sc * 0.85);
-        u.innerDome.material.opacity = Math.max(0, (1 - p * 1.2) * 0.55);
-        u.mistPillar.scale.set(1 + p * 0.9, 0.45 + Math.min(1.0, p * 2.0), 1 + p * 0.9);
-        u.mistPillar.material.opacity = Math.max(0, (1 - p) * 0.5);
-        u.rings.forEach((r, idx) => {
-          r.scale.setScalar(0.8 + p * (2.4 + idx * 0.55));
-          r.rotation.z += dt * (2.6 + idx);
-          r.material.opacity = Math.max(0, (1 - p) * 0.82);
-        });
-        u.pillars.forEach((pl) => {
-          pl.scale.set(1.0, Math.max(0.05, p < 0.3 ? p / 0.3 : (1 - (p - 0.3) / 0.7)), 1.0);
-        });
-        u.chunks.forEach((ch) => {
-          ch.vy -= 30 * dt;
-          ch.mesh.position.x += ch.vx * dt;
-          ch.mesh.position.y = Math.max(0.4, ch.mesh.position.y + ch.vy * dt);
-          ch.mesh.position.z += ch.vz * dt;
-          ch.mesh.rotation.x += dt * 5.2;
-          ch.mesh.rotation.y += dt * 4.5;
-          ch.mesh.scale.setScalar(Math.max(0.05, 1 - p * 0.85));
-        });
-      }
-      if (ex.timer >= ex.duration) { scene.remove(ex.mesh); lengIceBlockExplosions.splice(i, 1); }
+      if (p.life <= 0) { _releaseEmpressMesh(p.mesh); lengIceProjectiles.splice(i, 1); }
     }
 
     for (let i = lengGiantIceBlocks.length - 1; i >= 0; i--) {
       const gb = lengGiantIceBlocks[i];
       gb.timer += dt;
-      if (gb.seal) gb.seal.rotation.z += dt * 1.8;
       if (!gb.impacted) {
         const p = Math.min(1, gb.timer / gb.fallTime);
-        gb.mesh.position.y = gb.gy + 12.0 + (1 - p * p) * 100.0;
+        gb.mesh.userData.anim(p, gb.timer, false);
         if (p >= 1) {
           gb.impacted = true;
           gb.timer = 0;
           AUDIO.bossHeavySlam();
           AUDIO.bossCharge(true);
           camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 3.2);
-          const iceExp = window.Entities3D.createGiantIceBlockExplosionMesh();
-          iceExp.position.set(gb.tx, gb.gy, gb.tz);
-          scene.add(iceExp);
-          lengIceBlockExplosions.push({ mesh: iceExp, timer: 0, duration: 1.85 });
-          spawnRingVfx(new THREE.Vector3(gb.tx, gb.gy + 0.35, gb.tz), 5.0, 44.0, 0x38bdf8, 0.85, 0.45);
-          spawnSparkBurst(new THREE.Vector3(gb.tx, gb.gy + 5.0, gb.tz), 0x9ef6ff, 34, 22.0);
+          gb.mesh.userData.anim(1, gb.fallTime, true);
+          spawnBossVfx('frostBlast', new THREE.Vector3(gb.tx, gb.gy, gb.tz), 1.85);
           if (!player.dead && Math.abs(player.pos.x - gb.tx) <= gb.halfSize && Math.abs(player.pos.z - gb.tz) <= gb.halfSize) {
             damagePlayer(gb.damage, '🧊 冷無霜・50×50大冰塊');
           }
         }
       } else {
-        gb.mesh.scale.multiplyScalar(Math.max(0.1, 1 - dt * 1.35));
         if (gb.timer >= gb.linger) {
-          scene.remove(gb.mesh); scene.remove(gb.warn); lengGiantIceBlocks.splice(i, 1);
+          _releaseEmpressMesh(gb.mesh); lengGiantIceBlocks.splice(i, 1);
         }
       }
     }
@@ -21440,34 +21307,27 @@
     for (let i = lengTenSwords.length - 1; i >= 0; i--) {
       const sw = lengTenSwords[i];
       sw.timer += dt;
-      if (sw.warn) sw.warn.rotation.z += dt * 3.2;
-      if (sw.skyPortal) sw.skyPortal.rotation.z -= dt * 3.6;
+      sw.mesh.userData.anim(sw.impacted ? sw.fallTime + sw.timer : Math.min(sw.timer, sw.fallTime), sw.fallTime, sw.fallTime + sw.linger);
       if (!sw.impacted) {
         const p = Math.min(1, sw.timer / sw.fallTime);
-        sw.mesh.position.y = sw.gy + 2.0 + (1 - p * p) * 68.0;
         if (p >= 1) {
           sw.impacted = true;
           sw.timer = 0;
           AUDIO.hit(true);
-          spawnRingVfx(new THREE.Vector3(sw.tx, sw.gy + 0.25, sw.tz), 1.2, sw.hitRadius + 3.2, 0x7df9ff, 0.82, 0.28);
-          spawnSparkBurst(new THREE.Vector3(sw.tx, sw.gy + 2.0, sw.tz), 0xc8fbff, 12, 9.0);
           if (!player.dead && Math.hypot(player.pos.x - sw.tx, player.pos.z - sw.tz) <= sw.hitRadius) {
             damagePlayer(sw.damage, '⚔️ 冷無霜・十劍天降');
           }
         }
       } else if (sw.timer >= sw.linger) {
-        scene.remove(sw.mesh); scene.remove(sw.warn); if (sw.skyPortal) scene.remove(sw.skyPortal); lengTenSwords.splice(i, 1);
+        _releaseEmpressMesh(sw.mesh); lengTenSwords.splice(i, 1);
       }
     }
 
     for (let i = lengIceDragons.length - 1; i >= 0; i--) {
       const dr = lengIceDragons[i];
       dr.life -= dt;
-      if (dr.portal) {
-        dr.portalLife -= dt;
-        dr.portal.rotation.z += dt * 3.5;
-        if (dr.portalLife <= 0) { scene.remove(dr.portal); dr.portal = null; }
-      }
+      dr.age += dt;
+      dr.mesh.userData.anim(dr.age);
       dr.pos.addScaledVector(dr.dir, dr.speed * dt);
       dr.mesh.position.copy(dr.pos);
       if (dr.mesh.userData && dr.mesh.userData.jaw) {
@@ -21483,11 +21343,10 @@
         player.iceKnockVel.set(dr.dir.x * (dr.knockDist / dur), 0, dr.dir.z * (dr.knockDist / dur));
         player.iceKnockTimer = dur;
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.4);
-        spawnRingVfx(player.pos, 1.5, 20.0, 0x9ef6ff, 0.9, 0.34);
-        spawnSparkBurst(new THREE.Vector3(player.pos.x, player.pos.y + 2.0, player.pos.z), 0xe6fbff, 18, 12.0);
+        spawnBossVfx('frostBlast', player.pos, 1.1, { scale: 0.32 });
         showToast('🐉 慘遭太一冰龍狠咬一口，直接被咬飛 100 公尺並受 7,000 傷！！', 'warn');
       }
-      if (dr.life <= 0) { if (dr.portal) scene.remove(dr.portal); scene.remove(dr.mesh); lengIceDragons.splice(i, 1); }
+      if (dr.life <= 0) { _releaseEmpressMesh(dr.mesh); lengIceDragons.splice(i, 1); }
     }
 
     for (let i = lengFrostGales.length - 1; i >= 0; i--) {
@@ -21495,9 +21354,8 @@
       fg.life -= dt;
       fg.pos.addScaledVector(fg.dir, fg.speed * dt);
       fg.mesh.position.copy(fg.pos);
-      if (fg.mesh.userData && fg.mesh.userData.galeTex) {
-        fg.mesh.userData.galeTex.offset.x = (fg.mesh.userData.galeTex.offset.x + dt * 2.4) % 1;
-      }
+      fg.age += dt;
+      fg.mesh.userData.anim(fg.age, fg.age + fg.life);
       if (!fg.hit && !player.dead) {
         const dx = player.pos.x - fg.pos.x, dz = player.pos.z - fg.pos.z;
         const along = dx * fg.dir.x + dz * fg.dir.z;
@@ -21512,12 +21370,14 @@
           }
         }
       }
-      if (fg.life <= 0) { scene.remove(fg.mesh); lengFrostGales.splice(i, 1); }
+      if (fg.life <= 0) { _releaseEmpressMesh(fg.mesh); lengFrostGales.splice(i, 1); }
     }
 
     for (let i = lengSpikeRings.length - 1; i >= 0; i--) {
       const sr = lengSpikeRings[i];
       sr.timer += dt;
+      sr.age += dt;
+      sr.mesh.userData.anim(sr.impaled ? sr.age : Math.min(sr.age, sr.escapeTime), sr.escapeTime, sr.escapeTime + sr.linger);
       if (!sr.impaled) {
         // 若玩家沒在衝刺，冰刺環會稍微阻擋步行（按 Shift 衝刺立刻暢通衝出！）
         const dist = Math.hypot(player.pos.x - sr.cx, player.pos.z - sr.cz);
@@ -21529,12 +21389,8 @@
         if (sr.timer >= sr.escapeTime) {
           sr.impaled = true;
           sr.timer = 0;
-          const bigSpike = window.Entities3D.createIceSpikeMesh(4.2);
-          bigSpike.position.set(sr.cx, sr.gy, sr.cz);
-          scene.add(bigSpike);
-          sr.impaleMesh = bigSpike;
           AUDIO.bossHeavySlam();
-          spawnRingVfx(new THREE.Vector3(sr.cx, sr.gy + 0.3, sr.cz), 1.5, sr.radius + 4, 0x7df9ff, 0.88, 0.32);
+          camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.2);
           if (!player.dead && Math.hypot(player.pos.x - sr.cx, player.pos.z - sr.cz) <= sr.radius) {
             damagePlayer(sr.damage, '🧊 冷無霜・大冰刺刺穿');
             showToast('💥 未能衝出冰刺包圍圈，遭巨型大冰刺貫穿受 7,000 傷！', 'warn');
@@ -21543,8 +21399,7 @@
           }
         }
       } else if (sr.timer >= sr.linger) {
-        scene.remove(sr.group);
-        if (sr.impaleMesh) scene.remove(sr.impaleMesh);
+        _releaseEmpressMesh(sr.mesh);
         lengSpikeRings.splice(i, 1);
       }
     }
@@ -21552,9 +21407,9 @@
     for (let i = lengDomainSpikes.length - 1; i >= 0; i--) {
       const ds = lengDomainSpikes[i];
       ds.timer += dt;
+      ds.mesh.userData.anim(ds.impacted ? ds.fallTime + ds.timer : Math.min(ds.timer, ds.fallTime), ds.fallTime, ds.fallTime + 0.55);
       if (!ds.impacted) {
         const p = Math.min(1, ds.timer / ds.fallTime);
-        ds.mesh.position.y = ds.gy + 1.5 + (1 - p * p) * 52.0;
         if (p >= 1) {
           ds.impacted = true;
           ds.timer = 0;
@@ -21562,8 +21417,8 @@
             damagePlayer(ds.damage, '❄️ 冰封世界・天降冰刺');
           }
         }
-      } else if (ds.timer >= 0.25) {
-        scene.remove(ds.mesh); scene.remove(ds.warn); lengDomainSpikes.splice(i, 1);
+      } else if (ds.timer >= 0.55) {
+        _releaseEmpressMesh(ds.mesh); lengDomainSpikes.splice(i, 1);
       }
     }
 
@@ -21663,16 +21518,8 @@
           sx = ar.x + Math.cos(a) * r;
           sz = ar.z + Math.sin(a) * r;
         }
-        const warn = new THREE.Mesh(
-          new THREE.RingGeometry(1.8, 3.8, 18),
-          new THREE.MeshBasicMaterial({ color: 0x9ef6ff, transparent: true, opacity: 0.65, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-        );
-        warn.rotation.x = -Math.PI * 0.5; warn.position.set(sx, ar.y + 0.16, sz);
-        scene.add(warn);
-        const sp = window.Entities3D.createIceSpikeMesh(1.65);
-        sp.rotation.x = Math.PI; sp.position.set(sx, ar.y + 54, sz);
-        scene.add(sp);
-        lengDomainSpikes.push({ mesh: sp, warn, tx: sx, tz: sz, gy: ar.y, damage: sk.frostWorldDomain.spikeDamage || 3000, timer: 0, fallTime: 0.58, impacted: false });
+        const sp = bossFxMesh('FrostIcicle', new THREE.Vector3(sx, ar.y, sz)); sp.userData.anim(0, 0.58, 1.13);
+        lengDomainSpikes.push({ mesh: sp, tx: sx, tz: sz, gy: ar.y, damage: sk.frostWorldDomain.spikeDamage || 3000, timer: 0, fallTime: 0.58, impacted: false });
       }
       // 持續冰風吹拂推力＋寒風視覺
       const windAngle = elapsed * 0.45;
@@ -21709,19 +21556,15 @@
           b.stateTimer = 0;
           b.iceAgeRadius = 2.0;
           b.iceAgeHit = false;
-          if (lengIceAgeMesh) scene.remove(lengIceAgeMesh);
-          lengIceAgeMesh = window.Entities3D.createIceAgeSheetMesh();
-          lengIceAgeMesh.position.set(b.pos.x, b.pos.y + 0.18, b.pos.z);
-          scene.add(lengIceAgeMesh);
+          _dropLeng(lengIceAgeMesh);
+          lengIceAgeMesh = bossFxMesh('FrostGlacier', b.pos); lengIceAgeMesh.userData.anim(2, elapsed, 1);
           AUDIO.bossHeavySlam();
-          spawnRingVfx(b.pos, 2.0, 24.0, 0x9ef6ff, 0.9, 0.35);
           showToast('❄️ 【冷無霜・冰河時代】玉手觸地，萬丈堅冰星陣急速蔓延封凍大地！！', 'warn');
         }
       } else {
         b.iceAgeRadius += (sk.iceAge.expandSpeed || 48.0) * dt;
         if (lengIceAgeMesh) {
-          lengIceAgeMesh.scale.set(b.iceAgeRadius, Math.min(22, b.iceAgeRadius * 0.45), b.iceAgeRadius);
-          lengIceAgeMesh.rotation.y += dt * 0.8;
+          lengIceAgeMesh.userData.anim(Math.min(b.iceAgeRadius, sk.iceAge.maxRadius || 56.0), elapsed, 1);
         }
         const pd = Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z);
         if (!b.iceAgeHit && !player.dead && !player.swordFlight && pd <= b.iceAgeRadius) {
@@ -21733,14 +21576,13 @@
           if (lengIceAgeMesh) {
             if (lengIceAgeZones.length >= 2) {
               const oldZ = lengIceAgeZones.shift();
-              if (oldZ && oldZ.mesh) scene.remove(oldZ.mesh);
+              if (oldZ) _dropLeng(oldZ.mesh);
             }
             lengIceAgeZones.push({
               mesh: lengIceAgeMesh,
               cx: lengIceAgeMesh.position.x,
               cz: lengIceAgeMesh.position.z,
-              radius: b.iceAgeRadius,
-              baseScaleY: Math.min(22, b.iceAgeRadius * 0.45),
+              radius: Math.min(b.iceAgeRadius, sk.iceAge.maxRadius || 56.0),
               life: 12.0,
               maxLife: 12.0
             });
@@ -21762,7 +21604,7 @@
           b.stateTimer = sk.frostBeam.duration || 4.5;
           b.beamAimPos.set(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z) + 1.5, player.pos.z);
           b.beamTick = 0.05;
-          if (lengFrostBeamMesh) lengFrostBeamMesh.visible = true;
+          lengFrostBeamMesh = bossFxMesh('FrostRay'); lengFrostBeamHit = bossFxMesh('FrostRayHit');
           AUDIO.bossHeavySlam();
           showToast('❄️ 【冷無霜・冰凍光】極寒追蹤光柱發射（每秒 1,500 傷）！', 'warn');
         }
@@ -21774,17 +21616,13 @@
         b.beamAimPos.y = world.getHeightAt(b.beamAimPos.x, b.beamAimPos.z) + 1.5;
         const mouthPos = new THREE.Vector3(b.pos.x, b.pos.y + 3.4, b.pos.z);
         if (lengFrostBeamMesh) {
-          lengFrostBeamMesh.visible = true;
+          const bAge = (sk.frostBeam.duration || 4.5) - b.stateTimer;
           lengFrostBeamMesh.position.copy(mouthPos);
           lengFrostBeamMesh.lookAt(b.beamAimPos);
-          const bu = lengFrostBeamMesh.userData;
-          if (bu) {
-            bu.outer.rotation.y += dt * 7.5;
-            bu.mid.rotation.y -= dt * 9.5;
-            bu.muzzle.rotation.z += dt * 6.0;
-            if (bu.outerTex) bu.outerTex.offset.y = (bu.outerTex.offset.y - dt * 3.8) % 1;
-            if (bu.beamRings) bu.beamRings.forEach((br, idx) => { br.rotation.z += dt * (idx % 2 === 0 ? 7 : -7); });
-          }
+          lengFrostBeamMesh.scale.z = Math.max(1, mouthPos.distanceTo(b.beamAimPos));
+          lengFrostBeamMesh.userData.anim(bAge);
+          lengFrostBeamHit.position.copy(b.beamAimPos);
+          lengFrostBeamHit.userData.anim(bAge);
         }
         b.beamTick -= dt;
         if (b.beamTick <= 0 && !player.dead) {
@@ -21799,7 +21637,7 @@
           }
         }
         if (b.stateTimer <= 0) {
-          if (lengFrostBeamMesh) lengFrostBeamMesh.visible = false;
+          lengFrostBeamMesh = _dropLeng(lengFrostBeamMesh); lengFrostBeamHit = _dropLeng(lengFrostBeamHit);
           b.state = 'chase';
           b.skillCooldown = 2.0;
         }
@@ -21818,7 +21656,7 @@
           const bx = player.pos.x - Math.sin(player.rotY) * 3.6;
           const bz = player.pos.z - Math.cos(player.rotY) * 3.6;
           b.pos.set(bx, world.getHeightAt(bx, bz), bz);
-          spawnRingVfx(b.pos, 0.8, 7.5, 0x9ef6ff, 0.75, 0.2);
+          spawnBossVfx('frostBlink', b.pos, 0.55);
           AUDIO.dash();
         }
       } else if (b.stateTimer <= 0) {
@@ -21826,7 +21664,7 @@
         b.state = 'chase';
         b.skillCooldown = 2.6;
         const dNow = Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z);
-        spawnRingVfx(b.pos, 1.0, 12.0, 0x7df9ff, 0.85, 0.22);
+        spawnBossVfx('frostCut', new THREE.Vector3(b.pos.x, b.pos.y + 2.2, b.pos.z), 0.5, { rotY: b.rotY, tilt: 0.35, scale: 2 });
         if (!player.dead && player.dashTimer <= 0 && dNow <= (sk.iceSwordShatter.hitRange || 10.5)) {
           startLengShatterExecAnim();
           return;
@@ -21885,15 +21723,18 @@
 
         if (chosen === 'ice_age') {
           b.state = 'ice_age'; b.subPhase = 'windup'; b.stateTimer = 0;
+          spawnBossVfx('frostCharge', new THREE.Vector3(b.pos.x, b.pos.y + 1.2, b.pos.z), sk.iceAge.windup);
           AUDIO.bossCharge(false);
         } else if (chosen === 'frost_beam') {
           b.state = 'frost_beam'; b.subPhase = 'windup'; b.stateTimer = sk.frostBeam.windup || 0.75;
+          spawnBossVfx('frostCharge', b.pos, b.stateTimer, { follow: (e) => e.mesh.position.set(b.pos.x + Math.sin(b.rotY) * 2, b.pos.y + 3.4, b.pos.z + Math.cos(b.rotY) * 2) });
           AUDIO.bossCharge(true);
         } else if (chosen === 'giant_ice_block') {
           _spawnLengGiantIceBlock(player.pos.x, player.pos.z);
           b.skillCooldown = 2.5;
         } else if (chosen === 'ice_sword_shatter') {
           b.state = 'ice_sword_shatter'; b.subPhase = 'warn'; b.stateTimer = sk.iceSwordShatter.behindWarn || 0.38;
+          spawnBossVfx('frostBlink', b.pos, 0.6);
           AUDIO.bossCharge(true);
           showToast('⚠️ 冷無霜眼神驟冷！即將瞬移至你背後 0.1 秒拔劍【冰劍・瞬斬碎身】！！', 'warn');
         } else if (chosen === 'ice_dragon_bite') {
@@ -45247,7 +45088,7 @@
         if (!(redScorpionBoss && redScorpionBoss.iceFreezeTimer > 0) && (_bossShouldTick(redScorpionBoss, 260) || apeIntelCutscene.active || redScorpionBlades.length > 0 || redScorpionSabers.length > 0 || redScorpionTornadoes.length > 0 || redScorpionHoles.length > 0 || (redScorpionBoss && redScorpionBoss.inDesertSeaDomain))) updateRedScorpionBoss(effDt, simElapsed);
         if (!(sandwormKingBoss && sandwormKingBoss.iceFreezeTimer > 0) && (_bossShouldTick(sandwormKingBoss, 560) || sandwormKingTornadoes.length > 0 || (sandwormKingBoss && sandwormKingBoss.engaged))) updateSandwormKingBoss(effDt, simElapsed);
         if (!(garudaPriestBoss && garudaPriestBoss.iceFreezeTimer > 0) && (_bossShouldTick(garudaPriestBoss, 260) || garudaSummonedGuards.length > 0 || garudaBlades.length > 0 || garudaTornadoes.length > 0 || garudaWindWaves.length > 0 || garudaSandHoles.length > 0 || (garudaPriestBoss && garudaPriestBoss.engaged))) updateGarudaPriestBoss(effDt, simElapsed);
-        if (!(lengWushuangBoss && lengWushuangBoss.iceFreezeTimer > 0) && (_bossShouldTick(lengWushuangBoss, 340) || player.pos.z <= -6870 || lengIceProjectiles.length > 0 || lengGiantIceBlocks.length > 0 || lengTenSwords.length > 0 || lengIceDragons.length > 0 || lengFrostGales.length > 0 || lengSpikeRings.length > 0 || lengIceAgeZones.length > 0 || lengIceBlockExplosions.length > 0 || (lengWushuangBoss && (lengWushuangBoss.engaged || lengWushuangBoss.inFrostWorldDomain)))) updateLengWushuangBoss(effDt, simElapsed);
+        if (!(lengWushuangBoss && lengWushuangBoss.iceFreezeTimer > 0) && (_bossShouldTick(lengWushuangBoss, 340) || player.pos.z <= -6870 || lengIceProjectiles.length > 0 || lengGiantIceBlocks.length > 0 || lengTenSwords.length > 0 || lengIceDragons.length > 0 || lengFrostGales.length > 0 || lengSpikeRings.length > 0 || lengIceAgeZones.length > 0 || (lengWushuangBoss && (lengWushuangBoss.engaged || lengWushuangBoss.inFrostWorldDomain)))) updateLengWushuangBoss(effDt, simElapsed);
         if (!(swampDragonBoss && swampDragonBoss.iceFreezeTimer > 0) && (_bossShouldTick(swampDragonBoss, 360) || swampSwordQis.length > 0 || swampBreathOrbs.length > 0 || swampBreathExplosions.length > 0 || (swampDragonBoss && (swampDragonBoss.engaged || swampDragonBoss.inMyriadFireDomain)))) updateSwampDragonBoss(effDt, simElapsed);
         if (!(goldGodBoss && goldGodBoss.iceFreezeTimer > 0) && (_bossShouldTick(goldGodBoss, 360) || goldMyriadSpikes.length > 0 || goldGroundSpikes.length > 0 || goldGodWalls.length > 0 || goldColossalBlocks.length > 0 || goldWaistSlashes.length > 0 || goldIronArrays.length > 0 || goldPhantomFists.length > 0 || (goldGodBoss && (goldGodBoss.engaged || goldGodBoss.inGoldDreamDomain)))) updateGoldGodBoss(effDt, simElapsed);
         if (!(laolaoBoss && laolaoBoss.iceFreezeTimer > 0) && (_bossShouldTick(laolaoBoss, 360) || laolaoGhostHands.length > 0 || laolaoBloodLeafZones.length > 0 || laolaoDecoys.length > 0 || laolaoShadows.length > 0 || laolaoShadowSlashes.length > 0 || (laolaoBoss && (laolaoBoss.engaged || laolaoBoss.inNightmareDomain)))) updateLaolaoBoss(effDt, simElapsed);

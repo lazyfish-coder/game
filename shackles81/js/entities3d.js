@@ -15957,7 +15957,7 @@ window.Entities3D = (() => {
   // flame＝沿 v 方向翻捲並侵蝕邊緣（圓柱、圓錐、球皆可）；pool＝貼地圓盤（裂紋＋亮邊，半徑 1 即判定邊界）
   const _fxTime = { value: 0 };
   const _FX_PAL = { // [亮部, 中間, 暗部, 遮蔽度（0＝純發光、1＝實色）]
-    fire: [0xffd870, 0xff7410, 0xa81402, 0.85], ice: [0xffffff, 0x7fdcff, 0x1560d8, 0.8], sand: [0xffe9b8, 0xd8933c, 0x5e3310, 0.95],
+    fire: [0xffd870, 0xff7410, 0xa81402, 0.85], ice: [0xd2f5ff, 0x3aa6ff, 0x0b48b8, 0.95], sand: [0xffe9b8, 0xd8933c, 0x5e3310, 0.95],
     blood: [0xffd4dc, 0xf01840, 0x48000f, 0.8], ghost: [0xeaffe2, 0x46f090, 0x064a30, 0.7], gold: [0xfff2b8, 0xffb430, 0xc06a08, 0.8]
   };
   const _FX_VS = `varying vec2 vUv; varying vec3 vN, vV;
@@ -16494,6 +16494,212 @@ window.Entities3D = (() => {
     }
   });
 
+  // ── 冷無霜特效：切面冰晶、寒霧與劍光（雪地偏白，主體用實色冰藍，不靠疊加發光） ──
+  const _iceMat = () => _efxG('icemat', () => new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, emissive: 0x1a78cc, emissiveIntensity: 0.42, roughness: 0.12, metalness: 0.15, flatShading: true, side: THREE.DoubleSide }));
+  // 一叢六角冰晶併成一個幾何：list = [x, z, 高, 半徑, 傾斜x, 傾斜z, 底部y]
+  const _gIce = (key, mk) => _efxG('ice_' + key, () => {
+    const P = [], C = [], c0 = [0.09, 0.36, 0.78], c1 = [0.42, 0.78, 1], c2 = [0.95, 1, 1];
+    for (const [x, z, h, r, lx = 0, lz = 0, y = 0] of mk()) {
+      const at = (k, rr, a) => [x + lx * h * k + Math.cos(a) * rr, y + h * k, z + lz * h * k + Math.sin(a) * rr], tip = [x + lx * h, y + h, z + lz * h];
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2 + h, b = a + Math.PI / 3, A = at(0, r, a), B = at(0, r, b), D = at(0.66, r * 0.8, a), E = at(0.66, r * 0.8, b);
+        P.push(...A, ...D, ...B, ...B, ...D, ...E, ...D, ...tip, ...E); C.push(...c0, ...c1, ...c0, ...c0, ...c1, ...c1, ...c1, ...c2, ...c1);
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 3)); g.computeVertexNormals(); return g;
+  });
+  const _ice = (f, key, mk, parent) => { const m = new THREE.Mesh(_gIce(key, mk), _iceMat()); (parent || f.g).add(m); return m; };
+  const _hsh = (i) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
+  // 放射冰叢：n 根、分佈半徑 r0~r1、高 h、向外傾 lean
+  const _iceRing = (n, r0, r1, h, w, lean, seed = 0) => () => Array.from({ length: n }, (_, i) => { const a = i * 2.39996 + seed, k = _hsh(i + seed), r = r0 + (r1 - r0) * Math.sqrt((i + 0.5) / n); return [Math.cos(a) * r, Math.sin(a) * r, h * (0.55 + k * 0.75), w * (0.7 + _hsh(i * 3 + seed) * 0.7), Math.cos(a) * lean, Math.sin(a) * lean]; });
+  // 月牙：弧面平躺於 xz，凸面朝 +z
+  const _gArc = () => _efxG('frostarc', () => {
+    const N = 40, P = [], U = [], I = [];
+    for (let i = 0; i <= N; i++) { const t = i / N, a = (t - 0.5) * 2.7, k = Math.sin(t * Math.PI), ro = 1, ri = 1 - 0.42 * k; for (const [r, v] of [[ri, 0], [ro, 1]]) { P.push(Math.sin(a) * r, 0, Math.cos(a) * r - 0.55); U.push(t, v); } if (i < N) { const j = i * 2; I.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+  });
+
+  // 【冰劍氣】雙層月牙劍光，後拖三道殘影；+z 為飛行方向；anim(age)
+  function createFrostSlashMesh() {
+    const f = _efx(), tilt = new THREE.Group(); f.g.add(tilt); tilt.rotation.z = 0.42;
+    const gh = [0, 1, 2].map((i) => { const m = _fxAdd(f, 'flame', _gArc(), 'ice', { p: 9, s: 1.2, spd: 1.6, tip: -0.6, bias: 0.3 - i * 0.12, a: 0.25, b: 0.01, rim: 0 }, tilt); m.scale.set(3.4 - i * 0.35, 1, 3.4 - i * 0.2); m.position.z = -i * 1.5; return m; });
+    const body = f.mesh(_gArc(), 0x2f9dff, 0.85, null, tilt), edge = f.mesh(_gArc(), 0xffffff, 1, null, tilt), pt = f.points(_gCloud('ball', 26), 0x7fd8ff, 0.9, 0.7);
+    body.scale.set(3.5, 1, 3.6); body.position.y = 0.06; edge.scale.set(3.1, 1, 2.5); edge.position.set(0, 0.12, 0.35); pt.scale.set(2.6, 1.2, 3.5); pt.position.z = -3.5;
+    f.g.userData.anim = (age) => { const s = _easeOut(age / 0.12); tilt.scale.set(s, 1, s); gh.forEach((m, i) => m.o(0.95 - i * 0.28)); pt.rotation.z = age * 8; };
+    return f.g;
+  }
+
+  // 【大冰塊】50×50m 方形預警（判定即此方框）＋墜落冰山；anim(p, age, 已落地)
+  function createFrostBlockMesh() {
+    const f = _efx(), H = 25;
+    const fill = _fxAdd(f, 'flame', _gFlat(), 'ice', { p: 9, s: 9, spd: 0.8, tip: 0, bias: -0.02, a: 0.01, b: 0.01, rim: 0 }), seal = f.mesh(_gFlat(), 0x2f9dff, 0, _texSeal(true)), sweep = f.mesh(_gFlat(), 0x1f7fff, 0);
+    const edge = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([x, z]) => { const m = f.mesh(_gFlat(), 0x1f8fff, 1); m.position.set(x * H, 0.5, z * H); m.scale.set(x ? 0.9 : 50.9, 1, x ? 50.9 : 0.9); return m; });
+    const cor = _ice(f, 'corner', () => [[H, H], [H, -H], [-H, H], [-H, -H]].flatMap(([x, z]) => [[x, z, 9, 1.3], [x + 1.6, z, 5, 0.8, 0.25, 0], [x, z - 1.6, 4.2, 0.8, 0, -0.25]]));
+    const berg = new THREE.Group(); f.g.add(berg);
+    const core = new THREE.Mesh(_efxG('bergcore', () => { const g = new THREE.BoxGeometry(47, 22, 47, 5, 3, 5), p = g.attributes.position; if (g.index) for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), s = Math.round(x * 7 + y * 13 + z * 29), q = 1 - 0.16 * Math.abs(y) / 11 - _hsh(s) * 0.1; p.setXYZ(i, x * q, y + (_hsh(s + 5) - 0.5) * 5, z * q); } g.computeVertexNormals(); return g; }), new THREE.MeshStandardMaterial({ color: 0x8fd6ff, emissive: 0x1a78cc, emissiveIntensity: 0.4, roughness: 0.14, metalness: 0.15, flatShading: true })); berg.add(core);
+    const dn = _ice(f, 'bergdown', _iceRing(20, 2, 21, 13, 3.4, 0.12, 3), berg), up = _ice(f, 'bergup', _iceRing(18, 0, 20, 12, 3.6, 0.28, 9), berg); dn.rotation.x = Math.PI; dn.position.y = -8; up.position.y = 8;
+    const tail = _fxAdd(f, 'flame', _gVase(), 'ice', { p: 12, s: 2, spd: 2.6, tip: 0.75, bias: 0.3, a: 0.05, b: 0.6 }, berg); tail.scale.set(27, 80, 27); tail.position.y = 36;
+    fill.scale.set(50, 1, 50); fill.position.y = 0.3; seal.scale.set(48, 1, 48); seal.position.y = 0.42; sweep.position.y = 0.36;
+    f.g.userData.anim = (p, age, done) => {
+      const k = done ? 0 : _sat(age / 0.15); fill.o(k * 0.75); seal.rotation.y = age * 1.4; seal.material.opacity = k * 0.8; sweep.scale.set(50 * p + 0.1, 1, 50 * p + 0.1); sweep.material.opacity = k * 0.3;
+      edge.forEach((m) => { m.material.opacity = k * (0.7 + 0.3 * Math.sin(age * 22)); }); cor.scale.y = _easeOut(age / 0.25) + 0.01; cor.visible = berg.visible = !done;
+      berg.position.y = 13 + (1 - p * p) * 100; berg.rotation.y = (1 - p) * 0.5;
+    };
+    return f.g;
+  }
+
+  // 【十劍天降】天門、落劍、霜圈（半徑 5.2m）與落地冰花合為一體；anim(age, fall, life 總長)
+  const _gFrostSword = () => _efxG('frostsword', () => {
+    const W = 0xeaffff, L = 0x9fe2ff, B = 0x2f8fe0, D = 0x1c4f9c;
+    return _loftBuilder().loft([[0, 0, 0, 0.05, 0.05, W], [0, 2.4, 0, 1.15, 0.34, W], [0, 5, 0, 1.0, 0.36, L], [0, 12, 0, 1.3, 0.46, L], [0, 13.2, 0, 0.9, 0.6, B]], { seg: 4, sub: 2 })
+      .loft([[-3.6, 14.6, 0, 0.05, 0.05, W], [-1.9, 13.5, 0, 0.42, 0.5, B], [0, 13.2, 0, 0.7, 0.85, D], [1.9, 13.5, 0, 0.42, 0.5, B], [3.6, 14.6, 0, 0.05, 0.05, W]], { seg: 6, sub: 2 })
+      .loft([[0, 13.3, 0, 0.36, 0.36, D], [0, 16.4, 0, 0.3, 0.3, D], [0, 17, 0, 0.72, 0.72, L], [0, 18.2, 0, 0.04, 0.04, W]], { seg: 6, sub: 2 }).build();
+  });
+  function createFrostSwordMesh() {
+    const f = _efx(), R = 5.2;
+    const pool = _fxAdd(f, 'pool', _gFlat(), 'ice', { s: 2.2, bias: 0 }), ring = f.mesh(_gFlat(), 0x1f8fff, 0, _texRing()), gate = f.mesh(_gFlat(), 0x2f9dff, 0, _texSeal(true)), gl = f.sprite(0x4ab8ff, 0, 20);
+    const sw = new THREE.Group(); f.g.add(sw); sw.add(new THREE.Mesh(_gFrostSword(), _iceMat()));
+    const tr = _fxAdd(f, 'flame', _gCyl(), 'ice', { p: 6, s: 2.4, spd: 3, tip: 0.8, bias: 0.4, a: 0.02, b: 0.6 }, sw), fl = _ice(f, 'swordburst', _iceRing(14, 1.6, 4.6, 4.4, 0.62, 0.42, 5)), wv = _fxAdd(f, 'flame', _gCyl(), 'ice', { p: 14, s: 1, spd: 1.8, tip: 0.8, bias: 0.4, a: 0.05, b: 0.6, rim: 0.3 }), rg = f.mesh(_gFlat(), 0x3aa8ff, 0, _texRing());
+    pool.scale.set(R * 2.1, 1, R * 2.1); pool.position.y = 0.25; ring.position.y = 0.35; rg.position.y = 0.4; gate.position.y = gl.position.y = 66; tr.scale.set(1.9, 34, 1.9); tr.position.y = 18;
+    f.g.userData.anim = (age, fall, life) => {
+      const p = _sat(age / fall), t = age - fall, end = _sat((life - age) / 0.25), q = _easeOut(t / 0.3);
+      pool.fill(0.15 + p * 0.85); pool.o((0.55 + p * 0.45) * end); _setRingR(ring, R + (1 - p) * 5); ring.material.opacity = t > 0 ? 0 : 1;
+      gate.scale.set(17 * _easeOut(age / 0.2) + 0.1, 1, 17 * _easeOut(age / 0.2) + 0.1); gate.rotation.y = -age * 4; gate.material.opacity = gl.material.opacity = _sat(1 - t * 4);
+      sw.position.y = t > 0 ? -1.6 : (1 - p * p) * 66; sw.rotation.y = age * (t > 0 ? 0 : 6); sw.scale.setScalar(Math.max(0.01, end)); tr.o(t > 0 ? _sat(1 - t * 5) : 1);
+      fl.visible = t > 0; fl.scale.set(0.6 + q * 0.4, Math.max(0.01, q * end), 0.6 + q * 0.4); wv.scale.set(1 + q * 7, 3.4, 1 + q * 7); wv.position.y = 1.7; wv.o(t > 0 ? _sat(1 - t * 2.4) : 0); _setRingR(rg, 1 + q * 8); rg.material.opacity = t > 0 ? _sat(1 - t * 2.6) : 0;
+    };
+    return f.g;
+  }
+
+  // 【冰封世界・天降冰刺】半徑 4m；anim(age, fall, life)
+  function createFrostIcicleMesh() {
+    const f = _efx(), R = 4;
+    const pool = _fxAdd(f, 'pool', _gFlat(), 'ice', { s: 2, bias: 0 }), ring = f.mesh(_gFlat(), 0x1f8fff, 0, _texRing()), g = new THREE.Group(); f.g.add(g);
+    const ic = _ice(f, 'icicle', () => [[0, 0, 9, 1.1], [0.9, 0.3, 5.5, 0.6, 0.05, 0], [-0.8, 0.5, 6, 0.6, -0.05, 0.02], [0, -0.9, 5, 0.55, 0, -0.06]], g), tr = _fxAdd(f, 'flame', _gCyl(), 'ice', { p: 6, s: 2, spd: 3, tip: 0.8, bias: 0.3, a: 0.02, b: 0.6 }, g), fl = _ice(f, 'icicleburst', _iceRing(9, 0.8, 3.2, 3.2, 0.5, 0.5, 2));
+    ic.rotation.x = Math.PI; ic.position.y = 9; tr.scale.set(1.3, 22, 1.3); tr.position.y = 14; pool.scale.set(R * 2.1, 1, R * 2.1); pool.position.y = 0.2; ring.position.y = 0.28;
+    f.g.userData.anim = (age, fall, life) => { const p = _sat(age / fall), t = age - fall, end = _sat((life - age) / 0.2), q = _easeOut(t / 0.15); pool.fill(0.15 + p * 0.85); pool.o((0.5 + p * 0.5) * end); _setRingR(ring, R + (1 - p) * 4); ring.material.opacity = t > 0 ? 0 : 1; g.visible = t <= 0; g.position.y = (1 - p * p) * 52; fl.visible = t > 0; fl.scale.set(1, Math.max(0.01, q * end), 1); };
+    return f.g;
+  }
+
+  // 【太一冰龍】龍身外裹寒流與冰晶尾跡；anim(age)
+  function createFrostDragonMesh() {
+    const f = _efx(), d = createIceDragonMesh(1.45), g = new THREE.Group(); f.g.add(d, g); g.rotation.x = -Math.PI / 2;
+    const a = _fxAdd(f, 'flame', _gSpike(), 'ice', { p: 8, s: 3, spd: 4, tip: 0.5, bias: 0.3, a: 0.05, b: 0.4, rim: 0.8 }, g), hx = [0, 1].map((i) => f.mesh(_gHelix(4, 0.35, true), i ? 0x8fe0ff : 0x2f9dff, 0.85, _texLine())), pt = f.points(_gCloud('column', 60), 0x6fd0ff, 0.95, 1.1, g), rg = [0, 1].map(() => { const m = f.mesh(_gFlat(), 0x3aa8ff, 0, _texRing()); m.rotation.x = Math.PI / 2; return m; });
+    a.scale.set(6.5, 44, 6.5); a.position.y = 17; pt.scale.set(5, 34, 5); hx.forEach((h) => { h.scale.set(6, 6, -36); h.position.z = 5; });
+    f.g.userData.anim = (age) => { const k = _easeOut(age / 0.3); d.scale.setScalar(k); a.o(k); hx.forEach((h, i) => { h.rotation.z = age * 6 + i * Math.PI; }); pt.rotation.y = age * 3; rg.forEach((r, i) => { const q = (age * 2 + i / 2) % 1; r.position.z = 5 - q * 34; _setRingR(r, 5 + q * 6); r.material.opacity = (1 - q) * k; }); };
+    f.g.userData.jaw = d.userData.jaw; f.g.userData.segments = d.userData.segments;
+    return f.g;
+  }
+
+  // 【冰氣】48m 寬的冰風牆：三層翻湧寒霧，浪頭帶著一排破土冰晶；+z 為前進方向；anim(age, life 總長)
+  function createFrostWallMesh() {
+    const f = _efx();
+    const L = [[0, 15, 0.35], [-3, 11, 0.45], [-6.5, 7, 0.35], [2.2, 6, 0.3]].map(([z, h, b]) => { const m = _fxAdd(f, 'flame', _gFace(), 'ice', { p: 14, s: 1.2, spd: 1.7 + h * 0.04, tip: 0.65, bias: b, a: 0.03, b: 0.4, rim: 0 }); m.scale.set(48, h, 1); m.position.set(0, h / 2 - 0.3, z); m.rotation.x = 0.12; return m; });
+    const row = [0, 1].map((k) => _ice(f, 'wallrow' + k, () => Array.from({ length: 15 }, (_, i) => [-23 + i * 3.28, _hsh(i + k * 40) * 2.6 - 1 - k * 2.6, 3 + _hsh(i * 2 + k * 9) * 4.5, 0.8 + _hsh(i + 7) * 0.5, (_hsh(i * 5) - 0.5) * 0.4, 0.45]))), pt = f.points(_gCloud('ball', 90), 0x6fd0ff, 0.95, 1.2), bar = f.mesh(_gFlat(), 0x1f8fff, 0.9), wake = _fxAdd(f, 'flame', _gFlat(), 'ice', { p: 12, s: 3, spd: -2.5, tip: 0, bias: 0.1, a: 0.3, b: 0.05, rim: 0 });
+    pt.scale.set(24, 9, 5); pt.position.y = 6; bar.scale.set(48, 1, 0.8); bar.position.set(0, 0.35, 3.6); wake.scale.set(48, 1, 18); wake.position.set(0, 0.25, -8);
+    f.g.userData.anim = (age, total) => { const k = _easeOut(age / 0.3) * _sat((total - age) / 0.4); L.forEach((m) => { m.o(k); }); wake.o(k * 0.8); bar.material.opacity = k * 0.9; pt.material.opacity = k; pt.position.x = Math.sin(age * 7) * 2; row.forEach((r, i) => { r.scale.y = Math.max(0.01, k * (0.85 + 0.3 * Math.sin(age * 15 + i * 2.4))); }); };
+    return f.g;
+  }
+
+  // 【冰刺圍殺】半徑 11.5m 冰牢逐漸合攏，時限到中央巨晶穿出；anim(age, escape, life)
+  function createFrostPrisonMesh() {
+    const f = _efx(), R = 11.5;
+    const pool = _fxAdd(f, 'pool', _gFlat(), 'ice', { s: 3.2, bias: -0.05 }), ring = f.mesh(_gFlat(), 0x1f8fff, 0, _texRing()), wall = _fxAdd(f, 'flame', _gCyl(), 'ice', { p: 18, s: 1.2, spd: 1.2, tip: 0.8, bias: 0.25, a: 0.05, b: 0.6, rim: 0.3 });
+    const cage = [0, 1].map((k) => _ice(f, 'cage' + k, () => Array.from({ length: 14 }, (_, i) => { const a = (i + k * 0.5) / 14 * Math.PI * 2, h = k ? 3 : 6, r = R + (k ? 0.9 : 0); return [Math.cos(a) * r, Math.sin(a) * r, h * (0.8 + _hsh(i + k * 9) * 0.5), k ? 0.7 : 1.05, -Math.cos(a) * (k ? -0.25 : 0.3), -Math.sin(a) * (k ? -0.25 : 0.3)]; })));
+    const big = _ice(f, 'impale', () => [[0, 0, 23, 2.1], [2.8, 0.8, 15, 1.4, 0.2, 0.05], [-2.4, 1.6, 17, 1.8, -0.18, 0.1], [0.4, -2.8, 14, 1.6, 0.03, -0.22], [-1.6, -1.9, 10, 1.3, -0.3, -0.28], [2.2, -2.1, 10, 1.3, 0.35, -0.25], [1.4, 3, 11, 1.3, 0.15, 0.36], ..._iceRing(14, 4.5, 9.8, 6.5, 0.95, 0.35, 4)()]), rg = f.mesh(_gFlat(), 0x3aa8ff, 0, _texRing()), mist = _fxAdd(f, 'flame', _gVase(), 'ice', { p: 10, s: 1.6, spd: 2.4, tip: 0.8, bias: 0.35, a: 0.05, b: 0.6 });
+    pool.scale.set(R * 2.1, 1, R * 2.1); pool.position.y = 0.25; ring.position.y = 0.35; _setRingR(ring, R); rg.position.y = 0.45; wall.scale.set(R, 5, R); wall.position.y = 2.5;
+    f.g.userData.anim = (age, esc, life) => {
+      const w = _sat(age / esc), t = age - esc, end = _sat((life - age) / 0.3), q = _easeOut(t / 0.12), g = _easeOut(age / 0.22);
+      pool.fill(0.05 + w * 0.95); pool.o((0.5 + w * 0.5) * end); ring.material.opacity = end * (0.65 + 0.35 * Math.sin(age * (14 + w * 22))); wall.o(end * 0.8);
+      cage.forEach((c, i) => { c.scale.set(1, Math.max(0.01, g * end), 1); c.rotation.y = Math.sin(age * 40 + i) * 0.006 * w; });
+      big.visible = t > 0; big.scale.set(0.7 + q * 0.3, Math.max(0.01, q * end), 0.7 + q * 0.3); _setRingR(rg, 2 + _easeOut(t / 0.5) * 16); rg.material.opacity = t > 0 ? _sat(1 - t * 2) : 0; mist.scale.set(9, 20, 9); mist.position.y = 10; mist.o(t > 0 ? _sat(1 - t * 1.6) : 0);
+    };
+    return f.g;
+  }
+
+  // 【冰河時代】冰面與冰晶隨半徑一路竄起（最大 56m）；anim(R 目前半徑, age, fade)
+  function createFrostGlacierMesh() {
+    const f = _efx(), M = 56;
+    const pool = _fxAdd(f, 'pool', _gFlat(), 'ice', { s: 8, bias: 0.05, spd: 0.4 }), seal = f.mesh(_gFlat(), 0x2f9dff, 0, _texSeal(true)), ring = f.mesh(_gFlat(), 0x1f8fff, 0, _texRing()), wall = _fxAdd(f, 'flame', _gCyl(), 'ice', { p: 40, s: 1.1, spd: 1.6, tip: 0.7, bias: 0.45, a: 0.03, b: 0.6, rim: 0.2 });
+    const bands = [8, 16, 24, 32, 40, 48, 54].map((r, b) => ({ r, m: _ice(f, 'glacier' + b, () => Array.from({ length: 7 + b * 2 }, (_, i) => { const a = (i + _hsh(i + b * 31) * 0.7) / (7 + b * 2) * Math.PI * 2, q = r + (_hsh(i * 7 + b) - 0.5) * 5, k = _hsh(i * 3 + b * 11); return [Math.cos(a) * q, Math.sin(a) * q, 1.6 + k * k * (3 + b * 0.9), 0.6 + k * 0.7, Math.cos(a) * 0.35, Math.sin(a) * 0.35]; })) }));
+    pool.position.y = 0.15; seal.position.y = 0.25; ring.position.y = 0.4;
+    f.g.userData.anim = (R, age, fade = 1) => {
+      const w = _sat((M - R) / 6); pool.scale.set(R * 2.1, 1, R * 2.1); pool.o(fade * 0.9); seal.scale.set(R * 1.3, 1, R * 1.3); seal.rotation.y = age * 0.25; seal.material.opacity = fade * 0.55; _setRingR(ring, R); ring.material.opacity = 0.35 * fade + w * 0.65;
+      wall.scale.set(R, 9, R); wall.position.y = 4.5; wall.o(w); bands.forEach(({ r, m }) => { const k = _easeOut((R - r) / 7) * fade; m.visible = k > 0.01; m.scale.y = Math.max(0.01, k * (1 + 0.5 * Math.sin(Math.PI * _sat((R - r) / 14)))); });
+    };
+    return f.g;
+  }
+
+  // 【冰凍光】沿 +z（scale.z＝長度），可見半徑＝判定半徑 3.6m；anim(age)
+  function createFrostRayMesh() {
+    const f = _efx();
+    const o1 = _fxAdd(f, 'flame', _gPipe(), 'ice', { p: 6, s: 7, spd: 8, tip: 0, bias: 0.3, a: 0.01, b: 0.01, rim: 0.7 }), o2 = _fxAdd(f, 'flame', _gPipe(), 'ice', { p: 4, s: 6, spd: 13, tip: 0, bias: 0.85, a: 0.01, b: 0.01, rim: 1.6 });
+    const hx = [0, 1, 2].map((i) => f.mesh(_gHelix(7, 0.35, false), i === 1 ? 0x9ff0ff : 0x1f8fff, 0.95, _texLine())), seal = [0, 1].map((i) => { const m = f.mesh(_gFace(), i ? 0x7fdcff : 0x2f9dff, 1, _texSeal(true)); m.position.z = i ? 0.02 : 0; return m; }), gl = f.sprite(0x4ab8ff, 0.9, 13), rg = [0, 1, 2].map(() => { const m = f.mesh(_gFlat(), 0x3aa8ff, 0.8, _texRing()); m.rotation.x = Math.PI / 2; return m; });
+    f.g.userData.anim = (age) => { const s = _easeOut(age / 0.2) * (1 + Math.sin(age * 31) * 0.05); o1.scale.set(3.6 * s, 3.6 * s, 1); o2.scale.set(1.9 * s, 1.9 * s, 1); hx.forEach((h, i) => { h.scale.set(3.9 * s, 3.9 * s, 1); h.rotation.z = -age * 8 + i * 2.1; }); seal.forEach((m, i) => { m.scale.set((13 - i * 5) * s, (13 - i * 5) * s, 1); m.rotation.z = age * (i ? -4 : 3); }); rg.forEach((r, i) => { const q = (age * 1.8 + i / 3) % 1; r.position.z = q; _setRingR(r, 4 + q * 2.5); r.material.opacity = 1 - q; }); gl.scale.setScalar(12 + Math.sin(age * 38) * 2); };
+    return f.g;
+  }
+  function createFrostRayHitMesh() {
+    const f = _efx();
+    const pool = _fxAdd(f, 'pool', _gFlat(), 'ice', { s: 2.4, bias: 0.1 }), spl = _fxAdd(f, 'flame', _gVase(), 'ice', { p: 8, s: 1.6, spd: 3, tip: 0.8, bias: 0.4, a: 0.2, b: 0.6 }), cr = _ice(f, 'rayhit', _iceRing(16, 1.5, 5.4, 4.6, 0.6, 0.5, 8)), rg = f.mesh(_gFlat(), 0x3aa8ff, 0, _texRing()), pt = f.points(_gCloud('column', 46), 0x6fd0ff, 0.95, 1.1);
+    pool.scale.set(12.4, 1, 12.4); pool.position.y = -1.1; cr.position.y = -1.6; spl.position.y = 3; rg.position.y = -0.9; pt.scale.set(6, 10, 6);
+    f.g.userData.anim = (age) => { const q = (age * 2.2) % 1; spl.scale.set(5.5, 8.5, 5.5); cr.scale.set(1, _easeOut(age / 0.3) * (0.9 + 0.12 * Math.sin(age * 25)) + 0.01, 1); cr.rotation.y = Math.floor(age * 6) * 1.3; _setRingR(rg, 2 + q * 8); rg.material.opacity = 1 - q; pt.rotation.y = age * 5; pt.position.y = (age * 14) % 4 - 1; };
+    return f.g;
+  }
+
+  // 【領域・冰封世界】擴張中的寒冰穹頂（單位半徑）；fade(v)、anim(age)
+  function createFrostDomeMesh() {
+    const f = _efx();
+    const a = _fxAdd(f, 'flame', _gBall(), 'ice', { p: 12, s: 5, spd: 0.7, tip: 0, bias: 0.35, a: 0.01, b: 0.01, rim: 0.15 }), b = _fxAdd(f, 'flame', _gBall(), 'ice', { p: 24, s: 9, spd: -1.1, tip: 0, bias: 0.1, a: 0.01, b: 0.01, rim: 0.1 }), hx = [0, 1].map((i) => { const h = f.mesh(_gHelix(3, 0.2, false), i ? 0x9ff0ff : 0x1f8fff, 0.9, _texLine()); h.rotation.x = -Math.PI / 2; return h; }); b.scale.setScalar(1.02);
+    f.g.userData.fade = (v) => { a.o(v); b.o(v * 0.8); hx.forEach((h) => { h.material.opacity = v * 0.9; }); };
+    f.g.userData.anim = (age) => { a.rotation.y = age * 0.8; b.rotation.y = -age * 1.2; hx.forEach((h, i) => { h.scale.set(1.04, 1.04, 1); h.position.y = -0.1; h.rotation.z = age * (i ? -3 : 3); }); };
+    return f.g;
+  }
+
+  Object.assign(EMPRESS_FX, {
+    // 內圈冰晶刻意壓低：玩家常站在正中央，太高會把鏡頭整個擋住
+    // 冰山炸裂：冰晶由內而外破土，寒潮外推（原尺寸對應 50×50m）
+    frostBlast() {
+      const f = _efx();
+      const B = [[6, 8, 3.2, 1, 0.4], [13, 12, 3.6, 1.1, 0.5], [24, 20, 14, 1.8, 0.45]].map(([r, n, h, w, l], b) => ({ d: b * 0.07, m: _ice(f, 'blast' + b, _iceRing(n, r - 4, r + 4, h, w, l, b * 5 + 1)) }));
+      const wv = [0, 1].map((i) => _fxAdd(f, 'flame', _gCyl(), 'ice', { p: 30, s: 1, spd: 1.5 + i, tip: 0.8, bias: 0.45, a: 0.03, b: 0.6, rim: 0.25 })), col = _fxAdd(f, 'flame', _gVase(), 'ice', { p: 12, s: 1.8, spd: 2.4, tip: 0.7, bias: 0.4, a: 0.03, b: 0.6 }), rg = f.mesh(_gFlat(), 0x2f9dff, 0, _texRing()), ck = f.mesh(_gFlat(), 0x1f8fff, 0, _texCrack()), fl = f.sprite(0xdff6ff, 0, 60), pt = f.points(_gCloud('ball', 120), 0x6fd0ff, 0, 2), deb = _fxDebris(f, 16, _iceMat(), 2.3, 30, _gIce('shard', () => [[0, 0, 1.6, 0.6], [0, 0, 1, 0.6, 0.2, 0, -0.8]]));
+      rg.position.y = 0.7; ck.position.y = 0.6; fl.position.y = 8; pt.position.y = 8;
+      f.g.userData.anim = (p, age) => {
+        const e = _easeOut(p), k = _sat((1 - p) * 2), end = _sat((0.75 - p) * 5); B.forEach(({ d, m }) => { m.scale.y = Math.max(0.01, _easeOut((age - d) / 0.16) * end); });
+        wv.forEach((w, i) => { const r = 8 + e * (32 - i * 9); w.scale.set(r, (15 - i * 4) * (0.35 + k * 0.65), r); w.position.y = w.scale.y / 2; w.o(k); }); col.scale.set(17, 46 * _easeOut(age / 0.3) + 0.1, 17); col.position.y = col.scale.y / 2; col.o(_sat(1 - p * 1.7));
+        _setRingR(rg, 6 + e * 38); rg.material.opacity = k; ck.scale.set(76, 1, 76); ck.material.opacity = k; fl.material.opacity = _sat(1 - p * 6); fl.scale.setScalar(50 + p * 80); pt.scale.setScalar(8 + e * 30); pt.material.opacity = k; deb(age);
+      };
+      return f.g;
+    },
+    // 寒氣匯聚（冰凍光／冰河時代蓄力）
+    frostCharge() {
+      const f = _efx();
+      const pt = f.points(_gCloud('ball', 90), 0x4ab8ff, 0, 0.9), gl = f.sprite(0x2f9dff, 0, 9), hot = f.sprite(0xffffff, 0, 3), seal = f.sprite(0x2f9dff, 0, 8, _texSeal(true)), rg = [0, 1].map(() => f.sprite(0x3aa8ff, 0, 10, _texRing()));
+      f.g.userData.anim = (p, age) => { const k = _sat(p * 6) * _sat((1 - p) * 10), q = (age * 1.9) % 1; pt.scale.setScalar(0.8 + (1 - q) * 11); pt.rotation.set(age, age * 3, 0); pt.material.opacity = k; gl.scale.setScalar(5 + p * 8); gl.material.opacity = k * 0.8; hot.scale.setScalar(1 + p * 4); hot.material.opacity = k * p; seal.scale.setScalar(4 + p * 9); seal.material.rotation = age * 5; seal.material.opacity = k; rg.forEach((r, i) => { const c = 1 - (age * 1.5 + i / 2) % 1; r.scale.setScalar(3 + c * 18); r.material.opacity = k * (1 - c); }); };
+      return f.g;
+    },
+    // 寒霜龍門（直立，+z 朝目標）
+    frostGate() {
+      const f = _efx();
+      const s = [0, 1].map((i) => { const m = f.mesh(_gFace(), i ? 0x7fdcff : 0x1f8fff, 0, _texSeal(true)); m.position.z = i * 0.4; return m; }), vx = _fxAdd(f, 'pool', _gFlat(), 'ice', { s: 3, bias: 0.25, spd: 4 }), hold = new THREE.Group(); f.g.add(hold); hold.rotation.x = Math.PI / 2; const cr = _ice(f, 'gate', () => Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return [Math.cos(a) * 8.4, Math.sin(a) * 8.4, 2.6 + _hsh(i) * 2.4, 0.75, Math.cos(a) * 1.1, Math.sin(a) * 1.1]; }), hold); vx.rotation.x = Math.PI / 2; vx.position.z = -0.3;
+      f.g.userData.anim = (p, age) => { const k = _easeOut(age / 0.18) * _sat((1 - p) * 5); s.forEach((m, i) => { m.scale.set((21 - i * 8) * k + 0.1, (21 - i * 8) * k + 0.1, 1); m.rotation.z = age * (i ? -5 : 3); m.material.opacity = k; }); vx.scale.set(17 * k + 0.1, 1, 17 * k + 0.1); vx.o(k); cr.scale.setScalar(Math.max(0.01, k)); };
+      return f.g;
+    },
+    // 劍光一閃：opts.tilt 為傾角
+    frostCut() {
+      const f = _efx(), g = new THREE.Group(); f.g.add(g);
+      const a = f.mesh(_gArc(), 0x2f9dff, 0, null, g), b = f.mesh(_gArc(), 0xffffff, 0, null, g), ln = f.mesh(_gFlat(), 0xe6fbff, 0, _texLine(), g), st = f.sprite(0xdff6ff, 0, 4); b.position.y = 0.05;
+      f.g.userData.anim = (p, age, el, o) => { const e = _easeOut(p * 2.2), k = _sat((1 - p) * 1.8); g.rotation.set(0, (e - 0.5) * 2.4, o.tilt || 0); a.scale.set(5 * e + 0.1, 1, 5 * e + 0.1); b.scale.set(4.9 * e + 0.1, 1, 4.2 * e + 0.1); a.material.opacity = k * 0.9; b.material.opacity = k; ln.scale.set(11 * e, 1, 0.5 * k + 0.01); ln.material.opacity = k; st.scale.setScalar(1 + 5 * k); st.material.opacity = _sat(1 - p * 3); };
+      return f.g;
+    },
+    // 瞬移：身形碎成冰晶
+    frostBlink() {
+      const f = _efx();
+      const cr = _ice(f, 'blink', _iceRing(10, 0.4, 2.2, 5, 0.42, 0.25, 6)), au = _fxAdd(f, 'flame', _gVase(), 'ice', { p: 6, s: 1.6, spd: 2.2, tip: 0.8, bias: 0.4, a: 0.1, b: 0.6 }), rg = f.mesh(_gFlat(), 0x2f9dff, 0, _texRing()), pt = f.points(_gCloud('ball', 40), 0x6fd0ff, 0, 0.8); rg.position.y = 0.3; pt.position.y = 2.4;
+      f.g.userData.anim = (p, age) => { const k = _sat((1 - p) * 2), e = _easeOut(p); cr.scale.y = Math.max(0.01, _easeOut(age / 0.08) * _sat((1 - p) * 3)); au.scale.set(2.6, 7, 2.6); au.position.y = 3.5; au.o(k); _setRingR(rg, 0.5 + e * 7); rg.material.opacity = k; pt.scale.setScalar(1 + e * 5); pt.material.opacity = k; };
+      return f.g;
+    }
+  });
+
   function createEmpressFx(kind) { return EMPRESS_FX[kind](); }
 
   // 【九尾魂燈】魂火彈：白熱核心＋藍焰光暈＋雙螺旋拖尾
@@ -16846,6 +17052,7 @@ window.Entities3D = (() => {
     createGiantSandwormMesh,
     createSandwormKingMesh,
     createSandwormSandBeamMesh,
+    createFrostSlashMesh, createFrostBlockMesh, createFrostSwordMesh, createFrostIcicleMesh, createFrostDragonMesh, createFrostWallMesh, createFrostPrisonMesh, createFrostGlacierMesh, createFrostRayMesh, createFrostRayHitMesh, createFrostDomeMesh,
     createWormCraterMesh, createWormTailWarnMesh, createWormLaneMesh, createWormSandTorrentMesh, createWormSandImpactMesh, createWormTwisterMesh,
     createPlayerHeavenlyFireMesh,
     createMasteredFirePillarMesh,

@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -760, maxX: 2200, minZ: -9600, maxZ: 520 };
+  const WORLD_BOUNDS = { minX: -760, maxX: 2500, minZ: -9600, maxZ: 520 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -97,7 +97,8 @@ window.World3D = (() => {
   const VOLCANO_CORE_CENTER = { x: 1280, z: -8720 };
   const FORGE_CAULDRON_POS = { x: 1388, z: -8720 };
   const EMPRESS_PORTAL_POS = { x: 1412, z: -8720 };
-  const EMPRESS_PALACE_CENTER = { x: 1860, z: -8720 };
+  const EMPRESS_PALACE_CENTER = { x: 2020, z: -8720, half: 400 }; // half＝半邊長；場地大小只改這裡
+  const isInEmpressPalace = (x, z) => x >= 1560 && Math.abs(z - EMPRESS_PALACE_CENTER.z) <= EMPRESS_PALACE_CENTER.half + 10;
   const NIGHTMARE_VILLAGE_ARENA = { x: 0, z: -9420, y: 10.0, radius: 78 };
   const KALPA_FIRE_ARENA = { x: 880, z: -9420, y: 10.0, radius: 76 };
   const TAIXU_ILLUSION_ARENA = { x: 1120, z: -9420, y: 10.0, radius: 92 };
@@ -172,8 +173,8 @@ window.World3D = (() => {
       }
     }
 
-    // -13g. 【萬妖女皇・九尾天狐 500×500 妖皇聖殿】(center: 1860, -8720, x: 1560..2160, z: -8420..-9020)：y = 12.0m！
-    if (x >= 1560 && z <= -8420 && z >= -9020) {
+    // -13g. 【萬妖女皇・九尾天狐 800×800 妖皇聖殿】(center: 2020, -8720, x: 1620..2420, z: -8320..-9120)：y = 12.0m！
+    if (isInEmpressPalace(x, z)) {
       return 12.0;
     }
     // -14. 獨立領域空間戰場 (z <= -8900, x < 1560)：平坦領域地坪 y = 10.0m
@@ -7090,7 +7091,7 @@ window.World3D = (() => {
       }
       kalpaFireGroup.add(kfFloor, kfWall, kfSkyHalo);
 
-      // ⑦b 鍛造鼎後方【妖皇聖殿星光登天門】(1412, -40, -8720)：擊敗炎魔後靠近按 9 踏入 500×500 妖皇聖殿！
+      // ⑦b 鍛造鼎後方【妖皇聖殿星光登天門】(1412, -40, -8720)：擊敗炎魔後靠近按 9 踏入 800×800 妖皇聖殿！
       const empressPortalGroup = new THREE.Group();
       empressPortalGroup.position.set(EMPRESS_PORTAL_POS.x, 0, EMPRESS_PORTAL_POS.z);
       const epArchRing = new THREE.Mesh(new THREE.TorusGeometry(9.5, 0.85, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.92 }));
@@ -7100,64 +7101,129 @@ window.World3D = (() => {
       empressPortalGroup.add(epArchRing, epVeil);
       volcanoCoreGroup.add(empressPortalGroup);
 
-      // ⑨ 【第四章區域守關戰場：500×500m 妖皇聖殿・九尾天壇】(1860, 12, -8720)
+      // ⑨ 【第四章區域守關戰場：800×800m 妖皇聖殿・九尾天壇】(2020, 12, -8720)
       const empressPalaceGroup = new THREE.Group();
       empressPalaceGroup.position.set(EMPRESS_PALACE_CENTER.x, 12.0, EMPRESS_PALACE_CENTER.z);
+      const EPH = EMPRESS_PALACE_CENTER.half;
 
-      const epC = document.createElement('canvas'); epC.width = epC.height = 512;
-      const epg = epC.getContext('2d');
-      epg.fillStyle = '#1b1628'; epg.fillRect(0, 0, 512, 512);
-      const epGrad = epg.createRadialGradient(256, 256, 16, 256, 256, 252);
-      epGrad.addColorStop(0, '#4a351c'); epGrad.addColorStop(0.45, '#2b2238');
-      epGrad.addColorStop(0.82, '#1c182c'); epGrad.addColorStop(1, '#120e1e');
+      const epC = document.createElement('canvas'); epC.width = epC.height = 2048;
+      const epg = epC.getContext('2d'); epg.scale(4, 4); // 以 512 座標作畫、4 倍解析度輸出
+      const epGrad = epg.createRadialGradient(256, 256, 10, 256, 256, 340);
+      epGrad.addColorStop(0, '#5a3f1e'); epGrad.addColorStop(0.3, '#2d2340'); epGrad.addColorStop(0.7, '#1c1830'); epGrad.addColorStop(1, '#141022');
       epg.fillStyle = epGrad; epg.fillRect(0, 0, 512, 512);
-      // 黃金九尾天狐皇朝大星陣（500×500m 鋪滿整個巨型戰場！）
-      epg.strokeStyle = 'rgba(255, 214, 84, 0.72)'; epg.lineWidth = 6; epg.strokeRect(10, 10, 492, 492);
-      for (const rr of [48, 108, 152, 210, 240]) {
-        epg.strokeStyle = rr === 152 ? 'rgba(86, 214, 255, 0.72)' : 'rgba(255, 212, 82, 0.55)';
-        epg.lineWidth = rr === 152 ? 5.0 : 3.0;
+      // 玉磚：深淺交錯＋細金縫
+      for (let i = 0; i < 32; i++) for (let j = 0; j < 32; j++) {
+        epg.fillStyle = `rgba(${(i * 7 + j * 13) % 3 ? '150,130,210' : '0,0,10'}, ${0.03 + ((i * 31 + j * 17) % 7) * 0.011})`; epg.fillRect(i * 16, j * 16, 16, 16);
+      }
+      epg.strokeStyle = 'rgba(255, 210, 110, 0.13)'; epg.lineWidth = 0.4;
+      for (let i = 1; i < 32; i++) { epg.beginPath(); epg.moveTo(i * 16, 0); epg.lineTo(i * 16, 512); epg.moveTo(0, i * 16); epg.lineTo(512, i * 16); epg.stroke(); }
+      for (const [m, w, a] of [[5, 3, 0.85], [11, 0.8, 0.7], [19, 1.4, 0.5]]) { epg.strokeStyle = `rgba(255, 214, 96, ${a})`; epg.lineWidth = w; epg.strokeRect(m, m, 512 - m * 2, 512 - m * 2); }
+      for (const [rr, w, blue] of [[44, 1.6, 0], [48, 0.6, 0], [104, 0.7, 0], [110, 2, 0], [156, 2.4, 1], [161, 0.6, 1], [206, 0.7, 0], [214, 2.2, 0]]) {
+        epg.strokeStyle = blue ? 'rgba(96, 214, 255, 0.75)' : 'rgba(255, 212, 92, 0.6)'; epg.lineWidth = w;
         epg.beginPath(); epg.arc(256, 256, rr, 0, Math.PI * 2); epg.stroke();
       }
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * Math.PI * 2;
-        epg.strokeStyle = 'rgba(255, 224, 110, 0.52)'; epg.lineWidth = 3.2;
-        epg.beginPath(); epg.moveTo(256 + Math.cos(a) * 48, 256 + Math.sin(a) * 48); epg.lineTo(256 + Math.cos(a) * 240, 256 + Math.sin(a) * 240); epg.stroke();
+      epg.save(); epg.translate(256, 256);
+      for (let i = 0; i < 9; i++) { // 九尾紋：九道捲曲狐尾由中央盤旋而出
+        epg.save(); epg.rotate((i / 9) * Math.PI * 2);
+        epg.fillStyle = 'rgba(255, 206, 92, 0.2)'; epg.strokeStyle = 'rgba(255, 222, 130, 0.65)'; epg.lineWidth = 1.1;
+        epg.beginPath(); epg.moveTo(0, -46); epg.bezierCurveTo(-46, -78, -26, -140, 34, -150); epg.bezierCurveTo(10, -132, 14, -92, 0, -46); epg.fill(); epg.stroke();
+        epg.strokeStyle = 'rgba(255, 224, 130, 0.42)'; epg.lineWidth = 0.9; epg.beginPath(); epg.moveTo(0, -161); epg.lineTo(0, -214); epg.stroke();
+        epg.fillStyle = 'rgba(120, 226, 255, 0.8)'; epg.beginPath(); epg.arc(0, -186, 3.4, 0, Math.PI * 2); epg.fill();
+        epg.restore();
       }
-      const epFloorTex = new THREE.CanvasTexture(epC);
-      const epFloor = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshBasicMaterial({ map: epFloorTex, side: THREE.DoubleSide }));
+      for (let i = 0; i < 54; i++) { epg.save(); epg.rotate((i / 54) * Math.PI * 2); epg.fillStyle = 'rgba(255, 214, 110, 0.5)'; epg.fillRect(-1, -210, 2, i % 6 ? 5 : 10); epg.restore(); }
+      epg.restore();
+      const epFloorTex = new THREE.CanvasTexture(epC); epFloorTex.anisotropy = 8;
+      // 近看用的玉磚細節：每 25m 重複一次，以 lightMap 相乘在大地紋上
+      const dtC = document.createElement('canvas'); dtC.width = dtC.height = 512;
+      const dtg = dtC.getContext('2d'); dtg.fillStyle = '#b4b4b4'; dtg.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+        const v = 160 + ((i * 7 + j * 11) % 5) * 13; dtg.fillStyle = `rgb(${v},${v},${v})`; dtg.fillRect(i * 128 + 2, j * 128 + 2, 124, 124);
+        dtg.strokeStyle = 'rgba(255,255,255,0.4)'; dtg.lineWidth = 2; dtg.strokeRect(i * 128 + 9, j * 128 + 9, 110, 110);
+        dtg.strokeStyle = 'rgba(255,255,255,0.16)'; dtg.lineWidth = 3; // 雲紋刻痕
+        for (let k = 0; k < 4; k++) { dtg.beginPath(); dtg.arc(i * 128 + 64 + Math.cos(k * 1.571) * 19, j * 128 + 64 + Math.sin(k * 1.571) * 19, 17, k * 1.571 - 2.2, k * 1.571 + 2.2); dtg.stroke(); }
+        dtg.strokeStyle = 'rgba(60,60,60,0.7)'; dtg.lineWidth = 3; dtg.strokeRect(i * 128, j * 128, 128, 128);
+      }
+      const epDetailTex = new THREE.CanvasTexture(dtC); epDetailTex.wrapS = THREE.RepeatWrapping; epDetailTex.wrapT = THREE.RepeatWrapping; epDetailTex.anisotropy = 8;
+      const epFloorGeo = new THREE.PlaneGeometry(EPH * 2, EPH * 2), dr = EPH * 2 / 25;
+      epFloorGeo.setAttribute('uv2', new THREE.BufferAttribute(new Float32Array([0, dr, dr, dr, 0, 0, dr, 0]), 2));
+      const epFloor = new THREE.Mesh(epFloorGeo, new THREE.MeshBasicMaterial({ map: epFloorTex, lightMap: epDetailTex, lightMapIntensity: 1.75, side: THREE.DoubleSide }));
       epFloor.rotation.x = -Math.PI * 0.5; epFloor.position.y = 0.08;
-      const epBase = new THREE.Mesh(new THREE.BoxGeometry(504, 8.0, 504), new THREE.MeshLambertMaterial({ color: 0x241d2e }));
-      epBase.position.y = -4.0;
+      const epBase = new THREE.Mesh(new THREE.BoxGeometry(EPH * 2 + 8, 14, EPH * 2 + 8), new THREE.MeshLambertMaterial({ color: 0x3a2f4a }));
+      epBase.position.y = -8.0; // 頂面低於地板 1m，遠看才不會閃爍
       empressPalaceGroup.add(epFloor, epBase);
 
-      // 環繞 500×500m 妖皇聖殿的 12 根 75m 高白玉金龍柱＋藍色天狐魂燈！
       const epJadeMat = new THREE.MeshLambertMaterial({ color: 0xe8e0cc });
       const epGoldMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xb06808, emissiveIntensity: 0.58, metalness: 0.9, roughness: 0.18 });
       const epBlueLampMat = new THREE.MeshBasicMaterial({ color: 0x5ce1ff, transparent: true, opacity: 0.92 });
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        const px = Math.cos(a) * 238, pz = Math.sin(a) * 238;
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.4, 75, 10), epJadeMat);
-        col.position.set(px, 37.5, pz);
-        const cap = new THREE.Mesh(new THREE.TorusGeometry(6.2, 1.0, 6, 18), epGoldMat);
-        cap.rotation.x = Math.PI * 0.5; cap.position.set(px, 74, pz);
-        const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(5.2, 0), epBlueLampMat);
-        lamp.position.set(px, 82, pz);
-        empressPalaceGroup.add(col, cap, lamp);
+      // 皇旗：赤底金邊狐首紋
+      const bnC = document.createElement('canvas'); bnC.width = 128; bnC.height = 384;
+      const bng = bnC.getContext('2d');
+      const bnGr = bng.createLinearGradient(0, 0, 0, 384); bnGr.addColorStop(0, '#a5142a'); bnGr.addColorStop(1, '#4a0a1c');
+      bng.fillStyle = bnGr; bng.beginPath(); bng.moveTo(0, 0); bng.lineTo(128, 0); bng.lineTo(128, 330); bng.lineTo(64, 384); bng.lineTo(0, 330); bng.closePath(); bng.fill();
+      bng.strokeStyle = '#ffd060'; bng.lineWidth = 6; bng.stroke();
+      bng.fillStyle = '#ffd878'; bng.beginPath(); bng.moveTo(64, 235); bng.lineTo(30, 185); bng.lineTo(22, 110); bng.lineTo(48, 150); bng.lineTo(80, 150); bng.lineTo(106, 110); bng.lineTo(98, 185); bng.closePath(); bng.fill();
+      const epBannerMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bnC), transparent: true, side: THREE.DoubleSide });
+      const epColGeo = new THREE.CylinderGeometry(4.6, 5.8, 96, 14), epFootGeo = new THREE.BoxGeometry(16, 6, 16), epCapGeo = new THREE.CylinderGeometry(8.5, 5, 7, 14), epRingGeo = new THREE.TorusGeometry(5.6, 0.8, 6, 22), epLampGeo = new THREE.OctahedronGeometry(5.2, 0), epBannerGeo = new THREE.PlaneGeometry(17, 51);
+      // 玉柱全部移到場邊，不再擋在戰鬥區中間；四面各 5 根＋四角
+      const epPart = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; empressPalaceGroup.add(m); return m; };
+      for (let side = 0; side < 4; side++) {
+        const ry = side * Math.PI * 0.5, cs = Math.cos(ry), sn = Math.sin(ry);
+        const at = (u, v) => [u * cs + v * sn, -u * sn + v * cs];
+        for (let i = 0; i < 6; i++) {
+          const [x, z] = at(-EPH + 4 + i * (EPH * 2 - 8) / 6, EPH - 4);
+          epPart(epFootGeo, epJadeMat, x, 3, z); epPart(epColGeo, epJadeMat, x, 52, z); epPart(epCapGeo, epGoldMat, x, 102, z); epPart(epLampGeo, epBlueLampMat, x, 113, z);
+          for (const y of [10, 86]) epPart(epRingGeo, epGoldMat, x, y, z).rotation.x = Math.PI * 0.5;
+          const [bx, bz] = at(-EPH + 4 + (i + 0.5) * (EPH * 2 - 8) / 6, EPH - 2);
+          epPart(epBannerGeo, epBannerMat, bx, 52, bz, ry);
+        }
+        const [rx, rz] = at(0, EPH - 1);
+        epPart(new THREE.BoxGeometry(EPH * 2, 3.2, 2), epJadeMat, rx, 1.6, rz, ry); epPart(new THREE.BoxGeometry(EPH * 2, 0.7, 2.6), epGoldMat, rx, 3.4, rz, ry); epPart(new THREE.BoxGeometry(EPH * 2, 1.6, 1.6), epGoldMat, rx, 78, rz, ry);
       }
-      // 聖殿正東巍峨【萬妖女皇紫金寶座殿閣】
-      const throneG = new THREE.Group(); throneG.position.set(228, 0, 0);
-      const throneBase = new THREE.Mesh(new THREE.BoxGeometry(28, 12, 74), epJadeMat); throneBase.position.y = 6;
-      const throneRoof = new THREE.Mesh(new THREE.ConeGeometry(46, 26, 4), epGoldMat); throneRoof.position.y = 58; throneRoof.rotation.y = Math.PI * 0.25;
-      const throneHall = new THREE.Mesh(new THREE.BoxGeometry(22, 34, 62), new THREE.MeshLambertMaterial({ color: 0x3a1c28 })); throneHall.position.y = 29;
-      throneG.add(throneBase, throneHall, throneRoof);
+      // 聖殿正東三重飛簷【萬妖女皇紫金寶座殿】（位於場外，不佔戰場）
+      const throneG = new THREE.Group(); throneG.position.set(EPH + 52, 0, 0);
+      const thHallMat = new THREE.MeshLambertMaterial({ color: 0x5a2036 });
+      for (const [w, d, y, h] of [[84, 230, 0, 16], [58, 180, 16, 44], [44, 128, 74, 32], [30, 78, 118, 24]]) {
+        const isBase = y === 0, hall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), isBase ? epJadeMat : thHallMat); hall.position.y = y + h / 2; throneG.add(hall);
+        if (isBase) continue;
+        const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 1, 14, 4, 1), epGoldMat); roof.rotation.y = Math.PI * 0.25; // 四角錐台先轉正，再由外層拉成長方形屋頂
+        const rg = new THREE.Group(); rg.add(roof); rg.scale.set((w + 22) * 0.72, 1, (d + 26) * 0.72); rg.position.y = y + h + 7; throneG.add(rg);
+      }
+      for (let i = 0; i < 9; i++) { const l = new THREE.Mesh(epLampGeo, epBlueLampMat); l.position.set(-36, 40, (i - 4) * 19); l.scale.setScalar(0.6); throneG.add(l); }
       empressPalaceGroup.add(throneG);
 
-      // 160m 高空巨型旋轉日月星軌神環（見證 300×300 幻日墮落的絕美背景！）
-      const epSkyHaloA = new THREE.Mesh(new THREE.TorusGeometry(190, 2.4, 8, 56), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.68 }));
-      epSkyHaloA.rotation.x = Math.PI * 0.5; epSkyHaloA.position.y = 155;
-      const epSkyHaloB = new THREE.Mesh(new THREE.TorusGeometry(155, 1.8, 8, 48), new THREE.MeshBasicMaterial({ color: 0x5ce1ff, transparent: true, opacity: 0.55 }));
-      epSkyHaloB.rotation.x = Math.PI * 0.44; epSkyHaloB.position.y = 155;
+      // 雲海與浮空仙島：天宮懸於九天之上
+      const clC = document.createElement('canvas'); clC.width = clC.height = 512;
+      const clg = clC.getContext('2d'); clg.fillStyle = '#2a2444'; clg.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 130; i++) {
+        const x = (i * 197) % 512, y = (i * 311) % 512, r = 34 + (i * 53) % 70, warm = i % 3 === 0;
+        for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) {
+          if (x + ox < -r || x + ox > 512 + r || y + oy < -r || y + oy > 512 + r) continue;
+          const cg = clg.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); cg.addColorStop(0, warm ? 'rgba(236, 184, 130, 0.26)' : 'rgba(150, 140, 205, 0.26)'); cg.addColorStop(1, 'rgba(150, 140, 205, 0)');
+          clg.fillStyle = cg; clg.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+        }
+      }
+      const epCloudTex = new THREE.CanvasTexture(clC); epCloudTex.wrapS = THREE.RepeatWrapping; epCloudTex.wrapT = THREE.RepeatWrapping; epCloudTex.repeat.set(5, 5);
+      const epCloud = new THREE.Mesh(new THREE.CircleGeometry(1500, 48), new THREE.MeshBasicMaterial({ map: epCloudTex }));
+      epCloud.rotation.x = -Math.PI * 0.5; epCloud.position.y = -70; empressPalaceGroup.add(epCloud);
+      const isRockGeo = new THREE.ConeGeometry(1, 1, 9), isTopGeo = new THREE.CylinderGeometry(1, 0.92, 1, 9), isRockMat = new THREE.MeshLambertMaterial({ color: 0x5a4d70 }), isTopMat = new THREE.MeshLambertMaterial({ color: 0x4f8a78 });
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2 + 0.35, r = 690 + (i % 3) * 90, sc = 34 + (i * 17) % 30, is = new THREE.Group();
+        is.position.set(Math.cos(a) * r, 20 + (i * 37) % 90, Math.sin(a) * r);
+        const rock = new THREE.Mesh(isRockGeo, isRockMat); rock.rotation.x = Math.PI; rock.scale.set(sc, sc * 1.9, sc); rock.position.y = -sc * 0.95;
+        const top = new THREE.Mesh(isTopGeo, isTopMat); top.scale.set(sc, 5, sc); top.position.y = 2; is.add(rock, top);
+        for (let k = 0; k < 3; k++) {
+          const w = new THREE.Mesh(isTopGeo, epJadeMat); w.scale.set(sc * (0.3 - k * 0.07), 13, sc * (0.3 - k * 0.07)); w.position.y = 11 + k * 18;
+          const rf = new THREE.Mesh(isRockGeo, epGoldMat); rf.scale.set(sc * (0.52 - k * 0.11), 9, sc * (0.52 - k * 0.11)); rf.position.y = 21 + k * 18; is.add(w, rf);
+        }
+        empressPalaceGroup.add(is);
+      }
+
+      // 高空巨型旋轉日月星軌神環
+      const epSkyHaloA = new THREE.Mesh(new THREE.TorusGeometry(300, 2.8, 8, 80), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.68 }));
+      epSkyHaloA.rotation.x = Math.PI * 0.5; epSkyHaloA.position.y = 185;
+      const epSkyHaloB = new THREE.Mesh(new THREE.TorusGeometry(245, 2.0, 8, 72), new THREE.MeshBasicMaterial({ color: 0x5ce1ff, transparent: true, opacity: 0.55 }));
+      epSkyHaloB.rotation.x = Math.PI * 0.44; epSkyHaloB.position.y = 185;
       empressPalaceGroup.add(epSkyHaloA, epSkyHaloB);
 
       // ⑩ 領域展開【九尾焚天・太虛幻界】獨立空間戰場 (1120, 10, -9420, r = 92m)
@@ -7182,7 +7248,7 @@ window.World3D = (() => {
       }
       taixuIllusionGroup.add(txFloor, txWall, txSkyHalo);
       scene.add(empressPalaceGroup, taixuIllusionGroup);
-      scene.userData.empressWorldAnim = { epArchRing, epSkyHaloA, epSkyHaloB, txWall, txSkyHalo };
+      scene.userData.empressWorldAnim = { epArchRing, epCloudTex, epSkyHaloA, epSkyHaloB, txWall, txSkyHalo };
 
       scene.add(volcanoCoreGroup, kalpaFireGroup);
       scene.userData.ch4ZoneGroups = { yaozuInnerGroup, rocPeakGroup, volcanoCoreGroup, kalpaFireGroup, empressPalaceGroup, taixuIllusionGroup };
@@ -7949,10 +8015,11 @@ window.World3D = (() => {
         }
       }
 
-      // 【萬妖女皇・九尾天狐 500×500 妖皇聖殿】方形巨型戰場邊界約束！
-      if (posObj.x >= 1560 && posObj.z <= -8420 && posObj.z >= -9020) {
-        posObj.x = Math.max(EMPRESS_PALACE_CENTER.x - 246 + radius, Math.min(EMPRESS_PALACE_CENTER.x + 246 - radius, posObj.x));
-        posObj.z = Math.max(EMPRESS_PALACE_CENTER.z - 246 + radius, Math.min(EMPRESS_PALACE_CENTER.z + 246 - radius, posObj.z));
+      // 【萬妖女皇・九尾天狐 800×800 妖皇聖殿】方形巨型戰場邊界約束！
+      if (isInEmpressPalace(posObj.x, posObj.z)) {
+        const eh = EMPRESS_PALACE_CENTER.half - 10 - radius;
+        posObj.x = Math.max(EMPRESS_PALACE_CENTER.x - eh, Math.min(EMPRESS_PALACE_CENTER.x + eh, posObj.x));
+        posObj.z = Math.max(EMPRESS_PALACE_CENTER.z - eh, Math.min(EMPRESS_PALACE_CENTER.z + eh, posObj.z));
       }
 
       // 【地心火山・入口黑曜橋與 1億血炎魔戰場】邊界約束（絕不掉進岩漿海！）
@@ -8304,7 +8371,7 @@ window.World3D = (() => {
       const inSandwormBasin = (fz < -5150 && fz > -7200);
       const inRocPeak = (fx >= 595 && fx < 945 && fz <= -8560 && fz >= -8880);
       const inVolcanoCore = (fx >= 960 && fx < 1560 && fz <= -8500 && fz >= -8940);
-      const inEmpressPalace = (fx >= 1560 && fz <= -8420 && fz >= -9020);
+      const inEmpressPalace = isInEmpressPalace(fx, fz);
       const inKalpaFire = (Math.abs(fx - KALPA_FIRE_ARENA.x) < 120 && Math.abs(fz - KALPA_FIRE_ARENA.z) < 120);
       const inTaixuDomain = (Math.abs(fx - TAIXU_ILLUSION_ARENA.x) < 140 && Math.abs(fz - TAIXU_ILLUSION_ARENA.z) < 140);
       skyMesh.scale.setScalar(inEmpressPalace ? 3.8 : ((inRocPeak || inVolcanoCore || inKalpaFire || inTaixuDomain) ? 2.85 : (inSandwormBasin ? 2.45 : 1.0)));
@@ -8317,6 +8384,7 @@ window.World3D = (() => {
       if (ewa) {
         if (inVolcanoCore && ewa.epArchRing) ewa.epArchRing.rotation.x += dt * 1.4;
         if (inEmpressPalace) {
+          if (ewa.epCloudTex) { ewa.epCloudTex.offset.x += dt * 0.006; ewa.epCloudTex.offset.y += dt * 0.003; }
           if (ewa.epSkyHaloA) ewa.epSkyHaloA.rotation.z += dt * 0.14;
           if (ewa.epSkyHaloB) ewa.epSkyHaloB.rotation.z -= dt * 0.22;
         }
@@ -8599,7 +8667,7 @@ window.World3D = (() => {
           _syncCh4(ch4.yaozuInnerGroup, inCh4Z && fx >= 160 && fx <= 690);
           _syncCh4(ch4.rocPeakGroup, inCh4Z && fx >= 510 && fx <= 965);
           _syncCh4(ch4.volcanoCoreGroup, inCh4Z && fx >= 900 && fx <= 1565);
-          _syncCh4(ch4.empressPalaceGroup, inCh4Z && fx >= 1490);
+          _syncCh4(ch4.empressPalaceGroup, fx >= 1490 && isInEmpressPalace(1560, fz));
           _syncCh4(ch4.kalpaFireGroup, Math.abs(fx - KALPA_FIRE_ARENA.x) <= 165 && Math.abs(fz - KALPA_FIRE_ARENA.z) <= 165);
           _syncCh4(ch4.taixuIllusionGroup, Math.abs(fx - TAIXU_ILLUSION_ARENA.x) <= 185 && Math.abs(fz - TAIXU_ILLUSION_ARENA.z) <= 185);
         }
@@ -8791,6 +8859,7 @@ window.World3D = (() => {
       VOLCANO_CORE_CENTER,
       FORGE_CAULDRON_POS,
       EMPRESS_PORTAL_POS,
+      isInEmpressPalace,
       EMPRESS_PALACE_CENTER,
       NIGHTMARE_VILLAGE_ARENA,
       KALPA_FIRE_ARENA,

@@ -2010,9 +2010,9 @@ window.GAME_DATA = (() => {
       maxHp: 12000000,       // 血量 1,200 萬！
       exp: 3600000,
       spiritStones: 8000000,
-      moveSpeed: 58.0,       // 極高機動性，500×500 戰場四處飛奔閃現！
+      moveSpeed: 58.0,       // 極高機動性，800×800 戰場四處飛奔閃現！
       aggroRange: 340,
-      leashRange: 560,
+      leashRange: 900,
       respawnTime: 240,
       skills: {
         nineTailLamps: {
@@ -2060,7 +2060,7 @@ window.GAME_DATA = (() => {
         },
         illusionSunFall: {
           name: '幻日墮落',
-          size: 300.0,         // 300×300 超大太陽落下（500×500 巨型戰場！）
+          size: 300.0,         // 300×300 超大太陽落下（800×800 巨型戰場！）
           damage: 45000,
           fallDuration: 4.2
         }

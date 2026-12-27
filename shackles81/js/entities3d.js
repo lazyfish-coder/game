@@ -15629,126 +15629,215 @@ window.Entities3D = (() => {
     return _empressSunWarnTexCache;
   }
 
-  function createNineTailEmpressBossMesh() {
-    const root = new THREE.Group();
-    const body = new THREE.Group();
-    root.add(body);
+  // ── 曲面放樣建模器：沿路徑掃出橢圓截面，多段毛束可併成單一網格（一次繪製）──
+  // 點格式 [x, y, z, 橫半徑, 縱半徑, 顏色]；belly＝下腹顏色；lobes＝毛束起伏
+  function _loftBuilder() {
+    const P = [], C = [], U = [], I = [];
+    const rgb = (h) => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
+    const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const api = {
+      loft(pts, o = {}) {
+        const seg = o.seg || 12, sub = o.sub || 3, rings = [];
+        const at = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2), cb = rgb(b[5]), cc = rgb(c[5]);
+          for (let k = 0; k < sub + (i === pts.length - 2 ? 1 : 0); k++) {
+            const t = k / sub, r = [];
+            for (let j = 0; j < 5; j++) {
+              const v = 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t);
+              r.push(j > 2 ? Math.max(0.01, v) : v);
+            }
+            r.push(cb.map((v, j) => v + (cc[j] - v) * t)); rings.push(r);
+          }
+        }
+        const base = P.length / 3, belly = o.belly !== undefined ? rgb(o.belly) : null;
+        let side = null, len = 0;
+        rings.forEach((r, i) => {
+          const p = rings[Math.max(0, i - 1)], n = rings[Math.min(rings.length - 1, i + 1)], t = norm([n[0] - p[0], n[1] - p[1], n[2] - p[2]]);
+          if (!side) side = norm(cross(Math.abs(t[1]) > 0.8 ? [0, 0, 1] : [0, 1, 0], t));
+          else { const d = side[0] * t[0] + side[1] * t[1] + side[2] * t[2]; side = norm([side[0] - t[0] * d, side[1] - t[1] * d, side[2] - t[2] * d]); }
+          const up = cross(t, side);
+          if (i) len += Math.hypot(r[0] - p[0], r[1] - p[1], r[2] - p[2]);
+          for (let s = 0; s < seg; s++) {
+            const a = (s / seg) * Math.PI * 2, w = 1 + (o.lobes ? Math.sin(a * o.lobes + i * 0.8) * (o.amp || 0.08) : 0), cx = Math.cos(a) * r[3] * w, sy = Math.sin(a) * r[4] * w;
+            for (let j = 0; j < 3; j++) P.push(r[j] + side[j] * cx + up[j] * sy);
+            const m = belly ? Math.max(0, Math.min(1, (-Math.sin(a) - 0.25) * 2.2)) : 0;
+            for (let j = 0; j < 3; j++) C.push(r[5][j] * (1 - m) + (belly ? belly[j] * m : 0));
+            U.push(Math.abs(s / seg * 2 - 1) * (o.uRep || 2), len * 0.22);
+          }
+        });
+        for (let i = 0; i < rings.length - 1; i++) for (let s = 0; s < seg; s++) {
+          const a = base + i * seg + s, b = base + i * seg + (s + 1) % seg; I.push(a, b, a + seg, b, b + seg, a + seg);
+        }
+        for (const e of [0, rings.length - 1]) { // 兩端封口
+          const r = rings[e], c = P.length / 3; P.push(r[0], r[1], r[2]); C.push(...r[5]); U.push(0, 0);
+          for (let s = 0; s < seg; s++) { const a = base + e * seg + s, b = base + e * seg + (s + 1) % seg; if (e) I.push(a, b, c); else I.push(b, a, c); }
+        }
+        return api;
+      },
+      // 毛束：根粗尖細、尾端帶弧度
+      tuft(b, e, r, c0, c1, bend = 0) {
+        const m = (k) => b.map((v, j) => v + (e[j] - v) * k), a = m(0.4), d = m(0.75);
+        return api.loft([[...b, r * 0.7, r * 0.55, c0], [a[0], a[1] - bend, a[2], r, r * 0.6, c0], [d[0], d[1] - bend * 0.7, d[2], r * 0.55, r * 0.36, c1], [...e, 0.02, 0.02, c1]], { seg: 6, sub: 2 });
+      },
+      build() {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+        g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 3));
+        g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2));
+        g.setIndex(I); g.computeVertexNormals();
+        return g;
+      }
+    };
+    return api;
+  }
 
-    const goldFurMat = new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xc47a08, emissiveIntensity: 0.56, metalness: 0.72, roughness: 0.24 });
-    const brightGoldMat = new THREE.MeshStandardMaterial({ color: 0xfff5b8, emissive: 0xe6a218, emissiveIntensity: 0.82, metalness: 0.85, roughness: 0.16 });
-    const pearlFurMat = new THREE.MeshStandardMaterial({ color: 0xfffaf0, emissive: 0xd9a840, emissiveIntensity: 0.42, roughness: 0.32 });
-    const royalCrimsonMat = new THREE.MeshStandardMaterial({ color: 0xc92228, emissive: 0x6b0c12, emissiveIntensity: 0.48, roughness: 0.35 });
-    const blueLampMat = new THREE.MeshBasicMaterial({ color: 0x5ce8ff, transparent: true, opacity: 0.95 });
-    const blueAuraMat = new THREE.MeshBasicMaterial({ color: 0x2299ff, transparent: true, opacity: 0.45, depthWrite: false });
-    const lampGlowMat = new THREE.SpriteMaterial({ map: _texGlow(), color: 0x2f9dff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-    const flashMaterials = [goldFurMat, brightGoldMat, pearlFurMat];
-
-    // 1. 優雅修長、高貴威嚴的黃金九尾狐軀幹與雪白胸鬃 (y: 4.5 .. 8.8m)
-    const torso = new THREE.Mesh(new THREE.SphereGeometry(2.8, 16, 12), goldFurMat);
-    torso.scale.set(0.95, 0.88, 2.15); torso.position.set(0, 6.2, 0);
-    const chestMane = new THREE.Mesh(new THREE.DodecahedronGeometry(2.85, 1), pearlFurMat);
-    chestMane.scale.set(1.05, 1.15, 0.95); chestMane.position.set(0, 6.7, 4.1);
-    const royalCollar = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.36, 8, 24), royalCrimsonMat);
-    royalCollar.position.set(0, 6.8, 4.8); royalCollar.rotation.x = 0.35;
-    const chestJade = new THREE.Mesh(new THREE.OctahedronGeometry(0.92, 0), blueLampMat);
-    chestJade.position.set(0, 5.9, 6.5);
-    body.add(torso, chestMane, royalCollar, chestJade);
-
-    // 2. 絕美冷傲黃金天狐首、尖長狐耳、皇冠頭飾、湛藍天瞳與可動狐顎！
-    const headGroup = new THREE.Group();
-    headGroup.position.set(0, 8.6, 6.2);
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.95, 3.0, 10), goldFurMat);
-    neck.position.set(0, -1.0, -0.8); neck.rotation.x = 0.45;
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(1.85, 14, 12), brightGoldMat);
-    skull.scale.set(1.02, 0.92, 1.25);
-    const snout = new THREE.Mesh(new THREE.ConeGeometry(1.05, 2.85, 6), pearlFurMat);
-    snout.rotation.x = Math.PI * 0.5; snout.position.set(0, -0.22, 2.55);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), royalCrimsonMat);
-    nose.position.set(0, -0.15, 3.95);
-    const browMark = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), blueLampMat);
-    browMark.scale.set(0.55, 1.4, 0.45); browMark.position.set(0, 0.85, 1.95);
-    // 女皇金鳳步搖皇冠
-    const crown = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.16, 6, 20), brightGoldMat);
-    crown.rotation.x = Math.PI * 0.5; crown.position.set(0, 1.55, 0.15);
-    const crownSpire = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.2, 5), brightGoldMat);
-    crownSpire.position.set(0, 2.55, 0.65);
-    headGroup.add(neck, skull, snout, nose, browMark, crown, crownSpire);
-
-    for (const s of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 0.18), blueLampMat);
-      eye.position.set(s * 0.86, 0.35, 1.78); eye.rotation.z = s * 0.24;
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.75, 3.3, 5), goldFurMat);
-      ear.position.set(s * 1.18, 2.35, -0.35); ear.rotation.z = -s * 0.28; ear.rotation.x = -0.15;
-      const earIn = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.4, 4), blueLampMat);
-      earIn.position.set(s * 1.18, 2.2, -0.1); earIn.rotation.z = -s * 0.28; earIn.rotation.x = -0.15;
-      headGroup.add(eye, ear, earIn);
+  const _texFur = () => _efxCanvasTex('fur', 256, (g, s) => {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, s, s);
+    let sd = 5; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    for (let i = 0; i < 1500; i++) {
+      const x = rnd() * s, y = rnd() * s, l = 14 + rnd() * 34, d = (rnd() - 0.5) * 7;
+      g.strokeStyle = rnd() < 0.6 ? `rgba(120,70,20,${0.06 + rnd() * 0.14})` : `rgba(255,255,255,${0.15 + rnd() * 0.3})`; g.lineWidth = 0.8 + rnd() * 1.4;
+      for (const oy of [-s, 0, s]) { g.beginPath(); g.moveTo(x, y + oy); g.lineTo(x + d, y + oy + l); g.stroke(); }
     }
-    const jawGroup = new THREE.Group();
-    jawGroup.position.set(0, -0.68, 0.6);
-    const lowerJaw = new THREE.Mesh(new THREE.ConeGeometry(0.72, 2.4, 5), pearlFurMat);
-    lowerJaw.rotation.x = Math.PI * 0.5; lowerJaw.position.set(0, -0.15, 1.45);
-    jawGroup.add(lowerJaw);
-    headGroup.add(jawGroup);
-    body.add(headGroup);
+  }, [1, 1]);
 
-    // 3. 四條矯健敏捷黃金狐腿（300 速奔襲爪擊專用！）
-    const buildFoxLeg = (sx, sz) => {
-      const lg = new THREE.Group();
-      lg.position.set(sx * 2.15, 5.2, sz * 3.8);
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.56, 2.8, 8), goldFurMat);
-      upper.position.y = -1.35;
-      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.42, 2.6, 8), pearlFurMat);
-      lower.position.y = -3.75;
-      const paw = new THREE.Mesh(new THREE.SphereGeometry(0.66, 8, 8), brightGoldMat);
-      paw.scale.set(1.0, 0.65, 1.35); paw.position.set(0, -4.95, 0.35);
-      const anklet = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.12, 6, 16), blueLampMat);
-      anklet.rotation.x = Math.PI * 0.5; anklet.position.y = -4.25;
-      lg.add(upper, lower, paw, anklet);
+  // 毛皮材質：毛流紋理＋頂點色＋邊緣金光；sway 有值時尾巴會在顯示卡上做柔軟擺動
+  function _foxFurMat(sway) {
+    const m = new THREE.MeshStandardMaterial({ map: _texFur(), color: 0xffffff, vertexColors: true, emissive: 0xffa030, emissiveIntensity: 0.1, metalness: 0.0, roughness: 0.62, side: THREE.DoubleSide });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uFoxT = sway ? sway.t : { value: 0 }; sh.uniforms.uFoxP = { value: sway ? sway.phase : 0 }; sh.uniforms.uFoxA = { value: sway ? 1 : 0 };
+      sh.vertexShader = 'uniform float uFoxT, uFoxP, uFoxA;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        float fk = uFoxA * pow(clamp(-transformed.z / 15.0, 0.0, 1.2), 1.7);
+        transformed.x += sin(uFoxT - fk * 2.2 + uFoxP) * 2.0 * fk; transformed.y += cos(uFoxT * 0.8 - fk * 2.0 + uFoxP * 1.3) * 1.2 * fk;`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float foxRim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.6);
+        totalEmissiveRadiance += vec3(1.0, 0.72, 0.32) * foxRim * 0.42;`);
+    };
+    return m;
+  }
+
+  // 🦊 萬妖女皇・九尾天狐：流線放樣狐身、蓬鬆九尾、鳳冠與赤綾（腳底 y=0 貼地）
+  function createNineTailEmpressBossMesh() {
+    const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+    const GOLD = 0xd9820f, LIGHT = 0xeeb04a, CREAM = 0xe6d8c4, DEEP = 0xa04a08, ICE = 0x5cbcf0, RED = 0xb0122a;
+    const furMat = _foxFurMat(null);
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffdf80, emissive: 0xc88414, emissiveIntensity: 0.6, metalness: 0.75, roughness: 0.22 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x74ecff }), darkMat = new THREE.MeshBasicMaterial({ color: 0x1a0a14 });
+    const redMat = new THREE.MeshStandardMaterial({ color: RED, emissive: 0x7a0818, emissiveIntensity: 0.6, roughness: 0.4 });
+    const jadeMat = new THREE.MeshStandardMaterial({ color: 0x7deaff, emissive: 0x1f9fe0, emissiveIntensity: 1.1, metalness: 0.2, roughness: 0.1 });
+    const glowMat = (c, op) => new THREE.SpriteMaterial({ map: _texGlow(), color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const blueGlow = glowMat(0x2f9dff, 0.85), softGlow = glowMat(0x3fb4ff, 0.6);
+    const add = (parent, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+    const glow = (parent, mat, size, x, y, z) => { const m = new THREE.Sprite(mat); m.scale.set(size, size, 1); m.position.set(x, y, z); parent.add(m); return m; };
+
+    // 1. 狐身：臀 → 收腰 → 胸廓 → 揚起的頸線
+    const bb = _loftBuilder();
+    bb.loft([[0, 6.6, -5.2, 0.6, 0.7, DEEP], [0, 6.75, -4.4, 1.5, 1.65, GOLD], [0, 6.6, -3, 1.9, 2.05, GOLD], [0, 6.45, -1.2, 1.55, 1.6, GOLD], [0, 6.35, 0.8, 1.75, 1.95, GOLD],
+      [0, 6.6, 2.4, 1.85, 2.2, GOLD], [0, 7.3, 3.6, 1.55, 1.8, GOLD], [0, 8.1, 4.5, 1.25, 1.35, LIGHT], [0, 8.75, 5.2, 1.05, 1.05, LIGHT]], { seg: 22, sub: 4, belly: CREAM });
+    // 胸前雪白鬃毛（由下往上疊層）
+    for (let r = 6; r >= 0; r--) for (let c = -3; c <= 3; c++) {
+      const k = (c + (r % 2) * 0.5) * 0.44, y = 8.2 - r * 0.52, z = 5.15 - r * 0.2 - Math.abs(k) * 0.55;
+      bb.tuft([k, y, z - 0.45], [k * 1.55, y - 1.9, z + 0.25 - Math.abs(k) * 0.25], 0.46, CREAM, 0xffffff, -0.25);
+    }
+    // 頸背金鬃與臀側毛流
+    for (let i = 0; i < 9; i++) for (const s of [-1, 0, 1]) {
+      const t = i / 8; bb.tuft([s * 0.7, 9.35 - t * 1.0 - Math.abs(s) * 0.3, 4.6 - t * 3.6], [s * 1.25, 9.6 - t * 1.1 - Math.abs(s) * 0.6, 2.7 - t * 3.6], 0.42, GOLD, 0xffe49a);
+    }
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) bb.tuft([s * 1.5, 7.3 - i * 0.42, -3.6 + (i % 2) * 0.5], [s * 2.1, 6.9 - i * 0.5, -5.7], 0.4, GOLD, 0xffe49a);
+    add(body, bb.build(), furMat);
+
+    // 2. 狐首
+    const headGroup = new THREE.Group(); headGroup.position.set(0, 8.6, 6.2); body.add(headGroup);
+    const hb = _loftBuilder();
+    hb.loft([[0, 0.1, -1.6, 0.85, 0.8, GOLD], [0, 0.28, -0.8, 1.35, 1.15, GOLD], [0, 0.3, 0, 1.5, 1.25, GOLD], [0, 0.16, 0.75, 1.24, 1.08, GOLD], [0, -0.12, 1.35, 0.74, 0.68, LIGHT],
+      [0, -0.27, 1.95, 0.44, 0.42, LIGHT], [0, -0.33, 2.5, 0.3, 0.28, CREAM], [0, -0.34, 2.72, 0.15, 0.15, CREAM]], { seg: 20, sub: 4, belly: CREAM });
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 6; i++) hb.tuft([s * 1.05, 0.25 - i * 0.2, 0.35 - i * 0.08], [s * (2.35 - i * 0.16), 0.05 - i * 0.36, -0.95 + i * 0.05], 0.4, i < 2 ? GOLD : CREAM, CREAM); // 頰鬃
+      hb.loft([[s * 0.8, 1.0, -0.35, 0.72, 0.34, GOLD], [s * 1.02, 2.0, -0.42, 0.66, 0.26, GOLD], [s * 1.3, 3.2, -0.6, 0.36, 0.16, LIGHT], [s * 1.52, 4.25, -0.82, 0.03, 0.03, ICE]], { seg: 10 }); // 耳
+      hb.loft([[s * 0.84, 1.15, -0.1, 0.44, 0.12, RED], [s * 1.04, 2.0, -0.2, 0.4, 0.1, RED], [s * 1.28, 3.1, -0.44, 0.16, 0.08, 0xff9a70]], { seg: 8 });
+      hb.tuft([s * 0.62, 1.15, 0.05], [s * 1.0, 2.35, 0.12], 0.2, CREAM, 0xffffff);
+      hb.loft([[s * 0.36, 0.22, 1.5, 0.03, 0.03, RED], [s * 0.72, 0.66, 1.18, 0.1, 0.08, RED], [s * 1.12, 0.92, 0.74, 0.1, 0.08, RED], [s * 1.55, 1.3, 0.05, 0.02, 0.02, RED]], { seg: 6 }); // 赤紅眼線
+      hb.tuft([s * 0.25, -0.45, 2.1], [s * 0.24, -0.9, 2.2], 0.07, 0xffffff, 0xffffff); // 犬齒
+      const eye = add(headGroup, _gBall(), eyeMat, s * 0.76, 0.4, 1.2); eye.scale.set(0.42, 0.21, 0.16); eye.rotation.set(-0.25, s * 0.62, s * 0.42);
+      const pupil = add(headGroup, _gBall(), darkMat, s * 0.8, 0.4, 1.3); pupil.scale.set(0.055, 0.17, 0.1); pupil.rotation.y = s * 0.62;
+      glow(headGroup, softGlow, 1.7, s * 0.85, 0.42, 1.4);
+    }
+    add(headGroup, hb.build(), furMat);
+    add(headGroup, _gBall(), darkMat, 0, -0.2, 2.72).scale.set(0.19, 0.14, 0.14);
+    const browMark = add(headGroup, new THREE.OctahedronGeometry(0.4, 0), jadeMat, 0, 1.05, 1.0); browMark.scale.set(0.6, 1.3, 0.45); browMark.rotation.x = -0.85;
+    // 鳳冠：七瓣金翎＋冰玉珠
+    const cb = _loftBuilder();
+    for (let i = -3; i <= 3; i++) {
+      const a = i * 0.3, x = Math.sin(a), y = Math.cos(a), L = 2.5 - Math.abs(i) * 0.36, z = -0.45;
+      cb.loft([[x * 1.42, 0.3 + y * 1.16, z + 0.3, 0.2, 0.09, GOLD], [x * (1.42 + L * 0.5), 0.3 + y * (1.16 + L * 0.5), z, 0.22, 0.07, GOLD], [x * (1.42 + L), 0.3 + y * (1.16 + L), z - 0.5, 0.02, 0.02, GOLD]], { seg: 6 });
+      add(headGroup, _gBall(), jadeMat, x * (1.42 + L * 0.42), 0.3 + y * (1.16 + L * 0.42), z + 0.12).scale.setScalar(i ? 0.13 : 0.22);
+    }
+    const band = add(headGroup, new THREE.TorusGeometry(1.42, 0.11, 8, 30, Math.PI * 0.8), goldMat, 0, 0.3, -0.15); band.rotation.z = Math.PI * 0.1; band.scale.y = 0.86;
+    add(headGroup, cb.build(), goldMat);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) add(headGroup, _gBall(), i === 3 ? jadeMat : goldMat, s * (1.62 + i * 0.05), 0.35 - i * 0.42, -0.2).scale.setScalar(i === 3 ? 0.17 : 0.09); // 步搖
+    const jawGroup = new THREE.Group(); jawGroup.position.set(0, -0.5, 0.6); headGroup.add(jawGroup);
+    add(jawGroup, _loftBuilder().loft([[0, 0, -0.3, 0.72, 0.32, CREAM], [0, -0.1, 0.6, 0.46, 0.22, CREAM], [0, -0.08, 1.3, 0.27, 0.15, CREAM], [0, 0, 1.85, 0.1, 0.08, CREAM]], { seg: 12 }).build(), furMat);
+
+    // 3. 四肢：前腿挺直、後腿帶飛節；雪白襪、金踝環、足下狐火
+    const buildLeg = (s, hind) => {
+      const lg = new THREE.Group(), h = hind ? 6.2 : 6.0; lg.position.set(s * (hind ? 1.35 : 1.25), h, hind ? -3.3 : 2.7);
+      const z = hind ? -0.35 : 0.1, f = -h + 0.36, lb = _loftBuilder();
+      if (hind) lb.loft([[0, 0.9, 0.1, 0.7, 1.2, GOLD], [s * 0.15, -0.6, 0.35, 0.92, 1.5, GOLD], [s * 0.1, -2.0, 0.5, 0.6, 0.85, GOLD], [0, -3.0, -0.2, 0.4, 0.48, GOLD], [0, -3.9, -0.95, 0.33, 0.38, LIGHT], [0, -5.0, -0.7, 0.31, 0.35, CREAM], [0, f, z, 0.4, 0.4, CREAM]], { seg: 14 });
+      else lb.loft([[0, 0.8, 0, 0.6, 1.0, GOLD], [s * 0.1, -0.7, 0, 0.7, 0.95, GOLD], [0, -2.1, -0.15, 0.46, 0.58, GOLD], [0, -3.3, 0.05, 0.35, 0.41, LIGHT], [0, -4.5, 0.05, 0.32, 0.36, CREAM], [0, f, z, 0.4, 0.4, CREAM]], { seg: 14 });
+      lb.loft([[0, f, z - 0.45, 0.28, 0.26, CREAM], [0, f, z + 0.2, 0.52, 0.36, CREAM], [0, f - 0.08, z + 0.85, 0.46, 0.27, CREAM], [0, f - 0.14, z + 1.2, 0.2, 0.15, CREAM]], { seg: 12 });
+      for (const t of [-1, 0, 1]) lb.tuft([t * 0.25, f - 0.12, z + 1.0], [t * 0.3, f - 0.3, z + 1.55], 0.1, 0xffd870, 0xfff4c0);
+      for (let i = 0; i < 3; i++) lb.tuft([0, -2.0 - i * 0.7, hind ? -0.1 - i * 0.35 : -0.35], [0, -2.9 - i * 0.7, hind ? -1.2 - i * 0.3 : -1.0], 0.26, GOLD, 0xffe49a);
+      add(lg, lb.build(), furMat);
+      const ring = add(lg, new THREE.TorusGeometry(0.5, 0.1, 8, 20), goldMat, 0, hind ? -4.6 : -4.3, hind ? -0.8 : 0.05); ring.rotation.x = Math.PI / 2;
+      glow(lg, softGlow, 3.4, 0, f + 0.35, z + 0.3); body.add(lg);
       return lg;
     };
-    const legFL = buildFoxLeg(-1, 1), legFR = buildFoxLeg(1, 1);
-    const legBL = buildFoxLeg(-1, -1), legBR = buildFoxLeg(1, -1);
-    body.add(legFL, legFR, legBL, legBR);
+    const legFL = buildLeg(-1, false), legFR = buildLeg(1, false), legBL = buildLeg(-1, true), legBR = buildLeg(1, true);
 
-    // 4. 九條超華麗蓬鬆展開的【黃金天狐巨尾】＋ 每條尾尖懸浮一盞【藍色九尾魂燈】！
-    const tails = [];
-    const tailLamps = [];
+    // 4. 九尾：九條共用同一份幾何，各自相位擺動；金 → 雪白 → 冰藍尾尖
+    const tb = _loftBuilder();
+    const path = [[0, 0, 0, 0.4], [0, 0.1, -1.6, 0.7], [0, 0.1, -4, 1.15], [0, 0.6, -7, 1.55], [0, 1.7, -10, 1.62], [0, 3.3, -12.6, 1.22], [0, 5.2, -14.4, 0.68], [0, 7.1, -15.2, 0.04]];
+    const tCol = [DEEP, DEEP, GOLD, LIGHT, 0xe8d6b8, 0xd8dce6, 0x9fd4f2, ICE];
+    tb.loft(path.map((p, i) => [p[0], p[1], p[2], p[3], p[3], tCol[i]]), { seg: 20, sub: 4, lobes: 7, amp: 0.07 });
+    for (let i = 2; i < 7; i++) for (let k = 0; k < 11; k++) {
+      const p = path[i], q = path[i + 1], sp = i > 4 ? 0.75 : 1.32, a = (k / 11) * Math.PI * 2 + i * 0.5, r = p[3] * 0.82, cx = Math.cos(a), sy = Math.sin(a);
+      tb.tuft([p[0] + cx * r, p[1] + sy * r, p[2]], [cx * r * sp, p[1] + (q[1] - p[1]) * 1.2 + sy * r * sp, p[2] + (q[2] - p[2]) * 1.25], 0.4 - (i - 2) * 0.045, tCol[i], tCol[i + 1]);
+    }
+    const tailGeo = tb.build(), swayT = { value: 0 }, tails = [], tailLamps = [], tailMats = [];
+    const lampGeo = new THREE.OctahedronGeometry(0.62, 0);
     for (let i = 0; i < 9; i++) {
-      const fanNorm = (i - 4) / 4; // -1 .. +1
-      const tg = new THREE.Group();
-      tg.position.set(fanNorm * 1.4, 6.6 + (1 - Math.abs(fanNorm)) * 0.9, -5.2);
-      const baseYaw = fanNorm * 1.25;
-      const basePitch = 0.52 + (1 - Math.abs(fanNorm)) * 0.42;
-      tg.rotation.set(basePitch, baseYaw, -fanNorm * 0.28);
-
-      // 三段漸蓬鬆流線黃金狐尾＋雪白尾尖
-      const seg1 = new THREE.Mesh(new THREE.ConeGeometry(1.15, 5.2, 8), goldFurMat);
-      seg1.rotation.x = -Math.PI * 0.5; seg1.position.z = -2.6;
-      const seg2 = new THREE.Mesh(new THREE.SphereGeometry(1.72, 10, 8), brightGoldMat);
-      seg2.scale.set(0.95, 0.95, 2.35); seg2.position.set(0, 1.4, -7.2);
-      const seg3 = new THREE.Mesh(new THREE.ConeGeometry(1.45, 5.6, 8), pearlFurMat);
-      seg3.rotation.x = -Math.PI * 0.35; seg3.position.set(0, 3.6, -11.4);
-
-      // 尾尖懸浮藍色魂燈球（施放【九尾魂燈】時九尾同時爆亮發射藍色魂火！）
-      const lampGrp = new THREE.Group();
-      lampGrp.position.set(0, 5.6, -13.6);
-      const lampCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), blueLampMat);
-      const lampHalo = new THREE.Mesh(new THREE.SphereGeometry(1.65, 10, 8), blueAuraMat);
-      const lampGlow = new THREE.Sprite(lampGlowMat); lampGlow.scale.set(7, 7, 1);
-      lampGrp.add(lampCore, lampHalo, lampGlow);
-
-      tg.add(seg1, seg2, seg3, lampGrp);
-      body.add(tg);
-      tails.push({ grp: tg, baseYaw, basePitch, baseRoll: -fanNorm * 0.28, phase: i * 0.72 });
-      tailLamps.push(lampGrp);
+      const n = (i - 4) / 4, tg = new THREE.Group(), phase = i * 0.72, mat = _foxFurMat({ t: swayT, phase });
+      tg.position.set(n * 0.75, 7.1 + (1 - Math.abs(n)) * 0.35, -4.6);
+      const baseYaw = n * 1.2, basePitch = 0.34 + (1 - Math.abs(n)) * 0.5 + (i % 2) * 0.1, baseRoll = -n * 0.35;
+      tg.rotation.set(basePitch, baseYaw, baseRoll);
+      const m = add(tg, tailGeo, mat); m.frustumCulled = false; tailMats.push(mat);
+      const lamp = new THREE.Group(); lamp.position.set(0, 8.7, -15.2);
+      add(lamp, lampGeo, eyeMat); glow(lamp, blueGlow, 6.5, 0, 0, 0); tg.add(lamp); body.add(tg);
+      tails.push({ grp: tg, baseYaw, basePitch, baseRoll, phase }); tailLamps.push(lamp);
     }
 
-    // 背後女皇金藍神環
-    const backHalo = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.26, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.78 }));
-    backHalo.position.set(0, 9.8, -4.2);
-    body.add(backHalo);
+    // 5. 頸環、胸玉、兩道赤綾、背後九曜神輪
+    const collar = add(body, new THREE.TorusGeometry(1.55, 0.17, 10, 36), goldMat, 0, 7.75, 4.0); collar.rotation.x = -0.75;
+    const chestJade = add(body, new THREE.OctahedronGeometry(0.62, 0), jadeMat, 0, 6.55, 5.75); chestJade.scale.set(0.8, 1.35, 0.6); glow(body, softGlow, 3.6, 0, 6.55, 6.1);
+    const sb = _loftBuilder();
+    for (const s of [-1, 1]) sb.loft([[s * 1.5, 8.3, 3.7, 0.3, 0.05, RED], [s * 2.5, 9.3, 1.6, 0.6, 0.05, RED], [s * 3.2, 8.7, -1.6, 0.68, 0.05, RED], [s * 4.1, 9.7, -5, 0.62, 0.05, RED], [s * 5.0, 9.0, -8.5, 0.5, 0.05, 0xff5a4a], [s * 6.2, 10.2, -11.5, 0.03, 0.03, 0xffc070]], { seg: 8, sub: 5 });
+    const sashMat = _foxFurMat({ t: swayT, phase: 1.1 }); sashMat.emissive = new THREE.Color(0xa01020); sashMat.emissiveIntensity = 0.5;
+    add(body, sb.build(), sashMat).frustumCulled = false;
+    const backHalo = new THREE.Group(); backHalo.position.set(0, 14.6, -2.6); body.add(backHalo);
+    const seal = add(backHalo, _gFace(), new THREE.MeshBasicMaterial({ map: _texSeal(false), color: 0xffc848, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); seal.scale.set(10.8, 10.8, 1);
+    add(backHalo, new THREE.TorusGeometry(5.3, 0.1, 8, 64), goldMat);
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; add(backHalo, lampGeo, goldMat, Math.cos(a) * 5.3, Math.sin(a) * 5.3, 0).scale.setScalar(0.55); }
 
-    return { root, body, headGroup, jawGroup, legFL, legFR, legBL, legBR, tails, tailLamps, backHalo, flashMaterials };
+    // 尾巴在顯示卡上擺動，魂燈要用同一條公式跟上尾尖
+    const animate = (dt, elapsed, energy) => {
+      swayT.value += dt * (1.5 + energy * 2.4);
+      const T = swayT.value, k = Math.pow(15.2 / 15, 1.7);
+      tailLamps.forEach((l, i) => { const p = tails[i].phase; l.position.set(Math.sin(T - k * 2.2 + p) * 2 * k, 8.7 + Math.cos(T * 0.8 - k * 2 + p * 1.3) * 1.2 * k + Math.sin(elapsed * 2 + i) * 0.25, -15.2); });
+      headGroup.rotation.set(Math.sin(elapsed * 1.3) * 0.04, Math.sin(elapsed * 0.7) * 0.09, 0);
+    };
+    return { root, body, headGroup, jawGroup, legFL, legFR, legBL, legBR, tails, tailLamps, backHalo, animate, flashMaterials: [furMat, ...tailMats] };
   }
 
   // ==========================================================================
@@ -16039,12 +16128,12 @@ window.Entities3D = (() => {
     ghost() {
       const f = _efx();
       const mt = f.mesh(_gBall(), 0x3aaeff, 0.5).material;
-      const body = f.g.children[0]; body.scale.set(2.3, 2.2, 5.6); body.position.set(0, 12.2, 0);
+      const body = f.g.children[0]; body.scale.set(2.3, 2.2, 5.6); body.position.set(0, 6.4, 0);
       const part = (geo, sx, sy, sz, x, y, z, rx, ry) => { const m = new THREE.Mesh(geo, mt); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, 0); f.g.add(m); };
       const cone = _efxG('cone', () => new THREE.ConeGeometry(1, 1, 8));
-      part(_gBall(), 1.8, 1.7, 2.5, 0, 14.8, 6.8);
-      for (const s of [-1, 1]) part(cone, 0.75, 3.2, 0.75, s * 1.15, 17.2, 6);
-      for (let i = 0; i < 5; i++) { const n = (i - 2) / 2; part(cone, 1.5, 11, 1.5, n * 5, 16 - Math.abs(n) * 1.6, -9.5, -1.0, 0); }
+      part(_gBall(), 1.5, 1.4, 2.6, 0, 8.7, 6.8);
+      for (const s of [-1, 1]) part(cone, 0.6, 3.2, 0.4, s * 1.15, 11, 5.8);
+      for (let i = 0; i < 5; i++) { const n = (i - 2) / 2; part(cone, 1.5, 13, 1.5, n * 6, 11 - Math.abs(n) * 2, -10, -1.0, n * 0.7); }
       f.g.userData.anim = (p, a, el, o) => {
         const d = o.delay || 0, q = _sat((p - d) / (1 - d));
         mt.opacity = p < d ? 0 : (1 - q) * (1 - q) * 0.5; if (mt.color.setHex) mt.color.setHex(o.gold ? 0xffc545 : 0x3aaeff);

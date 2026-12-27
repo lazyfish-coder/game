@@ -7229,11 +7229,11 @@ window.World3D = (() => {
       // ⑩ 領域展開【九尾焚天・太虛幻界】獨立空間戰場 (1120, 10, -9420, r = 92m)
       const taixuIllusionGroup = new THREE.Group();
       taixuIllusionGroup.position.set(TAIXU_ILLUSION_ARENA.x, TAIXU_ILLUSION_ARENA.y, TAIXU_ILLUSION_ARENA.z);
-      const txFloor = new THREE.Mesh(new THREE.CircleGeometry(94, 56), new THREE.MeshBasicMaterial({ map: epFloorTex, color: 0x8ce8ff, side: THREE.DoubleSide }));
+      const txFloor = new THREE.Mesh(new THREE.CircleGeometry(94, 56), new THREE.MeshBasicMaterial({ map: epFloorTex, color: 0xc6ccff, side: THREE.DoubleSide }));
       txFloor.rotation.x = -Math.PI * 0.5; txFloor.position.y = 0.08;
       const txWall = new THREE.Mesh(
         new THREE.CylinderGeometry(93, 93, 52, 36, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0x3ca8ff, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: 0x3ca8ff, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false })
       );
       txWall.position.y = 26;
       const txSkyHalo = new THREE.Mesh(new THREE.TorusGeometry(74, 2.0, 8, 48), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.78 }));
@@ -7247,8 +7247,11 @@ window.World3D = (() => {
         taixuIllusionGroup.add(ob, orb);
       }
       taixuIllusionGroup.add(txFloor, txWall, txSkyHalo);
+      // 太虛星空天幕：與領域展開動畫的結界內壁同一片星空（半徑需小於相鄰領域的距離）
+      let txCosmos = null;
+      if (window.Entities3D && window.Entities3D.createEmpressCosmosDome) { txCosmos = window.Entities3D.createEmpressCosmosDome(142); taixuIllusionGroup.add(txCosmos); }
       scene.add(empressPalaceGroup, taixuIllusionGroup);
-      scene.userData.empressWorldAnim = { epArchRing, epCloudTex, epSkyHaloA, epSkyHaloB, txWall, txSkyHalo };
+      scene.userData.empressWorldAnim = { epArchRing, epCloudTex, epSkyHaloA, epSkyHaloB, txCosmos, txWall, txSkyHalo };
 
       scene.add(volcanoCoreGroup, kalpaFireGroup);
       scene.userData.ch4ZoneGroups = { yaozuInnerGroup, rocPeakGroup, volcanoCoreGroup, kalpaFireGroup, empressPalaceGroup, taixuIllusionGroup };
@@ -8389,6 +8392,7 @@ window.World3D = (() => {
           if (ewa.epSkyHaloB) ewa.epSkyHaloB.rotation.z -= dt * 0.22;
         }
         if (inTaixuDomain) {
+          if (ewa.txCosmos) ewa.txCosmos.rotation.y += dt * 0.03;
           if (ewa.txWall) ewa.txWall.rotation.y += dt * 0.25;
           if (ewa.txSkyHalo) ewa.txSkyHalo.rotation.z -= dt * 0.42;
         }

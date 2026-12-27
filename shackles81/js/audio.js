@@ -1577,6 +1577,22 @@ window.GameAudio = (() => {
       playCrystalChime([jitter(920, 0.03)], 0.05, 0, 0, 0.085);
     },
 
+    // 九尾領域展開：stage = eye 睜眼／lamp 第 i 盞魂燈／swallow 結界吞沒／title 法相題字／shatter 碎界
+    empressDomain(stage, i = 0) {
+      if (stage === 'eye') {
+        playCleanPunch({ startFreq: 92, endFreq: 40, duration: 1.1, volume: 0.3, wet: 0.4 }); playCrystalChime([1318.5, 1975.5], 0.1, 0.05, 0.05, 0.9);
+      } else if (stage === 'lamp') {
+        const f = [220, 246.94, 293.66, 329.63, 392, 440, 493.88, 587.33, 659.26][i] || 659.26;
+        playGuzhengPluck(f, 0.17, 0, 0.9, 1.2, (i - 4) * 0.16); playTempleBell(f * 2, 0.8, 0.07, 0.01);
+      } else if (stage === 'swallow') {
+        playSweptNoise({ duration: 1.25, startFreq: 180, endFreq: 3000, Q: 1.8, volume: 0.24, pink: true, wet: 0.4 }); playCleanPunch({ startFreq: 60, endFreq: 150, duration: 1.1, volume: 0.24, wet: 0.35 });
+      } else if (stage === 'title') {
+        playTempleBell(110, 3, 0.26, 0); playTempleBell(164.81, 2.4, 0.14, 0.05); playCleanPunch({ startFreq: 120, endFreq: 42, duration: 0.8, volume: 0.32, wet: 0.35 });
+      } else {
+        playCrystalChime([2093, 2637, 3136, 3951], 0.13, 0, 0.03, 0.7); playSweptNoise({ duration: 0.7, startFreq: 5200, endFreq: 500, Q: 1.2, volume: 0.24, pink: true, wet: 0.35 }); playCleanPunch({ startFreq: 175, endFreq: 38, duration: 0.9, volume: 0.36, wet: 0.3 });
+      }
+    },
+
     // 46. 第二章：青雲古鐘悠揚鐘鳴
     bellToll() {
       playTempleBell(130.81, 3.2, 0.24, 0);

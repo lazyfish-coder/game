@@ -3436,6 +3436,31 @@ kbd {
 }
 .domain-expand-overlay.theme-forest .de-flash { background: #ccffd9; }
 
+/* 九尾太虛幻界：題字等結界吞沒天宮後才浮現（title-on），直書於右側讓出法相 */
+.domain-expand-overlay .de-skip { display: none; }
+.domain-expand-overlay.theme-empress .de-skip {
+  display: block; position: absolute; right: 26px; bottom: 3vh; z-index: 6;
+  font-size: 0.95rem; letter-spacing: 0.2em; color: rgba(214, 236, 255, 0.72);
+}
+.domain-expand-overlay.theme-empress { justify-content: flex-end; }
+.domain-expand-overlay.theme-empress .de-ring { display: none; }
+.domain-expand-overlay.theme-empress .de-vignette {
+  background: radial-gradient(circle at center, rgba(20, 60, 140, 0) 46%, rgba(4, 4, 22, 0.82) 100%);
+}
+.domain-expand-overlay.theme-empress .de-center { writing-mode: vertical-rl; margin-right: 7vw; }
+.domain-expand-overlay.theme-empress .de-caster { margin: 0 0 0 10px; }
+.domain-expand-overlay.theme-empress .de-kicker { margin: 0 0 0 12px; padding: 0.7em 0 0; }
+.domain-expand-overlay.theme-empress .de-sub { margin: 0 12px 0 0; }
+.domain-expand-overlay.theme-empress:not(.title-on) .de-center { opacity: 0; transform: scale(1.5); }
+.domain-expand-overlay.theme-empress .de-title {
+  font-size: clamp(2.4rem, 13vh, 7rem);
+  letter-spacing: 0.2em;
+  padding: 0.2em 0 0;
+  color: #fff8e2;
+  text-shadow: 0 0 22px #ffb52e, 0 0 60px #2f9dff, 0 6px 24px rgba(0, 0, 0, 0.96);
+}
+.domain-expand-overlay.theme-empress .de-flash { background: #e4f6ff; }
+
 /* ==========================================================================
    毒巨蠍 20 秒劇毒畫面泛紫特效層（每秒 -30 血量）
    ========================================================================== */

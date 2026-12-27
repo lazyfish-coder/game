@@ -27777,7 +27777,7 @@
   const empressVfx = [];             // 一次性特效（聚氣、狐火花、殘影、裂隙、法相、時鐘陣…）
   const empressMeshPool = {};        // 特效物件池：移出場景後回收重用，不重複建立幾何與材質
   const EMPRESS_VFX_MAX = 72;
-  const empressTaixuDomainAnim = { active: false, timer: 0, duration: 2.35, phase: 0 };
+  const empressTaixuDomainAnim = { active: false, timer: 0, duration: 6.4, phase: 0, step: 0, lit: 0, cast: null, orb: null, spirit: null, spiritMesh: null };
   const empressDefeatAnim = { active: false, timer: 0, duration: 5.8, finalized: false };
 
   // 從物件池取出（或建立）特效並放入場景；放回時只移出場景，不銷毀
@@ -27831,6 +27831,8 @@
     meshData.root.position.set(homeX, gy, homeZ);
     meshData.root.rotation.y = -Math.PI * 0.5;
     scene.add(meshData.root);
+
+    empressTaixuDomainAnim.spiritMesh = window.Entities3D.createEmpressSpirit(meshData);
 
     const beamMesh = window.Entities3D.createFoxBlueBeamMesh();
     beamMesh.visible = false;
@@ -27924,6 +27926,9 @@
       if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
     }
     if (!silent) {
+      if (world && world.refreshVisibility) world.refreshVisibility(player.pos);
+      spawnEmpressVfx('domainShatter', player.pos, 1.7);
+      AUDIO.empressDomain('shatter');
       showToast('✨ 【九尾焚天・太虛幻界】消散，WASD 方向與招式列恢復正常，重返 800×800 黃金天宮！', 'gold');
     }
     updateHUD();
@@ -27932,6 +27937,7 @@
   function resetNineTailEmpressBoss() {
     const b = nineTailEmpressBoss;
     if (!b) return;
+    if (empressTaixuDomainAnim.active) _endEmpressTaixuDomainAnim();
     if (b.inTaixuDomain) exitEmpressTaixuDomain(true);
     clearNineTailEmpressEffects();
     b.hp = b.maxHp;
@@ -27963,61 +27969,170 @@
     updateBossHUD();
   }
 
+  // 領域展開【九尾焚天・太虛幻界】動畫（秒）：
+  //   0.0 睜眼特寫 → 0.95 九盞魂燈逐一點亮、起陣 → 2.35 黑色結界吞沒天宮 → 3.4 星空中女皇法相題字
+  //   → 4.4 碎界落入幻界 → 5.7 鏡頭收回玩家身後 → 6.4 開打。Enter 可跳過（空白鍵是攻擊鍵，連打會誤跳）
+  const ED_LAMP = 0.95, ED_ORB = 2.35, ED_TITLE = 3.4, ED_FALL = 4.4, ED_BACK = 5.7;
+
+  function _setEmpressDomainOverlay(add, remove = []) {
+    const ov = document.getElementById('domain-expand-overlay');
+    if (!ov) return;
+    if (remove.length) ov.classList.remove(...remove);
+    if (add.length) ov.classList.add(...add);
+  }
+
+  function _endEmpressTaixuDomainAnim() {
+    empressTaixuDomainAnim.active = false;
+    (empressTaixuDomainAnim.hidden || []).forEach((q) => { q.visible = true; });
+    empressTaixuDomainAnim.hidden = [];
+    if (empressTaixuDomainAnim.spiritMesh) scene.remove(empressTaixuDomainAnim.spiritMesh);
+    empressTaixuDomainAnim.cast = empressTaixuDomainAnim.orb = null;
+    _setEmpressDomainOverlay(['hidden'], ['active', 'flash', 'shatter', 'title-on', 'theme-empress']);
+  }
+
   function startEmpressTaixuDomainCutscene() {
-    if (!nineTailEmpressBoss || !nineTailEmpressBoss.alive || !world || !world.TAIXU_ILLUSION_ARENA) return;
-    if (empressTaixuDomainAnim.active) return;
+    const b = nineTailEmpressBoss, an = empressTaixuDomainAnim;
+    if (!b || !b.alive || !world || !world.TAIXU_ILLUSION_ARENA) return;
+    if (an.active) return;
     clearNineTailEmpressEffects();
-    empressTaixuDomainAnim.active = true;
-    empressTaixuDomainAnim.timer = 0;
-    empressTaixuDomainAnim.phase = 0;
-    AUDIO.bossCharge(true);
-    AUDIO.bossHeavySlam();
-    camCtrl.shake = Math.max(camCtrl.shake, 1.35);
-    showToast('🦊✨ 【領域展開・九尾焚天太虛幻界】九尾女皇掀翻虛空！心智錯亂——WASD 與 1~5 招式列徹底顛倒！', 'warn');
+    Object.assign(an, { active: true, timer: 0, phase: 0, step: 0, lit: 0, cast: null, orb: null });
+    b.rotY = Math.atan2(player.pos.x - b.pos.x, player.pos.z - b.pos.z);
+    b.pos.y = world.getHeightAt(b.pos.x, b.pos.z);
+    const md = b.meshData;
+    if (md) {
+      md.root.position.copy(b.pos);
+      md.root.rotation.set(0, b.rotY, 0);
+      if (md.body) md.body.position.y = 0.06;
+      [md.legFL, md.legFR, md.legBL, md.legBR].forEach((l) => { if (l) l.rotation.x = 0; });
+      // 開場時被打中的閃白不可停留在畫面上
+      if (md.flashMaterials) md.flashMaterials.forEach((x) => { if (x && x.emissiveIntensity !== undefined) x.emissiveIntensity = 0.1; });
+    }
+    b.flashTimer = 0;
+    // 演出期間藏起玩家還在飛的劍氣與冰錐
+    an.hidden = [...projectiles, ...playerIceSwordSpikes].map((q) => q.mesh).filter((q) => q && q.visible);
+    an.hidden.forEach((q) => { q.visible = false; });
+    // 法相先在地底畫一次，讓顯示卡提早備妥，題字時才不會卡頓
+    if (an.spiritMesh) { an.spiritMesh.position.set(b.pos.x, -900, b.pos.z); an.spiritMesh.userData.anim(0); scene.add(an.spiritMesh); }
+    const put = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    put('de-caster', '萬妖女皇・九尾天狐'); put('de-title', '太虛幻界'); put('de-sub', '九尾焚天・心智顛倒');
+    _setEmpressDomainOverlay(['theme-empress', 'active'], ['hidden', 'flash', 'shatter', 'title-on', 'theme-fire', 'theme-sword', 'theme-forest', 'theme-desert_sea']);
+    AUDIO.empressDomain('eye');
+    const fx = Math.sin(b.rotY), fz = Math.cos(b.rotY);
+    for (const s of [-1, 1]) spawnEmpressVfx('domainEye', { x: b.pos.x + fx * 7.75 + fz * s * 0.85, y: b.pos.y + 9.1, z: b.pos.z + fz * 7.75 - fx * s * 0.85 }, 1.0);
+  }
+
+  // 真正進入幻界（動畫播到或玩家跳過時都走這裡，只會執行一次）
+  function _enterEmpressTaixuDomain() {
+    const b = nineTailEmpressBoss, ar = world.TAIXU_ILLUSION_ARENA;
+    empressTaixuDomainAnim.phase = 1;
+    clearNineTailEmpressEffects();
+    if (empressTaixuDomainAnim.spiritMesh) scene.remove(empressTaixuDomainAnim.spiritMesh);
+    empressTaixuDomainAnim.cast = empressTaixuDomainAnim.orb = null;
+    b.inTaixuDomain = true;
+    b.domainTimer = (b.cfg.skills.taixuDomain && b.cfg.skills.taixuDomain.duration) || 24.0;
+    b.domainShuffleTick = 0;
+    b.domainSlotTick = 0;
+    _reshuffleGoldDreamKeys();
+    b.pos.set(ar.x + 28, ar.y, ar.z);
+    b.rotY = -Math.PI * 0.5;
+    player.pos.set(ar.x - 32, ar.y, ar.z);
+    player.flightAltOffset = 0;
+    if (b.meshData) { b.meshData.root.position.copy(b.pos); b.meshData.root.rotation.set(0, b.rotY, 0); }
+    if (player.meshData) player.meshData.root.position.copy(player.pos);
+    if (world.refreshVisibility) world.refreshVisibility(player.pos); // 立刻換上幻界場景，不等下一次巡檢
+    AUDIO.empressDomain('shatter');
+    spawnEmpressVfx('domainShatter', ar, 1.9);
+    spawnEmpressVfx('domainArrive', ar, 3.2);
+    showToast('🦊✨ 【領域展開・九尾焚天太虛幻界】心智錯亂——WASD 與 1~5 招式列徹底顛倒！', 'warn');
+  }
+
+  function _finishEmpressTaixuDomainCutscene() {
+    const b = nineTailEmpressBoss;
+    _endEmpressTaixuDomainAnim();
+    b.state = 'chase';
+    b.skillCooldown = 1.4;
+    updateBossHUD();
+    updateHUD();
+  }
+
+  function skipEmpressTaixuDomainCutscene() {
+    if (!empressTaixuDomainAnim.active || empressTaixuDomainAnim.timer < 0.5) return;
+    if (empressTaixuDomainAnim.phase === 0) _enterEmpressTaixuDomain();
+    _finishEmpressTaixuDomainCutscene();
   }
 
   function updateEmpressTaixuDomainCutscene(dt) {
-    const b = nineTailEmpressBoss;
-    empressTaixuDomainAnim.timer += dt;
-    const t = empressTaixuDomainAnim.timer;
-    if (!b || !b.alive || !world || !world.TAIXU_ILLUSION_ARENA) {
-      empressTaixuDomainAnim.active = false;
-      return;
+    const b = nineTailEmpressBoss, an = empressTaixuDomainAnim;
+    an.timer += dt;
+    const t = an.timer;
+    if (!b || !b.alive || !world || !world.TAIXU_ILLUSION_ARENA) { _endEmpressTaixuDomainAnim(); return; }
+    const ar = world.TAIXU_ILLUSION_ARENA, md = b.meshData;
+    const sat = (v) => Math.max(0, Math.min(1, v)), ease = (v) => { const q = sat(v); return q * q * (3 - 2 * q); }, mix = (p, q, k) => p + (q - p) * k;
+    const once = (n, at, fn) => { if (an.step === n && t >= at) { an.step = n + 1; fn(); } };
+
+    // 女皇本體：昂首、張口、九尾隨點燈越張越開
+    if (md) {
+      if (md.animate) md.animate(dt, simElapsed, 1.6);
+      if (md.backHalo) md.backHalo.rotation.z += dt * (2 + an.lit);
+      if (md.jawGroup) md.jawGroup.rotation.x = 0.08 + 0.5 * ease((t - ED_LAMP) / 1.2) * (t < ED_BACK ? 1 : 0.3);
+      if (md.headGroup) md.headGroup.rotation.x = t < ED_LAMP ? 0.22 * (1 - ease(t / 0.6)) : -0.28 * ease((t - ED_LAMP) / 1.2);
+      const open = 1 + 0.16 * Math.min(1, an.lit / 9);
+      (md.tails || []).forEach((tl, i) => { tl.grp.rotation.set(tl.basePitch + Math.cos(simElapsed * 4 + i) * 0.08, tl.baseYaw * open + Math.sin(simElapsed * 5 + tl.phase) * 0.08, tl.baseRoll || 0); });
+      (md.tailLamps || []).forEach((l, i) => l.scale.setScalar(t < ED_LAMP || i >= Math.floor(an.lit) ? (an.phase ? 1.2 : 0.25) : 1.3 + 1.5 * Math.max(0, 1 - (an.lit - i) / 2)));
     }
-    const ar = world.TAIXU_ILLUSION_ARENA;
-    if (t < 1.25) {
-      camCtrl.shake = Math.max(camCtrl.shake, 0.9);
-      if (b.meshData && b.meshData.backHalo) b.meshData.backHalo.rotation.z += dt * 7.5;
-      const lookTarget = new THREE.Vector3(b.pos.x, b.pos.y + 8.5, b.pos.z);
-      const ang = t * 1.4;
-      camera.position.set(b.pos.x + Math.cos(ang) * 46, b.pos.y + 20 + t * 6, b.pos.z + Math.sin(ang) * 46);
-      camera.lookAt(lookTarget);
-    } else if (empressTaixuDomainAnim.phase === 0) {
-      empressTaixuDomainAnim.phase = 1;
-      b.inTaixuDomain = true;
-      b.domainTimer = (b.cfg.skills.taixuDomain && b.cfg.skills.taixuDomain.duration) || 24.0;
-      b.domainShuffleTick = 0;
-      b.domainSlotTick = 0;
-      _reshuffleGoldDreamKeys();
-      b.pos.set(ar.x + 28, ar.y, ar.z);
-      player.pos.set(ar.x - 32, ar.y, ar.z);
-      player.flightAltOffset = 0;
-      if (b.meshData) b.meshData.root.position.copy(b.pos);
-      if (player.meshData) player.meshData.root.position.copy(player.pos);
-      AUDIO.bossHeavySlam();
-      spawnSparkBurst(new THREE.Vector3(ar.x, ar.y + 6, ar.z), 0x4fd4ff, 40, 38.0);
+
+    if (t < ED_FALL && an.phase === 0) {
+      const fx = Math.sin(b.rotY), fz = Math.cos(b.rotY);
+      const at = (f, s, y) => new THREE.Vector3(b.pos.x + fx * f + fz * s, b.pos.y + y, b.pos.z + fz * f - fx * s);
+      if (t >= ED_LAMP) {
+        const before = Math.floor(an.lit);
+        an.lit = Math.min(9, (t - ED_LAMP) / 0.14);
+        for (let i = before; i < Math.floor(an.lit); i++) {
+          AUDIO.empressDomain('lamp', i);
+          const lp = new THREE.Vector3();
+          if (md && md.tailLamps && md.tailLamps[i]) { md.tailLamps[i].getWorldPosition(lp); spawnEmpressVfx('burst', lp, 0.55, { scale: 0.4 }); }
+        }
+        if (an.cast) an.cast.opts.lit = an.lit;
+      }
+      once(0, ED_LAMP, () => { an.cast = spawnEmpressVfx('domainCast', b.pos, 9, { lit: 0 }); });
+      once(1, ED_ORB, () => { an.orb = spawnEmpressVfx('domainOrb', b.pos, 9, { r: 0.1 }); AUDIO.empressDomain('swallow'); });
+      once(2, ED_TITLE, () => {
+        // 結界已吞沒鏡頭：收掉外面的光柱，讓星空中只剩法相
+        if (an.cast) { an.cast.age = an.cast.life; an.cast = null; }
+        const sp = an.spiritMesh;
+        if (sp) { sp.position.copy(at(-62, 0, -3)); sp.rotation.set(0, b.rotY, 0); sp.userData.anim(0); scene.add(sp); }
+        _setEmpressDomainOverlay(['title-on']); AUDIO.empressDomain('title');
+      });
+      once(3, ED_FALL - 0.12, () => _setEmpressDomainOverlay(['flash']));
+      if (t >= ED_TITLE && an.spiritMesh) an.spiritMesh.userData.anim((t - ED_TITLE) / (ED_FALL - ED_TITLE));
+      if (an.orb) { const k = sat((t - ED_ORB) / (ED_TITLE - ED_ORB)); an.orb.opts.r = 24 * Math.sqrt(sat((t - ED_ORB) / 0.3)) + 161 * k * k * k; }
+
+      let cam, look;
+      if (t < ED_LAMP) { // 特寫：由下往上推近到雙眼
+        const k = ease(t / ED_LAMP); cam = at(mix(19, 14.5, k), mix(5, 2.2, k), mix(7.4, 9.6, k)); look = at(6.8, 0, mix(8.4, 9.1, k));
+      } else if (t < ED_ORB) { // 低角度仰望九尾點燈
+        const k = ease((t - ED_LAMP) / (ED_ORB - ED_LAMP)); cam = at(mix(27, 33, k), mix(-16, 13, k), mix(2.5, 5, k)); look = at(0, 0, mix(11, 13, k));
+      } else { // 急速後退，仍被結界追上吞沒
+        const k = ease((t - ED_ORB) / 1.0), d = sat((t - ED_TITLE) / 1.0); cam = at(mix(40, 92, k) - d * 14, mix(13, 6, k), mix(7, 17, k)); look = at(-10, 0, mix(12, 42, k));
+      }
+      const sh = t < ED_ORB ? 0.05 * Math.min(1, an.lit / 9) : 0.45 * (1 - sat((t - ED_TITLE) / 0.4));
+      camera.position.set(cam.x + (Math.random() - 0.5) * sh, cam.y + (Math.random() - 0.5) * sh, cam.z + (Math.random() - 0.5) * sh);
+      camera.lookAt(look);
     } else {
-      const lookTarget = new THREE.Vector3(ar.x, ar.y + 7.5, ar.z);
-      camera.position.set(ar.x - 52, ar.y + 26, ar.z + 44);
-      camera.lookAt(lookTarget);
+      if (an.phase === 0) { _enterEmpressTaixuDomain(); _setEmpressDomainOverlay(['shatter'], ['flash']); }
+      // 自高空盤旋俯衝，最後接回玩家身後的戰鬥視角，切換時不跳鏡
+      const k = ease((t - ED_FALL) / (ED_BACK - ED_FALL)), ang = mix(2.5, 3.6, k), r = mix(76, 60, k), j = ease((t - ED_BACK) / (an.duration - ED_BACK));
+      const cp = Math.cos(camCtrl.pitch) * camCtrl.distance;
+      camera.position.set(
+        mix(ar.x + Math.cos(ang) * r, player.pos.x + Math.sin(camCtrl.yaw) * cp, j),
+        mix(ar.y + mix(44, 12, k), player.pos.y + 2.2 + Math.sin(camCtrl.pitch) * camCtrl.distance, j),
+        mix(ar.z + Math.sin(ang) * r, player.pos.z + Math.cos(camCtrl.yaw) * cp, j)
+      );
+      camera.lookAt(mix(ar.x + 6, player.pos.x, j), mix(ar.y + 13, player.pos.y + 2.0, j), mix(ar.z, player.pos.z, j));
     }
-    if (t >= empressTaixuDomainAnim.duration) {
-      empressTaixuDomainAnim.active = false;
-      b.state = 'chase';
-      b.skillCooldown = 1.4;
-      updateBossHUD();
-      updateHUD();
-    }
+    updateEmpressVfx(dt, simElapsed);
+    if (window.Entities3D.tickEmpressFxTextures) window.Entities3D.tickEmpressFxTextures(dt);
+    if (t >= an.duration) _finishEmpressTaixuDomainCutscene();
   }
 
   function startEmpressDefeatCutscene() {
@@ -39057,13 +39172,13 @@
       goalSwDist = Math.max(goalSwDist, fightingEmpress ? 34.0 : 22.0);
       goalSwH = Math.max(goalSwH, fightingEmpress ? 14.5 : 9.5);
       goalFov = Math.max(goalFov, 65);
-      goalFar = Math.max(goalFar, 1450);
+      goalFar = Math.max(goalFar, 2200); // 天宮天幕半徑約 1750，太短會把天空中央切掉
     }
     if (illusionSunActive) {
       goalSwDist = Math.max(goalSwDist, 78.0);
       goalSwH = Math.max(goalSwH, 38.0);
       goalFov = Math.max(goalFov, 70);
-      goalFar = Math.max(goalFar, 1800);
+      goalFar = Math.max(goalFar, 2200);
     }
     if (inRocPeak || fightingRocKing || inVolcanoCore || fightingLavaBehemoth) {
       goalSwDist = Math.max(goalSwDist, 18.0);
@@ -42962,6 +43077,7 @@
     });
 
     window.addEventListener('keydown', (e) => {
+      if (empressTaixuDomainAnim.active) { if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) { e.preventDefault(); skipEmpressTaixuDomainCutscene(); } return; }
       const isTyping = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA');
       if (isTyping) {
         if (e.code === 'Escape' && activeModal) closeModals();

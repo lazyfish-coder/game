@@ -37777,6 +37777,7 @@
     }
 
     // 動態顯示當前區域地名（僅地名改變時才寫入 DOM）
+    if (!musicBoss) syncMusic(null); // 走到別的地區就換曲
     const curLoc = getCurrentLocationName();
     if (curLoc !== lastLocLabel) {
       lastLocLabel = curLoc;
@@ -41149,6 +41150,26 @@
       .join('');
   }
 
+  // 選曲：Boss 戰依 Boss 換曲、半血後加強；平時依所在地區換曲（待滿 2.5 秒才換，避免在邊界來回切）
+  let musicZone = 'qingshi', musicWant = '', musicWantAt = 0, musicLabel = '', musicBoss = false;
+  function syncMusic(hit) {
+    if (!AUDIO.setMusic) return;
+    musicBoss = Boolean(hit);
+    if (hit) AUDIO.setMusic(hit[2], hit[1].hp < hit[1].maxHp * 0.5);
+    else {
+      const z = world && world.moodAt && player && window.GameMusic ? window.GameMusic.ZONE[world.moodAt(player.pos.x, player.pos.z)] || musicZone : musicZone, now = performance.now();
+      if (z !== musicWant) { musicWant = z; musicWantAt = now; }
+      if (z !== musicZone && now - musicWantAt > 2500) musicZone = z;
+      AUDIO.setMusic(musicZone, false);
+    }
+    const label = musicBtnText();
+    if (label !== musicLabel) { musicLabel = label; const btn = document.getElementById('btn-bgm-toggle'); if (btn) btn.textContent = label; }
+  }
+  function musicBtnText() {
+    if (!AUDIO.isBgmEnabled || !AUDIO.isBgmEnabled()) return '🔇 音樂：關';
+    const m = AUDIO.getMusic(); return `${m.boss ? '🔥' : '🎶'} ${m.name.split('・').pop()}`;
+  }
+
   function updateBossHUD() {
     const barWrap = document.getElementById('boss-hud');
     if (!barWrap) return;
@@ -41182,26 +41203,21 @@
     const showWolf = bloodWolfKing && bloodWolfKing.alive && bloodWolfKing.engaged;
     const showCorpse = corpseDaoist && corpseDaoist.alive && corpseDaoist.engaged;
     const showScar = boss && boss.alive && boss.engaged;
-    const syncBgmBtn = (mode) => {
-      const btn = document.getElementById('btn-bgm-toggle');
-      if (!btn || !AUDIO.isBgmEnabled) return;
-      if (!AUDIO.isBgmEnabled()) {
-        btn.textContent = '🔇 音樂：關';
-      } else {
-        btn.textContent = mode === 'boss' ? '🔥 戰樂：開' : '🎶 古箏：開';
-      }
-    };
-
     if (!showSnowWitch && !showMammothKing && !showNineTailEmpress && !showLavaBehemoth && !showRocKing && !showLaolao && !showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
-      if (AUDIO.setBgmMode) AUDIO.setBgmMode('calm');
-      syncBgmBtn('calm');
+      syncMusic(null);
       return;
     }
 
     barWrap.classList.remove('hidden');
-    if (AUDIO.setBgmMode) AUDIO.setBgmMode('boss');
-    syncBgmBtn('boss');
+    const DOOM = 'b_doom', MOON = 'b_moon', SAND = 'b_sand', BLADE = 'b_blade'; // 曲子見 js/music.js
+    syncMusic([
+      [showSnowWitch, snowWitchBoss, DOOM], [showMammothKing, mammothKingBoss, DOOM], [showNineTailEmpress, nineTailEmpressBoss, MOON], [showLavaBehemoth, lavaBehemothBoss, DOOM], [showRocKing, rocKingBoss, DOOM],
+      [showLaolao, laolaoBoss, MOON], [showGoldGod, goldGodBoss, DOOM], [showSwampDragon, swampDragonBoss, MOON], [showLeng, lengWushuangBoss, BLADE], [showGaruda, garudaPriestBoss, SAND], [showSandwormKing, sandwormKingBoss, SAND],
+      [showRedScorpion, redScorpionBoss, SAND], [showBerserkApe, berserkApeBoss, SAND], [showNameless, namelessSoulBoss, BLADE], [showSectMaster, sectMasterBoss, BLADE], [showFirstElder, firstElderBoss, BLADE], [showSecondElder, secondElderBoss, BLADE],
+      [showGateGolem, gateGolemBoss, BLADE], [showArrayElder, arrayElderBoss, BLADE], [showZhaoWuji, zhaoWujiBoss, BLADE], [showWaterKing, waterKingBoss, DOOM], [showGiantTurtle, giantTurtleBoss, BLADE], [showIronPalm, ironPalmBoss, BLADE],
+      [showWolfGod, bloodWolfGod, MOON], [showWidow, poisonWidow, MOON], [showGhost, thousandFaces, MOON], [showWolf, bloodWolfKing, MOON], [showCorpse, corpseDaoist, MOON], [showScar, boss, BLADE]
+    ].find((x) => x[0]));
     const tagEl = barWrap.querySelector('.boss-tag');
     const nameEl = barWrap.querySelector('.boss-name');
     const castWrap = document.getElementById('boss-cast-wrap');
@@ -44561,9 +44577,8 @@
       bgmBtn.onclick = () => {
         const next = !AUDIO.isBgmEnabled();
         AUDIO.setBgmEnabled(next);
-        const isBoss = AUDIO.getBgmMode && AUDIO.getBgmMode() === 'boss';
-        bgmBtn.textContent = next ? (isBoss ? '🔥 戰樂：開' : '🎶 古箏：開') : '🔇 音樂：關';
-        showToast(next ? (isBoss ? '🔥 已開啟熱血 Boss 決戰配樂《破枷決戰・燃魂》！' : '🎶 已開啟仙俠古箏背景樂《青石問道》') : '🔇 已暫停背景音樂', 'info');
+        musicLabel = bgmBtn.textContent = musicBtnText();
+        showToast(next ? `🎶 已開啟配樂《${AUDIO.getMusic().name}》` : '🔇 已暫停背景音樂', 'info');
       };
     }
     const autoStartGuzheng = () => {

@@ -9340,6 +9340,7 @@ window.World3D = (() => {
       isInIceField,
       isInAntarctic,
       isInFrozenArea,
+      moodAt: wdMoodAt,
       setIcePortalOpened: (flag) => { if (scene.userData.iceWorldAnim) scene.userData.iceWorldAnim.portal.visible = Boolean(flag); },
       setSwampYaozuSpiralOpened: (flag) => {
         if (scene.userData.yaozuSpiralAnim && scene.userData.yaozuSpiralAnim.swampYaozuSpiralGroup) {

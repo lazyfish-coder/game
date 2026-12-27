@@ -33357,195 +33357,20 @@
     });
   }
 
-  function spawnBuddhaPalmExplosion(landPos, radius, isBoss) {
-    // 1. 巨型黃金爆裂衝擊半球＋沖天佛光柱
-    const expGrp = new THREE.Group();
-    expGrp.position.set(landPos.x, landPos.y + 0.3, landPos.z);
-
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff8cc, transparent: true, opacity: 0.95, depthWrite: false });
-    const coreDome = new THREE.Mesh(new THREE.SphereGeometry(1.0, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), coreMat);
-    expGrp.add(coreDome);
-
-    const outerMat = new THREE.MeshBasicMaterial({
-      color: isBoss ? 0xff7b1c : 0xffc838,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false
-    });
-    const outerDome = new THREE.Mesh(new THREE.SphereGeometry(1.32, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), outerMat);
-    expGrp.add(outerDome);
-
-    const pillarH = isBoss ? 48 : 38;
-    const pillarMat = new THREE.MeshBasicMaterial({
-      color: 0xffe478,
-      transparent: true,
-      opacity: 0.78,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 3.8, pillarH, 16, 1, true), pillarMat);
-    pillar.position.y = pillarH * 0.5;
-    expGrp.add(pillar);
-
-    scene.add(expGrp);
-    const maxScale = Math.max(8, radius * 0.78);
-    vfxList.push({
-      mesh: expGrp,
-      life: 0.95,
-      maxLife: 0.95,
-      onUpdate: (dt, t) => {
-        const grow = 1 - Math.pow(1 - t, 3);
-        coreDome.scale.setScalar(1.2 + grow * maxScale * 0.75);
-        outerDome.scale.setScalar(1.5 + grow * maxScale);
-        coreMat.opacity = 0.95 * (1 - t);
-        outerMat.opacity = 0.72 * Math.pow(1 - t, 1.2);
-        pillar.scale.set(1 + t * 2.4, 1, 1 + t * 2.4);
-        pillarMat.opacity = 0.78 * (1 - t);
-      }
-    });
-
-    // 2. 四重高速外擴毀滅衝擊波光環（席捲整個戰場！）
-    spawnRingVfx(landPos, 2.0, radius * 1.45, 0xffd24c, 1.05, 0.3);
-    spawnRingVfx(landPos, 1.5, radius * 1.2, 0xff8c1a, 0.92, 0.9);
-    spawnRingVfx(landPos, 1.2, radius * 0.95, 0xfff8cc, 0.82, 1.6);
-    spawnRingVfx(landPos, 1.0, radius * 0.7, isBoss ? 0xff3b2f : 0xffe066, 0.72, 2.4);
-
-    // 3. 地面焦灼金色巨掌坑印光盤（餘暉停留 2.2 秒）
-    const craterMat = new THREE.MeshBasicMaterial({
-      color: 0xffb838,
-      transparent: true,
-      opacity: 0.65,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    const crater = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.78, 36), craterMat);
-    crater.rotation.x = -Math.PI / 2;
-    crater.position.set(landPos.x, landPos.y + 0.14, landPos.z);
-    scene.add(crater);
-    vfxList.push({
-      mesh: crater,
-      life: 2.2,
-      maxLife: 2.2,
-      onUpdate: (dt, t) => {
-        craterMat.opacity = 0.65 * (1 - t);
-      }
-    });
-
-    // 4. 震飛四散的 26 塊巨石與熔金碎塊！
-    const debrisCount = isBoss ? 28 : 22;
-    const stoneDebrisMat = new THREE.MeshStandardMaterial({ color: 0x574c42, roughness: 0.9 });
-    const goldDebrisMat = new THREE.MeshStandardMaterial({
-      color: 0xffd54f,
-      emissive: 0xff981a,
-      emissiveIntensity: 0.9,
-      metalness: 0.9,
-      roughness: 0.18
-    });
-    for (let k = 0; k < debrisCount; k++) {
-      const sz = 0.45 + Math.random() * 0.75;
-      const chunk = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(sz, 0),
-        k % 2 === 0 ? goldDebrisMat : stoneDebrisMat
-      );
-      const ang = (k / debrisCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
-      const startR = 1.5 + Math.random() * (radius * 0.35);
-      chunk.position.set(landPos.x + Math.cos(ang) * startR, landPos.y + 0.8, landPos.z + Math.sin(ang) * startR);
-      scene.add(chunk);
-      const spd = (12 + Math.random() * 14) * (isBoss ? 1.25 : 1.0);
-      const vx = Math.cos(ang) * spd;
-      const vz = Math.sin(ang) * spd;
-      let vy = 11 + Math.random() * 12;
-      const rx = (Math.random() - 0.5) * 12;
-      const ry = (Math.random() - 0.5) * 12;
-      vfxList.push({
-        mesh: chunk,
-        life: 1.05 + Math.random() * 0.35,
-        maxLife: 1.2,
-        onUpdate: (dt, t) => {
-          vy -= 26 * dt;
-          chunk.position.x += vx * dt;
-          chunk.position.y = Math.max(landPos.y + 0.25, chunk.position.y + vy * dt);
-          chunk.position.z += vz * dt;
-          chunk.rotation.x += rx * dt;
-          chunk.rotation.y += ry * dt;
-          if (t > 0.68) chunk.scale.setScalar(Math.max(0.01, 1 - (t - 0.68) / 0.32));
-        }
-      });
-    }
-
-    spawnSparkBurst(new THREE.Vector3(landPos.x, landPos.y + 2.0, landPos.z), 0xffe478, isBoss ? 48 : 38, 22);
-  }
-
   function spawnBuddhaPalmDrop(targetPos, owner = 'player', radius = 16.0, damage = 500, hoverDur = 0.52, slamDur = 1.28) {
-    const gy = world.getHeightAt(targetPos.x, targetPos.z);
+    const isBoss = owner === 'boss', gy = world.getHeightAt(targetPos.x, targetPos.z);
     const landPos = new THREE.Vector3(targetPos.x, gy, targetPos.z);
-    const palmScale = owner === 'boss' ? 6.8 : 5.0; // 超巨型遮天如來神掌！
-    const built = window.Entities3D.createGiantBuddhaPalmMesh(palmScale);
-    const startY = gy + (owner === 'boss' ? 46.0 : 38.0);
-    built.group.position.set(landPos.x, startY, landPos.z);
-    built.group.rotation.y = owner === 'boss' ? (ironPalmBoss ? ironPalmBoss.rotY : 0) : player.rotY;
-    scene.add(built.group);
-
-    // 雲端壓境的貫地神聖金光柱（隨佛掌緩慢壓下愈發耀眼）
-    const beamMat = new THREE.MeshBasicMaterial({
-      color: owner === 'boss' ? 0xffae26 : 0xffe266,
-      transparent: true,
-      opacity: 0.22,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    const skyBeam = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.42, radius * 0.58, startY - gy + 6, 20, 1, true), beamMat);
-    skyBeam.position.set(landPos.x, gy + (startY - gy) * 0.5, landPos.z);
-    scene.add(skyBeam);
-
-    // 地面巨型紅金警示法陣
-    const teleMat = new THREE.MeshBasicMaterial({
-      color: owner === 'boss' ? 0xff3b2f : 0xffd24c,
-      transparent: true,
-      opacity: 0.55,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    const teleRing = new THREE.Mesh(new THREE.RingGeometry(radius * 0.88, radius, 48), teleMat);
-    teleRing.rotation.x = -Math.PI / 2;
-    teleRing.position.set(landPos.x, gy + 0.16, landPos.z);
-    scene.add(teleRing);
-
-    const teleFill = new THREE.Mesh(
-      new THREE.CircleGeometry(radius, 40),
-      new THREE.MeshBasicMaterial({
-        color: owner === 'boss' ? 0xff6b26 : 0xffe066,
-        transparent: true,
-        opacity: 0.2,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      })
-    );
-    teleFill.rotation.x = -Math.PI / 2;
-    teleFill.position.set(landPos.x, gy + 0.13, landPos.z);
-    scene.add(teleFill);
-
-    buddhaPalmDrops.push({
-      owner,
-      palmGroup: built.group,
-      lotusHalo: built.lotusHalo,
-      raysGroup: built.raysGroup,
-      skyBeam,
-      beamMat,
-      teleRing,
-      teleFill,
-      landPos,
-      startY,
-      palmScale,
-      radius,
-      damage,
-      hoverTimer: hoverDur,
-      slamDur,
-      slamT: 0,
-      windTick: 0,
-      slammed: false,
-      lingerTimer: 1.15
-    });
+    const palmScale = isBoss ? 7.6 : 5.0, startY = gy + (isBoss ? 46.0 : 38.0), rotY = isBoss ? (ironPalmBoss ? ironPalmBoss.rotY : 0) : player.rotY;
+    const palm = bossFxMesh('HeroBuddhaPalm', landPos, palmScale);
+    palm.position.y = startY; palm.rotation.y = rotY;
+    const warn = bossFxMesh(isBoss ? 'HeroBuddhaWarnBoss' : 'HeroBuddhaWarn', landPos);
+    warn.scale.set(radius, 1, radius); warn.rotation.y = rotY;
+    // 佛陀法相一律坐在玩家視線的遠端、面向玩家（Boss 施放時＝Boss 背後）
+    const far = isBoss ? -58 : 44, gx = landPos.x + Math.sin(rotY) * far, gz = landPos.z + Math.cos(rotY) * far;
+    const ghost = bossFxMesh('HeroBuddhaGhost', new THREE.Vector3(gx, Math.max(gy, world.getHeightAt(gx, gz)) + 1, gz), isBoss ? 3.6 : 2.5);
+    ghost.rotation.y = rotY + (isBoss ? 0 : Math.PI);
+    palm.userData.anim(0, 0, 0); warn.userData.anim(0, 0, startY - gy, 0); ghost.userData.anim(0, 0, 0);
+    buddhaPalmDrops.push({ owner, palm, warn, ghost, age: 0, landPos, startY, palmScale, radius, damage, hoverTimer: hoverDur, slamDur, slamT: 0, slammed: false, lingerTimer: 1.15 });
   }
 
   function performBuddhaPalm() {
@@ -34802,40 +34627,33 @@
     // 4. 更新【如來神掌】從天緩慢威壓降落＆觸地衝擊波大爆炸！
     for (let i = buddhaPalmDrops.length - 1; i >= 0; i--) {
       const bp = buddhaPalmDrops[i];
-      if (bp.lotusHalo) bp.lotusHalo.rotation.y += dt * 1.9;
-      if (bp.raysGroup) bp.raysGroup.rotation.y -= dt * 1.3;
-      if (bp.teleRing) bp.teleRing.rotation.z += dt * 1.2;
+      bp.age += dt;
+      const palmIn = Math.min(1, bp.age / 0.3), palmP = Math.min(1, bp.slamT);
+      if (!bp.slammed) bp.warn.userData.anim(palmIn, bp.age, Math.max(1, bp.palm.position.y - bp.landPos.y), palmP);
+      bp.palm.userData.anim(bp.slammed ? Math.max(0, Math.min(1, bp.near ? (bp.lingerTimer - 0.92) / 0.2 : bp.lingerTimer / 0.6)) : palmIn, bp.age, palmP);
+      bp.ghost.userData.anim(bp.slammed ? Math.max(0, Math.min(1, bp.lingerTimer / 0.9)) : palmIn, bp.age, palmP);
 
       if (bp.hoverTimer > 0) {
         bp.hoverTimer -= dt;
-        bp.palmGroup.position.y = bp.startY + Math.sin(elapsed * 5.5) * 0.45;
+        bp.palm.position.y = bp.startY + Math.sin(elapsed * 5.5) * 0.45;
       } else if (!bp.slammed) {
         bp.slamT += dt / bp.slamDur;
         const p = Math.min(1, bp.slamT);
         // 沉重緩慢的蒼穹威壓降落曲線（先緩慢壓境，最後重磅轟落！）
         const ease = p * p * (0.38 + 0.62 * p);
         const targetGroundY = bp.landPos.y + bp.palmScale * 0.32;
-        bp.palmGroup.position.y = bp.startY * (1 - ease) + targetGroundY * ease;
+        bp.palm.position.y = bp.startY * (1 - ease) + targetGroundY * ease;
 
-        // 下降過程不斷散發金色氣壓波與微震，霸氣十足！
-        if (bp.beamMat) bp.beamMat.opacity = 0.22 + p * 0.28;
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.12 + p * 0.25);
-        bp.windTick = (bp.windTick || 0) + dt;
-        if (bp.windTick >= 0.24) {
-          bp.windTick = 0;
-          spawnRingVfx(bp.palmGroup.position, bp.palmScale * 0.7, bp.radius * 0.72, 0xffe066, 0.36, 0.4);
-        }
-
         if (p >= 1) {
           bp.slammed = true;
           AUDIO.buddhaPalmSlam();
           camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, bp.owner === 'boss' ? 1.75 : 1.38);
-          if (bp.skyBeam) scene.remove(bp.skyBeam);
-          scene.remove(bp.teleRing);
-          scene.remove(bp.teleFill);
+          _releaseEmpressMesh(bp.warn);
 
           // 觸地瞬間引爆遮天衝擊波大爆炸！
-          spawnBuddhaPalmExplosion(bp.landPos, bp.radius, bp.owner === 'boss');
+          bp.near = Math.hypot(camera.position.x - bp.landPos.x, camera.position.z - bp.landPos.z) < bp.radius * 1.15; // 鏡頭在掌內：佛掌速退、光芒調暗，別遮住戰況
+          spawnBossVfx('heroPalmBlast', bp.landPos, 2.8, { rotY: bp.palm.rotation.y, scale: bp.radius / 16, dim: bp.near ? 0.16 : 1 });
 
           if (bp.owner === 'boss') {
             for (let zi = allyZombies.length - 1; zi >= 0; zi--) {
@@ -34887,12 +34705,9 @@
         }
       } else {
         bp.lingerTimer -= dt;
-        const fade = Math.max(0.01, bp.lingerTimer / 1.15);
-        if (fade < 0.45) {
-          bp.palmGroup.scale.setScalar(bp.palmScale * (fade / 0.45));
-        }
         if (bp.lingerTimer <= 0) {
-          scene.remove(bp.palmGroup);
+          _releaseEmpressMesh(bp.palm);
+          _releaseEmpressMesh(bp.ghost);
           buddhaPalmDrops.splice(i, 1);
         }
       }
@@ -44976,7 +44791,21 @@
       camera.lookAt(0, 4, 24);
     }
 
+    const warmed = _prewarmBuddhaFx();
     renderer.render(scene, camera);
+    if (warmed) _releaseEmpressMesh(warmed);
+  }
+
+  // 如來佛掌的材質第一次出現要編譯著色器，會卡約 0.3 秒；開場時先在地底各畫一幀，施放當下就不會頓
+  const _buddhaWarmList = ['HeroBuddhaPalm', 'HeroBuddhaGhost', 'HeroBuddhaWarn', 'heroPalmBlast'];
+  function _prewarmBuddhaFx() {
+    const name = _buddhaWarmList.pop();
+    if (!name) return null;
+    const m = name === 'heroPalmBlast' ? _acquireEmpressMesh('fx_heroPalmBlast', () => window.Entities3D.createEmpressFx(name)) : bossFxMesh(name);
+    m.position.set(0, -900, 0);
+    m.traverse((o) => { o.frustumCulled = false; });
+    if (name === 'HeroBuddhaWarn') m.userData.anim(1, 0.3, 30, 0.5); else m.userData.anim(0.2, 0.3, 0.5);
+    return m;
   }
 
   function startGameplay() {

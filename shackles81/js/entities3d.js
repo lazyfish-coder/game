@@ -4660,265 +4660,6 @@ window.Entities3D = (() => {
   }
 
   // --------------------------------------------------------------------------
-  // 3m. 巨型擬真立體純金【如來神掌】3D 雕塑（圓潤擠出掌形、真實五指比例與指蹼、立體指甲與掌紋佛印！）
-  // --------------------------------------------------------------------------
-  function createGiantBuddhaPalmMesh(scale = 1.0) {
-    const grp = new THREE.Group();
-    const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xffd24c,
-      emissive: 0xd9800a,
-      emissiveIntensity: 0.72,
-      metalness: 0.88,
-      roughness: 0.22
-    });
-    const deepGoldMat = new THREE.MeshStandardMaterial({
-      color: 0xdfa022,
-      emissive: 0x8a4805,
-      emissiveIntensity: 0.48,
-      metalness: 0.86,
-      roughness: 0.28
-    });
-    const nailMat = new THREE.MeshStandardMaterial({
-      color: 0xfff2b8,
-      emissive: 0xffc842,
-      emissiveIntensity: 0.9,
-      metalness: 0.95,
-      roughness: 0.12
-    });
-    const sigilMat = new THREE.MeshBasicMaterial({
-      color: 0xfff8cc,
-      transparent: true,
-      opacity: 0.92,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    const haloMat = new THREE.MeshBasicMaterial({
-      color: 0xffcf4d,
-      transparent: true,
-      opacity: 0.62,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-
-    // 整隻巨掌容器（微微前傾 14°，讓玩家從地面仰望時能清楚看見整張五指張開的巨手輪廓！）
-    const handRoot = new THREE.Group();
-    handRoot.rotation.x = 0.24;
-    grp.add(handRoot);
-
-    // 1. 真實人體手掌輪廓（使用 Shape + 圓角 ExtrudeGeometry 雕塑自然弧線，徹底告別方塊感！）
-    const palmShape = new THREE.Shape();
-    palmShape.moveTo(-0.82, -1.45);                                // 手腕左側
-    palmShape.bezierCurveTo(-1.42, -1.15, -1.62, -0.35, -1.36, 0.55); // 大魚際飽滿圓弧（拇指側）
-    palmShape.bezierCurveTo(-1.26, 1.08, -1.06, 1.38, -0.82, 1.44);   // 食指指根
-    palmShape.bezierCurveTo(-0.46, 1.56, -0.02, 1.58, 0.36, 1.48);    // 中指／無名指拱形指關節弧
-    palmShape.bezierCurveTo(0.84, 1.36, 1.24, 1.12, 1.3, 0.72);       // 小指指根外側
-    palmShape.bezierCurveTo(1.38, 0.08, 1.32, -0.78, 0.86, -1.45);    // 小魚際流線收窄至手腕右側
-    palmShape.quadraticCurveTo(0.02, -1.62, -0.82, -1.45);            // 手腕圓潤底部
-
-    const palmGeo = new THREE.ExtrudeGeometry(palmShape, {
-      depth: 0.42,
-      bevelEnabled: true,
-      bevelThickness: 0.26,
-      bevelSize: 0.22,
-      bevelSegments: 5,
-      curveSegments: 16
-    });
-    // Shape 的 (X, Y) 旋轉至水平 (X, Z)，使掌心朝下 (-Y)、指尖指向前方 (+Z)！
-    palmGeo.rotateX(Math.PI / 2);
-    const palmMesh = new THREE.Mesh(palmGeo, goldMat);
-    palmMesh.position.set(0, 0.22, 0);
-    handRoot.add(palmMesh);
-
-    // 2. 掌心肌肉隆起（大魚際、小魚際、掌底跟丘與掌背微拱，立體解剖感滿分！）
-    const thenar = new THREE.Mesh(new THREE.SphereGeometry(0.76, 14, 12), goldMat);
-    thenar.scale.set(0.95, 0.42, 1.25);
-    thenar.position.set(-0.78, -0.36, -0.45);
-    handRoot.add(thenar);
-
-    const hypothenar = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 12), goldMat);
-    hypothenar.scale.set(0.72, 0.38, 1.35);
-    hypothenar.position.set(0.84, -0.34, -0.25);
-    handRoot.add(hypothenar);
-
-    const dorsalDome = new THREE.Mesh(new THREE.SphereGeometry(1.18, 14, 12), goldMat);
-    dorsalDome.scale.set(1.05, 0.26, 1.05);
-    dorsalDome.position.set(-0.02, 0.36, -0.05);
-    handRoot.add(dorsalDome);
-
-    // 掌心發光佛印（簡潔萬字金印，不遮擋真實手掌輪廓）
-    const palmSigil = new THREE.Group();
-    palmSigil.position.set(0, -0.49, 0.08);
-    const sigilRing = new THREE.Mesh(new THREE.RingGeometry(0.54, 0.66, 24), sigilMat);
-    sigilRing.rotation.x = Math.PI / 2;
-    palmSigil.add(sigilRing);
-    const sw1 = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.04, 0.12), sigilMat);
-    const sw2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.76), sigilMat);
-    palmSigil.add(sw1, sw2);
-    handRoot.add(palmSigil);
-
-    // 3. 四根真實人體比例三節立體手指（自然張開角度 + 指蹼 + 指節微彎 + 頂部光亮金指甲！）
-    function buildAnatomicalFinger({ x, z, baseR, lens, yaw, bend }) {
-      const root = new THREE.Group();
-      root.position.set(x, 0.02, z);
-      root.rotation.y = yaw;
-
-      // 掌骨肌腱微隆（從手背延伸到指節）
-      const knuckleBump = new THREE.Mesh(new THREE.SphereGeometry(baseR * 1.15, 10, 8), goldMat);
-      knuckleBump.scale.set(1.0, 0.82, 1.15);
-      knuckleBump.position.set(0, 0.06, -0.1);
-      root.add(knuckleBump);
-
-      // 指根軟肉墊（掌心側）
-      const rootPad = new THREE.Mesh(new THREE.SphereGeometry(baseR * 1.05, 10, 8), goldMat);
-      rootPad.scale.set(1.05, 0.65, 1.0);
-      rootPad.position.set(0, -0.22, -0.05);
-      root.add(rootPad);
-
-      let parent = root;
-      let curR = baseR;
-      const bends = bend || [0.06, 0.14, 0.16];
-      for (let i = 0; i < lens.length; i++) {
-        const len = lens[i];
-        const nextR = curR * (i === lens.length - 1 ? 0.76 : 0.87);
-
-        const jointPivot = new THREE.Group();
-        jointPivot.rotation.x = bends[i];
-        parent.add(jointPivot);
-
-        // 微扁橢圓指節（真實手指橫截面略寬於厚度）
-        const seg = new THREE.Mesh(new THREE.CylinderGeometry(nextR, curR, len, 12), goldMat);
-        seg.rotation.x = Math.PI / 2;
-        seg.scale.set(1.04, 1, 0.86);
-        seg.position.z = len * 0.5;
-        jointPivot.add(seg);
-
-        // 關節圓球銜接
-        const joint = new THREE.Mesh(new THREE.SphereGeometry(nextR * 1.02, 10, 8), goldMat);
-        joint.scale.set(1.04, 0.86, 1.0);
-        joint.position.z = len;
-        jointPivot.add(joint);
-
-        // 末節指尖加上細緻「金色指甲蓋」與飽滿指腹，一眼就看得出是真實巨手！
-        if (i === lens.length - 1) {
-          const nail = new THREE.Mesh(new THREE.SphereGeometry(nextR * 0.86, 10, 8), nailMat);
-          nail.scale.set(0.95, 0.25, 1.32);
-          nail.position.set(0, nextR * 0.76, len * 0.68);
-          jointPivot.add(nail);
-        }
-
-        const nextNode = new THREE.Group();
-        nextNode.position.z = len;
-        jointPivot.add(nextNode);
-        parent = nextNode;
-        curR = nextR;
-      }
-
-      handRoot.add(root);
-    }
-
-    // 右手真實五指解剖分佈：食指(左) -> 中指(最長) -> 無名指 -> 小指(最短最細)
-    buildAnatomicalFinger({ x: -0.94, z: 1.38, baseR: 0.30, lens: [0.98, 0.68, 0.56], yaw: -0.19, bend: [0.05, 0.13, 0.16] });
-    buildAnatomicalFinger({ x: -0.28, z: 1.54, baseR: 0.31, lens: [1.14, 0.78, 0.62], yaw: -0.04, bend: [0.04, 0.12, 0.15] });
-    buildAnatomicalFinger({ x:  0.38, z: 1.44, baseR: 0.29, lens: [1.02, 0.72, 0.56], yaw:  0.09, bend: [0.06, 0.14, 0.16] });
-    buildAnatomicalFinger({ x:  0.98, z: 1.12, baseR: 0.24, lens: [0.76, 0.54, 0.45], yaw:  0.24, bend: [0.08, 0.16, 0.18] });
-
-    // 指縫指蹼圓潤過渡（避免手指像插在板子上的棍子）
-    [
-      [-0.62, 1.44],
-      [0.06, 1.48],
-      [0.69, 1.28]
-    ].forEach(([wx, wz]) => {
-      const web = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), goldMat);
-      web.scale.set(1.1, 0.62, 1.1);
-      web.position.set(wx, -0.02, wz);
-      handRoot.add(web);
-    });
-
-    // 4. 真實側伸大拇指（從手掌左側大魚際自然斜展，粗壯兩節＋大拇指甲！）
-    const thumbBase = new THREE.Group();
-    thumbBase.position.set(-1.32, -0.1, -0.22);
-    thumbBase.rotation.set(0.14, -0.78, 0.12);
-
-    const tMeta = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 0.95, 12), goldMat);
-    tMeta.rotation.x = Math.PI / 2;
-    tMeta.scale.set(1.06, 1, 0.88);
-    tMeta.position.z = 0.45;
-    thumbBase.add(tMeta);
-
-    const tJoint1 = new THREE.Mesh(new THREE.SphereGeometry(0.37, 10, 8), goldMat);
-    tJoint1.position.z = 0.92;
-    thumbBase.add(tJoint1);
-
-    const tPivot2 = new THREE.Group();
-    tPivot2.position.z = 0.92;
-    tPivot2.rotation.set(0.12, 0.22, 0); // 拇指末節略向掌心微收，超逼真！
-    thumbBase.add(tPivot2);
-
-    const tPhal1 = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.78, 12), goldMat);
-    tPhal1.rotation.x = Math.PI / 2;
-    tPhal1.scale.set(1.06, 1, 0.86);
-    tPhal1.position.z = 0.39;
-    tPivot2.add(tPhal1);
-
-    const tJoint2 = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), goldMat);
-    tJoint2.position.z = 0.78;
-    tPivot2.add(tJoint2);
-
-    const tPhal2 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.31, 0.64, 12), goldMat);
-    tPhal2.rotation.x = Math.PI / 2;
-    tPhal2.scale.set(1.08, 1, 0.82);
-    tPhal2.position.z = 1.1;
-    tPivot2.add(tPhal2);
-
-    const tTip = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), goldMat);
-    tTip.scale.set(1.08, 0.82, 1.0);
-    tTip.position.z = 1.42;
-    tPivot2.add(tTip);
-
-    const tNail = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), nailMat);
-    tNail.scale.set(1.0, 0.24, 1.3);
-    tNail.position.set(0, 0.22, 1.24);
-    tPivot2.add(tNail);
-    handRoot.add(thumbBase);
-
-    // 5. 圓潤手腕與斜向上雲端的佛陀金臂 + 乾淨聖潔手腕佛光輪（不遮擋手掌形狀！）
-    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 1.02, 1.15, 16), goldMat);
-    wrist.rotation.x = Math.PI * 0.42;
-    wrist.scale.set(1.12, 1, 0.78);
-    wrist.position.set(0, 0.16, -1.78);
-    handRoot.add(wrist);
-
-    const bangle = new THREE.Mesh(new THREE.TorusGeometry(0.96, 0.16, 10, 24), deepGoldMat);
-    bangle.scale.set(1.1, 0.82, 1);
-    bangle.position.set(0, 0.32, -2.18);
-    bangle.rotation.x = -0.22;
-    handRoot.add(bangle);
-
-    // 手背高處旋轉佛光聖輪（位於手腕上方，襯托如來神掌威儀而不擋住五指！）
-    const lotusHalo = new THREE.Group();
-    lotusHalo.position.set(0, 1.35, -1.35);
-    const hRing1 = new THREE.Mesh(new THREE.RingGeometry(2.15, 2.48, 36), haloMat);
-    hRing1.rotation.x = Math.PI / 2;
-    lotusHalo.add(hRing1);
-    const hRing2 = new THREE.Mesh(new THREE.RingGeometry(2.85, 3.05, 12), sigilMat);
-    hRing2.rotation.x = Math.PI / 2;
-    lotusHalo.add(hRing2);
-    // 八瓣金蓮佛光輻射瓣
-    for (let p = 0; p < 8; p++) {
-      const a = (p / 8) * Math.PI * 2;
-      const petal = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 1.15), sigilMat);
-      petal.rotation.x = Math.PI / 2;
-      petal.rotation.z = a;
-      petal.position.set(Math.sin(a) * 2.65, 0.02, Math.cos(a) * 2.65);
-      lotusHalo.add(petal);
-    }
-    handRoot.add(lotusHalo);
-
-    grp.scale.setScalar(scale);
-    return { group: grp, lotusHalo, raysGroup: null, goldMat };
-  }
-
-  // --------------------------------------------------------------------------
   // 3n. 第二章大 Boss：漕幫大當家・鐵掌翻江（2.75m 魁梧水路霸主、玄鐵金紋巨掌、紅巾飄帶、嗑藥赤金狂化！）
   // --------------------------------------------------------------------------
   function createIronPalmBossMesh() {
@@ -14565,6 +14306,125 @@ window.Entities3D = (() => {
     return (t, g = 46) => L.forEach((d) => { d.m.position.set(d.x * t, Math.max(0.2, 1 + d.y * t - g * t * t * 0.5), d.z * t); d.m.rotation.set(d.a + t * 7, t * 5, 0); d.m.scale.setScalar(d.s); });
   }
 
+  // ══ 如來佛掌（玩家與鐵掌翻江共用）：天降佛掌、遠方佛陀法相、落點法陣；落地爆發見 EMPRESS_FX.heroPalmBlast ══
+  const _texWan = () => _efxCanvasTex('wan', 512, (g, s) => { // 佛門「卍」金印：外圈＋蓮瓣
+    g.translate(s / 2, s / 2); g.strokeStyle = 'rgba(255,255,255,1)'; g.lineCap = 'square';
+    for (const [r, w] of [[236, 12], [206, 4]]) { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); }
+    g.lineWidth = 34; const a = 112;
+    for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * Math.PI / 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -a); g.lineTo(-a, -a); g.stroke(); g.restore(); }
+  });
+  const _PALM_FINGERS = [[-1.06, 1.25, 2.25, 0.36, -0.17], [-0.36, 1.5, 2.6, 0.38, -0.05], [0.35, 1.42, 2.4, 0.36, 0.07], [1.0, 1.1, 1.85, 0.3, 0.22]]; // x, z, 長, 粗, 張開角
+  const _texPalmPrint = () => _efxCanvasTex('palmprint', 512, (g, s) => { // 地上的發光掌印（與佛掌同一組尺寸）
+    const X = (x) => s / 2 + x * 62, Y = (z) => s * 0.4 + z * 62 * 1; g.lineCap = 'round'; g.lineJoin = 'round';
+    const hand = (grow, col) => {
+      g.strokeStyle = g.fillStyle = col;
+      _PALM_FINGERS.forEach(([x, z, L, r, y]) => { g.lineWidth = r * 118 + grow; g.beginPath(); g.moveTo(X(x), Y(z)); g.lineTo(X(x + Math.sin(y) * L), Y(z + Math.cos(y) * L)); g.stroke(); });
+      g.lineWidth = 48 + grow; g.beginPath(); g.moveTo(X(-0.8), Y(-1.1)); g.lineTo(X(-1.8), Y(-0.1)); g.lineTo(X(-2.35), Y(0.95)); g.stroke();
+      g.lineWidth = 70 + grow; g.beginPath(); g.moveTo(X(-0.75), Y(-1.2)); g.lineTo(X(0.65), Y(-1.2)); g.lineTo(X(0.8), Y(0.9)); g.lineTo(X(-0.85), Y(0.95)); g.closePath(); g.stroke(); g.fill();
+    };
+    hand(30, 'rgba(255,255,255,0.14)'); hand(16, 'rgba(255,255,255,0.3)'); hand(0, 'rgba(255,255,255,0.85)');
+  });
+  const _buddhaGold = (o = {}) => { const m = _sculptMat(Object.assign({ metal: 0.4, rough: 0.3, ns: 1.6, bump: 0.02, vary: 0.22, env: 0.62, rim: 0.75, rimC: 0xffd070, emissive: 0x8a4c06, ei: 0.35 }, o)); m.transparent = true; m.fog = false; return m; };
+
+  // 掌心朝下、指尖朝 +z；1 單位約為掌寬的三分之一。anim(o 不透明度, age, p 下壓進度)
+  function createHeroBuddhaPalmMesh() {
+    const f = _efx(), mat = _buddhaGold(), G = 0xf0a828, L = 0xffd470, D = 0xb06a14;
+    const geo = _efxG('buddhaHand', () => {
+      const b = _loftBuilder(), P = 0xffc850;
+      b.loft([[0, 0.12, -2.5, 0.86, 0.62, G], [0, 0.06, -1.9, 1.02, 0.56, G], [-0.04, 0, -1.0, 1.42, 0.52, G], [-0.02, 0.05, 0.1, 1.5, 0.46, G], [0, 0.08, 1.0, 1.42, 0.42, G], [0.02, 0.05, 1.55, 1.2, 0.3, G]], { seg: 28, sub: 5, belly: P });
+      b.orb(-0.86, -0.27, -0.85, 0.66, 0.27, 1.1, P, 24); b.orb(0.86, -0.22, -0.5, 0.52, 0.25, 1.25, P, 24); // 大小魚際
+      _PALM_FINGERS.forEach(([x, z, len, r, y]) => {
+        const at = (t, dy) => [x + Math.sin(y) * len * t, dy, z + Math.cos(y) * len * t], S = [[-0.14, 0.06, 0.92], [0.06, 0.06, 1.04], [0.2, 0.05, 0.98], [0.4, 0.06, 1.07], [0.52, 0.02, 0.92], [0.7, -0.05, 0.98], [0.82, -0.12, 0.86], [0.95, -0.21, 0.72], [1.02, -0.27, 0.3]];
+        b.loft(S.map(([t, dy, k]) => [...at(t, dy), r * k, r * k * 0.9, G]), { seg: 16, sub: 3, belly: P });
+        const n = at(0.92, -0.2 + r * 0.6); b.orb(n[0], n[1], n[2], r * 0.52, 0.06, r * 0.66, 0xfff0c0, 10);
+        const k = at(0.02, r * 0.78); b.orb(k[0], k[1], k[2], r * 0.7, 0.08, r * 0.8, L, 10); // 指節
+        b.loft([[x * 0.92, 0.4, z - 0.15, 0.12, 0.08, G], [x * 0.72, 0.5, -0.4, 0.1, 0.07, G], [x * 0.45, 0.55, -1.7, 0.06, 0.05, G]], { seg: 6 });
+      });
+      b.loft([[-0.7, -0.08, -1.3, 0.5, 0.42, G], [-1.35, -0.12, -0.75, 0.5, 0.42, G], [-1.85, -0.16, -0.1, 0.4, 0.36, G], [-2.12, -0.2, 0.45, 0.4, 0.34, G], [-2.32, -0.26, 0.95, 0.3, 0.26, G], [-2.4, -0.3, 1.18, 0.1, 0.1, G]], { seg: 16, sub: 4, belly: P });
+      b.orb(-2.33, -0.04, 0.88, 0.17, 0.06, 0.24, 0xfff0c0, 10);
+      const C = 0x9a5a10; // 掌紋
+      b.loft([[-1.25, -0.4, 0.75, 0.03, 0.03, C], [-0.5, -0.41, 0.72, 0.05, 0.05, C], [0.3, -0.4, 0.45, 0.05, 0.05, C], [1.1, -0.36, 0.1, 0.03, 0.03, C]], { seg: 6 }); b.loft([[1.15, -0.34, 0.85, 0.03, 0.03, C], [0.4, -0.37, 0.95, 0.05, 0.05, C], [-0.35, -0.34, 1.35, 0.03, 0.03, C]], { seg: 6 });
+      return b.build();
+    });
+    const deco = _efxG('buddhaArm', () => { // 手腕金環、蓮瓣護腕與伸入雲端的袈裟大袖
+      const b = _loftBuilder(), a = Math.PI * 2;
+      b.loft([[0, 0.12, -2.3, 0.84, 0.64, G], [0, 0.4, -3.3, 0.95, 0.85, G], [0, 1.5, -4.6, 1.1, 1.05, G]], { seg: 20 });
+      for (const [z, y, R, r, c] of [[-2.45, 0.14, 0.98, 0.13, L], [-2.75, 0.2, 1.06, 0.18, D], [-3.05, 0.28, 1.08, 0.13, L]]) b.ring(0, y, z, [1, 0, 0], [0, 0.82, 0.2], R, r, c, { n: 36, seg: 8 });
+      for (let i = 0; i < 14; i++) { const t = i / 14 * a, x = Math.cos(t), y = Math.sin(t); b.tuft([x * 0.95, 0.3 + y * 0.8, -3.1], [x * 1.5, 0.35 + y * 1.3, -2.15], 0.3, G, L, 0.05); }
+      b.loft([[0, 0.75, -3.6, 1.35, 1.25, L], [0, 1.5, -4.4, 1.95, 1.8, 0xd8861c], [0, 3.2, -5.6, 2.5, 2.2, 0xc8741a], [0, 6, -6.8, 2.9, 2.5, D], [0, 11, -7.8, 3.2, 2.8, D], [0, 18, -8.8, 3.5, 3.1, 0x7a4410]], { seg: 42, sub: 5, lobes: 9, amp: 0.07, open: true });
+      return b.build();
+    });
+    const H = new THREE.Mesh(geo, mat), A = new THREE.Mesh(deco, mat); f.g.add(H, A);
+    const wan = f.mesh(_gFace(), 0xfff2b0, 0, _texWan()), wg = f.mesh(_gFace(), 0xff9a20, 0, _texGlow()); for (const m of [wan, wg]) { m.rotation.x = Math.PI / 2; m.position.set(0.02, -0.66, -0.1); } wan.scale.set(1.75, 1.75, 1); wg.scale.set(4, 4, 1);
+    const halo = f.mesh(_gFlat(), 0xffd060, 0, _texSeal(false)), halo2 = f.mesh(_gFlat(), 0xfff0b0, 0, _texRing()); halo.position.set(0, 1.5, 0.2); halo2.position.set(0, 1.1, 0.2);
+    const aura = _fxAdd(f, 'flame', _gVase(), 'gold', { p: 12, s: 2.2, spd: 3.2, tip: 0.6, bias: 0.12, a: 0.1, b: 0.6, rim: 0.6 }); aura.scale.set(2.7, 5, 3.4); aura.position.set(-0.2, 2.1, 0.6);
+    const press = [0, 1, 2].map(() => f.mesh(_gFlat(), 0xffe08a, 0, _texRing())), dust = f.points(_gCloud('column', 90), 0xffe6a0, 0, 0.9); dust.scale.set(3.2, 7, 3.8); dust.position.y = 0.3;
+    const cloud = Array.from({ length: 9 }, (_, i) => { const m = f.sprite(0xffb040, 0, 5 + i % 3 * 1.6), a = i * 2.4; m.position.set(Math.cos(a) * 2.8, 12 + (i % 3) * 2, -8 + Math.sin(a) * 2.2); return m; });
+    f.g.userData.anim = (o, age, p = 0) => {
+      mat.opacity = o; H.visible = A.visible = o > 0.01; H.castShadow = false;
+      wan.material.opacity = o * (0.75 + 0.25 * Math.sin(age * 9)); wg.material.opacity = o * (0.45 + 0.35 * p);
+      halo.scale.set(9, 1, 9); halo.rotation.y = age * 0.9; halo.material.opacity = o * 0.4; halo2.scale.setScalar(8.4 + Math.sin(age * 5) * 0.3); halo2.material.opacity = o * 0.45;
+      aura.o(o * (0.25 + 0.6 * p)); dust.rotation.y = age; dust.material.opacity = o * 0.7;
+      press.forEach((m, i) => { const q = (age * 1.5 + i / 3) % 1; m.position.y = -0.8 - q * 1.6; m.scale.setScalar(4 + q * 7); m.material.opacity = o * p * (1 - q) * 0.55; });
+      cloud.forEach((m, i) => { m.material.opacity = o * (0.3 + 0.08 * Math.sin(age * 2 + i)); });
+    };
+    return f.g;
+  }
+
+  // 遠方佛陀法相：盤坐蓮台、右手施印，面向 +z，高約 11 單位。anim(o, age, p)
+  function createHeroBuddhaGhostMesh() {
+    const f = _efx(), mat = _buddhaGold({ ns: 0.8, env: 0.5, rim: 1.1, ei: 0.5 }), S = 0xf4b43c, R = 0xc8761c, R2 = 0xe09a30, H = 0x7a4410, L = 0xffe09a;
+    const geo = _efxG('buddhaBody', () => {
+      const b = _loftBuilder();
+      for (const [n, y, r0, r1, h, o] of [[18, 0, 3.4, 5.3, 1.1, 0], [18, 0.35, 3.2, 4.7, 1.25, 0.5]]) for (let i = 0; i < n; i++) { const a = (i + o) / n * Math.PI * 2, x = Math.sin(a), z = Math.cos(a); b.tuft([x * r0, y - 0.7, z * r0], [x * r1, y + h, z * r1], 0.95, R, L, 0.35); }
+      b.orb(0, 0.1, 0, 4.1, 0.75, 4.0, R, 28);
+      b.loft([[-1.2, 1.6, -0.6, 1.2, 1.0, R], [-3.2, 1.35, 0.5, 1.25, 0.95, R2], [-3.0, 1.15, 2.0, 1.05, 0.8, R2], [-0.6, 1.1, 2.9, 0.85, 0.65, R2], [1.7, 1.2, 2.6, 0.55, 0.45, S]], { seg: 20, sub: 5 });
+      b.loft([[1.2, 1.6, -0.6, 1.2, 1.0, R], [3.2, 1.35, 0.5, 1.25, 0.95, R2], [3.0, 1.1, 1.9, 1.05, 0.75, R2], [0.6, 0.95, 2.4, 0.85, 0.6, R2]], { seg: 20, sub: 5 });
+      b.loft([[0, 1.0, 0, 2.4, 1.7, R], [0, 2.4, 0, 1.95, 1.4, R], [0, 4.2, -0.05, 2.05, 1.35, R2], [0, 5.7, -0.1, 2.25, 1.15, R2], [0, 6.45, -0.1, 1.5, 0.85, S], [0, 6.85, 0, 0.72, 0.66, S], [0, 7.5, 0.05, 0.64, 0.62, S]], { seg: 30, sub: 5 });
+      for (let i = 0; i < 6; i++) { const t = i * 0.42; b.loft([[1.75 - i * 0.12, 6.15 - t * 0.35, 0.55, 0.13, 0.1, L], [0.7 - t * 0.3, 5.0 - t, 1.28, 0.13, 0.1, R], [-0.9 - t * 0.12, 3.6 - t * 0.75, 1.36, 0.13, 0.1, R], [-1.95, 2.7 - t * 0.45, 0.7, 0.1, 0.08, R]], { seg: 6, sub: 4 }); } // 袈裟衣褶
+      b.loft([[-1.8, 5.9, -0.1, 0.75, 0.72, S], [-3.0, 4.7, 0.3, 0.68, 0.66, S], [-3.3, 3.9, 0.9, 0.62, 0.6, S], [-3.0, 5.0, 2.0, 0.48, 0.46, S], [-2.8, 6.0, 2.45, 0.34, 0.32, S], [-2.76, 6.5, 2.53, 0.3, 0.2, S]], { seg: 16, sub: 5 });
+      b.orb(-1.85, 5.65, -0.1, 0.86, 0.9, 0.82, S, 18); b.orb(1.85, 5.65, -0.1, 0.96, 0.95, 0.88, R2, 18); // 肩
+      b.orb(-2.75, 6.75, 2.55, 0.62, 0.72, 0.26, S, 16); for (let i = 0; i < 4; i++) b.loft([[-3.18 + i * 0.29, 7.2, 2.58, 0.15, 0.15, S], [-3.22 + i * 0.32, 7.75, 2.62, 0.15, 0.15, S], [-3.24 + i * 0.33, 8.2 + (i === 1 || i === 2 ? 0.18 : 0), 2.72, 0.07, 0.07, S]], { seg: 8 }); b.tuft([-2.25, 6.6, 2.6], [-1.85, 7.35, 2.85], 0.17, S, S, 0);
+      b.loft([[1.8, 5.9, -0.1, 0.85, 0.8, R2], [2.9, 4.5, 0.2, 0.95, 0.85, R2], [2.9, 3.0, 1.0, 0.85, 0.75, R], [1.6, 2.35, 2.1, 0.5, 0.42, S], [0.3, 2.2, 2.5, 0.5, 0.25, S], [-0.6, 2.2, 2.5, 0.25, 0.14, S]], { seg: 16, sub: 5 });
+      b.loft([[0, 7.2, 0.15, 0.4, 0.4, S], [0, 7.55, 0.2, 0.78, 0.8, S], [0, 8.2, 0.14, 1.03, 1.0, S], [0, 8.9, 0.08, 1.06, 1.02, S], [0, 9.6, 0, 0.82, 0.82, S], [0, 9.95, 0, 0.2, 0.2, S]], { seg: 24, sub: 5 });
+      b.orb(0, 9.2, -0.2, 1.13, 1.05, 1.08, H, 20); b.orb(0, 10.25, -0.15, 0.52, 0.48, 0.52, H, 14);
+      for (let i = 0; i < 120; i++) { const u = 1 - i / 150, k = Math.sqrt(1 - u * u), a = i * 2.39996, x = Math.cos(a) * k, z = Math.sin(a) * k; if (z > 0.35 && u < 0.62) continue; b.orb(x * 1.15, 9.2 + u * 1.05, -0.2 + z * 1.1, 0.13, 0.13, 0.13, H, 5); }
+      for (const s of [-1, 1]) {
+        b.loft([[s * 1.06, 9.05, 0, 0.12, 0.24, S], [s * 1.16, 8.6, 0, 0.13, 0.26, S], [s * 1.12, 7.95, 0.05, 0.11, 0.18, S], [s * 1.08, 7.45, 0.1, 0.1, 0.14, L]], { seg: 8 });
+        b.loft([[s * 0.16, 8.72, 1.13, 0.03, 0.03, H], [s * 0.42, 8.62, 1.1, 0.06, 0.05, H], [s * 0.74, 8.74, 0.88, 0.02, 0.03, H]], { seg: 6 }); // 垂目
+        b.loft([[s * 0.1, 8.98, 1.12, 0.03, 0.03, H], [s * 0.45, 9.12, 1.02, 0.05, 0.04, H], [s * 0.82, 8.98, 0.78, 0.02, 0.02, H]], { seg: 6 });
+      }
+      b.loft([[0, 8.95, 1.06, 0.08, 0.06, S], [0, 8.5, 1.2, 0.12, 0.12, S], [0, 8.3, 1.18, 0.19, 0.12, S], [0, 8.2, 1.06, 0.08, 0.06, S]], { seg: 8 });
+      b.loft([[-0.32, 7.98, 0.98, 0.03, 0.03, R], [0, 7.92, 1.1, 0.07, 0.06, R], [0.32, 7.98, 0.98, 0.03, 0.03, R]], { seg: 6 });
+      return b.build();
+    });
+    const B = new THREE.Mesh(geo, mat); f.g.add(B);
+    const back = f.mesh(_gFace(), 0xffb838, 0, _texGlow()), seal = f.mesh(_gFace(), 0xffd878, 0, _texSeal(false)), ring = f.mesh(_gFace(), 0xfff0b8, 0, _texRing()), rays = f.mesh(_gFace(), 0xffc850, 0, _texRays());
+    back.position.set(0, 6.5, -2.2); back.scale.set(22, 22, 1); rays.position.set(0, 8.4, -2.0); seal.position.set(0, 8.4, -1.7); ring.position.set(0, 8.4, -1.5); ring.scale.set(5.4, 5.4, 1); seal.scale.set(11, 11, 1);
+    const urna = f.sprite(0xffffff, 0, 1.5); urna.position.set(0, 9.25, 1.25);
+    const base = _fxAdd(f, 'flame', _gCyl(), 'gold', { p: 16, s: 1.4, spd: 1.6, tip: 0.9, bias: 0.25, a: 0.03, b: 0.7, rim: 0.4 }); base.scale.set(5.8, 6, 5.8); base.position.y = 2;
+    f.g.userData.anim = (o, age, p = 0) => {
+      mat.opacity = o; B.visible = o > 0.01; const k = 0.85 + 0.15 * Math.sin(age * 3);
+      back.material.opacity = o * 0.45 * k; seal.material.opacity = o * 0.55; seal.rotation.z = age * 0.35; ring.material.opacity = o * 0.8 * k; rays.scale.setScalar(20 + p * 8); rays.rotation.z = -age * 0.2; rays.material.opacity = o * (0.3 + 0.35 * p);
+      urna.scale.setScalar(1 + p * 3.5); urna.material.opacity = o * (0.5 + 0.5 * p); base.o(o * 0.6);
+    };
+    return f.g;
+  }
+
+  // 落點法陣：水平半徑 1＝判定範圍（外層用 scale(r,1,r)）。anim(k 亮度, age, h 佛掌高度, r)
+  function _buddhaWarn(boss) {
+    const f = _efx(), c = boss ? 0xff5a26 : 0xffc848, pal = boss ? 'fire' : 'gold', pool = _fxAdd(f, 'pool', _gFlat(), pal, { s: 2.2, spd: 0.5, bias: -0.1 }), seal = f.mesh(_gFlat(), c, 0, _texSeal(false)), wan = f.mesh(_gFlat(), 0xffe9a0, 0, _texWan()), ring = f.mesh(_gFlat(), 0xffffff, 0, _texRing()), sky = f.mesh(_gFlat(), 0xffd070, 0, _texSeal(false)), sky2 = f.mesh(_gFlat(), 0xffb038, 0, _texRays());
+    pool.scale.set(2, 1, 2); pool.position.y = 0.16; seal.scale.set(2, 1, 2); seal.position.y = 0.24; wan.position.y = 0.3; ring.position.y = 0.34; 
+    const col = _fxAdd(f, 'flame', _gCyl(), 'gold', { p: 14, s: 1.4, spd: -2.2, tip: 0, bias: 0.02, a: 0.3, b: 0.25, rim: 1.1 }), core = _fxAdd(f, 'flame', _gCyl(), 'holy', { p: 8, s: 1.2, spd: -3, tip: 0, bias: 0.08, a: 0.35, b: 0.3, rim: 1.4 }), st = f.points(_gCloud('column', 80), 0xffe6a0, 0, 0.8);
+    f.g.userData.anim = (k, age, h, p = 0) => {
+      pool.o(k * 0.75); pool.fill(Math.max(0.02, p)); seal.material.opacity = k * 0.5; seal.rotation.y = age * 0.5; wan.scale.set(0.75, 1, 0.75); wan.material.opacity = k * (0.26 + 0.3 * p); _setRingR(ring, 1.25 - p * 0.25); ring.material.opacity = k * 0.7 * p;
+      sky.position.y = h + 9; sky2.position.y = h + 10; sky.scale.set(3.4, 1, 3.4); sky2.scale.set(5, 1, 5); sky.rotation.y = -age * 0.6; sky.material.opacity = k * 0.6; sky2.material.opacity = k * 0.5;
+      col.scale.set(0.62, h, 0.62); core.scale.set(0.24, h, 0.24); col.position.y = core.position.y = h / 2; col.o(k * 0.4); core.o(k * 0.45); st.scale.set(0.8, h, 0.8); st.rotation.y = age * 0.8; st.material.opacity = k * 0.8;
+    };
+    return f.g;
+  }
+  const createHeroBuddhaWarnMesh = () => _buddhaWarn(false), createHeroBuddhaWarnBossMesh = () => _buddhaWarn(true);
+
   // ── 一次性特效：createEmpressFx(kind)，anim(p, age, elapsed, opts)，p = 0..1 ──
   const EMPRESS_FX = {
     // 領域・睜眼：橫向十字星芒
@@ -15610,6 +15470,28 @@ window.Entities3D = (() => {
 
   Object.assign(EMPRESS_FX, {
     // 流星降落：天幕撕裂
+    heroPalmBlast() { // 佛掌落地：金蓮綻放、發光掌印、環狀氣浪（以半徑 16 為 1 倍）
+      const f = _efx(), print = f.mesh(_gFlat(), 0xffc040, 0, _texPalmPrint()), cr = f.mesh(_gFlat(), 0xff9a28, 0, _texCrack()), pool = _fxAdd(f, 'pool', _gFlat(), 'gold', { s: 2.6, spd: 0.5, bias: -0.05 });
+      print.scale.set(45, 1, 45); print.position.set(0, 0.42, 4.5); cr.position.y = 0.3; pool.position.y = 0.2;
+      const petal = _efxG('lotusPetal', () => _loftBuilder().surf(12, 14, (u, v) => { const q = u * 2 - 1, w = Math.sin(Math.PI * Math.pow(v * 0.94 + 0.03, 0.72)) * 0.3; return [q * w, v, (q * q * 0.16 + v * v * 0.34) * (1 - v * 0.2), 0xffffff]; }).build());
+      const L = []; [[10, 13, 1.12, 'gold', 0], [10, 10.5, 0.72, 'gold', 0.5], [8, 7.5, 0.32, 'holy', 0]].forEach(([n, len, open, pal, o], k) => { for (let i = 0; i < n; i++) { const g = new THREE.Group(); g.rotation.y = (i + o) / n * Math.PI * 2; f.g.add(g); const m = _fxAdd(f, 'flame', petal, pal, { p: 3, s: 1.2, spd: 0.9, tip: -0.1, bias: 0.42, a: 0.001, b: 0.06, rim: 0.25 }, g); L.push({ m, len, open, k }); } });
+      const col = _fxAdd(f, 'flame', _gCyl(), 'gold', { p: 12, s: 1.6, spd: 4, tip: 0.6, bias: 0.25, b: 0.6 }), core = _fxAdd(f, 'flame', _gCyl(), 'holy', { p: 8, s: 1.4, spd: 5, tip: 0.5, bias: 0.3, b: 0.6 }), wave = _fxAdd(f, 'flame', _gVase(), 'gold', { p: 26, s: 1.2, spd: 3, tip: 0.8, bias: 0.2, b: 0.6, rim: 0.4 });
+      const R = [0, 1, 2].map((i) => { const m = f.mesh(_gFlat(), i ? 0xffc850 : 0xffffff, 0, _texRing()); m.position.y = 0.6 + i * 0.7; return m; }), fl = f.sprite(0xffe0a0, 0, 40), rays = f.sprite(0xffd070, 0, 50, _texRays()), dust = f.points(_gCloud('ring', 110), 0xffe0a0, 0, 1.5), em = f.points(_gCloud('column', 120), 0xffeab0, 0, 0.9), deb = _fxDebris(f, 18, _goldFxMat(), 1.0, 17), deb2 = _fxDebris(f, 12, _efxG('palmStone', () => _sculptMat({ rough: 0.9, ns: 0.8, bump: 0.3, vary: 0.5, emissive: 0x584430, ei: 0.35 })), 1.3, 13);
+      fl.position.y = rays.position.y = 5; const D = f.g.children.filter((m) => m.material === _goldFxMat() || m.geometry === _gRock());
+      f.g.userData.anim = (p, age, el, opts) => { // opts.dim：鏡頭在掌內時調暗，避免整個畫面變白
+        const dim = (opts && opts.dim) || 1;
+        const o = _sat((1 - p) / 0.4), hit = _sat(1 - age / 0.35);
+        fl.material.opacity = hit * 0.7 * dim; rays.scale.setScalar(26 + age * 60); rays.material.opacity = hit * 0.7 * dim;
+        const nr = dim < 1 ? 0.32 : 1; print.material.opacity = o * 0.85 * nr; cr.scale.setScalar(38 * _easeOut(age / 0.25)); cr.material.opacity = o * 0.75; pool.scale.set(32, 1, 32); pool.o(o * 0.55 * nr);
+        const lo = _sat((1.75 - age) / 0.6); L.forEach(({ m, len, open, k }) => { const e = _easeOut((age - k * 0.06) / 0.55), s = len * (0.25 + 0.75 * e); m.rotation.x = 0.1 + open * e + age * 0.05; m.scale.set(s, s, s); m.position.set(0, 0.2, 1.5 + k * -0.4); m.o(lo * _sat((age - k * 0.06) / 0.1) * 0.8 * dim); });
+        const c = _sat((0.95 - age) / 0.7); col.scale.set(4.5 + age * 3, 52, 4.5 + age * 3); core.scale.set(2, 56, 2); col.position.y = 26; core.position.y = 28; col.o(c * 0.8 * dim); core.o(c * 0.9 * dim);
+        const w = _easeOut(age / 0.7), wr = 3 + 14 * w; wave.scale.set(wr, 5 * (1 - w * 0.4), wr); wave.position.y = wave.scale.y / 2; wave.o(_sat((0.85 - age) / 0.5) * 0.8 * dim);
+        R.forEach((m, i) => { const q = _sat((age - i * 0.1) / 0.75); _setRingR(m, 1 + _easeOut(q) * (22 - i * 4)); m.material.opacity = age < i * 0.1 ? 0 : (1 - q) * 0.9; });
+        dust.scale.set(4 + 16 * w, 18, 4 + 16 * w); dust.material.opacity = _sat((1.2 - age) / 0.7) * 0.6; em.scale.set(13, 6 + age * 9, 13); em.rotation.y = age * 0.5; em.material.opacity = o * 0.9;
+        const d = age < 1.5; D.forEach((m) => { m.visible = d; }); if (d) { deb(age); deb2(age); if (nr < 1) D.forEach((m) => m.scale.multiplyScalar(0.3)); if (age > 1.1) D.forEach((m) => { m.scale.multiplyScalar(_sat((1.5 - age) / 0.4)); }); }
+      };
+      return f.g;
+    },
     heroSkyRift() {
       const f = _efx(), ck = f.mesh(_gFlat(), 0xf0a0ff, 0, _texCrack()), sl = f.mesh(_gFlat(), 0xc060ff, 0, _texSeal(true)), m = _skyMouth(f, 'violet', 0, 40), ry = f.mesh(_gFlat(), 0xe090ff, 0, _texRays());
       f.g.userData.anim = (p, age) => { const k = _sat(age / 0.25) * _sat((1 - p) * 3), e = _easeOut(age / 0.5); m.o(k); ck.scale.set(120 * e, 1, 120 * e); ck.material.opacity = k; sl.scale.set(95 * e, 1, 95 * e); sl.rotation.y = age; sl.material.opacity = k * 0.8; ry.scale.set(150, 1, 150); ry.rotation.y = -age * 0.6; ry.material.opacity = k * 0.5; };
@@ -15902,7 +15784,7 @@ window.Entities3D = (() => {
     animatePoisonWidow,
     createCh2WolfMesh,
     createWaterGhostMesh,
-    createGiantBuddhaPalmMesh,
+    createHeroBuddhaPalmMesh, createHeroBuddhaGhostMesh, createHeroBuddhaWarnMesh, createHeroBuddhaWarnBossMesh,
     createArrayElderMesh,
     animateArrayElder,
     createPanguAxeMesh,

@@ -129,6 +129,13 @@
     mammothKingDefeated: 0,           // 擊敗【冰原猛獁王（1300萬血）】次數
     mammothKingShacklesBroken: false, // 再開兩道枷鎖（第 43、44 道）
     lightSlashUnlocked: false,        // 【光・光斬】5 倍基傷＋爆炸 5 倍
+    icePalaceUnlocked: false,         // 冰晶宮殿
+    snowWitchIntroSeen: false,
+    snowWitchDefeated: 0,             // 擊敗【寒冰魔女・雪姬（1400萬血）】次數
+    snowWitchShacklesBroken: false,   // 再開兩道枷鎖（第 45、46 道）
+    iceForceFieldUnlocked: false,     // 被動【冰力場】
+    iceForceFieldOff: false,
+    iceHandUnlocked: false,           // 【冰・冰手】
     lightJetUnlocked: false,          // 光之力進階：【光・光噴射】（射向滑鼠，每秒 0.5 倍基傷！）
     illusionSunFallUnlocked: false,   // 女皇究極大招：【日・幻日墮落】（18 倍基傷！）
     scorchedJadeFireAwakened: false,  // 本命神兵【焦黑玉佩】已重鑄為【特級・火】！
@@ -647,6 +654,7 @@
     if (player.pos.x <= -54 && player.pos.z <= -2016 && player.pos.z >= -2054) return '青雲禁地小徑（通往萬古劍冢）';
     if (world.isInEmpressPalace(player.pos.x, player.pos.z)) return '萬妖聖殿・九尾女皇天宮（800×800）';
     if (world.isInAntarctic(player.pos.x, player.pos.z)) return '猛獁王領域・南極';
+    if (world.isInIcePalace(player.pos.x, player.pos.z)) return '極北冰原・冰晶宮殿（寒冰魔女雪姬）';
     if (world.isInIceField(player.pos.x, player.pos.z)) return Math.hypot(player.pos.x - world.MAMMOTH_KING_CENTER.x, player.pos.z - world.MAMMOTH_KING_CENTER.z) < 130 ? '極北冰原・猛獁王冰湖（冰原猛獁王）' : '第五章・極北冰原（猛獁象群）';
     if (player.pos.z <= -8900) {
       if (world.TAIXU_ILLUSION_ARENA && Math.hypot(player.pos.x - world.TAIXU_ILLUSION_ARENA.x, player.pos.z - world.TAIXU_ILLUSION_ARENA.z) <= 135) return '女皇領域・九尾焚天太虛幻界';
@@ -1196,6 +1204,7 @@
 
   function triggerAbilityById(abilityId) {
     if (!abilityId) return;
+    if (xueWall && abilityId !== 'ice_force_field') xueWallHit(3); // 冰城牆：出招算三下
     if (abilityId === 'sword_wave') performSwordWave();
     else if (abilityId === 'qi_burst') performQiBurst();
     else if (abilityId === 'heal_breath') performHealSkill();
@@ -1238,6 +1247,11 @@
     else if (abilityId === 'light_jet') togglePlayerLightJet();
     else if (abilityId === 'illusion_sun_fall') performPlayerIllusionSunFall();
     else if (abilityId === 'light_slash') performPlayerLightSlash();
+    else if (abilityId === 'ice_hand') performPlayerIceHand();
+    else if (abilityId === 'ice_force_field') {
+      state.iceForceFieldOff = !state.iceForceFieldOff;
+      showToast(state.iceForceFieldOff ? '🧊 【冰力場】已收起' : '🧊 【冰力場】已展開！', 'info');
+    }
     else if (abilityId === 'giant_water_blade') performGiantWaterBlade();
     else if (abilityId === 'water_beam') {
       if (player.waterBeamActive) stopWaterBeam();
@@ -1348,6 +1362,10 @@
     lightJetMesh: null,
     skillIllusionSunCooldown: 0,
     skillLightSlashCooldown: 0,
+    skillIceHandCooldown: 0,
+    xueThaw: 0,
+    xueLift: null,
+    xueKnockFreeze: 0,
     onIceAge: false,
     iceHole: null,
     pendantFireAuraTick: 0,
@@ -6672,6 +6690,7 @@
       if (lavaBehemothBoss && lavaBehemothBoss.alive && inR(lavaBehemothBoss.pos, 11.5)) damageLavaBehemothBoss(d, true);
       if (nineTailEmpressBoss && nineTailEmpressBoss.alive && inR(nineTailEmpressBoss.pos, 9.0)) damageNineTailEmpressBoss(d, true);
       if (mammothKingBoss && mammothKingBoss.alive && inR(mammothKingBoss.pos, 12)) damageMammothKingBoss(d, true);
+      if (snowWitchBoss && snowWitchBoss.alive && inR(snowWitchBoss.pos, 5)) damageSnowWitchBoss(d, true);
       laolaoShadows.forEach((sh) => { if (sh.alive && inR(sh.pos, 2.2)) damageLaolaoShadow(sh, d, true); });
       laolaoDecoys.forEach((dc) => { if (dc.alive && inR(dc.pos, 2.8)) damageLaolaoDecoy(dc, d); });
       garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.4)) damageGarudaGuard(gg, d, true); });
@@ -10110,6 +10129,7 @@
     };
     hitSingleBoss(boss, damageBoss, 2.2);
     hitSingleBoss(mammothKingBoss, damageMammothKingBoss, 12);
+    hitSingleBoss(snowWitchBoss, damageSnowWitchBoss, 5);
     hitSingleBoss(corpseDaoist, damageCorpseDaoist, 2.2);
     hitSingleBoss(bloodWolfKing, damageBloodWolfKing, 2.6);
     hitSingleBoss(bloodWolfGod, damageBloodWolfGod, 2.8);
@@ -10473,7 +10493,7 @@
       [gateGolemBoss, damageGateGolemBoss, 700, 2.9], [secondElderBoss, damageSecondElderBoss, 550, 2.8], [firstElderBoss, damageFirstElderBoss, 650, 2.8],
       [sectMasterBoss, damageSectMasterBoss, 750, 3.0], [berserkApeBoss, damageBerserkApeBoss, 850, 3.8], [redScorpionBoss, damageRedScorpionBoss, 1000, 3.4],
       [sandwormKingBoss, damageSandwormKingBoss, 1500, 14.0], [garudaPriestBoss, damageGarudaPriestBoss, 1200, 3.8],
-      [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8], [goldGodBoss, damageGoldGodBoss, 4500, 4.4], [laolaoBoss, damageLaolaoBoss, 4500, 5.4], [rocKingBoss, damageRocKingBoss, 5500, 7.2], [lavaBehemothBoss, damageLavaBehemothBoss, 6500, 10.5], [nineTailEmpressBoss, damageNineTailEmpressBoss, 12000, 8.8], [mammothKingBoss, damageMammothKingBoss, 6500, 12]
+      [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8], [goldGodBoss, damageGoldGodBoss, 4500, 4.4], [laolaoBoss, damageLaolaoBoss, 4500, 5.4], [rocKingBoss, damageRocKingBoss, 5500, 7.2], [lavaBehemothBoss, damageLavaBehemothBoss, 6500, 10.5], [nineTailEmpressBoss, damageNineTailEmpressBoss, 12000, 8.8], [mammothKingBoss, damageMammothKingBoss, 6500, 12], [snowWitchBoss, damageSnowWitchBoss, 7000, 4.5]
     ];
     bosses.forEach(([b, fn, atk, radius]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, isBoss: true, radius, hit: (d) => fn(d, true), atk }); });
     return list;
@@ -12328,6 +12348,7 @@
     if (lavaBehemothBoss && lavaBehemothBoss.alive) hitTarget('lava_behemoth', lavaBehemothBoss.pos, 11.5, () => damageLavaBehemothBoss(dmg, true));
     if (nineTailEmpressBoss && nineTailEmpressBoss.alive) hitTarget('nine_tail_empress', nineTailEmpressBoss.pos, 9.0, () => damageNineTailEmpressBoss(dmg, true));
     if (mammothKingBoss && mammothKingBoss.alive) hitTarget('mammoth_king', mammothKingBoss.pos, 12, () => damageMammothKingBoss(dmg, true));
+    if (snowWitchBoss && snowWitchBoss.alive) hitTarget('snow_witch', snowWitchBoss.pos, 5, () => damageSnowWitchBoss(dmg, true));
     laolaoShadows.forEach((sh, si) => { if (sh.alive) hitTarget('laolao_shadow_' + si, sh.pos, 2.4, () => damageLaolaoShadow(sh, dmg, true)); });
     laolaoDecoys.forEach((dc, di) => { if (dc.alive) hitTarget('laolao_decoy_' + di, dc.pos, 3.0, () => damageLaolaoDecoy(dc, dmg)); });
     garudaSummonedGuards.forEach((gg, gi) => { if (gg.alive) hitTarget('garuda_guard_' + gi, gg.pos, 2.5, () => damageGarudaGuard(gg, dmg, true)); });
@@ -27995,6 +28016,7 @@
   // 地面型攻擊（震波、裂冰、冰面減速）：離地 6m 以上打不到
   const _playerGrounded = () => _playerAlt() < 6;
   const _playerDodging = () => (player.dashTimer || 0) > 0;
+  const _icePalaceOpen = () => Boolean(state.icePalaceUnlocked || (state.mammothKingDefeated || 0) > 0);
   const _iceFieldVisited = () => Boolean(state.iceFieldUnlocked || (state.nineTailEmpressDefeated || 0) > 0);
 
   function initMammothKingBoss() {
@@ -28077,13 +28099,14 @@
   }
 
   // ── 過場：共用一個狀態，kind 決定演哪一段 ──
-  const MAM_CINE_LEN = { intro: 8.4, domain: 4.2, defeat: 6.0 };
+  const MAM_CINE_LEN = { intro: 8.4, domain: 4.2, defeat: 6.0, xueintro: 6.4, xuegrab: 4.0, xuedefeat: 5.6 };
   const _cineText = (t) => { const s = document.getElementById('cinema-subtitle'); if (s) s.textContent = t; };
   function startMammothCine(kind) {
-    clearHeldInputs(); closeModals();
+    clearHeldInputs(); closeModals(); clearPlayerIceHand();
     Object.assign(mammothCine, { active: true, kind, timer: 0, step: 0 });
     const cine = document.getElementById('cinema-bars'); if (cine) cine.classList.remove('hidden');
     const b = mammothKingBoss;
+    if (kind.startsWith('xue')) _xueCineStart(kind);
     if (kind === 'intro') { _cineText('📜 你已知道真相——體內八十一道金光，是「活體鑰匙」的封印。'); AUDIO.bossCharge(false); }
     if (kind === 'domain') { clearMammothKingEffects(); _mamIdle(1.4); _cineText('🦣 冰原猛獁王仰天長嘯，萬年寒氣自大地湧出……'); AUDIO.bossCharge(true); }
     if (kind === 'defeat' && b) {
@@ -28096,6 +28119,7 @@
     const kind = mammothCine.kind, b = mammothKingBoss;
     mammothCine.active = false;
     const cine = document.getElementById('cinema-bars'); if (cine) cine.classList.add('hidden');
+    if (kind.startsWith('xue')) _xueCineEnd(kind);
     if (kind === 'intro') { state.iceFieldIntroSeen = true; showToast('❄️ 【第五章・極北冰原】（推薦 Lv.60～75）穿越 20 隻冰原猛獁象的雪原，東方冰湖盤踞著【冰原猛獁王】！', 'gold'); }
     if (kind === 'domain' && b && b.alive) {
       const ar = world.ANTARCTIC_ARENA;
@@ -28108,12 +28132,13 @@
     if (kind === 'defeat') { if (b) { scene.remove(b.meshData.root); b.meshData.root.scale.setScalar(1); } finalizeMammothKingRewards(); }
     updateBossHUD();
   }
-  const skipMammothCine = () => { if (mammothCine.active && mammothCine.timer > 0.4) _endMammothCine(); };
+  const skipMammothCine = () => { if (mammothCine.active && mammothCine.timer > 0.4 && mammothCine.kind !== 'xuegrab') _endMammothCine(); };
   const _cineStep = (n, t, fn) => { if (mammothCine.step === n && mammothCine.timer >= t) { mammothCine.step = n + 1; fn(); } };
   function updateMammothCine(dt, elapsed) {
     const c = mammothCine, b = mammothKingBoss; c.timer += dt;
     const t = c.timer, e = (x) => { const q = Math.max(0, Math.min(1, x)); return q * q * (3 - 2 * q); };
-    if (c.kind === 'intro') {
+    if (c.kind.startsWith('xue')) _xueCineFrame(c.kind, t, dt, elapsed);
+    else if (c.kind === 'intro') {
       const F = world.ICE_FIELD, p = world.ICE_ENTRY_POS;
       if (t < 3.6) { const q = e(t / 3.6); camera.position.set(F.x - 330 + q * 190, 42 + q * 30, F.z + 90 - q * 60); camera.lookAt(F.x + 80, 34 + q * 60, F.z - 10); }
       else if (t < 6.8) { const q = e((t - 3.6) / 3.2); camera.position.set(F.x + 250 + q * 110, 120 + q * 34, F.z + 96 - q * 40); camera.lookAt(4130, 215, -7560); }
@@ -28422,6 +28447,252 @@
       _getAllAliveCombatTargets().forEach((t) => { if (Math.hypot(t.pos.x - s.pos.x, t.pos.z - s.pos.z) <= R + t.radius) t.hit(s.dmg); });
       AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.3); playerLightSlashes.splice(i, 1);
     }
+  }
+
+  // ==========================================================================
+  // 第五章・寒冰魔女【雪姬】（冰晶宮殿）：大範圍凍結控制；玩家神通【冰手】、被動【冰力場】
+  // ==========================================================================
+  let snowWitchBoss = null, xueWall = null, xueGod = null, xueCineObj = null;
+  const xueTornados = [], xueSpikes = [], xueMists = [], xueGales = [], xueDragons = [], xueHands = [], xueFistsFx = [];
+  const XUE_ORDER = ['tornado', 'spikes', 'gale', 'hand', 'dragons', 'mist', 'wall', 'god'];
+  const _sm = (x) => { const q = Math.max(0, Math.min(1, x)); return q * q * (3 - 2 * q); };
+
+  function initSnowWitchBoss() {
+    if (!world || !world.ICE_PALACE) return;
+    const cfg = DATA.ENEMIES.boss_snow_witch, a = world.ICE_PALACE, md = window.Entities3D.createSnowWitchMesh();
+    md.root.position.set(a.x + 52, a.y, a.z); md.root.rotation.y = -Math.PI * 0.5; scene.add(md.root);
+    snowWitchBoss = { cfg, meshData: md, home: new THREE.Vector3(a.x + 52, a.y, a.z), pos: new THREE.Vector3(a.x + 52, a.y, a.z), rotY: -Math.PI * 0.5, hp: cfg.maxHp, maxHp: cfg.maxHp, alive: true, engaged: false, respawnTimer: 0, hitFlash: 0, state: 'chase', stateTimer: 0, skillCooldown: 2, skillCycle: 0, step: 0, strafe: 1, slowTimer: 0, rootedTimer: 0 };
+  }
+
+  function clearSnowWitchEffects() {
+    [xueTornados, xueSpikes, xueMists, xueGales, xueDragons, xueHands, xueFistsFx].forEach((l) => { while (l.length) _releaseEmpressMesh(l.pop().mesh); });
+    if (xueWall) { xueWall.walls.forEach((w) => _releaseEmpressMesh(w)); if (xueWall.block) _releaseEmpressMesh(xueWall.block); xueWall = null; }
+    if (xueGod) { _releaseEmpressMesh(xueGod.mesh); xueGod = null; }
+    for (let i = bossFxList.length - 1; i >= 0; i--) if (bossFxList[i].opts.xue) { _releaseEmpressMesh(bossFxList[i].mesh); bossFxList.splice(i, 1); }
+    player.xueLift = null; player.xueKnockFreeze = 0;
+  }
+  const _xueState = (s) => { const b = snowWitchBoss; b.state = s; b.stateTimer = 0; b.step = 0; };
+  const _xueIdle = (cd) => { _xueState('chase'); snowWitchBoss.skillCooldown = cd * (snowWitchBoss.hp < snowWitchBoss.maxHp * 0.5 ? 0.7 : 1); };
+
+  function resetSnowWitchBoss() {
+    const b = snowWitchBoss; if (!b) return;
+    clearSnowWitchEffects(); b.engaged = false; b.hp = b.maxHp; b.pos.copy(b.home); b.rotY = -Math.PI * 0.5; b.skillCycle = 0; b.iceFreezeTimer = 0; _xueIdle(2);
+    b.meshData.root.position.copy(b.pos); b.meshData.root.rotation.y = b.rotY; updateBossHUD();
+  }
+  function _engageSnowWitch() {
+    const b = snowWitchBoss; b.engaged = true; _xueState('roar'); AUDIO.bossCharge(true); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1);
+    showToast('❄️👑 1,400 萬血【寒冰魔女・雪姬】：「天機閣，不是活人該來的地方。」——小心大範圍凍結！', 'warn'); updateBossHUD();
+  }
+  function damageSnowWitchBoss(dmg, isHeavy = false) {
+    const b = snowWitchBoss; if (!b || !b.alive || mammothCine.active) return;
+    if (!b.engaged) _engageSnowWitch();
+    const d = Math.max(1, Math.round(dmg)); b.hp = Math.max(0, b.hp - d); b.hitFlash = 0.12; AUDIO.hit(isHeavy);
+    addFloatingText(new THREE.Vector3(b.pos.x + (Math.random() - 0.5) * 5, b.pos.y + 9 + Math.random() * 3, b.pos.z), `${isHeavy ? '💥' : ''}-${d.toLocaleString()}`, isHeavy ? '#bff2ff' : '#ffffff', isHeavy ? 25 : 18);
+    if (b.hp <= 0) { b.alive = false; b.engaged = false; b.respawnTimer = b.cfg.respawnTime || 240; clearSnowWitchEffects(); startMammothCine('xuedefeat'); return; }
+    updateBossHUD();
+  }
+  // 凍結：解凍後有 1.5 秒免疫，不會被無限連凍
+  function _xueFreeze(dur, why) { if (player.dead || player.frozenTimer > 0 || player.xueThaw > 0 || player.invulnTimer > 0.6) return false; player.dashTimer = 0; freezePlayer(dur, why); player.xueThaw = dur + 1.5; return true; }
+
+  // 冰城牆：每一劍算 1 下、每放一招算 3 下
+  function xueWallHit(n) {
+    const w = xueWall; if (!w || w.phase > 1) return;
+    w.hits += n; AUDIO.hit(true); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.35);
+    spawnBossVfx('xuePunch', new THREE.Vector3(player.pos.x + Math.sin(player.rotY) * 6, player.pos.y + 2.4, player.pos.z + Math.cos(player.rotY) * 6), 0.3, { xue: 1, R: 2.2, rot: Math.random() * 6 });
+    addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 4.4, player.pos.z), `🧱 ${Math.min(w.need, w.hits)} / ${w.need}`, '#a5f3fc', 24);
+    if (w.hits >= w.need) _breakXueWall(true);
+  }
+  function _breakXueWall(win) {
+    const w = xueWall; if (!w) return; xueWall = null;
+    w.walls.forEach((m, i) => { const a = i * Math.PI / 2; for (const e of [-7, 7]) spawnBossVfx('xueBurst', new THREE.Vector3(w.x + Math.sin(a) * w.R + Math.cos(a) * e, w.y, w.z + Math.cos(a) * w.R - Math.sin(a) * e), 0.9, { xue: 1, R: 8 }); _releaseEmpressMesh(m); });
+    if (w.block) _releaseEmpressMesh(w.block); AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.8);
+    const b = snowWitchBoss; if (win) { showToast('💥 冰城牆被你轟碎！雪姬受到反噬，短暫僵直！', 'gold'); if (b && b.alive) _xueState('stun'); } else if (b && b.alive) _xueIdle(2);
+  }
+
+  // ── 過場 ──
+  function _xueCineStart(kind) {
+    const b = snowWitchBoss, a = world.ICE_PALACE;
+    if (kind === 'xueintro') { _cineText('❄️ 天機閣外圍大陣的陣眼——冰晶宮殿。'); AUDIO.bellToll(); }
+    if (kind === 'xuegrab') { clearSnowWitchEffects(); player.swordFlight = false; player.dashTimer = 0; b.grab = { x: player.pos.x, y: Math.max(player.pos.y, a.y) + 2.2, z: player.pos.z, dir: Math.atan2(player.pos.x - b.pos.x, player.pos.z - b.pos.z), from: b.pos.clone(), n: 0 }; xueCineObj = { hand: bossFxMesh('XueHand'), L: bossFxMesh('XueFist', null, 1.25), R: bossFxMesh('XueFist', null, 1.25) }; _cineText('🖐️ 冰手鎖喉——抓到你了。'); AUDIO.bossCharge(true); }
+    if (kind === 'xuedefeat') { b.pos.copy(b.home); b.pos.x = a.x + 20; b.rotY = -Math.PI * 0.5; if (!player.dead) { player.pos.set(a.x - 6, a.y, a.z); player.rotY = Math.PI * 0.5; player.frozenTimer = 0; if (player.meshData) { player.meshData.root.position.copy(player.pos); player.meshData.root.rotation.y = player.rotY; } } _cineText('❄️ 「我守了三千年的陣……竟被一把活鑰匙，敲開了……」'); AUDIO.bossHeavySlam(); }
+  }
+  function _xueCineFrame(kind, t, dt, elapsed) {
+    const b = snowWitchBoss, md = b.meshData, a = world.ICE_PALACE, V = (x, y, z) => new THREE.Vector3(x, y, z); _setEntityInScene(md.root, true);
+    if (kind === 'xueintro') {
+      if (t < 3) { const q = _sm(t / 3); camera.position.set(a.x - 250 + q * 130, a.y + 60 - q * 26, a.z + 130 - q * 80); camera.lookAt(a.x + 120, a.y + 55, a.z); }
+      else { const q = _sm((t - 3) / 3); camera.position.set(b.pos.x - 42 + q * 14, b.pos.y + 5 + q * 4, b.pos.z + 19 - q * 16); camera.lookAt(b.pos.x, b.pos.y + 9.6, b.pos.z); }
+      _cineStep(0, 3, () => { _cineText('👑 守陣之人，寒冰魔女・雪姬。'); AUDIO.bossCharge(true); spawnBossVfx('xueBurst', b.pos, 1.2, { xue: 1, R: 14 }); }); _cineStep(1, 4.6, () => _cineText('「闖陣者，都在這宮裡站著呢。你也來當一尊冰像吧。」'));
+      md.root.position.copy(b.pos); md.root.rotation.y = b.rotY; md.pose({ t: elapsed, up: _sm((t - 3.1) / 0.8) * (1 - _sm((t - 5) / 0.6)) });
+    } else if (kind === 'xuegrab') {
+      const g = b.grab, o = xueCineObj, dx = Math.sin(g.dir), dz = Math.cos(g.dir), sx = dz, sz = -dx, P = t > 1.15 && t < 3.0, j = P ? Math.sin(t * 90) * 0.18 : 0, back = _sm((t - 3.35) / 0.5) * 26;
+      player.pos.set(g.x + sx * j + dx * back, g.y + Math.sin(_sm((t - 3.35) / 0.6) * Math.PI) * 5, g.z + sz * j + dz * back); _mamClampTo(player.pos, a, 92); player.rotY = g.dir + Math.PI; if (player.meshData) { player.meshData.root.position.copy(player.pos); player.meshData.root.rotation.y = player.rotY; }
+      // 0.75 秒：魔女化作冰晶瞬移到玩家面前
+      const near = V(g.x - dx * 10.5, a.y, g.z - dz * 10.5); if (t >= 0.75) b.pos.copy(near); b.rotY = g.dir; md.root.position.copy(b.pos); md.root.rotation.y = b.rotY; md.root.visible = !(t > 0.6 && t < 0.78);
+      _cineStep(0, 0.6, () => { spawnBossVfx('xueBurst', g.from, 0.7, { xue: 1, R: 6 }); }); _cineStep(1, 0.75, () => { spawnBossVfx('xueBurst', near, 0.7, { xue: 1, R: 6 }); AUDIO.bossCharge(false); _cineText('👊👊 冰拳・亂舞！'); });
+      const hs = Math.min(1, t / 0.18); o.hand.visible = t < 3.05; o.hand.position.set(g.x - dx * 2.2, g.y + 1.3, g.z - dz * 2.2); o.hand.rotation.set(0, g.dir, 0); o.hand.scale.setScalar(1.15); o.hand.userData.anim(t, hs);
+      const punch = (m, s, ph) => { const q = P ? Math.pow(Math.abs(Math.sin(t * 15 + ph)), 1.6) * (Math.sin(t * 15 + ph) > 0 ? 1 : 0) : 0, f = t > 3.05 ? _sm((t - 3.2) / 0.12) : q, d = 8.5 - f * 6.3 + (t > 3.05 && t < 3.2 ? 3 : 0), z = _sm((t - 0.85) / 0.25); m.visible = z > 0.02; m.scale.setScalar(Math.max(0.01, z * (t > 3.05 ? 1.7 : 1.25))); m.position.set(g.x - dx * d + sx * s * 2.6 * (1 - f * 0.8), g.y + 1.6 + Math.sin(t * 40 + ph) * 0.3, g.z - dz * d + sz * s * 2.6 * (1 - f * 0.8)); m.rotation.set(0, g.dir, 0); m.userData.anim(t, f); };
+      punch(o.L, -1, 0); punch(o.R, 1, Math.PI);
+      const n = P ? Math.floor((t - 1.15) * 15 / Math.PI) : 0; if (n > g.n) { g.n = n; AUDIO.hit(true); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.7); spawnBossVfx('xuePunch', V(g.x - dx * 0.8 + (Math.random() - 0.5) * 2, g.y + 1.2 + Math.random() * 1.6, g.z - dz * 0.8 + (Math.random() - 0.5) * 2), 0.28, { xue: 1, R: 3, rot: Math.random() * 6 }); }
+      _cineStep(2, 3.28, () => { AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = 3; spawnBossVfx('xueBurst', V(g.x, a.y, g.z), 1.1, { xue: 1, R: 8 }); spawnBossVfx('xuePunch', V(g.x, g.y + 1.4, g.z), 0.5, { xue: 1, R: 10 }); });
+      md.pose({ t: elapsed, castL: P ? 0.5 + 0.5 * Math.sin(t * 15) : _sm(t / 0.2) * 0.4, castR: P ? 0.5 - 0.5 * Math.sin(t * 15) : 1, lean: P ? 0.12 : 0 });
+      const r = 15 + _sm((t - 0.6) / 0.5) * 7, lift = _sm((t - 0.6) / 0.5) * 3.4, an = g.dir + 1.25 + t * 0.22, s = camCtrl.shakeIntensity * 0.14; camera.position.set(g.x - dx * 3.4 + Math.sin(an) * r + (Math.random() - 0.5) * s, g.y + 3.6 + lift * 0.6 + (Math.random() - 0.5) * s, g.z - dz * 3.4 + Math.cos(an) * r); camera.lookAt(g.x - dx * 3.4 + dx * back * 0.6, g.y + 2.4 + lift, g.z - dz * 3.4 + dz * back * 0.6); camCtrl.shakeIntensity *= 0.93;
+    } else if (kind === 'xuedefeat') {
+      const k = _sm(t / 1.2), up = _sm((t - 1.2) / 0.8); md.root.position.set(b.pos.x, b.pos.y - k * 0.6 + up * 3.5, b.pos.z); md.root.rotation.y = b.rotY; md.pose({ t: elapsed, lean: k * 0.4 - up * 0.7, head: 0.4 * k - up * 0.6, up: up * 0.8, ground: k * (1 - up) }); md.root.scale.setScalar(t > 2.65 ? 0.001 : 1);
+      _cineStep(0, 1.3, () => { _cineText('冰晶從指尖蔓延到心口，魔女在自己的寒氣裡，碎成漫天的雪。'); AUDIO.bossCharge(true); }); _cineStep(1, 2.6, () => { AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = 3; spawnBossVfx('xueBurst', b.pos, 1.4, { xue: 1, R: 12 }); spawnBossVfx('xuePunch', new THREE.Vector3(b.pos.x, b.pos.y + 11, b.pos.z), 0.9, { xue: 1, R: 18 }); });
+      _cineStep(2, 3.7, () => { AUDIO.bellToll(); spawnGoldenBreakthroughVfx(player.pos); spawnBossVfx('xuePunch', new THREE.Vector3(player.pos.x, player.pos.y + 2, player.pos.z), 1, { xue: 1, R: 7 }); _cineText('🔓 第四十五、四十六道枷鎖應聲而斷！三枚冰魄繞身——【冰力場】，與【冰手】一併入體！'); });
+      if (t < 3.6) { const an = 0.6 + t * 0.14; camera.position.set(b.pos.x - Math.cos(an) * (32 - k * 5), b.pos.y + 9, b.pos.z + Math.sin(an) * (32 - k * 5)); camera.lookAt(b.pos.x, b.pos.y + 8.4 + up * 2, b.pos.z); } else { const an = t * 0.5; camera.position.set(player.pos.x + Math.cos(an) * 13, player.pos.y + 5, player.pos.z + Math.sin(an) * 13); camera.lookAt(player.pos.x, player.pos.y + 2.2, player.pos.z); }
+    }
+  }
+  function _mamClampTo(p, c, R) { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz); if (d > R) { p.x = c.x + dx / d * R; p.z = c.z + dz / d * R; } }
+  function _xueCineEnd(kind) {
+    const b = snowWitchBoss, md = b.meshData; md.root.visible = true;
+    if (kind === 'xueintro') { state.snowWitchIntroSeen = true; showToast('❄️ 【冰晶宮殿】迎戰 1,400 萬血【寒冰魔女・雪姬】！她的招式幾乎都會凍結，保持移動、隨時準備衝刺！', 'gold'); }
+    if (kind === 'xuegrab') { if (xueCineObj) { ['hand', 'L', 'R'].forEach((k) => _releaseEmpressMesh(xueCineObj[k])); xueCineObj = null; } player.pos.y = world.getHeightAt(player.pos.x, player.pos.z); player.flightAltOffset = 0; player.invulnTimer = 0; damagePlayer(b.cfg.skills.hand.damage, '👊 寒冰魔女・雪姬・冰手亂舞'); player.invulnTimer = Math.max(player.invulnTimer || 0, 1.5); if (b.engaged) _xueIdle(2.4); }
+    if (kind === 'xuedefeat') { scene.remove(md.root); md.root.scale.setScalar(1); finalizeSnowWitchRewards(); }
+  }
+  function finalizeSnowWitchRewards() {
+    const b = snowWitchBoss, first = !state.snowWitchShacklesBroken; state.snowWitchDefeated = (state.snowWitchDefeated || 0) + 1;
+    if (first) { state.snowWitchShacklesBroken = true; state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 46); if (state._hiddenShackles) state._hiddenShackles.unlockedCount = Math.max(state._hiddenShackles.unlockedCount || 0, state.shacklesBrokenCount); }
+    state.iceForceFieldUnlocked = true; state.iceHandUnlocked = true; unlockAbility('ice_hand', true); unlockAbility('ice_force_field', true);
+    AUDIO.bossVictory(); gainExp(b.cfg.exp, b.cfg.name); gainSpiritStones(b.cfg.spiritStones, player.pos);
+    for (let i = 0; i < 5; i++) spawnLootOrb(new THREE.Vector3(player.pos.x + (i - 2) * 3, player.pos.y + 0.5, player.pos.z), DATA.rollBossDrop());
+    markUnsaved(); updateHUD(); updateBossHUD();
+    showToast(first ? `❄️ 斬殺【寒冰魔女・雪姬】！再開兩道枷鎖（共破 ${state.shacklesBrokenCount} 道）！獲得被動【冰力場】（三塊冰晶護體，敵人碰到受 1/4 基傷）與【冰・冰手】！` : '❄️ 再次斬殺【寒冰魔女・雪姬】！獲得大量經驗與靈石！', 'gold');
+  }
+
+  // ── 場上物件 ──
+  function updateSnowWitchFx(dt, elapsed) {
+    updateIceForceField(dt, elapsed); updatePlayerIceHand(dt, elapsed);
+    const b = snowWitchBoss; if (!b) return; const sk = b.cfg.skills, a = world.ICE_PALACE, alt = _playerAlt(), dodge = _playerDodging(), pd = (x, z) => Math.hypot(player.pos.x - x, player.pos.z - z);
+    if (player.xueThaw > 0) player.xueThaw -= dt;
+    if (player.xueKnockFreeze > 0) { player.xueKnockFreeze -= dt; if (player.xueKnockFreeze <= 0) _xueFreeze(sk.gale.freeze, '冰暴風'); }
+    const drop = (l, i) => { _releaseEmpressMesh(l[i].mesh); l.splice(i, 1); };
+    for (let i = xueTornados.length - 1; i >= 0; i--) { // 追著玩家蛇行的三道冰龍卷
+      const o = xueTornados[i]; o.age += dt; const k = Math.min(1, o.age / 0.8) * Math.min(1, Math.max(0, (o.life - o.age) / 0.6)), held = player.xueLift && player.xueLift.o === o;
+      if (!held) { const w = Math.atan2(player.pos.x - o.x, player.pos.z - o.z) + Math.sin(o.age * 1.3 + o.seed) * 0.95; o.x += Math.sin(w) * 12.5 * dt; o.z += Math.cos(w) * 12.5 * dt; const p = { x: o.x, z: o.z }; _mamClampTo(p, a, 92); o.x = p.x; o.z = p.z; }
+      o.mesh.position.set(o.x, a.y, o.z); o.mesh.userData.anim(o.age, k);
+      if (!held && !player.xueLift && k > 0.9 && !player.dead && !dodge && player.frozenTimer <= 0 && !(player.xueThaw > 0) && !xueWall && alt < 26 && pd(o.x, o.z) < 5.6) { player.xueLift = { o, t: 0, tick: 0, a: Math.atan2(player.pos.x - o.x, player.pos.z - o.z) }; o.life = Math.max(o.life, o.age + 2.9); showToast('🌪️ 被冰龍卷捲上半空！', 'warn'); AUDIO.bossCharge(false); }
+      if (o.age >= o.life) { if (held) player.xueLift = null; drop(xueTornados, i); }
+    }
+    const lf = player.xueLift;
+    if (lf) { // 捲起 2 秒：每秒 7000，落地後凍住
+      if (player.dead) { player.xueLift = null; } else { lf.t += dt; lf.tick += dt; lf.a += dt * 7; player.dashTimer = 0; player.swordFlight = false; const q = _sm(lf.t / 0.6), r = 4.2 - Math.sin(lf.t * 2) * 1.2, dn = _sm((lf.t - 1.9) / 0.35); player.pos.set(lf.o.x + Math.sin(lf.a) * r, a.y + (2 + q * 13 + Math.sin(lf.t * 5)) * (1 - dn), lf.o.z + Math.cos(lf.a) * r); player.rotY += dt * 15; if (player.meshData) { player.meshData.root.position.copy(player.pos); player.meshData.root.rotation.y = player.rotY; }
+        if (lf.tick >= 0.5 && lf.t < 2.1) { lf.tick -= 0.5; damagePlayer(sk.tornado.dps * 0.5, '🌪️ 雪姬・冰龍卷'); }
+        if (lf.t >= 2.25) { player.xueLift = null; player.flightAltOffset = 0; player.pos.y = a.y; lf.o.life = Math.min(lf.o.life, lf.o.age + 0.5); player.xueThaw = 0; player.invulnTimer = Math.min(player.invulnTimer || 0, 0.4); _xueFreeze(sk.tornado.freeze, '冰龍卷'); } }
+    }
+    for (let i = xueSpikes.length - 1; i >= 0; i--) { const o = xueSpikes[i]; o.age += dt; o.mesh.userData.anim(o.age, 0.6, 1.35); if (!o.hit && o.age >= 0.6) { o.hit = 1; AUDIO.hit(true); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.5); if (!player.dead && !dodge && alt < 10 && pd(o.x, o.z) < 4.3) damagePlayer(sk.spikes.damage, '❄️ 雪姬・冰刺'); } if (o.age >= 1.35) drop(xueSpikes, i); }
+    for (let i = xueMists.length - 1; i >= 0; i--) { const o = xueMists[i]; o.age += dt; o.mesh.userData.anim(o.age, 1.1, 3.2); if (o.age >= 1.1 && !o.s) { o.s = 1; AUDIO.bossCharge(false); } if (o.age >= 1.1 && o.age < 2.8 && !player.dead && !dodge && !player.xueLift && alt < 9 && pd(o.x, o.z) < 8.2) _xueFreeze(sk.mist.freeze, '冰氣'); if (o.age >= 3.2) drop(xueMists, i); }
+    for (let i = xueGales.length - 1; i >= 0; i--) {
+      const o = xueGales[i]; o.age += dt; o.x += o.dx * 46 * dt; o.z += o.dz * 46 * dt; o.mesh.position.set(o.x, a.y, o.z); o.mesh.userData.anim(o.age, o.life); const al = (player.pos.x - o.x) * o.dx + (player.pos.z - o.z) * o.dz, sd = Math.abs((player.pos.x - o.x) * o.dz - (player.pos.z - o.z) * o.dx);
+      if (!o.hit && !player.dead && Math.abs(al) < 3.4 + 46 * dt && sd < 35 && alt < 22) { if (dodge) { o.hit = 1; addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3, player.pos.z), '✨ 衝刺穿過冰暴風！', '#a5f3fc', 20); } else if (al < 1.5) { o.hit = 1; if (player.frozenTimer <= 0 && !(player.xueThaw > 0)) { _mamKnock(player.pos.x - o.dx * 9, player.pos.z - o.dz * 9, 78); player.iceKnockTimer = 0.55; player.xueKnockFreeze = 0.6; camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.6); AUDIO.bossHeavySlam(); } } }
+      if (o.age >= o.life) drop(xueGales, i);
+    }
+    for (let i = xueDragons.length - 1; i >= 0; i--) {
+      const o = xueDragons[i], m = o.mesh; o.age += dt; const T = new THREE.Vector3(player.pos.x - o.p.x, player.pos.y + 1.6 - o.p.y, player.pos.z - o.p.z), d = T.length() || 1; T.multiplyScalar(1 / d);
+      if (o.age < o.wait) { o.v.copy(T); o.p.y += Math.sin(o.age * 5) * dt * 2; } else { if (o.age < o.wait + 1.25) { o.v.x += T.x * dt * 2.2; o.v.y += T.y * dt * 2.2; o.v.z += T.z * dt * 2.2; o.v.normalize(); } o.p.addScaledVector(o.v, 66 * dt); }
+      m.position.copy(o.p); m.lookAt(new THREE.Vector3(o.p.x + o.v.x, o.p.y + o.v.y, o.p.z + o.v.z)); m.userData.anim(o.age);
+      const hit = o.age > o.wait && !player.dead && !dodge && d < 5.2; if (hit) { damagePlayer(sk.dragons.damage, '🐉 雪姬・冰龍'); _mamKnock(o.p.x - o.v.x * 5, o.p.z - o.v.z * 5, 34); }
+      if (hit || o.p.y < a.y + 0.6 || o.age > o.wait + 3.2) { spawnBossVfx('xueBurst', new THREE.Vector3(o.p.x, Math.max(a.y, o.p.y - 3), o.p.z), 0.9, { xue: 1, R: 10 }); AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.1); drop(xueDragons, i); }
+    }
+    for (let i = xueHands.length - 1; i >= 0; i--) { // 冰手：命中 → 過場亂舞
+      const o = xueHands[i]; o.age += dt; const T = new THREE.Vector3(player.pos.x - o.p.x, player.pos.y + 1.4 - o.p.y, player.pos.z - o.p.z), d = T.length() || 1; T.multiplyScalar(1 / d); if (o.age < 0.7) { o.v.addScaledVector(T, dt * 1.7); o.v.normalize(); } o.p.addScaledVector(o.v, 80 * dt);
+      o.mesh.position.copy(o.p); o.mesh.lookAt(new THREE.Vector3(o.p.x + o.v.x, o.p.y + o.v.y, o.p.z + o.v.z)); o.mesh.userData.anim(o.age, Math.max(0, 1 - d / 9) * 0.8);
+      if (!player.dead && !dodge && !player.xueLift && !xueWall && player.invulnTimer <= 0 && d < 4 && b.alive) { startMammothCine('xuegrab'); return; }
+      if (o.age > 1.7) drop(xueHands, i);
+    }
+    const w = xueWall;
+    if (w) {
+      w.t += dt; const L = w.R - 2.6, rise = Math.min(1, w.t / 0.8); player.pos.x = Math.max(w.x - L, Math.min(w.x + L, player.pos.x)); player.pos.z = Math.max(w.z - L, Math.min(w.z + L, player.pos.z)); if (player.pos.y > a.y + 10) { player.pos.y = a.y + 10; if (player.flightAltOffset > 10) player.flightAltOffset = 10; } if (player.meshData) player.meshData.root.position.copy(player.pos);
+      w.walls.forEach((m, i) => { const an = i * Math.PI / 2; m.userData.anim(rise, w.hits / w.need, w.t); m.visible = (camera.position.x - w.x) * Math.sin(an) + (camera.position.z - w.z) * Math.cos(an) < w.R - 6; }); // 擋在鏡頭前的那面不畫
+      if (player.dead) { _breakXueWall(false); } else if (w.t >= 5.8) { if (!w.block) { w.phase = 2; w.block = bossFxMesh('FrostBlock', new THREE.Vector3(w.x, a.y, w.z), 0.42); AUDIO.bossCharge(true); } const p = (w.t - 5.8) / 0.8; w.block.userData.anim(Math.min(1, p), w.t - 5.8, false); if (p >= 1) { spawnBossVfx('mamLand', new THREE.Vector3(w.x, a.y, w.z), 1.8, { xue: 1, scale: 0.6 }); player.invulnTimer = 0; damagePlayer(sk.wall.damage, '🧊 雪姬・冰城牆・天降冰塊'); _breakXueWall(false); } }
+    }
+    const g = xueGod;
+    if (g) { // 冰神虛影：左右拳輪流轟落
+      g.age += dt; const n = sk.god.count, gap = 0.62, D = 1.4 + n * gap + 1.2, k = _sm(g.age / 1) * (1 - _sm((g.age - D + 0.7) / 0.7)), q = (g.age - 1.4) / gap, ph = (s) => { const z = (q + s) / 2; return z < 0 || q > n ? 0 : z - Math.floor(z); };
+      g.mesh.userData.anim(g.age, k, ph(0), ph(1)); if (g.n < n && g.age >= 1.4 + g.n * gap && b.alive) { g.n++; const lead = g.n % 3 === 0 ? 7 : 0, cq = Math.atan2(player.pos.x - camera.position.x, player.pos.z - camera.position.z), off = 3 + Math.random() * 2, /* 偏向玩家身後遠側，拳頭才不會擋住鏡頭 */ x = player.pos.x + Math.sin(player.rotY) * lead + Math.sin(cq) * off + (Math.random() - 0.5) * 3, z = player.pos.z + Math.cos(player.rotY) * lead + Math.cos(cq) * off + (Math.random() - 0.5) * 3, p = { x, z }; _mamClampTo(p, a, 92); const m = bossFxMesh('XueGodFist', new THREE.Vector3(p.x, a.y, p.z)); m.rotation.y = Math.random() * 6; m.userData.anim(0, 0.95, 2); xueFistsFx.push({ mesh: m, x: p.x, z: p.z, age: 0 }); }
+      if (g.age >= D) { _releaseEmpressMesh(g.mesh); xueGod = null; }
+    }
+    for (let i = xueFistsFx.length - 1; i >= 0; i--) { const o = xueFistsFx[i]; o.age += dt; o.mesh.userData.anim(o.age, 0.95, 2); if (!o.hit && o.age >= 0.95) { o.hit = 1; AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.3); if (!player.dead && !dodge && pd(o.x, o.z) < 7.8 && alt < 20) { damagePlayer(sk.god.damage, '👊 冰神・天降冰拳'); _mamKnock(o.x, o.z, 24); } } if (o.age >= 2) drop(xueFistsFx, i); }
+  }
+
+  function updateSnowWitchBoss(dt, elapsed) {
+    const b = snowWitchBoss; if (!b) return; const md = b.meshData, sk = b.cfg.skills, a = world.ICE_PALACE;
+    if (!b.alive) { b.respawnTimer -= dt; if (b.respawnTimer <= 0) { b.alive = true; md.root.visible = true; resetSnowWitchBoss(); } return; }
+    if (b.hitFlash > 0) { b.hitFlash -= dt; md.flashMaterials.forEach((m) => { if (m.baseEi === undefined) m.baseEi = m.emissiveIntensity; m.emissiveIntensity = b.hitFlash > 0 ? m.baseEi + 0.5 : m.baseEi; }); }
+    const inDom = playerDomainState.active && playerDomainState.arena, C = inDom ? playerDomainState.arena : a, CR = inDom ? Math.max(30, (C.radius || 76) - 12) : 84, dx = player.pos.x - b.pos.x, dz = player.pos.z - b.pos.z, dist = Math.hypot(dx, dz) || 1, want = Math.atan2(dx, dz);
+    if (!b.engaged) { if (!player.dead && dist < b.cfg.aggroRange && Math.abs(player.pos.y - b.pos.y) < 60) _engageSnowWitch(); md.pose({ t: elapsed }); return; }
+    if (!inDom && !player.dead && !world.isInIcePalace(player.pos.x, player.pos.z)) { resetSnowWitchBoss(); showToast('❄️ 你離開了冰晶宮殿，雪姬重回王座。', 'info'); return; }
+    b.stateTimer += dt; if (b.slowTimer > 0) b.slowTimer -= dt; if (b.rootedTimer > 0) b.rootedTimer -= dt; if (b.swipeCd > 0) b.swipeCd -= dt;
+    const t = b.stateTimer, P = { t: elapsed }, turn = (s) => { b.rotY += Math.max(-s * dt, Math.min(s * dt, _wrapAng(want - b.rotY))); }, once = (n, at, fn) => { if (b.step === n && t >= at) { b.step = n + 1; fn(); } }, V = (x, y, z) => new THREE.Vector3(x, y, z), gy = b.pos.y; turn(b.state === 'stun' ? 0 : 3);
+    const mesh = (n, x, z, s) => bossFxMesh(n, V(x, gy, z), s);
+    if (b.state === 'roar') { P.up = _sm(t / 0.4) * (1 - _sm((t - 1.2) / 0.4)); once(0, 0.45, () => { spawnBossVfx('xueBurst', b.pos, 1.2, { xue: 1, R: 13 }); AUDIO.bossHeavySlam(); }); if (t > 1.7) _xueIdle(0.7); }
+    else if (b.state === 'stun') { P.lean = 0.35; P.head = 0.5; P.ground = 1; if (t > 3) _xueIdle(1); }
+    else if (b.state === 'chase') { // 保持 30～44m 距離繞行；玩家被凍住時不追加新招
+      if (b.rootedTimer <= 0) { const v = b.cfg.moveSpeed * (b.slowTimer > 0 ? 0.6 : 1), f = dist > 44 ? 1 : dist < 28 ? -0.8 : 0; b.pos.x += (dx / dist * f + dz / dist * 0.6 * b.strafe) * v * dt; b.pos.z += (dz / dist * f - dx / dist * 0.6 * b.strafe) * v * dt; P.lean = f * 0.1; if (Math.hypot(b.pos.x - C.x, b.pos.z - C.z) > CR) b.strafe *= -1; }
+      if (!(player.frozenTimer > 0) && !player.xueLift && !player.dead) b.skillCooldown -= dt;
+      if (b.skillCooldown <= 0 && !player.dead) {
+        let s = XUE_ORDER[b.skillCycle++ % XUE_ORDER.length]; _xueState(s); AUDIO.bossCharge(s === 'god' || s === 'wall');
+        showToast({ tornado: '🌪️ 【冰龍卷】三道龍卷追來！碰到會被捲上天（每秒 7,000）再凍住！', spikes: '❄️ 【冰刺】腳底不斷冒出冰刺，別停下來（一根 10,000）！', gale: '🌬️ 【冰暴風】風牆推來時按 Shift 衝刺穿過，否則吹飛並冰封 5 秒！', hand: '🖐️ 【冰手】別被抓到！衝刺閃開（18,000）！', dragons: '🐉 【冰龍】左右兩條冰龍夾擊（一條 15,000）！', mist: '🌫️ 【冰氣】離開腳下的霜圈，碰到冰封 5 秒！', wall: '🏯 【冰城牆】5 秒內打城牆 15 次（出招算 3 次），否則被冰塊砸（15,000）！', god: '👊 【冰神】虛影降臨，天空落下冰拳（一拳 10,000）！' }[s], 'warn');
+      }
+    } else if (b.state === 'tornado') { P.up = _sm(t / 0.5) * (1 - _sm((t - 1.4) / 0.4)); once(0, 0.7, () => { for (let i = 0; i < 3; i++) { const q = b.rotY + (i - 1) * 1.1, x = b.pos.x + Math.sin(q) * 13, z = b.pos.z + Math.cos(q) * 13, m = mesh('XueTornado', x, z); m.userData.anim(0, 0); xueTornados.push({ mesh: m, x, z, age: 0, life: 9.5, seed: i * 2.1 }); } AUDIO.bossHeavySlam(); }); if (t > 1.8) _xueIdle(3); }
+    else if (b.state === 'spikes') { const n = b.hp < b.maxHp * 0.5 ? 13 : 10; P.castL = 0.5 + 0.5 * Math.sin(t * 9); P.castR = 0.5 - 0.5 * Math.sin(t * 9); if (b.step < n && t >= 0.5 + b.step * 0.4) { b.step++; const m = mesh('XueSpike', player.pos.x, player.pos.z); m.rotation.y = Math.random() * 6; m.userData.anim(0, 0.6, 1.35); xueSpikes.push({ mesh: m, x: player.pos.x, z: player.pos.z, age: 0 }); } if (t > 0.9 + n * 0.4) _xueIdle(1.7); }
+    else if (b.state === 'gale') { P.castL = P.castR = _sm((t - 0.5) / 0.3) * (1 - _sm((t - 1.3) / 0.4)); P.lean = -0.25 * _sm(t / 0.5) + 0.5 * P.castL; once(0, 0.95, () => { const x = Math.sin(want), z = Math.cos(want), m = mesh('FrostWall', b.pos.x, b.pos.z, 1.45); m.rotation.y = want; const L = Math.min(170, dist + 70) / 46; m.userData.anim(0, L); xueGales.push({ mesh: m, x: b.pos.x + x * 5, z: b.pos.z + z * 5, dx: x, dz: z, age: 0, life: L }); AUDIO.bossHeavySlam(); }); if (t > 1.8) _xueIdle(2.6); }
+    else if (b.state === 'hand') { P.castR = _sm(t / 0.5) * (1 - _sm((t - 1.4) / 0.4)); P.lean = 0.15 * P.castR; once(0, 0.1, () => spawnBossVfx('xuePunch', V(b.pos.x + Math.sin(b.rotY) * 3, gy + 8.6, b.pos.z + Math.cos(b.rotY) * 3), 0.7, { xue: 1, R: 6 })); once(1, 0.75, () => { const p = V(b.pos.x + Math.sin(b.rotY) * 3, gy + 8.6, b.pos.z + Math.cos(b.rotY) * 3), v = V(player.pos.x - p.x, player.pos.y + 1.4 - p.y, player.pos.z - p.z).normalize(), m = bossFxMesh('XueHand', p, 1.5); m.userData.anim(0, 0); xueHands.push({ mesh: m, p, v, age: 0 }); AUDIO.bossHeavySlam(); }); if (t > 2) _xueIdle(2); }
+    else if (b.state === 'dragons') { P.up = 0.55 * _sm(t / 0.4) * (1 - _sm((t - 1.6) / 0.4)); P.castL = P.castR = 0.4; once(0, 0.3, () => { const cf = Math.atan2(player.pos.x - camera.position.x, player.pos.z - camera.position.z), fx = Math.sin(cf), fz = Math.cos(cf); for (const s of [-1, 1]) { const x = player.pos.x + fz * s * 40 + fx * 52, z = player.pos.z - fx * s * 40 + fz * 52, /* 從畫面左右前方出現 */ p = V(x, gy + 13, z), m = bossFxMesh('FrostDragon', p); m.userData.anim(0); spawnBossVfx('xueBurst', V(x, gy, z), 0.9, { xue: 1, R: 10 }); xueDragons.push({ mesh: m, p, v: V(0, 0, 1), age: 0, wait: s < 0 ? 0.85 : 1.4 }); } }); if (t > 2.6) _xueIdle(2); }
+    else if (b.state === 'mist') { P.stomp = _sm(t / 0.3) * (1 - _sm((t - 0.5) / 0.3)); P.castL = P.castR = 0.5; const n = b.hp < b.maxHp * 0.5 ? 3 : 2; if (b.step < n && t >= 0.3 + b.step * 1.3) { b.step++; const m = mesh('XueMist', player.pos.x, player.pos.z); m.userData.anim(0, 1.1, 3.2); xueMists.push({ mesh: m, x: player.pos.x, z: player.pos.z, age: 0 }); } if (t > 0.9 + n * 1.3) _xueIdle(2); }
+    else if (b.state === 'wall') { const st = _sm(t / 0.35) * (1 - _sm((t - 0.5) / 0.12)); P.stomp = -st + _sm((t - 0.5) / 0.1) * (1 - _sm((t - 0.9) / 0.4)); P.ground = _sm((t - 0.45) / 0.15) * (1 - _sm((t - 1.2) / 0.4)); P.up = 0.5 * _sm((t - 0.7) / 0.4);
+      once(0, 0.6, () => { AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2); spawnBossVfx('xueBurst', b.pos, 0.9, { xue: 1, R: 9 }); const R = 12.5, q = { x: player.pos.x, z: player.pos.z }; _mamClampTo(q, C, CR); xueWall = { x: q.x, y: gy, z: q.z, R, t: 0, hits: 0, need: sk.wall.hits, phase: 1, walls: [0, 1, 2, 3].map((i) => { const an = i * Math.PI / 2, m = mesh('XueRampart', q.x + Math.sin(an) * R, q.z + Math.cos(an) * R); m.rotation.y = an + Math.PI; m.userData.anim(0, 0, 0); return m; }), block: null }; });
+      if (dist < 24) { b.pos.x -= dx / dist * 26 * dt; b.pos.z -= dz / dist * 26 * dt; } if (t > 1 && !xueWall) _xueIdle(2); }
+    else if (b.state === 'god') { P.up = _sm(t / 0.6) * (1 - _sm((t - 9) / 0.6)); once(0, 0.5, () => { const q = Math.atan2(player.pos.x - camera.position.x, player.pos.z - camera.position.z), x = C.x + Math.sin(q) * 80, z = C.z + Math.cos(q) * 80, m = bossFxMesh('XueGod', V(x, gy + 14, z), 1.15); m.rotation.y = q + Math.PI; m.userData.anim(0, 0, 0, 0); xueGod = { mesh: m, age: 0, n: 0 }; AUDIO.bossHeavySlam(); }); if (t > 1 && !xueGod) _xueIdle(2.6); }
+    _mamClampTo(b.pos, C, CR); if (!inDom) world.resolveCollision(b.pos, 2); b.pos.y = inDom ? (C.y || world.getHeightAt(b.pos.x, b.pos.z)) : a.y;
+    md.root.position.copy(b.pos); md.root.rotation.y = b.rotY; md.pose(P); b.hudT = (b.hudT || 0) - dt; if (b.hudT <= 0) { b.hudT = 0.1; updateBossHUD(); }
+  }
+
+  function enterIcePalace() {
+    const a = world.ICE_PALACE; state.icePalaceUnlocked = true; player.pos.set(a.x - 62, a.y, a.z); player.rotY = Math.PI * 0.5; camCtrl.yaw = -Math.PI * 0.5; player.flightAltOffset = 0;
+    if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos); if (world.refreshVisibility) world.refreshVisibility(player.pos); AUDIO.bossCharge(true); markUnsaved(); updateHUD();
+    if (!state.snowWitchIntroSeen && snowWitchBoss && snowWitchBoss.alive) startMammothCine('xueintro'); else showToast('❄️ 已抵達【冰晶宮殿】！', 'gold');
+  }
+
+  // ── 被動【冰力場】：三塊冰晶繞身，敵人碰到一塊受 1/4 基傷 ──
+  const iceOrbs = []; let iceOrbTick = 0;
+  function updateIceForceField(dt, elapsed) {
+    const on = (state.iceForceFieldUnlocked || state.unlockedAbilities.includes('ice_force_field')) && !state.iceForceFieldOff && !player.dead;
+    if (!on) { while (iceOrbs.length) _releaseEmpressMesh(iceOrbs.pop().mesh); return; }
+    while (iceOrbs.length < 3) iceOrbs.push({ mesh: bossFxMesh('XueOrb'), i: iceOrbs.length, hit: 0, cd: new Map() });
+    iceOrbTick += dt; const tick = iceOrbTick >= 0.08; if (tick) iceOrbTick = 0; const list = tick ? _getAllAliveCombatTargets().filter((t) => Math.abs(t.pos.x - player.pos.x) < 24 && Math.abs(t.pos.z - player.pos.z) < 24) : null, dmg = tick && list.length ? Math.max(1, Math.round(getComputedStats().attack * 0.25)) : 0;
+    iceOrbs.forEach((o) => {
+      const a = elapsed * 2.7 + o.i * 2.0944; o.hit = Math.max(0, o.hit - dt * 4); o.mesh.position.set(player.pos.x + Math.cos(a) * 3.1, player.pos.y + 1.5 + Math.sin(elapsed * 2 + o.i * 2) * 0.35, player.pos.z + Math.sin(a) * 3.1); o.mesh.rotation.y = -a - Math.PI / 2; o.mesh.userData.anim(elapsed + o.i, o.hit);
+      if (tick) list.forEach((t) => { if (Math.hypot(t.pos.x - o.mesh.position.x, t.pos.z - o.mesh.position.z) > t.radius + 0.9 || Math.abs(t.pos.y - player.pos.y) > ((t.ref.cfg && t.ref.cfg.height) || 9) || (o.cd.get(t.ref) || 0) > elapsed) return; if (o.cd.size > 40) o.cd.clear(); o.cd.set(t.ref, elapsed + 0.9); o.hit = 1; t.hit(dmg); });
+    });
+  }
+
+  // ── 玩家神通【冰・冰手】：冰手抓住敵人 → 順移到面前 → 雙冰拳連打 10 下＋終結一擊（合計 12 倍基傷，CD 14s）──
+  let playerIceHand = null;
+  function performPlayerIceHand() {
+    if (!state.iceHandUnlocked && !state.unlockedAbilities.includes('ice_hand')) { showToast('尚未解鎖【冰・冰手】！（擊敗冰晶宮殿・寒冰魔女雪姬獲得）', 'warn'); return; }
+    if ((player.skillIceHandCooldown || 0) > 0) { showToast(`【冰・冰手】冷卻中（剩餘 ${player.skillIceHandCooldown.toFixed(1)} 秒）`, 'warn'); return; }
+    const inf = state.authorOverrides && state.authorOverrides.infiniteEnergy, cost = 220; if (!inf && player.energy < cost) { showToast(`能量不足！（施放【冰・冰手】需 ${cost} 能量）`, 'warn'); return; }
+    if (!inf) player.energy -= cost; player.skillIceHandCooldown = 14; player.castingTimer = 0.3; clearPlayerIceHand();
+    const aim = getMouseGroundAimPoint(70), y = player.pos.y + 1.5, dx = aim.x - player.pos.x, dz = aim.z - player.pos.z, d = Math.hypot(dx, dz), v = d > 0.5 ? new THREE.Vector3(dx / d, 0, dz / d) : new THREE.Vector3(Math.sin(player.rotY), 0, Math.cos(player.rotY)); player.rotY = Math.atan2(v.x, v.z);
+    playerIceHand = { hand: bossFxMesh('XueHand', new THREE.Vector3(player.pos.x, y, player.pos.z), 0.95), p: new THREE.Vector3(player.pos.x + v.x * 2, y, player.pos.z + v.z * 2), v, age: 0, t: 0, n: 0, tgt: null, dmg: getComputedStats().attack }; AUDIO.swordFlight(true); updateHUD();
+  }
+  function clearPlayerIceHand() { const h = playerIceHand; if (!h) return; ['hand', 'L', 'R'].forEach((k) => { if (h[k]) _releaseEmpressMesh(h[k]); }); playerIceHand = null; }
+  function updatePlayerIceHand(dt, elapsed) {
+    const h = playerIceHand; if (!h) return; if (player.dead) { clearPlayerIceHand(); return; } h.age += dt;
+    if (!h.tgt) {
+      h.p.addScaledVector(h.v, 95 * dt); h.hand.position.copy(h.p); h.hand.rotation.set(0, Math.atan2(h.v.x, h.v.z), 0); h.hand.userData.anim(h.age, 0);
+      const t = _getAllAliveCombatTargets().filter((q) => Math.hypot(q.pos.x - h.p.x, q.pos.z - h.p.z) < q.radius + 3.2 && Math.abs(q.pos.y - player.pos.y) < 22).sort((x, y) => Math.hypot(x.pos.x - h.p.x, x.pos.z - h.p.z) - Math.hypot(y.pos.x - h.p.x, y.pos.z - h.p.z))[0];
+      if (t) { h.tgt = t; h.a = Math.atan2(t.pos.x - player.pos.x, t.pos.z - player.pos.z); spawnBossVfx('xueBurst', player.pos, 0.6, { R: 4 }); h.L = bossFxMesh('XueFist', null, 0.8); h.R = bossFxMesh('XueFist', null, 0.8); AUDIO.bossCharge(false); player.invulnTimer = Math.max(player.invulnTimer || 0, 1.9); if (!t.isBoss) t.ref.rootedTimer = Math.max(t.ref.rootedTimer || 0, 1.7); }
+      else if (h.age > 0.75) clearPlayerIceHand(); return;
+    }
+    const T = h.tgt, dx = Math.sin(h.a), dz = Math.cos(h.a), big = Math.min(2, 0.8 + T.radius * 0.1), hy = player.pos.y + 1.7, ok = T.ref.alive !== false; h.t += dt; const t = h.t, fin = t > 1.42;
+    if (!ok || t > 1.75) { clearPlayerIceHand(); return; }
+    player.dashTimer = 0; player.pos.x = T.pos.x - dx * (T.radius + 3.4); player.pos.z = T.pos.z - dz * (T.radius + 3.4); world.resolveCollision(player.pos, 0.65); player.rotY = h.a; if (player.meshData) { player.meshData.root.position.copy(player.pos); player.meshData.root.rotation.y = h.a; }
+    const cx = player.pos.x + dx * 3, cz = player.pos.z + dz * 3; h.hand.visible = t < 0.25; h.hand.position.set(cx, hy, cz); h.hand.userData.anim(h.age, 1);
+    [[h.L, -1, 0], [h.R, 1, Math.PI]].forEach(([m, s, ph]) => { const w = Math.sin(t * 26 + ph), q = fin ? _sm((t - 1.42) / 0.1) : Math.max(0, w), d = -1.4 + q * 3.6 - (t > 1.25 && !fin ? 1.4 : 0); m.scale.setScalar(big * (fin ? 1.6 : 1)); m.position.set(player.pos.x + dx * d + dz * s * big * 1.7 * (1 - q * 0.5), hy + Math.sin(t * 37 + ph) * 0.25, player.pos.z + dz * d - dx * s * big * 1.7 * (1 - q * 0.5)); m.rotation.set(0, h.a, 0); m.userData.anim(t, q); });
+    if (h.n < 10 && t >= 0.12 + h.n * 0.115) { h.n++; T.hit(Math.max(1, Math.round(h.dmg * 0.8))); spawnBossVfx('xuePunch', new THREE.Vector3(cx + (Math.random() - 0.5) * 2, hy + Math.random() * 1.5, cz + (Math.random() - 0.5) * 2), 0.26, { R: 2.4 * big, rot: Math.random() * 6 }); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.5); }
+    else if (h.n === 10 && t >= 1.5) { h.n++; T.hit(Math.max(1, Math.round(h.dmg * 4))); spawnBossVfx('xueBurst', new THREE.Vector3(cx + dx * 2, player.pos.y, cz + dz * 2), 1, { R: 7 + T.radius * 0.5 }); spawnBossVfx('xuePunch', new THREE.Vector3(cx, hy, cz), 0.45, { R: 8 }); AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.8); }
   }
 
   // ── 玩家神通 2：【日・幻日墮落】（拉遠視角降下遮天黃金幻日，轟爆 18 倍基礎傷害！CD 45s）──
@@ -30896,6 +31167,7 @@
         if (lavaBehemothBoss && lavaBehemothBoss.alive && inR(lavaBehemothBoss.pos, 11.5)) damageLavaBehemothBoss(dmg, true);
         if (nineTailEmpressBoss && nineTailEmpressBoss.alive && inR(nineTailEmpressBoss.pos, 9.0)) damageNineTailEmpressBoss(dmg, true);
         if (mammothKingBoss && mammothKingBoss.alive && inR(mammothKingBoss.pos, 12)) damageMammothKingBoss(dmg, true);
+        if (snowWitchBoss && snowWitchBoss.alive && inR(snowWitchBoss.pos, 5)) damageSnowWitchBoss(dmg, true);
         laolaoShadows.forEach((sh) => { if (sh.alive && inR(sh.pos, 2.4)) damageLaolaoShadow(sh, dmg, true); });
         garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.5)) damageGarudaGuard(gg, dmg, true); });
         elderClones.forEach((cl) => { if (cl.alive && inR(cl.pos, 2.2)) damageElderClone(cl, dmg, true); });
@@ -31365,6 +31637,7 @@
       if (lavaBehemothBoss && lavaBehemothBoss.alive) tryBeamHit(lavaBehemothBoss.pos, () => damageLavaBehemothBoss(tickDmg, false), 8.2);
       if (nineTailEmpressBoss && nineTailEmpressBoss.alive) tryBeamHit(nineTailEmpressBoss.pos, () => damageNineTailEmpressBoss(tickDmg, false), 7.5);
       if (mammothKingBoss && mammothKingBoss.alive) tryBeamHit(mammothKingBoss.pos, () => damageMammothKingBoss(tickDmg, false), 9);
+      if (snowWitchBoss && snowWitchBoss.alive) tryBeamHit(snowWitchBoss.pos, () => damageSnowWitchBoss(tickDmg, false), 4);
       laolaoShadows.forEach((sh) => { if (sh.alive) tryBeamHit(sh.pos, () => damageLaolaoShadow(sh, tickDmg, false), 1.5); });
       garudaSummonedGuards.forEach((gg) => { if (gg.alive) tryBeamHit(gg.pos, () => damageGarudaGuard(gg, tickDmg, false), 1.0); });
       elderClones.forEach((cl) => { if (cl.alive) tryBeamHit(cl.pos, () => damageElderClone(cl, tickDmg, false), 0.7); });
@@ -32038,6 +32311,7 @@
           if (lavaBehemothBoss && lavaBehemothBoss.alive && hitAt(lavaBehemothBoss.pos, 11.5)) damageLavaBehemothBoss(fb.damage, true);
           if (nineTailEmpressBoss && nineTailEmpressBoss.alive && hitAt(nineTailEmpressBoss.pos, 9.0)) damageNineTailEmpressBoss(fb.damage, true);
           if (mammothKingBoss && mammothKingBoss.alive && hitAt(mammothKingBoss.pos, 12)) damageMammothKingBoss(fb.damage, true);
+          if (snowWitchBoss && snowWitchBoss.alive && hitAt(snowWitchBoss.pos, 5)) damageSnowWitchBoss(fb.damage, true);
           laolaoShadows.forEach((sh) => { if (sh.alive && hitAt(sh.pos, 2.4)) damageLaolaoShadow(sh, fb.damage, true); });
           garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitAt(gg.pos, 2.4)) damageGarudaGuard(gg, fb.damage, true); });
           elderClones.forEach((cl) => { if (cl.alive && hitAt(cl.pos, 2.0)) damageElderClone(cl, fb.damage, true); });
@@ -35172,6 +35446,7 @@
             if (lavaBehemothBoss && lavaBehemothBoss.alive && hitR(lavaBehemothBoss.pos, 11.5)) damageLavaBehemothBoss(bp.damage, true);
             if (nineTailEmpressBoss && nineTailEmpressBoss.alive && hitR(nineTailEmpressBoss.pos, 9.0)) damageNineTailEmpressBoss(bp.damage, true);
             if (mammothKingBoss && mammothKingBoss.alive && hitR(mammothKingBoss.pos, 12)) damageMammothKingBoss(bp.damage, true);
+            if (snowWitchBoss && snowWitchBoss.alive && hitR(snowWitchBoss.pos, 5)) damageSnowWitchBoss(bp.damage, true);
             laolaoShadows.forEach((sh) => { if (sh.alive && hitR(sh.pos, 2.4)) damageLaolaoShadow(sh, bp.damage, true); });
             garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitR(gg.pos, 2.4)) damageGarudaGuard(gg, bp.damage, true); });
             elderClones.forEach((cl) => { if (cl.alive && hitR(cl.pos, 2.0)) damageElderClone(cl, bp.damage, true); });
@@ -35414,6 +35689,7 @@
     if (lavaBehemothBoss && lavaBehemothBoss.alive && lavaBehemothBoss.engaged) resetLavaBehemothBoss();
     if (nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.engaged) resetNineTailEmpressBoss();
     if (mammothKingBoss && mammothKingBoss.alive && mammothKingBoss.engaged) resetMammothKingBoss();
+    if (snowWitchBoss && snowWitchBoss.alive && snowWitchBoss.engaged) resetSnowWitchBoss();
     clearEnemyProjectilesAndPrisons();
 
     const overlay = document.getElementById('death-overlay');
@@ -35451,7 +35727,8 @@
     AUDIO.unlock();
 
     const stats = getComputedStats();
-    player.attackCooldown = 0.34;
+    player.attackCooldown = xueWall ? 0.24 : 0.34; // 冰城牆內揮劍加快，5 秒 15 下才打得完
+    if (xueWall) xueWallHit(1);
     player.attackTimer = 0.28;
     player.comboStep = (player.comboStep + 1) % 3;
     player.comboResetTimer = 1.3;
@@ -35609,6 +35886,7 @@
       checkHit(nineTailEmpressBoss.pos, 9.2, () => damageNineTailEmpressBoss(dmg, isThirdHit), nineTailEmpressBoss, true);
     }
     if (mammothKingBoss && mammothKingBoss.alive) checkHit(mammothKingBoss.pos, 12, () => damageMammothKingBoss(dmg, isThirdHit), mammothKingBoss, true);
+    if (snowWitchBoss && snowWitchBoss.alive) checkHit(snowWitchBoss.pos, 4, () => damageSnowWitchBoss(dmg, isThirdHit), snowWitchBoss, true);
     laolaoShadows.forEach((sh) => {
       if (sh.alive) checkHit(sh.pos, 2.4, () => damageLaolaoShadow(sh, dmg, isThirdHit), sh, false);
     });
@@ -35790,6 +36068,7 @@
     if (lavaBehemothBoss && lavaBehemothBoss.alive && Math.hypot(lavaBehemothBoss.pos.x - player.pos.x, lavaBehemothBoss.pos.z - player.pos.z) <= radius + 11.5) damageLavaBehemothBoss(dmg, true);
     if (nineTailEmpressBoss && nineTailEmpressBoss.alive && Math.hypot(nineTailEmpressBoss.pos.x - player.pos.x, nineTailEmpressBoss.pos.z - player.pos.z) <= radius + 9.0) damageNineTailEmpressBoss(dmg, true);
     if (mammothKingBoss && mammothKingBoss.alive && Math.hypot(mammothKingBoss.pos.x - player.pos.x, mammothKingBoss.pos.z - player.pos.z) <= radius + 12) damageMammothKingBoss(dmg, true);
+    if (snowWitchBoss && snowWitchBoss.alive && Math.hypot(snowWitchBoss.pos.x - player.pos.x, snowWitchBoss.pos.z - player.pos.z) <= radius + 5) damageSnowWitchBoss(dmg, true);
     laolaoShadows.forEach((sh) => { if (sh.alive && Math.hypot(sh.pos.x - player.pos.x, sh.pos.z - player.pos.z) <= radius + 2.4) damageLaolaoShadow(sh, dmg, true); });
     garudaSummonedGuards.forEach((gg) => { if (gg.alive && Math.hypot(gg.pos.x - player.pos.x, gg.pos.z - player.pos.z) <= radius + 2.4) damageGarudaGuard(gg, dmg, true); });
     ancientWaterSouls.forEach((as) => {
@@ -36866,6 +37145,7 @@
     if (player.skillLavaMeteorsCooldown > 0) player.skillLavaMeteorsCooldown = Math.max(0, player.skillLavaMeteorsCooldown - dt);
     if (player.skillIllusionSunCooldown > 0) player.skillIllusionSunCooldown = Math.max(0, player.skillIllusionSunCooldown - dt);
     if (player.skillLightSlashCooldown > 0) player.skillLightSlashCooldown = Math.max(0, player.skillLightSlashCooldown - dt);
+    if (player.skillIceHandCooldown > 0) player.skillIceHandCooldown = Math.max(0, player.skillIceHandCooldown - dt);
     if (player.empressPressureTimer > 0) {
       player.empressPressureTimer = Math.max(0, player.empressPressureTimer - dt);
       if (player.empressPressureTimer <= 0) {
@@ -38721,6 +39001,10 @@
           damageLaolaoBoss(p.damage, true);
         }
       }
+      if (snowWitchBoss && snowWitchBoss.alive && !p.hitIds.has('snow_witch') && Math.abs(snowWitchBoss.pos.y + 6 - p.pos.y) <= 9 && Math.hypot(snowWitchBoss.pos.x - p.pos.x, snowWitchBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 4) {
+        p.hitIds.add('snow_witch');
+        damageSnowWitchBoss(p.damage, true);
+      }
       if (mammothKingBoss && mammothKingBoss.alive && !p.hitIds.has('mammoth_king') && Math.abs(mammothKingBoss.pos.y + 11 - p.pos.y) <= 15 && Math.hypot(mammothKingBoss.pos.x - p.pos.x, mammothKingBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 11) {
         p.hitIds.add('mammoth_king');
         damageMammothKingBoss(p.damage, true);
@@ -38904,6 +39188,9 @@
       } else if (mammothKingBoss && mammothKingBoss.alive && Math.abs(mammothKingBoss.pos.y + 11 - sp.pos.y) <= 15 && Math.hypot(mammothKingBoss.pos.x - sp.pos.x, mammothKingBoss.pos.z - sp.pos.z) <= 12) {
         damageMammothKingBoss(sp.damage, true);
         hit = true;
+      } else if (snowWitchBoss && snowWitchBoss.alive && Math.abs(snowWitchBoss.pos.y + 6 - sp.pos.y) <= 9 && Math.hypot(snowWitchBoss.pos.x - sp.pos.x, snowWitchBoss.pos.z - sp.pos.z) <= 5) {
+        damageSnowWitchBoss(sp.damage, true);
+        hit = true;
       } else if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs((namelessSoulBoss.pos.y + 1.6) - sp.pos.y) <= 3.2 && Math.hypot(namelessSoulBoss.pos.x - sp.pos.x, namelessSoulBoss.pos.z - sp.pos.z) < 2.6) {
         damageNamelessSoulBoss(sp.damage, true);
         hit = true;
@@ -39057,7 +39344,7 @@
     const summoningWorm = playerSummonedSandworms.length > 0;
     const castingPurpleMeteors = playerPurpleMeteors.length > 0 || playerPurpleExplosions.length > 0;
     camCtrl.maxDist = (inEmpressPalace || fightingEmpress || illusionSunActive) ? 68 : ((inSandwormBasin || inRocPeak || fightingRocKing || inVolcanoCore || fightingLavaBehemoth) ? 58 : 26);
-    if (!inSandwormBasin && !inRocPeak && !fightingRocKing && !inVolcanoCore && !fightingLavaBehemoth && !inEmpressPalace && !fightingEmpress && !illusionSunActive && !world.isInIceField(player.pos.x, player.pos.z) && !world.isInAntarctic(player.pos.x, player.pos.z) && camCtrl.distance > 26) camCtrl.distance = 26;
+    if (!inSandwormBasin && !inRocPeak && !fightingRocKing && !inVolcanoCore && !fightingLavaBehemoth && !inEmpressPalace && !fightingEmpress && !illusionSunActive && !world.isInIceField(player.pos.x, player.pos.z) && !world.isInAntarctic(player.pos.x, player.pos.z) && !world.isInIcePalace(player.pos.x, player.pos.z) && camCtrl.distance > 26) camCtrl.distance = 26;
     let goalSwDist = summoningWorm ? Math.max(36.0, fightingSandworm ? 40.0 : 36.0) : (fightingSandworm ? 30.0 : (inSandwormBasin ? 11.0 : 0));
     let goalSwH = summoningWorm ? 15.5 : (fightingSandworm ? 12.0 : (inSandwormBasin ? 4.2 : 0));
     let goalFov = (fightingSandworm || summoningWorm) ? 64 : ((inSandwormBasin || inRocPeak || fightingRocKing) ? 62 : 56);
@@ -39068,10 +39355,11 @@
       goalFov = Math.max(goalFov, 65);
       goalFar = Math.max(goalFar, 2200); // 天宮天幕半徑約 1750，太短會把天空中央切掉
     }
-    const inIceField = world.isInIceField(player.pos.x, player.pos.z) || world.isInAntarctic(player.pos.x, player.pos.z);
+    const inIceField = world.isInIceField(player.pos.x, player.pos.z) || world.isInAntarctic(player.pos.x, player.pos.z) || world.isInIcePalace(player.pos.x, player.pos.z), xf = Boolean(snowWitchBoss && snowWitchBoss.alive && snowWitchBoss.engaged);
     if (inIceField) {
       const fm = Boolean(mammothKingBoss && mammothKingBoss.alive && mammothKingBoss.engaged);
       camCtrl.maxDist = Math.max(camCtrl.maxDist, 60);
+      if (xf) { goalSwDist = Math.max(goalSwDist, xueWall ? 4 : 9); goalFov = Math.max(goalFov, 66); }
       goalSwDist = Math.max(goalSwDist, fm ? 32 : 5); goalSwH = Math.max(goalSwH, fm ? 2 : 0); goalFov = Math.max(goalFov, fm ? 72 : 62); goalFar = Math.max(goalFar, 2000);
     }
     if (illusionSunActive) {
@@ -39143,6 +39431,10 @@
       target.x += Math.cos(simElapsed * 4.7) * 0.45 * swayStrength;
       target.y += Math.sin(simElapsed * 6.1) * 0.25 * swayStrength;
     }
+
+    // 冰神降臨：視線抬高，讓天上的虛影與落下的拳頭都在畫面內
+    camCtrl.xueTilt = (camCtrl.xueTilt || 0) + ((xueGod ? 8.5 : 0) - (camCtrl.xueTilt || 0)) * Math.min(1, dt * 2.5);
+    if (camCtrl.xueTilt > 0.02) target.y += camCtrl.xueTilt;
 
     const camLerp = camSolved.occluded ? Math.min(1, dt * 28) : Math.min(1, dt * 12);
     camera.position.lerp(desiredPos, camLerp);
@@ -39503,6 +39795,10 @@
       const ip = world.ICE_PORTAL_POS, ie = world.ICE_ENTRY_POS, km = mammothKingBoss;
       if (_iceFieldVisited() && Math.hypot(ip.x - player.pos.x, ip.z - player.pos.z) < 260) label3D(ip.x, 36, ip.z, '❄️ 天機齒輪門（靠近按 9 前往第五章・極北冰原）', '#a5f3fc');
       if (Math.hypot(ie.x - 14 - player.pos.x, ie.z - player.pos.z) < 70) label3D(ie.x - 14, 28, ie.z, '🦊 返回九尾天宮（靠近按 9）', '#ffe46b', 13);
+      const gt = world.ICE_PALACE_GATE, pl = world.ICE_PALACE, sw = snowWitchBoss;
+      if (_icePalaceOpen() && Math.hypot(gt.x + 8 - player.pos.x, gt.z - player.pos.z) < 260) label3D(gt.x + 8, 30, gt.z, '👑 冰晶宮殿（靠近按 9 挑戰寒冰魔女・雪姬）', '#c4b5fd');
+      if (Math.hypot(pl.x - pl.radius + 7 - player.pos.x, pl.z - player.pos.z) < 60) label3D(pl.x - pl.radius + 7, pl.y + 23, pl.z, '❄️ 返回極北冰原（靠近按 9）', '#a5f3fc', 13);
+      if (sw && sw.alive && Math.hypot(sw.pos.x - player.pos.x, sw.pos.z - player.pos.z) < 200) label3D(sw.pos.x, sw.pos.y + 21, sw.pos.z, `❄️ 冰晶宮殿 Boss・寒冰魔女雪姬（HP ${Math.ceil(sw.hp).toLocaleString()} / ${sw.maxHp.toLocaleString()}）`, '#ddd6fe');
       if (km && km.alive && Math.hypot(km.pos.x - player.pos.x, km.pos.z - player.pos.z) < 260) label3D(km.pos.x, km.pos.y + 34, km.pos.z, `🦣 極北雪原野外 Boss・冰原猛獁王（HP ${Math.ceil(km.hp).toLocaleString()} / ${km.maxHp.toLocaleString()}）`, '#a5f3fc');
     }
     if (nineTailEmpressBoss && nineTailEmpressBoss.alive && Math.hypot(nineTailEmpressBoss.pos.x - player.pos.x, nineTailEmpressBoss.pos.z - player.pos.z) < 460) {
@@ -40690,6 +40986,12 @@
       } else if (abId === 'light_slash') {
         setSlotCd(player.skillLightSlashCooldown, 9.0);
         if (costEl) costEl.textContent = '耗180·5倍＋爆炸5倍';
+      } else if (abId === 'ice_hand') {
+        setSlotCd(player.skillIceHandCooldown, 14.0);
+        if (costEl) costEl.textContent = '耗220·抓取連打12倍';
+      } else if (abId === 'ice_force_field') {
+        setSlotCd(0, 1);
+        if (costEl) costEl.textContent = state.iceForceFieldOff ? '被動·已收起' : '被動·護體中';
       } else if (abId === 'water_beam') {
         if (cdEl) cdEl.textContent = '';
         if (costEl) costEl.textContent = player.waterBeamActive ? (state.waterBeamMastered ? '大成巨柱噴射中' : '噴射中·跟鼠連爆') : (state.waterBeamMastered ? '大成·3倍巨水柱' : '長按·跟鼠連爆');
@@ -40853,6 +41155,7 @@
 
     const showNineTailEmpress = nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.engaged;
     const showMammothKing = mammothKingBoss && mammothKingBoss.alive && mammothKingBoss.engaged;
+    const showSnowWitch = snowWitchBoss && snowWitchBoss.alive && snowWitchBoss.engaged;
     const showLavaBehemoth = lavaBehemothBoss && lavaBehemothBoss.alive && lavaBehemothBoss.engaged;
     const showRocKing = rocKingBoss && rocKingBoss.alive && rocKingBoss.engaged;
     const showLaolao = laolaoBoss && laolaoBoss.alive && laolaoBoss.engaged;
@@ -40889,7 +41192,7 @@
       }
     };
 
-    if (!showMammothKing && !showNineTailEmpress && !showLavaBehemoth && !showRocKing && !showLaolao && !showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showSnowWitch && !showMammothKing && !showNineTailEmpress && !showLavaBehemoth && !showRocKing && !showLaolao && !showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       if (AUDIO.setBgmMode) AUDIO.setBgmMode('calm');
       syncBgmBtn('calm');
@@ -40904,6 +41207,20 @@
     const castWrap = document.getElementById('boss-cast-wrap');
     const castName = document.getElementById('boss-cast-name');
     const castFill = document.getElementById('boss-cast-fill');
+
+    if (showSnowWitch) {
+      const sw = snowWitchBoss, names = { tornado: '🌪️ 【冰龍卷】別被捲進去！', spikes: '❄️ 【冰刺】不要停下腳步！', gale: '🌬️ 【冰暴風】風牆到面前時按 Shift！', hand: '🖐️ 【冰手】衝刺閃開！', dragons: '🐉 【冰龍】左右夾擊！', mist: '🌫️ 【冰氣】離開霜圈！', god: '👊 【冰神】閃開天降冰拳！', stun: '💫 反噬僵直！趁現在輸出！' };
+      if (tagEl) tagEl.textContent = '❄️ 第五章・冰晶宮殿 Boss（天機閣外圍陣法守護者）';
+      if (nameEl) nameEl.textContent = sw.cfg.name;
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(sw.hp).toLocaleString()} / ${sw.maxHp.toLocaleString()}`;
+      document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (sw.hp / sw.maxHp) * 100)}%`;
+      if (castWrap) {
+        castWrap.classList.remove('hidden');
+        if (castName) castName.textContent = xueWall ? `🏯 【冰城牆】快打城牆！${Math.min(xueWall.hits, xueWall.need)} / ${xueWall.need}（剩 ${Math.max(0, 5.8 - xueWall.t).toFixed(1)}s）` : names[sw.state] || '❄️ 雪姬凝視著你……';
+        if (castFill) castFill.style.width = xueWall ? `${Math.max(0, (5.8 - xueWall.t) / 5.8 * 100)}%` : '100%';
+      }
+      return;
+    }
 
     if (showMammothKing) {
       const mk = mammothKingBoss, names = { quake: '🦣 【震地】震波來了按 Shift 衝刺！', charge: '🦣 【衝撞】離開藍色路線！', breath: '❄️ 【冰凍氣息】別被掃到！', jump: '🦣 【大跳】離開落點圈！', ice_age: '🧊 【冰河時代】冰面蔓延 100 公尺！', swipe: '🦣 【鼻掃】' };
@@ -42408,6 +42725,7 @@
     if (lavaBehemothBoss && lavaBehemothBoss.alive && lavaBehemothBoss.engaged) resetLavaBehemothBoss();
     if (nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.engaged) resetNineTailEmpressBoss();
     if (mammothKingBoss && mammothKingBoss.alive && mammothKingBoss.engaged) resetMammothKingBoss();
+    if (snowWitchBoss && snowWitchBoss.alive && snowWitchBoss.engaged) resetSnowWitchBoss();
     spiritBoatSailAnim.active = true;
     spiritBoatSailAnim.timer = 0;
     spiritBoatSailAnim.duration = 1.55;
@@ -43105,6 +43423,14 @@
       }
       if (e.code === 'Digit9') {
         if (world && world.ICE_PORTAL_POS && _iceFieldVisited() && Math.hypot(player.pos.x - world.ICE_PORTAL_POS.x, player.pos.z - world.ICE_PORTAL_POS.z) <= 26) { enterIceField(); return; }
+        if (world && world.ICE_PALACE_GATE && _icePalaceOpen() && Math.hypot(player.pos.x - world.ICE_PALACE_GATE.x - 8, player.pos.z - world.ICE_PALACE_GATE.z) <= 24) { enterIcePalace(); return; }
+        if (world && world.ICE_PALACE && Math.hypot(player.pos.x - world.ICE_PALACE.x + world.ICE_PALACE.radius - 7, player.pos.z - world.ICE_PALACE.z) <= 20) {
+          const gp = world.ICE_PALACE_GATE; if (snowWitchBoss && snowWitchBoss.engaged) resetSnowWitchBoss();
+          player.pos.set(gp.x - 24, world.getHeightAt(gp.x - 24, gp.z), gp.z); player.flightAltOffset = 0;
+          if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos);
+          if (world.refreshVisibility) world.refreshVisibility(player.pos);
+          AUDIO.bossCharge(false); showToast('❄️ 已返回【極北冰原・猛獁王冰湖】！', 'info'); updateHUD(); return;
+        }
         if (world && world.ICE_ENTRY_POS && Math.hypot(player.pos.x - world.ICE_ENTRY_POS.x + 14, player.pos.z - world.ICE_ENTRY_POS.z) <= 22) {
           const bp = world.ICE_PORTAL_POS;
           player.pos.set(bp.x - 24, world.getHeightAt(bp.x - 24, bp.z), bp.z);
@@ -44057,6 +44383,10 @@
           if (playerDomainState.active) endPlayerDomainExpansion(true);
           resetLengWushuangBoss();
           tx = 0; tz = -7155; rotY = Math.PI; yaw = 0; msg = '❄️ 已傳送至【寒霜冰原・太一巡察戰場】！前方為區域守關 300 萬血【聖地巡察使・冷無霜】！'; col = 0x9ef6ff;
+        } else if (dest === 'snow_witch') {
+          state.icePalaceUnlocked = true; state.iceFieldUnlocked = true;
+          const pa = world.ICE_PALACE; tx = pa.x - 20; tz = pa.z; rotY = Math.PI * 0.5; yaw = -Math.PI * 0.5;
+          label = '👑 已傳送至【冰晶宮殿】！迎戰 1,400 萬血【寒冰魔女・雪姬】！'; col = 0xc4b5fd;
         } else if (dest === 'ice_field' || dest === 'mammoth_king') {
           state.nineTailEmpressDefeated = Math.max(1, state.nineTailEmpressDefeated || 0);
           state.iceFieldUnlocked = true;
@@ -44925,6 +45255,7 @@
     initLavaBehemothBoss();
     initNineTailEmpressBoss();
     initMammothKingBoss();
+    initSnowWitchBoss();
     // 20 隻冰原猛獁象：四群散布在入口到冰湖之間
     for (let i = 0; i < 20; i++) {
       const g = Math.floor(i / 5), k = i % 5, a = k * 1.2566 + g, cx = [2985, 3110, 3225, 3345][g], cz = [-7395, -7530, -7385, -7520][g];
@@ -44982,12 +45313,13 @@
     bossCullTimer += dt;
     if (bossCullTimer < 0.16) return;
     if (world.setIcePortalOpened) world.setIcePortalOpened(_iceFieldVisited());
+    if (world.setIcePalaceOpened) world.setIcePalaceOpened(_icePalaceOpen());
     bossCullTimer = 0;
     const allBosses = [
       boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces,
       poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss,
       zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss, sectMasterBoss, berserkApeBoss, redScorpionBoss,
-      sandwormKingBoss, garudaPriestBoss, lengWushuangBoss, swampDragonBoss, goldGodBoss, laolaoBoss, rocKingBoss, lavaBehemothBoss, nineTailEmpressBoss, mammothKingBoss
+      sandwormKingBoss, garudaPriestBoss, lengWushuangBoss, swampDragonBoss, goldGodBoss, laolaoBoss, rocKingBoss, lavaBehemothBoss, nineTailEmpressBoss, mammothKingBoss, snowWitchBoss
     ];
     for (let i = 0; i < allBosses.length; i++) {
       const b = allBosses[i];
@@ -44996,8 +45328,8 @@
         if (!rocDefeatAnim.active && !lavaDefeatAnim.active && !empressDefeatAnim.active && !mammothCine.active && b.meshData.root.parent === scene) scene.remove(b.meshData.root);
         continue;
       }
-      const rX = b === nineTailEmpressBoss || b === mammothKingBoss ? 900 : b === sandwormKingBoss ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 185);
-      const rZ = b === nineTailEmpressBoss || b === mammothKingBoss ? 900 : b === sandwormKingBoss ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 155);
+      const rX = b === nineTailEmpressBoss || b === mammothKingBoss ? 900 : b === snowWitchBoss ? 300 : b === sandwormKingBoss ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 185);
+      const rZ = b === nineTailEmpressBoss || b === mammothKingBoss ? 900 : b === snowWitchBoss ? 300 : b === sandwormKingBoss ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 155);
       const vis = Boolean(b.engaged) || (Math.abs(b.pos.z - player.pos.z) <= rZ && Math.abs(b.pos.x - player.pos.x) <= rX);
       _setEntityInScene(b.meshData.root, vis);
     }
@@ -45312,6 +45644,8 @@
         if (empressVfx.length > 0 || empressFallingSuns.length > 0 || empressSunExplosions.length > 0 || empressHeavenLights.length > 0 || empressLampBolts.length > 0 || (nineTailEmpressBoss && nineTailEmpressBoss.engaged)) window.Entities3D.tickEmpressFxTextures(effDt);
         if (!(mammothKingBoss && mammothKingBoss.iceFreezeTimer > 0) && _bossShouldTick(mammothKingBoss, 700, 900)) updateMammothKingBoss(effDt, simElapsed);
         updateMammothKingFx(effDt, simElapsed);
+        if (!(snowWitchBoss && snowWitchBoss.iceFreezeTimer > 0) && _bossShouldTick(snowWitchBoss, 300, 400)) updateSnowWitchBoss(effDt, simElapsed);
+        if (!mammothCine.active) updateSnowWitchFx(effDt, simElapsed);
         updatePlayerLightSlashes(dt);
         updatePlayerLightJet(dt, simElapsed);
         if (empressFallingSuns.length > 0 || empressSunExplosions.length > 0) updateEmpressSunsAndExplosions(dt, simElapsed);

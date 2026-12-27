@@ -105,10 +105,14 @@ window.World3D = (() => {
   const MAMMOTH_KING_CENTER = { x: 3580, z: -7450 };
   const ICE_PORTAL_POS = { x: 2340, z: -8720 }; // 天宮寶座前，擊敗九尾後開啟
   const ANTARCTIC_ARENA = { x: 3300, z: -9320, y: 10.0, radius: 94 };
+  // 冰晶宮殿（雪姬）：天機閣外圍陣眼；入口在猛獁王冰湖東岸
+  const ICE_PALACE = { x: 3300, z: -8525, y: 14.0, radius: 100 };
+  const ICE_PALACE_GATE = { x: 3678, z: -7450 };
+  const isInIcePalace = (x, z) => x >= 2700 && z < -8150 && z > -8900;
   const isInIceField = (x, z) => x >= 2700 && Math.abs(z - ICE_FIELD.z) <= 700;
   const isInAntarctic = (x, z) => x >= 2700 && z <= -8900;
   // 冰封區域（寒冰戰衣生效）：寒霜冰原、冰封世界、極北冰原、南極
-  const isInFrozenArea = (x, z) => isInIceField(x, z) || isInAntarctic(x, z) || (x < 960 && z <= -7045 && z > -7525) || Math.hypot(x - FROST_WORLD_ARENA.x, z - FROST_WORLD_ARENA.z) < 100;
+  const isInFrozenArea = (x, z) => isInIceField(x, z) || isInAntarctic(x, z) || isInIcePalace(x, z) || (x < 960 && z <= -7045 && z > -7525) || Math.hypot(x - FROST_WORLD_ARENA.x, z - FROST_WORLD_ARENA.z) < 100;
   const _sst = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
   function iceFieldHeight(x, z) {
     const dk = Math.hypot(x - MAMMOTH_KING_CENTER.x, z - MAMMOTH_KING_CENTER.z), de = Math.hypot(x - ICE_ENTRY_POS.x, z - ICE_ENTRY_POS.z);
@@ -196,6 +200,7 @@ window.World3D = (() => {
       return 12.0;
     }
     if (isInAntarctic(x, z)) return ANTARCTIC_ARENA.y;
+    if (isInIcePalace(x, z)) return ICE_PALACE.y;
     if (isInIceField(x, z)) return iceFieldHeight(x, z);
     // -14. 獨立領域空間戰場 (z <= -8900, x < 1560)：平坦領域地坪 y = 10.0m
     if (z <= -8900 && x < 1560) {
@@ -645,7 +650,7 @@ window.World3D = (() => {
     domain: { fog: 0x151a26, top: 0x080c18, mid: 0x162035, glow: 0x613d30, sky: 0x90a4d0, gnd: 0x332820, si: 0.78, sun: 0xffd2a0, li: 0.98, mtn: 0, cloud: 0.3, star: 1, aur: 0, moss: 0 }
   };
   function wdMoodAt(x, z) {
-    if (isInIceField(x, z) || isInAntarctic(x, z)) return 'arctic';
+    if (isInIceField(x, z) || isInAntarctic(x, z) || isInIcePalace(x, z)) return 'arctic';
     if (z > 215) return 'gold';
     if (z > -248) return 'village';
     if (z > -462) return x <= -110 && z < -316 ? 'cave' : 'wolf';
@@ -7605,15 +7610,39 @@ window.World3D = (() => {
       const snN = 1500, snP = new Float32Array(snN * 3); for (let i = 0; i < snN; i++) { snP[i * 3] = (ihs(i) - 0.5) * 150; snP[i * 3 + 1] = ihs(i + 0.37) * 60; snP[i * 3 + 2] = (ihs(i + 0.71) - 0.5) * 150; }
       const snG = new THREE.BufferGeometry(); snG.setAttribute('position', new THREE.BufferAttribute(snP, 3)); const snow = new THREE.Points(snG, new THREE.PointsMaterial({ map: wdDotTexture(), color: 0xf2f9ff, size: 0.5, transparent: true, opacity: 0.85, depthWrite: false, fog: false })); snow.frustumCulled = false; snow.visible = false; scene.add(snow);
       const wrap = (v, c, h) => { v -= c; return c + (v - Math.floor((v + h) / (2 * h)) * 2 * h); };
-      scene.add(iceFieldGroup, antarcticGroup);
-      scene.userData.iceWorldAnim = { portal: icePortalA, spin: icePortalSpin, update(dt, el, fx, fy, fz) {
+      // ── 冰晶宮殿：浮在雲海上的圓形冰殿，雙層冰柱迴廊、冰后王座與身後的水晶宮城 ──
+      const icePalaceGroup = new THREE.Group(), pa = ICE_PALACE, icePortalC = mkPortal(), icePortalD = mkPortal(), pSpin = [];
+      icePortalC.position.set(ICE_PALACE_GATE.x + 8, 6, ICE_PALACE_GATE.z); icePortalC.rotation.y = -Math.PI / 2; icePortalC.visible = false; iceFieldGroup.add(icePortalC);
+      icePalaceGroup.position.set(pa.x, pa.y, pa.z); icePortalD.position.set(-pa.radius + 7, 0, 0); icePortalD.rotation.y = Math.PI / 2; icePalaceGroup.add(icePortalD);
+      const pfC = document.createElement('canvas'); pfC.width = pfC.height = 1024; const pg = pfC.getContext('2d');
+      const bg = pg.createRadialGradient(512, 512, 30, 512, 512, 512); bg.addColorStop(0, '#5f9fd0'); bg.addColorStop(0.5, '#2f6298'); bg.addColorStop(1, '#1d3f6c'); pg.fillStyle = bg; pg.fillRect(0, 0, 1024, 1024);
+      for (let k = 0; k < 9; k++) for (let i = 0; i < 12 + k * 6; i++) { const n = 12 + k * 6, a0 = i / n * 6.2832 + (k % 2) * 0.12, a1 = (i + 1) / n * 6.2832 + (k % 2) * 0.12, r0 = 60 + k * 50, r1 = r0 + 48; pg.beginPath(); pg.arc(512, 512, r1, a0, a1); pg.arc(512, 512, r0, a1, a0, true); pg.closePath(); pg.fillStyle = `rgba(${150 + ihs(i * 7 + k) * 80 | 0},${205 + ihs(i + k * 9) * 40 | 0},255,${0.06 + ihs(i * 3 + k * 5) * 0.16})`; pg.fill(); pg.strokeStyle = 'rgba(12,34,66,0.75)'; pg.lineWidth = 2.5; pg.stroke(); }
+      pg.save(); pg.translate(512, 512); pg.lineCap = 'round'; for (let i = 0; i < 6; i++) { pg.rotate(Math.PI / 3); for (const [w, c] of [[16, 'rgba(14,48,92,0.7)'], [7, 'rgba(214,244,255,0.9)']]) { pg.strokeStyle = c; pg.lineWidth = w; pg.beginPath(); pg.moveTo(0, 0); pg.lineTo(0, -330); for (const q of [110, 180, 250]) for (const e of [-1, 1]) { pg.moveTo(0, -q); pg.lineTo(e * (330 - q) * 0.42, -q - (330 - q) * 0.42); } pg.stroke(); } } pg.restore();
+      for (const [q, w] of [[350, 5], [362, 2], [470, 7], [488, 2]]) { pg.strokeStyle = 'rgba(200,236,255,0.85)'; pg.lineWidth = w; pg.beginPath(); pg.arc(512, 512, q, 0, 6.3); pg.stroke(); }
+      const pfT = new THREE.CanvasTexture(pfC); pfT.anisotropy = 8; const pFloorMat = new THREE.MeshStandardMaterial({ name: 'd:none', map: pfT, roughness: 0.18, metalness: 0.25, emissive: 0x0c2c50, emissiveIntensity: 0.35 });
+      const pWallMat = new THREE.MeshStandardMaterial({ name: 'd:ice', color: 0x5f97c8, roughness: 0.22, metalness: 0.2, emissive: 0x123c68, emissiveIntensity: 0.45 }), pDarkMat = new THREE.MeshStandardMaterial({ name: 'd:ice', color: 0x33447e, roughness: 0.3, metalness: 0.35, emissive: 0x14185a, emissiveIntensity: 0.5 }), pTrimMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0xb8d8f4, roughness: 0.25, metalness: 0.65, emissive: 0x1c4c78, emissiveIntensity: 0.4 });
+      const pf = put(icePalaceGroup, gCirc, pFloorMat, 0, 0, 0, pa.radius, 1, pa.radius); pf.receiveShadow = true;
+      put(icePalaceGroup, cyl(1, 0.96, 48), pDarkMat, 0, -4.1, 0, pa.radius + 6, 8, pa.radius + 6); put(icePalaceGroup, cyl(0.96, 0.1, 14), iceSpireMat, 0, -58, 0, pa.radius, 100, pa.radius);
+      const pMist = new THREE.MeshBasicMaterial({ map: wdDotTexture(), color: 0x7ea6d0, transparent: true, opacity: 0.5, depthWrite: false, fog: false }); for (let i = 0; i < 26; i++) { const a = i * 2.39996, d = 125 + ihs(i) * 340, w = 170 + ihs(i + 4) * 220, m = put(icePalaceGroup, gCirc, pMist, Math.cos(a) * d, -26 - ihs(i + 8) * 26, Math.sin(a) * d, w, 1, w * 0.6); m.rotation.y = a; }
+      // 迴廊：高柱＋尖拱＋吊冰燈
+      const N = 24, colG = cyl(0.82, 1, 12), arcG = new THREE.TorusGeometry(1, 0.075, 6, 20, Math.PI);
+      for (let i = 0; i < N; i++) { const a = (i + 0.5) / N * 6.28318, c = Math.cos(a), q = Math.sin(a), R = pa.radius + 1; if (c < -0.97) continue;
+        put(icePalaceGroup, colG, pWallMat, c * R, 18, q * R, 2.7, 36, 2.7); put(icePalaceGroup, box, pTrimMat, c * R, 1.2, q * R, 7, 2.4, 7).rotation.y = -a; put(icePalaceGroup, box, pTrimMat, c * R, 36, q * R, 7, 2, 7).rotation.y = -a; for (let k = 0; k < 3; k++) { const m = put(icePalaceGroup, spGeo, k ? iceSpireMat : pDarkMat, c * R + (k - 1) * 1.6 * -q, 42 + (k === 1 ? 5 : 0), q * R + (k - 1) * 1.6 * c, 1.8, 13 + (k === 1 ? 12 : 0), 1.8); m.rotation.set(q * 0.08 * k, a, 0); }
+        const a2 = (i + 1) / N * 6.28318, ar = put(icePalaceGroup, arcG, pTrimMat, Math.cos(a2) * (R + 0.5), 29, Math.sin(a2) * (R + 0.5), 12.4, 10, 12.4); ar.rotation.y = Math.PI / 2 - a2; const lm = put(icePalaceGroup, rkGeo, tjCyanMat, Math.cos(a2) * R, 31, Math.sin(a2) * R, 1.1, 2.2, 1.1); pSpin.push([lm, 31, i]); }
+      // 王座高台（東側）與宮城
+      for (let i = 0; i < 6; i++) put(icePalaceGroup, box, i % 2 ? pTrimMat : pDarkMat, 97 + i * 2.6, 0.9 + i * 1.5, 0, 16 - i * 0.4, 1.7, 44 - i * 4.4); const th = new THREE.Group(); th.position.set(114, 9.6, 0); th.rotation.y = -Math.PI / 2; icePalaceGroup.add(th); put(th, box, pDarkMat, 0, 2, 0, 8, 4, 7); put(th, box, pTrimMat, 0, 4.3, 0.4, 8.6, 0.6, 7.6); for (const e of [-1, 1]) { put(th, box, pTrimMat, e * 4.2, 5.8, 0.5, 1.2, 3, 7); put(th, spGeo, iceSpireMat, e * 4.2, 9, 3.4, 0.9, 5, 0.9); } for (let i = -5; i <= 5; i++) { const h = 28 - Math.abs(i) * 3.1 - (i % 2 ? 4 : 0), m = put(th, spGeo, i % 2 ? pDarkMat : iceSpireMat, i * 1.5, 4 + h / 2, -3.6 - Math.abs(i) * 0.25, 1.25, h, 1.1); m.rotation.z = -i * 0.085; }
+      const pTower = (x, z, w, h, k) => { put(icePalaceGroup, cyl(0.86, 1, 10), k % 2 ? pDarkMat : pWallMat, x, h / 2 - 40, z, w, h + 80, w); for (let j = 1; j < 4; j++) put(icePalaceGroup, cyl(1, 1, 10), pTrimMat, x, h * j / 3.4, z, w * 1.05, 1.6, w * 1.05); put(icePalaceGroup, cyl(1.18, 0.9, 10), pTrimMat, x, h + 2.5, z, w, 5, w); put(icePalaceGroup, spGeo, iceSpireMat, x, h + 5 + w * 2.2, z, w * 1.02, w * 4.4, w * 1.02); for (let j = 0; j < 6; j++) { const a = j / 6 * 6.283 + k; put(icePalaceGroup, spGeo, iceSpireMat, x + Math.cos(a) * w, h + 7 + w * 0.5, z + Math.sin(a) * w, w * 0.18, w * 1.3, w * 0.18); } for (let j = 0; j < 5; j++) put(icePalaceGroup, box, tjWinMatIce, x - w * 0.9, h * (0.25 + j * 0.15), z, w * 0.16, w * 0.62, w * 0.3); };
+      const tjWinMatIce = new THREE.MeshBasicMaterial({ color: 0x9fe8ff }); pTower(196, 0, 30, 118, 0); for (const e of [-1, 1]) { pTower(172, e * 48, 17, 82, 1); pTower(214, e * 74, 20, 98, 2); pTower(158, e * 96, 13, 60, 3); pTower(230, e * 34, 14, 142, 5); pTower(120, e * 138, 12, 46, 4); put(icePalaceGroup, box, pWallMat, 166, 14, e * 72, 9, 60, 50); } const pHalo = gear(icePalaceGroup, 46, pTrimMat, 226, 128, 0); pHalo.rotation.y = Math.PI / 2; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, d = 150 + ihs(i + 60) * 160, s2 = 7 + ihs(i + 61) * 14; if (Math.cos(a) > 0.55) continue; const m = put(icePalaceGroup, rkGeo, iceSpireMat, Math.cos(a) * d, -10 + ihs(i + 62) * 60, Math.sin(a) * d, s2, s2 * 1.7, s2); pSpin.push([m, m.position.y, i]); }
+      scene.add(iceFieldGroup, antarcticGroup, icePalaceGroup);
+      scene.userData.iceWorldAnim = { portal: icePortalA, palaceGate: icePortalC, spin: icePortalSpin, update(dt, el, fx, fy, fz) {
         for (let i = 0; i < snN; i++) { const j = i * 3, k = 0.6 + (i % 7) * 0.13; snP[j] = wrap(snP[j] - (15 + Math.sin(el * 0.4) * 7) * k * dt, fx, 75); snP[j + 1] = wrap(snP[j + 1] - 7.5 * k * dt, fy + 22, 30); snP[j + 2] = wrap(snP[j + 2] + Math.sin(el * 0.9 + i) * 3.4 * dt, fz, 75); }
         snG.attributes.position.needsUpdate = true; this.t = el;
+        if (isInIcePalace(fx, fz)) { pHalo.rotation.z += dt * 0.06; pSpin.forEach(([m, y, i]) => { m.position.y = y + Math.sin(el * 0.6 + i) * 0.7; m.rotation.y = el * 0.25 + i; }); return; }
         if (isInIceField(fx, fz)) { tj.position.y = 205 + Math.sin(el * 0.25) * 6; tjSpin.forEach((g, i) => { g.rotation.z += dt * (i < 3 ? 0.05 : 0.22) * (i % 2 ? -1 : 1); }); } else antarcticGroup.children[0].position.y = -5 + Math.sin(el * 0.8) * 0.35;
       }, snow };
 
       scene.add(volcanoCoreGroup, kalpaFireGroup);
-      scene.userData.ch4ZoneGroups = { yaozuInnerGroup, rocPeakGroup, volcanoCoreGroup, kalpaFireGroup, empressPalaceGroup, taixuIllusionGroup, iceFieldGroup, antarcticGroup };
+      scene.userData.ch4ZoneGroups = { yaozuInnerGroup, rocPeakGroup, volcanoCoreGroup, kalpaFireGroup, empressPalaceGroup, taixuIllusionGroup, iceFieldGroup, antarcticGroup, icePalaceGroup };
       scene.userData.volcanoWorldAnim = { volcanoLavaTex, dbBeacon, cauldronFlame, cauldronRingA, cauldronRingB, kfWall, kfSkyHalo };
 
       scene.add(yaozuInnerGroup);
@@ -8232,7 +8261,7 @@ window.World3D = (() => {
       else if (mood === 'tomb') { if (Math.hypot(x + 248, z + 2035) > 82) return true; }
       else if (mood === 'desert') { if (z > -2760 || (ax < 382 && z < -3605 && z > -4275)) return true; }
       else if (mood === 'frost') { if (z > -7050 || Math.hypot(x, z + 7265) < 30) return true; }
-      else if (mood === 'arctic') { if (z < -8900 || Math.hypot(x - MAMMOTH_KING_CENTER.x, z - MAMMOTH_KING_CENTER.z) < 116 || Math.hypot(x - ICE_ENTRY_POS.x, z - ICE_ENTRY_POS.z) < 16) return true; }
+      else if (mood === 'arctic') { if (z < -8150 || Math.hypot(x - ICE_PALACE_GATE.x, z - ICE_PALACE_GATE.z) < 18 || Math.hypot(x - MAMMOTH_KING_CENTER.x, z - MAMMOTH_KING_CENTER.z) < 116 || Math.hypot(x - ICE_ENTRY_POS.x, z - ICE_ENTRY_POS.z) < 16) return true; }
       else if (mood === 'swamp') { if (ax < 7 || (x > 408 && x < 432 && z > -8640) || Math.hypot(x, z + 8220) < 58 || Math.hypot(x - 420, z + 8720) < 104 || (ax > 185 && x < 278) || x > 562) return true; }
       else if (mood === 'lava') { if (Math.hypot(x - 1280, z + 8720) > 134 || Math.hypot(x - 1280, z + 8720) < 60) return true; }
       for (let i = 0; i < nearO.length; i++) { const o = nearO[i], dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz < o.r * o.r) return true; }
@@ -8431,6 +8460,10 @@ window.World3D = (() => {
         }
       }
 
+      if (isInIcePalace(posObj.x, posObj.z)) {
+        const px = posObj.x - ICE_PALACE.x, pz = posObj.z - ICE_PALACE.z, pd = Math.hypot(px, pz), pm = ICE_PALACE.radius - 4 - radius;
+        if (pd > pm) { posObj.x = ICE_PALACE.x + px / pd * pm; posObj.z = ICE_PALACE.z + pz / pd * pm; }
+      }
       if (isInIceField(posObj.x, posObj.z)) {
         posObj.x = Math.max(ICE_FIELD.x - ICE_FIELD.halfX + radius, Math.min(ICE_FIELD.x + ICE_FIELD.halfX - radius, posObj.x));
         posObj.z = Math.max(ICE_FIELD.z - ICE_FIELD.halfZ + radius, Math.min(ICE_FIELD.z + ICE_FIELD.halfZ - radius, posObj.z));
@@ -8789,7 +8822,7 @@ window.World3D = (() => {
       if (wdSky) wdUpdate(dt, elapsed, fx, fz);
 
       // 進入太古沙海盆地（250m 沙蟲王戰場）或【懸空山巔・金翅大鵬王戰場】時大幅拉遠能見度並放大天空穹頂！
-      const inIce = isInIceField(fx, fz) || isInAntarctic(fx, fz);
+      const inIce = isInIceField(fx, fz) || isInAntarctic(fx, fz) || isInIcePalace(fx, fz);
       const inSandwormBasin = (fz < -5150 && fz > -7200 && !inIce);
       const inRocPeak = (fx >= 595 && fx < 945 && fz <= -8560 && fz >= -8880);
       const inVolcanoCore = (fx >= 960 && fx < 1560 && fz <= -8500 && fz >= -8940);
@@ -9098,6 +9131,7 @@ window.World3D = (() => {
           _syncCh4(ch4.empressPalaceGroup, fx >= 1490 && isInEmpressPalace(1560, fz));
           _syncCh4(ch4.iceFieldGroup, isInIceField(fx, fz));
           _syncCh4(ch4.antarcticGroup, isInAntarctic(fx, fz));
+          _syncCh4(ch4.icePalaceGroup, isInIcePalace(fx, fz));
           _syncCh4(ch4.kalpaFireGroup, Math.abs(fx - KALPA_FIRE_ARENA.x) <= 165 && Math.abs(fz - KALPA_FIRE_ARENA.z) <= 165);
           _syncCh4(ch4.taixuIllusionGroup, Math.abs(fx - TAIXU_ILLUSION_ARENA.x) <= 185 && Math.abs(fz - TAIXU_ILLUSION_ARENA.z) <= 185);
         }
@@ -9299,6 +9333,10 @@ window.World3D = (() => {
       ICE_PORTAL_POS,
       MAMMOTH_KING_CENTER,
       ANTARCTIC_ARENA,
+      ICE_PALACE,
+      ICE_PALACE_GATE,
+      isInIcePalace,
+      setIcePalaceOpened: (flag) => { if (scene.userData.iceWorldAnim) scene.userData.iceWorldAnim.palaceGate.visible = Boolean(flag); },
       isInIceField,
       isInAntarctic,
       isInFrozenArea,

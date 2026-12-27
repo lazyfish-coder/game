@@ -2042,6 +2042,29 @@ window.GAME_DATA = (() => {
         antarctic: { name: '南極', duration: 28, biteDamage: 10000, holeRadius: 7 }
       }
     },
+    boss_snow_witch: {
+      id: 'boss_snow_witch',
+      name: '寒冰魔女・雪姬',
+      shortName: '雪姬',
+      title: '冰晶宮殿 Boss・天機閣外圍陣法守護者',
+      maxHp: 14000000,
+      exp: 4800000,
+      spiritStones: 10000000,
+      moveSpeed: 15.0,
+      aggroRange: 78,
+      respawnTime: 240,
+      height: 12,
+      skills: {
+        tornado: { name: '冰龍卷', dps: 7000, freeze: 2.5 },
+        gale: { name: '冰暴風', freeze: 5 },
+        wall: { name: '冰城牆', damage: 15000, hits: 15, time: 5 },
+        spikes: { name: '冰刺', damage: 10000 },
+        mist: { name: '冰氣', freeze: 5 },
+        hand: { name: '冰手', damage: 18000 },
+        dragons: { name: '冰龍', damage: 15000 },
+        god: { name: '冰神', damage: 10000, count: 12 }
+      }
+    },
     boss_nine_tail_empress: {
       id: 'boss_nine_tail_empress',
       name: '萬妖女皇・九尾天狐',
@@ -2488,6 +2511,22 @@ window.GAME_DATA = (() => {
       category: '光之力絕殺',
       costText: '耗180·5倍基傷＋爆炸再5倍·CD9s',
       desc: '擊敗【冰原猛獁王】連破兩道枷鎖後領悟的光之力絕殺！一道快到看不見的光刃瞬間劃過戰場，路徑上的敵人受到 5 倍基礎傷害，光刃盡頭隨即聖光爆裂，再造成 5 倍基礎傷害！（冷卻 9 秒）'
+    },
+    ice_hand: {
+      id: 'ice_hand',
+      name: '冰・冰手',
+      icon: '🖐️',
+      category: '冰之力絕殺',
+      costText: '耗220·抓取＋連打共12倍·CD14s',
+      desc: '擊敗【寒冰魔女・雪姬】連破兩道枷鎖後領悟！朝準心射出一隻巨大冰手，抓住敵人後瞬移到牠面前，左右冰拳狂轟 10 下（每下 0.8 倍基傷），最後雙拳齊出再造成 4 倍基傷！連打期間無敵。（冷卻 14 秒）'
+    },
+    ice_force_field: {
+      id: 'ice_force_field',
+      name: '冰・冰力場',
+      icon: '🧊',
+      category: '冰之力被動',
+      costText: '被動·不耗能量',
+      desc: '【被動】擊敗【寒冰魔女・雪姬】獲得！三塊冰晶在身旁不停環繞，敵人每碰到一塊就受到 1/4 基礎傷害。不必裝備也會生效；裝進欄位可隨時收起或展開。'
     }
   };
 
@@ -2547,7 +2586,8 @@ window.GAME_DATA = (() => {
     { id: 'frost_canyon', region: '第四域・西漠罪土', name: '寒霜冰原・太一巡察戰場（冷無霜）', desc: '擊碎地下古國北牆衝出後遭冰龍咬飛抵達的極寒決戰場・區域守關 300 萬血聖地巡察使冷無霜', x: 0, z: -7130, radius: 220 },
     { id: 'swamp_dragon', region: '第四章・萬妖山脈', name: '迷霧毒瘴沼澤（沼澤毒蛟）', desc: '萬妖山脈十萬大山第一道天塹・10隻 15,000 血小妖與 320 萬血 10m 龍翼巨劍 Boss【沼澤毒蛟】', x: 0, z: -7720, radius: 220 },
     { id: 'ice_field', region: '第五章・極北冰原', name: '極北冰原（猛獁象群）', desc: '萬里冰封、極光雪原・20 隻冰原猛獁象棲地，遠方懸浮機關城「天機閣」', x: 2876, z: -7450, radius: 170 },
-    { id: 'mammoth_king', region: '第五章・極北冰原', name: '猛獁王冰湖（冰原猛獁王）', desc: '1,300 萬血史前巨獸【冰原猛獁王】盤踞的冰湖', x: 3440, z: -7450, radius: 110 }
+    { id: 'mammoth_king', region: '第五章・極北冰原', name: '猛獁王冰湖（冰原猛獁王）', desc: '1,300 萬血史前巨獸【冰原猛獁王】盤踞的冰湖', x: 3440, z: -7450, radius: 110 },
+    { id: 'ice_palace', region: '第五章・極北冰原', name: '冰晶宮殿（寒冰魔女・雪姬）', desc: '天機閣外圍大陣的陣眼・1,400 萬血冰系大能【雪姬】', x: 3238, z: -8525, radius: 100 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)
@@ -2639,7 +2679,7 @@ window.GAME_DATA = (() => {
       bonus: 165,
       isIceBattleArmor: true,
       locked: true,
-      desc: '【特級・冰特種戰衣】以【冰原猛獁王】萬年冰甲鍛成（血量上限 +165%）！身處冰凍區域（寒霜冰原、冰封世界、極北冰原、南極，或腳踏冰河時代的冰面）時，全屬性再 +10%！'
+      desc: '【特級・冰特種戰衣】以【冰原猛獁王】萬年冰甲鍛成（血量上限 +165%）！身處冰凍區域（寒霜冰原、冰封世界、極北冰原、南極、冰晶宮殿，或腳踏冰河時代的冰面）時，全屬性再 +10%！'
     };
   }
 

@@ -15764,6 +15764,166 @@ window.Entities3D = (() => {
     }
   });
 
+  // ══ 寒冰魔女・雪姬 ══ 模型（約 10m 高）、冰拳、冰手、冰神與全部招式特效
+  const _xCry = (o = {}) => _sculptMat(Object.assign({ metal: 0.1, rough: 0.12, ns: 1.6, bump: 0.02, vary: 0.35, env: 0.4, crack: 0.7, cs: 1.4, cw: 0.1, hot: 0xffffff, warm: 0x50b8ff, rim: 1.1, rimC: 0x9ae4ff, emissive: 0x2a90e0, ei: 0.4 }, o));
+  const _mixC = (a, b, t) => { let r = 0; t = Math.max(0, Math.min(1, t)); for (const s of [16, 8, 0]) { const p = a >> s & 255, q = b >> s & 255; r |= Math.round(p + (q - p) * t) << s; } return r; };
+  function createSnowWitchMesh() {
+    const root = new THREE.Group(), model = new THREE.Group(), body = new THREE.Group(); model.add(body); root.add(model); model.scale.setScalar(2.3); body.position.y = 1.1;
+    const TAU = Math.PI * 2, K = 0xaeb4dc, N = 0x140f38, V = 0x3a2a86, C = 0x9fe2ff, W = 0xf2faff, H = 0xc4ccf0, H2 = 0x8878e0, S = 0xb8c8e8, D = 0x0c1836;
+    const gownM = _sculptMat({ rough: 0.4, ns: 1.8, vary: 0.3, env: 0.25, sway: 0.09, crack: 0.8, cs: 2.4, cw: 0.06, hot: 0xeafaff, warm: 0x7a8cff, rim: 0.9, rimC: 0x9ab8ff, emissive: 0x2a1c78, ei: 0.35 });
+    const furM = _sculptMat({ rough: 0.8, ns: 5, vary: 0.25, sway: 0.04, rim: 0.6, rimC: 0xc0e4ff, emissive: 0x4a6a98, ei: 0.12 }), silverM = _sculptMat({ metal: 0.4, rough: 0.25, ns: 4, vary: 0.15, env: 0.6, rim: 0.5, rimC: 0xa0e0ff, emissive: 0x52c8ff, ei: 0.12 });
+    const skinM = _sculptMat({ rough: 0.5, rim: 0.45, rimC: 0x8fc0ff, emissive: 0x98a4e0, ei: 0.2 }), hairM = _sculptMat({ rough: 0.38, ns: 3, vary: 0.35, grain: [4, 0.35, 4], env: 0.2, sway: 0.13, rim: 0.7, rimC: 0xb0b8ff, emissive: 0x5a60b8, ei: 0.25 }), cryM = _xCry(), darkM = _xCry({ warm: 0x8a6cff, emissive: 0x2a2a90, ei: 0.45 });
+    const add = (p, b, m) => { const x = new THREE.Mesh(b.build(), m); x.frustumCulled = false; p.add(x); return x; }, spr = (p, c, o, s, x, y, z) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: _texGlow(), color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.scale.set(s, s, 1); m.position.set(x, y, z); p.add(m); return m; };
+    const X = [1, 0, 0], Z = [0, 0, 1], gown = _loftBuilder(0.004), fur = _loftBuilder(0.004), sv = _loftBuilder(0.004), cr = _loftBuilder(0.004), dk = _loftBuilder(0.004), sk = _loftBuilder(0.004), hr = _loftBuilder(0.004);
+    // 長裙：緊腰魚尾，裙襬碎成冰晶尖角並向後拖曳
+    gown.surf(96, 22, (u, v) => { const a = u * TAU, bk = Math.max(0, -Math.cos(a)), q = 0.3 + 0.25 * Math.sin(Math.min(1, v * 2.6) * 1.57) - 0.1 * Math.sin(Math.min(1, Math.max(0, v - 0.3) * 2.6) * 3.14) + Math.pow(v, 3.2) * (1.35 + bk * 1.7) + Math.sin(a * 14) * 0.05 * v, z = v > 0.95 ? Math.abs(Math.sin(a * 12)) * 0.35 : 0; return [Math.sin(a) * q, 2.8 - v * 3.3 + z, Math.cos(a) * q * 0.95, v > 0.93 ? C : _mixC(N, V, v * v * 1.1)]; });
+    // 外層雪紗：前開衩
+    gown.surf(60, 16, (u, v) => { const a = 0.7 + v * 0.25 + u * (TAU - 1.4 - v * 0.5), bk = Math.max(0, -Math.cos(a)), q = 0.36 + 0.27 * Math.sin(Math.min(1, v * 2.4) * 1.57) + Math.pow(v, 2.2) * (1.05 + bk * 2.4) + Math.sin(a * 9) * 0.08 * v, e = Math.min(u, 1 - u); return [Math.sin(a) * q, 2.86 - v * (2.7 + bk * 0.5), Math.cos(a) * q, e < 0.03 || v > 0.93 ? 0xd8f0ff : _mixC(0x2c4c9c, 0x7fb4e4, v)]; });
+    for (let i = 0; i < 11; i++) { const a = 0.6 + i / 10 * (TAU - 1.2), s = Math.sin(a), c = Math.cos(a), L = 1.1 + (i % 2) * 0.5; cr.loft([[s * 0.46, 2.7, c * 0.44, 0.09, 0.03, C], [s * 0.7, 2.2, c * 0.68, 0.15, 0.04, W], [s * (0.62 + L * 0.22), 2.6 - L, c * (0.6 + L * 0.22), 0.004, 0.004, W]], { seg: 6 }); }
+    // 上身：低肩束腰、冰晶胸甲
+    sk.loft([[0, 3.2, 0.02, 0.33, 0.26, K], [0, 3.42, 0.04, 0.41, 0.29, K], [0, 3.66, -0.02, 0.43, 0.22, K], [0, 3.82, -0.03, 0.18, 0.15, K], [0, 4.05, -0.02, 0.11, 0.11, K], [0, 4.2, 0, 0.11, 0.11, K]], { seg: 22 });
+    gown.loft([[0, 2.6, 0, 0.37, 0.3, N], [0, 2.86, 0, 0.27, 0.22, N], [0, 3.14, 0.02, 0.35, 0.28, V], [0, 3.38, 0.04, 0.435, 0.325, N], [0, 3.5, 0.04, 0.42, 0.3, C]], { seg: 24 });
+    for (const s of [-1, 1]) { cr.loft([[s * 0.04, 3.05, 0.31, 0.05, 0.03, C], [s * 0.2, 3.38, 0.36, 0.12, 0.05, C], [s * 0.36, 3.62, 0.24, 0.08, 0.04, W], [s * 0.5, 3.95, 0.08, 0.004, 0.004, W]], { seg: 6 }); sv.chain([[s * 0.26, 2.7, 0.3], [s * 0.36, 2.1, 0.62]], 0.035, 0.009, S); cr.orb(s * 0.37, 2.0, 0.66, 0.05, 0.12, 0.04, C, 6); }
+    cr.orb(0, 3.3, 0.37, 0.07, 0.12, 0.05, 0xc8b8ff, 6); sv.ring(0, 2.84, 0, X, Z, 0.285, 0.03, S, { n: 30, seg: 6 }); sv.ring(0, 3.98, 0, X, Z, 0.125, 0.02, S, { n: 24, seg: 6 }); cr.orb(0, 3.9, 0.13, 0.035, 0.06, 0.03, C, 6);
+    // 雪狐毛領、冰棘高領
+    for (let i = 0; i < 46; i++) { const a = Math.PI * (0.32 + i / 45 * 1.36), s = Math.sin(a), c = Math.cos(a), k = _hsh(i); fur.tuft([s * 0.44, 3.62 + k * 0.08, c * 0.3 - 0.04], [s * (0.72 + k * 0.2), 3.72 + k * 0.25 - Math.abs(s) * 0.12, c * (0.6 + k * 0.2) - 0.1], 0.09, 0xa8c0e0, 0xd0e4f8); }
+    for (let i = -6; i <= 6; i++) { const a = i * 0.24, L = 1.45 - Math.abs(i) * 0.07 + (i % 2 ? -0.25 : 0), s = Math.sin(a), c = Math.cos(a); (i % 2 ? dk : cr).loft([[s * 0.34, 3.7, -0.26, 0.07, 0.03, i % 2 ? V : C], [s * (0.45 + L * 0.35), 3.8 + c * L * 0.5, -0.42, 0.1, 0.03, C], [s * (0.55 + L * 0.72), 3.8 + c * L, -0.66, 0.004, 0.004, W]], { seg: 6, sub: 2 }); }
+    // 頭
+    const head = new THREE.Group(); head.position.set(0, 4.36, 0.02); head.scale.setScalar(1.1); body.add(head);
+    const fc = _loftBuilder(0.002), ink = _loftBuilder(0.001), hc = _loftBuilder(0.003), cc = _loftBuilder(0.003), dc = _loftBuilder(0.003), LIP = 0x5c2c9c, INK = 0x1c1448;
+    fc.loft([[0, -0.325, 0.155, 0.025, 0.025, K], [0, -0.285, 0.128, 0.08, 0.095, K], [0, -0.2, 0.07, 0.172, 0.195, K], [0, -0.05, 0.02, 0.25, 0.268, K], [0, 0.12, 0, 0.272, 0.29, K], [0, 0.26, -0.02, 0.235, 0.25, K], [0, 0.36, -0.03, 0.08, 0.08, K]], { seg: 28, sub: 4 });
+    fc.loft([[0, 0.07, 0.275, 0.013, 0.012, K], [0, -0.03, 0.292, 0.016, 0.017, K], [0, -0.09, 0.307, 0.022, 0.022, K], [0, -0.115, 0.28, 0.014, 0.01, K]], { seg: 8 });
+    ink.loft([[-0.06, -0.182, 0.245, 0.004, 0.004, LIP], [-0.018, -0.172, 0.268, 0.013, 0.012, LIP], [0, -0.178, 0.27, 0.011, 0.01, LIP], [0.018, -0.172, 0.268, 0.013, 0.012, LIP], [0.06, -0.182, 0.245, 0.004, 0.004, LIP]], { seg: 6 }); ink.loft([[-0.038, -0.194, 0.253, 0.004, 0.004, LIP], [0, -0.206, 0.262, 0.016, 0.015, LIP], [0.038, -0.194, 0.253, 0.004, 0.004, LIP]], { seg: 6 });
+    const eyeM = new THREE.MeshBasicMaterial({ color: 0xd8fbff }), irM = new THREE.MeshBasicMaterial({ color: 0x38b8ff }), puM = new THREE.MeshBasicMaterial({ color: 0x0a1040 });
+    for (const s of [-1, 1]) {
+      const e = new THREE.Mesh(_gBall(), eyeM); e.scale.set(0.066, 0.032, 0.02); e.position.set(s * 0.118, 0.038, 0.246); e.rotation.set(0, s * 0.42, s * 0.16); const ir = new THREE.Mesh(_gBall(), irM); ir.scale.set(0.027, 0.033, 0.011); ir.position.set(s * 0.114, 0.038, 0.264); ir.rotation.y = s * 0.4; const pu = new THREE.Mesh(_gBall(), puM); pu.scale.set(0.008, 0.026, 0.008); pu.position.set(s * 0.116, 0.038, 0.273); head.add(e, ir, pu);
+      ink.loft([[s * 0.036, 0.026, 0.274, 0.004, 0.004, INK], [s * 0.095, 0.074, 0.274, 0.011, 0.01, INK], [s * 0.16, 0.08, 0.244, 0.013, 0.011, INK], [s * 0.212, 0.086, 0.196, 0.01, 0.008, INK], [s * 0.262, 0.135, 0.15, 0.001, 0.001, INK]], { seg: 6 });
+      ink.loft([[s * 0.042, 0.112, 0.279, 0.005, 0.005, 0x4a3c98], [s * 0.12, 0.152, 0.266, 0.008, 0.008, 0x4a3c98], [s * 0.226, 0.166, 0.186, 0.002, 0.002, 0x4a3c98]], { seg: 6 });
+      cc.loft([[s * 0.17, -0.03, 0.225, 0.01, 0.008, C], [s * 0.2, -0.09, 0.185, 0.012, 0.008, W], [s * 0.19, -0.16, 0.14, 0.002, 0.002, C]], { seg: 4 }); cc.tuft([s * 0.28, -0.08, 0.02], [s * 0.3, -0.44, 0.04], 0.022, C, W);
+    }
+    cc.loft([[0, 0.14, 0.289, 0.004, 0.004, C], [0, 0.2, 0.29, 0.02, 0.013, W], [0, 0.29, 0.262, 0.003, 0.003, C]], { seg: 4 });
+    hc.surf(40, 12, (u, v) => { const a = u * TAU, c = Math.cos(a), low = 1.62 - _sat((c - 0.3) / 0.45) * 0.84, f = v * low, q = 0.32 + Math.sin(a * 20) * 0.004; return [Math.sin(f) * Math.sin(a) * q, 0.06 + Math.cos(f) * q * 1.06, -0.02 + Math.sin(f) * c * q, Math.sin(a * 20) > 0 ? H : 0xcfd0fa]; });
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) hc.loft([[s * 0.01, 0.36, 0.13, 0.04, 0.025, H], [s * (0.11 + i * 0.02), 0.27 - i * 0.02, 0.27 - i * 0.02, 0.045, 0.02, H], [s * (0.225 + i * 0.012), 0.1 - i * 0.02, 0.2 - i * 0.04, 0.035, 0.018, H], [s * (0.27 + i * 0.01), -0.14 - i * 0.07, 0.13 - i * 0.03, 0.004, 0.004, H2]], { seg: 6 });
+    // 狂舞長髮：向後向外散開
+    for (let i = 0; i < 34; i++) { const t = i / 33, a = Math.PI * (0.36 + t * 1.28), s = Math.sin(a), c = Math.cos(a), L = 2.7 + (i * 7 % 5) * 0.28; hr.surf(2, 18, (u, v) => { const q = 0.31 + v * (0.55 + (i % 3) * 0.22) + Math.sin(v * 6 + i * 1.7) * 0.1 * v, k = (u - 0.5) * 0.19 * (1 - Math.pow(v, 3) * 0.96) * (1 + v * 0.8); return [s * q + c * k, 4.48 - v * L * (0.75 + 0.25 * v) + Math.sin(v * 5 + i) * 0.08 * v, c * q - s * k - v * 0.75 - (u === 0.5 ? 0.02 : 0), _mixC(H, H2, v * 1.3 - 0.25)]; }); }
+    // 冰棘王冠：中央高晶、兩側鹿角般分岔的黑冰
+    for (let i = -5; i <= 5; i++) { const a = i * 0.25, L = 1.0 - Math.abs(i) * 0.1 + (i % 2 ? -0.2 : 0), s = Math.sin(a), c = Math.cos(a); (i % 2 ? dc : cc).loft([[s * 0.29, 0.27, 0.04 + c * 0.2, 0.035, 0.018, i % 2 ? V : C], [s * (0.33 + L * 0.25), 0.3 + L * 0.5, 0.2 * c, 0.055, 0.02, C], [s * (0.36 + L * 0.42), 0.32 + L, 0.05, 0.002, 0.002, W]], { seg: 6 }); }
+    for (const s of [-1, 1]) { dc.loft([[s * 0.24, 0.24, -0.04, 0.06, 0.05, D], [s * 0.52, 0.6, -0.12, 0.055, 0.045, V], [s * 0.7, 1.1, -0.1, 0.04, 0.035, 0x6a5ce0], [s * 0.6, 1.65, -0.05, 0.003, 0.003, W]], { seg: 7 }); for (const [y, l] of [[0.62, 0.46], [0.95, 0.36], [1.2, 0.24]]) dc.loft([[s * (0.42 + y * 0.22), y, -0.12, 0.04, 0.035, V], [s * (0.42 + y * 0.22 + l * 0.7), y + l * 0.45, -0.1, 0.025, 0.02, C], [s * (0.42 + y * 0.22 + l), y + l * 1.1, -0.08, 0.002, 0.002, W]], { seg: 6 }); }
+    add(head, fc, skinM); add(head, ink, new THREE.MeshBasicMaterial({ vertexColors: true })); add(head, hc, hairM); add(head, cc, cryM); add(head, dc, darkM); for (const s of [-1, 1]) spr(head, 0x58c8ff, 0.5, 0.26, s * 0.116, 0.04, 0.3);
+    add(body, gown, gownM); add(body, fur, furM); add(body, sv, silverM); add(body, cr, cryM); add(body, dk, darkM); add(body, sk, skinM); add(body, hr, hairM);
+    // 六片冰棘光翼
+    const wings = []; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const g = new THREE.Group(), b = _loftBuilder(0.004); g.position.set(s * 0.22, 3.35 - i * 0.16, -0.36); const n = 5 - i, base = 0.95 - i * 0.75; for (let j = 0; j < n; j++) { const a = base + (j - n / 2) * 0.17, L = (3.6 - i * 0.7) * (1 - Math.abs(j - n * 0.4) * 0.13); b.loft([[0, 0, 0, 0.05, 0.03, V], [s * Math.cos(a) * L * 0.4, Math.sin(a) * L * 0.4, -0.15, 0.13, 0.03, 0x4a9cf0], [s * Math.cos(a) * L * 0.75, Math.sin(a) * L * 0.75, -0.32, 0.1, 0.025, C], [s * Math.cos(a) * L, Math.sin(a) * L, -0.5, 0.002, 0.002, W]], { seg: 6, sub: 2 }); } add(g, b, i === 1 ? darkM : cryM); body.add(g); wings.push({ g, s, i }); }
+    // 雙臂：上臂＋前臂兩節，冰晶長甲
+    const arm = (s) => {
+      const up = new THREE.Group(), lo = new THREE.Group(); up.position.set(s * 0.45, 3.62, 0); lo.position.set(s * 0.05, -0.72, 0); up.add(lo); body.add(up);
+      const a = _loftBuilder(0.004), l = _loftBuilder(0.004), g = _loftBuilder(0.004), c = _loftBuilder(0.003), r = _loftBuilder(0.004);
+      a.loft([[0, 0.06, 0, 0.11, 0.12, K], [s * 0.03, -0.3, 0, 0.095, 0.1, K], [s * 0.05, -0.74, 0, 0.075, 0.078, K]], { seg: 12 }); l.loft([[0, 0.02, 0, 0.076, 0.078, K], [0, -0.3, 0.01, 0.078, 0.08, K], [0, -0.7, 0.02, 0.045, 0.045, K], [0, -0.82, 0.03, 0.062, 0.034, K], [0, -0.92, 0.04, 0.05, 0.028, K]], { seg: 12 });
+      g.surf(30, 12, (u, v) => { const n = u * TAU, dn = Math.max(0, -Math.cos(n)), q = 0.1 + v * 0.3 + Math.sin(n * 6) * 0.02 * v; return [Math.sin(n) * q * 0.8, 0.05 - v * (0.62 + dn * 1.1), Math.cos(n) * (q + dn * v * 0.5) - v * 0.05, v > 0.9 ? C : _mixC(N, 0x5a5ad0, v)]; });
+      for (let i = 0; i < 4; i++) c.loft([[s * (0.07 + i * 0.01), -0.12 - i * 0.14, -0.02, 0.03, 0.05, C], [s * (0.22 - i * 0.02), 0.02 - i * 0.14, -0.08, 0.002, 0.002, W]], { seg: 5 });
+      for (let f = 0; f < 4; f++) { const x = (f - 1.5) * 0.03; l.loft([[x, -0.9, 0.04, 0.014, 0.014, K], [x * 1.4, -1.0, 0.07, 0.012, 0.012, K], [x * 1.6, -1.08, 0.12, 0.009, 0.009, K]], { seg: 6 }); c.loft([[x * 1.6, -1.06, 0.11, 0.011, 0.009, C], [x * 1.8, -1.24, 0.2, 0.001, 0.001, W]], { seg: 5 }); } l.loft([[-s * 0.05, -0.84, 0.05, 0.015, 0.015, K], [-s * 0.09, -0.95, 0.11, 0.004, 0.004, K]], { seg: 6 });
+      add(up, a, skinM); add(lo, l, skinM); add(lo, g, gownM); add(lo, c, cryM); const gl = spr(lo, 0x58c8ff, 0.75, 1.1, 0, -1.05, 0.15), fk = new THREE.Mesh(_gLengFlake(), cryM); fk.scale.setScalar(0.22); fk.position.set(0, -1.32, 0.2); lo.add(fk); return { up, lo, gl, fk, s };
+    };
+    const L = arm(-1), R = arm(1);
+    // 背後冰輪、腳下霜陣
+    const halo = new THREE.Group(); halo.position.set(0, 3.9, -1.0); body.add(halo); const hb = _loftBuilder(0.004); hb.ring(0, 0, 0, X, [0, 1, 0], 1.75, 0.035, S, { n: 60, seg: 6 }); for (let i = 0; i < 20; i++) { const a = i / 20 * TAU, c = Math.cos(a), s = Math.sin(a), q = i % 2 ? 2.05 : (i % 4 ? 2.5 : 2.9); hb.loft([[c * 1.75, s * 1.75, 0, 0.02, 0.05, C], [c * (1.75 + (q - 1.75) * 0.4), s * (1.75 + (q - 1.75) * 0.4), 0, 0.025, 0.08, W], [c * q, s * q, 0, 0.002, 0.002, W]], { seg: 4, sub: 2 }); } add(halo, hb, cryM); const hf = new THREE.Mesh(_gLengFlake(), darkM); hf.scale.setScalar(1.35); halo.add(hf); const hg = spr(halo, 0x6a7cff, 0.45, 5.2, 0, 0, -0.1);
+    const foot = new THREE.Mesh(_gFlat(), _fxMat('pool', 'ice', { s: 2.4, spd: 0.7, bias: -0.1 })); foot.scale.set(17, 1, 17); foot.position.y = 0.22; root.add(foot); const seal = new THREE.Mesh(_gFlat(), new THREE.MeshBasicMaterial({ map: _texSeal(false), color: 0x7ab8ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); seal.scale.set(14.5, 1, 14.5); seal.position.y = 0.3; root.add(seal);
+    // pose：castL／castR 0..1 舉手前推、up 0..1 雙手向天、stomp、lean、spin、fold 0..1 抱胸待機
+    const pose = (o) => {
+      const t = o.t || 0, cl = o.castL || 0, crr = o.castR || 0, up = o.up || 0, st = o.stomp || 0, hv = 1.25 * (1 - (o.ground || 0));
+      body.position.y = 0.65 + hv * 0.45 + Math.sin(t * 1.6) * 0.12 - st * 0.35; body.rotation.set((o.lean || 0) + Math.sin(t * 0.9) * 0.02, (o.spin || 0), Math.sin(t * 0.8) * 0.02); head.rotation.set((o.head || 0) - up * 0.3, 0, Math.sin(t * 0.7) * 0.03);
+      for (const [a, k] of [[L, cl], [R, crr]]) { const s = a.s; a.up.rotation.set(-0.18 - k * 1.35 - up * 2.5, 0, s * (0.42 - k * 0.2 + up * 0.25 + Math.sin(t * 1.3 + s) * 0.05)); a.lo.rotation.set(-0.55 + k * 0.4 + up * 0.35, 0, -s * 0.25 * (1 - k)); const g = 0.45 + 0.55 * Math.max(k, up); a.gl.material.opacity = g * (0.8 + 0.2 * Math.sin(t * 20)); a.gl.scale.set(0.8 + g * 1.5, 0.8 + g * 1.5, 1); a.fk.rotation.z = t * (2 + g * 5); a.fk.scale.setScalar(0.14 + g * 0.22); }
+      wings.forEach((w) => { w.g.rotation.set(0, w.s * (0.35 - 0.5 * Math.max(up, cl, crr) + Math.sin(t * 1.7 - w.i * 0.6) * 0.12), w.s * Math.sin(t * 1.7 - w.i * 0.5) * 0.06); }); halo.rotation.z = t * 0.25; hg.material.opacity = 0.4 + 0.3 * Math.max(up, cl, crr); seal.rotation.y = -t * 0.5;
+    };
+    pose({ t: 0 }); body.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
+    return { root, body, model, head, pose, aura: foot, flashMaterials: [gownM, furM, skinM, hairM] };
+  }
+
+  // 握拳：指節朝 +z、寬約 2.4；開掌：掌心朝下、指尖朝 +z，可收攏
+  const _gXFist = () => _efxG('xfist', () => { const b = _loftBuilder(), D = 0x1f6fc4, M = 0x6fc4f4, W = 0xf0fcff;
+    b.loft([[0, 0, -1.9, 0.62, 0.58, D], [0, 0, -1.1, 0.8, 0.72, M], [0, 0.05, -0.2, 1.12, 0.86, M], [0, 0.08, 0.6, 1.16, 0.8, M], [0, 0.05, 0.9, 0.9, 0.55, D]], { seg: 14, lobes: 5, amp: 0.05 });
+    for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 0.57, q = 1 - Math.abs(i - 1.3) * 0.06; b.loft([[x, 0.5, 0.45, 0.27, 0.27, M], [x, 0.56 * q, 1.12, 0.33, 0.33, W], [x, 0.08, 1.52 * q, 0.31, 0.3, M], [x, -0.46, 1.25, 0.3, 0.28, M], [x, -0.56, 0.6, 0.24, 0.22, D]], { seg: 10 }); b.loft([[x, 0.68 * q, 1.12, 0.17, 0.17, M], [x, 1.02 * q, 1.42, 0.02, 0.02, W]], { seg: 6 }); }
+    b.loft([[1.08, -0.05, -0.3, 0.34, 0.32, M], [1.22, -0.42, 0.5, 0.34, 0.3, M], [0.62, -0.72, 1.18, 0.3, 0.27, W], [0.0, -0.74, 1.3, 0.2, 0.2, M]], { seg: 10 });
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, c = Math.cos(a), s = Math.sin(a); b.loft([[c * 0.6, s * 0.56, -1.5, 0.25, 0.2, D], [c * 1.05, s * 1.0, -2.0, 0.16, 0.12, M], [c * 1.35, s * 1.3, -2.9 - _hsh(i) * 0.8, 0.02, 0.02, W]], { seg: 6 }); } return b.build(); });
+  const _xFistMat = () => _efxG('xfistmat', () => _xCry({ ns: 1.1, cs: 1.1 }));
+  function createXueFistMesh() { const f = _efx(), m = new THREE.Mesh(_gXFist(), _xFistMat()), a = _fxAdd(f, 'flame', _gSpike(), 'ice', { p: 8, s: 2, spd: 4, tip: 0.5, bias: 0.3, a: 0.05, b: 0.4, rim: 0.8 }); f.g.add(m); a.rotation.x = -Math.PI / 2; a.scale.set(1.7, 7, 1.7); a.position.z = -3; f.g.userData.anim = (age, k = 1) => { a.o(k * 0.8); }; return f.g; }
+  // 【冰手】自體內射出的巨大冰爪；anim(age, 收攏 0..1)
+  function createXueHandMesh() {
+    const f = _efx(), g = new THREE.Group(); f.g.add(g); const D = 0x1f6fc4, M = 0x7accf6, W = 0xf2fcff, mat = _xFistMat(), mk = (fn) => { const b = _loftBuilder(); fn(b); return new THREE.Mesh(b.build(), mat); };
+    g.add(mk((b) => { b.loft([[0, 0, -9, 0.08, 0.08, D], [0.2, 0.15, -5.5, 0.5, 0.45, D], [0, 0, -2.6, 0.72, 0.6, M], [0, 0.05, -1, 1.25, 0.6, M], [0, 0.1, 0.5, 1.45, 0.55, M], [0, 0.05, 1.05, 1.15, 0.4, W]], { seg: 14, lobes: 5, amp: 0.07 }); for (let i = 0; i < 16; i++) { const a = i * 2.4, z = -1.8 - i * 0.42, r = 0.62 - i * 0.02; b.loft([[Math.cos(a) * r, Math.sin(a) * r, z, 0.2, 0.18, M], [Math.cos(a) * (r + 0.9), Math.sin(a) * (r + 0.9), z - 1.4, 0.02, 0.02, W]], { seg: 6 }); } }));
+    const jo = []; for (let i = 0; i < 5; i++) { const th = i === 4, a = new THREE.Group(), c = new THREE.Group(); a.position.set(th ? 1.35 : (i - 1.5) * 0.78, th ? -0.05 : 0.08, th ? -0.4 : 1.0); a.rotation.y = th ? 0.75 : (i - 1.5) * 0.17; const L = th ? 1.15 : 1.55 - Math.abs(i - 1.3) * 0.16; c.position.z = L; a.add(mk((b) => b.loft([[0, 0, -0.1, 0.36, 0.33, M], [0, 0.08, L * 0.5, 0.31, 0.29, M], [0, 0, L, 0.33, 0.31, W]], { seg: 10 })), c); c.add(mk((b) => { b.loft([[0, 0, 0, 0.31, 0.29, W], [0, -0.05, L * 0.6, 0.25, 0.23, M], [0, -0.3, L * 1.05, 0.14, 0.12, M], [0, -0.75, L * 1.55, 0.02, 0.02, W]], { seg: 10 }); })); g.add(a); jo.push([a, c, th]); }
+    const tr = _fxAdd(f, 'flame', _gSpike(), 'ice', { p: 9, s: 3, spd: 4, tip: 0.5, bias: 0.35, a: 0.05, b: 0.4, rim: 0.8 }), pt = f.points(_gCloud('ball', 50), 0xc8f2ff, 0.9, 1), hx = f.mesh(_gHelix(4, 0.35, true), 0x8fe0ff, 0.8, _texLine()), gl = f.sprite(0x4ab8ff, 0.6, 9); tr.rotation.x = -Math.PI / 2; tr.scale.set(2.8, 17, 2.8); tr.position.z = -6; pt.scale.set(2.6, 2.6, 8); pt.position.z = -6; hx.scale.set(2.5, 2.5, -14);
+    f.g.userData.anim = (age, k = 0) => { jo.forEach(([a, c, th], i) => { a.rotation.x = -0.35 + k * 1.25 + Math.sin(age * 14 + i) * 0.05 * (1 - k); c.rotation.x = 0.15 + k * 1.2; if (th) a.rotation.y = 0.75 - k * 1.5; }); tr.o(0.9 - k * 0.5); hx.rotation.z = age * 9; hx.material.opacity = 0.8 * (1 - k); pt.rotation.z = age * 7; gl.scale.setScalar(8 + Math.sin(age * 30)); };
+    f.g.userData.anim(0, 0); return f.g;
+  }
+
+  // 【冰神】虛影：半身巨神，約 70m；anim(age, 濃度, 左拳 0..1, 右拳 0..1)
+  function createXueGodMesh() {
+    const f = _efx(), g = new THREE.Group(); f.g.add(g); g.scale.setScalar(7.5); const D = 0x1a4fa0, M = 0x5aaef0, W = 0xe8faff, mat = _xCry({ ns: 0.5, cs: 0.55, cw: 0.07, crack: 1, rim: 1.8, ei: 0.65 }); mat.transparent = true; mat.opacity = 0; mat.fog = false;
+    const mk = (p, fn) => { const b = _loftBuilder(); fn(b); const m = new THREE.Mesh(b.build(), mat); m.frustumCulled = false; p.add(m); return m; }, TAU = 6.2832;
+    mk(g, (b) => {
+      b.loft([[0, -3.4, 0, 0.5, 0.4, D], [0, -2, 0, 1.0, 0.75, D], [0, -0.6, 0, 1.25, 0.85, M], [0, 0.8, 0.05, 1.75, 1.05, M], [0, 1.9, 0, 2.05, 0.95, M], [0, 2.4, -0.05, 1.1, 0.7, M], [0, 2.75, 0, 0.45, 0.42, M], [0, 3.1, 0, 0.42, 0.42, M]], { seg: 26, lobes: 2, amp: 0.05 });
+      for (const s of [-1, 1]) { b.orb(s * 0.8, 1.25, 0.72, 0.85, 0.62, 0.42, M, 14); for (let i = 0; i < 3; i++) b.orb(s * 0.36, 0.45 - i * 0.55, 0.78 - i * 0.05, 0.34, 0.26, 0.2, M, 10); for (let i = 0; i < 6; i++) b.loft([[s * 1.7, 2.2 - i * 0.08, (i - 2.5) * 0.25, 0.3, 0.22, D], [s * (2.4 + i % 2 * 0.3), 3.0 + _hsh(i) * 0.5, (i - 2.5) * 0.45, 0.2, 0.14, M], [s * (2.9 + _hsh(i + 4) * 0.7), 4.0 + _hsh(i + 9), (i - 2.5) * 0.6, 0.02, 0.02, W]], { seg: 6 }); }
+      // 頭、怒目、冰鬚、冰冠
+      b.loft([[0, 2.95, 0.12, 0.32, 0.34, M], [0, 3.3, 0.1, 0.55, 0.58, M], [0, 3.75, 0.02, 0.66, 0.7, M], [0, 4.2, -0.04, 0.6, 0.64, M], [0, 4.5, -0.05, 0.2, 0.2, M]], { seg: 20 }); b.loft([[0, 3.95, 0.68, 0.1, 0.08, M], [0, 3.6, 0.82, 0.14, 0.13, W], [0, 3.5, 0.68, 0.1, 0.06, M]], { seg: 8 });
+      for (const s of [-1, 1]) b.loft([[s * 0.08, 3.86, 0.74, 0.08, 0.06, W], [s * 0.34, 3.98, 0.64, 0.11, 0.08, M], [s * 0.62, 4.2, 0.35, 0.03, 0.03, W]], { seg: 6 });
+      for (let i = -5; i <= 5; i++) b.loft([[i * 0.09, 3.22 + Math.abs(i) * 0.05, 0.6 - Math.abs(i) * 0.05, 0.11, 0.08, M], [i * 0.13, 2.6 + Math.abs(i) * 0.06, 0.85 - Math.abs(i) * 0.05, 0.09, 0.07, M], [i * 0.12, 1.5 + Math.abs(i) * 0.14, 1.0, 0.01, 0.01, W]], { seg: 6 });
+      for (let i = 0; i < 13; i++) { const a = i / 13 * TAU, h = i % 2 ? 0.7 : 1.3; b.loft([[Math.sin(a) * 0.58, 4.15, Math.cos(a) * 0.6, 0.15, 0.1, D], [Math.sin(a) * 0.76, 4.4 + h * 0.4, Math.cos(a) * 0.78, 0.12, 0.08, M], [Math.sin(a) * 0.85, 4.4 + h, Math.cos(a) * 0.86, 0.01, 0.01, W]], { seg: 6 }); }
+    });
+    const eyes = [-1, 1].map((s) => { const m = f.sprite(0xdffaff, 0, 0.7, null, g); m.position.set(s * 0.25, 3.8, 0.82); return m; });
+    const arms = [-1, 1].map((s) => { const u = new THREE.Group(), l = new THREE.Group(); u.position.set(s * 2.05, 1.75, 0); g.add(u); l.position.set(s * 0.35, -2.1, 0); u.add(l); mk(u, (b) => b.loft([[0, 0.2, 0, 0.72, 0.72, M], [s * 0.15, -0.8, 0, 0.78, 0.74, M], [s * 0.35, -2.1, 0, 0.5, 0.5, M]], { seg: 14 })); mk(l, (b) => { b.loft([[0, 0.1, 0, 0.5, 0.5, M], [0, -0.8, 0.05, 0.62, 0.58, M], [0, -2.0, 0.1, 0.4, 0.38, M]], { seg: 14 }); for (let i = 0; i < 5; i++) b.loft([[s * 0.5, -0.4 - i * 0.3, 0, 0.16, 0.14, M], [s * 1.15, 0 - i * 0.3, -0.1, 0.01, 0.01, W]], { seg: 6 }); }); const h = new THREE.Mesh(_gXFist(), mat); h.scale.setScalar(0.72); h.rotation.x = Math.PI / 2; h.position.set(0, -2.9, 0.12); l.add(h); return { u, l, s }; });
+    const halo = f.mesh(_gFace(), 0x6ac0ff, 0, _texSeal(false), g), hal2 = f.mesh(_gFace(), 0xe8faff, 0, _texRays(), g), base = _fxAdd(f, 'flame', _gVase(), 'ice', { p: 18, s: 1.6, spd: 1.2, tip: 0.7, bias: 0.3, a: 0.04, b: 0.6 }), pt = f.points(_gCloud('ball', 150), 0xeafaff, 0, 2.4); halo.scale.setScalar(12); halo.position.set(0, 3.4, -1.4); hal2.scale.setScalar(15); hal2.position.set(0, 3.4, -1.6); base.scale.set(26, 34, 26); base.position.y = -18; pt.scale.set(34, 40, 24);
+    f.g.userData.anim = (age, k, a = 0, b = 0) => { mat.opacity = k * 0.82; g.visible = k > 0.01; halo.rotation.z = age * 0.3; halo.material.opacity = k * 0.8; hal2.rotation.z = -age * 0.12; hal2.material.opacity = k * 0.5; base.o(k * 0.6); pt.rotation.y = age * 0.4; pt.material.opacity = k * 0.8; eyes.forEach((e) => { e.material.opacity = k; const q = 0.75 + 0.2 * Math.sin(age * 16); e.scale.set(q * 1.6, q * 0.7, 1); }); g.position.y = Math.sin(age * 1.2) * 0.8; arms.forEach((r, i) => { const q = i ? b : a, lift = _sat(q / 0.55), hit = _sat((q - 0.55) / 0.2) * _sat((1 - q) / 0.25); r.u.rotation.set(-0.25 - lift * 2.3 * (1 - hit) - hit * 1.15, 0, r.s * (0.32 - lift * 0.2)); r.l.rotation.set(-0.9 + hit * 0.8, 0, 0); }); };
+    return f.g;
+  }
+  // 冰神之拳：半徑 R=7.5；anim(age, fall, life)
+  function createXueGodFistMesh() {
+    const f = _efx(), R = 7.5, pool = _fxAdd(f, 'pool', _gFlat(), 'ice', { s: 3, bias: 0 }), ring = f.mesh(_gFlat(), 0x1f8fff, 0, _texRing()), rw = f.mesh(_gFlat(), 0xffffff, 0, _texRing()), g = new THREE.Group(), m = new THREE.Mesh(_gXFist(), _xFistMat()); f.g.add(g); g.add(m); m.rotation.x = Math.PI / 2; m.scale.setScalar(4.6);
+    const tr = _fxAdd(f, 'flame', _gCyl(), 'ice', { p: 9, s: 2.4, spd: 3.6, tip: 0.8, bias: 0.4, a: 0.02, b: 0.6 }, g), sp = _ice(f, 'xgodburst', _iceRing(18, 3.5, 7.6, 7, 1.1, 0.55, 6)), cr = f.mesh(_gFlat(), 0x0d4c8c, 0, _texCrack()), wv = _fxAdd(f, 'flame', _gCyl(), 'ice', { p: 24, s: 1, spd: 2, tip: 0.8, bias: 0.4, a: 0.03, b: 0.6, rim: 0.2 }), deb = _fxDebris(f, 9, _iceMat(), 1, 15, _gChunk());
+    tr.scale.set(5.2, 44, 5.2); tr.position.y = 28; pool.scale.set(R * 2, 1, R * 2); pool.position.y = 0.3; ring.position.y = 0.42; rw.position.y = 0.46; cr.position.y = 0.26;
+    f.g.userData.anim = (age, fall, life) => { const p = _sat(age / fall), t = age - fall, end = _sat((life - age) / 0.3), q = _easeOut(t / 0.14); pool.fill(0.1 + p * 0.9); pool.o((t > 0 ? _sat(1 - t * 3) : 0.6 + p * 0.4)); _setRingR(ring, R); ring.material.opacity = t > 0 ? 0 : 1; _setRingR(rw, t > 0 ? R * (0.6 + _easeOut(t / 0.5)) : R * (2.1 - p * 1.1)); rw.material.opacity = t > 0 ? _sat(1 - t * 2.2) : 0.9; g.position.y = (t > 0 ? 5.6 : 5.6 + (1 - p * p) * 78) - _sat((t - 0.35) * 2) * 13; g.visible = end > 0.05; tr.o(t > 0 ? _sat(1 - t * 6) : 1); sp.visible = t > 0; sp.scale.set(1, Math.max(0.01, q * end), 1); cr.scale.set(R * 2.9, 1, R * 2.9); cr.material.opacity = t > 0 ? end : 0; wv.scale.set(3 + q * 8, 5, 3 + q * 8); wv.position.y = 2.4; wv.o(t > 0 ? _sat(1 - t * 2) : 0); deb(t > 0 ? t : 99); };
+    return f.g;
+  }
+  // 【冰龍卷】半徑約 6.5、高 34；anim(age, 濃度)
+  function createXueTornadoMesh() {
+    const f = _efx(), L = [0, 1, 2].map((i) => _fxAdd(f, 'flame', _efxG('xtorn' + i, () => new THREE.CylinderGeometry(1, 0.24 + i * 0.05, 1, 32, 8, true)), 'ice', { p: 14 - i * 3, s: 2.2, spd: 1.2 + i, tip: 0.25, bias: 0.26 - i * 0.14, a: 0.03, b: 0.25, rim: 0.4 })), hx = [0, 1, 2, 3].map((i) => { const h = f.mesh(_gHelix(3, 0.5, true), i % 2 ? 0xffffff : 0x4aa8ff, 0.8, _texLine()); h.rotation.x = Math.PI / 2; return h; });
+    const ch = Array.from({ length: 16 }, (_, i) => { const m = new THREE.Mesh(_gChunk(), _iceMat()); f.g.add(m); return { m, k: _hsh(i), i }; }), pool = _fxAdd(f, 'pool', _gFlat(), 'ice', { s: 3, spd: 2.4, bias: -0.05 }), ring = f.mesh(_gFlat(), 0x1f8fff, 0.9, _texRing()), pt = f.points(_gCloud('column', 120), 0xf0fbff, 0.95, 1.4); pool.position.y = 0.3; pool.scale.set(15, 1, 15); ring.position.y = 0.4; _setRingR(ring, 6.5);
+    f.g.userData.anim = (age, k = 1) => { const H = 34 * Math.max(0.01, k); L.forEach((m, i) => { m.scale.set((12 - i * 3) * (0.4 + 0.6 * k), H * (1 - i * 0.06), (12 - i * 3) * (0.4 + 0.6 * k)); m.position.set(Math.sin(age * 2.2 + i) * 0.6, H / 2, Math.cos(age * 1.9 + i) * 0.6); m.rotation.y = -age * (4 + i * 2.5); m.o(k * (0.8 - i * 0.18)); }); hx.forEach((h, i) => { h.scale.set(6.5 + i, 6.5 + i, -H * 0.8); h.position.y = 0.6; h.rotation.z = age * (7 + i) + i * 1.57; h.material.opacity = k * 0.6; }); ch.forEach((q) => { const y = (q.k + age * (0.28 + q.k * 0.2)) % 1, r = 2.6 + y * 9, a = age * (6 - y * 2.5) + q.i * 2.4; q.m.position.set(Math.cos(a) * r, y * H, Math.sin(a) * r); q.m.rotation.set(age * 5 + q.i, age * 4, 0); q.m.scale.setScalar(k * (0.7 + q.k * 1.1)); }); pool.o(k); ring.material.opacity = k * 0.9; pt.scale.set(9, H * 0.9, 9); pt.rotation.y = age * 5; pt.material.opacity = k; };
+    return f.g;
+  }
+  // 【冰城牆】單面：寬 24、高 15，內側朝 +z；anim(升起 0..1, 損毀 0..1, age)
+  const _gXWall = () => _efxG('xwall', () => { const P = [], C = [], cs = [[0.12, 0.4, 0.78], [0.3, 0.64, 0.95], [0.5, 0.82, 1], [0.86, 0.97, 1]];
+    const box = (x, y, z, w, h, d, c, tp = 1) => { const q = (sx, sy, sz) => [x + sx * w / 2 * (sy > 0 ? tp : 1), y + sy * h / 2, z + sz * d / 2 * (sy > 0 ? tp : 1)], F = [[[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]], [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]], [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]], [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]]]; F.forEach((v, i) => { for (const k of [0, 1, 2, 0, 2, 3]) { P.push(...q(...v[k])); const cc = cs[Math.min(3, c + (i === 4 || v[k][1] > 0 ? 1 : 0))]; C.push(...cc); } }); };
+    for (let r = 0; r < 6; r++) for (let i = 0; i < 7; i++) { const k = _hsh(r * 7 + i), o = r % 2 ? 1.6 : 0; box(-10.4 + i * 3.46 + o - 0.8, 1.05 + r * 2.1, k * 0.5 - 0.25, 3.3, 1.98, 2.7, k > 0.6 ? 2 : k > 0.25 ? 1 : 0); }
+    box(0, 12.95, 0, 25, 0.7, 3.7, 2); for (let i = 0; i < 8; i++) box(-10.9 + i * 3.12, 14.3, 0.9, 1.9, 2.1, 1.3, 1); for (const s of [-1, 1]) { box(s * 12, 8.2, 0, 4.4, 16.4, 4.6, 1, 0.94); box(s * 12, 16.9, 0, 5.4, 1, 5.6, 2); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(s * 12 + a * 2, 18.1, b * 2, 1.2, 1.6, 1.2, 2); box(s * 12, 20.3, 0, 3.4, 6, 3.4, 1, 0.02); }
+    for (let i = 0; i < 13; i++) box(-10.5 + i * 1.75, 11.7 - _hsh(i) * 0.6, 1.62, 0.5, -1.8 - _hsh(i + 3) * 1.6, 0.4, 2, 1); for (const s of [-1, 1]) box(s * 6, 7.4, 1.4, 1, 3.4, 0.4, 3);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 3)); g.computeVertexNormals(); return g; });
+  function createXueRampartMesh() {
+    const f = _efx(), g = new THREE.Group(); f.g.add(g); g.add(new THREE.Mesh(_gXWall(), _iceMat())); const cr = [0, 1, 2].map((i) => { const m = f.mesh(_gFace(), 0xffffff, 0, _texCrack(), g); m.scale.set(15, 13, 1); m.position.set((i - 1) * 7, 6 + (i % 2) * 1.4, 1.75); m.rotation.z = i * 1.3; return m; }), mist = _fxAdd(f, 'flame', _gFace(), 'ice', { p: 14, s: 1.2, spd: 1.8, tip: 0.65, bias: 0.4, a: 0.03, b: 0.4, rim: 0 }), row = _ice(f, 'xwallrow', () => Array.from({ length: 13 }, (_, i) => [-12 + i * 2, 1.6 + _hsh(i) * 0.8, 1.4 + _hsh(i + 5) * 2.4, 0.55, (_hsh(i * 3) - 0.5) * 0.5, 0.35])); mist.scale.set(28, 7, 1); mist.position.set(0, 3.2, 2.4);
+    f.g.userData.anim = (rise, dmg, age) => { g.position.y = -21 * (1 - _easeOut(rise)); g.rotation.z = rise < 1 ? Math.sin(age * 50) * 0.008 : Math.sin(age * 60) * 0.004 * dmg; mist.o(0.35 + (1 - rise) * 0.6); row.scale.y = Math.max(0.01, _easeOut(rise)); cr.forEach((m, i) => { m.material.opacity = _sat(dmg * 3 - i) * 0.95; }); }; return f.g;
+  }
+  // 【冰刺】半徑 4；anim(age, warn, life)　【冰氣】半徑 8 的霜圈；同參數
+  function createXueSpikeMesh() {
+    const f = _efx(), R = 4, pool = _fxAdd(f, 'pool', _gFlat(), 'ice', { s: 2, bias: 0 }), ring = f.mesh(_gFlat(), 0x1f8fff, 0, _texRing()), cr = f.mesh(_gFlat(), 0x0d4c8c, 0, _texCrack()), sp = _ice(f, 'xspike', () => [[0, 0, 12, 1.15], [1.5, 0.4, 8, 0.85, 0.16, 0.05], [-1.3, 0.9, 8.6, 0.85, -0.15, 0.1], [0.2, -1.6, 7.6, 0.8, 0.02, -0.18], ..._iceRing(9, 2, 3.9, 4, 0.55, 0.45, 3)()]), fl = _fxAdd(f, 'flame', _gVase(), 'ice', { p: 8, s: 1.5, spd: 2.6, tip: 0.8, bias: 0.4, a: 0.04, b: 0.6 }), pt = f.points(_gCloud('ball', 30), 0xeafaff, 0, 1);
+    pool.scale.set(R * 2, 1, R * 2); pool.position.y = 0.26; ring.position.y = 0.36; cr.position.y = 0.3; cr.scale.set(10, 1, 10);
+    f.g.userData.anim = (age, warn, life) => { const p = _sat(age / warn), t = age - warn, end = _sat((life - age) / 0.18), q = _easeOut(t / 0.09); pool.fill(0.1 + p * 0.9); pool.o((0.6 + p * 0.4) * end); _setRingR(ring, R); ring.material.opacity = t > 0 ? 0 : 1; cr.material.opacity = p * end; sp.visible = t > 0; sp.scale.set(0.7 + q * 0.3, Math.max(0.01, q * end), 0.7 + q * 0.3); fl.scale.set(4.4, 9, 4.4); fl.position.y = 4.4; fl.o(t > 0 ? _sat(1 - t * 3) : 0); pt.scale.setScalar(3 + _easeOut(t / 0.4) * 6); pt.position.y = 4; pt.material.opacity = t > 0 ? _sat(1 - t * 2.4) : 0; }; return f.g;
+  }
+  function createXueMistMesh() {
+    const f = _efx(), R = 8, pool = _fxAdd(f, 'pool', _gFlat(), 'ice', { s: 3, bias: 0 }), seal = f.mesh(_gFlat(), 0x7ab8ff, 0, _texSeal(false)), ring = f.mesh(_gFlat(), 0x1f8fff, 0, _texRing()), W = [0, 1, 2].map((i) => _fxAdd(f, 'flame', i ? _gVase() : _gCyl(), 'ice', { p: 16 - i * 4, s: 1.5, spd: 1.4 + i * 0.5, tip: 0.8, bias: 0.45 - i * 0.08, a: 0.04, b: 0.6, rim: 0.3 })), pt = f.points(_gCloud('column', 110), 0xf4fcff, 0, 1.6), cr = _ice(f, 'xmist', _iceRing(22, 5.6, 8, 2.8, 0.6, 0.35, 2)); pool.position.y = 0.26; seal.position.y = 0.34; ring.position.y = 0.42; pool.scale.set(R * 2, 1, R * 2);
+    f.g.userData.anim = (age, warn, life) => { const p = _sat(age / warn), t = age - warn, end = _sat((life - age) / 0.5), q = _easeOut(t / 0.2); pool.fill(0.1 + p * 0.9); pool.o((0.55 + p * 0.45) * end); seal.scale.set(R * 2, 1, R * 2); seal.rotation.y = age * 2; seal.material.opacity = end * (0.4 + p * 0.6); _setRingR(ring, R); ring.material.opacity = end; W.forEach((m, i) => { m.scale.set(R * (1 - i * 0.28), (9 + i * 5) * Math.max(0.01, q), R * (1 - i * 0.28)); m.position.y = m.scale.y / 2; m.rotation.y = age * (i ? 1.4 : -0.8); m.o(t > 0 ? end * 0.95 : 0); }); pt.scale.set(R, 11, R); pt.rotation.y = age * 2; pt.material.opacity = t > 0 ? end : 0; cr.visible = t > 0; cr.scale.y = Math.max(0.01, q * end); }; return f.g;
+  }
+  // 【冰力場】環繞玩家的單塊冰晶；anim(age, 命中閃光 0..1)
+  function createXueOrbMesh() {
+    const f = _efx(), g = new THREE.Group(); f.g.add(g); const m = _ice(f, 'xorb', () => [[0, 0, 0.95, 0.42], [0.16, 0.05, 0.65, 0.26, 0.35, 0.1], [-0.15, 0.1, 0.6, 0.24, -0.35, 0.15]], g), d = _ice(f, 'xorb', () => [], g); d.rotation.x = Math.PI; const gl = f.sprite(0x4ab8ff, 0.6, 2.2), tr = f.mesh(_gFlat(), 0x7fd8ff, 0.7, _texLine()); tr.rotation.y = 0; tr.scale.set(1.7, 1, 0.55); tr.position.x = -0.85;
+    f.g.userData.anim = (age, hit = 0) => { g.rotation.set(Math.sin(age * 1.7) * 0.3, age * 2.4, 0); g.scale.setScalar(1 + hit * 0.7); gl.scale.setScalar(2 + hit * 4 + Math.sin(age * 5) * 0.2); gl.material.opacity = 0.5 + hit * 0.5; }; return f.g;
+  }
+  Object.assign(EMPRESS_FX, {
+    // 冰拳連打的單次衝擊：opts.R
+    xuePunch() { const f = _efx(), a = f.sprite(0xffffff, 0, 1, _texRays()), g = f.sprite(0x58b8ff, 0, 1), r = f.mesh(_gFace(), 0x9fe4ff, 0, _texRing()), deb = _fxDebris(f, 7, _iceMat(), 0.35, 11, _gChunk()); f.g.userData.anim = (p, age, el, o) => { const R = o.R || 3, q = _easeOut(p / 0.4), k = 1 - p; a.scale.set(R * 2.4 * q, R * 2.4 * q, 1); a.material.rotation = (o.rot || 0); a.material.opacity = k; g.scale.set(R * 3, R * 3, 1); g.material.opacity = k * 0.7; r.scale.setScalar(R * 2.6 * q + 0.01); r.material.opacity = k; deb(age); }; return f.g; },
+    // 冰晶炸裂：opts.R（擊中、破牆、瞬移共用）
+    xueBurst() { const f = _efx(), sp = _ice(f, 'xburst', _iceRing(20, 1.5, 6.5, 6, 0.9, 0.6, 7)), v = _fxAdd(f, 'flame', _gVase(), 'ice', { p: 12, s: 1.4, spd: 2.4, tip: 0.7, bias: 0.45, a: 0.03, b: 0.6 }), r = f.mesh(_gFlat(), 0xffffff, 0, _texRing()), fl = f.sprite(0x8fd8ff, 0, 10), pt = f.points(_gCloud('ball', 60), 0xeafaff, 0, 1.2), deb = _fxDebris(f, 12, _iceMat(), 0.8, 17, _gChunk()); r.position.y = 0.5; fl.position.y = 3;
+      f.g.userData.anim = (p, age, el, o) => { const s = (o.R || 7) / 7, q = _easeOut(age / 0.14), e = _sat((1 - p) * 3); f.g.scale.setScalar(s); sp.scale.set(1, Math.max(0.01, q * e), 1); v.scale.set(7, 13 * q + 0.1, 7); v.position.y = v.scale.y / 2; v.o(_sat(1 - p * 1.4)); _setRingR(r, 2 + _easeOut(p) * 11); r.material.opacity = 1 - p; fl.scale.set(24, 24, 1); fl.material.opacity = _sat(1 - age * 5); pt.scale.setScalar(3 + _easeOut(p) * 9); pt.position.y = 3; pt.material.opacity = 1 - p; deb(age); }; return f.g; }
+  });
+
   function createEmpressFx(kind) { return EMPRESS_FX[kind](); }
 
   // 【九尾魂燈】魂火彈：白熱核心＋藍焰光暈＋雙螺旋拖尾
@@ -16183,6 +16343,16 @@ window.Entities3D = (() => {
     createMammothBreathMesh,
     createMammothIceAgeMesh,
     createAntarcticHoleMesh,
+    createSnowWitchMesh,
+    createXueFistMesh,
+    createXueHandMesh,
+    createXueGodMesh,
+    createXueGodFistMesh,
+    createXueTornadoMesh,
+    createXueRampartMesh,
+    createXueSpikeMesh,
+    createXueMistMesh,
+    createXueOrbMesh,
     createEmpressCosmosDome,
     createEmpressSpirit,
     tickEmpressFxTextures,

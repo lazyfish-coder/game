@@ -24624,9 +24624,9 @@
   }
 
   function clearLaolaoEffects() {
-    while (laolaoGhostHands.length) { const h = laolaoGhostHands.pop(); if (h.mesh) scene.remove(h.mesh); }
-    while (laolaoBloodLeafZones.length) { const z = laolaoBloodLeafZones.pop(); if (z.mesh) scene.remove(z.mesh); }
-    while (laolaoDecoys.length) { const d = laolaoDecoys.pop(); if (d.mesh) scene.remove(d.mesh); }
+    while (laolaoGhostHands.length) _releaseEmpressMesh(laolaoGhostHands.pop().mesh);
+    while (laolaoBloodLeafZones.length) _releaseEmpressMesh(laolaoBloodLeafZones.pop().mesh);
+    while (laolaoDecoys.length) _releaseEmpressMesh(laolaoDecoys.pop().mesh);
     while (laolaoShadows.length) { const s = laolaoShadows.pop(); if (s.mesh) scene.remove(s.mesh); }
     while (laolaoShadowSlashes.length) { const sl = laolaoShadowSlashes.pop(); if (sl.mesh) scene.remove(sl.mesh); }
     if (laolaoSiphonBeamMesh) laolaoSiphonBeamMesh.visible = false;
@@ -24813,8 +24813,9 @@
     if (!dc.exploded && (dc.hp <= 0 || dmg > 0)) {
       dc.exploded = true;
       dc.alive = false;
-      if (dc.mesh) scene.remove(dc.mesh);
-      spawnRingVfx(dc.pos, 1.5, 16.0, 0x52ff7a, 0.9, 0.35);
+      _releaseEmpressMesh(dc.mesh);
+      spawnBossVfx('laoLeaf', dc.pos, 1.8, { poison: true });
+      AUDIO.floorSmash();
       showToast('☠️ 打中了【枯木替身】假分身！毒霧炸裂！', 'warn');
       if (!player.dead && Math.hypot(player.pos.x - dc.pos.x, player.pos.z - dc.pos.z) <= 15.0) {
         damagePlayer((laolaoBoss && laolaoBoss.cfg.skills.witheredDecoy.poisonDamage) || 3000, '☠️ 枯木替身毒爆');
@@ -24888,10 +24889,8 @@
       const hx = player.pos.x + Math.cos(a) * rr;
       const hz = player.pos.z + Math.sin(a) * rr;
       const hy = world.getHeightAt(hx, hz);
-      const hm = window.Entities3D.createLaolaoGhostHandMesh(0.95);
-      hm.position.set(hx, hy, hz);
+      const hm = bossFxMesh('LaolaoGhostHand', new THREE.Vector3(hx, hy, hz)); hm.userData.anim(0, 0.35, 1.45);
       hm.rotation.y = Math.random() * Math.PI * 2;
-      scene.add(hm);
       laolaoGhostHands.push({
         mesh: hm, x: hx, y: hy, z: hz,
         timer: 0, warnTime: sk.warnTime || 0.35,
@@ -24908,9 +24907,8 @@
     const sk = b.cfg.skills.witheredDecoy;
     const oldPos = b.pos.clone();
     // 在原位留下 15 萬血【枯木替身】假分身
-    const dm = window.Entities3D.createLaolaoDecoyMesh();
-    dm.position.copy(oldPos);
-    scene.add(dm);
+    const dm = bossFxMesh('LaolaoDecoy', oldPos);
+    dm.rotation.y = b.rotY;
     laolaoDecoys.push({ mesh: dm, pos: oldPos, hp: sk.decoyHp || 150000, maxHp: sk.decoyHp || 150000, alive: true, exploded: false, life: 14.0 });
     // 本體化作枯葉瞬移至場邊！
     const center = b.inNightmareDomain && world.NIGHTMARE_VILLAGE_ARENA ? world.NIGHTMARE_VILLAGE_ARENA : world.YAOZU_LAOLAO_CENTER;
@@ -24919,8 +24917,8 @@
     const nz = center.z + Math.sin(ang) * 44;
     b.pos.set(nx, world.getHeightAt(nx, nz), nz);
     if (b.meshData) b.meshData.root.position.copy(b.pos);
-    spawnSparkBurst(oldPos, 0x8f4e24, 24, 14.0);
-    spawnRingVfx(b.pos, 1.5, 16.0, 0x58ffb2, 0.85, 0.3);
+    spawnBossVfx('laoLeaf', oldPos, 1.3);
+    spawnBossVfx('laoLeaf', b.pos, 1.3);
     showToast('🍂 【千手樹妖・枯木替身】姥姥炸成滿地枯葉瞬移逃往場邊，原地留下 15 萬血假樹分身（打錯會爆毒霧）！', 'warn');
   }
 
@@ -24935,19 +24933,15 @@
       const h = laolaoGhostHands[i];
       h.timer += dt;
       h.life -= dt;
-      const ud = h.mesh.userData;
+      h.mesh.userData.anim(h.timer, h.warnTime, h.timer + h.life);
       if (!h.erupted && h.timer >= h.warnTime) {
         h.erupted = true;
-        if (ud && ud.hand) ud.hand.scale.set(ud.targetScale, ud.targetScale, ud.targetScale);
-        if (ud && ud.warn) ud.warn.visible = false;
         if (!player.dead && Math.hypot(player.pos.x - h.x, player.pos.z - h.z) <= 3.1 && player.flightAltOffset < 6.0) {
           damagePlayer(h.damage, '🖐️ 千手樹妖・千手抓天');
           batchHitsThisFrame++;
         }
-      } else if (h.erupted && ud && ud.hand && h.life < 0.35) {
-        ud.hand.scale.y = Math.max(0.04, (h.life / 0.35) * ud.targetScale);
       }
-      if (h.life <= 0) { scene.remove(h.mesh); laolaoGhostHands.splice(i, 1); }
+      if (h.life <= 0) { _releaseEmpressMesh(h.mesh); laolaoGhostHands.splice(i, 1); }
     }
     if (batchHitsThisFrame >= 2 && !player.dead) {
       player.treantBindTimer = Math.max(player.treantBindTimer || 0, 1.5);
@@ -24959,20 +24953,15 @@
       const z = laolaoBloodLeafZones[i];
       z.life -= dt;
       z.tick -= dt;
-      if (z.mesh.userData && z.mesh.userData.leaves) {
-        z.mesh.userData.leaves.forEach((lf, idx) => {
-          lf.position.y -= dt * 3.6;
-          lf.rotation.y += dt * 3.0;
-          if (lf.position.y < 0.3) lf.position.y = 12.0 + (idx % 4) * 2.0;
-        });
-      }
+      z.age = (z.age || 0) + dt;
+      z.mesh.userData.anim(z.age, z.age + z.life);
       if (z.tick <= 0 && !player.dead) {
         z.tick = 0.5;
         if (Math.hypot(player.pos.x - z.x, player.pos.z - z.z) <= z.radius && player.flightAltOffset < 8.0) {
           damagePlayer(Math.round(z.dps * 0.5), '🩸 千手樹妖・血雨凋零');
         }
       }
-      if (z.life <= 0) { scene.remove(z.mesh); laolaoBloodLeafZones.splice(i, 1); }
+      if (z.life <= 0) { _releaseEmpressMesh(z.mesh); laolaoBloodLeafZones.splice(i, 1); }
     }
 
     // 1c. 【萬藤穿心】3 秒血藤持續吸取 1,500 HP/s 反哺姥姥！
@@ -24985,7 +24974,7 @@
       }
       playerBloodVineMesh.visible = true;
       playerBloodVineMesh.position.copy(player.pos);
-      playerBloodVineMesh.rotation.y += dt * 2.0;
+      playerBloodVineMesh.userData.anim(elapsed);
       if (player.laolaoBloodVineTick <= 0) {
         player.laolaoBloodVineTick = 0.5;
         const drain = Math.round(((b.cfg.skills.bloodVinePierce && b.cfg.skills.bloodVinePierce.dps) || 1500) * 0.5);
@@ -25001,9 +24990,9 @@
       const dc = laolaoDecoys[i];
       dc.life -= dt;
       if (!dc.alive || dc.life <= 0) {
-        if (dc.mesh) scene.remove(dc.mesh);
+        _releaseEmpressMesh(dc.mesh);
         laolaoDecoys.splice(i, 1);
-      }
+      } else dc.mesh.userData.anim(elapsed);
     }
 
     // 1e. 【十歲屠村之夜】3 名夢魘黑衣人剪影 AI & 赤金斬擊波
@@ -25161,6 +25150,7 @@
           laolaoSiphonBeamMesh.position.copy(heartPos);
           laolaoSiphonBeamMesh.lookAt(pMid);
           laolaoSiphonBeamMesh.scale.set(1, 1, Math.max(1, heartPos.distanceTo(pMid)));
+          laolaoSiphonBeamMesh.userData.anim(b.stateTimer);
         }
         b.siphonTick -= dt;
         if (b.siphonTick <= 0 && !player.dead) {
@@ -25197,7 +25187,7 @@
       b.slapCooldown = 2.6;
       if (b.meshData) { b.meshData.armL.rotation.x = -1.4; b.meshData.armR.rotation.x = -1.4; }
       AUDIO.bossHeavySlam();
-      spawnRingVfx(player.pos, 1.2, 10.5, 0xff3b4a, 0.85, 0.25);
+      spawnBossVfx('laoSlap', player.pos, 0.75, { rotY: b.rotY });
       if (!player.dead && player.dashTimer <= 0) {
         damagePlayer(sk.ghostHandSlap.damage || 3500, '🖐️ 千手樹妖・鬼手連拍');
         const healAmt = Math.round(b.maxHp * (sk.ghostHandSlap.healPct || 0.01));
@@ -25236,9 +25226,7 @@
           const rr = k === 0 ? 0 : 14.0;
           const zx = player.pos.x + Math.cos(a) * rr, zz = player.pos.z + Math.sin(a) * rr;
           const zy = world.getHeightAt(zx, zz);
-          const zm = window.Entities3D.createLaolaoBloodLeafZoneMesh(12.0);
-          zm.position.set(zx, zy, zz);
-          scene.add(zm);
+          const zm = bossFxMesh('LaolaoBloodLeafZone', new THREE.Vector3(zx, zy, zz)); zm.userData.anim(0, 6);
           laolaoBloodLeafZones.push({ mesh: zm, x: zx, y: zy, z: zz, radius: 12.0, dps: sk.bloodLeafRain.dps || 1800, life: sk.bloodLeafRain.duration || 6.0, tick: 0.25 });
         }
         b.skillCooldown = 3.2;
@@ -25248,6 +25236,7 @@
         b.state = 'soul_siphon';
         b.subPhase = 'charge';
         b.stateTimer = 0;
+        spawnBossVfx('laoCharge', b.pos, sk.soulSiphon.chargeTime || 2.0, { follow: (e) => e.mesh.position.set(b.pos.x + Math.sin(b.rotY) * 1.6, b.pos.y + 6.8, b.pos.z + Math.cos(b.rotY) * 1.6) });
         AUDIO.bossCharge(true);
         showToast('🩸 【千手樹妖・精血噬魂】胸口血心蓄力 2 秒射出三道血鎖！快衝刺拉開超過 38 公尺掙斷（否則 4 秒狂抽 4,000 傷/秒並回血 15 萬）！！', 'warn');
       }
@@ -26591,20 +26580,12 @@
   let lavaBehemothBoss = null;
   const lavaFloorVents = [];         // 地板火焰（3孔，必有一孔在玩家腳下，3,500傷/秒）
   const lavaMeteorList = [];         // 岩漿流星（15顆 20×20m 華麗大隕石，每顆 10,000傷）
-  const lavaMeteorExplosions = [];   // 岩漿流星多層火山大爆炸（共享幾何＋自動釋放材質＋上限 7 防爆顯存！）
-  function _disposeLavaExplosion(ex) {
-    if (!ex || !ex.mesh) return;
-    scene.remove(ex.mesh);
-    if (ex.mesh.userData && ex.mesh.userData.disposeMats) {
-      ex.mesh.userData.disposeMats.forEach((m) => { if (m && m.dispose) m.dispose(); });
-    }
-  }
+  const lavaMeteorExplosions = [];   // 岩漿流星多層火山大爆炸（物件池重用＋上限 7）
+  function _disposeLavaExplosion(ex) { if (ex) _releaseEmpressMesh(ex.mesh); }
   function _pushLavaExplosion(pos, scaleVal = 1.0, duration = 1.35) {
     while (lavaMeteorExplosions.length >= 7) _disposeLavaExplosion(lavaMeteorExplosions.shift());
-    const ex = window.Entities3D.createLavaMeteorExplosionMesh();
-    if (scaleVal !== 1.0) ex.scale.setScalar(scaleVal);
-    ex.position.copy(pos);
-    scene.add(ex);
+    const ex = bossFxMesh('LavaMeteorExplosion', pos, scaleVal);
+    ex.userData.anim(0, 0);
     lavaMeteorExplosions.push({ mesh: ex, timer: 0, duration });
   }
   const lavaGrandEruptions = [];     // 四方大噴火（4方噴柱，5,000傷/秒，躲火柱左右兩側！）
@@ -26852,16 +26833,17 @@
     // 5. 玩家獎勵技【火・岩漿流星】更新
     for (let i = playerLavaMeteors.length - 1; i >= 0; i--) {
       const m = playerLavaMeteors[i];
+      if (m.warnMesh) m.warnMesh.userData.anim(Math.max(0, Math.min(1, 1 - (m.pos.y - m.target.y) / 110)), elapsed);
       if (m.delay > 0) { m.delay -= dt; continue; }
       if (!m.launched) { m.launched = true; m.mesh.visible = true; AUDIO.swordWave(); }
       m.pos.x += (m.vx || 0) * dt;
       m.pos.y -= m.speed * dt;
       m.pos.z += (m.vz || 0) * dt;
       m.mesh.position.copy(m.pos);
-      if (m.mesh.userData && m.mesh.userData.boulder) { m.mesh.userData.boulder.rotation.x += dt * 4.5; m.mesh.userData.boulder.rotation.y += dt * 3.2; }
+      m.mesh.userData.anim(elapsed);
       if (m.pos.y <= m.target.y + 4.0) {
-        scene.remove(m.mesh);
-        if (m.warnMesh) scene.remove(m.warnMesh);
+        _releaseEmpressMesh(m.mesh);
+        _releaseEmpressMesh(m.warnMesh);
         _pushLavaExplosion(m.target, 1.0, 1.35);
         AUDIO.bossHeavySlam();
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.2);
@@ -26931,15 +26913,13 @@
       const tz = player.pos.z + (fwdX * Math.sin(ang) + fwdZ * Math.cos(ang)) * dist;
       const ty = world.getHeightAt(tx, tz);
       const target = new THREE.Vector3(tx, ty, tz);
-      const warnMesh = window.Entities3D.createLavaMeteorWarnMesh();
-      warnMesh.position.copy(target);
-      scene.add(warnMesh);
-      const mesh = window.Entities3D.createLavaMeteorMesh();
+      const warnMesh = bossFxMesh('LavaMeteorWarn', target);
+      warnMesh.userData.anim(0, 0);
+      const mesh = bossFxMesh('LavaMeteor');
       const ox = -26, oz = -16;
       mesh.position.set(tx + ox, ty + 110, tz + oz);
       mesh.rotation.z = -0.22; mesh.rotation.x = 0.14;
       mesh.visible = false;
-      scene.add(mesh);
       const tFall = 110 / 128.0;
       playerLavaMeteors.push({ mesh, warnMesh, pos: new THREE.Vector3(tx + ox, ty + 110, tz + oz), vx: -ox / tFall, vz: -oz / tFall, target, speed: 128.0, delay: i * 0.22, launched: false, damage: dmg });
     }
@@ -27073,12 +27053,12 @@
   }
 
   function clearLavaBehemothEffects() {
-    while (lavaFloorVents.length) { const v = lavaFloorVents.pop(); if (v.mesh) scene.remove(v.mesh); }
-    while (lavaMeteorList.length) { const m = lavaMeteorList.pop(); if (m.mesh) scene.remove(m.mesh); if (m.warnMesh) scene.remove(m.warnMesh); }
+    while (lavaFloorVents.length) { const v = lavaFloorVents.pop(); _releaseEmpressMesh(v.mesh); }
+    while (lavaMeteorList.length) { const m = lavaMeteorList.pop(); _releaseEmpressMesh(m.mesh); _releaseEmpressMesh(m.warnMesh); }
     while (lavaMeteorExplosions.length) _disposeLavaExplosion(lavaMeteorExplosions.pop());
-    while (lavaGrandEruptions.length) { const g = lavaGrandEruptions.pop(); if (g.mesh) scene.remove(g.mesh); }
-    while (lavaHomingFireballs.length) { const f = lavaHomingFireballs.pop(); if (f.mesh) scene.remove(f.mesh); }
-    while (lavaHeavenPillars.length) { const h = lavaHeavenPillars.pop(); if (h.mesh) scene.remove(h.mesh); }
+    while (lavaGrandEruptions.length) _releaseEmpressMesh(lavaGrandEruptions.pop().mesh);
+    while (lavaHomingFireballs.length) _releaseEmpressMesh(lavaHomingFireballs.pop().mesh);
+    while (lavaHeavenPillars.length) _releaseEmpressMesh(lavaHeavenPillars.pop().mesh);
     if (lavaMagmaBeamMesh) lavaMagmaBeamMesh.visible = false;
     if (lavaMagmaImpactMesh) lavaMagmaImpactMesh.visible = false;
   }
@@ -27329,10 +27309,8 @@
       const ox = centerPos.x - dx * distFromCenter;
       const oz = centerPos.z - dz * distFromCenter;
       const oy = world.getHeightAt(ox, oz) + 3.5;
-      const mesh = window.Entities3D.createGrandEruptionPillarMesh();
-      mesh.position.set(ox, oy, oz);
+      const mesh = bossFxMesh('GrandEruptionPillar', new THREE.Vector3(ox, oy, oz)); mesh.userData.anim(0, 0.95, 9);
       mesh.lookAt(new THREE.Vector3(ox + dx * 60, oy, oz + dz * 60));
-      scene.add(mesh);
       lavaGrandEruptions.push({
         mesh, origin: new THREE.Vector3(ox, oy, oz),
         dir: new THREE.Vector3(dx, 0, dz),
@@ -27349,16 +27327,8 @@
     for (let i = lavaFloorVents.length - 1; i >= 0; i--) {
       const v = lavaFloorVents[i];
       v.elapsed += dt;
-      const u = v.mesh.userData;
-      if (v.elapsed < v.warnDur) {
-        if (u && u.crater) u.crater.rotation.z += dt * 4.5;
-      } else {
-        if (u && u.pillarGrp) {
-          u.pillarGrp.visible = true;
-          u.core.rotation.y += dt * 8.0;
-          u.mid.rotation.y -= dt * 6.0;
-          if (u.rings) u.rings.forEach((rg) => { rg.phase = (rg.phase + dt * 1.8) % 1.0; rg.mesh.position.y = 2 + rg.phase * 34; });
-        }
+      v.mesh.userData.anim(v.elapsed, v.warnDur, v.warnDur + v.duration);
+      if (v.elapsed >= v.warnDur) {
         v.tick -= dt;
         if (v.tick <= 0 && !player.dead) {
           v.tick = 0.25;
@@ -27367,19 +27337,13 @@
           }
         }
       }
-      if (v.elapsed >= v.warnDur + v.duration) { scene.remove(v.mesh); lavaFloorVents.splice(i, 1); }
+      if (v.elapsed >= v.warnDur + v.duration) { _releaseEmpressMesh(v.mesh); lavaFloorVents.splice(i, 1); }
     }
 
     // 2. 更新 20×20 岩漿流星雨（15 顆斜射劃破火山蒼穹＋動態收縮鎖定圈＋零卡頓大爆炸！）
     for (let i = lavaMeteorList.length - 1; i >= 0; i--) {
       const m = lavaMeteorList[i];
-      if (m.warnMesh && m.warnMesh.userData) {
-        if (m.warnMesh.userData.disc) m.warnMesh.userData.disc.rotation.z += dt * 3.8;
-        if (m.warnMesh.userData.innerRing) {
-          const frac = Math.max(0.15, Math.min(1.6, (m.pos.y - m.target.y) / 90.0));
-          m.warnMesh.userData.innerRing.scale.setScalar(frac);
-        }
-      }
+      m.warnMesh.userData.anim(Math.max(0, Math.min(1, 1 - (m.pos.y - m.target.y) / 130)), elapsed);
       if (m.delay > 0) {
         m.delay -= dt;
         continue;
@@ -27389,14 +27353,10 @@
       m.pos.y -= m.speed * dt;
       m.pos.z += (m.vz || 0) * dt;
       m.mesh.position.copy(m.pos);
-      const u = m.mesh.userData;
-      if (u) {
-        if (u.boulder) { u.boulder.rotation.x += dt * 4.2; u.boulder.rotation.y += dt * 3.5; }
-        if (u.rings) u.rings.forEach((rg, idx) => rg.rotation.z += dt * (6 + idx * 3));
-      }
+      m.mesh.userData.anim(elapsed + i);
       if (m.pos.y <= m.target.y + 4.0) {
-        scene.remove(m.mesh);
-        if (m.warnMesh) scene.remove(m.warnMesh);
+        _releaseEmpressMesh(m.mesh);
+        _releaseEmpressMesh(m.warnMesh);
         _pushLavaExplosion(m.target, 1.0, 1.3);
         AUDIO.bossHeavySlam();
         camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.2);
@@ -27412,15 +27372,7 @@
       const ex = lavaMeteorExplosions[i];
       ex.timer += dt;
       const p = Math.min(1, ex.timer / ex.duration);
-      const u = ex.mesh.userData;
-      if (u) {
-        u.dome.scale.setScalar(1 + p * 1.9); u.dome.material.opacity = 0.72 * (1 - p);
-        u.innerDome.scale.setScalar(1 + p * 2.2); u.innerDome.material.opacity = 0.92 * (1 - p);
-        u.pillar.scale.set(1 + p * 0.7, 1 + p * 0.5, 1 + p * 0.7); u.pillar.material.opacity = 0.78 * (1 - p);
-        u.cap.scale.set(1.3 + p * 1.0, 0.52 + p * 0.35, 1.3 + p * 1.0); u.cap.material.opacity = 0.68 * (1 - p);
-        u.rings.forEach((r, idx) => { r.scale.setScalar(1 + p * (2.5 + idx * 0.6)); r.material.opacity = 0.92 * (1 - p); });
-        u.chunks.forEach((c) => { c.mesh.position.x += c.vx * dt; c.mesh.position.y += c.vy * dt; c.mesh.position.z += c.vz * dt; c.vy -= 42 * dt; });
-      }
+      ex.mesh.userData.anim(p, ex.timer);
       if (p >= 1) { _disposeLavaExplosion(ex); lavaMeteorExplosions.splice(i, 1); }
     }
 
@@ -27428,19 +27380,8 @@
     for (let i = lavaGrandEruptions.length - 1; i >= 0; i--) {
       const g = lavaGrandEruptions[i];
       g.elapsed += dt;
-      const u = g.mesh.userData;
-      if (g.elapsed < g.warnTimer) {
-        if (u && u.warnStrip) u.warnStrip.material.opacity = 0.25 + Math.sin(elapsed * 26) * 0.18;
-      } else {
-        if (u && u.warnStrip) u.warnStrip.visible = false;
-        if (u && u.borderL) u.borderL.visible = false;
-        if (u && u.borderR) u.borderR.visible = false;
-        if (u && u.beamGrp) {
-          u.beamGrp.visible = true;
-          u.core.rotation.y += dt * 10.0;
-          u.mid.rotation.y -= dt * 7.0;
-          if (u.jetRings) u.jetRings.forEach((jr) => { jr.phase = (jr.phase + dt * 2.4) % 1.0; jr.mesh.position.z = jr.phase * 118; });
-        }
+      g.mesh.userData.anim(g.elapsed, g.warnTimer, g.warnTimer + g.duration);
+      if (g.elapsed >= g.warnTimer) {
         g.tick -= dt;
         if (g.tick <= 0 && !player.dead) {
           g.tick = 0.25;
@@ -27452,7 +27393,7 @@
           }
         }
       }
-      if (g.elapsed >= g.warnTimer + g.duration) { scene.remove(g.mesh); lavaGrandEruptions.splice(i, 1); }
+      if (g.elapsed >= g.warnTimer + g.duration) { _releaseEmpressMesh(g.mesh); lavaGrandEruptions.splice(i, 1); }
     }
 
     // 5. 更新 3 顆追蹤火球（撞擊大爆炸 3,000 傷！）
@@ -27470,17 +27411,16 @@
       f.pos.y = world.getHeightAt(f.pos.x, f.pos.z) + 2.6;
       f.mesh.position.copy(f.pos);
       f.mesh.lookAt(f.pos.clone().add(f.dir));
-      if (f.mesh.userData) { f.mesh.userData.ringA.rotation.z += dt * 9; f.mesh.userData.ringB.rotation.y += dt * 7; }
+      f.mesh.userData.anim(f.life);
       if (!player.dead && Math.hypot(player.pos.x - f.pos.x, player.pos.z - f.pos.z) <= 5.2) {
         if (player.dashTimer <= 0) damagePlayer(f.damage, '🔥 熔岩巨獸・追蹤火球爆炸');
-        spawnRingVfx(f.pos, 1.5, 16.0, 0xff6208, 0.95, 0.3);
-        spawnSparkBurst(f.pos, 0xffe066, 14, 18.0);
+        _pushLavaExplosion(new THREE.Vector3(f.pos.x, f.pos.y - 2.6, f.pos.z), 0.42, 0.8);
         AUDIO.bossHeavySlam();
-        scene.remove(f.mesh);
+        _releaseEmpressMesh(f.mesh);
         lavaHomingFireballs.splice(i, 1);
         continue;
       }
-      if (f.life <= 0) { scene.remove(f.mesh); lavaHomingFireballs.splice(i, 1); }
+      if (f.life <= 0) { _releaseEmpressMesh(f.mesh); lavaHomingFireballs.splice(i, 1); }
     }
 
     // 6. 更新炎魔天火巨柱（5,000 傷/秒！）
@@ -27492,14 +27432,8 @@
       if (td > 0.5) { const mv = Math.min(td, 13.5 * dt); h.pos.x += (tx / td) * mv; h.pos.z += (tz / td) * mv; }
       h.pos.y = world.getHeightAt(h.pos.x, h.pos.z);
       h.mesh.position.copy(h.pos);
-      const hu = h.mesh.userData;
-      if (hu) {
-        if (hu.crater) hu.crater.rotation.z += dt * 4.0;
-        if (hu.skyArray) hu.skyArray.rotation.y -= dt * 3.6;
-        if (hu.core) hu.core.rotation.y += dt * 9.0;
-        if (hu.mid) hu.mid.rotation.y -= dt * 6.5;
-        if (hu.dropRings) hu.dropRings.forEach((dr) => { dr.phase = (dr.phase + dt * 1.9) % 1.0; dr.mesh.position.y = 70.0 * (1 - dr.phase); });
-      }
+      h.age = (h.age || 0) + dt;
+      h.mesh.userData.anim(h.age, h.age + h.life);
       h.tick -= dt;
       if (h.tick <= 0 && !player.dead) {
         h.tick = 0.25;
@@ -27507,7 +27441,7 @@
           damagePlayer(Math.round(h.dps * 0.25), '☄️ 熔岩巨獸・天火');
         }
       }
-      if (h.life <= 0) { scene.remove(h.mesh); lavaHeavenPillars.splice(i, 1); }
+      if (h.life <= 0) { _releaseEmpressMesh(h.mesh); lavaHeavenPillars.splice(i, 1); }
     }
 
     if (!b.alive) {
@@ -27623,9 +27557,12 @@
       if (td > 0.1) { const mv = Math.min(td, 32.0 * dt); b.breathAim.x += (tx / td) * mv; b.breathAim.z += (tz / td) * mv; }
       b.breathAim.y = world.getHeightAt(b.breathAim.x, b.breathAim.z) + 1.2;
       const mouth = new THREE.Vector3(b.pos.x + Math.sin(b.rotY) * 8.5, b.pos.y + 7.4, b.pos.z + Math.cos(b.rotY) * 8.5);
-      if (!lavaMagmaBeamMesh) { lavaMagmaBeamMesh = window.Entities3D.createRocSolarBeamMesh(); scene.add(lavaMagmaBeamMesh); }
-      if (!lavaMagmaImpactMesh) { lavaMagmaImpactMesh = window.Entities3D.createRocBeamImpactMesh(); scene.add(lavaMagmaImpactMesh); }
-      _animateRocSolarBeam(lavaMagmaBeamMesh, lavaMagmaImpactMesh, mouth, b.breathAim, dt, elapsed);
+      if (!lavaMagmaBeamMesh) { lavaMagmaBeamMesh = window.Entities3D.createLavaBreathMesh(); scene.add(lavaMagmaBeamMesh); }
+      if (!lavaMagmaImpactMesh) { lavaMagmaImpactMesh = window.Entities3D.createLavaBreathImpactMesh(); scene.add(lavaMagmaImpactMesh); }
+      lavaMagmaBeamMesh.visible = lavaMagmaImpactMesh.visible = true;
+      lavaMagmaBeamMesh.position.copy(mouth); lavaMagmaBeamMesh.lookAt(b.breathAim); lavaMagmaBeamMesh.scale.z = Math.max(1, mouth.distanceTo(b.breathAim));
+      lavaMagmaImpactMesh.position.copy(b.breathAim);
+      lavaMagmaBeamMesh.userData.anim(b.stateTimer); lavaMagmaImpactMesh.userData.anim(b.stateTimer);
       b.breathTick -= dt;
       if (b.breathTick <= 0 && !player.dead) {
         b.breathTick = 0.25;
@@ -27687,8 +27624,7 @@
           new THREE.Vector3(player.pos.x - 18, world.getHeightAt(player.pos.x - 18, player.pos.z + 12), player.pos.z + 12)
         ];
         ventPos.forEach((vp) => {
-          const vm = window.Entities3D.createLavaFloorVentMesh();
-          vm.position.copy(vp); scene.add(vm);
+          const vm = bossFxMesh('LavaFloorVent', vp); vm.userData.anim(0, 0.7, 9);
           lavaFloorVents.push({ mesh: vm, pos: vp, warnDur: 0.7, duration: sk.floorFlames.duration || 5.5, elapsed: 0, tick: 0.2, dps: sk.floorFlames.dps || 3500 });
         });
         b.skillCooldown = 3.2;
@@ -27709,14 +27645,13 @@
           const tz = (k % 4 === 0 ? player.pos.z : center.z) + Math.sin(ang) * rad;
           const ty = world.getHeightAt(tx, tz);
           const target = new THREE.Vector3(tx, ty, tz);
-          const wm = window.Entities3D.createLavaMeteorWarnMesh();
-          wm.position.copy(target); scene.add(wm);
-          const mm = window.Entities3D.createLavaMeteorMesh();
+          const wm = bossFxMesh('LavaMeteorWarn', target); wm.userData.anim(0, 0);
+          const mm = bossFxMesh('LavaMeteor');
           const ox = -34 + (k % 3) * 8, oz = -22 + (k % 2) * 12;
           const tFall = 130 / 124.0;
           mm.position.set(tx + ox, ty + 130, tz + oz);
           mm.rotation.z = -ox * 0.008; mm.rotation.x = oz * 0.008;
-          mm.visible = false; scene.add(mm);
+          mm.visible = false;
           lavaMeteorList.push({ mesh: mm, warnMesh: wm, pos: new THREE.Vector3(tx + ox, ty + 130, tz + oz), vx: -ox / tFall, vz: -oz / tFall, target, speed: 124.0, delay: k * 0.28, launched: false, damage: sk.lavaMeteors.damage || 10000 });
         }
         b.roarTimer = 0.85;
@@ -27731,10 +27666,8 @@
         showToast('🌋🔥 【熔岩巨獸・大噴火】四方齊開巨大噴火孔（每秒 5,000 傷）！快躲到火柱左右兩側安全空隙！！', 'warn');
       } else if (chosen === 'heaven_fire') {
         b.roarTimer = 0.85;
-        const hpMesh = window.Entities3D.createLavaHeavenFirePillarMesh();
         const hpPos = new THREE.Vector3(player.pos.x, world.getHeightAt(player.pos.x, player.pos.z), player.pos.z);
-        hpMesh.position.copy(hpPos);
-        scene.add(hpMesh);
+        const hpMesh = bossFxMesh('LavaHeavenFirePillar', hpPos); hpMesh.userData.anim(0, 5);
         lavaHeavenPillars.push({ mesh: hpMesh, pos: hpPos, life: sk.heavenFire.duration || 5.0, tick: 0.2, dps: sk.heavenFire.dps || 5000 });
         b.skillCooldown = 3.8;
         AUDIO.bossCharge(true);
@@ -27743,8 +27676,7 @@
         const mouth = new THREE.Vector3(b.pos.x + Math.sin(b.rotY) * 8.5, b.pos.y + 7.2, b.pos.z + Math.cos(b.rotY) * 8.5);
         for (let k = -1; k <= 1; k++) {
           const ang = b.rotY + k * 0.45;
-          const fm = window.Entities3D.createLavaHomingFireballMesh();
-          fm.position.copy(mouth); scene.add(fm);
+          const fm = bossFxMesh('LavaHomingFireball', mouth);
           lavaHomingFireballs.push({
             mesh: fm, pos: mouth.clone(),
             dir: new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)),
@@ -27797,8 +27729,8 @@
   }
 
   // opts：rotY、scale、follow(e) 每幀更新位置、以及各特效自己的參數
-  function spawnEmpressVfx(kind, pos, life, opts = {}) {
-    if (empressVfx.length >= EMPRESS_VFX_MAX) _releaseEmpressMesh(empressVfx.shift().mesh);
+  function spawnEmpressVfx(kind, pos, life, opts = {}, list = empressVfx) {
+    if (list.length >= EMPRESS_VFX_MAX) _releaseEmpressMesh(list.shift().mesh);
     const mesh = _acquireEmpressMesh(`fx_${kind}`, () => window.Entities3D.createEmpressFx(kind));
     mesh.position.set(pos.x, pos.y, pos.z);
     mesh.rotation.y = opts.rotY || 0;
@@ -27806,18 +27738,28 @@
     const e = { mesh, age: 0, life, opts };
     if (opts.follow) opts.follow(e);
     mesh.userData.anim(0, 0, simElapsed, opts);
-    empressVfx.push(e);
+    list.push(e);
     return e;
   }
 
-  function updateEmpressVfx(dt, elapsed) {
-    for (let i = empressVfx.length - 1; i >= 0; i--) {
-      const e = empressVfx[i];
+  function updateEmpressVfx(dt, elapsed, list = empressVfx) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const e = list[i];
       e.age += dt;
-      if (e.age >= e.life) { _releaseEmpressMesh(e.mesh); empressVfx.splice(i, 1); continue; }
+      if (e.age >= e.life) { _releaseEmpressMesh(e.mesh); list.splice(i, 1); continue; }
       if (e.opts.follow) e.opts.follow(e);
       e.mesh.userData.anim(e.age / e.life, e.age, elapsed, e.opts);
     }
+  }
+
+  // 其他 Boss 共用的特效：spawnBossVfx 播完自動回收；bossFxMesh 由呼叫端自己控制，用完 _releaseEmpressMesh
+  const bossFxList = [];
+  const spawnBossVfx = (kind, pos, life, opts = {}) => spawnEmpressVfx(kind, pos, life, opts, bossFxList);
+  function bossFxMesh(name, pos, scale = 1) {
+    const m = _acquireEmpressMesh(`boss_${name}`, window.Entities3D[`create${name}Mesh`]);
+    if (pos) m.position.copy(pos);
+    m.scale.setScalar(scale); m.rotation.set(0, 0, 0); m.visible = true;
+    return m;
   }
 
   function initNineTailEmpressBoss() {
@@ -38673,6 +38615,8 @@
   }
 
   function updateProjectilesAndVfx(dt, elapsed) {
+    if (window.Entities3D.tickBossFx) window.Entities3D.tickBossFx(elapsed);
+    if (bossFxList.length) updateEmpressVfx(dt, elapsed, bossFxList);
     updateVastOceanAndPanguAxe(dt, elapsed);
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];

@@ -1935,7 +1935,7 @@ window.GAME_DATA = (() => {
       shortName: '熔岩小石頭怪',
       title: '地心火山小怪',
       maxHp: 50000,          // 血量 5 萬！
-      attack: 5000,          // 傷害 5,000！
+      damage: 5000,          // 傷害 5,000！
       exp: 9500,
       spiritStones: 35000,
       moveSpeed: 9.2,

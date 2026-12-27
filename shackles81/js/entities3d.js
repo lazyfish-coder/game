@@ -13909,103 +13909,6 @@ window.Entities3D = (() => {
   }
 
   // 【千手抓天 / 鬼手連拍】蒼白枯木巨爪鬼手
-  function createLaolaoGhostHandMesh(scale = 1.0) {
-    const sh = _getLaolaoShared();
-    const grp = new THREE.Group();
-    const warn = new THREE.Mesh(
-      new THREE.RingGeometry(1.8, 3.0, 20),
-      new THREE.MeshBasicMaterial({ color: 0xff3b4a, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false })
-    );
-    warn.rotation.x = -Math.PI * 0.5; warn.position.y = 0.14;
-    const hand = new THREE.Group();
-    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 4.2, 6), sh.barkMat); forearm.position.y = 2.1;
-    const palm = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), sh.paleWoodMat); palm.position.y = 4.5;
-    hand.add(forearm, palm);
-    for (let i = -2; i <= 2; i++) {
-      const f = new THREE.Mesh(new THREE.ConeGeometry(0.16, 2.1, 4), sh.paleWoodMat);
-      f.position.set(i * 0.34, 5.8, Math.abs(i) * 0.12); f.rotation.z = -i * 0.18; f.rotation.x = 0.28;
-      hand.add(f);
-    }
-    hand.scale.set(scale, 0.04, scale);
-    grp.add(warn, hand);
-    grp.userData = { warn, hand, targetScale: scale };
-    return grp;
-  }
-
-  // 【萬藤穿心】血色荊棘吸魂藤蔓牢籠
-  function createLaolaoBloodVineMesh() {
-    const sh = _getLaolaoShared();
-    const grp = new THREE.Group();
-    for (let i = 0; i < 4; i++) {
-      const r = new THREE.Mesh(new THREE.TorusGeometry(1.05 - i * 0.04, 0.14, 6, 18), sh.bloodVineMat);
-      r.rotation.x = Math.PI * 0.5 + (i % 2 === 0 ? 0.25 : -0.25);
-      r.position.y = 0.45 + i * 0.48;
-      grp.add(r);
-    }
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI * 2;
-      const th = new THREE.Mesh(new THREE.ConeGeometry(0.18, 2.4, 4), sh.crimsonGlowMat);
-      th.position.set(Math.cos(a) * 1.0, 1.2, Math.sin(a) * 1.0);
-      grp.add(th);
-    }
-    return grp;
-  }
-
-  // 【血雨凋零】暗紅血葉毒雨區域
-  function createLaolaoBloodLeafZoneMesh(radius = 12.0) {
-    const grp = new THREE.Group();
-    const disc = new THREE.Mesh(
-      new THREE.CircleGeometry(radius, 28),
-      new THREE.MeshBasicMaterial({ color: 0x8f0d1b, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false })
-    );
-    disc.rotation.x = -Math.PI * 0.5; disc.position.y = 0.18;
-    const rim = new THREE.Mesh(
-      new THREE.RingGeometry(radius - 0.8, radius, 28),
-      new THREE.MeshBasicMaterial({ color: 0xff3b4a, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false })
-    );
-    rim.rotation.x = -Math.PI * 0.5; rim.position.y = 0.22;
-    const leaves = [];
-    const lGeo = new THREE.BoxGeometry(0.7, 0.08, 1.1);
-    const lMat = new THREE.MeshBasicMaterial({ color: 0xff2a3c });
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const rr = (0.2 + (i % 4) * 0.22) * radius;
-      const lf = new THREE.Mesh(lGeo, lMat);
-      lf.position.set(Math.cos(a) * rr, 2 + (i % 6) * 2.2, Math.sin(a) * rr);
-      grp.add(lf);
-      leaves.push(lf);
-    }
-    grp.add(disc, rim);
-    grp.userData = { leaves };
-    return grp;
-  }
-
-  // 【精血噬魂】3 條血色吸魂鎖鏈光束
-  function createLaolaoSoulSiphonBeamMesh() {
-    const grp = new THREE.Group();
-    const mat1 = new THREE.MeshBasicMaterial({ color: 0xff1e36, transparent: true, opacity: 0.86, side: THREE.DoubleSide, depthWrite: false });
-    const mat2 = new THREE.MeshBasicMaterial({ color: 0xffa6b0, transparent: true, opacity: 0.92, depthWrite: false });
-    for (let i = -1; i <= 1; i++) {
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.0, 6, 1, true), i === 0 ? mat2 : mat1);
-      b.rotation.x = Math.PI * 0.5;
-      b.position.set(i * 0.55, Math.abs(i) * 0.35, 0.5);
-      grp.add(b);
-    }
-    return grp;
-  }
-
-  // 【枯木替身】15 萬血假樹分身（打錯爆毒霧！）
-  function createLaolaoDecoyMesh() {
-    const sh = _getLaolaoShared();
-    const grp = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.8, 7.5, 8), sh.barkMat); trunk.position.y = 3.75;
-    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), sh.paleWoodMat); head.position.set(0, 8.2, 0.5);
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), sh.emeraldGlowMat); eyeL.position.set(-0.3, 8.3, 1.2);
-    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), sh.emeraldGlowMat); eyeR.position.set(0.3, 8.3, 1.2);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.2, 6, 20), sh.bloodVineMat); ring.position.set(0, 6.2, -1.1);
-    grp.add(trunk, head, eyeL, eyeR, ring);
-    return grp;
-  }
 
   // 【十歲屠村之夜】夢魘黑衣神秘人剪影（10 萬血 · 揮出 4,500 傷赤金斬擊！）
   function createNightmareShadowSilhouetteMesh() {
@@ -15257,203 +15160,134 @@ window.Entities3D = (() => {
   }
 
   // 【地板火焰 V2】（快取熔岩裂口＋流動火焰貼圖沖天火柱＋4道高速上升火環！）
+  // 流星預警：方框＝實際判定（±10.5m），內圈隨隕石接近而填滿
+  const _texLavaWarn = () => _efxCanvasTex('lavawarn', 512, (g, s) => {
+    const h = s / 2; g.strokeStyle = '#fff'; g.fillStyle = '#fff';
+    for (const [w, a] of [[26, 0.15], [14, 0.35], [5, 1]]) { g.globalAlpha = a; g.lineWidth = w; g.strokeRect(16, 16, s - 32, s - 32); g.beginPath(); g.arc(h, h, h * 0.8, 0, Math.PI * 2); g.stroke(); }
+    g.globalAlpha = 0.9; g.translate(h, h);
+    for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(h * 0.93, h * 0.93); g.lineTo(h * 0.56, h * 0.93); g.lineTo(h * 0.93, h * 0.56); g.fill(); }
+    for (let i = 0; i < 24; i++) { g.rotate(Math.PI / 12); g.fillRect(h * 0.68, -3, h * (i % 3 ? 0.05 : 0.1), 6); }
+  });
+
+  // 【地板火焰】判定半徑 7.8m：anim(age, warn, total)
   function createLavaFloorVentMesh() {
-    const G = _getLavaSharedGeos();
-    const grp = new THREE.Group();
-    const flameTex = _getLavaFlameScrollTex();
-    const crater = new THREE.Mesh(G.ventCrater, new THREE.MeshBasicMaterial({ map: _getLavaVentCraterTex(), transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false }));
-    crater.rotation.x = -Math.PI * 0.5; crater.position.y = 0.22;
-    const rim = new THREE.Mesh(G.ventRim, new THREE.MeshLambertMaterial({ color: 0x261816 }));
-    rim.rotation.x = Math.PI * 0.5; rim.position.y = 0.5;
-
-    const pillarGrp = new THREE.Group();
-    const core = new THREE.Mesh(G.ventCore, new THREE.MeshBasicMaterial({ map: flameTex, color: 0xfff8cc, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false }));
-    core.position.y = 19;
-    const mid = new THREE.Mesh(G.ventMid, new THREE.MeshBasicMaterial({ map: flameTex, color: 0xff8c14, transparent: true, opacity: 0.76, side: THREE.DoubleSide, depthWrite: false }));
-    mid.position.y = 20;
-    const outer = new THREE.Mesh(G.ventOuter, new THREE.MeshBasicMaterial({ map: flameTex, color: 0xe62e08, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false }));
-    outer.position.y = 21;
-    const rings = [];
-    const rMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.85, depthWrite: false });
-    for (let r = 0; r < 4; r++) {
-      const rg = new THREE.Mesh(G.ventRing, rMat);
-      rg.rotation.x = Math.PI * 0.5; rg.position.y = 4 + r * 9;
-      pillarGrp.add(rg);
-      rings.push({ mesh: rg, phase: r / 4 });
-    }
-    pillarGrp.add(core, mid, outer);
-    pillarGrp.visible = false;
-    grp.add(crater, rim, pillarGrp);
-    grp.userData = { crater, pillarGrp, core, mid, outer, rings };
-    return grp;
+    const f = _efx();
+    const pool = _fxAdd(f, 'pool', _gFlat(), 'fire', { s: 3, bias: 0.1 }), ring = f.mesh(_gFlat(), 0xffc24a, 0, _texRing()), gl = f.mesh(_gFlat(), 0xff5a10, 0, _texGlow());
+    const out = _fxAdd(f, 'flame', _gVase(), 'fire', { p: 7, s: 2.4, spd: 2.6, tip: 0.75, bias: 0.35, b: 0.5 }), mid = _fxAdd(f, 'flame', _gVase(), 'fire', { p: 5, s: 2, spd: 3.4, tip: 0.6, bias: 0.55, b: 0.4 }), core = _fxAdd(f, 'flame', _gCyl(), 'gold', { p: 4, s: 1.6, spd: 4.2, tip: 0.5, bias: 0.7, rim: 1.8, b: 0.5 });
+    const em = f.points(_gCloud('column', 70), 0xffb03c, 0, 1.5), deb = _fxDebris(f, 10, new THREE.MeshBasicMaterial({ color: 0xff7a1c }), 0.8, 17), shock = f.mesh(_gFlat(), 0xffe08a, 0, _texRing());
+    pool.position.y = 0.3; pool.scale.set(16.4, 1, 16.4); ring.position.y = 0.4; gl.position.y = 0.25; gl.scale.set(30, 1, 30); shock.position.y = 0.5;
+    f.g.userData.anim = (age, warn, total) => {
+      const w = _sat(age / warn), t = age - warn, k = t > 0 ? _easeOut(t / 0.3) * _sat((total - age) / 0.45) : 0;
+      pool.fill(t > 0 ? 1 : 0.1 + w * 0.88); pool.o((0.35 + w * 0.65) * _sat((total - age) / 0.45)); _setRingR(ring, 7.8 + (1 - w) * 7); ring.material.opacity = t > 0 ? 0 : w;
+      gl.material.opacity = t > 0 ? k * 0.7 : w * 0.3;
+      const fl = 1 + Math.sin(age * 23) * 0.05, h = 42 * k * fl + 0.1;
+      out.scale.set(8.6 * fl, h, 8.6 * fl); mid.scale.set(6.2, h * 0.86, 6.2); core.scale.set(2.6, h * 0.7, 2.6);
+      [out, mid, core].forEach((m) => { m.position.y = m.scale.y / 2; }); out.o(k); mid.o(k); core.o(k);
+      em.scale.set(8, 36, 8); em.position.y = t > 0 ? (t * 22) % 9 : 0; em.rotation.y = age * 2; em.material.opacity = k * 0.95;
+      const b = _sat(t / 0.9); shock.visible = t > 0 && b < 1; _setRingR(shock, 6 + _easeOut(b) * 13); shock.material.opacity = 1 - b; deb(t > 0 && t < 1.5 ? t : 9);
+    };
+    return f.g;
   }
 
-  // 【岩漿流星 V2】（共享幾何＋熔岩龜裂紋理 20×20 巨隕石＋流動火焰彗尾＋3道旋轉大氣火環！）
+  // 【岩漿流星】熔岩巨岩＋包覆烈焰＋長尾：anim(age)
   function createLavaMeteorMesh() {
-    const G = _getLavaSharedGeos();
-    const grp = new THREE.Group();
-    const crustTex = _getLavaCrustTex();
-    const flameTex = _getLavaFlameScrollTex();
-    const rockMat = new THREE.MeshStandardMaterial({ map: crustTex, color: 0xd98a72, emissive: 0xb82c06, emissiveIntensity: 0.72, roughness: 0.76 });
-    const boulder = new THREE.Mesh(G.meteorBoulder, rockMat);
-    const magmaCore = new THREE.Mesh(G.meteorWire, new THREE.MeshBasicMaterial({ color: 0xff7b14, wireframe: true }));
-    const innerGlow = new THREE.Mesh(G.meteorCore, new THREE.MeshBasicMaterial({ color: 0xffa818 }));
-    const tailCore = new THREE.Mesh(G.meteorTailCore, new THREE.MeshBasicMaterial({ map: flameTex, color: 0xfff4b8, transparent: true, opacity: 0.84, side: THREE.DoubleSide, depthWrite: false }));
-    tailCore.position.y = 19;
-    const tailOuter = new THREE.Mesh(G.meteorTailOuter, new THREE.MeshBasicMaterial({ map: flameTex, color: 0xff4808, transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false }));
-    tailOuter.position.y = 25;
-    const rings = [];
-    const ringMatA = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.86, depthWrite: false });
-    const ringMatB = new THREE.MeshBasicMaterial({ color: 0xff5a12, transparent: true, opacity: 0.76, depthWrite: false });
-    for (let i = 0; i < 3; i++) {
-      const rg = new THREE.Mesh(G.meteorRing, i === 0 ? ringMatA : ringMatB);
-      rg.rotation.x = Math.PI * 0.5; rg.position.y = 5 + i * 9;
-      rg.scale.setScalar(1 + i * 0.22);
-      grp.add(rg); rings.push(rg);
-    }
-    grp.add(innerGlow, boulder, magmaCore, tailCore, tailOuter);
-    grp.userData = { boulder, magmaCore, tailOuter, rings };
-    return grp;
+    const f = _efx();
+    const boulder = new THREE.Mesh(_getLavaSharedGeos().meteorBoulder, new THREE.MeshStandardMaterial({ map: _getLavaCrustTex(), color: 0xd98a72, emissive: 0xc83206, emissiveIntensity: 0.9, roughness: 0.76 })); f.g.add(boulder);
+    const gl = f.sprite(0xff6a18, 0.75, 52), sheath = _fxAdd(f, 'flame', _gBall(), 'fire', { p: 7, s: 3, spd: 2.8, tip: -0.55, bias: -0.18, rim: 0.4, a: 0.01, b: 0.01 });
+    const t1 = _fxAdd(f, 'flame', _gSpike(), 'fire', { p: 7, s: 2.6, spd: 4, tip: 0.55, bias: 0.45, b: 0.6 }), t2 = _fxAdd(f, 'flame', _gSpike(), 'gold', { p: 5, s: 2, spd: 5, tip: 0.7, bias: 0.6, rim: 1.8, b: 0.6 });
+    const nose = f.sprite(0xffb050, 0.6, 24), em = f.points(_gCloud('column', 60), 0xffa030, 0.95, 2.2);
+    sheath.scale.setScalar(10.8); t1.scale.set(12.4, 78, 12.4); t1.position.y = 37; t2.scale.set(7.4, 52, 7.4); t2.position.y = 25; nose.position.y = -7; em.scale.set(11, 70, 11);
+    f.g.userData = { boulder, anim: (age) => { boulder.rotation.set(age * 4.2, age * 3.5, 0); em.position.y = 4 + (age * 60) % 14; em.rotation.y = age * 5; gl.material.opacity = 0.65 + Math.sin(age * 30) * 0.12; } };
+    return f.g;
   }
 
-  // 【20×20m 岩漿流星落地預警陣 V2】（快取熔岩符文陣＋收縮鎖定內環＋沖天紅光柱！）
+  // 【流星落點預警】anim(p, elapsed)，p＝0..1 越接近落地
   function createLavaMeteorWarnMesh() {
-    const G = _getLavaSharedGeos();
-    const grp = new THREE.Group();
-    const disc = new THREE.Mesh(G.warnDisc, new THREE.MeshBasicMaterial({ map: _getLavaMeteorWarnTex(), transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false }));
-    disc.rotation.x = -Math.PI * 0.5; disc.position.y = 0.24;
-    const innerRing = new THREE.Mesh(G.warnInnerRing, new THREE.MeshBasicMaterial({ color: 0xfff5a8, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false }));
-    innerRing.rotation.x = -Math.PI * 0.5; innerRing.position.y = 0.28;
-    const shaft = new THREE.Mesh(G.warnShaft, new THREE.MeshBasicMaterial({ color: 0xff6a18, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }));
-    shaft.position.y = 28;
-    grp.add(disc, innerRing, shaft);
-    grp.userData = { disc, innerRing, shaft };
-    return grp;
+    const f = _efx();
+    const fr = f.mesh(_gFlat(), 0xff9a2e, 0, _texLavaWarn()), pool = _fxAdd(f, 'pool', _gFlat(), 'fire', { s: 3.2, bias: 0 }), shaft = _fxAdd(f, 'flame', _gCyl(), 'fire', { p: 5, s: 3, spd: -2.6, tip: 0.2, bias: 0.05, a: 0.02, b: 0.8 });
+    fr.scale.set(22.6, 1, 22.6); fr.position.y = 0.42; pool.scale.set(20, 1, 20); pool.position.y = 0.34; shaft.scale.set(2.6, 60, 2.6); shaft.position.y = 30;
+    f.g.userData.anim = (p, el) => { fr.material.opacity = 0.55 + p * 0.3 + Math.sin(el * (10 + p * 22)) * 0.15; pool.fill(0.08 + p * 0.92); pool.o(0.35 + p * 0.65); shaft.o(0.45 + p * 0.4); };
+    return f.g;
   }
 
-  // 【岩漿流星 V2 火山大爆炸】（零幾何洩漏共享模型＋流動火焰 50m 蘑菇火柱＋4道熔岩衝擊環＋10塊飛濺火岩！）
+  // 【火山大爆炸】白熱閃光 → 翻騰火球 → 蘑菇火柱 → 灼裂地面；anim(p, age)
   function createLavaMeteorExplosionMesh() {
-    const G = _getLavaSharedGeos();
-    const grp = new THREE.Group();
-    const flameTex = _getLavaFlameScrollTex();
-    const domeMat = new THREE.MeshBasicMaterial({ color: 0xff5508, transparent: true, opacity: 0.72, depthWrite: false });
-    const innerMat = new THREE.MeshBasicMaterial({ color: 0xfff6b8, transparent: true, opacity: 0.92, depthWrite: false });
-    const pillarMat = new THREE.MeshBasicMaterial({ map: flameTex, color: 0xff981c, transparent: true, opacity: 0.84, side: THREE.DoubleSide, depthWrite: false });
-    const capMat = new THREE.MeshBasicMaterial({ color: 0xff6214, transparent: true, opacity: 0.7, depthWrite: false });
-    const ringMatA = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.92, depthWrite: false });
-    const ringMatB = new THREE.MeshBasicMaterial({ color: 0xff4808, transparent: true, opacity: 0.88, depthWrite: false });
-    const ckMat = new THREE.MeshBasicMaterial({ color: 0xff7b14 });
-
-    const dome = new THREE.Mesh(G.expDome, domeMat);
-    const innerDome = new THREE.Mesh(G.expInner, innerMat);
-    const pillar = new THREE.Mesh(G.expPillar, pillarMat);
-    pillar.position.y = 25;
-    const cap = new THREE.Mesh(G.expCap, capMat);
-    cap.scale.set(1.3, 0.52, 1.3); cap.position.y = 48;
-    const rings = [];
-    for (let i = 0; i < 4; i++) {
-      const rg = new THREE.Mesh(G.expRing, i % 2 === 0 ? ringMatA : ringMatB);
-      rg.rotation.x = Math.PI * 0.5; rg.position.y = 1.2 + i * 2.5;
-      rg.scale.setScalar(0.85 + i * 0.24);
-      grp.add(rg); rings.push(rg);
-    }
-    const chunks = [];
-    for (let k = 0; k < 10; k++) {
-      const a = (k / 10) * Math.PI * 2;
-      const ck = new THREE.Mesh(G.expChunk, ckMat);
-      ck.scale.setScalar(0.8 + (k % 3) * 0.45);
-      ck.position.set(Math.cos(a) * 3.5, 2.5, Math.sin(a) * 3.5);
-      grp.add(ck);
-      chunks.push({ mesh: ck, vx: Math.cos(a) * (16 + (k % 4) * 7), vy: 22 + (k % 5) * 7, vz: Math.sin(a) * (16 + (k % 4) * 7) });
-    }
-    grp.add(dome, innerDome, pillar, cap);
-    grp.userData = { dome, innerDome, pillar, cap, rings, chunks, disposeMats: [domeMat, innerMat, pillarMat, capMat, ringMatA, ringMatB, ckMat] };
-    return grp;
+    const f = _efx();
+    const ck = f.mesh(_gFlat(), 0xff8a22, 0, _texCrack()), gl = f.mesh(_gFlat(), 0xff5a10, 0, _texGlow()), rA = f.mesh(_gFlat(), 0xffe08a, 0, _texRing()), rB = f.mesh(_gFlat(), 0xff6a14, 0, _texRing());
+    const ball = _fxAdd(f, 'flame', _gBall(), 'fire', { p: 8, s: 4, spd: 1.8, tip: 0.1, bias: 0.4, rim: 0.7, a: 0.01, b: 0.01 }), hot = _fxAdd(f, 'flame', _gBall(), 'gold', { p: 6, s: 3, spd: 2.4, tip: 0, bias: 0.7, rim: 1.4, a: 0.01, b: 0.01 });
+    const col = _fxAdd(f, 'flame', _gVase(), 'fire', { p: 6, s: 2.4, spd: 2.6, tip: 0.45, bias: 0.4, b: 0.3 }), cap = _fxAdd(f, 'flame', _gBall(), 'fire', { p: 8, s: 3, spd: 1.2, tip: 0, bias: 0.3, rim: 0.8, a: 0.01, b: 0.01 });
+    const fl = f.sprite(0xfff2c8, 0, 60), pt = f.points(_gCloud('ball', 70), 0xffb640, 0, 2), deb = _fxDebris(f, 14, new THREE.MeshBasicMaterial({ color: 0xff7a1c }), 1.3, 24);
+    ck.position.y = 0.36; gl.position.y = 0.3; rA.position.y = 0.6; rB.position.y = 0.5; fl.position.y = 8;
+    f.g.userData.anim = (p, age) => {
+      const e = _easeOut(p), k = 1 - p;
+      fl.material.opacity = _sat(1 - p * 5); fl.scale.setScalar(40 + e * 40); ck.scale.set(38, 1, 38); ck.material.opacity = k; gl.scale.set(54, 1, 54); gl.material.opacity = k * k * 0.8;
+      _setRingR(rA, 4 + e * 25); _setRingR(rB, 3 + e * 18); rA.material.opacity = k * k; rB.material.opacity = k;
+      const s = 6 + e * 9; ball.scale.set(s, s * 0.85, s); ball.position.y = 2 + e * 6; ball.material.fx.uBias.value = 0.5 - p * 0.75; ball.o(_sat(k * 1.6)); hot.scale.setScalar(4 + e * 6); hot.position.y = 3 + e * 4; hot.o(_sat(1 - p * 1.9));
+      const h = 8 + e * 44; col.scale.set(6 + e * 3, h, 6 + e * 3); col.position.y = h / 2; col.material.fx.uBias.value = 0.45 - p * 0.55; col.o(_sat(k * 1.5)); cap.scale.set(8 + e * 11, 4 + e * 6, 8 + e * 11); cap.position.y = h * 0.94; cap.material.fx.uBias.value = 0.35 - p * 0.55; cap.o(_sat(p * 6) * _sat(k * 1.5));
+      pt.scale.set(e * 24, e * 20, e * 24); pt.material.opacity = k; deb(age);
+    };
+    return f.g;
   }
 
-  // 【大噴火 V2】（四方巨型火山裂口＋流動火焰 118m 橫掃噴柱＋清晰金色安全區邊線＋8道高速火環！）
+  // 【大噴火】沿 +z 118m、半寬 7.2m（邊線＝安全界線）；anim(age, warn, total)
   function createGrandEruptionPillarMesh() {
-    const G = _getLavaSharedGeos();
-    const grp = new THREE.Group();
-    const flameTex = _getLavaFlameScrollTex();
-    const ventMouth = new THREE.Mesh(G.eruptVent, new THREE.MeshLambertMaterial({ color: 0x241614 }));
-    const ventGlow = new THREE.Mesh(G.eruptGlow, new THREE.MeshBasicMaterial({ color: 0xfff099, side: THREE.DoubleSide }));
-    const warnStrip = new THREE.Mesh(G.eruptWarn, new THREE.MeshBasicMaterial({ color: 0xff4808, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }));
-    warnStrip.rotation.x = -Math.PI * 0.5; warnStrip.position.set(0, -3.2, 59);
-    const borderMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
-    const borderL = new THREE.Mesh(G.eruptBorder, borderMat); borderL.rotation.x = -Math.PI * 0.5; borderL.position.set(-7.3, -3.15, 59);
-    const borderR = new THREE.Mesh(G.eruptBorder, borderMat); borderR.rotation.x = -Math.PI * 0.5; borderR.position.set(7.3, -3.15, 59);
-
-    const beamGrp = new THREE.Group();
-    const core = new THREE.Mesh(G.eruptCore, new THREE.MeshBasicMaterial({ map: flameTex, color: 0xfffbe0, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false }));
-    core.rotation.x = Math.PI * 0.5; core.position.z = 59;
-    const mid = new THREE.Mesh(G.eruptMid, new THREE.MeshBasicMaterial({ map: flameTex, color: 0xff7b12, transparent: true, opacity: 0.76, side: THREE.DoubleSide, depthWrite: false }));
-    mid.rotation.x = Math.PI * 0.5; mid.position.z = 59;
-    const outer = new THREE.Mesh(G.eruptOuter, new THREE.MeshBasicMaterial({ map: flameTex, color: 0xd92406, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }));
-    outer.rotation.x = Math.PI * 0.5; outer.position.z = 59;
-    const jetRings = [];
-    const jrMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.86, depthWrite: false });
-    for (let r = 0; r < 8; r++) {
-      const rg = new THREE.Mesh(G.eruptRing, jrMat);
-      rg.position.z = (r / 8) * 118;
-      beamGrp.add(rg);
-      jetRings.push({ mesh: rg, phase: r / 8 });
-    }
-    beamGrp.add(core, mid, outer);
-    beamGrp.visible = false;
-    grp.add(ventMouth, ventGlow, warnStrip, borderL, borderR, beamGrp);
-    grp.userData = { warnStrip, borderL, borderR, beamGrp, core, mid, outer, jetRings };
-    return grp;
+    const f = _efx();
+    const lane = f.mesh(_gFlat(), 0xff6a1c, 0, _texLane()), pool = _fxAdd(f, 'pool', _gFlat(), 'fire', { s: 3, bias: 0.15 });
+    const mouth = new THREE.Mesh(_getLavaSharedGeos().eruptVent, new THREE.MeshStandardMaterial({ map: _getLavaCrustTex(), color: 0x9a6a5a, emissive: 0xc83206, emissiveIntensity: 0.9 })); f.g.add(mouth);
+    const out = _fxAdd(f, 'flame', _gPipe(), 'fire', { p: 7, s: 5, spd: 5, tip: 0.2, bias: 0.3, b: 0.12, rim: 1 }), mid = _fxAdd(f, 'flame', _gPipe(), 'fire', { p: 5, s: 4, spd: 7, tip: 0.15, bias: 0.5, b: 0.14 }), core = _fxAdd(f, 'flame', _gPipe(), 'gold', { p: 4, s: 3, spd: 9, tip: 0.1, bias: 0.75, rim: 1.8, b: 0.14 });
+    const h1 = f.mesh(_gHelix(5, 0.35, false), 0xffd070, 0, _texLine()), gl = f.sprite(0xff8a2a, 0, 40), hot = f.sprite(0xfff0c0, 0, 20), burn = f.mesh(_gFlat(), 0xff5a10, 0, _texLine());
+    lane.scale.set(14.4, 1, 118); lane.position.set(0, -2.95, 59); burn.rotation.y = Math.PI / 2; burn.scale.set(118, 1, 26); burn.position.set(0, -3, 59); pool.scale.set(17, 1, 17); pool.position.y = -2.85;
+    f.g.userData.anim = (age, warn, total) => {
+      const w = _sat(age / warn), t = age - warn, end = _sat((total - age) / 0.4), k = t > 0 ? _easeOut(t / 0.22) * end : 0, len = 118 * (t > 0 ? _easeOut(t / 0.22) : 0) + 0.1, fl = 1 + Math.sin(age * 31) * 0.05;
+      lane.material.opacity = t > 0 ? 0 : 0.45 + 0.4 * w + Math.sin(age * 26) * 0.12; pool.fill(0.2 + w * 0.8); pool.o((0.4 + w * 0.6) * end); burn.material.opacity = k * 0.6;
+      out.scale.set(8.2 * fl, 8.2 * fl, len); mid.scale.set(5.8, 5.8, len); core.scale.set(2.8, 2.8, len); out.o(k); mid.o(k); core.o(k);
+      h1.scale.set(7, 7, len); h1.rotation.z = -age * 9; h1.material.opacity = k * 0.7; gl.scale.setScalar(26 + w * 8 + k * 12); gl.material.opacity = Math.max(w * 0.4 * end, k * 0.9); hot.material.opacity = k;
+    };
+    return f.g;
   }
 
-  // 【炎魔・天火 V2】（70m 高空旋轉天火法陣＋三層流動聖炎光柱＋5道墜落衝擊環＋地面沸騰熔岩池！）
+  // 【天火】天頂法陣壓下烈焰，判定半徑 9.5m；anim(age, life)
   function createLavaHeavenFirePillarMesh() {
-    const G = _getLavaSharedGeos();
-    const grp = new THREE.Group();
-    const flameTex = _getLavaFlameScrollTex();
-    const crater = new THREE.Mesh(G.ventCrater, new THREE.MeshBasicMaterial({ map: _getLavaVentCraterTex(), transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false }));
-    crater.rotation.x = -Math.PI * 0.5; crater.scale.setScalar(1.45); crater.position.y = 0.25;
-    const skyArray = new THREE.Group(); skyArray.position.y = 70;
-    const arrO = new THREE.Mesh(G.hfArrayOuter, new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, depthWrite: false }));
-    arrO.rotation.x = Math.PI * 0.5;
-    const arrI = new THREE.Mesh(G.hfArrayInner, new THREE.MeshBasicMaterial({ color: 0xff5a12, transparent: true, opacity: 0.86, depthWrite: false }));
-    arrI.rotation.x = Math.PI * 0.5;
-    skyArray.add(arrO, arrI);
-
-    const core = new THREE.Mesh(G.hfBeamCore, new THREE.MeshBasicMaterial({ map: flameTex, color: 0xfffce0, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }));
-    core.position.y = 36;
-    const mid = new THREE.Mesh(G.hfBeamMid, new THREE.MeshBasicMaterial({ map: flameTex, color: 0xff8c18, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }));
-    mid.position.y = 36;
-    const outer = new THREE.Mesh(G.hfBeamOuter, new THREE.MeshBasicMaterial({ map: flameTex, color: 0xe63208, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false }));
-    outer.position.y = 36;
-    const dropRings = [];
-    const drMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.86, depthWrite: false });
-    for (let r = 0; r < 5; r++) {
-      const rg = new THREE.Mesh(G.hfArrayInner, drMat);
-      rg.rotation.x = Math.PI * 0.5; rg.position.y = (r / 5) * 70;
-      grp.add(rg);
-      dropRings.push({ mesh: rg, phase: r / 5 });
-    }
-    grp.add(crater, skyArray, core, mid, outer);
-    grp.userData = { crater, skyArray, core, mid, outer, dropRings };
-    return grp;
+    const f = _efx();
+    const seal = f.mesh(_gFlat(), 0xffc04a, 0, _texSeal(false)), rays = f.mesh(_gFlat(), 0xff8a2a, 0, _texRays()), pool = _fxAdd(f, 'pool', _gFlat(), 'fire', { s: 3.4, bias: 0.2 }), gl = f.mesh(_gFlat(), 0xff5a10, 0, _texGlow());
+    const out = _fxAdd(f, 'flame', _gTaper(), 'fire', { p: 8, s: 3, spd: -3.4, tip: 0, bias: 0.28, a: 0.02, b: 0.06, rim: 1 }), mid = _fxAdd(f, 'flame', _gCyl(), 'fire', { p: 6, s: 3, spd: -5, tip: 0, bias: 0.5, a: 0.02, b: 0.06 }), core = _fxAdd(f, 'flame', _gCyl(), 'gold', { p: 4, s: 2, spd: -7, tip: 0, bias: 0.8, a: 0.02, b: 0.06, rim: 1.8 });
+    const spl = _fxAdd(f, 'flame', _gVase(), 'fire', { p: 9, s: 1.4, spd: 2.4, tip: 0.85, bias: 0.4, a: 0.3, b: 0.6 }), rg = [0, 1, 2].map(() => f.mesh(_gFlat(), 0xffd070, 0, _texRing())), em = f.points(_gCloud('column', 80), 0xffb03c, 0, 1.6);
+    seal.position.y = 72; seal.scale.set(48, 1, 48); rays.position.y = 71; rays.scale.set(70, 1, 70); pool.position.y = 0.34; pool.scale.set(20, 1, 20); gl.position.y = 0.28; gl.scale.set(44, 1, 44); em.scale.set(13, 40, 13);
+    f.g.userData.anim = (age, life) => {
+      const k = _easeOut(age / 0.35) * _sat((life - age) / 0.4), y = _easeOut(age / 0.3), fl = 1 + Math.sin(age * 27) * 0.04, h = 72 * y + 0.1;
+      seal.rotation.y = -age * 2; rays.rotation.y = age; seal.material.opacity = _sat(age / 0.15) * _sat((life - age) / 0.4) * 0.95; rays.material.opacity = k * 0.5;
+      [[out, 9.6 * fl], [mid, 6.2], [core, 3]].forEach(([m, r]) => { m.scale.set(r, h, r); m.position.y = 72 - h / 2; m.o(k); });
+      pool.o(k); gl.material.opacity = k * 0.75; spl.scale.set(15 * fl, 9, 15 * fl); spl.position.y = 4.5; spl.o(k); em.rotation.y = age * 2; em.position.y = (age * 16) % 8; em.material.opacity = k;
+      rg.forEach((r, i) => { const q = (age * 1.3 + i / 3) % 1; r.position.y = 0.5 + i * 0.05; _setRingR(r, 5 + q * 16); r.material.opacity = (1 - q) * k * 0.8; });
+    };
+    return f.g;
   }
 
-  // 【追蹤火球 V2】（共享幾何＋熔岩龜裂核心＋雙陀螺金紅環＋流動烈焰彗尾！）
+  // 【追蹤火球】anim(age)
   function createLavaHomingFireballMesh() {
-    const G = _getLavaSharedGeos();
-    const grp = new THREE.Group();
-    const flameTex = _getLavaFlameScrollTex();
-    const core = new THREE.Mesh(G.fbCore, new THREE.MeshBasicMaterial({ color: 0xfff6b8 }));
-    const shell = new THREE.Mesh(G.fbShell, new THREE.MeshBasicMaterial({ map: _getLavaCrustTex(), color: 0xff7824, transparent: true, opacity: 0.82, depthWrite: false }));
-    const ringA = new THREE.Mesh(G.fbRing, new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.92 }));
-    const ringB = new THREE.Mesh(G.fbRing, new THREE.MeshBasicMaterial({ color: 0xff3b08, transparent: true, opacity: 0.84 }));
-    ringB.rotation.x = Math.PI * 0.5;
-    const tail = new THREE.Mesh(G.fbTail, new THREE.MeshBasicMaterial({ map: flameTex, color: 0xff8c18, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }));
-    tail.rotation.x = -Math.PI * 0.5; tail.position.z = -5.2;
-    grp.add(core, shell, ringA, ringB, tail);
-    grp.userData = { shell, ringA, ringB };
-    return grp;
+    const f = _efx();
+    const gl = f.sprite(0xff6a18, 0.85, 17), hot = f.sprite(0xfff0b8, 1, 8), sh = _fxAdd(f, 'flame', _gBall(), 'fire', { p: 6, s: 3, spd: 3, tip: 0, bias: 0.4, rim: 0.7, a: 0.01, b: 0.01 });
+    const tl = _fxAdd(f, 'flame', _gSpike(), 'fire', { p: 6, s: 2, spd: 4, tip: 0.5, bias: 0.5, b: 0.6 }), sp = new THREE.Group(); f.g.add(sp);
+    const hx = [0, 1].map((i) => { const h = f.mesh(_gHelix(3, 0.55, true), i ? 0xffe08a : 0xff7a1c, 0.9, _texLine(), sp); h.scale.set(3.6, 3.6, -16); h.rotation.z = i * Math.PI; return h; });
+    sh.scale.setScalar(3.3); tl.rotation.x = -Math.PI / 2; tl.scale.set(3.2, 17, 3.2); tl.position.z = -8;
+    f.g.userData.anim = (age) => { sp.rotation.z = age * 11; gl.scale.setScalar(16 + Math.sin(age * 26) * 2); };
+    return f.g;
+  }
+
+  // 【岩漿吐息】光束本體沿 +z（scale.z＝長度）＋落點熔池（判定半徑 6.8m）；anim(age)
+  function createLavaBreathMesh() {
+    const f = _efx();
+    const out = _fxAdd(f, 'flame', _gPipe(), 'fire', { p: 6, s: 6, spd: 8, tip: 0, bias: 0.35, a: 0.02, b: 0.02, rim: 1 }), mid = _fxAdd(f, 'flame', _gPipe(), 'fire', { p: 5, s: 5, spd: 11, tip: 0, bias: 0.6, a: 0.02, b: 0.02 }), core = _fxAdd(f, 'flame', _gPipe(), 'gold', { p: 4, s: 4, spd: 14, tip: 0, bias: 0.9, a: 0.02, b: 0.02, rim: 1.8 });
+    const hx = f.mesh(_gHelix(5, 0.4, false), 0xffd070, 0.8, _texLine()), gl = f.sprite(0xff7a20, 0.95, 17), hot = f.sprite(0xfff0c0, 1, 8);
+    f.g.userData.anim = (age) => { const s = _easeOut(age / 0.25) * (1 + Math.sin(age * 37) * 0.06); out.scale.set(3.8 * s, 3.8 * s, 1); mid.scale.set(2.5 * s, 2.5 * s, 1); core.scale.set(1.3 * s, 1.3 * s, 1); hx.scale.set(4 * s, 4 * s, 1); hx.rotation.z = -age * 12; };
+    return f.g;
+  }
+  function createLavaBreathImpactMesh() {
+    const f = _efx();
+    const pool = _fxAdd(f, 'pool', _gFlat(), 'fire', { s: 3, bias: 0.35 }), spl = _fxAdd(f, 'flame', _gVase(), 'fire', { p: 8, s: 1.6, spd: 3.4, tip: 0.8, bias: 0.5, a: 0.3, b: 0.6 }), gl = f.sprite(0xff8a2a, 0.8, 26), rg = f.mesh(_gFlat(), 0xffd070, 0, _texRing()), pt = f.points(_gCloud('column', 50), 0xffc050, 0.95, 1.4);
+    pool.scale.set(14.4, 1, 14.4); pool.position.y = -0.9; spl.position.y = 4.5; gl.position.y = 2; rg.position.y = -0.7; pt.scale.set(8, 15, 8);
+    f.g.userData.anim = (age) => { const s = 1 + Math.sin(age * 29) * 0.06, q = (age * 2.4) % 1; spl.scale.set(8.4 * s, 11 * s, 8.4 * s); _setRingR(rg, 3 + q * 9); rg.material.opacity = 1 - q; pt.rotation.y = age * 5; pt.position.y = (age * 20) % 5 - 1; };
+    return f.g;
   }
 
   // 【本命神兵・焦黑玉佩（特級火）胸口射出烈焰火柱】（敵人靠近即從玩家胸前法陣射出一道翻湧火柱直轟敵人！）
@@ -16119,6 +15953,69 @@ window.Entities3D = (() => {
     };
   }
 
+  // ══ 四大 Boss 共用【能量材質】：火焰／寒霧／沙暴／血氣都由同一支著色器產生，只換色盤 ══
+  // flame＝沿 v 方向翻捲並侵蝕邊緣（圓柱、圓錐、球皆可）；pool＝貼地圓盤（裂紋＋亮邊，半徑 1 即判定邊界）
+  const _fxTime = { value: 0 };
+  const _FX_PAL = { // [亮部, 中間, 暗部, 遮蔽度（0＝純發光、1＝實色）]
+    fire: [0xffd870, 0xff7410, 0xa81402, 0.85], ice: [0xffffff, 0x7fdcff, 0x1560d8, 0.8], sand: [0xffe9b8, 0xd8933c, 0x5e3310, 0.95],
+    blood: [0xffd4dc, 0xf01840, 0x48000f, 0.8], ghost: [0xeaffe2, 0x46f090, 0x064a30, 0.7], gold: [0xfff2b8, 0xffb430, 0xc06a08, 0.8]
+  };
+  const _FX_VS = `varying vec2 vUv; varying vec3 vN, vV;
+    void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
+  const _FX_FS = `uniform float uT, uO, uK, uSpd, uP, uS, uRim, uBias, uTip, uA, uB, uSeed, uFill; uniform vec3 c0, c1, c2;
+    varying vec2 vUv; varying vec3 vN, vV;
+    float hs(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    float vn(vec2 p, float per) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = mod(i.x, per), b = mod(i.x + 1.0, per);
+      return mix(mix(hs(vec2(a, i.y)), hs(vec2(b, i.y)), f.x), mix(hs(vec2(a, i.y + 1.0)), hs(vec2(b, i.y + 1.0)), f.x), f.y); }
+    float fbm(vec2 p, float per) { float s = 0.0, a = 0.5; for (int k = 0; k < 4; k++) { s += a * vn(p, per); p *= 2.0; per *= 2.0; a *= 0.5; } return s; }
+    void main() {
+      float i;
+      #ifdef POOL
+        vec2 p = (vUv - 0.5) * 2.0; float r = length(p); if (r > 1.0) discard;
+        vec2 q = p * uS + uSeed; float w = fbm(q + uT * uSpd * 0.3, 512.0), n = fbm(q + w * 1.5 - uT * uSpd * 0.2, 512.0);
+        float cr = pow(1.0 - abs(n * 2.0 - 0.95), 5.0), inside = smoothstep(uFill, uFill - 0.12, r);
+        i = (cr * 0.9 + 0.16 + uBias) * inside * smoothstep(1.0, 0.8, r) + smoothstep(0.05, 0.0, abs(r - 0.95)) * 0.9 + smoothstep(0.07, 0.0, abs(r - uFill)) * 0.5 * step(uFill, 0.99);
+      #else
+        vec2 q = vec2(vUv.x * uP, vUv.y * uS - uT * uSpd + uSeed);
+        float w = fbm(q, uP), n = fbm(q + vec2(w * 1.3, w * 1.7), uP);
+        i = smoothstep(0.35, 1.0, n * 1.5 + uBias - vUv.y * uTip) * pow(abs(dot(normalize(vN), normalize(vV))), uRim);
+        i *= smoothstep(0.0, uA, vUv.y) * smoothstep(0.0, uB, 1.0 - vUv.y);
+      #endif
+      vec3 c = mix(mix(c2, c1, smoothstep(0.08, 0.5, i)), c0, smoothstep(0.55, 1.0, i));
+      i = clamp(i, 0.0, 1.2) * uO; gl_FragColor = vec4(c * i, clamp(i * uK, 0.0, 1.0));
+    }`;
+  // o：spd 流速、p 環向格數、s 縱向密度、rim 邊緣柔化、bias 濃度、tip 尾端侵蝕、a/b 兩端淡入長度
+  function _fxMat(type, pal, o = {}) {
+    const P = _FX_PAL[pal], u = { uT: _fxTime, uSeed: { value: Math.random() * 40 } };
+    const def = { uO: 1, uK: P[3], uSpd: 1.6, uP: 6, uS: 3, uRim: 1.3, uBias: 0.25, uTip: 0.35, uA: 0.04, uB: 0.25, uFill: 1 };
+    for (const k in def) { const s = k.slice(1).toLowerCase(); u[k] = { value: o[s] !== undefined ? o[s] : def[k] }; }
+    P.slice(0, 3).forEach((c, i) => { u['c' + i] = { value: new THREE.Color(c) }; });
+    const m = new (THREE.ShaderMaterial || THREE.MeshBasicMaterial)({ uniforms: u, vertexShader: _FX_VS, fragmentShader: (type === 'pool' ? '#define POOL\n' : '') + _FX_FS, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide });
+    m.fx = u;
+    return m;
+  }
+  // 在 _efx() 群組內加一片能量面；回傳 mesh，亮度用 mesh.o(v)
+  function _fxAdd(f, type, geo, pal, o, parent) {
+    const m = new THREE.Mesh(geo, _fxMat(type, pal, o));
+    m.o = (v) => { m.material.fx.uO.value = v; m.visible = v > 0.004; };
+    m.fill = (v) => { m.material.fx.uFill.value = v; };
+    (parent || f.g).add(m); return m;
+  }
+  const tickBossFx = (elapsed) => { _fxTime.value = elapsed % 600; };
+  const _gVase = () => _efxG('vase', () => new THREE.CylinderGeometry(1, 0.62, 1, 28, 6, true));   // 上寬下窄：噴發
+  const _gSpike = () => _efxG('fxcone', () => new THREE.CylinderGeometry(0.02, 1, 1, 28, 8, true)); // 尾焰
+  const _gRock = () => _efxG('fxrock', () => new THREE.DodecahedronGeometry(1, 0));
+  const _gPipe = () => _efxG('fxpipe', () => { const g = new THREE.CylinderGeometry(1, 1, 1, 28, 6, true); g.rotateX(Math.PI / 2); g.translate(0, 0, 0.5); return g; }); // 沿 +z 由 0 到 1 的光束
+  // 飛濺碎塊：回傳 upd(age)，拋物線飛散
+  function _fxDebris(f, n, mat, size, spd, geo) {
+    const L = [];
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.39996, k = 0.45 + ((i * 7) % 10) / 14, m = new THREE.Mesh(geo || _gRock(), mat); f.g.add(m);
+      L.push({ m, x: Math.cos(a) * spd * k, z: Math.sin(a) * spd * k, y: spd * (0.9 + ((i * 5) % 7) / 7), s: size * (0.5 + ((i * 3) % 5) / 5), a });
+    }
+    return (t, g = 46) => L.forEach((d) => { d.m.position.set(d.x * t, Math.max(0.2, 1 + d.y * t - g * t * t * 0.5), d.z * t); d.m.rotation.set(d.a + t * 7, t * 5, 0); d.m.scale.setScalar(d.s); });
+  }
+
   // ── 一次性特效：createEmpressFx(kind)，anim(p, age, elapsed, opts)，p = 0..1 ──
   const EMPRESS_FX = {
     // 領域・睜眼：橫向十字星芒
@@ -16331,6 +16228,138 @@ window.Entities3D = (() => {
       return f.g;
     }
   };
+  // ── 姥姥特效：枯手與血藤以曲面放樣雕塑，共用幾何 ──
+  const _laoFurMat = () => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.82, emissive: 0x4a0a10, emissiveIntensity: 0.35, side: THREE.DoubleSide }); return m; };
+  const _gLaoArm = () => _efxG('laoarm', () => { // 枯瘦前臂＋掌骨（掌心朝 +z，手腕以下纏黑藤）
+    const b = _loftBuilder(), P = 0xcfc0a8, D = 0x4a3326;
+    b.loft([[0, -1, 0, 0.75, 0.7, D], [0.15, 1, -0.1, 0.55, 0.5, D], [-0.1, 2.6, 0, 0.42, 0.38, 0x8a7560], [0, 3.8, 0.05, 0.4, 0.3, P], [0, 4.6, 0.1, 0.85, 0.36, P], [0, 5.4, 0.12, 0.98, 0.32, P], [0, 5.75, 0.12, 0.8, 0.22, P]], { seg: 14, lobes: 5, amp: 0.1 });
+    for (let k = 0; k < 3; k++) { const L = []; for (let i = 0; i <= 9; i++) { const a = i * 0.95 + k * 2.1, r = 0.75 - i * 0.035; L.push([Math.cos(a) * r, i * 0.42 - 0.6, Math.sin(a) * r, 0.12, 0.12, i > 7 ? 0xb0122a : 0x2a1712]); } b.loft(L, { seg: 6, sub: 2 }); }
+    return b.build();
+  });
+  const _gLaoFinger = () => _efxG('laofinger', () => { // 三節指骨＋血紅利爪，原點在指根
+    const P = 0xcfc0a8;
+    return _loftBuilder().loft([[0, 0, 0, 0.19, 0.19, P], [0, 0.55, 0.05, 0.14, 0.14, P], [0, 0.95, 0.1, 0.18, 0.18, 0xb8a68c], [0, 1.45, 0.28, 0.12, 0.12, P], [0, 1.8, 0.5, 0.15, 0.15, 0xb8a68c], [0, 2.1, 0.85, 0.1, 0.1, 0x8a1020], [0, 2.2, 1.45, 0.015, 0.015, 0xff2840]], { seg: 8 }).build();
+  });
+  function _laoHand(parent, mat) {
+    const h = new THREE.Group(); h.add(new THREE.Mesh(_gLaoArm(), mat)); const fs = [];
+    for (let i = 0; i < 5; i++) {
+      const g = new THREE.Mesh(_gLaoFinger(), mat), th = i === 4;
+      g.position.set(th ? 0.92 : -0.72 + i * 0.48, th ? 4.75 : 5.6 - Math.abs(i - 1.5) * 0.12, 0.14); g.scale.setScalar(th ? 0.85 : 1.05 - Math.abs(i - 1.5) * 0.1);
+      h.add(g); fs.push({ g, z: th ? -0.95 : (1.5 - i) * 0.16 });
+    }
+    parent.add(h);
+    return { h, grip: (c) => fs.forEach((f) => f.g.rotation.set(-0.35 + c * 1.35, 0, f.z * (1 - c * 0.5))) };
+  }
+
+  // 【千手抓天】血窪預警（判定半徑 3.1m）→ 枯手破土 → 五指猛然收攏；anim(age, warn, life)
+  function createLaolaoGhostHandMesh() {
+    const f = _efx(), mat = _laoFurMat();
+    const pool = _fxAdd(f, 'pool', _gFlat(), 'blood', { s: 2.2, bias: -0.08 }), ring = f.mesh(_gFlat(), 0xff4a60, 0, _texRing()), au = _fxAdd(f, 'flame', _gVase(), 'blood', { p: 6, s: 1.8, spd: 1.8, tip: 0.8, bias: 0.2, a: 0.2, b: 0.6 });
+    const hd = _laoHand(f.g, mat), deb = _fxDebris(f, 6, new THREE.MeshStandardMaterial({ color: 0x3a241a, roughness: 1 }), 0.5, 10);
+    pool.position.y = 0.2; pool.scale.set(6.6, 1, 6.6); ring.position.y = 0.26;
+    f.g.userData.anim = (age, warn, life) => {
+      const w = _sat(age / warn), t = age - warn, end = _sat((life - age) / 0.35), up = t > 0 ? _easeOut(t / 0.14) * end : 0;
+      pool.fill(0.15 + w * 0.85); pool.o((0.4 + w * 0.35) * end); _setRingR(ring, 3.1 + (1 - w) * 4); ring.material.opacity = t > 0 ? 0 : w;
+      hd.h.visible = t > 0; hd.h.position.y = -7.6 * (1 - up); hd.h.scale.setScalar(1.05); hd.h.rotation.set(Math.sin(age * 9) * 0.08, 0, Math.sin(age * 7 + 1) * 0.1); hd.grip(_easeOut((t - 0.16) / 0.16) * 0.95);
+      au.scale.set(3.4, 7 * up + 0.1, 3.4); au.position.y = 3.5 * up; au.o(up * 0.85); deb(t > 0 ? t : 9);
+    };
+    return f.g;
+  }
+
+  // 【萬藤穿心】四股荊棘血藤盤繞纏身，血氣上湧；anim(age)
+  function createLaolaoBloodVineMesh() {
+    const f = _efx();
+    const geo = _efxG('laovine', () => {
+      const b = _loftBuilder();
+      for (let k = 0; k < 4; k++) {
+        const L = []; for (let i = 0; i <= 16; i++) { const a = i * 0.62 * (k % 2 ? -1 : 1) + k * 1.57, r = 2.3 - i * 0.075; L.push([Math.cos(a) * r, i * 0.26 - 0.1, Math.sin(a) * r, 0.2 - i * 0.008, 0.2 - i * 0.008, i > 12 ? 0xff2a40 : 0x6a0c18]); }
+        b.loft(L, { seg: 7, sub: 3 });
+        for (let i = 1; i < 16; i += 1) { const p = L[i], m = i % 2 ? 1.28 : 0.7; b.tuft([p[0], p[1], p[2]], [p[0] * m, p[1] + 0.35, p[2] * m], 0.1, 0xa01224, 0xffa0a8); }
+      }
+      return b.build();
+    });
+    const v = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xffffff, emissive: 0x8a0a18, emissiveIntensity: 0.8, roughness: 0.4, side: THREE.DoubleSide })); f.g.add(v);
+    const pool = _fxAdd(f, 'pool', _gFlat(), 'blood', { s: 2.5, bias: 0 }), au = _fxAdd(f, 'flame', _gCyl(), 'blood', { p: 6, s: 2, spd: 2.4, tip: 0.6, bias: 0.15, a: 0.15, b: 0.6 }), pt = f.points(_gCloud('column', 40), 0xff5068, 0.95, 0.6);
+    pool.scale.set(7, 1, 7); pool.position.y = 0.2; au.scale.set(2.7, 6, 2.7); au.position.y = 3; pt.scale.set(2.6, 6, 2.6);
+    f.g.userData.anim = (age) => { const s = 1 - Math.abs(Math.sin(age * 6)) * 0.14; v.scale.set(s, 1, s); v.rotation.y = age * 0.9; pt.rotation.y = -age * 3; pt.position.y = (age * 5) % 2; };
+    return f.g;
+  }
+
+  // 【血雨凋零】血霧法陣（判定半徑 12m）＋漫天血葉；anim(age, life 總長)
+  const _texLeaf = () => _efxCanvasTex('leaf', 64, (g, s) => { g.translate(s / 2, s / 2); g.rotate(0.6); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -s * 0.46); g.quadraticCurveTo(s * 0.34, -s * 0.05, 0, s * 0.46); g.quadraticCurveTo(-s * 0.34, -s * 0.05, 0, -s * 0.46); g.fill(); g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -s * 0.4); g.lineTo(0, s * 0.4); g.stroke(); });
+  function createLaolaoBloodLeafZoneMesh(radius = 12.0) {
+    const f = _efx();
+    const pool = _fxAdd(f, 'pool', _gFlat(), 'blood', { s: 4, bias: -0.18 }), mist = _fxAdd(f, 'flame', _gCyl(), 'blood', { p: 10, s: 1.2, spd: 0.7, tip: 0.9, bias: 0.15, a: 0.08, b: 0.6, rim: 0.4 }), rg = f.mesh(_gFlat(), 0xff5068, 0, _texRing());
+    const lf = [0, 1, 2].map((i) => { const m = new THREE.Points(_gCloud('column', 46 + i), new THREE.PointsMaterial({ map: _texLeaf(), color: [0xff2a40, 0xb00a20, 0xff7050][i], size: 1.3 + i * 0.35, transparent: true, alphaTest: 0.3, fog: false })); f.g.add(m); return m; });
+    const rain = _fxAdd(f, 'flame', _gCyl(), 'blood', { p: 26, s: 1.2, spd: -5, tip: 0, bias: -0.12, a: 0.2, b: 0.2, rim: 0.3 });
+    pool.position.y = 0.22; pool.scale.set(radius * 2.1, 1, radius * 2.1); mist.scale.set(radius * 0.98, 5, radius * 0.98); mist.position.y = 2.5; rg.position.y = 0.3; rain.scale.set(radius * 0.8, 20, radius * 0.8); rain.position.y = 10;
+    f.g.userData.anim = (age, total) => {
+      const k = _sat(age / 0.35) * _sat((total - age) / 0.6), q = (age * 0.8) % 1;
+      pool.fill(_easeOut(age / 0.5)); pool.o(k * 0.7); mist.o(k * 0.6); rain.o(k * 0.35); _setRingR(rg, 0.1 + radius * q); rg.material.opacity = (1 - q) * k * 0.7;
+      lf.forEach((m, i) => { const c = (age * (0.28 + i * 0.07) + i / 3) % 1; m.scale.set(radius * 0.95, 9, radius * 0.95); m.position.y = 13 * (1 - c) - 1; m.rotation.y = age * (0.7 + i * 0.3); m.material.opacity = k * Math.min(1, c * 5, (1 - c) * 5); });
+    };
+    return f.g;
+  }
+
+  // 【精血噬魂】三股血脈絞成鎖鏈，血流由玩家倒灌樹心；本體沿 +z（scale.z＝長度）；anim(age)
+  function createLaolaoSoulSiphonBeamMesh() {
+    const f = _efx();
+    const out = _fxAdd(f, 'flame', _gPipe(), 'blood', { p: 6, s: 5, spd: -6, tip: 0, bias: 0.12, a: 0.03, b: 0.03, rim: 1 }), core = _fxAdd(f, 'flame', _gPipe(), 'blood', { p: 4, s: 4, spd: -9, tip: 0, bias: 0.75, a: 0.02, b: 0.02, rim: 1.6 });
+    const hx = [0, 1, 2].map((i) => f.mesh(_gHelix(4, 0.5, false), i === 1 ? 0xffb0b8 : 0xff2040, 0.95, _texLine()));
+    const orbs = [0, 1, 2, 3].map(() => f.sprite(0xff5a6c, 0.95, 3)), g1 = f.sprite(0xff2040, 0.9, 11), g2 = f.sprite(0xff2040, 0.8, 7); g2.position.z = 1;
+    f.g.userData.anim = (age) => {
+      const s = _easeOut(age / 0.25), b = 1 + Math.sin(age * 9) * 0.12; out.scale.set(1.5 * s * b, 1.5 * s * b, 1); core.scale.set(0.6 * s, 0.6 * s, 1);
+      hx.forEach((h, i) => { h.scale.set(1.3 * s, 1.3 * s, 1); h.rotation.z = age * 5 + i * 2.1; }); orbs.forEach((o, i) => { o.position.z = 1 - (age * 0.9 + i / 4) % 1; }); g1.scale.setScalar(10 + Math.sin(age * 12) * 2);
+    };
+    return f.g;
+  }
+
+  // 【枯木替身】與本尊同模的枯朽空殼：碧眼、腳下幽綠鬼火（認得出是假的）；anim(age)
+  function createLaolaoDecoyMesh() {
+    const f = _efx(), md = createLaolaoBossMesh(); md.root.scale.setScalar(0.92); f.g.add(md.root);
+    const pool = _fxAdd(f, 'pool', _gFlat(), 'ghost', { s: 3, bias: 0.15 }), au = _fxAdd(f, 'flame', _gVase(), 'ghost', { p: 8, s: 1.6, spd: 1.2, tip: 0.85, bias: 0.25, a: 0.15, b: 0.6 });
+    pool.scale.set(15, 1, 15); pool.position.y = 0.2; au.scale.set(6.5, 9, 6.5); au.position.y = 4.5;
+    f.g.userData.anim = (age) => { md.root.rotation.z = Math.sin(age * 1.6) * 0.03; };
+    return f.g;
+  }
+
+  Object.assign(EMPRESS_FX, {
+    // 噬魂蓄力：血氣吸入樹心
+    laoCharge() {
+      const f = _efx();
+      const pt = f.points(_gCloud('ball', 80), 0xff4a60, 0, 1.1), gl = f.sprite(0xff1a38, 0, 14), hot = f.sprite(0xffc0c8, 0, 5), sh = _fxAdd(f, 'flame', _gBall(), 'blood', { p: 6, s: 3, spd: -2, tip: 0, bias: 0.25, rim: 0.7, a: 0.01, b: 0.01 }), rg = [0, 1].map(() => f.sprite(0xff5a6c, 0, 10, _texRing()));
+      f.g.userData.anim = (p, age) => {
+        const q = (age * 1.6) % 1, k = _sat(p * 5) * _sat((1 - p) * 8); pt.scale.setScalar(1 + (1 - q) * 13); pt.rotation.set(age, age * 2, 0); pt.material.opacity = k * q;
+        gl.scale.setScalar(8 + p * 12 + Math.sin(age * 22) * 2); gl.material.opacity = k; hot.scale.setScalar(2 + p * 6); hot.material.opacity = k * p; sh.scale.setScalar(1 + p * 2.4); sh.o(k);
+        rg.forEach((r, i) => { const c = 1 - (age * 1.1 + i * 0.5) % 1; r.scale.setScalar(4 + c * 22); r.material.opacity = k * (1 - c); });
+      };
+      return f.g;
+    },
+    // 鬼手連拍：兩隻巨手左右合拍
+    laoSlap() {
+      const f = _efx(), mat = _laoFurMat(), hs = [-1, 1].map((s) => { const p = new THREE.Group(); f.g.add(p); const h = _laoHand(p, mat); h.h.position.y = -5; return { p, h, s }; });
+      const fl = f.sprite(0xffb0b8, 0, 16), rg = f.mesh(_gFlat(), 0xff4a60, 0, _texRing()), ck = f.mesh(_gFlat(), 0xff2a44, 0, _texCrack()), pt = f.points(_gCloud('ball', 50), 0xff5068, 0, 1); rg.position.y = 0.4; ck.position.y = 0.3; fl.position.y = 3; pt.position.y = 2;
+      f.g.userData.anim = (p, age) => {
+        const c = _sat(age / 0.13), t = _sat((p - 0.2) / 0.8), k = 1 - t, a = t > 0 ? k : 0;
+        hs.forEach(({ p: g, h, s }) => { g.position.set(s * (1.2 + (1 - c) * 9), 4.2, 0); g.rotation.set(-0.25, -s * Math.PI / 2, 0); g.scale.setScalar(1.5 * _sat(k * 3)); h.grip(0.15 + c * 0.25); });
+        const e = _easeOut(t); fl.material.opacity = t > 0 ? _sat(1 - t * 3) : 0; fl.scale.setScalar(10 + e * 12); _setRingR(rg, 1 + e * 11); rg.material.opacity = a; ck.scale.set(20, 1, 20); ck.material.opacity = a; pt.scale.setScalar(1 + e * 9); pt.material.opacity = a;
+      };
+      return f.g;
+    },
+    // 枯葉遁走（opts.poison＝毒霧爆裂，半徑 15m）
+    laoLeaf() {
+      const f = _efx();
+      const mk = (pal, o) => _fxAdd(f, 'flame', _gBall(), pal, Object.assign({ p: 8, s: 3, spd: 0.9, tip: 0, bias: 0.3, rim: 0.7, a: 0.01, b: 0.01 }, o)), gas = mk('ghost'), gas2 = mk('ghost', { p: 6, s: 2 }), rg = f.mesh(_gFlat(), 0x6affa0, 0, _texRing()); rg.position.y = 0.4;
+      const lf = [0, 1].map((i) => { const m = new THREE.Points(_gCloud('ball', 90 + i), new THREE.PointsMaterial({ map: _texLeaf(), color: i ? 0x8a5a2a : 0xb03020, size: 1.5, transparent: true, alphaTest: 0.3, fog: false })); m.position.y = 6; f.g.add(m); return m; });
+      f.g.userData.anim = (p, age, el, o) => {
+        const e = _easeOut(p), k = 1 - p, R = o.poison ? 15 : 7;
+        gas.scale.set(2 + e * (R - 2), 2 + e * R * 0.55, 2 + e * (R - 2)); gas.position.y = 3 + e * 2; gas.material.fx.uBias.value = 0.45 - p * 0.6; gas.o(_sat(k * 1.6) * (o.poison ? 1 : 0.5)); gas2.scale.setScalar(1 + e * R * 0.6); gas2.position.y = 4 + e * 4; gas2.o(_sat(k * 1.4) * (o.poison ? 1 : 0.4));
+        _setRingR(rg, 1 + e * R); rg.material.opacity = k; lf.forEach((m, i) => { m.scale.set(2 + e * (13 + i * 4), 6 + e * 5, 2 + e * (13 + i * 4)); m.position.y = 6 - p * p * 5; m.rotation.y = age * (3 - i * 5); m.material.opacity = k; });
+      };
+      return f.g;
+    }
+  });
+
   function createEmpressFx(kind) { return EMPRESS_FX[kind](); }
 
   // 【九尾魂燈】魂火彈：白熱核心＋藍焰光暈＋雙螺旋拖尾
@@ -16751,6 +16780,9 @@ window.Entities3D = (() => {
     createGrandEruptionPillarMesh,
     createLavaHeavenFirePillarMesh,
     createLavaHomingFireballMesh,
+    createLavaBreathMesh,
+    createLavaBreathImpactMesh,
+    tickBossFx,
     createPendantChestFireBeamMesh,
     createPhoenixRebirthVfxMesh,
     createLightSpeedAuraMesh,

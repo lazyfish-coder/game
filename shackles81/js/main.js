@@ -44520,9 +44520,10 @@
       : null;
     camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 220);
 
-    renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
+    renderScale = Math.min(window.devicePixelRatio || 1, 1.5); // 高解析螢幕較銳利；跑不動時 animate() 會自動降
+    renderer.setPixelRatio(renderScale);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
@@ -44776,9 +44777,19 @@
     }
   }
 
+  // 畫質自動調整：連續 90 格平均低於約 45 FPS 就降一級解析度（最低 1.0，本次遊玩不再升回）
+  let renderScale = 1, _rsSum = 0, _rsN = 0;
+  function tuneRenderScale(dt) {
+    if (!gameStarted || renderScale <= 1) return;
+    _rsSum += dt; if (++_rsN < 90) return;
+    if (_rsSum / _rsN > 0.022) { renderScale = Math.max(1, renderScale - 0.25); renderer.setPixelRatio(renderScale); }
+    _rsSum = 0; _rsN = 0;
+  }
+
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(0.05, clock.getDelta());
+    tuneRenderScale(dt);
     shadowFrameToggle = (shadowFrameToggle + 1) & 3;
     if (renderer && shadowFrameToggle === 0 && (!gameStarted || player.pos.z > -2365)) {
       renderer.shadowMap.needsUpdate = true;

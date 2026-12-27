@@ -490,6 +490,262 @@ window.World3D = (() => {
   }
 
   // --------------------------------------------------------------------------
+  // 全地圖細節層：材質細節（世界座標石縫／木紋／瓦壟…）、天空、分區氛圍、地面植被
+  //   材質類型寫在材質的 name：'d:石材類型'（見 WD_TYPES）；沒寫的依顏色自動判斷；'d:none' 不套用
+  // --------------------------------------------------------------------------
+  const WD_TYPES = { block: 0, pave: 1, soil: 2, sand: 3, wood: 4, metal: 5, roof: 6, ice: 7, rock: 8, cloth: 9, leaf: 10, plaster: 11, floor: 12 };
+  let _wdTex = null;
+  const _wdU = { uWDt: { value: null }, uWDTime: { value: 0 } };
+
+  // 512² 無縫噪聲：R 雲狀雜訊、G 碎裂紋（0＝縫）、B 錯縫砌石（0＝縫，亮度＝每塊深淺）、A 纖維／刮痕
+  function _wdNoiseTexture() {
+    if (_wdTex || !THREE.DataTexture) return _wdTex;
+    const N = 512, D = new Uint8Array(N * N * 4);
+    let sd = 20261227; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    const lat = (n) => { const a = new Float32Array(n * n); for (let i = 0; i < a.length; i++) a[i] = rnd(); return a; };
+    const val = (a, nx, ny, x, y) => { // x,y ∈ [0,1)；週期 nx × ny
+      const fx = x * nx, fy = y * ny, x0 = Math.floor(fx), y0 = Math.floor(fy); let u = fx - x0, v = fy - y0; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+      const n = Math.max(nx, ny), g = (i, j) => a[(j % ny) * n + (i % nx)]; const p = g(x0, y0), q = g(x0 + 1, y0), r = g(x0, y0 + 1), s = g(x0 + 1, y0 + 1);
+      return p + (q - p) * u + (r - p) * v + (p - q - r + s) * u * v;
+    };
+    const L = [[4, .42], [9, .25], [19, .16], [47, .1], [111, .07]].map(([n, w]) => ({ n, w, a: lat(n) })), fA = lat(128), fB = lat(256);
+    const C = 14, px = new Float32Array(C * C), py = new Float32Array(C * C); for (let i = 0; i < C * C; i++) { px[i] = 0.12 + rnd() * 0.76; py[i] = 0.12 + rnd() * 0.76; }
+    const tone = lat(16);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const u = x / N, v = y / N, k = (y * N + x) * 4;
+      let r = 0; for (const o of L) r += val(o.a, o.n, o.n, u, v) * o.w;
+      const cx = u * C, cy = v * C, ix = Math.floor(cx), iy = Math.floor(cy); let d1 = 9, d2 = 9;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const gx = ix + i, gy = iy + j, q = ((gy + C) % C) * C + (gx + C) % C, dx = gx + px[q] - cx, dy = gy + py[q] - cy, d = Math.sqrt(dx * dx + dy * dy); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+      const crack = Math.min(1, (d2 - d1) * 5.5 + (r - 0.5) * 0.35);
+      const rows = 8, cols = 4, row = Math.floor(v * rows), bx = u * cols + (row % 2) * 0.5, col = Math.floor(bx) % cols, ex = Math.min(bx % 1, 1 - bx % 1) / cols * rows, ey = Math.min(v * rows % 1, 1 - v * rows % 1), e = Math.min(ex, ey) + (r - 0.5) * 0.05;
+      const brick = Math.max(0, Math.min(1, (e - 0.025) * 16)) * (0.62 + tone[row * 16 + col] * 0.38);
+      const fib = val(fA, 128, 5, u, v) * 0.6 + val(fB, 256, 11, u, v) * 0.4;
+      D[k] = r * 255; D[k + 1] = Math.max(0, crack) * 255; D[k + 2] = brick * 255; D[k + 3] = fib * 255;
+    }
+    const t = new THREE.DataTexture(D, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipMapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+    _wdU.uWDt.value = t; return (_wdTex = t);
+  }
+
+  // 每種材質回傳 vec2(高度 0..1, 亮度係數)；q＝沿表面的公尺座標，up＝是否朝上的面
+  const _WD_FN = {
+    block: 'vec4 a = T(q * 0.105), n = T(q * 0.031); h = a.b * 0.8 + n.r * 0.35; c = mix(0.42, 1.0, smoothstep(0.0, 0.5, a.b)) * (0.72 + a.b * 0.42) * (0.66 + n.r * 0.68); moss = smoothstep(0.55, 0.75, n.r) * (1.0 - smoothstep(0.0, 0.7, a.b)) * 0.7;',
+    pave: 'vec4 a = T(q * 0.062), n = T(q * 0.023), g = T(q * 0.21), f = T(q * 0.017 + 0.4); float ck = smoothstep(0.0, 0.05, f.g + step(n.r, 0.5)); h = a.b * 0.7 + g.r * 0.4 + ck * 0.2; c = mix(0.5, 1.0, smoothstep(0.0, 0.5, a.b)) * mix(0.6, 1.0, ck) * (0.66 + a.b * 0.46) * (0.62 + n.r * 0.76) * (0.78 + g.r * 0.44); moss = smoothstep(0.52, 0.72, n.r) * (1.0 - smoothstep(0.1, 0.8, a.b)) * 0.55;',
+    floor: 'vec4 a = T(q * 0.04), n = T(q * 0.017), g = T(q * 0.19); h = a.b * 0.55 + g.r * 0.3 + min(a.g * 3.0, 1.0) * 0.35; c = mix(0.55, 1.0, smoothstep(0.0, 0.4, a.b)) * mix(0.68, 1.0, smoothstep(0.0, 0.16, a.g)) * (0.72 + n.r * 0.56) * (0.84 + g.r * 0.32);',
+    soil: 'vec4 a = T(q * 0.19), n = T(q * 0.027), g = T(q * 0.071), f = T(q * 0.61); h = a.r * 0.9 + f.r * 0.4 + g.r * 0.5; c = (0.48 + n.r) * (0.5 + a.r * 0.68 + f.r * 0.34); moss = smoothstep(0.42, 0.58, n.r + (a.r - 0.5) * 0.35 + (f.r - 0.5) * 0.15) * 0.85;',
+    sand: 'vec4 n = T(q * 0.012), g = T(q * 0.24); float w = sin((q.y + n.r * 26.0 + q.x * 0.22) * 2.1), w2 = sin((q.y * 0.6 - q.x * 0.35 + n.r * 40.0) * 0.55); h = w * 0.16 + w2 * 0.3 + g.r * 0.3 + 0.5; c = (0.74 + n.r * 0.5) * (0.93 + w * 0.05 + w2 * 0.05) * (0.88 + g.r * 0.24);',
+    wood: 'vec2 s = up ? q : q; vec4 a = T(s * vec2(0.36, 0.11)), n = T(q * 0.05); float pl = abs(fract(s.x * 1.35) - 0.5) * 2.0; h = a.a * 0.75 + smoothstep(1.0, 0.9, pl) * 0.4; c = (0.5 + a.a * 0.95) * (0.72 + n.r * 0.56) * mix(0.55, 1.0, smoothstep(1.0, 0.93, pl));',
+    metal: 'vec4 a = T(q * 0.27), n = T(q * 0.06); h = a.a * 0.22 + a.r * 0.3; c = (0.74 + n.r * 0.5) * (0.88 + a.a * 0.24);',
+    roof: 'vec3 hn = vWN; vec2 d = normalize(hn.xz + 1e-4); float u2 = abs(hn.y) > 0.985 ? vWP.x : dot(vWP.xz, vec2(-d.y, d.x)), v2 = abs(hn.y) > 0.985 ? vWP.z : vWP.y / max(0.25, sqrt(1.0 - hn.y * hn.y)); float ff = clamp(fwidth(u2) * 2.2, 0.0, 1.0), rb = mix(abs(fract(u2 * 1.15) - 0.5) * 2.0, 0.62, ff), rw = mix(fract(v2 * 1.1), 0.5, clamp(fwidth(v2) * 2.2, 0.0, 1.0)); vec4 n = T(q * 0.05), g = T(vec2(floor(u2 * 1.15), floor(v2 * 1.1)) * 0.137); h = (1.0 - rb * rb) * 0.9 + rw * 0.3; c = (0.42 + (1.0 - rb * rb) * 0.85) * (0.78 + rw * 0.3) * (0.68 + n.r * 0.5 + g.r * 0.2); moss = smoothstep(0.56, 0.74, n.r) * rb * 0.6;',
+    ice: 'vec4 a = T(q * 0.034), n = T(q * 0.011), g = T(q * 0.13); float k = 1.0 - smoothstep(0.0, 0.1, a.g), k2 = 1.0 - smoothstep(0.0, 0.07, g.g); h = n.r * 0.4 + g.r * 0.25 - k * 0.3; float sn = smoothstep(0.47, 0.6, n.r + (g.r - 0.5) * 0.3); c = (0.72 + n.r * 0.5) + k * 0.6 + k2 * 0.14; snow = sn * 0.75;',
+    rock: 'vec4 a = T(q * 0.047), n = T(q * 0.013), g = T(q * 0.19), f = T(vec2(q.x * 0.03, q.y * 0.11)); float rg = 1.0 - abs(a.r * 2.0 - 1.0), st = up ? 0.5 : f.r; float ck = smoothstep(0.0, 0.09, a.g); h = rg * 0.7 + g.r * 0.45 + st * 0.7 + ck * 0.15; c = mix(0.72, 1.0, ck) * (0.42 + n.r * 0.55 + rg * 0.28) * (0.76 + g.r * 0.48) * (0.72 + st * 0.56); moss = up ? smoothstep(0.42, 0.6, a.r) * 0.8 : smoothstep(0.55, 0.72, n.r) * 0.4;',
+    cloth: 'vec4 n = T(q * 0.05), g = T(q * 0.4); vec2 wv = sin(q * 26.0); float dm = length(fract(q * 0.42) - 0.5), or = smoothstep(0.03, 0.0, abs(dm - 0.34)) + smoothstep(0.03, 0.0, abs(dm - 0.2)) + smoothstep(0.09, 0.06, dm); h = g.a * 0.3 + or * 0.25; c = (0.74 + n.r * 0.44) * (0.96 + wv.x * wv.y * 0.05) * (1.0 + or * 0.13) * (0.9 + g.a * 0.18);',
+    leaf: 'vec4 a = T(q * 0.31), n = T(q * 0.09), f = T(q * 0.83); float lf = min(f.g, 0.7) * 0.7 + a.r * 0.6; h = lf * 1.1 + n.r * 0.5; c = (0.2 + lf * 1.1) * (0.5 + n.r * 1.0);',
+    plaster: 'vec4 a = T(q * 0.08), n = T(q * 0.022); h = a.r * 0.4 + min(a.g * 4.0, 1.0) * 0.16; c = (0.7 + n.r * 0.48) * (0.88 + a.r * 0.24) * mix(0.8, 1.0, smoothstep(0.0, 0.05, a.g + step(0.5, n.r)));'
+  };
+  const _WD_BUMP = { block: 0.85, pave: 0.6, floor: 0.6, soil: 0.75, sand: 0.7, wood: 0.6, metal: 0.25, roof: 1, ice: 0.5, rock: 1.3, cloth: 0.35, leaf: 1.1, plaster: 0.4 };
+
+  function _wdPatch(m, type) {
+    if (m.userData.wd || !_WD_FN[type]) return;
+    m.userData.wd = type; m.extensions = { derivatives: true }; const std = m.type === 'MeshStandardMaterial', basic = m.type === 'MeshBasicMaterial', mossy = /block|pave|soil|roof|rock/.test(type) && !basic;
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, _wdU);
+      sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        { vec4 wq = vec4(transformed, 1.0); vec3 wn = normal;
+        #ifdef USE_INSTANCING
+          wq = instanceMatrix * wq; wn = mat3(instanceMatrix) * wn;
+        #endif
+        vWP = (modelMatrix * wq).xyz; vWN = normalize(mat3(modelMatrix) * wn); }`);
+      sh.fragmentShader = `uniform sampler2D uWDt; varying vec3 vWP; varying vec3 vWN; float wdH; float wdC;
+        #define T(p) texture2D(uWDt, p)
+        void wd(vec2 q, bool up, out float h, out float c, out float moss, out float snow) { h = 0.0; c = 1.0; moss = 0.0; snow = 0.0; ${_WD_FN[type]} }
+        ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        { vec3 an = abs(vWN); bool up = an.y > 0.72; vec2 q = up ? vWP.xz : (an.x > an.z ? vWP.zy : vWP.xy);
+          float h1, c1, mo, sn, h2, c2, m2, s2; wd(q, up, h1, c1, mo, sn);
+          float fd = exp(-length(vWP - cameraPosition) * ${/sand|soil|ice/.test(type) ? '0.012' : '0.016'});
+          wd(q + vec2(0.035, 0.06), up, h2, c2, m2, s2); float em = clamp((h1 - h2) * ${(_WD_BUMP[type] * 2.2).toFixed(2)}, -0.55, 0.55) * fd;
+          wdH = h1; wdC = c1; vec3 base = diffuseColor.rgb; float lum = dot(base, vec3(0.3, 0.6, 0.1));
+          diffuseColor.rgb = base * mix(1.0, c1, 0.45 + 0.55 * fd) * (1.0 + em) + base * em * 0.25;
+          ${mossy ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.15, 0.06) * (0.5 + c1) * (0.35 + lum * 2.6), mo * smoothstep(-0.2, 0.7, vWN.y) * uMoss);' : ''}
+          ${type === 'ice' ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.64, 0.78) * (0.9 + em), sn * smoothstep(0.3, 0.9, vWN.y));' : ''} }`)
+          .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor = clamp(roughnessFactor * (1.25 - wdC * 0.3), 0.08, 1.0);`);
+      if (mossy) { sh.uniforms.uMoss = _wdMoss; sh.fragmentShader = 'uniform float uMoss;\n' + sh.fragmentShader; }
+    };
+    m.customProgramCacheKey = () => 'wd-' + type + (std ? 's' : basic ? 'b' : 'l');
+    m.needsUpdate = true;
+  }
+  const _wdMoss = { value: 1 };
+
+  function _wdGuess(m) { // 沒標記的材質：依顏色判斷
+    if (m.metalness > 0.4) return 'metal';
+    if (m.type === 'MeshBasicMaterial') return m.map ? 'floor' : null;
+    const c = m.color; if (!c) return null; const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b), s = mx > 0 ? (mx - mn) / mx : 0;
+    if (s > 0.62 && c.r === mx && c.g < c.r * 0.45) return 'cloth';
+    if (s > 0.35 && c.r === mx && mx < 0.45) return 'wood';
+    if (s > 0.35 && c.g === mx) return 'leaf';
+    return mx > 0.6 ? 'plaster' : 'block';
+  }
+
+  // 走訪整個場景套用材質細節；特效類（透明、疊加、天空）一律跳過
+  function wdApplyMaterials(root) {
+    if (!_wdNoiseTexture()) return;
+    root.traverse((o) => {
+      if (!o.isMesh || !o.material || !o.geometry) return;
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+        if (!m.userData || m.userData.wd || (m.transparent && !/^d:/.test(m.name || '')) || m.blending !== THREE.NormalBlending || m.fog === false || m.isShaderMaterial) return;
+        const nm = /^d:(\w+)/.exec(m.name || '');
+        let type = nm ? nm[1] : null;
+        if (!type && m.type === 'MeshBasicMaterial') { if (!m.map || !/Circle|Plane/.test(o.geometry.type) || Math.abs(Math.abs(o.rotation.x) - Math.PI / 2) > 0.01) return; }
+        if (!type) type = _wdGuess(m);
+        if (type && type !== 'none') _wdPatch(m, type);
+      });
+    });
+  }
+
+  // 分區氛圍：fog＝霧色（也是地平線顏色）、top／mid＝天頂與中段、glow＝落日或靈光、sky 天光、gnd 地面反光、sun 主光
+  //   mtn 遠山剪影、cloud 雲量、star 星星、aur 極光、moss 青苔量
+  const WD_MOODS = {
+    village: { fog: 0x2a3044, top: 0x070c1c, mid: 0x1d2a48, glow: 0xc0673a, sky: 0x94a6d6, gnd: 0x3a2e24, si: 0.82, sun: 0xffd2a0, li: 1.02, mtn: 1, cloud: 0.55, star: 1, aur: 0, moss: 1 },
+    wolf: { fog: 0x1f2b38, top: 0x050914, mid: 0x17263a, glow: 0x8c2f36, sky: 0x8fa6cc, gnd: 0x26302a, si: 0.8, sun: 0xcfdcff, li: 0.95, mtn: 1, cloud: 0.7, star: 0.8, aur: 0, moss: 1 },
+    market: { fog: 0x3a2d38, top: 0x0a0c1e, mid: 0x2b2740, glow: 0xe08040, sky: 0xb0a0c8, gnd: 0x4a3424, si: 0.82, sun: 0xffc890, li: 1.0, mtn: 1, cloud: 0.5, star: 0.9, aur: 0, moss: 0.4 },
+    cave: { fog: 0x17121f, top: 0x0b0812, mid: 0x140f1c, glow: 0x3a1c50, sky: 0x9a92c0, gnd: 0x241c2c, si: 0.8, sun: 0xd8c8ff, li: 0.8, mtn: 0, cloud: 0, star: 0, aur: 0, moss: 0.7 },
+    mist: { fog: 0x4a6474, top: 0x142438, mid: 0x36566c, glow: 0xe0b080, sky: 0xb4cce0, gnd: 0x3a4238, si: 0.86, sun: 0xffe6c4, li: 1.0, mtn: 1, cloud: 0.8, star: 0.25, aur: 0, moss: 1 },
+    sea: { fog: 0x0f4658, top: 0x1c7a90, mid: 0x145a70, glow: 0x5fe0f0, sky: 0x9fe0f0, gnd: 0x14404c, si: 0.85, sun: 0xb8f4ff, li: 0.85, mtn: 0, cloud: 0.4, star: 0, aur: 0, moss: 0.6 },
+    sect: { fog: 0x3d5f78, top: 0x12284a, mid: 0x2f5a80, glow: 0xffd8a0, sky: 0xb8d4f0, gnd: 0x38424c, si: 0.88, sun: 0xfff0d4, li: 1.02, mtn: 1, cloud: 1, star: 0.4, aur: 0.15, moss: 0.35 },
+    tomb: { fog: 0x14302f, top: 0x04100f, mid: 0x0f2c2c, glow: 0x2a8a78, sky: 0x86c0b8, gnd: 0x1c2c28, si: 0.85, sun: 0xb0f0e0, li: 0.9, mtn: 1, cloud: 0.8, star: 0.3, aur: 0.3, moss: 1 },
+    desert: { fog: 0xb0744a, top: 0x26305c, mid: 0x8a5a5e, glow: 0xffb45a, sky: 0xe0c0b0, gnd: 0x6a4428, si: 0.72, sun: 0xffcf98, li: 0.88, mtn: 0.7, cloud: 0.5, star: 0.25, aur: 0, moss: 0 },
+    ruins: { fog: 0x4a321c, top: 0x20140a, mid: 0x38240f, glow: 0xffc060, sky: 0xe0c8a0, gnd: 0x4a3018, si: 0.72, sun: 0xffe0a8, li: 0.8, mtn: 0, cloud: 0, star: 0, aur: 0, moss: 0.1 },
+    frost: { fog: 0x5a86a8, top: 0x081a3c, mid: 0x285a88, glow: 0xa0e0ff, sky: 0xb8dcff, gnd: 0x4a6880, si: 0.86, sun: 0xe4f4ff, li: 0.95, mtn: 1, cloud: 0.6, star: 0.9, aur: 1, moss: 0 },
+    swamp: { fog: 0x1c3630, top: 0x050d10, mid: 0x12302a, glow: 0x4a8a50, sky: 0x90c0a8, gnd: 0x1c2c20, si: 0.86, sun: 0xc8f0d0, li: 0.92, mtn: 0.8, cloud: 0.9, star: 0.3, aur: 0.1, moss: 1 },
+    gold: { fog: 0x3a2a14, top: 0x0e0a14, mid: 0x2c2018, glow: 0xffb840, sky: 0xe0c890, gnd: 0x40301c, si: 0.82, sun: 0xffe0a0, li: 0.98, mtn: 0.6, cloud: 0.4, star: 1, aur: 0, moss: 0 },
+    peak: { fog: 0x8a6a5c, top: 0x16244e, mid: 0x5a4a6c, glow: 0xffc868, sky: 0xd8c8d8, gnd: 0x54483c, si: 0.82, sun: 0xffe0b0, li: 1.02, mtn: 1, cloud: 1, star: 0.6, aur: 0, moss: 0.2 },
+    lava: { fog: 0x3c140a, top: 0x0c0406, mid: 0x2a0c08, glow: 0xff5a18, sky: 0xd89880, gnd: 0x5a2010, si: 0.8, sun: 0xffb080, li: 0.92, mtn: 0.8, cloud: 1, star: 0, aur: 0, moss: 0 },
+    palace: { fog: 0x3a2c5c, top: 0x0a0820, mid: 0x2c2054, glow: 0xffb878, sky: 0xc8b8f0, gnd: 0x443450, si: 0.84, sun: 0xffe4c0, li: 1.0, mtn: 0.5, cloud: 0.8, star: 1, aur: 0.5, moss: 0 },
+    domain: { fog: 0x151a26, top: 0x080c18, mid: 0x162035, glow: 0x613d30, sky: 0x90a4d0, gnd: 0x332820, si: 0.78, sun: 0xffd2a0, li: 0.98, mtn: 0, cloud: 0.3, star: 1, aur: 0, moss: 0 }
+  };
+  function wdMoodAt(x, z) {
+    if (z > 215) return 'gold';
+    if (z > -248) return 'village';
+    if (z > -462) return x <= -110 && z < -316 ? 'cave' : 'wolf';
+    if (z > -606) return 'market';
+    if (z > -842) return 'cave';
+    if (z > -1604) return 'mist';
+    if (z > -1905) return 'sea';
+    if (isInSwordTomb(x, z)) return 'tomb';
+    if (z > -2700) return 'sect';
+    if (z > -6350) return 'desert';
+    if (z > -6990) return 'ruins';
+    if (z > -7530) return 'frost';
+    if (isInEmpressPalace(x, z)) return 'palace';
+    if (z <= -8900) return 'domain';
+    if (x >= 960 && x < 1560 && z <= -8480) return 'lava';
+    if (x >= 595 && x < 945 && z <= -8540) return 'peak';
+    return 'swamp';
+  }
+
+  let _wdDot = null;
+  function wdDotTexture() { // 圓形柔光點，取代方塊粒子
+    if (_wdDot) return _wdDot;
+    const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), k = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    k.addColorStop(0, 'rgba(255,255,255,1)'); k.addColorStop(0.35, 'rgba(255,255,255,0.75)'); k.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = k; g.fillRect(0, 0, 32, 32);
+    return (_wdDot = new THREE.CanvasTexture(c));
+  }
+
+  // 天空：漸層＋流雲＋星月＋水墨遠山＋極光；不受鏡頭最遠距離裁切
+  function wdCreateSky() {
+    if (!THREE.ShaderMaterial || !_wdNoiseTexture()) return null;
+    const C = () => ({ value: new THREE.Color(0x151a26) }), F = () => ({ value: 0 });
+    const u = { uWDt: _wdU.uWDt, uT: _wdU.uWDTime, uFog: C(), uTop: C(), uMid: C(), uGlow: C(), uMtn: F(), uCloud: F(), uStar: F(), uAur: F() };
+    const mat = new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+      vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }',
+      fragmentShader: `uniform sampler2D uWDt; uniform float uT, uMtn, uCloud, uStar, uAur; uniform vec3 uFog, uTop, uMid, uGlow; varying vec3 vD;
+        float ridge(float a, float f, float o) { return texture2D(uWDt, vec2(a * f + o, o * 3.7)).r * 0.75 + texture2D(uWDt, vec2(a * f * 3.0 + o, o * 1.3)).r * 0.25; }
+        void main() {
+          vec3 d = normalize(vD); float y = d.y, a = atan(d.x, -d.z) * 0.15915494;
+          vec3 md = normalize(vec3(-0.32, 0.36, -0.88)); float m = dot(d, md);
+          vec3 c = mix(uMid, uTop, smoothstep(0.12, 0.75, y)); c = mix(uFog, c, smoothstep(0.0, 0.3, y));
+          c += uGlow * (0.42 * exp(-max(y, 0.0) * 9.0) * (0.35 + 0.65 * smoothstep(-0.6, 1.0, m)));
+          float up = max(y, 0.0); vec2 sq = d.xz / (0.25 + up);
+          if (uStar > 0.01) { vec2 g = sq * 26.0, id = floor(g), f = fract(g) - 0.5; float r = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5); vec2 o = vec2(fract(r * 91.7), fract(r * 37.3)) * 0.6 - 0.3; c += vec3(0.9, 0.95, 1.0) * step(0.86, r) * smoothstep(0.1, 0.0, length(f - o)) * (0.55 + 0.45 * sin(uT * (1.0 + r * 3.0) + r * 60.0)) * smoothstep(0.12, 0.45, y) * uStar; c += mix(uGlow, vec3(0.5, 0.6, 0.9), 0.6) * pow(texture2D(uWDt, sq * 0.11 + 0.3).r, 3.0) * smoothstep(0.55, 0.1, abs(sq.x * 0.7 + sq.y * 0.5 + 0.3)) * 0.35 * uStar * smoothstep(0.1, 0.5, y); }
+          float disc = smoothstep(0.99885, 0.99905, m); float cr = texture2D(uWDt, d.xy * 4.2 + 0.2).r; c = mix(c, vec3(0.98, 0.88, 0.7) * (0.42 + smoothstep(0.3, 0.62, cr) * 0.5), disc * min(1.0, uStar * 1.6)); c += mix(uGlow, vec3(1.0, 0.9, 0.7), 0.5) * (pow(max(m, 0.0), 900.0) * 0.3 * (1.0 - disc) + pow(max(m, 0.0), 24.0) * 0.16) * min(1.0, uStar + uCloud);
+          if (uAur > 0.01) { float w = texture2D(uWDt, vec2(a * 2.0 + uT * 0.004, uT * 0.003)).r, b = y - 0.24 - w * 0.36, s = texture2D(uWDt, vec2(a * 9.0 + w * 0.6, uT * 0.006)).a; c += mix(vec3(0.15, 0.95, 0.62), vec3(0.45, 0.3, 0.95), smoothstep(0.0, 0.3, b)) * smoothstep(0.0, 0.04, b) * exp(-max(b, 0.0) * 7.0) * (0.35 + s * 0.9) * uAur * 0.75; }
+          if (uCloud > 0.01) { float n1 = texture2D(uWDt, sq * 0.075 + vec2(uT * 0.0011, 0.0)).r, n2 = texture2D(uWDt, sq * 0.23 + vec2(uT * 0.0022, n1 * 0.12)).r, k = n1 * 0.65 + n2 * 0.35, cl = smoothstep(0.62 - uCloud * 0.16, 0.8, k) * smoothstep(0.02, 0.22, y), lt = smoothstep(0.75, 0.5, k); c = mix(c, mix(uFog, uGlow, 0.25 + 0.35 * lt * smoothstep(-0.4, 1.0, m)) * (0.62 + lt * 0.7), cl * 0.72); }
+          if (uMtn > 0.01) for (int i = 0; i < 3; i++) { float fi = float(i), h = (ridge(a, 2.0 + fi, 0.13 + fi * 0.29) - 0.3) * (0.42 - fi * 0.11) * uMtn, e = smoothstep(0.004, -0.004, y - h); vec3 mc = mix(mix(uTop, uFog, 0.62 + fi * 0.05), uFog, smoothstep(h, h - 0.16, y) * 0.9 + 0.08); c = mix(c, mc, e); }
+          c = mix(uFog, c, smoothstep(-0.03, 0.05, y));
+          gl_FragColor = vec4(c, 1.0); }` });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), mat); mesh.frustumCulled = false; mesh.renderOrder = -1000; mesh.name = 'wdSky'; mesh.userData.u = u;
+    return mesh;
+  }
+
+  // 地面植被：玩家身邊 36m 內的草叢／碎石／冰晶…，每移動 5m 重排一次，每種只有一次繪製
+  const WD_PLANTS = { // step 格距(m)、keep 出現率、size 大小範圍、col 兩端顏色、geo 造型
+    village: [['grass', 0.86, 0.78, 0.55, 1.15, 0x4c5a2c, 0x7a7a3c], ['stone', 3.4, 0.4, 0.12, 0.42, 0x5a5850, 0x77736a], ['flower', 2.6, 0.16, 0.5, 0.8, 0xc9a04a, 0xd8d0c0]],
+    wolf: [['grass', 0.86, 0.82, 0.6, 1.35, 0x2f4a34, 0x56683c], ['stone', 3.0, 0.45, 0.15, 0.55, 0x4a4e54, 0x666a70], ['fern', 3.2, 0.3, 0.8, 1.5, 0x2a4c34, 0x47683a]],
+    market: [['grass', 1.4, 0.4, 0.45, 0.9, 0x55532c, 0x7a6c3c]],
+    cave: [['stone', 2.6, 0.4, 0.1, 0.45, 0x2c2636, 0x4a4258], ['mush', 5.2, 0.3, 0.35, 0.8, 0x8a5ad0, 0x5ac0b0]],
+    mist: [['grass', 0.86, 0.78, 0.6, 1.25, 0x3e6244, 0x74884c], ['flower', 2.4, 0.2, 0.5, 0.85, 0xd8e4f0, 0x9ab8e8], ['stone', 3.6, 0.35, 0.12, 0.45, 0x5a666a, 0x78868a]],
+    sea: [['weed', 2.0, 0.5, 0.9, 2.3, 0x1c7a66, 0x48b08a], ['stone', 3.2, 0.5, 0.15, 0.5, 0x2a5a66, 0x4a8490], ['mush', 5.0, 0.35, 0.6, 1.4, 0xe07a98, 0x48d8e0]],
+    tomb: [['grass', 1.25, 0.5, 0.5, 1.15, 0x34504a, 0x5a7a68], ['stone', 3.0, 0.45, 0.12, 0.5, 0x38484a, 0x546668]],
+    desert: [['stone', 2.7, 0.34, 0.08, 0.38, 0x9a6a40, 0xc09060], ['dry', 5.4, 0.3, 0.5, 1.2, 0x8a6a3c, 0xb08c50]],
+    frost: [['ice', 3.4, 0.34, 0.2, 0.85, 0x9adcf8, 0xe0f6ff], ['snow', 3.0, 0.3, 0.4, 1.2, 0x8fb0cc, 0xb8d0e4]],
+    swamp: [['grass', 0.86, 0.76, 0.6, 1.5, 0x24503a, 0x4f7a3e], ['mush', 4.2, 0.4, 0.35, 1.1, 0x9a5aff, 0x4ad890], ['fern', 3.4, 0.35, 0.8, 1.7, 0x1e5a3c, 0x3c7a48]],
+    lava: [['stone', 2.8, 0.5, 0.15, 0.7, 0x2a1c18, 0x4a2a20]]
+  };
+  const _wdHash = (x, z, k) => { const s = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
+  function _wdPlantGeo(kind) {
+    const P = [], NN = [], CC = []; // 頂點色 r＝明暗、g＝隨風擺動量
+    const tri = (a, b, c, s, w, n) => { [a, b, c].forEach((v, i) => { P.push(...v); NN.push(...(n || [0, 1, 0])); CC.push(s[i], w[i], 0); }); };
+    const blade = (x, z, an, len, wd, lean, both = true) => { const c = Math.cos(an), s = Math.sin(an), px = -s * wd, pz = c * wd, m = [x + c * lean * 0.35, len * 0.58, z + s * lean * 0.35], t = [x + c * lean, len, z + s * lean], A = [x - px, 0, z - pz], B = [x + px, 0, z + pz], M = [m[0] - px * 0.7, m[1], m[2] - pz * 0.7], Q = [m[0] + px * 0.7, m[1], m[2] + pz * 0.7];
+      const f = (...v) => { tri(...v); if (both) tri(v[1], v[0], v[2], [v[3][1], v[3][0], v[3][2]], [v[4][1], v[4][0], v[4][2]]); }; f(A, B, Q, [.34, .34, .8], [0, 0, .45]); f(A, Q, M, [.34, .8, .8], [0, .45, .45]); f(M, Q, t, [.8, .8, 1.25], [.45, .45, 1]); };
+    const poly = (R, H, n, rough, y0 = 0) => { const top = [0, y0 + H, 0], ring = (r, y, k) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.283 + k, q = r * (1 - rough / 2 + rough * _wdHash(i, k * 9, 3)); return [Math.cos(a) * q, y, Math.sin(a) * q]; }), r0 = ring(R, y0 - 0.1, 0), r1 = ring(R * 0.82, y0 + H * 0.62, 0.2);
+      const face = (a, b, c) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...m) || 1; tri(a, b, c, [.8, .9, 1], [0, 0, 0], m.map((q) => q / l)); };
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n; face(r0[i], r1[i], r0[j]); face(r0[j], r1[i], r1[j]); face(r1[i], top, r1[j]); } };
+    if (kind === 'grass') for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.05 + (i % 3) * 0.11; blade(Math.cos(a) * r, Math.sin(a) * r, a + i, 0.42 + (i * 5 % 4) * 0.11, 0.022, 0.14 + (i % 4) * 0.07); }
+    else if (kind === 'weed') for (let i = 0; i < 6; i++) { const a = i * 2.4; blade(Math.cos(a) * 0.12, Math.sin(a) * 0.12, a + i, 0.8 + (i * 5 % 4) * 0.2, 0.05, 0.2); }
+    else if (kind === 'dry') for (let i = 0; i < 9; i++) { const a = i * 0.7; blade(0, 0, a, 0.3 + (i * 5 % 4) * 0.12, 0.013, 0.35 + (i % 3) * 0.12); }
+    else if (kind === 'fern') for (let i = 0; i < 8; i++) { const a = i * 0.785; blade(0, 0, a, 0.3 + (i % 2) * 0.16, 0.085, 0.55 + (i % 3) * 0.1); }
+    else if (kind === 'flower') { for (let i = 0; i < 3; i++) { const a = i * 2.1, x = Math.cos(a) * 0.14, z = Math.sin(a) * 0.14, h = 0.34 + i * 0.07; blade(x, z, a, h, 0.01, 0.02); for (let k = 0; k < 5; k++) { const b = k * 1.257, d = b + 0.9; tri([x, h, z], [x + Math.cos(d) * 0.07, h + 0.03, z + Math.sin(d) * 0.07], [x + Math.cos(b) * 0.07, h + 0.03, z + Math.sin(b) * 0.07], [.8, 1.7, 1.7], [.8, .8, .8]); } } }
+    else if (kind === 'stone') poly(1, 0.75, 6, 0.55);
+    else if (kind === 'snow') poly(1.2, 0.28, 8, 0.3);
+    else if (kind === 'ice') { poly(0.32, 1.5, 5, 0.3); const n = P.length; for (let i = 0; i < n; i += 3) { P.push(P[i] * 0.7 + 0.42 + P[i + 1] * 0.25, P[i + 1] * 0.6, P[i + 2] * 0.7 + 0.15); NN.push(NN[i], NN[i + 1], NN[i + 2]); CC.push(CC[i], 0, 0); } }
+    else if (kind === 'mush') { poly(0.1, 0.62, 5, 0.1); poly(0.44, 0.3, 8, 0.12, 0.5); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(NN), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(CC), 3)); return g;
+  }
+
+  function wdCreatePlants(scene, groundY, blocked) {
+    if (!THREE.InstancedMesh || !THREE.DataTexture) return null;
+    const R = 36, pools = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), c1 = new THREE.Color(), c2 = new THREE.Color();
+    const get = (kind) => { if (pools[kind]) return pools[kind]; const max = kind === 'grass' ? 4600 : 700;
+      const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, emissive: /mush|ice/.test(kind) ? 0xffffff : 0x000000, emissiveIntensity: 0.32 });
+      mat.onBeforeCompile = (sh) => { sh.uniforms.uT = _wdU.uWDTime; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <color_vertex>', `vColor = vec3(color.r);
+          #ifdef USE_INSTANCING_COLOR
+            vColor *= instanceColor;
+          #endif`).replace('#include <begin_vertex>', `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+            { vec2 ip = instanceMatrix[3].xz; float w = sin(uT * 1.7 + ip.x * 0.35 + ip.y * 0.22) + 0.5 * sin(uT * 3.9 + ip.x * 1.3); transformed.xz += vec2(0.075, 0.05) * w * color.g; }
+          #endif`);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor;'); };
+      const im = new THREE.InstancedMesh(_wdPlantGeo(kind), mat, max); im.setColorAt(0, c1); im.frustumCulled = false; im.count = 0; im.visible = false; im.name = 'wdPlant'; // setColorAt 依當下 count 配置緩衝區，要在歸零前呼叫
+      scene.add(im); return (pools[kind] = { im, max }); };
+    let lx = 1e9, lz = 1e9, lm = '';
+    return (x, z, mood) => {
+      if (Math.abs(x - lx) < 5 && Math.abs(z - lz) < 5 && mood === lm) return;
+      lx = x; lz = z; lm = mood; const used = {}; blocked.near(x, z, R);
+      (WD_PLANTS[mood] || []).forEach(([kind, step, keep, s0, s1, a, b], k) => {
+        const p = get(kind); let n = 0; c1.setHex(a); const i0 = Math.ceil((x - R) / step), i1 = (x + R) / step, j0 = Math.ceil((z - R) / step), j1 = (z + R) / step;
+        for (let i = i0; i <= i1 && n < p.max; i++) for (let j = j0; j <= j1 && n < p.max; j++) {
+          const r = _wdHash(i, j, k); const px = (i + _wdHash(i, j, k + 11) * 0.9) * step, pz = (j + _wdHash(i, j, k + 23) * 0.9) * step, d2 = (px - x) * (px - x) + (pz - z) * (pz - z); if (d2 > R * R) continue;
+          const patch = 0.5 + 0.5 * Math.sin(px * 0.13 + Math.sin(pz * 0.09) * 2.2) * Math.cos(pz * 0.11 + k); if (r > keep * (0.35 + patch * 1.0) || wdMoodAt(px, pz) !== mood || blocked(px, pz, mood)) continue;
+          const t = _wdHash(i, j, k + 37), edge = Math.min(1, (R - Math.sqrt(d2)) / 7), sc = (s0 + (s1 - s0) * t * t) * edge; if (sc < 0.03) continue;
+          E.set(0, t * 40, 0); Q.setFromEuler(E); V.set(px, groundY(px, pz) - 0.03, pz); S.set(sc, sc * (kind === 'stone' ? 0.6 + r : 1), sc); M.compose(V, Q, S); p.im.setMatrixAt(n, M); c2.setHex(b); c2.lerp(c1, _wdHash(i, j, k + 51)); p.im.setColorAt(n, c2); n++;
+        }
+        p.im.count = n; p.im.visible = n > 0; p.im.instanceMatrix.needsUpdate = true; if (p.im.instanceColor) p.im.instanceColor.needsUpdate = true; used[kind] = 1;
+      });
+      for (const k in pools) if (!used[k]) pools[k].im.visible = false;
+    };
+  }
+
+  // --------------------------------------------------------------------------
   // 建構大型 3D 仙俠世界
   // --------------------------------------------------------------------------
   function build(scene) {
@@ -519,13 +775,15 @@ window.World3D = (() => {
     grad.addColorStop(1.0, '#16171d');
     sctx.fillStyle = grad;
     sctx.fillRect(0, 0, 32, 256);
-    const skyMat = new THREE.MeshBasicMaterial({
+    const skyMat = new THREE.MeshBasicMaterial({ name: 'd:none',
       map: new THREE.CanvasTexture(skyCanvas),
       side: THREE.BackSide,
       fog: false
     });
     const skyMesh = new THREE.Mesh(skyGeo, skyMat);
     scene.add(skyMesh);
+    const wdSky = wdCreateSky();
+    if (wdSky) { skyMesh.visible = false; scene.add(wdSky); }
 
     // 高懸北空的清冷殘月與暈輪
     const moon = new THREE.Mesh(
@@ -548,9 +806,11 @@ window.World3D = (() => {
     moonHalo.position.copy(moon.position);
     moonHalo.lookAt(0, 15, 0);
     scene.add(moonHalo);
+    if (wdSky) moon.visible = moonHalo.visible = false; // 月亮改由天空著色器繪製
 
     // 漫射天光 + 方向月暮主光
-    scene.add(new THREE.HemisphereLight(0x90a4d0, 0x332820, 0.78));
+    const hemiLight = new THREE.HemisphereLight(0x90a4d0, 0x332820, 0.78);
+    scene.add(hemiLight);
 
     const dirLight = new THREE.DirectionalLight(0xffd2a0, 0.98);
     dirLight.position.set(-38, 66, 26);
@@ -592,21 +852,21 @@ window.World3D = (() => {
     groundGeo.computeVertexNormals();
     const ground = new THREE.Mesh(
       groundGeo,
-      new THREE.MeshStandardMaterial({ map: createGroundTexture(), roughness: 0.94, metalness: 0.04 })
+      new THREE.MeshStandardMaterial({ name: 'd:soil', map: createGroundTexture(), roughness: 0.94, metalness: 0.04 })
     );
     ground.receiveShadow = true;
     scene.add(ground);
 
     // 共用仙俠建築材質
-    const stoneMat = new THREE.MeshStandardMaterial({ map: createStoneTexture(3, 3), roughness: 0.86, metalness: 0.06 });
-    const hallWallMat = new THREE.MeshStandardMaterial({ map: createStoneTexture(5, 2), color: 0x625a52, roughness: 0.88 });
-    const hallFloorMat = new THREE.MeshStandardMaterial({ map: createHallFloorTexture(), roughness: 0.58, metalness: 0.16 });
-    const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x2d1f18, roughness: 0.9 });
-    const charredMat = new THREE.MeshStandardMaterial({ color: 0x1b1715, roughness: 0.95 });
-    const tileRoofMat = new THREE.MeshStandardMaterial({ color: 0x232d3b, roughness: 0.72, metalness: 0.16 });
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x57524a, roughness: 0.9 });
-    const vermilionMat = new THREE.MeshStandardMaterial({ color: 0x85211e, roughness: 0.62, metalness: 0.08 });
-    const goldAccentMat = new THREE.MeshStandardMaterial({
+    const stoneMat = new THREE.MeshStandardMaterial({ name: 'd:pave', map: createStoneTexture(3, 3), roughness: 0.86, metalness: 0.06 });
+    const hallWallMat = new THREE.MeshStandardMaterial({ name: 'd:plaster', map: createStoneTexture(5, 2), color: 0x625a52, roughness: 0.88 });
+    const hallFloorMat = new THREE.MeshStandardMaterial({ name: 'd:floor', map: createHallFloorTexture(), roughness: 0.58, metalness: 0.16 });
+    const darkWoodMat = new THREE.MeshStandardMaterial({ name: 'd:wood', color: 0x2d1f18, roughness: 0.9 });
+    const charredMat = new THREE.MeshStandardMaterial({ name: 'd:wood', color: 0x1b1715, roughness: 0.95 });
+    const tileRoofMat = new THREE.MeshStandardMaterial({ name: 'd:roof', color: 0x232d3b, roughness: 0.72, metalness: 0.16 });
+    const wallMat = new THREE.MeshStandardMaterial({ name: 'd:plaster', color: 0x57524a, roughness: 0.9 });
+    const vermilionMat = new THREE.MeshStandardMaterial({ name: 'd:plaster', color: 0x85211e, roughness: 0.62, metalness: 0.08 });
+    const goldAccentMat = new THREE.MeshStandardMaterial({ name: 'd:metal',
       color: 0xe3b152,
       emissive: 0x6e4710,
       emissiveIntensity: 0.42,
@@ -1242,11 +1502,11 @@ window.World3D = (() => {
     // 6b. 新地圖區域：穿過大殿後牆破口 -> 荒村村口（小混混）& 陰森亂葬崗（腐屍道人）
     // ------------------------------------------------------------------------
     function buildVillageGateAndBurialGround() {
-      const ghostLightMat = new THREE.MeshBasicMaterial({ color: 0x76ff9e });
-      const talismanMat = new THREE.MeshBasicMaterial({ color: 0xe6c84e, side: THREE.DoubleSide });
-      const graveStoneMat = new THREE.MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.94 });
-      const moundMat = new THREE.MeshStandardMaterial({ color: 0x262823, roughness: 0.96 });
-      const coffinWoodMat = new THREE.MeshStandardMaterial({ color: 0x291c15, roughness: 0.92 });
+      const ghostLightMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0x76ff9e });
+      const talismanMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0xe6c84e, side: THREE.DoubleSide });
+      const graveStoneMat = new THREE.MeshStandardMaterial({ name: 'd:block', color: 0x3b3e42, roughness: 0.94 });
+      const moundMat = new THREE.MeshStandardMaterial({ name: 'd:soil', color: 0x262823, roughness: 0.96 });
+      const coffinWoodMat = new THREE.MeshStandardMaterial({ name: 'd:wood', color: 0x291c15, roughness: 0.92 });
 
       // (1) 後牆破口通往荒村村口的下山石板階梯 (z: -125 -> -145)
       for (let i = 0; i < 16; i++) {
@@ -1376,10 +1636,10 @@ window.World3D = (() => {
     // 6b. 新地圖：黑風林山路（惡狼出沒）與黑風山頂（第三隻 Boss・血狼王）
     // ------------------------------------------------------------------------
     function buildMountainRoadAndWolfPeak() {
-      const darkPineMat = new THREE.MeshStandardMaterial({ color: 0x16241f, roughness: 0.9 });
-      const rockMat = new THREE.MeshStandardMaterial({ color: 0x2d2c33, roughness: 0.92 });
-      const crimsonFlameMat = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
-      const trailStoneMat = new THREE.MeshStandardMaterial({ color: 0x454042, roughness: 0.88 });
+      const darkPineMat = new THREE.MeshStandardMaterial({ name: 'd:leaf', color: 0x16241f, roughness: 0.9 });
+      const rockMat = new THREE.MeshStandardMaterial({ name: 'd:rock', color: 0x2d2c33, roughness: 0.92 });
+      const crimsonFlameMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0xff3b3b });
+      const trailStoneMat = new THREE.MeshStandardMaterial({ name: 'd:pave', color: 0x454042, roughness: 0.88 });
 
       // (1) 山路入口：黑風林石門柱與警示血焰火盆 (z = -252，拓寬至 23m 絕不卡人！)
       const gateY = getHeightAt(0, -252);
@@ -1531,8 +1791,8 @@ window.World3D = (() => {
       scene.add(peakG);
 
       // (5) 血狼王左側漫長幽深隱藏山道（血狼秘徑 x: -31 -> -164，全長約 133m）直通超大型【血狼神洞府】(center: -216, -380, 直徑 104m)！
-      const caveRockMat = new THREE.MeshStandardMaterial({ color: 0x1e161d, roughness: 0.94, metalness: 0.08 });
-      const caveInnerMat = new THREE.MeshStandardMaterial({ color: 0x170d14, roughness: 0.92, side: THREE.BackSide });
+      const caveRockMat = new THREE.MeshStandardMaterial({ name: 'd:rock', color: 0x1e161d, roughness: 0.94, metalness: 0.08 });
+      const caveInnerMat = new THREE.MeshStandardMaterial({ name: 'd:rock', color: 0x170d14, roughness: 0.92, side: THREE.BackSide });
       const bloodCrystalMat = new THREE.MeshStandardMaterial({
         color: 0xc9182b,
         emissive: 0x8a0a1a,
@@ -1729,16 +1989,16 @@ window.World3D = (() => {
     // 6c. 下山抵達「邊境市集（千面鬼）」＆打穿地板後的「地下黑市地宮」
     // ------------------------------------------------------------------------
     function buildMarketAndUnderground() {
-      const stallWoodMat = new THREE.MeshStandardMaterial({ color: 0x4b3322, roughness: 0.88 });
+      const stallWoodMat = new THREE.MeshStandardMaterial({ name: 'd:wood', color: 0x4b3322, roughness: 0.88 });
       const awningMats = [
         new THREE.MeshStandardMaterial({ color: 0x8f2424, roughness: 0.78, side: THREE.DoubleSide }),
         new THREE.MeshStandardMaterial({ color: 0x9c6b26, roughness: 0.78, side: THREE.DoubleSide }),
         new THREE.MeshStandardMaterial({ color: 0x26545c, roughness: 0.78, side: THREE.DoubleSide })
       ];
-      const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffb347 });
-      const marketFloorMat = new THREE.MeshStandardMaterial({ color: 0x3b383c, roughness: 0.84, metalness: 0.08 });
-      const ugStoneMat = new THREE.MeshStandardMaterial({ color: 0x1c1824, roughness: 0.9, metalness: 0.1 });
-      const ugPurpleLanternMat = new THREE.MeshBasicMaterial({ color: 0xc25eff });
+      const lanternMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0xffb347 });
+      const marketFloorMat = new THREE.MeshStandardMaterial({ name: 'd:floor', color: 0x3b383c, roughness: 0.84, metalness: 0.08 });
+      const ugStoneMat = new THREE.MeshStandardMaterial({ name: 'd:block', color: 0x1c1824, roughness: 0.9, metalness: 0.1 });
+      const ugPurpleLanternMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0xc25eff });
 
       // (1) 黑風山頂北側下山出口標示燈柱與寬闊下山石階 (-412 -> -468)
       const topExitY = getHeightAt(0, -412);
@@ -1812,12 +2072,12 @@ window.World3D = (() => {
 
       // (3) 大型繁華邊境市集青石街區（寬 128m × 深 120m！含兩層酒樓客棧、民宅商鋪、小巷、牌樓、紅燈籠長街！）
       const mY = 4.0;
-      const plasterMat = new THREE.MeshStandardMaterial({ color: 0xc2b8a8, roughness: 0.88 });
-      const darkPlasterMat = new THREE.MeshStandardMaterial({ color: 0x8f8578, roughness: 0.9 });
-      const warmWindowMat = new THREE.MeshBasicMaterial({ color: 0xffc766 });
-      const redLanternMat = new THREE.MeshBasicMaterial({ color: 0xff4538 });
-      const shopBannerMat = new THREE.MeshStandardMaterial({ color: 0xa62626, roughness: 0.72, side: THREE.DoubleSide });
-      const goldBannerMat = new THREE.MeshStandardMaterial({ color: 0xc9922c, roughness: 0.65, side: THREE.DoubleSide });
+      const plasterMat = new THREE.MeshStandardMaterial({ name: 'd:plaster', color: 0xc2b8a8, roughness: 0.88 });
+      const darkPlasterMat = new THREE.MeshStandardMaterial({ name: 'd:plaster', color: 0x8f8578, roughness: 0.9 });
+      const warmWindowMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0xffc766 });
+      const redLanternMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0xff4538 });
+      const shopBannerMat = new THREE.MeshStandardMaterial({ name: 'd:cloth', color: 0xa62626, roughness: 0.72, side: THREE.DoubleSide });
+      const goldBannerMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0xc9922c, roughness: 0.65, side: THREE.DoubleSide });
 
       // 宏闊市集青石地坪 (z: -468 .. -588, x: -64 .. +64)
       const plaza = new THREE.Mesh(new THREE.BoxGeometry(128, 0.28, 122), marketFloorMat);
@@ -2306,7 +2566,7 @@ window.World3D = (() => {
       scene.add(poisonRingInner);
 
       // 四座百毒門青銅煉毒香爐（擺設於內殿祭壇四隅）
-      const censerMat = new THREE.MeshStandardMaterial({ color: 0x1e2c26, metalness: 0.65, roughness: 0.38 });
+      const censerMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0x1e2c26, metalness: 0.65, roughness: 0.38 });
       const censerGlowMat = new THREE.MeshBasicMaterial({ color: 0x32ff84, transparent: true, opacity: 0.78 });
       [
         [-16, -756],
@@ -2399,19 +2659,19 @@ window.World3D = (() => {
     // 6d. 第二座山【青雲古鐘峰】＆【第二章：煙雨江湖・青雲水鄉】（運河古城、大河碼頭、沉船廢墟、水下龍宮、漕幫總舵）
     // ------------------------------------------------------------------------
     function buildChapter2WaterTown() {
-      const whitePlasterMat = new THREE.MeshStandardMaterial({ color: 0xd9dfd9, roughness: 0.86 });
-      const slateTileMat = new THREE.MeshStandardMaterial({ color: 0x1e2c38, roughness: 0.64, metalness: 0.16 });
-      const dockWoodMat = new THREE.MeshStandardMaterial({ color: 0x4b3525, roughness: 0.88 });
-      const bronzeBellMat = new THREE.MeshStandardMaterial({ color: 0x3b5c4f, metalness: 0.72, roughness: 0.32 });
-      const jadePalaceMat = new THREE.MeshStandardMaterial({
+      const whitePlasterMat = new THREE.MeshStandardMaterial({ name: 'd:plaster', color: 0xd9dfd9, roughness: 0.86 });
+      const slateTileMat = new THREE.MeshStandardMaterial({ name: 'd:roof', color: 0x1e2c38, roughness: 0.64, metalness: 0.16 });
+      const dockWoodMat = new THREE.MeshStandardMaterial({ name: 'd:wood', color: 0x4b3525, roughness: 0.88 });
+      const bronzeBellMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0x3b5c4f, metalness: 0.72, roughness: 0.32 });
+      const jadePalaceMat = new THREE.MeshStandardMaterial({ name: 'd:plaster',
         color: 0x36c7a8,
         emissive: 0x126658,
         emissiveIntensity: 0.65,
         metalness: 0.35,
         roughness: 0.28
       });
-      const tealLanternMat = new THREE.MeshBasicMaterial({ color: 0x6bffdb });
-      const warmLanternMat = new THREE.MeshBasicMaterial({ color: 0xffc864 });
+      const tealLanternMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0x6bffdb });
+      const warmLanternMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0xffc864 });
 
       // (1) 第二座山上山盤道 (z: -866 .. -968, y: 8 -> 26m；獨立加入場景以便精細距離剔除！)
       for (let z = -868; z >= -966; z -= 3.6) {
@@ -2869,7 +3129,7 @@ window.World3D = (() => {
 
       // 江南水鄉水面飄浮黃金荷花河燈（14 盞純發光花瓣，零光源開銷、極具煙雨仙俠意境！）
       const lotusPetalMat = new THREE.MeshBasicMaterial({ color: 0xffd875, transparent: true, opacity: 0.88 });
-      const lotusCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff6cf });
+      const lotusCoreMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0xfff6cf });
       [
         [-54, -1090], [54, -1094], [-62, -1112], [60, -1118],
         [-52, -1134], [55, -1140], [-66, -1158], [64, -1162],
@@ -2941,8 +3201,8 @@ window.World3D = (() => {
       }
 
       // (6) 新地圖：【大河河岸】（z: -1258 .. -1312）與【浩瀚大河水域】（z: -1312 .. -1592）！
-      const bankMat = new THREE.MeshStandardMaterial({ color: 0x5c5346, roughness: 0.92 });
-      const reedMat = new THREE.MeshStandardMaterial({ color: 0x2f5e42, roughness: 0.85 });
+      const bankMat = new THREE.MeshStandardMaterial({ name: 'd:soil', color: 0x5c5346, roughness: 0.92 });
+      const reedMat = new THREE.MeshStandardMaterial({ name: 'd:leaf', color: 0x2f5e42, roughness: 0.85 });
       riverWaterTex = createRiverWaterTexture(false);
       riverShimmerTex = createRiverWaterTexture(true);
       const deepRiverMat = new THREE.MeshStandardMaterial({
@@ -3161,8 +3421,8 @@ window.World3D = (() => {
 
       // 極北斷流礁壁（徹底封閉大河最北端 z = -1590 .. -1616 與水下龍宮之間的斷崖，杜絕任何直接跌落或鏡頭穿模！）
       const riverCliffG = new THREE.Group();
-      const cliffRockMat = new THREE.MeshStandardMaterial({ color: 0x163240, roughness: 0.9, metalness: 0.08 });
-      const cliffDarkMat = new THREE.MeshStandardMaterial({ color: 0x0e222c, roughness: 0.94, metalness: 0.05 });
+      const cliffRockMat = new THREE.MeshStandardMaterial({ name: 'd:rock', color: 0x163240, roughness: 0.9, metalness: 0.08 });
+      const cliffDarkMat = new THREE.MeshStandardMaterial({ name: 'd:rock', color: 0x0e222c, roughness: 0.94, metalness: 0.05 });
       const cliffMistMat = new THREE.MeshBasicMaterial({
         color: 0x62f2ff,
         transparent: true,
@@ -3212,10 +3472,10 @@ window.World3D = (() => {
     //     ＋ 【青雲宗・外門廣場與內門城牆】(z: -1942 .. -2125, y = +10m)
     // ------------------------------------------------------------------------
     function buildUnderwaterAndQingyunOuterSect() {
-      const seaFloorMat = new THREE.MeshStandardMaterial({ color: 0x0c3444, roughness: 0.86, metalness: 0.1 });
-      const jadePillarMat = new THREE.MeshStandardMaterial({ color: 0x1a5c68, roughness: 0.45, metalness: 0.28 });
-      const coralPinkMat = new THREE.MeshStandardMaterial({ color: 0xe86b92, emissive: 0x5c1830, emissiveIntensity: 0.45, roughness: 0.65 });
-      const coralCyanMat = new THREE.MeshStandardMaterial({ color: 0x3ef2e8, emissive: 0x14828f, emissiveIntensity: 0.72, roughness: 0.35 });
+      const seaFloorMat = new THREE.MeshStandardMaterial({ name: 'd:sand', color: 0x0c3444, roughness: 0.86, metalness: 0.1 });
+      const jadePillarMat = new THREE.MeshStandardMaterial({ name: 'd:plaster', color: 0x1a5c68, roughness: 0.45, metalness: 0.28 });
+      const coralPinkMat = new THREE.MeshStandardMaterial({ name: 'd:plaster', color: 0xe86b92, emissive: 0x5c1830, emissiveIntensity: 0.45, roughness: 0.65 });
+      const coralCyanMat = new THREE.MeshStandardMaterial({ name: 'd:plaster', color: 0x3ef2e8, emissive: 0x14828f, emissiveIntensity: 0.72, roughness: 0.35 });
       const aquaGlowMat = new THREE.MeshBasicMaterial({ color: 0x52f7ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false });
 
       // 1. 水下龍宮深海地坪與上方透光海面穹頂
@@ -3340,9 +3600,9 @@ window.World3D = (() => {
 
       // 2. 水下龍宮北端絕壁封鎖 (z = -1892 .. -1932) ＋ 青雲山門南側【青雲碧波湧泉】(z = -1940, y = +10m)
       // 徹底避免玩家繞過水渦直接徒步穿過海面穹頂，讓水下 ↔ 青雲宗一定具備完整的破水上浮／潛入下沉過程！
-      const jadeWhiteMat = new THREE.MeshStandardMaterial({ color: 0x6c808f, roughness: 0.72, metalness: 0.10 });
-      const qingyunRoofMat = new THREE.MeshStandardMaterial({ color: 0x1b5c74, roughness: 0.48, metalness: 0.25 });
-      const qingyunGoldMat = new THREE.MeshStandardMaterial({
+      const jadeWhiteMat = new THREE.MeshStandardMaterial({ name: 'd:plaster', color: 0x6c808f, roughness: 0.72, metalness: 0.10 });
+      const qingyunRoofMat = new THREE.MeshStandardMaterial({ name: 'd:roof', color: 0x1b5c74, roughness: 0.48, metalness: 0.25 });
+      const qingyunGoldMat = new THREE.MeshStandardMaterial({ name: 'd:metal',
         color: 0xf0c869,
         emissive: 0x6b4b12,
         emissiveIntensity: 0.42,
@@ -3350,7 +3610,7 @@ window.World3D = (() => {
         metalness: 0.78
       });
 
-      const uwNorthCliffMat = new THREE.MeshStandardMaterial({ color: 0x153545, roughness: 0.9, metalness: 0.08 });
+      const uwNorthCliffMat = new THREE.MeshStandardMaterial({ name: 'd:rock', color: 0x153545, roughness: 0.9, metalness: 0.08 });
       const uwNorthWall = new THREE.Mesh(new THREE.BoxGeometry(220, 34, 34), uwNorthCliffMat);
       uwNorthWall.position.set(0, -4.0, -1912);
       scene.add(uwNorthWall);
@@ -3687,8 +3947,8 @@ window.World3D = (() => {
       innerPlazaGroup.add(drillRing);
 
       // 左右兩側宏偉青雲內門建築群（功法閣、藏劍樓、丹藥殿、執事堂，皆附實心碰撞！）
-      const innerHallRoofMat = new THREE.MeshStandardMaterial({ color: 0x154d5c, roughness: 0.42, metalness: 0.28 });
-      const innerHallWindowMat = new THREE.MeshStandardMaterial({
+      const innerHallRoofMat = new THREE.MeshStandardMaterial({ name: 'd:roof', color: 0x154d5c, roughness: 0.42, metalness: 0.28 });
+      const innerHallWindowMat = new THREE.MeshStandardMaterial({ name: 'd:none',
         color: 0xffdf8c,
         emissive: 0xffb84d,
         emissiveIntensity: 0.72,
@@ -3774,15 +4034,15 @@ window.World3D = (() => {
 
       // 連接演武廣場與核心 Boss 廣場的【無門開闊玉道】(z: -2318 .. -2368)
       // 效能優化：整個核心 Boss 廣場與三座 4 倍大殿全採用低開銷 MeshLambertMaterial＋共享幾何＋獨立空間剔除群組！
-      const bossJadeMat = new THREE.MeshLambertMaterial({ color: 0xb7cad4, emissive: 0x162834, emissiveIntensity: 0.22 });
-      const bossRoofMat = new THREE.MeshLambertMaterial({ color: 0x1d3b4c, emissive: 0x091a24, emissiveIntensity: 0.25 });
-      const bossGoldMat = new THREE.MeshLambertMaterial({ color: 0xe6bc4c, emissive: 0x5c3e08, emissiveIntensity: 0.32 });
-      const bossFloorMat = new THREE.MeshLambertMaterial({ color: 0x2b3d4b });
-      const bossBridgeMat = new THREE.MeshLambertMaterial({ color: 0x3b5263 });
-      const roadMat = new THREE.MeshLambertMaterial({ color: 0x455f70 });
-      const golemPlatMat = new THREE.MeshLambertMaterial({ color: 0x243746 });
-      const pineLeafMat = new THREE.MeshLambertMaterial({ color: 0x1e5c45 });
-      const pineTrunkMat = new THREE.MeshLambertMaterial({ color: 0x4a3424 });
+      const bossJadeMat = new THREE.MeshLambertMaterial({ name: 'd:plaster', color: 0xb7cad4, emissive: 0x162834, emissiveIntensity: 0.22 });
+      const bossRoofMat = new THREE.MeshLambertMaterial({ name: 'd:roof', color: 0x1d3b4c, emissive: 0x091a24, emissiveIntensity: 0.25 });
+      const bossGoldMat = new THREE.MeshLambertMaterial({ name: 'd:metal', color: 0xe6bc4c, emissive: 0x5c3e08, emissiveIntensity: 0.32 });
+      const bossFloorMat = new THREE.MeshLambertMaterial({ name: 'd:floor', color: 0x2b3d4b });
+      const bossBridgeMat = new THREE.MeshLambertMaterial({ name: 'd:floor', color: 0x3b5263 });
+      const roadMat = new THREE.MeshLambertMaterial({ name: 'd:floor', color: 0x455f70 });
+      const golemPlatMat = new THREE.MeshLambertMaterial({ name: 'd:floor', color: 0x243746 });
+      const pineLeafMat = new THREE.MeshLambertMaterial({ name: 'd:leaf', color: 0x1e5c45 });
+      const pineTrunkMat = new THREE.MeshLambertMaterial({ name: 'd:wood', color: 0x4a3424 });
 
       const coreBridge = new THREE.Mesh(
         new THREE.BoxGeometry(34, 0.5, 52),
@@ -3850,7 +4110,7 @@ window.World3D = (() => {
       bossPlazaGroup.add(golemInnerRing);
 
       // 8 座外圍玄金石柱＋12 盞玄玉靈燈＋4 座仙松花壇（全共享幾何降 VBO 綁定！）
-      const lanternOrbMat = new THREE.MeshBasicMaterial({ color: 0xffe484 });
+      const lanternOrbMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0xffe484 });
       const obGeo = new THREE.CylinderGeometry(0.95, 1.25, 14.5, 7);
       const obCapGeo = new THREE.OctahedronGeometry(1.1, 0);
       for (let i = 0; i < 8; i++) {
@@ -3994,7 +4254,7 @@ window.World3D = (() => {
       seG.add(seWestW, seNorthW, seSouthW, seEastWingN, seEastWingS, seEastLintel);
 
       // 殿內 12 根 48m 盤金通天大柱＋懸掛古玉仙燈＋牆側 8 座巨型金焰鼎爐（全共享幾何！）
-      const brazierFlameMat = new THREE.MeshBasicMaterial({ color: 0xffb833 });
+      const brazierFlameMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0xffb833 });
       const seColGeo = new THREE.CylinderGeometry(1.5, 1.85, seWallH, 8);
       const seColBaseGeo = new THREE.CylinderGeometry(2.4, 2.7, 1.8, 8);
       const seLanternGeo = new THREE.OctahedronGeometry(1.45, 0);
@@ -4089,10 +4349,10 @@ window.World3D = (() => {
       // ── 東側開放超宏偉大殿：【青雲宗・大長老大殿】（赤焰丹火風格 · 4 倍面積 140m × 148m · 2 倍高度 48m · 含可砸破與靈力修復穹頂！）──
       const feG = new THREE.Group();
       feG.position.set(QINGYUN_FIRST_ELDER_CENTER.x, 10.0, QINGYUN_FIRST_ELDER_CENTER.z);
-      const feCrimsonWallMat = new THREE.MeshLambertMaterial({ color: 0x3b1f22, emissive: 0x1c0808, emissiveIntensity: 0.24 });
-      const feFloorMat = new THREE.MeshLambertMaterial({ color: 0x221618 });
-      const feCarpetMat = new THREE.MeshLambertMaterial({ color: 0x8c1d18 });
-      const feRoofMat = new THREE.MeshLambertMaterial({ color: 0x421514, emissive: 0x1a0605, emissiveIntensity: 0.25 });
+      const feCrimsonWallMat = new THREE.MeshLambertMaterial({ name: 'd:plaster', color: 0x3b1f22, emissive: 0x1c0808, emissiveIntensity: 0.24 });
+      const feFloorMat = new THREE.MeshLambertMaterial({ name: 'd:floor', color: 0x221618 });
+      const feCarpetMat = new THREE.MeshLambertMaterial({ name: 'd:cloth', color: 0x8c1d18 });
+      const feRoofMat = new THREE.MeshLambertMaterial({ name: 'd:roof', color: 0x421514, emissive: 0x1a0605, emissiveIntensity: 0.25 });
       const feFloor = new THREE.Mesh(new THREE.BoxGeometry(140, 0.4, 148), feFloorMat);
       feFloor.position.y = 0.14;
       const feCarpet = new THREE.Mesh(new THREE.BoxGeometry(130, 0.08, 28), feCarpetMat);
@@ -4138,7 +4398,7 @@ window.World3D = (() => {
       feG.add(feEastW, feNorthW, feSouthW, feWestWingN, feWestWingS, feWestLintel);
 
       // 殿內 12 根 48m 炎金大柱＋懸掛赤焰仙燈＋牆側 8 座巨型烈火鼎爐（全共享幾何！）
-      const feLanternMat = new THREE.MeshBasicMaterial({ color: 0xff6e2b });
+      const feLanternMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0xff6e2b });
       [[-48, -56], [-48, 56], [-24, -56], [-24, 56], [0, -56], [0, 56], [24, -56], [24, 56], [48, -56], [48, 56], [-62, -22], [-62, 22]].forEach(([px, pz]) => {
         const col = new THREE.Mesh(seColGeo, bossGoldMat);
         col.position.set(px, seWallH * 0.5, pz);
@@ -4214,10 +4474,10 @@ window.World3D = (() => {
       const smG = new THREE.Group();
       smG.position.set(QINGYUN_SECT_MASTER_CENTER.x, 10.0, QINGYUN_SECT_MASTER_CENTER.z);
       const smWallH = 56;
-      const smWallMat = new THREE.MeshLambertMaterial({ color: 0x162436, emissive: 0x091322, emissiveIntensity: 0.3 });
-      const smFloorMat = new THREE.MeshLambertMaterial({ color: 0x121b28 });
-      const smCarpetMat = new THREE.MeshLambertMaterial({ color: 0x5c1428 });
-      const smRoofMat = new THREE.MeshLambertMaterial({ color: 0x1a2f44, emissive: 0x0a1826, emissiveIntensity: 0.28 });
+      const smWallMat = new THREE.MeshLambertMaterial({ name: 'd:plaster', color: 0x162436, emissive: 0x091322, emissiveIntensity: 0.3 });
+      const smFloorMat = new THREE.MeshLambertMaterial({ name: 'd:floor', color: 0x121b28 });
+      const smCarpetMat = new THREE.MeshLambertMaterial({ name: 'd:cloth', color: 0x5c1428 });
+      const smRoofMat = new THREE.MeshLambertMaterial({ name: 'd:roof', color: 0x1a2f44, emissive: 0x0a1826, emissiveIntensity: 0.28 });
 
       const smFloor = new THREE.Mesh(new THREE.BoxGeometry(156, 0.4, 104), smFloorMat);
       smFloor.position.y = 0.14;
@@ -4314,7 +4574,7 @@ window.World3D = (() => {
 
       // 殿內 12 根 56m 盤龍金柱＋雙色仙燈＋8 座至高炎金鼎爐
       const smColGeo = new THREE.CylinderGeometry(1.65, 2.0, smWallH, 8);
-      const smCyanLanternMat = new THREE.MeshBasicMaterial({ color: 0x6effdf });
+      const smCyanLanternMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0x6effdf });
       [[-58, -36], [58, -36], [-58, -12], [58, -12], [-58, 12], [58, 12], [-58, 36], [58, 36], [-24, -36], [24, -36], [-24, 38], [24, 38]].forEach(([px, pz], idx) => {
         const col = new THREE.Mesh(smColGeo, bossGoldMat);
         col.position.set(px, smWallH * 0.5, pz);
@@ -4421,17 +4681,17 @@ window.World3D = (() => {
         t.repeat.set(22, 42);
         return t;
       }
-      const desertSandMat = new THREE.MeshLambertMaterial({ map: _makeDesertSandTex() });
-      const desertRockMat = new THREE.MeshLambertMaterial({ color: 0x8b5632, emissive: 0x261208, emissiveIntensity: 0.2 });
-      const desertDarkRockMat = new THREE.MeshLambertMaterial({ color: 0x4b2a1e, emissive: 0x1a0b08, emissiveIntensity: 0.25 });
-      const desertSandstoneMat = new THREE.MeshLambertMaterial({ color: 0xc29860, emissive: 0x2b1c0b, emissiveIntensity: 0.18 });
-      const desertPlasterMat = new THREE.MeshLambertMaterial({ color: 0xd9b882, emissive: 0x2e210e, emissiveIntensity: 0.15 });
-      const desertWoodMat = new THREE.MeshLambertMaterial({ color: 0x5c371c, emissive: 0x1a0e06, emissiveIntensity: 0.18 });
-      const desertDoorMat = new THREE.MeshLambertMaterial({ color: 0x1c110c });
-      const desertWinGlowMat = new THREE.MeshBasicMaterial({ color: 0xffc864 });
-      const desertBannerMat = new THREE.MeshLambertMaterial({ color: 0x992420, emissive: 0x330a08, emissiveIntensity: 0.3, side: THREE.DoubleSide });
-      const desertClothOchreMat = new THREE.MeshLambertMaterial({ color: 0xc97b28, side: THREE.DoubleSide });
-      const desertClothTealMat = new THREE.MeshLambertMaterial({ color: 0x206a6c, side: THREE.DoubleSide });
+      const desertSandMat = new THREE.MeshLambertMaterial({ name: 'd:sand', map: _makeDesertSandTex() });
+      const desertRockMat = new THREE.MeshLambertMaterial({ name: 'd:rock', color: 0x8b5632, emissive: 0x261208, emissiveIntensity: 0.2 });
+      const desertDarkRockMat = new THREE.MeshLambertMaterial({ name: 'd:rock', color: 0x4b2a1e, emissive: 0x1a0b08, emissiveIntensity: 0.25 });
+      const desertSandstoneMat = new THREE.MeshLambertMaterial({ name: 'd:block', color: 0xc29860, emissive: 0x2b1c0b, emissiveIntensity: 0.18 });
+      const desertPlasterMat = new THREE.MeshLambertMaterial({ name: 'd:plaster', color: 0xd9b882, emissive: 0x2e210e, emissiveIntensity: 0.15 });
+      const desertWoodMat = new THREE.MeshLambertMaterial({ name: 'd:wood', color: 0x5c371c, emissive: 0x1a0e06, emissiveIntensity: 0.18 });
+      const desertDoorMat = new THREE.MeshLambertMaterial({ name: 'd:wood', color: 0x1c110c });
+      const desertWinGlowMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0xffc864 });
+      const desertBannerMat = new THREE.MeshLambertMaterial({ name: 'd:cloth', color: 0x992420, emissive: 0x330a08, emissiveIntensity: 0.3, side: THREE.DoubleSide });
+      const desertClothOchreMat = new THREE.MeshLambertMaterial({ name: 'd:cloth', color: 0xc97b28, side: THREE.DoubleSide });
+      const desertClothTealMat = new THREE.MeshLambertMaterial({ name: 'd:cloth', color: 0x206a6c, side: THREE.DoubleSide });
       const desertGlowMat = new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.88 });
 
       // 廣袤無盡沙海＋無主之城＋城北流沙荒原＋流沙蟲原平地 (1100m × 2750m, z: -2650 .. -5400, y = 6.0m)
@@ -4499,7 +4759,7 @@ window.World3D = (() => {
       const cwH = 30;
 
       // 城內精細砂岩鋪磚主幹道、東西橫街與中央罪修大廣場
-      const cityPaveMat = new THREE.MeshLambertMaterial({ color: 0xa68254, emissive: 0x22160a, emissiveIntensity: 0.18 });
+      const cityPaveMat = new THREE.MeshLambertMaterial({ name: 'd:pave', color: 0xa68254, emissive: 0x22160a, emissiveIntensity: 0.18 });
       const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(54, cHalfD * 2 - 14), cityPaveMat);
       mainRoad.rotation.x = -Math.PI / 2; mainRoad.position.set(0, 0.06, 0);
       const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(cHalfW * 2 - 26, 44), cityPaveMat);
@@ -4660,8 +4920,8 @@ window.World3D = (() => {
 
       // 【無主之城・三間可步入式精細餐館】大漠烤羊居／沙海麵茶坊／醉猿酒家！
       const restGroup = new THREE.Group();
-      const restFloorMat = new THREE.MeshLambertMaterial({ color: 0xb6854c, emissive: 0x261608, emissiveIntensity: 0.22 });
-      const restLanternMat = new THREE.MeshBasicMaterial({ color: 0xffb84d });
+      const restFloorMat = new THREE.MeshLambertMaterial({ name: 'd:floor', color: 0xb6854c, emissive: 0x261608, emissiveIntensity: 0.22 });
+      const restLanternMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0xffb84d });
       const restGlowRingMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.62, side: THREE.DoubleSide });
       const restTableGeo = new THREE.BoxGeometry(3.2, 1.35, 2.2);
       const restStoolGeo = new THREE.CylinderGeometry(0.45, 0.5, 0.9, 6);
@@ -4883,7 +5143,7 @@ window.World3D = (() => {
       colosseumG.position.set(colRelX, 0, colRelZ);
 
       // 中央擂台下黃沙決鬥地板（半徑 52m，赤紅戰紋圓環）
-      const pitFloorMat = new THREE.MeshLambertMaterial({ color: 0xc48b48, emissive: 0x261206, emissiveIntensity: 0.22 });
+      const pitFloorMat = new THREE.MeshLambertMaterial({ name: 'd:sand', color: 0xc48b48, emissive: 0x261206, emissiveIntensity: 0.22 });
       const pitFloor = new THREE.Mesh(new THREE.CircleGeometry(52, 36), pitFloorMat);
       pitFloor.rotation.x = -Math.PI / 2; pitFloor.position.y = 0.11;
       const pitInnerRing = new THREE.Mesh(new THREE.RingGeometry(18, 20.5, 36), desertBannerMat);
@@ -4953,7 +5213,7 @@ window.World3D = (() => {
         new THREE.MeshLambertMaterial({ color: 0x3b2c44 }),
         new THREE.MeshLambertMaterial({ color: 0x8a5228 })
       ];
-      const spSkinMat = new THREE.MeshLambertMaterial({ color: 0xc99c72 });
+      const spSkinMat = new THREE.MeshLambertMaterial({ name: 'd:none', color: 0xc99c72 });
       const audienceTiers = [
         { r: 58.2, y: 9.2, count: 36 },
         { r: 66.2, y: 14.5, count: 44 },
@@ -5017,7 +5277,7 @@ window.World3D = (() => {
 
       const qsG = new THREE.Group();
       qsG.position.set(RED_SCORPION_CENTER.x, 6.0, RED_SCORPION_CENTER.z);
-      const qsRingMat = new THREE.MeshLambertMaterial({ color: 0xb57838, emissive: 0x361408, emissiveIntensity: 0.25 });
+      const qsRingMat = new THREE.MeshLambertMaterial({ name: 'd:sand', color: 0xb57838, emissive: 0x361408, emissiveIntensity: 0.25 });
       const qsDisk = new THREE.Mesh(new THREE.CircleGeometry(78, 36), qsRingMat);
       qsDisk.rotation.x = -Math.PI / 2; qsDisk.position.y = 0.08;
       const qsOuter = new THREE.Mesh(new THREE.RingGeometry(64, 72, 36), desertBannerMat);
@@ -5052,7 +5312,7 @@ window.World3D = (() => {
 
       // ⑥ 【流沙蟲原・小沙蟲棲地】(z: -4770 .. -5220)：巨型太古沙蟲白骨拱門、沙丘與風蝕石柱！
       const wormPlainsG = new THREE.Group();
-      const fossilBoneMat = new THREE.MeshLambertMaterial({ color: 0xe2d3b5, emissive: 0x2b2012, emissiveIntensity: 0.16 });
+      const fossilBoneMat = new THREE.MeshLambertMaterial({ name: 'd:plaster', color: 0xe2d3b5, emissive: 0x2b2012, emissiveIntensity: 0.16 });
       const ribGeo = new THREE.TorusGeometry(9.5, 0.72, 7, 16, Math.PI * 0.78);
       [[-42, -4820, 0.25], [46, -4885, -0.35], [-48, -4970, 0.4], [44, -5055, -0.25], [-38, -5140, 0.3]].forEach(([bx, bz, ry]) => {
         const bg = new THREE.Group();
@@ -5109,7 +5369,7 @@ window.World3D = (() => {
       }
       duneGeo.setAttribute('color', new THREE.BufferAttribute(dColors, 3));
       duneGeo.computeVertexNormals();
-      const duneMat = new THREE.MeshLambertMaterial({ map: desertSandMat.map, vertexColors: true });
+      const duneMat = new THREE.MeshLambertMaterial({ name: 'd:sand', map: desertSandMat.map, vertexColors: true });
       const duneMesh = new THREE.Mesh(duneGeo, duneMat);
       duneBasinGroup.add(duneMesh);
 
@@ -5165,10 +5425,10 @@ window.World3D = (() => {
       // ======================================================================
       {
         const ancientRuinsGroup = new THREE.Group();
-        const ruinsGoldMat = new THREE.MeshLambertMaterial({ color: 0xd9a84e, emissive: 0x4a2f08, emissiveIntensity: 0.35 });
-        const ruinsSandstoneMat = new THREE.MeshLambertMaterial({ color: 0xb88c52, emissive: 0x2c1b0a, emissiveIntensity: 0.22 });
-        const ruinsDarkStoneMat = new THREE.MeshLambertMaterial({ color: 0x5c3f22, emissive: 0x1e1106, emissiveIntensity: 0.25 });
-        const ruinsCarpetMat = new THREE.MeshLambertMaterial({ color: 0x8f1d1d, emissive: 0x3b0909, emissiveIntensity: 0.35 });
+        const ruinsGoldMat = new THREE.MeshLambertMaterial({ name: 'd:metal', color: 0xd9a84e, emissive: 0x4a2f08, emissiveIntensity: 0.35 });
+        const ruinsSandstoneMat = new THREE.MeshLambertMaterial({ name: 'd:block', color: 0xb88c52, emissive: 0x2c1b0a, emissiveIntensity: 0.22 });
+        const ruinsDarkStoneMat = new THREE.MeshLambertMaterial({ name: 'd:block', color: 0x5c3f22, emissive: 0x1e1106, emissiveIntensity: 0.25 });
+        const ruinsCarpetMat = new THREE.MeshLambertMaterial({ name: 'd:cloth', color: 0x8f1d1d, emissive: 0x3b0909, emissiveIntensity: 0.35 });
         const ruinsTealGlowMat = new THREE.MeshBasicMaterial({ color: 0x45f5d8, transparent: true, opacity: 0.9 });
         const ruinsSunbeamMat = new THREE.MeshBasicMaterial({ color: 0xffe49e, transparent: true, opacity: 0.14, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
 
@@ -5383,8 +5643,8 @@ window.World3D = (() => {
       {
         const frostCanyonGroup = new THREE.Group();
         const iceFloorY = 6.0;
-        const frostRockMat = new THREE.MeshLambertMaterial({ color: 0x204868 });
-        const frostCrystalMat = new THREE.MeshStandardMaterial({
+        const frostRockMat = new THREE.MeshLambertMaterial({ name: 'd:ice', color: 0x204868 });
+        const frostCrystalMat = new THREE.MeshStandardMaterial({ name: 'd:ice',
           color: 0x8ef2ff,
           emissive: 0x1a78a8,
           emissiveIntensity: 0.62,
@@ -5445,7 +5705,7 @@ window.World3D = (() => {
         const fcFloorTex = new THREE.CanvasTexture(fcCanvas);
         const fcFloor = new THREE.Mesh(
           new THREE.PlaneGeometry(360, 480),
-          new THREE.MeshStandardMaterial({ map: fcFloorTex, roughness: 0.82, metalness: 0.06 })
+          new THREE.MeshStandardMaterial({ name: 'd:ice', map: fcFloorTex, roughness: 0.82, metalness: 0.06 })
         );
         fcFloor.rotation.x = -Math.PI * 0.5;
         fcFloor.position.set(0, iceFloorY - 0.04, -7285);
@@ -5508,7 +5768,7 @@ window.World3D = (() => {
         }
         const fcSnowGeo = new THREE.BufferGeometry();
         fcSnowGeo.setAttribute('position', new THREE.BufferAttribute(fcSnowPos, 3));
-        const fcSnowPts = new THREE.Points(fcSnowGeo, new THREE.PointsMaterial({ color: 0xe0fbff, size: 1.05, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false }));
+        const fcSnowPts = new THREE.Points(fcSnowGeo, new THREE.PointsMaterial({ map: wdDotTexture(),  color: 0xe0fbff, size: 1.05, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false }));
         frostCanyonGroup.add(fcSnowPts);
 
         const frostLight1 = new THREE.PointLight(0x52b8e8, 0.45, 190);
@@ -5527,16 +5787,16 @@ window.World3D = (() => {
       {
         const mistySwampGroup = new THREE.Group();
         const swY = 6.0;
-        const barkMat = new THREE.MeshStandardMaterial({ color: 0x261d16, roughness: 0.92, metalness: 0.04 });
-        const mossStoneMat = new THREE.MeshStandardMaterial({ color: 0x2c3f34, roughness: 0.85, metalness: 0.08 });
-        const darkCliffMat = new THREE.MeshStandardMaterial({ color: 0x182622, roughness: 0.92 });
-        const canopyMat = new THREE.MeshStandardMaterial({ color: 0x143d2c, roughness: 0.88 });
-        const canopyAltMat = new THREE.MeshStandardMaterial({ color: 0x1d4d32, roughness: 0.85 });
+        const barkMat = new THREE.MeshStandardMaterial({ name: 'd:wood', color: 0x261d16, roughness: 0.92, metalness: 0.04 });
+        const mossStoneMat = new THREE.MeshStandardMaterial({ name: 'd:block', color: 0x2c3f34, roughness: 0.85, metalness: 0.08 });
+        const darkCliffMat = new THREE.MeshStandardMaterial({ name: 'd:rock', color: 0x182622, roughness: 0.92 });
+        const canopyMat = new THREE.MeshStandardMaterial({ name: 'd:leaf', color: 0x143d2c, roughness: 0.88 });
+        const canopyAltMat = new THREE.MeshStandardMaterial({ name: 'd:leaf', color: 0x1d4d32, roughness: 0.85 });
         const vineMat = new THREE.MeshBasicMaterial({ color: 0x38d878, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false });
         const venomPoolMat = new THREE.MeshBasicMaterial({ color: 0x2ae878, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false });
-        const lanternMat = new THREE.MeshBasicMaterial({ color: 0x62ff9b });
+        const lanternMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0x62ff9b });
         const violetMushMat = new THREE.MeshStandardMaterial({ color: 0x9b4dff, emissive: 0x5b21b6, emissiveIntensity: 0.78, roughness: 0.3 });
-        const boneMat = new THREE.MeshStandardMaterial({ color: 0x9ca89e, emissive: 0x1b3b2c, emissiveIntensity: 0.35, roughness: 0.65 });
+        const boneMat = new THREE.MeshStandardMaterial({ name: 'd:plaster', color: 0x9ca89e, emissive: 0x1b3b2c, emissiveIntensity: 0.35, roughness: 0.65 });
 
         // A. 高精細深墨綠毒瘴泥沼地坪＋中央青苔石道 (380m × 980m, z: -7525 .. -8505)
         const swCanvas = document.createElement('canvas'); swCanvas.width = swCanvas.height = 512;
@@ -5570,7 +5830,7 @@ window.World3D = (() => {
         swFloorTex.repeat.set(4, 9);
         const swFloor = new THREE.Mesh(
           new THREE.PlaneGeometry(380, 980),
-          new THREE.MeshStandardMaterial({ map: swFloorTex, roughness: 0.85, metalness: 0.08 })
+          new THREE.MeshStandardMaterial({ name: 'd:soil', map: swFloorTex, roughness: 0.85, metalness: 0.08 })
         );
         swFloor.rotation.x = -Math.PI * 0.5;
         swFloor.position.set(0, swY - 0.04, -8015);
@@ -5773,7 +6033,7 @@ window.World3D = (() => {
         }
         const swMoteGeo = new THREE.BufferGeometry();
         swMoteGeo.setAttribute('position', new THREE.BufferAttribute(swMotePos, 3));
-        const swMotePts = new THREE.Points(swMoteGeo, new THREE.PointsMaterial({ color: 0x62ff9b, size: 1.25, transparent: true, opacity: 0.78, depthWrite: false }));
+        const swMotePts = new THREE.Points(swMoteGeo, new THREE.PointsMaterial({ map: wdDotTexture(),  color: 0x62ff9b, size: 1.25, transparent: true, opacity: 0.78, depthWrite: false }));
         mistySwampGroup.add(swMotePts);
 
         const swampLight = new THREE.PointLight(0x38d878, 0.55, 220);
@@ -5799,7 +6059,7 @@ window.World3D = (() => {
       dsGeo.setAttribute('position', new THREE.BufferAttribute(dsPos, 3));
       const desertSandPoints = new THREE.Points(
         dsGeo,
-        new THREE.PointsMaterial({ color: 0xf4cf86, size: 0.75, transparent: true, opacity: 0.52, depthWrite: false })
+        new THREE.PointsMaterial({ map: wdDotTexture(),  color: 0xf4cf86, size: 0.75, transparent: true, opacity: 0.52, depthWrite: false })
       );
       desertRegionGroup.add(desertSandPoints);
       scene.userData.desertSandGeo = dsGeo;
@@ -5946,7 +6206,7 @@ window.World3D = (() => {
       firePrisonArenaGroup.add(fpFloor, fpBase, fpWallRing);
 
       const fpSpireGeo = new THREE.ConeGeometry(8.5, 42, 6);
-      const fpSpireMat = new THREE.MeshLambertMaterial({ color: 0x260908, emissive: 0x7a1a08, emissiveIntensity: 0.55 });
+      const fpSpireMat = new THREE.MeshLambertMaterial({ name: 'd:rock', color: 0x260908, emissive: 0x7a1a08, emissiveIntensity: 0.55 });
       const fpFlameSheetMat = new THREE.MeshBasicMaterial({
         map: fpFloorFlameTex,
         color: 0xffb35c,
@@ -6046,7 +6306,7 @@ window.World3D = (() => {
       fpEmberGeo.setAttribute('color', new THREE.BufferAttribute(fpEmberCol, 3));
       const fpEmberPoints = new THREE.Points(
         fpEmberGeo,
-        new THREE.PointsMaterial({ size: 0.85, vertexColors: true, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+        new THREE.PointsMaterial({ map: wdDotTexture(),  size: 0.85, vertexColors: true, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
       );
       firePrisonArenaGroup.add(fpEmberPoints);
       scene.userData.firePrisonAnim = {
@@ -6072,7 +6332,7 @@ window.World3D = (() => {
       swordPrisonArenaGroup.add(spFloor, spBase, spDomeRing);
       const giantBladeGeo = new THREE.BoxGeometry(2.8, 38, 0.7);
       const giantGuardGeo = new THREE.BoxGeometry(9.5, 1.6, 1.4);
-      const spBladeMat = new THREE.MeshLambertMaterial({ color: 0xaef6ff, emissive: 0x186e7a, emissiveIntensity: 0.65 });
+      const spBladeMat = new THREE.MeshLambertMaterial({ name: 'd:metal', color: 0xaef6ff, emissive: 0x186e7a, emissiveIntensity: 0.65 });
       for (let i = 0; i < 20; i++) {
         const a = (i / 20) * Math.PI * 2;
         const sg = new THREE.Group();
@@ -6099,8 +6359,8 @@ window.World3D = (() => {
       const fdTrunkGeo = new THREE.CylinderGeometry(2.1, 3.4, 28, 7);
       const fdCrown1Geo = new THREE.ConeGeometry(13.5, 18, 7);
       const fdCrown2Geo = new THREE.ConeGeometry(9.5, 14, 7);
-      const fdTrunkMat = new THREE.MeshLambertMaterial({ color: 0x3b2414, emissive: 0x102916, emissiveIntensity: 0.35 });
-      const fdLeafMat = new THREE.MeshLambertMaterial({ color: 0x186e3b, emissive: 0x145c2c, emissiveIntensity: 0.5 });
+      const fdTrunkMat = new THREE.MeshLambertMaterial({ name: 'd:wood', color: 0x3b2414, emissive: 0x102916, emissiveIntensity: 0.35 });
+      const fdLeafMat = new THREE.MeshLambertMaterial({ name: 'd:leaf', color: 0x186e3b, emissive: 0x145c2c, emissiveIntensity: 0.5 });
       for (let i = 0; i < 18; i++) {
         const a = (i / 18) * Math.PI * 2;
         const r = 72 + (i % 2) * 5;
@@ -6197,7 +6457,7 @@ window.World3D = (() => {
       }
       const dsMoteGeo = new THREE.BufferGeometry();
       dsMoteGeo.setAttribute('position', new THREE.BufferAttribute(dsMotePos, 3));
-      const dsMotes = new THREE.Points(dsMoteGeo, new THREE.PointsMaterial({ color: 0xffd166, size: 0.9, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const dsMotes = new THREE.Points(dsMoteGeo, new THREE.PointsMaterial({ map: wdDotTexture(),  color: 0xffd166, size: 0.9, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
       desertSeaArenaGroup.add(dsMotes);
 
       scene.userData.desertSeaAnim = { dsFloor, dsWall, dsWallTex, dsSkyHalo, dsInnerHalo, dsMotes };
@@ -6257,7 +6517,7 @@ window.World3D = (() => {
       frostWorldArenaGroup.add(fwFloor, fwBase, fwWall, fwSkyHalo, fwInnerHalo, fwMoon, fwMoonRing);
 
       const fwSpireGeo = new THREE.ConeGeometry(4.6, 36, 6);
-      const fwSpireMat = new THREE.MeshStandardMaterial({ color: 0x9cf4ff, emissive: 0x1d7eb3, emissiveIntensity: 0.65, roughness: 0.15, metalness: 0.3 });
+      const fwSpireMat = new THREE.MeshStandardMaterial({ name: 'd:ice', color: 0x9cf4ff, emissive: 0x1d7eb3, emissiveIntensity: 0.65, roughness: 0.15, metalness: 0.3 });
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * Math.PI * 2;
         const sp = new THREE.Mesh(fwSpireGeo, fwSpireMat);
@@ -6276,7 +6536,7 @@ window.World3D = (() => {
       }
       const fwMoteGeo = new THREE.BufferGeometry();
       fwMoteGeo.setAttribute('position', new THREE.BufferAttribute(fwMotePos, 3));
-      const fwMotes = new THREE.Points(fwMoteGeo, new THREE.PointsMaterial({ color: 0xe6fbff, size: 1.05, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const fwMotes = new THREE.Points(fwMoteGeo, new THREE.PointsMaterial({ map: wdDotTexture(),  color: 0xe6fbff, size: 1.05, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
       frostWorldArenaGroup.add(fwMotes);
       scene.userData.frostWorldAnim = { fwFloor, fwWall, fwWallTex, fwSkyHalo, fwInnerHalo, fwMotes };
       scene.add(frostWorldArenaGroup);
@@ -6316,7 +6576,7 @@ window.World3D = (() => {
       myriadFireArenaGroup.add(mfFloor, mfBase, mfWall, mfSkyHalo);
 
       const mfSpireGeo = new THREE.ConeGeometry(5.0, 34, 6);
-      const mfSpireMat = new THREE.MeshStandardMaterial({ color: 0x3b1812, emissive: 0xc2340a, emissiveIntensity: 0.65, roughness: 0.45 });
+      const mfSpireMat = new THREE.MeshStandardMaterial({ name: 'd:rock', color: 0x3b1812, emissive: 0xc2340a, emissiveIntensity: 0.65, roughness: 0.45 });
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * Math.PI * 2;
         const sp = new THREE.Mesh(mfSpireGeo, mfSpireMat);
@@ -6335,7 +6595,7 @@ window.World3D = (() => {
       }
       const mfEmberGeo = new THREE.BufferGeometry();
       mfEmberGeo.setAttribute('position', new THREE.BufferAttribute(mfEmberPos, 3));
-      const mfEmbers = new THREE.Points(mfEmberGeo, new THREE.PointsMaterial({ color: 0xffa838, size: 1.1, transparent: true, opacity: 0.85, depthWrite: false }));
+      const mfEmbers = new THREE.Points(mfEmberGeo, new THREE.PointsMaterial({ map: wdDotTexture(),  color: 0xffa838, size: 1.1, transparent: true, opacity: 0.85, depthWrite: false }));
       myriadFireArenaGroup.add(mfEmbers);
       scene.userData.myriadFireAnim = { mfFloor, mfWall, mfSkyHalo, mfEmbers };
       scene.add(myriadFireArenaGroup);
@@ -6378,8 +6638,8 @@ window.World3D = (() => {
       goldDreamArenaGroup.add(gdFloor, gdBase, gdWall, gdSkyHalo);
 
       // 12 座堆疊閃耀的金山元寶堆 ＋ 8 根純金方孔寶錢巨柱！
-      const gdGoldMat = new THREE.MeshStandardMaterial({ color: 0xffd242, emissive: 0x8f5608, emissiveIntensity: 0.48, metalness: 0.88, roughness: 0.2 });
-      const gdBrightGoldMat = new THREE.MeshStandardMaterial({ color: 0xfff094, emissive: 0xc27b0e, emissiveIntensity: 0.62, metalness: 0.92, roughness: 0.14 });
+      const gdGoldMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0xffd242, emissive: 0x8f5608, emissiveIntensity: 0.48, metalness: 0.88, roughness: 0.2 });
+      const gdBrightGoldMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0xfff094, emissive: 0xc27b0e, emissiveIntensity: 0.62, metalness: 0.92, roughness: 0.14 });
       const gdPileGeo = new THREE.ConeGeometry(8.5, 11.5, 7);
       const gdBarGeo = new THREE.BoxGeometry(2.6, 1.1, 1.3);
       const gdCoinGeo = new THREE.CylinderGeometry(2.4, 2.4, 0.45, 12);
@@ -6417,7 +6677,7 @@ window.World3D = (() => {
       }
       const gdSparkGeo = new THREE.BufferGeometry();
       gdSparkGeo.setAttribute('position', new THREE.BufferAttribute(gdSparkPos, 3));
-      const gdSparks = new THREE.Points(gdSparkGeo, new THREE.PointsMaterial({ color: 0xffe46b, size: 1.25, transparent: true, opacity: 0.88, depthWrite: false }));
+      const gdSparks = new THREE.Points(gdSparkGeo, new THREE.PointsMaterial({ map: wdDotTexture(),  color: 0xffe46b, size: 1.25, transparent: true, opacity: 0.88, depthWrite: false }));
       goldDreamArenaGroup.add(gdSparks);
       scene.userData.goldDreamAnim = { gdFloor, gdWall, gdSkyHalo, gdSparks };
       scene.add(goldDreamArenaGroup);
@@ -6454,8 +6714,8 @@ window.World3D = (() => {
       nightmareArenaGroup.add(nmFloor, nmBase, nmWall, nmBloodMoon);
 
       // 10 座正在熊熊燃燒的焦黑村屋殘影＋火柱（重現十歲屠村當晚火海！）
-      const nmWoodMat = new THREE.MeshLambertMaterial({ color: 0x1c120e });
-      const nmRoofMat = new THREE.MeshLambertMaterial({ color: 0x261410 });
+      const nmWoodMat = new THREE.MeshLambertMaterial({ name: 'd:wood', color: 0x1c120e });
+      const nmRoofMat = new THREE.MeshLambertMaterial({ name: 'd:roof', color: 0x261410 });
       const nmFlameMat = new THREE.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
       const nmFlameCoreMat = new THREE.MeshBasicMaterial({ color: 0xffd24d, transparent: true, opacity: 0.9, depthWrite: false });
       const nmFlames = [];
@@ -6486,7 +6746,7 @@ window.World3D = (() => {
       }
       const nmAshGeo = new THREE.BufferGeometry();
       nmAshGeo.setAttribute('position', new THREE.BufferAttribute(nmAshPos, 3));
-      const nmAsh = new THREE.Points(nmAshGeo, new THREE.PointsMaterial({ color: 0xff6222, size: 1.15, transparent: true, opacity: 0.85, depthWrite: false }));
+      const nmAsh = new THREE.Points(nmAshGeo, new THREE.PointsMaterial({ map: wdDotTexture(),  color: 0xff6222, size: 1.15, transparent: true, opacity: 0.85, depthWrite: false }));
       nightmareArenaGroup.add(nmAsh);
       scene.userData.nightmareArenaAnim = { nmWall, nmFlames, nmAsh, nmBloodMoon };
       scene.add(nightmareArenaGroup);
@@ -6500,13 +6760,13 @@ window.World3D = (() => {
         const t = Math.max(0, Math.min(1, (z - 102) / 118));
         return Math.sin(t * Math.PI) * 11.0;
       };
-      const gsCliffMat = new THREE.MeshStandardMaterial({ color: 0x1d232c, roughness: 0.96 });
-      const gsStoneMat = new THREE.MeshLambertMaterial({ color: 0x3b3d36 });
-      const gsDirtMat = new THREE.MeshLambertMaterial({ color: 0x262f1f });
-      const gsBarkMat = new THREE.MeshLambertMaterial({ color: 0x2d2118 });
-      const gsLeafMat = new THREE.MeshLambertMaterial({ color: 0x1a2d24 }); // 與新手村同色系深松綠，完全融為一體！
-      const gsBronzeMat = new THREE.MeshStandardMaterial({ color: 0x8a6424, emissive: 0x3b2406, emissiveIntensity: 0.28, metalness: 0.78, roughness: 0.34 });
-      const gsGoldMat = new THREE.MeshStandardMaterial({ color: 0xe6b43a, emissive: 0x734a08, emissiveIntensity: 0.42, metalness: 0.88, roughness: 0.22 });
+      const gsCliffMat = new THREE.MeshStandardMaterial({ name: 'd:rock', color: 0x1d232c, roughness: 0.96 });
+      const gsStoneMat = new THREE.MeshLambertMaterial({ name: 'd:pave', color: 0x3b3d36 });
+      const gsDirtMat = new THREE.MeshLambertMaterial({ name: 'd:soil', color: 0x262f1f });
+      const gsBarkMat = new THREE.MeshLambertMaterial({ name: 'd:wood', color: 0x2d2118 });
+      const gsLeafMat = new THREE.MeshLambertMaterial({ name: 'd:leaf', color: 0x1a2d24 }); // 與新手村同色系深松綠，完全融為一體！
+      const gsBronzeMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0x8a6424, emissive: 0x3b2406, emissiveIntensity: 0.28, metalness: 0.78, roughness: 0.34 });
+      const gsGoldMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0xe6b43a, emissive: 0x734a08, emissiveIntensity: 0.42, metalness: 0.88, roughness: 0.22 });
       const gsSealRedMat = new THREE.MeshBasicMaterial({ color: 0xff5a2b, transparent: true, opacity: 0.78, side: THREE.DoubleSide });
 
       // 1. 曲折窄小山縫密徑：順著 S 彎鋪設狹窄暗土路、半埋青苔碎石、緊逼兩側的天然山岩與雜木（絕無華麗大道感！）
@@ -6759,7 +7019,7 @@ window.World3D = (() => {
       const yiGroundTex = new THREE.CanvasTexture(yiGroundC);
       yiGroundTex.wrapS = yiGroundTex.wrapT = THREE.RepeatWrapping;
       yiGroundTex.repeat.set(3, 5);
-      const yiFloor = new THREE.Mesh(new THREE.PlaneGeometry(290, 560), new THREE.MeshLambertMaterial({ map: yiGroundTex }));
+      const yiFloor = new THREE.Mesh(new THREE.PlaneGeometry(290, 560), new THREE.MeshLambertMaterial({ name: 'd:soil', map: yiGroundTex }));
       yiFloor.rotation.x = -Math.PI * 0.5;
       yiFloor.position.set(YAOZU_INNER_CENTER.x, 6.02, YAOZU_INNER_CENTER.z);
       yaozuInnerGroup.add(yiFloor);
@@ -6769,10 +7029,10 @@ window.World3D = (() => {
       yaozuInnerGroup.add(yaozuReturnSpiral);
 
       // 28 棵參天古妖靈木＋發光翡翠妖紋＋遠處妖族古殿剪影
-      const yiBarkMat = new THREE.MeshStandardMaterial({ color: 0x2b1e16, roughness: 0.88 });
-      const yiCanopyMat = new THREE.MeshStandardMaterial({ color: 0x164a2e, emissive: 0x082416, emissiveIntensity: 0.35, roughness: 0.72 });
+      const yiBarkMat = new THREE.MeshStandardMaterial({ name: 'd:wood', color: 0x2b1e16, roughness: 0.88 });
+      const yiCanopyMat = new THREE.MeshStandardMaterial({ name: 'd:leaf', color: 0x164a2e, emissive: 0x082416, emissiveIntensity: 0.35, roughness: 0.72 });
       const yiGlowMat = new THREE.MeshBasicMaterial({ color: 0x58ffb2, transparent: true, opacity: 0.82 });
-      const yiGoldMat = new THREE.MeshStandardMaterial({ color: 0xd9a838, emissive: 0x6b4608, emissiveIntensity: 0.4, metalness: 0.8, roughness: 0.25 });
+      const yiGoldMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0xd9a838, emissive: 0x6b4608, emissiveIntensity: 0.4, metalness: 0.8, roughness: 0.25 });
       const yiTrunkGeo = new THREE.CylinderGeometry(1.8, 3.2, 26, 8);
       const yiRootGeo = new THREE.ConeGeometry(2.6, 8.5, 5);
       const yiCanopyGeo = new THREE.DodecahedronGeometry(9.5, 1);
@@ -6815,7 +7075,7 @@ window.World3D = (() => {
       }
       const yiSporeGeo = new THREE.BufferGeometry();
       yiSporeGeo.setAttribute('position', new THREE.BufferAttribute(yiSporePos, 3));
-      const yiSpores = new THREE.Points(yiSporeGeo, new THREE.PointsMaterial({ color: 0x7dffbe, size: 0.95, transparent: true, opacity: 0.82, depthWrite: false }));
+      const yiSpores = new THREE.Points(yiSporeGeo, new THREE.PointsMaterial({ map: wdDotTexture(),  color: 0x7dffbe, size: 0.95, transparent: true, opacity: 0.82, depthWrite: false }));
       yaozuInnerGroup.add(yiSpores);
       // ③ 妖林最深處：【枯血古祭壇】（千手樹妖・姥姥戰場, center: 420, 6.0, -8720, r = 104m）
       const laolaoAltar = new THREE.Group();
@@ -6844,8 +7104,8 @@ window.World3D = (() => {
 
       // 8 棵圍繞祭壇的彎曲千年血枯古樹＋垂吊【幽綠＆暗紅妖魂燈籠】！
       const laLanterns = [];
-      const laGreenLanternMat = new THREE.MeshBasicMaterial({ color: 0x58ffb2 });
-      const laRedLanternMat = new THREE.MeshBasicMaterial({ color: 0xff3b4a });
+      const laGreenLanternMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0x58ffb2 });
+      const laRedLanternMat = new THREE.MeshBasicMaterial({ name: 'd:none', color: 0xff3b4a });
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2 + 0.39;
         if (Math.sin(a) > 0.85 && Math.abs(Math.cos(a)) < 0.35) continue; // 留出南側古木林入口
@@ -6863,7 +7123,7 @@ window.World3D = (() => {
       yaozuInnerGroup.add(laolaoAltar);
 
       // ④ 隔開古木林祭壇與懸空山巔的【巍峨巨山山脊】(x = 575, z = -8720)：打敗姥姥後會被大鵬王一陣狂風直接吹越這座大山！
-      const divMountainMat = new THREE.MeshStandardMaterial({ color: 0x1e2824, roughness: 0.94 });
+      const divMountainMat = new THREE.MeshStandardMaterial({ name: 'd:rock', color: 0x1e2824, roughness: 0.94 });
       for (let m = -2; m <= 2; m++) {
         const mh = 96 - Math.abs(m) * 12;
         const mr = 38 - Math.abs(m) * 4;
@@ -6903,8 +7163,8 @@ window.World3D = (() => {
       rocPeakGroup.add(rpFloor, rpRockBase);
 
       // 圍繞懸空山巔的 8 根【金鵬展翼圖騰巨柱】＋ 底部翻湧雲海環！
-      const rpGoldMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0x996008, emissiveIntensity: 0.48, metalness: 0.88, roughness: 0.2 });
-      const rpStoneMat = new THREE.MeshLambertMaterial({ color: 0x453e34 });
+      const rpGoldMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0xffd23f, emissive: 0x996008, emissiveIntensity: 0.48, metalness: 0.88, roughness: 0.2 });
+      const rpStoneMat = new THREE.MeshLambertMaterial({ name: 'd:pave', color: 0x453e34 });
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2 + 0.39;
         const px = Math.cos(a) * 122, pz = Math.sin(a) * 122;
@@ -6934,7 +7194,7 @@ window.World3D = (() => {
       // ⑤b 懸空山巔東緣【地心火山裂谷直線下落斷崖】(x: 850..892, z = -8720)：走過去即可直線墜落地心火山！
       const dropBridgeGroup = new THREE.Group();
       dropBridgeGroup.position.set(132, 0, 0);
-      const dbStoneMat = new THREE.MeshLambertMaterial({ color: 0x2b1e1a });
+      const dbStoneMat = new THREE.MeshLambertMaterial({ name: 'd:pave', color: 0x2b1e1a });
       const dbMagmaMat = new THREE.MeshBasicMaterial({ color: 0xff5a18, transparent: true, opacity: 0.88 });
       const dbSlab = new THREE.Mesh(new THREE.BoxGeometry(44, 3.2, 24), dbStoneMat);
       dbSlab.position.set(0, -1.5, 0);
@@ -6970,9 +7230,9 @@ window.World3D = (() => {
       const volcanoLavaTex = new THREE.CanvasTexture(vlC);
       volcanoLavaTex.wrapS = THREE.RepeatWrapping; volcanoLavaTex.wrapT = THREE.RepeatWrapping;
       volcanoLavaTex.repeat.set(8, 8);
-      const lavaSeaMat = new THREE.MeshBasicMaterial({ map: volcanoLavaTex, color: 0xff6a1a });
-      const obsidianRockMat = new THREE.MeshLambertMaterial({ color: 0x1e1818 });
-      const scorchStoneMat = new THREE.MeshLambertMaterial({ color: 0x2d211d });
+      const lavaSeaMat = new THREE.MeshBasicMaterial({ name: 'd:none', map: volcanoLavaTex, color: 0xff6a1a });
+      const obsidianRockMat = new THREE.MeshLambertMaterial({ name: 'd:rock', color: 0x1e1818 });
+      const scorchStoneMat = new THREE.MeshLambertMaterial({ name: 'd:rock', color: 0x2d211d });
       const magmaGlowMat = new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.9 });
 
       // 整片地心熔岩海底座（在步道與圓形主戰場下方翻滾！）
@@ -7044,8 +7304,8 @@ window.World3D = (() => {
       // ⑦ 戰場正東祭壇上的【上古鍛造鼎】(1388, -40, -8720)：擊敗炎魔後可花 1,000,000 靈石為任何裝備附加火屬性！
       const forgeCauldronGroup = new THREE.Group();
       forgeCauldronGroup.position.set(FORGE_CAULDRON_POS.x, 0, FORGE_CAULDRON_POS.z);
-      const bronzeMat = new THREE.MeshStandardMaterial({ color: 0x6b3a18, emissive: 0x3b1404, emissiveIntensity: 0.45, metalness: 0.88, roughness: 0.25 });
-      const forgeGoldMat = new THREE.MeshStandardMaterial({ color: 0xffc83b, emissive: 0xd96808, emissiveIntensity: 0.85, metalness: 0.92, roughness: 0.16 });
+      const bronzeMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0x6b3a18, emissive: 0x3b1404, emissiveIntensity: 0.45, metalness: 0.88, roughness: 0.25 });
+      const forgeGoldMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0xffc83b, emissive: 0xd96808, emissiveIntensity: 0.85, metalness: 0.92, roughness: 0.16 });
       const dais = new THREE.Mesh(new THREE.CylinderGeometry(16, 19, 2.2, 24), scorchStoneMat);
       dais.position.y = 1.1;
       for (let l = 0; l < 3; l++) {
@@ -7153,8 +7413,8 @@ window.World3D = (() => {
       epBase.position.y = -8.0; // 頂面低於地板 1m，遠看才不會閃爍
       empressPalaceGroup.add(epFloor, epBase);
 
-      const epJadeMat = new THREE.MeshLambertMaterial({ color: 0xe8e0cc });
-      const epGoldMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xb06808, emissiveIntensity: 0.58, metalness: 0.9, roughness: 0.18 });
+      const epJadeMat = new THREE.MeshLambertMaterial({ name: 'd:plaster', color: 0xe8e0cc });
+      const epGoldMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0xffd23f, emissive: 0xb06808, emissiveIntensity: 0.58, metalness: 0.9, roughness: 0.18 });
       const epBlueLampMat = new THREE.MeshBasicMaterial({ color: 0x5ce1ff, transparent: true, opacity: 0.92 });
       // 皇旗：赤底金邊狐首紋
       const bnC = document.createElement('canvas'); bnC.width = 128; bnC.height = 384;
@@ -7182,7 +7442,7 @@ window.World3D = (() => {
       }
       // 聖殿正東三重飛簷【萬妖女皇紫金寶座殿】（位於場外，不佔戰場）
       const throneG = new THREE.Group(); throneG.position.set(EPH + 52, 0, 0);
-      const thHallMat = new THREE.MeshLambertMaterial({ color: 0x5a2036 });
+      const thHallMat = new THREE.MeshLambertMaterial({ name: 'd:plaster', color: 0x5a2036 });
       for (const [w, d, y, h] of [[84, 230, 0, 16], [58, 180, 16, 44], [44, 128, 74, 32], [30, 78, 118, 24]]) {
         const isBase = y === 0, hall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), isBase ? epJadeMat : thHallMat); hall.position.y = y + h / 2; throneG.add(hall);
         if (isBase) continue;
@@ -7274,17 +7534,17 @@ window.World3D = (() => {
       // ----------------------------------------------------------------------
       // 6. 青雲宗西側隱藏小徑 → 【青雲宗秘境・萬古劍冢】（非必打隱藏秘境 Boss：劍冢守墓靈・無名殘魂）
       // ----------------------------------------------------------------------
-      const tombStoneMat = new THREE.MeshStandardMaterial({ color: 0x1e2c33, roughness: 0.86, metalness: 0.14 });
-      const tombJadeMat = new THREE.MeshStandardMaterial({ color: 0x164a4f, emissive: 0x0a2e33, emissiveIntensity: 0.5, roughness: 0.45, metalness: 0.3 });
-      const tombBladeMat = new THREE.MeshStandardMaterial({ color: 0x9ec7cf, metalness: 0.78, roughness: 0.25 });
-      const tombGlowBladeMat = new THREE.MeshStandardMaterial({
+      const tombStoneMat = new THREE.MeshStandardMaterial({ name: 'd:block', color: 0x1e2c33, roughness: 0.86, metalness: 0.14 });
+      const tombJadeMat = new THREE.MeshStandardMaterial({ name: 'd:plaster', color: 0x164a4f, emissive: 0x0a2e33, emissiveIntensity: 0.5, roughness: 0.45, metalness: 0.3 });
+      const tombBladeMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0x9ec7cf, metalness: 0.78, roughness: 0.25 });
+      const tombGlowBladeMat = new THREE.MeshStandardMaterial({ name: 'd:metal',
         color: 0x58ffd2,
         emissive: 0x18c49a,
         emissiveIntensity: 0.82,
         metalness: 0.4,
         roughness: 0.2
       });
-      const tombGoldMat = new THREE.MeshStandardMaterial({
+      const tombGoldMat = new THREE.MeshStandardMaterial({ name: 'd:metal',
         color: 0xf4cf70,
         emissive: 0x6b4b12,
         emissiveIntensity: 0.45,
@@ -7386,9 +7646,9 @@ window.World3D = (() => {
       const tombG = new THREE.Group();
       tombG.position.set(SWORD_TOMB_CENTER.x, 10.0, SWORD_TOMB_CENTER.z);
 
-      const graveSoilMat = new THREE.MeshStandardMaterial({ color: 0x192324, roughness: 0.94, metalness: 0.05 });
-      const moundMat = new THREE.MeshStandardMaterial({ color: 0x202b2a, roughness: 0.95, metalness: 0.04 });
-      const weatheredStoneMat = new THREE.MeshStandardMaterial({ color: 0x4b575b, roughness: 0.9, metalness: 0.08 });
+      const graveSoilMat = new THREE.MeshStandardMaterial({ name: 'd:soil', color: 0x192324, roughness: 0.94, metalness: 0.05 });
+      const moundMat = new THREE.MeshStandardMaterial({ name: 'd:soil', color: 0x202b2a, roughness: 0.95, metalness: 0.04 });
+      const weatheredStoneMat = new THREE.MeshStandardMaterial({ name: 'd:block', color: 0x4b575b, roughness: 0.9, metalness: 0.08 });
       const wispGlowMat = new THREE.MeshBasicMaterial({
         color: 0x58ffd2,
         transparent: true,
@@ -7599,9 +7859,9 @@ window.World3D = (() => {
     // ------------------------------------------------------------------------
     // 8. 蒼松、枯木、墨竹叢與遠方仙俠險峰群山
     // ------------------------------------------------------------------------
-    const pineLeafMat = new THREE.MeshStandardMaterial({ color: 0x20312a, roughness: 0.88 });
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2b2019, roughness: 0.95 });
-    const bambooMat = new THREE.MeshStandardMaterial({ color: 0x2d4a36, roughness: 0.65 });
+    const pineLeafMat = new THREE.MeshStandardMaterial({ name: 'd:leaf', color: 0x20312a, roughness: 0.88 });
+    const trunkMat = new THREE.MeshStandardMaterial({ name: 'd:wood', color: 0x2b2019, roughness: 0.95 });
+    const bambooMat = new THREE.MeshStandardMaterial({ name: 'd:wood', color: 0x2d4a36, roughness: 0.65 });
 
     function buildTree(x, z, withered = false) {
       const g = new THREE.Group();
@@ -7661,7 +7921,7 @@ window.World3D = (() => {
     );
 
     // 壯闊環山仙俠絕壁（環繞整座仙俠世界最外圍 z: -2780 .. +210，徹底避開青雲核心四象 Boss 廣場與三座大殿！）
-    const cliffMat = new THREE.MeshStandardMaterial({ color: 0x1b202b, roughness: 0.96 });
+    const cliffMat = new THREE.MeshStandardMaterial({ name: 'd:rock', color: 0x1b202b, roughness: 0.96 });
     for (let i = 0; i < 96; i++) {
       const a = (i / 96) * Math.PI * 2;
       const mx = Math.cos(a) * (310 + (i % 3) * 18);
@@ -7706,7 +7966,7 @@ window.World3D = (() => {
     pGeo.setAttribute('color', new THREE.BufferAttribute(pColors, 3));
     const emberPoints = new THREE.Points(
       pGeo,
-      new THREE.PointsMaterial({ size: 0.32, vertexColors: true, transparent: true, opacity: 0.78, depthWrite: false })
+      new THREE.PointsMaterial({ map: wdDotTexture(),  size: 0.32, vertexColors: true, transparent: true, opacity: 0.78, depthWrite: false })
     );
     scene.add(emberPoints);
 
@@ -7739,7 +7999,7 @@ window.World3D = (() => {
     zmGeo.setAttribute('color', new THREE.BufferAttribute(zmCol, 3));
     const zoneMotes = new THREE.Points(
       zmGeo,
-      new THREE.PointsMaterial({
+      new THREE.PointsMaterial({ map: wdDotTexture(), 
         size: 0.38,
         vertexColors: true,
         transparent: true,
@@ -7793,6 +8053,8 @@ window.World3D = (() => {
 
     // 收集所有可依 Z 軸距離自動剔除的靜態場景物件（排除天空、月亮、地形、主光與動態破口物件）
     const excludedFromCull = new Set([
+      wdSky,
+      hemiLight,
       skyMesh,
       moon,
       moonHalo,
@@ -7842,6 +8104,57 @@ window.World3D = (() => {
       p.worldZ = wp.z;
     });
     let cullTimer = 99;
+
+    // 全地圖材質細節＋分區氛圍＋地面植被（遠處群組此時都還在場景裡，一次走訪完）
+    wdApplyMaterials(scene);
+    if (scene.userData.ch4ZoneGroups) Object.values(scene.userData.ch4ZoneGroups).forEach((g) => { if (g) wdApplyMaterials(g); });
+    if (Array.isArray(scene.userData.extraCullables)) scene.userData.extraCullables.forEach((ec) => { if (ec && ec.obj) wdApplyMaterials(ec.obj); });
+    const gArr = groundGeo.attributes.position.array, gdx = 720 / 96, gdz = 2760 / 280;
+    const wdGroundY = (x, z) => { // 與畫面上的粗網格地形同高，草才不會浮空
+      const u = (x + 455) / gdx, v = (z + 2560) / gdz; if (u < 0 || u >= 96 || v < 0 || v >= 280 || (z < -1300 && z > -2700)) return getHeightAt(x, z);
+      const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, H = (p, q) => gArr[(q * 97 + p) * 3 + 1], h00 = H(i, j), h10 = H(i + 1, j), h01 = H(i, j + 1), h11 = H(i + 1, j + 1);
+      return a + b < 1 ? h00 + (h10 - h00) * a + (h01 - h00) * b : h11 + (h01 - h11) * (1 - a) + (h10 - h11) * (1 - b);
+    };
+    // 貼地的石板、木棧道、地坪：草不可穿出
+    const wdSlabs = []; let nearO = [], nearB = [];
+    if (wdSky) scene.traverse((o) => {
+      if (!o.isMesh || !o.material || !o.geometry || !/^d:(pave|floor|wood|block|plaster)$/.test(o.material.name || '')) return;
+      tmpBox.setFromObject(o); const a = tmpBox.min, b = tmpBox.max; if (b.x - a.x < 1 || b.z - a.z < 1 || b.x - a.x > 400) return;
+      const gy = getHeightAt((a.x + b.x) / 2, (a.z + b.z) / 2); if (a.y < gy + 0.9 && b.y > gy - 0.3) wdSlabs.push({ minX: a.x, maxX: b.x, minZ: a.z, maxZ: b.z });
+    });
+    const wdBlocked = (x, z, mood) => {
+      const ax = Math.abs(x);
+      if (mood === 'village') { if (ax < (z > 102 ? 0 : 4.4) || (z < -20 && z > -142 && ax < 47) || Math.hypot(x - PLAZA_CENTER.x, z - PLAZA_CENTER.z) < 14 || Math.hypot(x, z - 98) < 4) return true; }
+      else if (mood === 'wolf') { if (z > -352 && Math.abs(x - getMountainTrailCenterX(z)) < 5 || z <= -412 && ax < 7 || Math.hypot(x, z + 380) < 20 || (x < -24 && z < -350 && z > -410)) return true; }
+      else if (mood === 'market') { if (ax < 62) return true; }
+      else if (mood === 'cave') { if (ax < 7 && z < -600) return true; }
+      else if (mood === 'mist') { if (z < -1300 || (z > -968 && Math.abs(x - getBellTrailCenterX(z)) < 5) || Math.hypot(x, z + 990) < 13 || (z < -1010 && ax < 9) || Math.hypot(x - 118, z + 1122) < 50) return true; }
+      else if (mood === 'sea') { if (ax < 11 || ax > 84) return true; }
+      else if (mood === 'tomb') { if (Math.hypot(x + 248, z + 2035) > 82) return true; }
+      else if (mood === 'desert') { if (z > -2760 || (ax < 382 && z < -3605 && z > -4275)) return true; }
+      else if (mood === 'frost') { if (z > -7050 || Math.hypot(x, z + 7265) < 30) return true; }
+      else if (mood === 'swamp') { if (ax < 7 || (x > 408 && x < 432 && z > -8640) || Math.hypot(x, z + 8220) < 58 || Math.hypot(x - 420, z + 8720) < 104 || (ax > 185 && x < 278) || x > 562) return true; }
+      else if (mood === 'lava') { if (Math.hypot(x - 1280, z + 8720) > 134 || Math.hypot(x - 1280, z + 8720) < 60) return true; }
+      for (let i = 0; i < nearO.length; i++) { const o = nearO[i], dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz < o.r * o.r) return true; }
+      for (let i = 0; i < nearB.length; i++) { const b = nearB[i]; if (x > b.minX - 0.3 && x < b.maxX + 0.3 && z > b.minZ - 0.3 && z < b.maxZ + 0.3) return true; }
+      return false;
+    };
+    wdBlocked.near = (x, z, R) => {
+      const hit = (b) => b.maxX > x - R && b.minX < x + R && b.maxZ > z - R && b.minZ < z + R;
+      nearO = obstacles.filter((o) => Math.abs(o.x - x) < R + o.r && Math.abs(o.z - z) < R + o.r); nearB = boxWalls.filter(hit).concat(wdSlabs.filter(hit));
+    };
+    const wdPlants = wdCreatePlants(scene, wdGroundY, wdBlocked);
+    const wdMoodCol = {}; let wdFirst = true;
+    for (const k in WD_MOODS) { wdMoodCol[k] = {}; ['fog', 'top', 'mid', 'glow', 'sky', 'gnd', 'sun'].forEach((c) => { wdMoodCol[k][c] = new THREE.Color(WD_MOODS[k][c]); }); }
+    function wdUpdate(dt, elapsed, fx, fz) {
+      const name = wdMoodAt(fx, fz), m = WD_MOODS[name], c = wdMoodCol[name], k = wdFirst ? 1 : Math.min(1, dt * 1.6); wdFirst = false;
+      _wdU.uWDTime.value = elapsed;
+      scene.fog.color.lerp(c.fog, k); hemiLight.color.lerp(c.sky, k); hemiLight.groundColor.lerp(c.gnd, k); dirLight.color.lerp(c.sun, k);
+      hemiLight.intensity += (m.si - hemiLight.intensity) * k; dirLight.intensity += (m.li - dirLight.intensity) * k; _wdMoss.value += (m.moss - _wdMoss.value) * k;
+      const u = wdSky.userData.u; u.uFog.value.copy(scene.fog.color); u.uTop.value.lerp(c.top, k); u.uMid.value.lerp(c.mid, k); u.uGlow.value.lerp(c.glow, k);
+      [['uMtn', 'mtn'], ['uCloud', 'cloud'], ['uStar', 'star'], ['uAur', 'aur']].forEach(([a, b]) => { u[a].value += (m[b] - u[a].value) * k; });
+      if (wdPlants) wdPlants(fx, fz, name);
+    }
 
     function setRearWallBroken(broken) {
       const g = scene.userData.grandHallGroup;
@@ -8369,6 +8682,7 @@ window.World3D = (() => {
       moon.position.z = fz - 220;
       moonHalo.position.x = fx - 76;
       moonHalo.position.z = fz - 220;
+      if (wdSky) wdUpdate(dt, elapsed, fx, fz);
 
       // 進入太古沙海盆地（250m 沙蟲王戰場）或【懸空山巔・金翅大鵬王戰場】時大幅拉遠能見度並放大天空穹頂！
       const inSandwormBasin = (fz < -5150 && fz > -7200);

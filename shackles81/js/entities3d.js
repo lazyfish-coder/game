@@ -13307,18 +13307,6 @@ window.Entities3D = (() => {
   // ============================================================================
   // 妖族護族機關核心 Boss：【九大元素之神・金神分身】（8.5m 液態帝金神尊＋九元素雙法輪＋妖族鎮神紅金鎖鏈！）
   // ============================================================================
-  let _goldSpikeShared = null;
-  function _getGoldSpikeShared() {
-    if (_goldSpikeShared) return _goldSpikeShared;
-    _goldSpikeShared = {
-      coneGeo: new THREE.ConeGeometry(0.28, 3.6, 5),
-      coreGeo: new THREE.CylinderGeometry(0.14, 0.24, 2.2, 5),
-      goldMat: new THREE.MeshStandardMaterial({ color: 0xffd740, emissive: 0xc27808, emissiveIntensity: 0.92, metalness: 0.9, roughness: 0.16 }),
-      tipMat: new THREE.MeshBasicMaterial({ color: 0xfff7b2 })
-    };
-    return _goldSpikeShared;
-  }
-
   // 帝金神尊：玄銅神軀披鎏金重鎧，冕旒帝冠、緋紅披帛、鎮神紅鏈，背負九元素法輪與八方神戟
   function createGoldGodBossMesh() {
     const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
@@ -13437,138 +13425,6 @@ window.Entities3D = (() => {
     for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, p = rad(a, 2.55), e = rad(a, i % 2 ? 2.95 : 3.3); hi.loft([[...p, 0, 0.05, 0.12, G], [...e, 0, 0.01, 0.01, L]], { seg: 4, sub: 1 }); }
     add(haloInner, hi, goldMat); body.add(haloOuter, haloInner);
     return { root, body, legL, legR, armL, armR, haloOuter, haloInner, chestCore, flashMaterials: [goldMat, darkMat] };
-  }
-
-  // 【萬金刺】高速金刺（共用幾何材質，100 根同時齊射依然 60fps 絲滑！）
-  function createGoldSpikeProjMesh() {
-    const sh = _getGoldSpikeShared();
-    const grp = new THREE.Group();
-    const shaft = new THREE.Mesh(sh.coreGeo, sh.goldMat);
-    shaft.rotation.x = Math.PI * 0.5;
-    const tip = new THREE.Mesh(sh.coneGeo, sh.tipMat);
-    tip.rotation.x = Math.PI * 0.5;
-    tip.position.z = 2.0;
-    grp.add(shaft, tip);
-    return grp;
-  }
-
-  // 【金地刺】腳底冒出的 8.5 公尺巨型黃金地刺（含地面警示金環）
-  function createGoldGroundSpikeMesh() {
-    const grp = new THREE.Group();
-    const warnRing = new THREE.Mesh(
-      new THREE.RingGeometry(2.2, 3.6, 24),
-      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false })
-    );
-    warnRing.rotation.x = -Math.PI * 0.5; warnRing.position.y = 0.16;
-    const spikeGrp = new THREE.Group();
-    const mainMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xc27808, emissiveIntensity: 0.72, metalness: 0.9, roughness: 0.18 });
-    const mainSp = new THREE.Mesh(new THREE.ConeGeometry(1.55, 8.8, 6), mainMat);
-    mainSp.position.y = 4.4;
-    spikeGrp.add(mainSp);
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + 0.4;
-      const sub = new THREE.Mesh(new THREE.ConeGeometry(0.68, 4.4, 5), mainMat);
-      sub.position.set(Math.cos(a) * 1.15, 2.0, Math.sin(a) * 1.15);
-      sub.rotation.set(Math.sin(a) * 0.32, 0, -Math.cos(a) * 0.32);
-      spikeGrp.add(sub);
-    }
-    spikeGrp.scale.set(1, 0.02, 1);
-    grp.add(warnRing, spikeGrp);
-    grp.userData = { warnRing, spikeGrp };
-    return grp;
-  }
-
-  // 【金版子】在玩家面朝方向拔地而起的巨型純金壁壘牆！
-  function createGoldWallPanelMesh(width = 18.0, height = 10.5, thickness = 2.6) {
-    const grp = new THREE.Group();
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0xe6b432, emissive: 0x7a4c06, emissiveIntensity: 0.48, metalness: 0.88, roughness: 0.22 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0xfff099, emissive: 0xc9820e, emissiveIntensity: 0.75, metalness: 0.94, roughness: 0.15 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, thickness), wallMat);
-    body.position.y = height * 0.5;
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(width + 0.8, 0.9, thickness + 0.5), trimMat);
-    topBar.position.y = height + 0.3;
-    const emblem = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.32, 6, 20), trimMat);
-    emblem.position.set(0, height * 0.52, thickness * 0.52);
-    const emblemBack = emblem.clone(); emblemBack.position.z = -thickness * 0.52;
-    grp.add(body, topBar, emblem, emblemBack);
-    return grp;
-  }
-
-  // 【大金塊】蓄力 3 秒砸落的 30×30 公尺純金神碑大金塊（10,000 傷害！）
-  function createGoldColossalBlockMesh() {
-    const grp = new THREE.Group();
-    const blockMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xb36b06, emissiveIntensity: 0.78, metalness: 0.92, roughness: 0.16 });
-    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xfff6b8, wireframe: true, transparent: true, opacity: 0.65 });
-    const cube = new THREE.Mesh(new THREE.BoxGeometry(26, 20, 26), blockMat);
-    const wire = new THREE.Mesh(new THREE.BoxGeometry(27.2, 21.2, 27.2), edgeMat);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(20, 0.95, 8, 36), new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.88 }));
-    ring.rotation.x = Math.PI * 0.5;
-    grp.add(cube, wire, ring);
-    grp.userData = { cube, wire, ring };
-    return grp;
-  }
-
-  // 【金斬】玩家腰部瞬間劃出的 0.1s 橫向金色斬擊光刃！
-  function createGoldWaistSlashMesh() {
-    const grp = new THREE.Group();
-    const warnLine = new THREE.Mesh(
-      new THREE.BoxGeometry(28, 0.22, 0.22),
-      new THREE.MeshBasicMaterial({ color: 0xfff5a8, transparent: true, opacity: 0.95 })
-    );
-    const slashArc = new THREE.Mesh(
-      new THREE.RingGeometry(4.5, 13.5, 28, 1, -1.15, 2.3),
-      new THREE.MeshBasicMaterial({ color: 0xffc824, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
-    );
-    slashArc.rotation.x = -Math.PI * 0.5;
-    grp.add(warnLine, slashArc);
-    grp.userData = { warnLine, slashArc };
-    return grp;
-  }
-
-  // 【金鐵陣】預警 0.2 秒 → 合攏鎖死玩家 10 秒的巨型金鐵玄鎖牢籠！
-  function createGoldIronArrayCageMesh(radius = 7.5) {
-    const grp = new THREE.Group();
-    const warnDisc = new THREE.Mesh(
-      new THREE.RingGeometry(radius - 1.2, radius, 32),
-      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
-    );
-    warnDisc.rotation.x = -Math.PI * 0.5; warnDisc.position.y = 0.18;
-    const cageGrp = new THREE.Group();
-    cageGrp.visible = false;
-    const ironMat = new THREE.MeshStandardMaterial({ color: 0x4b4e57, emissive: 0x8f620a, emissiveIntensity: 0.45, metalness: 0.92, roughness: 0.22 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xa86408, emissiveIntensity: 0.72, metalness: 0.92, roughness: 0.16 });
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 5.2, 6), i % 2 === 0 ? goldMat : ironMat);
-      bar.position.set(Math.cos(a) * 2.2, 2.6, Math.sin(a) * 2.2);
-      cageGrp.add(bar);
-    }
-    for (let r = 0; r < 3; r++) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.16, 6, 22), r === 1 ? goldMat : ironMat);
-      ring.rotation.x = Math.PI * 0.5; ring.position.y = 1.0 + r * 1.5;
-      cageGrp.add(ring);
-    }
-    grp.add(warnDisc, cageGrp);
-    grp.userData = { warnDisc, cageGrp };
-    return grp;
-  }
-
-  // 【普攻・金神組合拳】左／右召喚出的熾金神靈虛影與巨型黃金神拳！
-  function createGoldPhantomFistMesh(side = 1) {
-    const grp = new THREE.Group();
-    const phantomMat = new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff8c4, transparent: true, opacity: 0.85, depthWrite: false });
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.85, 6.5, 8), phantomMat);
-    arm.rotation.x = Math.PI * 0.5; arm.position.z = -3.2;
-    const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(1.85, 0), coreMat);
-    fist.scale.set(1.05, 0.95, 1.25);
-    const shock = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.26, 6, 20), phantomMat);
-    shock.position.z = 0.8;
-    const shoulderGhost = new THREE.Mesh(new THREE.OctahedronGeometry(2.2, 0), phantomMat);
-    shoulderGhost.position.set(side * 1.1, 1.2, -5.8);
-    grp.add(arm, fist, shock, shoulderGhost);
-    grp.userData = { phantomMat, coreMat, shock };
-    return grp;
   }
 
   // ============================================================================
@@ -16385,6 +16241,193 @@ window.Entities3D = (() => {
     }
   });
 
+  // ── 金神特效：實體鎏金（劍、刺、璽、壁、拳）＋金焰、陣紋與方孔銅錢 ──
+  const _goldFxMat = () => _efxG('goldfxmat', () => _sculptMat({ metal: 0.35, rough: 0.28, ns: 0.9, bump: 0.05, vary: 0.4, env: 0.6, rim: 0.6, rimC: 0xffb030, emissive: 0x7a4204, ei: 0.22 }));
+  const _GL = 0xf2b23a, _GG = 0xc07c16, _GD = 0x6a3c08;
+  const _gCoin = () => _efxG('goldcoin', () => _loftBuilder().surf(32, 7, (u, v) => { // 方孔銅錢（xy 平面，半徑 1）
+    const a = u * Math.PI * 2, i = Math.round(v * 7), q = 0.3 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), [r, z] = [[q, 0.09], [q + 0.1, 0.09], [q + 0.12, 0.05], [0.84, 0.05], [0.87, 0.11], [1, 0.1], [1, -0.1], [q, -0.09]][i];
+    return [Math.cos(a) * r, Math.sin(a) * r, z, i === 3 || i === 2 ? _GD : _GL];
+  }).build());
+  const _texCoin = () => _efxCanvasTex('coin', 64, (g, s) => { g.translate(s / 2, s / 2); g.fillStyle = '#ffc93c'; g.beginPath(); g.arc(0, 0, 28, 0, 7); g.fill(); g.strokeStyle = '#fff2b0'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 25, 0, 7); g.stroke(); g.fillStyle = '#6a3a04'; g.fillRect(-8, -8, 16, 16); });
+  const _texGoldChar = (ch, col) => _efxCanvasTex('goldchar' + ch + col, 512, (g, s) => {
+    g.strokeStyle = g.fillStyle = col; g.lineWidth = 16; g.strokeRect(22, 22, s - 44, s - 44); g.lineWidth = 6; g.strokeRect(48, 48, s - 96, s - 96);
+    for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { g.strokeRect(x ? s - 116 : 66, y ? s - 116 : 66, 50, 50); g.strokeRect(x ? s - 102 : 80, y ? s - 102 : 80, 22, 22); }
+    g.font = '900 300px "Noto Serif TC","Songti TC",STSong,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, s / 2, s / 2 + 12);
+  });
+  const _charPlane = (parent, ch, col, w, h, op = 1, add = false) => { const m = new THREE.Mesh(_gFace(), new THREE.MeshBasicMaterial({ map: _texGoldChar(ch, col), color: 0xffffff, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })); m.scale.set(w, h, 1); parent.add(m); return m; };
+
+  // 【萬金刺】懸空帝金飛劍（+z 為劍尖）；材質全部共用，每柄只有劍身＋光尾兩次繪製；fly(true) 才拖出光尾
+  function createGoldSpikeProjMesh() {
+    const g = new THREE.Group(), sw = new THREE.Mesh(_efxG('goldsword', () => {
+      const b = _loftBuilder(); b.loft([[0, 0, -0.6, 0.2, 0.1, _GG], [0, 0, 0.1, 0.3, 0.1, _GL], [0, 0, 2.6, 0.24, 0.08, 0xffe9a0], [0, 0, 4.0, 0.01, 0.01, 0xfff6d0]], { seg: 4, sub: 2 });
+      for (const s of [-1, 1]) b.loft([[0, 0, -0.55, 0.1, 0.1, _GD], [s * 0.45, 0, -0.45, 0.12, 0.08, _GL], [s * 0.8, 0, 0.05, 0.01, 0.01, _GL]], { seg: 5, sub: 1 });
+      b.loft([[0, 0, -0.5, 0.08, 0.08, 0xa02018], [0, 0, -1.4, 0.08, 0.08, 0xa02018], [0, 0, -1.6, 0.16, 0.16, _GL], [0, 0, -1.8, 0.02, 0.02, _GL]], { seg: 6, sub: 1 }); return b.build();
+    }), _goldFxMat());
+    const tail = new THREE.Mesh(_efxG('goldtail', () => { const b = _loftBuilder(); for (const k of [0, 1]) b.surf(2, 4, (u, v) => { const w = (u - 0.5) * 1.5 * (1 - v * 0.8), c = [0xffe08a, 0xffb020, 0x9a5200, 0x3a1c00, 0][Math.round(v * 4)], q = u === 0.5 ? c : 0; return k ? [w, 0, 2 - v * 13, q] : [0, w, 2 - v * 13, q]; }); return b.build(); }), _efxG('goldtailmat', () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })));
+    g.add(sw, tail); g.userData.fly = (v) => { tail.visible = v; }; g.userData.anim = (age, v) => g.userData.fly(v);
+    return g;
+  }
+
+  // 【金地刺】陣紋＝真實判定圈（半徑 3.5m），注滿即爆；anim(t, 預警秒數, 剩餘秒數)
+  function createGoldGroundSpikeMesh() {
+    const f = _efx(), pool = _fxAdd(f, 'pool', _gFlat(), 'gold', { s: 3, bias: 0.1, spd: 2 }), seal = f.mesh(_gFlat(), 0xffd060, 0, _texSeal(false)), fl = _fxAdd(f, 'flame', _gVase(), 'gold', { p: 6, s: 1.4, spd: 2.8, tip: 0.8, bias: 0.4, a: 0.15, b: 0.6 }), rg = f.mesh(_gFlat(), 0xffe08a, 0, _texRing()), ck = f.mesh(_gFlat(), 0xffa020, 0, _texCrack());
+    const sp = new THREE.Group(), sm = new THREE.Mesh(_efxG('goldthorn', () => {
+      const b = _loftBuilder(); b.loft([[0, -1.2, 0, 1.35, 1.35, _GD], [0, 1.5, 0, 1.05, 1.05, _GG], [0.25, 5.2, 0.1, 0.6, 0.6, _GL], [0, 9, 0, 0.01, 0.01, 0xfff0b8]], { seg: 5, sub: 2 });
+      for (let i = 0; i < 9; i++) { const a = i * 0.698 + 0.3, h = 2.6 + (i * 5 % 4) * 0.8, s = Math.sin(a), c = Math.cos(a), q = 1.1 + (i % 2) * 0.55; b.loft([[s * q * 0.7, -0.8, c * q * 0.7, 0.6, 0.6, _GD], [s * q, h * 0.35, c * q, 0.45, 0.45, _GG], [s * (q + h * 0.3), h, c * (q + h * 0.3), 0.01, 0.01, 0xffe9a0]], { seg: 5, sub: 2 }); }
+      return b.build();
+    }), _goldFxMat()); sp.add(sm); f.g.add(sp);
+    pool.scale.set(7, 1, 7); pool.position.y = 0.2; seal.position.y = 0.26; seal.scale.set(6.6, 1, 6.6); rg.position.y = 0.4; ck.position.y = 0.3; ck.scale.set(11, 1, 11);
+    f.g.userData.anim = (t, warn, left) => {
+      const w = _sat(t / warn), e = t - warn, out = _sat((left - 0.2) / 0.4); pool.fill(Math.max(0.05, w)); pool.o(e < 0 ? 1 : out * 0.8); seal.rotation.y = t * 5; seal.material.opacity = e < 0 ? 0.9 : 0;
+      sp.visible = e >= 0; sp.position.y = (_easeOut(e / 0.09, 2) - 1) * 9.5 - (1 - out) * 9.5; const k = e < 0 ? 0 : _sat(1 - e / 0.5), q = _easeOut(e / 0.5);
+      fl.scale.set(2.6 + q, 9 * q + 0.1, 2.6 + q); fl.position.y = 4.5 * q; fl.o(k); _setRingR(rg, 1 + q * 5); rg.material.opacity = k; ck.material.opacity = e < 0 ? 0 : out * 0.9;
+    };
+    return f.g;
+  }
+
+  // 【金版子】鎮神金壁：自地底升起；厚寬高與實際碰撞相同；anim(age, 剩餘秒數)
+  function createGoldWallPanelMesh(width = 18.0, height = 10.5, thickness = 2.6) {
+    const f = _efx(), W = width, H = height, T = thickness, up = new THREE.Group(); f.g.add(up);
+    const slab = new THREE.Mesh(_efxG(`goldslab${W}_${H}_${T}`, () => {
+      const b = _loftBuilder(), box = (x0, x1, y0, y1, z, c) => { for (const s of [-1, 1]) { b.surf(1, 1, (u, v) => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, s * z, c]); b.surf(1, 1, (u, v) => [s > 0 ? x1 : x0, y0 + (y1 - y0) * v, (u - 0.5) * 2 * z, c]); } b.surf(1, 1, (u, v) => [x0 + (x1 - x0) * u, y1, (v - 0.5) * 2 * z, _GL]); };
+      box(-W / 2 + 0.6, W / 2 - 0.6, 0, H - 0.6, T * 0.38, _GG); box(-W / 2 + 0.3, W / 2 - 0.3, 0, 1.1, T / 2, _GD); box(-W / 2 + 0.3, W / 2 - 0.3, H - 1.3, H - 0.2, T / 2, _GL);
+      for (const s of [-1, 1]) { const x = s * (W / 2 - 0.7); b.loft([[x, 0, 0, 0.75, T * 0.5, _GD], [x, 1, 0, 0.6, T * 0.44, _GG], [x, H - 1.6, 0, 0.6, T * 0.44, _GG], [x, H - 0.8, 0, 0.85, T * 0.52, _GL], [x, H + 0.1, 0, 0.5, 0.5, _GL], [x, H + 1.5, 0, 0.01, 0.01, 0xffe9a0]], { seg: 12 }); b.loft(Array.from({ length: 25 }, (_, i) => { const a = i / 24 * 15; return [x + Math.cos(a) * 0.72, 1 + i / 24 * (H - 3), Math.sin(a) * T * 0.5, 0.16, 0.16, _GL]; }), { seg: 6 }); }
+      for (let i = -3; i <= 3; i++) b.loft([[i * 2.1, H - 0.4, 0, 0.5, 0.3, _GG], [i * 2.1, H + 0.4, 0, 0.42, 0.2, _GL], [i * 2.1, H + 1.3 - Math.abs(i) * 0.12, 0, 0.01, 0.01, 0xffe9a0]], { seg: 6 });
+      for (const s of [-1, 1]) { b.ring(0, H * 0.5, s * T * 0.42, [1, 0, 0], [0, 1, 0], 3.35, 0.26, _GL, { n: 40 }); for (const x of [-1, 1]) for (const y of [0.32, 0.7]) b.ring(x * 5.4, H * y, s * T * 0.42, [1, 0, 0], [0, 1, 0], 1.25, 0.16, _GL, { n: 24 }); }
+      return b.build();
+    }), _goldFxMat()); up.add(slab);
+    const ch = [-1, 1].map((s) => { const m = _charPlane(up, '鎮', '#ffe88a', 5.0, 5.0, 1, true); m.position.set(0, H * 0.5, s * (T * 0.39 + 0.03)); if (s < 0) m.rotation.y = Math.PI; return m; }), coins = [-1, 1].flatMap((s) => [-1, 1].flatMap((x) => [0.32, 0.7].map((y) => { const m = new THREE.Mesh(_gCoin(), _goldFxMat()); m.position.set(x * 5.4, H * y, s * T * 0.42); m.scale.setScalar(0.95); up.add(m); return m; })));
+    const dust = _fxAdd(f, 'flame', _gCyl(), 'gold', { p: 12, s: 1.2, spd: 1.8, tip: 0.8, bias: 0.4, a: 0.05, b: 0.6 }), pool = _fxAdd(f, 'pool', _gFlat(), 'gold', { s: 4, bias: 0.05 }), sweep = f.mesh(_gFace(), 0xfff0b0, 0, _texGlow()); pool.scale.set(W + 4, 1, 9); pool.position.y = 0.2; dust.scale.set(W * 0.56, 6, 3.2); dust.position.y = 3; sweep.scale.set(4, H * 1.5, 1);
+    f.g.userData.anim = (age, left) => {
+      const r = _easeOut(age / 0.2), o = _sat(left / 0.4); up.position.y = (r - 1) * (H + 1.6) - (1 - o) * (H + 1.6); const k = _sat(1 - age / 0.8); dust.o(k); dust.scale.y = 3 + r * 6; pool.o((0.35 + k * 0.6) * o);
+      ch.forEach((m) => { m.material.opacity = o * (0.65 + 0.35 * Math.sin(age * 5)); }); coins.forEach((m, i) => { m.rotation.z = age * (i % 2 ? 0.8 : -0.8); });
+      const q = (age * 0.55) % 1; sweep.position.set((q - 0.5) * W, H * 0.5, T * 0.55); sweep.material.opacity = Math.sin(q * Math.PI) * 0.35 * o;
+    };
+    return f.g;
+  }
+
+  // 【大金塊】天降帝璽（26×20×26m，中心為原點）；anim(phase, p, age)
+  function createGoldColossalBlockMesh() {
+    const f = _efx(), k = new THREE.Group(); f.g.add(k); const box = (w, h, y) => { const m = new THREE.Mesh(_efxG(`gbox${w}_${h}`, () => { const b = _loftBuilder(), a = w / 2, q = h / 2, e = Math.min(0.9, h * 0.2); // 倒角方塊
+      const R = [[a - e, -q], [a, -q + e], [a, q - e], [a - e, q]]; for (let s = 0; s < 4; s++) { const c = Math.round(Math.cos(s * Math.PI / 2)), n = Math.round(Math.sin(s * Math.PI / 2)); for (let j = 0; j < 3; j++) b.surf(1, 1, (u, v) => { const [r, yy] = R[j + v], t = (u - 0.5) * 2 * r; return [c * r - n * t, yy, n * r + c * t, j === 1 ? _GG : 0xffe08a]; }); }
+      for (const s of [-1, 1]) b.surf(1, 1, (u, v) => [(u - 0.5) * 2 * (a - e), s * q, (v - 0.5) * 2 * (a - e), _GG]); return b.build(); }), _goldFxMat()); m.position.y = y; k.add(m); return m; };
+    box(26, 13, -3.5); box(22, 3, 4.6); box(17, 2.2, 7.1);
+    k.add(new THREE.Mesh(_efxG('goldsealtop', () => { // 盤龍印鈕
+      const b = _loftBuilder(); b.loft(Array.from({ length: 26 }, (_, i) => { const t = i / 25, a = t * 13, q = 6.2 - t * 4.2; return [Math.cos(a) * q, 8.8 + t * 5.5, Math.sin(a) * q, 1.25 - Math.abs(t - 0.45) * 1.1, 1.25 - Math.abs(t - 0.45) * 1.1, i % 2 ? _GG : _GL]; }), { seg: 10 });
+      b.orb(1.8, 14.8, 0.8, 1.5, 1.2, 1.7, _GL, 12); b.loft([[1.8, 14.7, 2, 1.0, 0.8, _GL], [1.9, 14.5, 3.6, 0.75, 0.5, _GG], [1.9, 14.5, 4.3, 0.2, 0.2, _GD]], { seg: 10 });
+      for (const s of [-1, 1]) { b.loft([[1.8 + s * 0.7, 15.6, 0.4, 0.3, 0.3, _GL], [1.8 + s * 1.5, 16.9, -0.8, 0.2, 0.2, _GL], [1.8 + s * 1.4, 18.6, -1.6, 0.01, 0.01, 0xfff0b8]], { seg: 6 }); for (let j = 0; j < 4; j++) { const x = s * 12.4, z = -9 + j * 6; b.orb(x, 3.6, z, 0.9, 0.9, 0.9, _GL, 8); b.orb(z, 3.6, x, 0.9, 0.9, 0.9, _GL, 8); } }
+      return b.build();
+    }), _goldFxMat()));
+    ['財', '寶', '金', '玉'].forEach((c, i) => { const m = _charPlane(k, c, '#6a2a00', 11.5, 11.5, 0.9), a = i * Math.PI / 2; m.position.set(Math.sin(a) * 13.06, -3.5, Math.cos(a) * 13.06); m.rotation.y = a; });
+    const btm = _charPlane(k, '金', '#ff3a10', 23, 23); btm.rotation.x = Math.PI / 2; btm.position.y = -10.1; const halo = f.mesh(_gFlat(), 0xffc040, 0, _texSeal(false), k), rays = f.sprite(0xffc848, 0, 80, _texRays(), k), tail = _fxAdd(f, 'flame', _gVase(), 'gold', { p: 11, s: 2, spd: 3, tip: 0.75, bias: 0.4, a: 0.04, b: 0.6 }, k), pt = f.points(_gCloud('ball', 90), 0xffd870, 0, 2.2, k); halo.position.y = -1;
+    const cs = Array.from({ length: 10 }, (_, i) => { const m = new THREE.Mesh(_gCoin(), _goldFxMat()); m.scale.setScalar(2.1); k.add(m); m.userData.i = i; return m; });
+    f.g.userData.anim = (phase, p, age) => {
+      const ch = phase === 'charge', fa = phase === 'fall', q = 1 - (age * 1.1) % 1; halo.scale.set(58, 1, 58); halo.rotation.y = -age * 1.2; halo.material.opacity = ch ? 0.7 * p : 0; rays.material.opacity = ch ? 0.35 + p * 0.3 : 0; rays.material.rotation = age * 0.5; rays.scale.setScalar(50 + p * 40);
+      tail.scale.set(19, 52, 19); tail.position.y = 22; tail.o(fa ? 1 : 0); pt.scale.setScalar(12 + q * 34); pt.rotation.y = age * 2; pt.material.opacity = ch ? (1 - q) * 0.9 : 0;
+      cs.forEach((m, i) => { const a = age * 2.2 + i * 0.628; m.visible = ch; m.position.set(Math.cos(a) * 22, Math.sin(a * 2 + i) * 3, Math.sin(a) * 22); m.rotation.set(0, -a + Math.PI / 2 + age * 3, 0); });
+    };
+    return f.g;
+  }
+  // 大金塊落點：半徑 1 單位＝判定半徑（由呼叫端以 scale 指定 19m）；anim(p, age)
+  function createGoldBlockWarnMesh() {
+    const f = _efx(), pool = _fxAdd(f, 'pool', _gFlat(), 'gold', { s: 5, bias: -0.02, spd: 1.4 }), seal = f.mesh(_gFlat(), 0xffc040, 0, _texSeal(false)), sq = f.mesh(_gFlat(), 0xff5a18, 0, _texGoldChar('金', '#ffffff')), wall = _fxAdd(f, 'flame', _gCyl(), 'gold', { p: 26, s: 1, spd: 1, tip: 0.9, bias: 0.3, a: 0.02, b: 0.6, rim: 0.2 });
+    pool.scale.set(2, 1, 2); seal.position.y = 0.006; seal.scale.set(1.9, 1, 1.9); sq.position.y = 0.012; wall.position.y = 0.11; wall.scale.set(1, 0.22, 1);
+    f.g.userData.anim = (p, age) => { const k = _sat(age / 0.2); pool.fill(Math.max(0.04, p)); pool.o(k); seal.rotation.y = age * 0.9; seal.material.opacity = k * 0.55; const s = 0.5 + p * 0.87; sq.scale.set(s, 1, s); sq.material.opacity = k * (0.35 + p * 0.45 + (p > 0.74 ? Math.sin(age * 34) * 0.2 : 0)); wall.o(k * (0.4 + p * 0.6)); };
+    return f.g;
+  }
+
+  // 【金斬】腰際一線金芒 → 橫掃月牙；anim(t, 預警秒數, 總秒數)
+  function createGoldWaistSlashMesh() {
+    const f = _efx(), line = f.mesh(_gFace(), 0xfff4c0, 0, _texGlow()), line2 = f.sprite(0xffffff, 0, 3), tilt = new THREE.Group(); f.g.add(tilt); tilt.rotation.z = 0.1;
+    const arcs = [0, 1, 2].map((i) => _fxAdd(f, 'flame', _gArc(), i === 1 ? 'fire' : 'gold', { p: 14, s: 1.2, spd: 2.2, tip: -0.6, bias: 0.55 - i * 0.12, a: 0.2, b: 0.01, rim: 0 }, tilt)), body = f.mesh(_gArc(), 0xe08a10, 0, null, tilt), edge = f.mesh(_gArc(), 0xffb840, 0, null, tilt), rg = f.mesh(_gFlat(), 0xffd060, 0, _texRing()), pt = f.points(_gCloud('ring', 60), 0xffe08a, 0, 0.9), fl = f.sprite(0xffd870, 0, 10);
+    f.g.userData.anim = (t, warn, total) => {
+      const w = _sat(t / warn), e = t - warn, q = _easeOut(e / 0.14), k = e < 0 ? 0 : _sat(1 - e / (total - warn)); line.scale.set(30 * w + 0.1, 0.55, 1); line.material.opacity = e < 0 ? 1 : k * 0.8; line2.scale.setScalar(1 + w * 3); line2.material.opacity = e < 0 ? w : 0;
+      tilt.rotation.y = (1 - q) * 2.4 - 0.3; arcs.forEach((m, i) => { const r = 14 - i * 1.6; m.scale.set(r, 1, r); m.position.y = -i * 0.12; m.o(k * (0.55 - i * 0.12)); }); body.scale.set(14.2, 1, 14.2); body.position.y = 0.05; body.material.opacity = k * 0.8; edge.scale.set(12.2, 1, 9.2); edge.position.set(0, 0.12, 2.4); edge.material.opacity = k * k;
+      _setRingR(rg, 1 + q * 14); rg.material.opacity = k * 0.7; pt.scale.set(2 + q * 14, 3, 2 + q * 14); pt.material.opacity = k; fl.material.opacity = e < 0 ? 0 : _sat(1 - e / 0.12); fl.scale.setScalar(8 + q * 10);
+    };
+    return f.g;
+  }
+
+  // 【金鐵陣】陣紋半徑＝判定半徑；中招後八戟鎖籠困住玩家；anim(t, 預警秒數, 0 預警｜1 困住｜2 落空, 剩餘秒數)
+  function createGoldIronArrayCageMesh(radius = 7.5) {
+    const f = _efx(), pool = _fxAdd(f, 'pool', _gFlat(), 'gold', { s: 4, bias: 0.12, spd: 2 }), seal = f.mesh(_gFlat(), 0xffc848, 0, _texSeal(true)), wall = _fxAdd(f, 'flame', _gCyl(), 'gold', { p: 16, s: 1, spd: 2, tip: 0.8, bias: 0.4, a: 0.03, b: 0.6, rim: 0.2 });
+    const ironMat = _efxG('goldiron', () => _sculptMat({ metal: 0.4, rough: 0.35, ns: 2, vary: 0.4, env: 0.55, rim: 0.7, rimC: 0xffb040, emissive: 0x6a3c06, ei: 0.35 }));
+    const cage = new THREE.Group(), pikes = Array.from({ length: 8 }, (_, i) => { const p = new THREE.Group(), a = i * Math.PI / 4; p.rotation.y = a; const m = new THREE.Mesh(_efxG('goldpike', () => { const b = _loftBuilder(); b.loft([[0, -1, 2.7, 0.17, 0.17, _GD], [0, 1.5, 2.55, 0.14, 0.14, _GG], [0, 4.4, 1.9, 0.12, 0.12, _GD]], { seg: 7 }); b.loft([[0, 4.3, 1.95, 0.3, 0.12, _GL], [0, 5.0, 1.6, 0.34, 0.1, _GL], [0, 6.3, 0.75, 0.01, 0.01, 0xfff0b8]], { seg: 4, sub: 2 }); for (const s of [-1, 1]) b.loft([[0, 4.3, 1.95, 0.08, 0.08, _GG], [s * 0.5, 4.5, 1.9, 0.09, 0.06, _GL], [s * 0.62, 5.2, 1.6, 0.01, 0.01, _GL]], { seg: 5 }); return b.build(); }), _goldFxMat()); p.add(m); cage.add(p); return m; });
+    const chain = new THREE.Mesh(_efxG('goldcagechain', () => { const b = _loftBuilder(), I = 0x6a6258, lp = (y, q, w) => Array.from({ length: 25 }, (_, i) => { const a = i / 24 * Math.PI * 2; return [Math.sin(a) * q, y + Math.sin(a * 2) * w, Math.cos(a) * q]; }); b.chain(lp(1.1, 2.75, 0.2), 0.25, 0.075, I); b.chain(lp(2.4, 2.6, -0.25), 0.25, 0.075, _GG); b.chain(lp(3.7, 2.3, 0.2), 0.25, 0.075, I); return b.build(); }), ironMat); cage.add(chain);
+    const pull = Array.from({ length: 6 }, (_, i) => { const p = new THREE.Group(); p.rotation.y = i * Math.PI / 3 + 0.4; const m = new THREE.Mesh(_efxG('goldpullchain', () => _loftBuilder().chain([[0, 0, 0], [0, 0.6, 3.4], [0, 0, 7]], 0.26, 0.08, 0x8a6a30).build()), ironMat); p.add(m); f.g.add(p); return m; }); f.g.add(cage);
+    const ta = f.sprite(0xffc040, 0, 6), rg = f.mesh(_gFlat(), 0xffe08a, 0, _texRing()); ta.position.y = 2.4; rg.position.y = 0.4; pool.position.y = 0.18; seal.position.y = 0.26;
+    f.g.userData.anim = (t, warn, st, left) => {
+      const e = t - warn, c = _easeOut(e / 0.16), out = st ? _sat(left / 0.25) : 1, r = st === 1 ? radius - (radius - 3.4) * c : radius; pool.scale.set(r * 2, 1, r * 2); pool.fill(_sat(t / warn)); pool.o(out * (st === 1 ? 0.7 : 1)); seal.scale.set(r * 1.9, 1, r * 1.9); seal.rotation.y = t * (st === 1 ? 0.8 : 6); seal.material.opacity = out * 0.8;
+      wall.scale.set(r, 2.6, r); wall.position.y = 1.3; wall.o(out * (st === 1 ? 0.35 : 0.8)); cage.visible = st === 1; pikes.forEach((m, i) => { m.position.set(0, (_easeOut((e - i * 0.012) / 0.14) - 1) * 6.5 - (1 - out) * 6.5, 0); }); chain.scale.setScalar(st === 1 ? 1 + (1 - c) * 1.6 : 1); chain.rotation.y = t * 0.5; chain.visible = e > 0.04 && out > 0.5;
+      pull.forEach((m) => { m.visible = st > 0 && e < 0.32; m.scale.set(1, 1, Math.max(0.05, 1 - c * 0.75)); m.position.y = 0.6 + c * 1.6; }); ta.material.opacity = st === 1 ? out * (0.25 + 0.1 * Math.sin(t * 6)) : 0; ta.scale.setScalar(8); const q = _sat(e / 0.4); _setRingR(rg, 7.5 - q * 5); rg.material.opacity = st === 1 ? 1 - q : 0;
+    };
+    return f.g;
+  }
+
+  // 【金神組合拳】巨靈金拳（+z 為出拳方向）；side(±1) 換左右手；anim(p, age)
+  function createGoldPhantomFistMesh() {
+    const f = _efx(), h = new THREE.Group(); f.g.add(h);
+    h.add(new THREE.Mesh(_efxG('goldfist', () => {
+      const b = _loftBuilder(); b.loft([[0, 0, -6.8, 1.0, 1.0, _GD], [0, 0, -4.6, 1.35, 1.3, _GG], [0, 0, -2.4, 1.0, 1.0, _GG], [0, 0, -1.4, 0.95, 0.85, _GG]], { seg: 16 });
+      b.loft([[0, 0, -5.6, 1.75, 1.75, _GL], [0, 0, -5.2, 1.5, 1.5, _GG], [0, 0, -3.0, 1.18, 1.18, _GG], [0, 0, -2.0, 1.12, 1.12, _GG], [0, 0, -1.7, 1.38, 1.38, _GL]], { seg: 18 }); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; b.loft([[Math.cos(a) * 1.4, Math.sin(a) * 1.4, -4.9, 0.25, 0.25, _GL], [Math.cos(a) * 2.1, Math.sin(a) * 2.1, -5.7, 0.18, 0.18, _GL], [Math.cos(a) * 2.5, Math.sin(a) * 2.5, -7.2, 0.01, 0.01, 0xfff0b8]], { seg: 5 }); }
+      b.loft([[0, 0.05, -1.5, 1.0, 0.9, _GG], [0, 0.1, -0.4, 1.6, 1.25, _GG], [0, 0.1, 0.7, 1.75, 1.25, _GL], [0, 0.1, 1.2, 1.2, 0.9, _GG]], { seg: 16 });
+      for (let i = 0; i < 4; i++) { const x = -1.26 + i * 0.84, r = 0.45 - Math.abs(i - 1.4) * 0.03; b.loft([[x, 0.95, 0.5, r, r, _GG], [x, 0.85, 1.55, r * 1.1, r * 1.05, _GL], [x, -0.25, 1.85, r, r, _GL], [x, -0.95, 1.3, r * 0.95, r * 0.95, _GG], [x, -0.85, 0.3, r * 0.7, r * 0.7, _GD]], { seg: 9 }); b.ring(x, 0.35, 1.72, [1, 0, 0], [0, 0.35, 0.94], r * 1.12, 0.09, 0xffe9a0, { n: 16, seg: 5 }); }
+      b.loft([[-1.6, 0.1, -0.3, 0.45, 0.45, _GG], [-1.95, -0.6, 0.7, 0.42, 0.42, _GL], [-1.0, -1.05, 1.75, 0.38, 0.38, _GL], [-0.4, -1.05, 1.95, 0.2, 0.2, _GG]], { seg: 9 }); return b.build();
+    }), _goldFxMat()));
+    const rot = new THREE.Group(); rot.rotation.x = -Math.PI / 2; f.g.add(rot); const sh = _fxAdd(f, 'flame', _gSpike(), 'gold', { p: 7, s: 2.4, spd: 4, tip: 0.6, bias: 0.4, a: 0.04, b: 0.5 }, rot), sh2 = _fxAdd(f, 'flame', _gSpike(), 'fire', { p: 9, s: 2, spd: 5, tip: 0.8, bias: 0.2, a: 0.04, b: 0.5 }, rot); sh.scale.set(3.4, 17, 3.4); sh.position.y = 6; sh2.scale.set(4.2, 13, 4.2); sh2.position.y = 4.5;
+    const rg = [0, 1].map(() => { const m = f.mesh(_gFlat(), 0xffe08a, 0, _texRing()); m.rotation.x = Math.PI / 2; return m; }), gl = f.sprite(0xffc040, 0, 9); gl.position.z = 1;
+    f.g.userData.side = (s) => { h.scale.x = s; }; f.g.userData.anim = (p, age) => { const k = _sat(age / 0.05) * _sat((0.38 - age) / 0.12), s = 0.5 + 0.6 * _easeOut(p); h.scale.set(Math.sign(h.scale.x || 1) * s, s, s); h.visible = k > 0.05; sh.o(k); sh2.o(k * 0.8); gl.material.opacity = k * 0.7; rg.forEach((r, i) => { const q = (age * 6 + i * 0.5) % 1; r.position.z = 2 - q * 9; _setRingR(r, 2 + q * 3); r.material.opacity = k * (1 - q); }); };
+    return f.g;
+  }
+
+  // 【領域・掏金人的夢想】展開：巨錢當空、萬錢飛旋、金穹吞沒天地；anim(t)，全長 2.55 秒
+  function createGoldDreamDomeMesh() {
+    const f = _efx(), dome = _fxAdd(f, 'flame', _gBall(), 'gold', { p: 16, s: 5, spd: 0.8, tip: 0, bias: 0.22, rim: 0.35, a: 0.01, b: 0.01 }), pool = _fxAdd(f, 'pool', _gFlat(), 'gold', { s: 9, bias: 0.15, spd: 2 }), big = new THREE.Mesh(_gCoin(), _goldFxMat()), rays = f.sprite(0xffc040, 0, 60, _texRays()), seal = f.mesh(_gFlat(), 0xffd060, 0, _texSeal(false)), col = _fxAdd(f, 'flame', _gCyl(), 'gold', { p: 10, s: 3, spd: 3, tip: 0.3, bias: 0.4, a: 0.02, b: 0.5 }), hot = f.sprite(0xfff4c8, 0, 20), rg = [0, 1, 2].map(() => f.mesh(_gFlat(), 0xffe08a, 0, _texRing()));
+    f.g.add(big); const N = 70, cs = Array.from({ length: N }, () => { const m = new THREE.Mesh(_gCoin(), _goldFxMat()); f.g.add(m); return m; }), chars = ['財', '寶', '夢', '貪'].map((c) => _charPlane(f.g, c, '#ffd860', 5, 5, 0, true));
+    f.g.userData.anim = (t) => {
+      const e = _easeOut(t / 1.2), k = _sat(t / 0.15) * _sat((2.5 - t) / 0.7), boom = _sat((t - 1.2) / 0.9), R = 4 + e * 22 + boom * 130; dome.scale.setScalar(R); dome.position.y = 4; dome.o(k * (0.55 + boom * 0.5)); pool.scale.set(R * 1.9, 1, R * 1.9); pool.position.y = 0.3; pool.o(k);
+      seal.scale.set(e * 46 + 1, 1, e * 46 + 1); seal.position.y = 0.5; seal.rotation.y = t * 2; seal.material.opacity = k; col.scale.set(3 + e * 2, 60, 3 + e * 2); col.position.y = 30; col.o(k * 0.7);
+      big.position.y = 19 + e * 3; big.rotation.y = t * (3 + boom * 12); big.scale.setScalar(0.1 + e * 5.6 + boom * 3); big.visible = k > 0.03; rays.position.y = big.position.y; rays.scale.setScalar(30 + e * 50); rays.material.rotation = t; rays.material.opacity = k * 0.7; hot.position.y = 5; hot.scale.setScalar(12 + boom * 200); hot.material.opacity = t > 1.1 ? Math.sin(_sat((t - 1.1) / 0.7) * Math.PI) : 0;
+      cs.forEach((m, i) => { const v = (i % 14) / 14, a = i * 2.4 + t * (3.4 - v), q = (7 + (i % 5) * 2.6) * (0.3 + e * 0.9) + boom * 70; m.position.set(Math.cos(a) * q, 1 + v * 24 * e + Math.sin(t * 3 + i) * 0.8, Math.sin(a) * q); m.rotation.set(t * 5 + i, t * 4 + i * 2, 0); m.scale.setScalar(0.7 + (i % 4) * 0.22); m.visible = k > 0.05; });
+      chars.forEach((m, i) => { const a = t * 1.6 + i * Math.PI / 2, q = 12 + boom * 40; m.position.set(Math.sin(a) * q, 8, Math.cos(a) * q); m.rotation.y = a; m.material.opacity = k * e; });
+      rg.forEach((r, i) => { const q = (t * 1.1 + i / 3) % 1; r.position.y = 1 + i; _setRingR(r, 4 + q * 40); r.material.opacity = k * (1 - q); });
+    };
+    return f.g;
+  }
+
+  Object.assign(EMPRESS_FX, {
+    // 施法起手：腳下金陣＋金焰
+    goldCast() {
+      const f = _efx(), pool = _fxAdd(f, 'pool', _gFlat(), 'gold', { s: 4, bias: 0.05, spd: 2 }), fl = _fxAdd(f, 'flame', _gVase(), 'gold', { p: 9, s: 1.8, spd: 2.2, tip: 0.8, bias: 0.25, a: 0.15, b: 0.6 }), rays = f.sprite(0xffc040, 0, 26, _texRays()), rg = f.mesh(_gFlat(), 0xffe08a, 0, _texRing()), pt = f.points(_gCloud('column', 50), 0xffd870, 0, 0.9); pool.position.y = 0.25; rg.position.y = 0.4; rays.position.set(0, 7, -2);
+      f.g.userData.anim = (p, age) => { const k = _sat(age / 0.12) * _sat((1 - p) * 3), e = _easeOut(p); pool.scale.set(15, 1, 15); pool.o(k); fl.scale.set(4 + e * 2, 12, 4 + e * 2); fl.position.y = 6; fl.o(k * 0.75); rays.material.opacity = k * 0.6; rays.material.rotation = age; _setRingR(rg, 2 + e * 10); rg.material.opacity = k * (1 - p); pt.scale.set(6, 14, 6); pt.position.y = e * 5; pt.material.opacity = k; };
+      return f.g;
+    },
+    // 萬金刺：背後巨大金陣
+    goldSeal() {
+      const f = _efx(), s1 = f.mesh(_gFace(), 0xffc848, 0, _texSeal(false)), s2 = f.mesh(_gFace(), 0xffe89a, 0, _texSeal(true)), rays = f.mesh(_gFace(), 0xffb030, 0, _texRays()), gl = f.sprite(0xffb030, 0, 30), pt = f.points(_gCloud('ball', 90), 0xffe08a, 0, 1.1); for (const m of [s1, s2, rays, gl, pt]) m.position.set(0, 7.5, -4.6); rays.position.z = -4.8;
+      f.g.userData.anim = (p, age) => { const k = _sat(age / 0.25) * _sat((1 - p) * 6), e = _easeOut(age / 0.5); s1.scale.set(33 * e + 0.1, 33 * e + 0.1, 1); s1.rotation.z = age * 0.9; s1.material.opacity = k * 0.85; s2.scale.set(17 * e + 0.1, 17 * e + 0.1, 1); s2.rotation.z = -age * 1.8; s2.material.opacity = k * 0.8; rays.scale.set(46 * e, 46 * e, 1); rays.rotation.z = -age * 0.4; rays.material.opacity = k * 0.5; gl.material.opacity = k * 0.35; const q = 1 - (age * 1.5) % 1; pt.scale.set(5 + q * 14, 4 + q * 9, 3); pt.material.opacity = k * (1 - q); };
+      return f.g;
+    },
+    // 大金塊落地：地裂、金焰牆推到判定邊緣（opts.R）、銅錢四濺
+    goldSlam() {
+      const f = _efx(), pool = _fxAdd(f, 'pool', _gFlat(), 'gold', { s: 6, bias: 0.25, spd: 2 }), ck = f.mesh(_gFlat(), 0xffa020, 0, _texCrack()), wv = _fxAdd(f, 'flame', _gCyl(), 'gold', { p: 28, s: 1, spd: 1.8, tip: 0.9, bias: 0.55, a: 0.03, b: 0.6, rim: 0.25 }), col = _fxAdd(f, 'flame', _gVase(), 'gold', { p: 12, s: 1.8, spd: 3, tip: 0.8, bias: 0.4, a: 0.1, b: 0.6 }), fl = f.sprite(0xffe8a0, 0, 40), rg = [0, 1].map(() => f.mesh(_gFlat(), 0xffe08a, 0, _texRing())), pt = f.points(_gCloud('ball', 120), 0xffd870, 0, 1.8), deb = _fxDebris(f, 26, _goldFxMat(), 1.3, 26, _gCoin()); pool.position.y = 0.3; ck.position.y = 0.36; fl.position.y = 6;
+      f.g.userData.anim = (p, age, el, o) => { const R = o.R || 19, e = _easeOut(age / 0.4), k = _sat((1 - p) * 1.8), r = 12 + e * (R - 12); pool.scale.set(R * 2, 1, R * 2); pool.o(k); ck.scale.set(R * 2.3, 1, R * 2.3); ck.material.opacity = k; wv.scale.set(r, 13 * (1 - p) + 0.1, r); wv.position.y = 6.5 * (1 - p); wv.o(k); col.scale.set(17, 34 * e + 0.1, 17); col.position.y = 17 * e; col.o(_sat(1 - p * 1.7)); fl.material.opacity = _sat(1 - p * 6); fl.scale.setScalar(40 + p * 120); rg.forEach((m, i) => { m.position.y = 0.5 + i; _setRingR(m, 8 + e * (R - 8) * (1 - i * 0.25)); m.material.opacity = k; }); pt.scale.setScalar(8 + _easeOut(p) * 24); pt.position.y = 5; pt.material.opacity = k; deb(age); };
+      return f.g;
+    },
+    // 拳勁落點：圈即判定半徑 6.2m
+    goldPunch() {
+      const f = _efx(), ck = f.mesh(_gFlat(), 0xffa020, 0, _texCrack()), rg = f.mesh(_gFlat(), 0xffe08a, 0, _texRing()), wv = _fxAdd(f, 'flame', _gCyl(), 'gold', { p: 14, s: 1, spd: 2.4, tip: 0.9, bias: 0.45, a: 0.03, b: 0.6, rim: 0.2 }), fl = f.sprite(0xfff0b8, 0, 8), rays = f.sprite(0xffc040, 0, 12, _texRays()), deb = _fxDebris(f, 6, _goldFxMat(), 0.42, 12, _gCoin()); ck.position.y = 0.2; rg.position.y = 0.3; fl.position.y = rays.position.y = 1.8;
+      f.g.userData.anim = (p, age) => { const e = _easeOut(p, 4), k = 1 - p, r = 1 + e * 5.2; ck.scale.set(13, 1, 13); ck.material.opacity = k; _setRingR(rg, r); rg.material.opacity = k; wv.scale.set(r, 3 * k + 0.1, r); wv.position.y = 1.5 * k; wv.o(k); fl.material.opacity = _sat(1 - p * 3); fl.scale.setScalar(5 + e * 7); rays.material.opacity = k * 0.8; rays.scale.setScalar(6 + e * 12); deb(age); };
+      return f.g;
+    },
+    // 夢境常駐：金錢雨（跟隨玩家）
+    goldRain() {
+      const f = _efx(), L = [0, 1, 2].map((i) => { const m = new THREE.Points(_gCloud('column', 60 + i), new THREE.PointsMaterial({ map: _texCoin(), color: 0xffffff, size: 0.8 + i * 0.35, transparent: true, alphaTest: 0.3, fog: false })); f.g.add(m); return m; }), pt = f.points(_gCloud('column', 80), 0xffd060, 0, 0.7);
+      f.g.userData.anim = (p, age) => { const k = _sat(age / 0.6) * _sat((1 - p) * 20); L.forEach((m, i) => { const q = (age * (0.22 + i * 0.07) + i / 3) % 1; m.scale.set(34, 26, 34); m.position.y = 22 - q * 44; m.rotation.y = i * 2 + age * 0.15; m.material.opacity = k * _sat(q * 6) * _sat((1 - q) * 6); }); pt.scale.set(26, 16, 26); pt.position.y = (age * 2) % 5 - 2; pt.material.opacity = k * 0.6; };
+      return f.g;
+    }
+  });
+
   // ── 冷無霜特效：切面冰晶、寒霧與劍光（雪地偏白，主體用實色冰藍，不靠疊加發光） ──
   const _iceMat = () => _efxG('icemat', () => new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, emissive: 0x1a78cc, emissiveIntensity: 0.42, roughness: 0.12, metalness: 0.15, flatShading: true, side: THREE.DoubleSide }));
   // 一叢六角冰晶併成一個幾何：list = [x, z, 高, 半徑, 傾斜x, 傾斜z, 底部y]
@@ -16981,6 +17024,8 @@ window.Entities3D = (() => {
     createGoldWaistSlashMesh,
     createGoldIronArrayCageMesh,
     createGoldPhantomFistMesh,
+    createGoldBlockWarnMesh,
+    createGoldDreamDomeMesh,
     createYaozuTreantMesh,
     createTreantVineBindMesh,
     createGoldBootsTileMesh,

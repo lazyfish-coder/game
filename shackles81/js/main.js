@@ -23373,8 +23373,9 @@
   const goldColossalBlocks = [];    // 【大金塊】蓄力 3 秒 10,000 傷純金神碑
   const goldWaistSlashes = [];      // 【金斬】玩家腰部 0.1s 預警 → 8,000 傷＋擊飛 100 公尺
   const goldIronArrays = [];        // 【金鐵陣】0.2s 預警 → 控住 10 秒金鐵牢籠
+  const _dropGold = (m) => { if (m) _releaseEmpressMesh(m); return null; };
   const goldPhantomFists = [];      // 【普攻・金神組合拳】左右虛影各轟一拳 3,000 傷
-  let goldDreamDomainAnim = { active: false, timer: 0, teleported: false, bossPos: new THREE.Vector3(), sphere: null, rings: [] };
+  let goldDreamDomainAnim = { active: false, timer: 0, teleported: false, bossPos: new THREE.Vector3(), sphere: null };
   let goldDreamKeyMap = { w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0] };
   let goldDreamShuffleTimer = 0;
   let goldDreamHotbarJitterTimer = 0;
@@ -23474,15 +23475,15 @@
   }
 
   function clearGoldGodEffects() {
-    while (goldMyriadSpikes.length) { const s = goldMyriadSpikes.pop(); if (s.mesh) scene.remove(s.mesh); }
-    while (goldGroundSpikes.length) { const s = goldGroundSpikes.pop(); if (s.mesh) scene.remove(s.mesh); }
-    while (goldGodWalls.length) { const w = goldGodWalls.pop(); if (w.mesh) scene.remove(w.mesh); }
-    while (goldColossalBlocks.length) { const bl = goldColossalBlocks.pop(); if (bl.mesh) scene.remove(bl.mesh); if (bl.warn) scene.remove(bl.warn); }
-    while (goldWaistSlashes.length) { const sl = goldWaistSlashes.pop(); if (sl.mesh) scene.remove(sl.mesh); }
-    while (goldIronArrays.length) { const ia = goldIronArrays.pop(); if (ia.mesh) scene.remove(ia.mesh); }
-    while (goldPhantomFists.length) { const pf = goldPhantomFists.pop(); if (pf.mesh) scene.remove(pf.mesh); }
+    while (goldMyriadSpikes.length) { const s = goldMyriadSpikes.pop(); _dropGold(s.mesh); }
+    while (goldGroundSpikes.length) { const s = goldGroundSpikes.pop(); _dropGold(s.mesh); }
+    while (goldGodWalls.length) { const w = goldGodWalls.pop(); _dropGold(w.mesh); }
+    while (goldColossalBlocks.length) { const bl = goldColossalBlocks.pop(); _dropGold(bl.mesh); _dropGold(bl.warn); }
+    while (goldWaistSlashes.length) { const sl = goldWaistSlashes.pop(); _dropGold(sl.mesh); }
+    while (goldIronArrays.length) { const ia = goldIronArrays.pop(); _dropGold(ia.mesh); }
+    while (goldPhantomFists.length) { const pf = goldPhantomFists.pop(); _dropGold(pf.mesh); }
     if (goldGodBoss && goldGodBoss.myriadQueued) {
-      while (goldGodBoss.myriadQueued.length) { const q = goldGodBoss.myriadQueued.pop(); if (q.mesh) scene.remove(q.mesh); }
+      while (goldGodBoss.myriadQueued.length) { _dropGold(goldGodBoss.myriadQueued.pop().mesh); }
     }
     player.goldIronStunTimer = 0;
     player.goldKnockTimer = 0;
@@ -23490,8 +23491,7 @@
 
   function _cleanupGoldDreamExpandAnim() {
     const a = goldDreamDomainAnim;
-    if (a.sphere) { scene.remove(a.sphere); a.sphere = null; }
-    while (a.rings.length) scene.remove(a.rings.pop());
+    a.sphere = _dropGold(a.sphere);
   }
 
   function exitGoldDreamDomain(wasCountered = false) {
@@ -23499,6 +23499,7 @@
     if (!b || !b.inGoldDreamDomain) return;
     b.inGoldDreamDomain = false;
     b.domainTimer = 0;
+    if (b.dreamRain) { b.dreamRain.life = 0; b.dreamRain = null; }
     _restoreGoldDreamHotbarVisuals();
     clearGoldGodEffects();
     if (!wasCountered && b.alive) {
@@ -23558,24 +23559,8 @@
     a.teleported = false;
     a.bossPos.copy(b.pos);
 
-    const sphere = new THREE.Mesh(
-      new THREE.SphereGeometry(1.0, 26, 18),
-      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false })
-    );
-    sphere.position.set(b.pos.x, b.pos.y + 4.5, b.pos.z);
-    scene.add(sphere);
-    a.sphere = sphere;
-
-    for (let i = 0; i < 4; i++) {
-      const r = new THREE.Mesh(
-        new THREE.TorusGeometry(6 + i * 3.5, 0.45, 8, 36),
-        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfff099 : 0xffb81c, transparent: true, opacity: 0.88, depthWrite: false })
-      );
-      r.rotation.x = Math.PI * 0.5;
-      r.position.set(b.pos.x, b.pos.y + 1.5 + i * 2.5, b.pos.z);
-      scene.add(r);
-      a.rings.push(r);
-    }
+    a.sphere = bossFxMesh('GoldDreamDome', b.pos);
+    a.sphere.userData.anim(0);
 
     const cine = document.getElementById('cinema-bars');
     if (cine) cine.classList.remove('hidden');
@@ -23599,16 +23584,7 @@
       b.meshData.armL.rotation.set(-2.4, 0, -0.5);
       b.meshData.armR.rotation.set(-2.4, 0, 0.5);
     }
-    if (a.sphere) {
-      const sc = t < 1.2 ? (3 + t * 52) : (66 + (t - 1.2) * 140);
-      a.sphere.scale.setScalar(sc);
-      a.sphere.rotation.y += dt * 2.2;
-      a.sphere.material.opacity = t < 1.3 ? 0.48 : Math.max(0, 0.48 * (1 - (t - 1.3) / 1.1));
-    }
-    a.rings.forEach((r, idx) => {
-      r.scale.setScalar(1 + t * (2.6 + idx * 0.7));
-      r.rotation.z += dt * (idx % 2 === 0 ? 5.5 : -5.5);
-    });
+    if (a.sphere) a.sphere.userData.anim(t);
 
     const ang = elapsed * 1.1;
     camera.position.set(bp.x + Math.sin(ang) * 32, bp.y + 15, bp.z + Math.cos(ang) * 32);
@@ -23626,6 +23602,7 @@
       if (b.meshData) b.meshData.root.position.copy(b.pos);
       player.pos.set(ar.x, ar.y, ar.z + 28);
       if (player.meshData) player.meshData.root.position.copy(player.pos);
+      b.dreamRain = spawnBossVfx('goldRain', player.pos, b.domainTimer + 1.2, { follow: (e) => e.mesh.position.copy(player.pos) });
       _reshuffleGoldDreamKeys();
       goldDreamShuffleTimer = 1.6;
       goldDreamHotbarJitterTimer = 0;
@@ -23706,9 +23683,9 @@
 
   function _spawnGoldGroundSpikeAt(x, z) {
     const gy = world.getHeightAt(x, z);
-    const mesh = window.Entities3D.createGoldGroundSpikeMesh();
+    const mesh = bossFxMesh('GoldGroundSpike');
     mesh.position.set(x, gy, z);
-    scene.add(mesh);
+    mesh.userData.anim(0, 0.36, 1.35);
     goldGroundSpikes.push({
       mesh,
       x, y: gy, z,
@@ -23728,11 +23705,10 @@
     const wx = player.pos.x + fx * dist;
     const wz = player.pos.z + fz * dist;
     const wy = world.getHeightAt(wx, wz);
-    const mesh = window.Entities3D.createGoldWallPanelMesh(sk.width || 18.0, sk.height || 10.5, sk.thickness || 2.6);
+    const mesh = bossFxMesh('GoldWallPanel');
     mesh.position.set(wx, wy, wz);
     mesh.rotation.y = player.rotY; // 牆面正對玩家面朝方向！
-    mesh.scale.set(1, 0.05, 1);
-    scene.add(mesh);
+    mesh.userData.anim(0, 9);
     goldGodWalls.push({
       mesh,
       x: wx, y: wy, z: wz,
@@ -23745,17 +23721,16 @@
       life: sk.duration || 7.5
     });
     AUDIO.bossHeavySlam();
-    spawnRingVfx(new THREE.Vector3(wx, wy + 0.3, wz), 1.5, 14.0, 0xffd23f, 0.85, 0.25);
     showToast('🧱 【金神分身・金版子】在你面朝方向拔地豎起巨型純金壁壘，死死封住前路！', 'warn');
   }
 
   function _spawnGoldWaistSlash() {
     const sk = goldGodBoss.cfg.skills.goldWaistSlash;
-    const mesh = window.Entities3D.createGoldWaistSlashMesh();
+    const mesh = bossFxMesh('GoldWaistSlash');
+    mesh.userData.anim(0, 0.1, 0.55);
     const gy = player.pos.y + 1.05;
     mesh.position.set(player.pos.x, gy, player.pos.z);
     mesh.rotation.y = player.rotY;
-    scene.add(mesh);
     goldWaistSlashes.push({
       mesh,
       timer: 0,
@@ -23774,9 +23749,9 @@
     const cx = player.pos.x, cz = player.pos.z;
     const gy = world.getHeightAt(cx, cz);
     const r = sk.hitRadius || 7.5;
-    const mesh = window.Entities3D.createGoldIronArrayCageMesh(r);
+    const mesh = bossFxMesh('GoldIronArrayCage');
     mesh.position.set(cx, gy, cz);
-    scene.add(mesh);
+    mesh.userData.anim(0, 0.2, 0, 1);
     goldIronArrays.push({
       mesh,
       cx, cz, gy,
@@ -23801,10 +23776,10 @@
     const rightX = Math.cos(b.rotY), rightZ = -Math.sin(b.rotY);
     const start = new THREE.Vector3(b.pos.x + rightX * side * 4.5, b.pos.y + 4.4, b.pos.z + rightZ * side * 4.5);
     const target = new THREE.Vector3(player.pos.x, player.pos.y + 1.6, player.pos.z);
-    const mesh = window.Entities3D.createGoldPhantomFistMesh(side);
-    mesh.position.copy(start);
+    const mesh = bossFxMesh('GoldPhantomFist', start);
     mesh.lookAt(target);
-    scene.add(mesh);
+    mesh.userData.side(side);
+    mesh.userData.anim(0, 0);
     goldPhantomFists.push({
       mesh,
       start,
@@ -23834,7 +23809,7 @@
         spawnSparkBurst(sp.pos, 0xffd23f, 5, 6.0);
         sp.life = 0;
       }
-      if (sp.life <= 0) { scene.remove(sp.mesh); goldMyriadSpikes.splice(i, 1); }
+      if (sp.life <= 0) { _dropGold(sp.mesh); goldMyriadSpikes.splice(i, 1); }
     }
 
     // 1b. 【金地刺】腳底冒出 5,000 傷地刺
@@ -23842,19 +23817,15 @@
       const gs = goldGroundSpikes[i];
       gs.timer += dt;
       gs.life -= dt;
-      const ud = gs.mesh.userData;
+      gs.mesh.userData.anim(gs.timer, gs.warnTime, gs.life);
       if (!gs.erupted && gs.timer >= gs.warnTime) {
         gs.erupted = true;
-        if (ud && ud.spikeGrp) ud.spikeGrp.scale.set(1, 1, 1);
         AUDIO.floorSmash();
-        spawnRingVfx(new THREE.Vector3(gs.x, gs.y + 0.2, gs.z), 0.8, 5.5, 0xffd23f, 0.78, 0.22);
         if (!player.dead && Math.hypot(player.pos.x - gs.x, player.pos.z - gs.z) <= gs.hitRadius && player.flightAltOffset < 6.5) {
           damagePlayer(gs.damage, '✨ 金神分身・金地刺');
         }
-      } else if (gs.erupted && ud && ud.spikeGrp && gs.life < 0.35) {
-        ud.spikeGrp.scale.y = Math.max(0.02, gs.life / 0.35);
       }
-      if (gs.life <= 0) { scene.remove(gs.mesh); goldGroundSpikes.splice(i, 1); }
+      if (gs.life <= 0) { _dropGold(gs.mesh); goldGroundSpikes.splice(i, 1); }
     }
 
     // 1c. 【金版子】純金實體牆壁動畫與退場
@@ -23862,10 +23833,8 @@
       const w = goldGodWalls[i];
       w.age += dt;
       w.life -= dt;
-      const rise = Math.min(1, w.age / 0.16);
-      const fade = w.life < 0.4 ? Math.max(0.02, w.life / 0.4) : 1.0;
-      w.mesh.scale.set(1, rise * fade, 1);
-      if (w.life <= 0) { scene.remove(w.mesh); goldGodWalls.splice(i, 1); }
+      w.mesh.userData.anim(w.age, w.life);
+      if (w.life <= 0) { _dropGold(w.mesh); goldGodWalls.splice(i, 1); }
     }
 
     // 1d. 【大金塊】蓄力 3 秒砸落（10,000 傷害！）
@@ -23883,7 +23852,8 @@
         bl.mesh.position.set(bl.tx, bl.ty + 44.0, bl.tz);
         bl.mesh.scale.setScalar(0.18 + p * 0.82);
         bl.mesh.rotation.y += dt * (1.2 + p * 3.2);
-        if (bl.warn) { bl.warn.position.set(bl.tx, bl.ty + 0.22, bl.tz); bl.warn.rotation.z += dt * 1.4; }
+        if (bl.warn) { bl.warn.position.set(bl.tx, bl.ty + 0.22, bl.tz); bl.warn.userData.anim(p, bl.timer); }
+        bl.mesh.userData.anim('charge', p, bl.timer);
         if (p >= 1) {
           bl.phase = 'fall';
           bl.timer = 0;
@@ -23891,22 +23861,23 @@
         }
       } else if (bl.phase === 'fall') {
         const p = Math.min(1, bl.timer / 0.32);
+        bl.mesh.userData.anim('fall', p, bl.timer);
         bl.mesh.position.set(bl.tx, bl.ty + 44.0 * (1 - p * p) + 10.0 * p, bl.tz);
         if (p >= 1) {
           bl.phase = 'linger';
           bl.timer = 0;
-          if (bl.warn) { scene.remove(bl.warn); bl.warn = null; }
+          bl.warn = _dropGold(bl.warn);
+          bl.mesh.userData.anim('linger', 1, 0);
           AUDIO.bossHeavySlam();
           camCtrl.shakeIntensity = 3.2;
-          spawnRingVfx(new THREE.Vector3(bl.tx, bl.ty + 0.4, bl.tz), 4.0, 44.0, 0xffd23f, 0.95, 0.42);
-          spawnSparkBurst(new THREE.Vector3(bl.tx, bl.ty + 4.0, bl.tz), 0xffe46b, 32, 18.0);
+          spawnBossVfx('goldSlam', { x: bl.tx, y: bl.ty, z: bl.tz }, 1.3, { R: bl.hitRadius });
           if (!player.dead && Math.hypot(player.pos.x - bl.tx, player.pos.z - bl.tz) <= bl.hitRadius) {
             damagePlayer(bl.damage, '🧱 金神分身・大金塊（10,000傷）');
           }
         }
       } else {
         bl.mesh.position.y -= dt * 8.0;
-        if (bl.timer >= 1.2) { scene.remove(bl.mesh); goldColossalBlocks.splice(i, 1); }
+        if (bl.timer >= 1.2) { _dropGold(bl.mesh); goldColossalBlocks.splice(i, 1); }
       }
     }
 
@@ -23921,8 +23892,6 @@
       }
       if (!sl.slashed && sl.timer >= sl.warnTime) {
         sl.slashed = true;
-        const ud = sl.mesh.userData;
-        if (ud && ud.slashArc) ud.slashArc.material.opacity = 0.96;
         AUDIO.swordWave();
         AUDIO.bossHeavySlam();
         if (!player.dead && player.dashTimer <= 0) {
@@ -23932,15 +23901,13 @@
           player.goldKnockVel.set(backX * (sl.knockDist / 0.5), 0, backZ * (sl.knockDist / 0.5));
           player.goldKnockTimer = 0.5;
           camCtrl.shakeIntensity = 2.6;
-          spawnRingVfx(player.pos, 1.5, 18.0, 0xffe46b, 0.9, 0.28);
           addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.2, player.pos.z), '💥 腰斬擊飛 100m！', '#ffe066', 28);
         } else if (!player.dead) {
           addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.0, player.pos.z), '✨ 閃過金斬！', '#7dffb2', 22);
         }
-      } else if (sl.slashed && sl.mesh.userData && sl.mesh.userData.slashArc) {
-        sl.mesh.userData.slashArc.material.opacity = Math.max(0, sl.life / 0.45);
       }
-      if (sl.life <= 0) { scene.remove(sl.mesh); goldWaistSlashes.splice(i, 1); }
+      sl.mesh.userData.anim(sl.timer, sl.warnTime, sl.timer + sl.life);
+      if (sl.life <= 0) { _dropGold(sl.mesh); goldWaistSlashes.splice(i, 1); }
     }
 
     // 1f. 【金鐵陣】0.2 秒預警 → 合攏控住玩家 10 秒！
@@ -23949,14 +23916,11 @@
       ia.timer += dt;
       if (!ia.triggered && ia.timer >= ia.warnTime) {
         ia.triggered = true;
-        const ud = ia.mesh.userData;
-        if (ud && ud.warnDisc) ud.warnDisc.visible = false;
         if (!player.dead && player.dashTimer <= 0 && Math.hypot(player.pos.x - ia.cx, player.pos.z - ia.cz) <= ia.radius) {
           ia.caught = true;
           ia.life = ia.stunDuration;
           player.goldIronStunTimer = Math.max(player.goldIronStunTimer || 0, ia.stunDuration);
           ia.mesh.position.set(player.pos.x, player.pos.y, player.pos.z);
-          if (ud && ud.cageGrp) ud.cageGrp.visible = true;
           AUDIO.bossHeavySlam();
           addFloatingText(new THREE.Vector3(player.pos.x, player.pos.y + 3.4, player.pos.z), '⛓️ 金鐵陣鎖死 10 秒！', '#ffd23f', 28);
           showToast('⛓️ 中招【金鐵陣】！遭金鐵玄鎖牢籠死死控住 10 秒，動彈不得！！', 'warn');
@@ -23969,13 +23933,14 @@
         ia.life -= dt;
         if (ia.caught && !player.dead) {
           ia.mesh.position.set(player.pos.x, player.pos.y, player.pos.z);
-          ia.mesh.rotation.y += dt * 1.2;
         }
         if (ia.life <= 0 || player.dead || (ia.caught && player.goldIronStunTimer <= 0)) {
-          scene.remove(ia.mesh);
+          _dropGold(ia.mesh);
           goldIronArrays.splice(i, 1);
+          continue;
         }
       }
+      ia.mesh.userData.anim(ia.timer, ia.warnTime, ia.triggered ? (ia.caught ? 1 : 2) : 0, ia.caught ? Math.min(ia.life, player.goldIronStunTimer) : ia.life);
     }
 
     // 1g. 【普攻・金神組合拳】左右虛影重拳飛出（一拳 3,000 傷！）
@@ -23984,14 +23949,15 @@
       pf.timer += dt;
       const p = Math.min(1, pf.timer / pf.duration);
       pf.mesh.position.lerpVectors(pf.start, pf.target, p);
+      pf.mesh.userData.anim(p, pf.timer);
       if (!pf.hit && p >= 0.72) {
         pf.hit = true;
+        spawnBossVfx('goldPunch', { x: pf.target.x, y: pf.target.y - 1.6, z: pf.target.z }, 0.5);
         if (!player.dead && Math.hypot(player.pos.x - pf.target.x, player.pos.z - pf.target.z) <= 6.2) {
           damagePlayer(pf.damage, `👊 金神組合拳（${pf.label}）`);
-          spawnRingVfx(player.pos, 1.0, 9.5, 0xffd23f, 0.85, 0.22);
         }
       }
-      if (pf.timer >= pf.duration + 0.14) { scene.remove(pf.mesh); goldPhantomFists.splice(i, 1); }
+      if (pf.timer >= pf.duration + 0.14) { _dropGold(pf.mesh); goldPhantomFists.splice(i, 1); }
     }
 
     if (!b.alive) {
@@ -24116,6 +24082,7 @@
           );
           const dir = aim.sub(orig).normalize();
           q.mesh.lookAt(orig.clone().add(dir));
+          q.mesh.userData.fly(true);
           goldMyriadSpikes.push({
             mesh: q.mesh,
             pos: orig,
@@ -24224,23 +24191,25 @@
       const order = ['myriad_gold_spikes', 'gold_ground_spikes', 'gold_wall', 'colossal_gold_block', 'gold_waist_slash', 'gold_iron_array'];
       const chosen = order[b.skillCycle % order.length];
       b.skillCycle += 1;
+      spawnBossVfx('goldCast', b.pos, 0.9, { follow: (e) => e.mesh.position.copy(b.pos) });
 
       if (chosen === 'myriad_gold_spikes') {
         b.state = 'myriad_gold_spikes';
         b.subPhase = 'summon';
         b.stateTimer = 0;
-        while (b.myriadQueued.length) { const q = b.myriadQueued.pop(); if (q.mesh) scene.remove(q.mesh); }
+        while (b.myriadQueued.length) { _dropGold(b.myriadQueued.pop().mesh); }
         const n = sk.myriadGoldSpikes.count || 100;
         for (let i = 0; i < n; i++) {
           const row = Math.floor(i / 20);
           const col = (i % 20) - 9.5;
           const ox = col * 1.45;
           const oy = 1.2 + row * 1.65 + Math.abs(col) * 0.14;
-          const sm = window.Entities3D.createGoldSpikeProjMesh();
+          const sm = bossFxMesh('GoldSpikeProj');
+          sm.userData.fly(false);
           sm.position.set(b.pos.x, b.pos.y + 4.0, b.pos.z);
-          scene.add(sm);
           b.myriadQueued.push({ mesh: sm, ox, oy });
         }
+        spawnBossVfx('goldSeal', b.pos, 1.75, { follow: (e) => { e.mesh.position.copy(b.pos); e.mesh.rotation.y = b.rotY; } });
         AUDIO.bossCharge(true);
         showToast('✨ 【金神分身・萬金刺】雙手張開！身後凝聚 100 根純金尖刺，1 秒內以 120 速萬箭齊發（每根 1,000 傷）！！', 'warn');
       } else if (chosen === 'gold_ground_spikes') {
@@ -24254,16 +24223,12 @@
         b.skillCooldown = 2.0;
       } else if (chosen === 'colossal_gold_block') {
         const tx = player.pos.x, tz = player.pos.z, ty = world.getHeightAt(tx, tz);
-        const bm = window.Entities3D.createGoldColossalBlockMesh();
+        const bm = bossFxMesh('GoldColossalBlock', null, 0.18);
         bm.position.set(tx, ty + 44, tz);
-        bm.scale.setScalar(0.18);
-        scene.add(bm);
-        const warn = new THREE.Mesh(
-          new THREE.RingGeometry(15.5, 19.0, 36),
-          new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
-        );
-        warn.rotation.x = -Math.PI * 0.5; warn.position.set(tx, ty + 0.22, tz);
-        scene.add(warn);
+        bm.userData.anim('charge', 0, 0);
+        const warn = bossFxMesh('GoldBlockWarn', null, sk.colossalGoldBlock.hitRadius || 19.0); // 圈＝實際判定半徑
+        warn.position.set(tx, ty + 0.22, tz);
+        warn.userData.anim(0, 0);
         goldColossalBlocks.push({
           mesh: bm, warn, tx, ty, tz,
           phase: 'charge', timer: 0,

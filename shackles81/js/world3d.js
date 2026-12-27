@@ -3210,8 +3210,8 @@ window.World3D = (() => {
         color: 0x26b4d6,
         emissive: 0x0b4c64,
         emissiveIntensity: 0.62,
-        roughness: 0.12,
-        metalness: 0.32,
+        roughness: 0.88, // 太光滑會在玩家腳邊出現白色光團
+        metalness: 0.0,
         transparent: true,
         opacity: 0.88
       });

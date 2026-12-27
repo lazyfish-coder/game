@@ -11489,81 +11489,65 @@ window.Entities3D = (() => {
   // ==========================================================================
   // 太古巨型沙蟲（赤蠍死亡動畫升級超大版：粗 26m / 體長超巨多節重甲巨蟲＋22 根旋轉利齒血盆大口！）
   // ==========================================================================
-  function createGiantSandwormMesh() {
-    const root = new THREE.Group();
-    const shellMat = new THREE.MeshLambertMaterial({ color: 0x9c6838, emissive: 0x331406, emissiveIntensity: 0.35 });
-    const ringDarkMat = new THREE.MeshLambertMaterial({ color: 0x5c3318, emissive: 0x1c0804, emissiveIntensity: 0.3 });
-    const ridgeMat = new THREE.MeshLambertMaterial({ color: 0xc99652, emissive: 0x452008, emissiveIntensity: 0.35 });
-    const gulletMat = new THREE.MeshBasicMaterial({ color: 0x240406, side: THREE.DoubleSide });
-    const gumMat = new THREE.MeshLambertMaterial({ color: 0x8f1d1d, emissive: 0x4a0808, emissiveIntensity: 0.65 });
-    const toothMat = new THREE.MeshStandardMaterial({ color: 0xfff2d6, emissive: 0x442a10, emissiveIntensity: 0.25, roughness: 0.35 });
-    const glowEyeMat = new THREE.MeshBasicMaterial({ color: 0xffa62b });
-
-    const segments = [];
-    const segCount = 18;
-    for (let i = 0; i < segCount; i++) {
-      const frac = i / (segCount - 1);
-      // 體寬 15 公尺直徑 (半徑 7.5m)，與沙蟲王完美一致！
-      const rad = i === 0 ? 7.2 : (7.5 - frac * 2.5);
-      const seg = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.94, rad, 5.2, 16), i % 2 === 0 ? shellMat : ringDarkMat);
-      body.rotation.x = Math.PI * 0.5;
-      seg.add(body);
-
-      const band = new THREE.Mesh(new THREE.TorusGeometry(rad * 0.98, 0.48, 6, 18), ridgeMat);
-      seg.add(band);
-      if (i > 0 && i < segCount - 1) {
-        const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.95, 3.0, 5), ridgeMat);
-        dorsal.position.set(0, rad + 0.75, 0);
-        dorsal.rotation.x = -0.35;
-        seg.add(dorsal);
-      }
-      if (i === 0) {
-        const throat = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 4.0, 5.4, 18, 1, true), gulletMat);
-        throat.rotation.x = Math.PI * 0.5; throat.position.z = 0.9;
-        const gumRing = new THREE.Mesh(new THREE.TorusGeometry(6.1, 0.9, 8, 22), gumMat);
-        gumRing.position.z = 2.5;
-        seg.add(throat, gumRing);
-
-        const toothGeo = new THREE.ConeGeometry(0.55, 3.1, 5);
-        for (let t = 0; t < 22; t++) {
-          const a = (t / 22) * Math.PI * 2;
-          const th = new THREE.Mesh(toothGeo, toothMat);
-          const tr = t % 2 === 0 ? 5.7 : 4.3;
-          th.position.set(Math.cos(a) * tr, Math.sin(a) * tr, 3.1);
-          th.rotation.z = a + Math.PI * 0.5;
-          th.rotation.x = 0.45;
-          seg.add(th);
-        }
-        const jaws = [];
-        const jawGeo = new THREE.ConeGeometry(2.4, 7.6, 5);
-        jawGeo.translate(0, 3.5, 0);
-        for (let j = 0; j < 6; j++) {
-          const ja = (j / 6) * Math.PI * 2;
-          const jp = new THREE.Group();
-          jp.position.set(Math.cos(ja) * 5.8, Math.sin(ja) * 5.8, 2.3);
-          jp.rotation.z = ja - Math.PI * 0.5;
-          const jm = new THREE.Mesh(jawGeo, shellMat);
-          jm.rotation.x = Math.PI * 0.5;
-          const jTip = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.7, 4), toothMat);
-          jTip.position.set(0, 0, 6.4); jTip.rotation.x = Math.PI * 0.5;
-          jp.add(jm, jTip);
-          seg.add(jp);
-          jaws.push(jp);
-        }
-        for (let e = 0; e < 8; e++) {
-          const ea = (e / 8) * Math.PI * 2;
-          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.46, 6, 6), glowEyeMat);
-          eye.position.set(Math.cos(ea) * 7.2, Math.sin(ea) * 7.2, 0.45);
-          seg.add(eye);
-        }
-        seg.userData.jaws = jaws;
-      }
-      seg.position.set(0, 0, -i * 4.4);
-      root.add(seg);
-      segments.push(seg);
+  // ── 太古沙蟲共用零件：xy 為單位半徑、z 為公尺；每節前窄後寬，甲片向後蓋住下一節 ──
+  const _wormMats = () => ({
+    shellMat: _sculptMat({ metal: 0.1, rough: 0.7, ns: 0.42, bump: 0.35, vary: 0.65, grain: [7.5, 7.5, 0.7], env: 0.16, rim: 0.4, rimC: 0xffc070, emissive: 0x3b1606, ei: 0.35 }),
+    headMat: _sculptMat({ metal: 0.1, rough: 0.7, ns: 0.55, bump: 0.3, vary: 0.7, grain: [1, 1, 0.6], env: 0.16, rim: 0.4, rimC: 0xffc070, emissive: 0x3b1606, ei: 0.35 }),
+    fleshMat: _sculptMat({ rough: 0.42, ns: 0.5, bump: 0.22, vary: 0.6, env: 0.25, rim: 0.7, rimC: 0xff6040, emissive: 0x5c0808, ei: 0.55 }),
+    toothMat: _sculptMat({ rough: 0.35, ns: 0.8, bump: 0.05, vary: 0.4, grain: [2, 2, 0.5], env: 0.35, rim: 0.3, rimC: 0xffe0a0, emissive: 0x543412, ei: 0.25 }),
+    ventMat: new THREE.MeshBasicMaterial({ color: 0xff9a30 })
+  });
+  const _wormSeg = (v) => _efxG('wormseg' + v, () => {
+    const b = _loftBuilder(), A = v ? 0x8a5a30 : 0x9c6a3a, D = 0x4a2c18, E = 0xd0a060, BL = 0xb08a68, TAU = Math.PI * 2;
+    b.loft([[0, 0, 5.6, 0.82, 0.82, D], [0, 0, 4.0, 0.93, 0.93, D], [0, 0, 1.5, 0.97, 0.97, A], [0, 0, -1.5, 0.95, 0.95, D], [0, 0, -4.2, 0.98, 0.98, A], [0, 0, -5.0, 0.9, 0.9, D]], { seg: 28, sub: 3, lobes: 14, amp: 0.02, belly: BL });
+    for (let i = -4; i <= 4; i++) { // 覆瓦狀背甲
+      const a0 = i * 0.5 + (v ? 0.12 : -0.12), hw = 0.33, lift = 0.06 + (i % 2 ? 0.05 : 0), long = i % 2 ? 5.6 : 6.6;
+      b.surf(6, 7, (u, w) => { const t = (u - 0.5) * 2, k = w < 0.55 ? 1 : Math.sqrt(Math.max(0, 1 - Math.pow((w - 0.55) / 0.46, 2))), a = a0 + t * hw * (0.25 + 0.75 * k), q = 0.97 + lift * (0.4 + w) + (1 - t * t) * 0.07 - (w < 0.05 ? 0.06 : 0) + (Math.abs(t) < 0.1 ? 0.03 : 0); return [Math.sin(a) * q, Math.cos(a) * q, 4.3 - w * (4.3 + long) + t * t * 0.7, w > 0.85 || Math.abs(t) > 0.9 ? E : (w < 0.3 ? D : A)]; });
     }
-    return { root, segments, jaws: segments[0].userData.jaws };
+    for (const [a, l] of [[0, 1], [0.52, 0.62], [-0.52, 0.62]]) { const s = Math.sin(a), c = Math.cos(a), h = v ? l : l * 0.7; b.loft([[s * 1.0, c * 1.0, 0.9, 0.1, 1.5, D], [s * (1.06 + h * 0.2), c * (1.06 + h * 0.2), -0.6, 0.065, 0.95, A], [s * (1.1 + h * 0.46), c * (1.1 + h * 0.46), -3.4, 0.01, 0.01, E]], { seg: 6 }); }
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) b.loft([[s * 0.86, -0.42, 2.6 - i * 2.6, 0.06, 0.45, D], [s * 1.12, -0.62, 2.1 - i * 2.6, 0.045, 0.32, A], [s * 1.16, -0.98, 1.0 - i * 2.6, 0.005, 0.03, E]], { seg: 6 }); // 側足鉤
+    return b.build();
+  });
+  const _wormVent = () => _efxG('wormvent', () => { const b = _loftBuilder(); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) b.loft([[s * 0.985, -0.18, 2.2 - i * 3.6, 0.012, 0.05, 0xffffff], [s * 1.0, -0.17, 1.2 - i * 3.6, 0.03, 0.28, 0xffffff], [s * 0.985, -0.18, 0.2 - i * 3.6, 0.012, 0.05, 0xffffff]], { seg: 8 }); return b.build(); });
+  // 頭部（公尺，半徑 7.5）：岩冠、血肉咽喉、四圈漩渦利齒、六瓣帶齒肉顎
+  function _wormHead(seg, M, jaws) {
+    const TAU = Math.PI * 2, A = 0x9c6a3a, D = 0x4a2c18, E = 0xd8ac68, F = 0x9a2420, F2 = 0x5a0e10, W = 0xf0dcb4;
+    const g = (k, fn) => _efxG('wormhead_' + k, () => { const b = _loftBuilder(); fn(b); return b.build(); });
+    const gum = new THREE.Mesh(g('gum', (b) => {
+      b.loft([[0, 0, 5.95, 7.0, 7.0, 0xb03428], [0, 0, 5.7, 6.5, 6.5, 0xb03428], [0, 0, 4.4, 5.9, 5.9, F], [0, 0, 2.2, 5.2, 5.2, F2], [0, 0, 0.2, 4.3, 4.3, 0x3a080a], [0, 0, -1.4, 3.0, 3.0, 0x1c0305], [0, 0, -2.1, 0.3, 0.3, 0x0a0002]], { seg: 36, sub: 4, lobes: 12, amp: 0.045, open: true });
+    }), M.fleshMat);
+    const teeth = new THREE.Mesh(g('teeth', (b) => {
+      [[24, 6.05, 5.4, 2.5], [22, 5.35, 3.4, 2.3], [18, 4.7, 1.2, 2.0], [14, 3.9, -1.2, 1.7]].forEach(([n, r, z, L], k) => { for (let i = 0; i < n; i++) { const a = (i + k * 0.4) / n * TAU, c = Math.cos(a), s = Math.sin(a), l = L * (i % 2 ? 1 : 0.72); b.loft([[c * r, s * r, z, 0.36, 0.36, 0xb08850], [c * (r - l * 0.62), s * (r - l * 0.62), z + 0.75, 0.25, 0.25, W], [c * (r - l), s * (r - l), z + 0.1, 0.02, 0.02, W]], { seg: 6 }); } });
+    }), M.toothMat);
+    const crest = new THREE.Mesh(g('crest', (b) => {
+      b.loft([[0, 0, 5.8, 6.9, 6.9, D], [0, 0, 5.0, 7.7, 7.7, E], [0, 0, 3.4, 8.0, 8.0, A], [0, 0, 0.5, 7.7, 7.7, D], [0, 0, -5.5, 7.5, 7.5, A]], { seg: 36, sub: 3, lobes: 12, amp: 0.035, open: true });
+      for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + 0.22, c = Math.cos(a), s = Math.sin(a), up = 0.75 + Math.max(0, s) * 0.75; b.loft([[c * 7.3, s * 7.3, 3.4, 0.95, 0.95, D], [c * (8.6 + up), s * (8.6 + up), 1.6, 0.7, 0.7, A], [c * (9.4 + up * 1.7), s * (9.4 + up * 1.7), -2.4 - up * 1.5, 0.35, 0.35, A], [c * (9.0 + up * 2.4), s * (9.0 + up * 2.4), -5.8 - up * 2.4, 0.03, 0.03, E]], { seg: 8 }); }
+      for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; b.rock(Math.cos(a) * 7.65, Math.sin(a) * 7.65, 3.2 + (i % 3) * 0.6, 0.85, 0.85, 1.0, i % 2 ? A : D, i, 0.3); }
+    }), M.headMat);
+    const eyes = new THREE.Mesh(g('eyes', (b) => { for (let i = 0; i < 12; i++) { const a = 0.45 + i / 11 * (Math.PI - 0.9), q = i % 2 ? 8.25 : 7.9, r = i % 2 ? 0.34 : 0.55; b.orb(Math.cos(a) * q, Math.sin(a) * q, i % 2 ? 4.4 : 5.0, r, r, r, 0xffffff, 8); } }), M.ventMat);
+    seg.add(gum, teeth, crest, eyes);
+    // 顎瓣：外側岩甲、內側血肉、邊緣倒齒；原點在顎根，+z 向前、+y 向外
+    const prof = (v) => (Math.sin(Math.min(1, v * 1.35 + 0.32) * Math.PI * 0.62) * 3.3) * (v > 0.5 ? Math.sqrt(Math.max(0, 1 - Math.pow((v - 0.5) / 0.51, 2))) : 1);
+    const at = (t, v, o) => { const w = prof(v); return [t * w, 0.8 + o + Math.sin(v * 2.6) * 1.3 - t * t * w * 0.32, v * 9.2]; };
+    const petal = (o, c0, c1) => (b) => b.surf(10, 14, (u, v) => { const t = (u - 0.5) * 2, p = at(t, v, o * (1 - t * t)); return [...p, Math.abs(t) > 0.88 || v > 0.92 ? c1 : c0]; });
+    const inner = g('jawin', (b) => { petal(-0.45, F, F2)(b); for (let i = 0; i < 5; i++) b.orb(0, 0.95 + Math.sin((i + 1) / 6 * 2.6) * 1.3 - 0.35, (i + 1) * 1.5, 0.6 - i * 0.07, 0.28, 0.5, 0xc04038, 8); });
+    const outer = g('jawout', (b) => { petal(0.5, A, E)(b); for (let i = 0; i < 4; i++) { const p = at(0, 0.12 + i * 0.2, 0.4); b.loft([[0, p[1], p[2] + 0.6, 0.5, 0.75, D], [0, p[1] + 1.0, p[2] - 0.2, 0.3, 0.4, A], [0, p[1] + 1.8 - i * 0.25, p[2] - 1.4, 0.02, 0.02, E]], { seg: 6 }); } });
+    const jt = g('jawteeth', (b) => { for (const s of [-1, 1]) for (let i = 0; i < 8; i++) { const v = 0.16 + i * 0.1, p = at(s * 0.95, v, 0), l = 1.5 - Math.abs(i - 4) * 0.13; b.loft([[p[0], p[1], p[2], 0.24, 0.24, 0xb08850], [p[0] - s * 0.25, p[1] - l * 0.7, p[2] + 0.2, 0.16, 0.16, W], [p[0] - s * 0.65, p[1] - l * 1.25, p[2] - 0.1, 0.01, 0.01, W]], { seg: 6 }); } const p = at(0, 0.97, 0); b.loft([[0, p[1], p[2] - 0.5, 0.75, 0.6, 0xb08850], [0, p[1] - 0.2, p[2] + 1.4, 0.5, 0.45, W], [0, p[1] - 1.6, p[2] + 3.0, 0.03, 0.03, W]], { seg: 8 }); });
+    for (let j = 0; j < 6; j++) { const a = (j / 6) * TAU, jp = new THREE.Group(); jp.position.set(Math.cos(a) * 6.3, Math.sin(a) * 6.3, 4.2); jp.rotation.order = 'ZXY'; jp.rotation.z = a - Math.PI * 0.5; jp.add(new THREE.Mesh(outer, M.headMat), new THREE.Mesh(inner, M.fleshMat), new THREE.Mesh(jt, M.toothMat)); seg.add(jp); jaws.push(jp); }
+    const maw = new THREE.Sprite(new THREE.SpriteMaterial({ map: _texGlow(), color: 0xff5a18, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })); maw.scale.set(9, 9, 1); maw.position.z = 0.5; seg.add(maw);
+  }
+  const _wormTail = () => _efxG('wormtail', () => { const b = _loftBuilder(), A = 0x9c6a3a, D = 0x4a2c18, E = 0xd8ac68; b.loft([[0, 0, 4.5, 0.95, 0.95, D], [0, 0, -2, 0.9, 0.9, A], [0, 0.2, -9, 0.55, 0.6, D], [0, 0.9, -16, 0.25, 0.3, A], [0, 2.3, -21, 0.02, 0.02, E]], { seg: 14, lobes: 7, amp: 0.05 }); for (const s of [-1, 1]) b.loft([[s * 0.5, 0.2, -7, 0.18, 1.0, D], [s * 1.7, 0.3, -11, 0.12, 0.9, A], [s * 2.3, 0.7, -17, 0.01, 0.05, E]], { seg: 6 }); return b.build(); });
+
+  function createGiantSandwormMesh() {
+    const root = new THREE.Group(), M = _wormMats(), segments = [], jaws = [], segCount = 18;
+    for (let i = 0; i < segCount; i++) {
+      const rad = i === 0 ? 7.2 : (7.5 - i / (segCount - 1) * 2.5), seg = new THREE.Group();
+      if (i === 0) _wormHead(seg, M, jaws);
+      const m = new THREE.Mesh(i === segCount - 1 ? _wormTail() : _wormSeg(i % 2), M.shellMat); m.scale.set(rad, rad, 0.62); if (i) seg.add(m);
+      if (i > 0 && i < segCount - 1) { const v = new THREE.Mesh(_wormVent(), M.ventMat); v.scale.set(rad, rad, 0.62); seg.add(v); }
+      seg.position.set(0, 0, -i * 4.4); root.add(seg); segments.push(seg);
+    }
+    return { root, segments, jaws };
   }
 
   // ==========================================================================
@@ -11571,90 +11555,19 @@ window.Entities3D = (() => {
   // 32 節共享幾何超省效能巨龍沙蟲＋6 片開合大顎＋24 根巨齒＋過熱外露 10 倍弱點核心！
   // ==========================================================================
   function createSandwormKingMesh() {
-    const root = new THREE.Group();
-    const shellMat = new THREE.MeshLambertMaterial({ color: 0xa16c3a, emissive: 0x3b1606, emissiveIntensity: 0.35 });
-    const darkMat = new THREE.MeshLambertMaterial({ color: 0x573016, emissive: 0x1e0904, emissiveIntensity: 0.3 });
-    const ridgeMat = new THREE.MeshLambertMaterial({ color: 0xd9a458, emissive: 0x522508, emissiveIntensity: 0.35 });
-    const gulletMat = new THREE.MeshBasicMaterial({ color: 0x1c0305, side: THREE.DoubleSide });
-    const gumMat = new THREE.MeshLambertMaterial({ color: 0x9e1b1b, emissive: 0x5c0808, emissiveIntensity: 0.72 });
-    const toothMat = new THREE.MeshLambertMaterial({ color: 0xfff2d6, emissive: 0x543412, emissiveIntensity: 0.25 });
-    const ventMat = new THREE.MeshBasicMaterial({ color: 0xff7b1c, transparent: true, opacity: 0.85 });
+    const root = new THREE.Group(), M = _wormMats(), { shellMat, headMat, fleshMat, toothMat, ventMat } = M;
     const coreMat = new THREE.MeshBasicMaterial({ color: 0xffea70, transparent: true, opacity: 0.96 });
     const coreRingMat = new THREE.MeshBasicMaterial({ color: 0xff3b0f, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-
-    // 共享單位圓柱／環／骨刺幾何，透過各節 scale 達成精準 15m 體寬 × 250m 總長，60 FPS 毫無壓力！
-    const segCount = 32;
-    const segSpacing = 8.0; // 31 * 8 + head ≈ 250 公尺！
-    const unitBodyGeo = new THREE.CylinderGeometry(0.95, 1.0, 8.8, 16);
-    unitBodyGeo.rotateX(Math.PI * 0.5);
-    const unitBandGeo = new THREE.TorusGeometry(1.0, 0.095, 6, 18);
-    const unitSpikeGeo = new THREE.ConeGeometry(0.14, 0.42, 5);
-    const unitVentGeo = new THREE.SphereGeometry(0.12, 6, 5);
-
-    const segments = [];
-    const jaws = [];
+    const segCount = 32, segSpacing = 8.0; // 31 * 8 + head ≈ 250 公尺
+    const segments = [], jaws = [];
     let coreGroup = null;
-
     for (let i = 0; i < segCount; i++) {
-      // 體寬 15 公尺的圓（前中段半徑 7.5m → 直徑 15.0m，最後段漸收成巨型甩尾尖尾）
+      // 前中段半徑 7.5m（直徑 15m），後段漸收成甩尾
       const rad = i < 14 ? 7.5 : Math.max(1.8, 7.5 * (1 - ((i - 14) / (segCount - 14)) * 0.76));
       const seg = new THREE.Group();
-      const body = new THREE.Mesh(unitBodyGeo, i % 2 === 0 ? shellMat : darkMat);
-      body.scale.set(rad, rad, 1.0);
-      const band = new THREE.Mesh(unitBandGeo, ridgeMat);
-      band.scale.set(rad, rad, rad);
-      seg.add(body, band);
-
-      if (i > 0 && i < segCount - 1) {
-        const sp = new THREE.Mesh(unitSpikeGeo, ridgeMat);
-        sp.scale.set(rad, rad, rad);
-        sp.position.set(0, rad * 1.12, 0);
-        sp.rotation.x = -0.35;
-        seg.add(sp);
-        if (i % 2 === 0) {
-          [-1, 1].forEach((side) => {
-            const vt = new THREE.Mesh(unitVentGeo, ventMat);
-            vt.scale.setScalar(rad * 0.8);
-            vt.position.set(side * rad * 0.96, rad * 0.25, 0);
-            seg.add(vt);
-          });
-        }
-      }
-
-      if (i === 0) {
-        // 15 公尺吞天巨口：深淵血盆咽喉＋24 根巨齒＋6 片開合巨顎
-        const throat = new THREE.Mesh(new THREE.CylinderGeometry(6.1, 4.1, 6.6, 18, 1, true), gulletMat);
-        throat.rotation.x = Math.PI * 0.5; throat.position.z = 1.8;
-        const gumRing = new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.95, 8, 24), gumMat);
-        gumRing.position.z = 4.2;
-        seg.add(throat, gumRing);
-
-        const toothGeo = new THREE.ConeGeometry(0.58, 3.3, 5);
-        for (let t = 0; t < 24; t++) {
-          const a = (t / 24) * Math.PI * 2;
-          const th = new THREE.Mesh(toothGeo, toothMat);
-          const tr = t % 2 === 0 ? 6.1 : 4.7;
-          th.position.set(Math.cos(a) * tr, Math.sin(a) * tr, 4.8);
-          th.rotation.z = a + Math.PI * 0.5;
-          th.rotation.x = 0.45;
-          seg.add(th);
-        }
-        const jawGeo = new THREE.ConeGeometry(2.6, 8.2, 5);
-        jawGeo.translate(0, 3.8, 0);
-        for (let j = 0; j < 6; j++) {
-          const ja = (j / 6) * Math.PI * 2;
-          const jp = new THREE.Group();
-          jp.position.set(Math.cos(ja) * 6.2, Math.sin(ja) * 6.2, 3.9);
-          jp.rotation.z = ja - Math.PI * 0.5;
-          const jm = new THREE.Mesh(jawGeo, shellMat);
-          jm.rotation.x = Math.PI * 0.5;
-          const jTip = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.8, 4), toothMat);
-          jTip.position.set(0, 0, 6.9); jTip.rotation.x = Math.PI * 0.5;
-          jp.add(jm, jTip);
-          seg.add(jp);
-          jaws.push(jp);
-        }
-      }
+      if (i === 0) _wormHead(seg, M, jaws);
+      const m = new THREE.Mesh(i === segCount - 1 ? _wormTail() : _wormSeg(i % 2), shellMat); m.scale.set(rad, rad, 1); if (i) seg.add(m);
+      if (i > 0 && i < segCount - 1) { const v = new THREE.Mesh(_wormVent(), ventMat); v.scale.set(rad, rad, 1); seg.add(v); }
 
       if (i === 2) {
         // 過熱開啟的【10 倍傷害弱點核心】（平時閉合隱藏，每 5 招過熱倒地時爆裂外露！）
@@ -11679,8 +11592,9 @@ window.Entities3D = (() => {
 
     const flashMaterials = [
       { mat: shellMat, baseEmissive: shellMat.emissive.clone(), baseIntensity: shellMat.emissiveIntensity },
-      { mat: darkMat, baseEmissive: darkMat.emissive.clone(), baseIntensity: darkMat.emissiveIntensity },
-      { mat: ridgeMat, baseEmissive: ridgeMat.emissive.clone(), baseIntensity: ridgeMat.emissiveIntensity }
+      { mat: headMat, baseEmissive: headMat.emissive.clone(), baseIntensity: headMat.emissiveIntensity },
+      { mat: fleshMat, baseEmissive: fleshMat.emissive.clone(), baseIntensity: fleshMat.emissiveIntensity },
+      { mat: toothMat, baseEmissive: toothMat.emissive.clone(), baseIntensity: toothMat.emissiveIntensity }
     ];
     return { root, segments, jaws, coreGroup, ventMat, flashMaterials, totalLength: segCount * segSpacing };
   }
@@ -13444,109 +13358,124 @@ window.Entities3D = (() => {
     return _goldSpikeShared;
   }
 
+  // 帝金神尊：玄銅神軀披鎏金重鎧，冕旒帝冠、緋紅披帛、鎮神紅鏈，背負九元素法輪與八方神戟
   function createGoldGodBossMesh() {
-    const root = new THREE.Group();
-    const body = new THREE.Group();
-    root.add(body);
+    const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+    const G = 0xcf8a1c, L = 0xf2b440, D = 0x7c4a0a, K = 0x35241a, K2 = 0x4c3422, R = 0xb81a1a, X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], TAU = Math.PI * 2;
+    const goldMat = _sculptMat({ metal: 0.35, rough: 0.3, ns: 2.2, bump: 0.014, vary: 0.3, env: 0.72, rim: 0.3, rimC: 0xffc060, emissive: 0x8f5606, ei: 0.16 });
+    const darkMat = _sculptMat({ metal: 0.4, rough: 0.42, ns: 2.6, bump: 0.05, vary: 0.4, env: 0.55, crack: 1.1, cs: 0.95, cw: 0.07, hot: 0xffe9a0, warm: 0xff9a18, rim: 0.4, rimC: 0xffb040, emissive: 0x8f5606, ei: 0.05 });
+    const chainMat = _sculptMat({ metal: 0.3, rough: 0.35, ns: 3, vary: 0.3, env: 0.5, emissive: 0xa01208, ei: 0.55, rim: 0.4, rimC: 0xff5030 });
+    const clothMat = _sculptMat({ rough: 0.7, ns: 1.2, vary: 0.25, sway: 0.3, rim: 0.5, rimC: 0xffa040, emissive: 0x5a0808, ei: 0.35 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xfffbe0 });
+    const spr = (p, c, s, o, x, y, z) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: _texGlow(), color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.scale.set(s, s, 1); m.position.set(x, y, z); p.add(m); return m; };
+    const add = (p, b, mat) => { const m = new THREE.Mesh(b.build(), mat); p.add(m); return m; };
+    const g = _loftBuilder(), d = _loftBuilder(), r = _loftBuilder(), c = _loftBuilder();
 
-    const pureGoldMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0x995c06, emissiveIntensity: 0.56, metalness: 0.92, roughness: 0.16 });
-    const brightGoldMat = new THREE.MeshStandardMaterial({ color: 0xfff099, emissive: 0xd98f0e, emissiveIntensity: 0.85, metalness: 0.95, roughness: 0.12 });
-    const darkBronzeMat = new THREE.MeshStandardMaterial({ color: 0x3b2a14, emissive: 0x1e1305, emissiveIntensity: 0.25, metalness: 0.82, roughness: 0.32 });
-    const chainRedMat = new THREE.MeshStandardMaterial({ color: 0xd9381e, emissive: 0x99160a, emissiveIntensity: 0.82, metalness: 0.65, roughness: 0.28 });
-    const eyeGlowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const auraRingMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
-    const flashMaterials = [pureGoldMat, brightGoldMat, darkBronzeMat];
-
-    // 1. 雙腿與帝金戰靴 (y: 0 .. 3.4m)
-    const legL = new THREE.Group(); legL.position.set(-1.05, 3.4, 0);
-    const legR = new THREE.Group(); legR.position.set(1.05, 3.4, 0);
-    for (const lg of [legL, legR]) {
-      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.44, 1.8, 8), darkBronzeMat); thigh.position.y = -0.9;
-      const knee = new THREE.Mesh(new THREE.OctahedronGeometry(0.52, 0), brightGoldMat); knee.position.set(0, -1.75, 0.32);
-      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.56, 1.75, 8), pureGoldMat); shin.position.y = -2.55;
-      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.48, 1.45), darkBronzeMat); boot.position.set(0, -3.22, 0.25);
-      lg.add(thigh, knee, shin, boot);
+    // 1. 神軀：寬肩窄腰，胸腹肌甲
+    d.loft([[0, 3.1, 0, 1.0, 0.8, K], [0, 3.9, 0, 1.02, 0.8, K], [0, 4.6, 0, 1.0, 0.78, K2], [0, 5.4, 0, 1.45, 0.98, K2], [0, 6.2, -0.05, 1.85, 1.08, K2], [0, 6.75, -0.1, 1.55, 0.85, K], [0, 7.05, 0, 0.62, 0.58, K], [0, 7.6, 0.05, 0.46, 0.48, K]], { seg: 22 });
+    for (const s of [-1, 1]) {
+      g.loft([[s * 0.95, 6.75, 0.35, 0.5, 0.2, G], [s * 0.88, 6.38, 0.7, 0.8, 0.26, L], [s * 0.84, 5.92, 0.84, 0.82, 0.24, G], [s * 0.68, 5.55, 0.84, 0.56, 0.16, G], [s * 0.5, 5.3, 0.78, 0.1, 0.05, D]], { seg: 14 });
+      for (let i = 0; i < 3; i++) {
+        g.orb(s * 0.3, 5.08 - i * 0.36, 0.86 - i * 0.03, 0.29, 0.19, 0.14, i % 2 ? G : L, 10);
+        g.loft([[s * 0.55, 5.0 - i * 0.34, 0.8, 0.16, 0.05, G], [s * 1.05, 5.14 - i * 0.34, 0.58, 0.19, 0.08, G], [s * 1.34, 5.42 - i * 0.34, 0.05, 0.15, 0.08, D], [s * 1.2, 5.6 - i * 0.34, -0.6, 0.04, 0.03, D]], { seg: 7 });
+      }
+      g.loft([[s * 0.12, 6.95, 0.72, 0.13, 0.13, L], [s * 0.7, 7.0, 0.62, 0.17, 0.13, L], [s * 1.5, 6.95, 0.25, 0.17, 0.15, G], [s * 1.75, 6.9, -0.5, 0.06, 0.06, G]], { seg: 8 });
+      // 三疊龍鱗肩鎧＋外揚肩翼
+      for (let t = 3; t >= 0; t--) g.loft([[s * (1.3 + t * 0.22), 7.16 - t * 0.24, 0, 0.5, 0.12, D], [s * (1.75 + t * 0.26), 7.3 - t * 0.27, 0, 0.98 - t * 0.06, 0.24, t % 2 ? G : L], [s * (2.3 + t * 0.27), 7.08 - t * 0.33, 0, 1.0 - t * 0.07, 0.24, t % 2 ? G : L], [s * (2.72 + t * 0.22), 6.62 - t * 0.36, 0, 0.72 - t * 0.06, 0.14, D]], { seg: 14 });
+      for (let i = 0; i < 3; i++) { const z = (i - 1) * 0.62, h = i === 1 ? 1 : 0.72; g.loft([[s * 2.1, 7.2, z, 0.12, 0.26, G], [s * 2.75, 7.55, z * 1.15, 0.13, 0.3, L], [s * (2.75 + 0.85 * h), 7.55 + 0.75 * h, z * 1.35 - 0.1, 0.09, 0.2, L], [s * (2.75 + 1.05 * h), 7.6 + 1.9 * h, z * 1.5 - 0.3, 0.01, 0.01, L]], { seg: 6 }); }
+      r.orb(s * 2.12, 7.2, 0.92, 0.2, 0.2, 0.12, 0xe03020);
     }
-    body.add(legL, legR);
-
-    // 2. 神尊胸鎧、六瓣浮雕金戰裙、胸口九元素金核與妖族鎮神紅鎖鏈 (y: 3.4 .. 6.8m)
-    const waist = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.05, 1.25, 10), darkBronzeMat); waist.position.y = 4.05;
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.22, 8, 22), brightGoldMat); belt.rotation.x = Math.PI * 0.5; belt.position.y = 3.85;
-    // 纏繞腰間的妖族鎮神血紅鎖鏈（象徵重傷臣服！）
-    const sealChain = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.14, 6, 20), chainRedMat);
-    sealChain.rotation.x = Math.PI * 0.5 + 0.18; sealChain.position.y = 4.15;
-    for (let s = 0; s < 6; s++) {
-      const a = (s / 6) * Math.PI * 2 + 0.52;
-      const tasset = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.05, 0.18), s % 2 === 0 ? pureGoldMat : darkBronzeMat);
-      tasset.position.set(Math.cos(a) * 1.26, 2.85, Math.sin(a) * 1.26);
-      tasset.rotation.y = -a + Math.PI * 0.5; tasset.rotation.x = -0.18;
-      body.add(tasset);
+    // 高領護頸（後高前低）
+    g.surf(26, 5, (u, v) => { const a = (u - 0.5) * 4.5, k = Math.cos(a) * 0.5 + 0.5, q = 0.72 + v * 0.5; return [Math.sin(a) * q * 1.15, 6.85 + v * (0.35 + k * 0.95), -Math.cos(a) * q, v > 0.75 ? L : G]; });
+    // 腰封獸面
+    g.ring(0, 3.98, 0, X, [0, 0, 0.8], 1.14, 0.2, L, { r2: 0.13 }); g.ring(0, 3.7, 0, X, [0, 0, 0.8], 1.18, 0.1, D);
+    g.orb(0, 3.85, 1.0, 0.5, 0.42, 0.26, L, 14); g.orb(0, 3.72, 1.24, 0.2, 0.14, 0.14, G);
+    for (const s of [-1, 1]) { g.loft([[s * 0.2, 4.1, 1.12, 0.1, 0.1, L], [s * 0.55, 4.32, 1.12, 0.1, 0.1, L], [s * 0.72, 4.68, 1.0, 0.02, 0.02, L]], { seg: 6 }); r.orb(s * 0.2, 3.94, 1.22, 0.09, 0.07, 0.06, 0xff4030); g.tuft([s * 0.16, 3.62, 1.2], [s * 0.18, 3.3, 1.3], 0.06, L, L); }
+    // 層疊魚鱗戰裙（六片）＋前垂帶
+    for (let k = 0; k < 6; k++) {
+      const a0 = (k + 0.5) / 6 * TAU;
+      for (let t = 3; t >= 0; t--) for (let i = -2; i <= 2; i++) {
+        const a = a0 + i * 0.19 + (t % 2) * 0.08, q = 1.2 + t * 0.17, y = 3.62 - t * 0.44, sx = Math.sin(a), cz = Math.cos(a) * 0.86;
+        if (Math.abs(sx) < 0.2 && cz > 0) continue;
+        g.loft([[sx * q, y, cz * q, 0.17, 0.05, D], [sx * (q + 0.09), y - 0.3, cz * (q + 0.09), 0.19, 0.06, t % 2 ? G : L], [sx * (q + 0.13), y - 0.66, cz * (q + 0.13), 0.02, 0.02, L]], { seg: 6, sub: 2 });
+      }
     }
-    const chest = new THREE.Mesh(new THREE.CylinderGeometry(1.88, 1.22, 2.35, 10), pureGoldMat); chest.position.y = 5.68;
-    const chestPlate = new THREE.Mesh(new THREE.OctahedronGeometry(1.42, 0), brightGoldMat);
-    chestPlate.scale.set(1.15, 0.92, 0.52); chestPlate.position.set(0, 5.85, 1.15);
-    const chestCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.56, 0), eyeGlowMat); chestCore.position.set(0, 5.85, 1.82);
-    const chestHalo = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.08, 6, 20), chainRedMat); chestHalo.position.set(0, 5.85, 1.76);
-    body.add(waist, belt, sealChain, chest, chestPlate, chestCore, chestHalo);
+    c.surf(6, 10, (u, v) => { const x = (u - 0.5) * (0.95 + v * 0.25); return [x, 3.55 - v * 2.55, 1.16 + Math.sin(v * 2.4) * 0.35 + Math.sin(u * 12.5) * 0.04, u < 0.12 || u > 0.88 || v > 0.93 ? L : R]; });
+    // 背後披風與兩道飄飛披帛
+    c.surf(22, 14, (u, v) => { const a = (u - 0.5) * 2, w = 1.5 + v * 0.95; return [a * w, 6.85 - v * 6.1 + Math.abs(a) * v * 0.5, -0.95 - Math.sin(v * 1.6) * 0.3 + Math.sin(u * 28) * (0.05 + v * 0.13) + a * a * 0.2, Math.abs(a) > 0.9 || v > 0.95 ? G : (Math.sin(u * 28) > 0.3 ? 0xc82020 : 0x8a1212)]; });
+    for (const s of [-1, 1]) c.surf(3, 30, (u, v) => { const a = v * 4.6, w = (u - 0.5) * 0.62 * Math.min(1, (1 - v) * 5, v * 7); return [s * (2.0 + Math.sin(a * 0.9) * 1.1 + v * 1.7), 7.0 - v * 5.6 + Math.sin(a * 1.5) * 0.75 + w, 0.55 + Math.cos(a) * 0.95 - v * 1.6, Math.abs(u - 0.5) > 0.4 ? L : (v > 0.8 ? 0xe8a030 : 0xc42222)]; });
 
-    // 雙肩展翼黃金帝肩甲
-    for (const side of [-1, 1]) {
-      const pauldron = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.2, 5), brightGoldMat);
-      pauldron.position.set(side * 2.25, 6.68, 0); pauldron.rotation.z = -side * 1.05;
-      const shoulderSpike = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.95, 4), pureGoldMat);
-      shoulderSpike.position.set(side * 2.48, 7.55, 0); shoulderSpike.rotation.z = -side * 0.42;
-      body.add(pauldron, shoulderSpike);
+    // 2. 帝首：怒目長髯，五嶽朝天冠
+    g.loft([[0, 7.28, 0.42, 0.16, 0.16, G], [0, 7.48, 0.34, 0.44, 0.44, G], [0, 7.8, 0.2, 0.6, 0.62, G], [0, 8.18, 0.14, 0.64, 0.68, L], [0, 8.52, 0.06, 0.58, 0.62, G], [0, 8.75, 0, 0.3, 0.3, G]], { seg: 20 });
+    g.loft([[0, 8.3, 0.8, 0.07, 0.06, L], [0, 8.1, 0.9, 0.08, 0.09, L], [0, 7.9, 1.0, 0.13, 0.11, L], [0, 7.83, 0.9, 0.12, 0.05, G]], { seg: 9 });
+    d.loft([[-0.2, 7.63, 0.79, 0.03, 0.03, 0x4a1a10], [0, 7.67, 0.86, 0.05, 0.05, 0x4a1a10], [0.2, 7.63, 0.79, 0.03, 0.03, 0x4a1a10]], { seg: 6 });
+    for (const s of [-1, 1]) {
+      g.loft([[s * 0.08, 8.2, 0.86, 0.06, 0.05, D], [s * 0.32, 8.32, 0.83, 0.09, 0.08, D], [s * 0.52, 8.44, 0.62, 0.02, 0.02, D]], { seg: 7 });
+      g.orb(s * 0.36, 7.86, 0.68, 0.17, 0.12, 0.12, L); g.loft([[s * 0.62, 8.3, 0.1, 0.08, 0.16, G], [s * 0.72, 8.0, 0.1, 0.08, 0.17, L], [s * 0.7, 7.55, 0.12, 0.09, 0.12, G]], { seg: 8 });
+      d.orb(s * 0.28, 8.1, 0.7, 0.2, 0.11, 0.12, 0x1c0e08);
+      const e = new THREE.Mesh(_gBall(), glowMat); e.scale.set(0.15, 0.05, 0.06); e.position.set(s * 0.28, 8.1, 0.79); e.rotation.set(0, s * 0.32, s * 0.3); body.add(e); spr(body, 0xffd040, 0.75, 0.6, s * 0.3, 8.1, 0.9);
+      g.tuft([s * 0.08, 7.76, 0.92], [s * 0.62, 7.35, 0.82], 0.07, L, L, -0.12);
+      c.surf(2, 14, (u, v) => [s * (0.8 + v * 0.75 + Math.sin(v * 5) * 0.12) + (u - 0.5) * 0.2, 8.6 - v * 2.6, 0.0 - v * 0.3 + Math.sin(v * 6) * 0.15, u === 0.5 ? R : L]);
     }
+    for (let i = -3; i <= 3; i++) for (let j = 0; j < 2; j++) g.tuft([i * 0.11, 7.5 + Math.abs(i) * 0.05, 0.66 - j * 0.15 - Math.abs(i) * 0.05], [i * 0.13, 6.35 + Math.abs(i) * 0.2 + j * 0.15, 1.18 - j * 0.12], 0.1, G, L, -0.08);
+    g.ring(0, 8.55, 0.05, X, Z, 0.7, 0.14, L, { r2: 0.09 });
+    for (let i = -4; i <= 4; i++) { const a = i * 0.36, h = 1.55 - Math.abs(i) * 0.2, sx = Math.sin(a), cz = Math.cos(a); g.loft([[sx * 0.7, 8.58, cz * 0.7 + 0.05, 0.15, 0.06, G], [sx * 0.86, 8.58 + h * 0.45, cz * 0.8 + 0.05, 0.2, 0.06, L], [sx * 1.02, 8.58 + h, cz * 0.78, 0.01, 0.01, L]], { seg: 6 }); if (i % 2 === 0) r.orb(sx * 0.9, 8.6 + h * 0.4, cz * 0.88 + 0.06, 0.09, 0.12, 0.05, 0xff3020); }
 
-    // 3. 威嚴帝金神面與九陽神冠 (y: 6.9 .. 8.8m)
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.72, 0.78, 8), darkBronzeMat); neck.position.y = 7.05;
-    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.86, 0), pureGoldMat); head.scale.set(0.92, 1.12, 0.98); head.position.set(0, 7.82, 0.06);
-    const mask = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.95, 0.42), brightGoldMat); mask.position.set(0, 7.78, 0.72);
-    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.14), eyeGlowMat); eyeL.position.set(-0.28, 7.92, 0.92);
-    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.14), eyeGlowMat); eyeR.position.set(0.28, 7.92, 0.92);
-    const crownBand = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.16, 6, 18), brightGoldMat);
-    crownBand.rotation.x = Math.PI * 0.5; crownBand.position.set(0, 8.42, 0.05);
-    body.add(neck, head, mask, eyeL, eyeR, crownBand);
-    for (let c = -2; c <= 2; c++) {
-      const ray = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.65 - Math.abs(c) * 0.22, 4), brightGoldMat);
-      ray.position.set(c * 0.36, 9.15 - Math.abs(c) * 0.14, 0.15);
-      ray.rotation.z = -c * 0.24;
-      body.add(ray);
-    }
+    // 3. 鎮神紅鏈：斜纏胸腰，垂落斷鏈
+    const loop = (y, tilt, rx, rz, n = 20) => Array.from({ length: n + 1 }, (_, i) => { const a = i / n * TAU; return [Math.sin(a) * rx, y + Math.sin(a) * tilt, Math.cos(a) * rz]; });
+    r.chain(loop(4.35, 0.32, 1.36, 1.14), 0.17, 0.05, R); r.chain([[-1.9, 6.7, 0.75], [-1.1, 5.9, 1.3], [0, 5.15, 1.22], [1.0, 4.6, 1.02], [1.35, 4.35, 0.3]], 0.17, 0.05, R);
+    r.chain([[-1.25, 4.1, 0.75], [-1.5, 3.0, 1.15], [-1.45, 1.7, 1.2]], 0.17, 0.05, R); r.chain([[1.3, 4.5, -0.6], [1.7, 3.2, -0.9], [1.75, 2.2, -0.7]], 0.17, 0.05, R);
+    add(body, g, goldMat); add(body, d, darkMat); add(body, r, chainMat); add(body, c, clothMat).frustumCulled = false;
+    const chestCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), glowMat); chestCore.scale.set(1, 1.35, 0.7); chestCore.position.set(0, 5.98, 1.22); body.add(chestCore); spr(body, 0xffb428, 2.6, 0.75, 0, 5.98, 1.35);
 
-    // 4. 獨立可動雙臂（帶重傷封印紅鏈護腕，方便張臂喚萬金刺、雙舉大金塊與左右組合拳！）
-    const buildGoldArm = (side) => {
-      const ag = new THREE.Group();
-      ag.position.set(side * 2.25, 6.45, 0.1);
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.38, 1.95, 8), darkBronzeMat); upper.position.y = -0.92;
-      const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 1.85, 8), pureGoldMat); fore.position.set(0, -2.55, 0.22); fore.rotation.x = -0.22;
-      const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.11, 6, 14), chainRedMat); shackle.rotation.x = Math.PI * 0.5; shackle.position.set(0, -3.1, 0.32);
-      const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.58, 0), brightGoldMat); fist.position.set(0, -3.65, 0.42);
-      ag.add(upper, fore, shackle, fist);
-      return ag;
+    // 4. 雙腿：護膝獸首、脛甲立鰭、翹頭戰靴（左右共用幾何）
+    const lg = _loftBuilder(), ld = _loftBuilder();
+    ld.loft([[0, 0.25, 0, 0.6, 0.62, K], [0, -0.7, 0.08, 0.64, 0.66, K2], [0, -1.5, 0.08, 0.44, 0.47, K], [0, -2.2, -0.06, 0.5, 0.52, K2], [0, -3.05, 0, 0.32, 0.36, K]], { seg: 14 });
+    lg.loft([[0, 0.05, 0.42, 0.42, 0.2, D], [0, -0.6, 0.55, 0.52, 0.24, G], [0, -1.35, 0.42, 0.34, 0.16, L]], { seg: 12 });
+    lg.orb(0, -1.62, 0.5, 0.36, 0.34, 0.22, L, 12); lg.loft([[0, -1.55, 0.62, 0.13, 0.13, L], [0, -1.4, 0.95, 0.1, 0.1, L], [0, -1.0, 1.12, 0.01, 0.01, L]], { seg: 6 });
+    lg.loft([[0, -1.85, 0.12, 0.52, 0.52, G], [0, -2.3, 0.02, 0.58, 0.58, G], [0, -2.95, 0.05, 0.42, 0.44, G], [0, -3.12, 0.05, 0.5, 0.5, L]], { seg: 16 });
+    lg.loft([[0, -1.85, 0.62, 0.07, 0.12, L], [0, -2.4, 0.64, 0.07, 0.14, L], [0, -3.0, 0.5, 0.05, 0.06, L]], { seg: 6 });
+    for (const s of [-1, 1]) lg.loft([[s * 0.45, -2.6, 0, 0.05, 0.2, G], [s * 0.8, -2.15, -0.12, 0.05, 0.2, L], [s * 0.98, -1.55, -0.3, 0.01, 0.01, L]], { seg: 6 });
+    lg.loft([[0, -3.18, -0.5, 0.3, 0.2, D], [0, -3.14, 0.1, 0.48, 0.28, G], [0, -3.2, 0.75, 0.42, 0.2, G], [0, -3.12, 1.15, 0.24, 0.16, L], [0, -2.86, 1.35, 0.03, 0.03, L]], { seg: 12 });
+    const lgG = lg.build(), ldG = ld.build(), mkLeg = (x) => { const q = new THREE.Group(); q.position.set(x, 3.4, 0); q.add(new THREE.Mesh(ldG, darkMat), new THREE.Mesh(lgG, goldMat)); body.add(q); return q; };
+    const legL = mkLeg(-1.05), legR = mkLeg(1.05);
+
+    // 5. 雙臂：臂環、喇叭護腕、斷鏈鐐銬、握拳神手
+    const buildArm = (s) => {
+      const q = new THREE.Group(); q.position.set(s * 2.25, 6.45, 0.1);
+      const a = _loftBuilder(), b = _loftBuilder(), h = _loftBuilder();
+      b.loft([[0, 0.3, 0, 0.5, 0.52, K], [0, -0.5, 0, 0.56, 0.58, K2], [0, -1.35, 0.02, 0.43, 0.46, K], [0, -1.8, 0.05, 0.4, 0.44, K], [0, -2.3, 0.12, 0.46, 0.46, K2], [0, -3.2, 0.32, 0.27, 0.28, K]], { seg: 14 });
+      a.ring(0, -0.95, 0, X, Z, 0.55, 0.13, L, { r2: 0.07, n: 20 }); a.ring(0, -1.18, 0, X, Z, 0.5, 0.06, D, { n: 20 });
+      a.loft([[0, -1.95, 0.08, 0.62, 0.62, L], [0, -2.1, 0.1, 0.54, 0.54, G], [0, -2.6, 0.2, 0.47, 0.47, G], [0, -3.05, 0.3, 0.38, 0.38, G], [0, -3.18, 0.33, 0.46, 0.46, L]], { seg: 16 });
+      a.loft([[0, -1.75, -0.3, 0.2, 0.16, G], [0, -1.6, -0.75, 0.13, 0.12, L], [0, -1.15, -1.15, 0.01, 0.01, L]], { seg: 6 });
+      for (let i = 0; i < 3; i++) a.loft([[s * 0.42, -2.15 - i * 0.28, 0.1 + i * 0.05, 0.05, 0.15, G], [s * 0.72, -1.98 - i * 0.28, 0, 0.05, 0.14, L], [s * (0.98 - i * 0.1), -1.6 - i * 0.28, -0.12, 0.01, 0.01, L]], { seg: 6 });
+      a.loft([[0, -3.25, 0.34, 0.28, 0.24, G], [0, -3.55, 0.4, 0.42, 0.34, L], [0, -3.85, 0.42, 0.42, 0.34, G], [0, -4.0, 0.42, 0.3, 0.24, G]], { seg: 12 });
+      for (let f = 0; f < 4; f++) { const x = -0.3 + f * 0.2; a.loft([[x, -3.72, 0.7, 0.12, 0.12, L], [x, -4.05, 0.7, 0.125, 0.12, L], [x, -4.13, 0.42, 0.12, 0.11, G], [x, -3.98, 0.22, 0.09, 0.08, G]], { seg: 7 }); }
+      a.loft([[-s * 0.4, -3.45, 0.45, 0.13, 0.13, G], [-s * 0.5, -3.75, 0.68, 0.13, 0.12, L], [-s * 0.22, -3.88, 0.86, 0.1, 0.1, L]], { seg: 7 });
+      h.ring(0, -3.32, 0.34, X, Z, 0.46, 0.1, R, { n: 18 }); h.chain([[s * 0.5, -3.35, 0.34], [s * 0.62, -4.1, 0.2], [s * 0.6, -4.9, 0.1]], 0.15, 0.045, R);
+      add(q, b, darkMat); add(q, a, goldMat); add(q, h, chainMat); body.add(q); return q;
     };
-    const armL = buildGoldArm(-1);
-    const armR = buildGoldArm(1);
-    body.add(armL, armR);
+    const armL = buildArm(-1), armR = buildArm(1);
 
-    // 5. 背後雙層反向旋轉【九元素金神光輪】＋ 8 把懸浮帝金神戟！
-    const haloOuter = new THREE.Group(); haloOuter.position.set(0, 6.2, -1.65);
-    const hRing1 = new THREE.Mesh(new THREE.TorusGeometry(4.8, 0.24, 8, 40), brightGoldMat);
-    const hRing2 = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.14, 6, 32), auraRingMat);
-    haloOuter.add(hRing1, hRing2);
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      const spear = new THREE.Mesh(new THREE.ConeGeometry(0.24, 2.8, 4), k % 2 === 0 ? brightGoldMat : pureGoldMat);
-      spear.position.set(Math.cos(a) * 5.2, Math.sin(a) * 5.2, 0);
-      spear.rotation.z = a - Math.PI * 0.5;
-      haloOuter.add(spear);
+    // 6. 九元素法輪：外輪蓮瓣＋八方神戟＋九色元素珠，內輪日芒
+    const haloOuter = new THREE.Group(); haloOuter.position.set(0, 6.2, -1.95);
+    const ho = _loftBuilder(); ho.ring(0, 0, 0, X, Y, 4.75, 0.16, L, { n: 72, r2: 0.2 }); ho.ring(0, 0, 0, X, Y, 4.2, 0.07, G, { n: 72 }); ho.ring(0, 0, 0, X, Y, 3.35, 0.12, G, { n: 60 });
+    const rad = (a, q, w = 0) => [Math.cos(a) * q - Math.sin(a) * w, Math.sin(a) * q + Math.cos(a) * w];
+    for (let i = 0; i < 36; i++) { const a = i / 36 * TAU, p = rad(a, 3.45), q = rad(a, 3.8), e = rad(a, 4.12); ho.loft([[...p, 0, 0.05, 0.05, D], [...q, 0, 0.06, 0.2, i % 2 ? G : L], [...e, 0, 0.02, 0.02, L]], { seg: 6, sub: 2 }); }
+    for (let i = 0; i < 24; i++) { if (i % 3 === 0) continue; const a = i / 24 * TAU, p = rad(a, 4.85), q = rad(a, 5.15), e = rad(a, 5.65); ho.loft([[...p, 0, 0.07, 0.16, G], [...q, 0, 0.07, 0.16, L], [...e, 0, 0.01, 0.01, L]], { seg: 6, sub: 2 }); }
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * TAU, P3 = (q, w = 0) => [...rad(a, q, w), 0];
+      ho.loft([[...P3(4.6), 0.09, 0.09, D], [...P3(5.9), 0.09, 0.09, D]], { seg: 6, sub: 1 }); ho.loft([[...P3(5.8), 0.08, 0.14, L], [...P3(6.15), 0.09, 0.3, L], [...P3(7.4), 0.01, 0.01, L]], { seg: 4 });
+      for (const s of [-1, 1]) ho.loft([[...P3(6.55, s * 0.5), 0.02, 0.02, L], [...P3(6.1, s * 0.62), 0.05, 0.14, L], [...P3(5.7, s * 0.4), 0.05, 0.12, G], [...P3(5.65, s * 0.05), 0.05, 0.05, G]], { seg: 6 });
     }
-    const haloInner = new THREE.Group(); haloInner.position.set(0, 6.2, -1.35);
-    const hRing3 = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.12, 6, 24), chainRedMat);
-    haloInner.add(hRing3);
-    body.add(haloOuter, haloInner);
-
-    return { root, body, legL, legR, armL, armR, haloOuter, haloInner, chestCore, flashMaterials };
+    add(haloOuter, ho, goldMat);
+    const seal = new THREE.Mesh(_gFace(), new THREE.MeshBasicMaterial({ map: _texSeal(false), color: 0xffb838, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); seal.scale.set(8.6, 8.6, 1); seal.position.z = -0.05; haloOuter.add(seal);
+    [0xffd84a, 0x4ad86a, 0x3aa0ff, 0xff5020, 0xc08a40, 0xb060ff, 0x9af0ff, 0xf4f4ff, 0x7030c0].forEach((col, i) => { const p = rad(i / 9 * TAU + 0.2, 4.47), m = new THREE.Mesh(_gBall(), new THREE.MeshBasicMaterial({ color: col })); m.scale.setScalar(0.24); m.position.set(p[0], p[1], 0.18); haloOuter.add(m); spr(haloOuter, col, 1.9, 0.8, p[0], p[1], 0.25); });
+    const haloInner = new THREE.Group(); haloInner.position.set(0, 6.2, -1.7);
+    const hi = _loftBuilder(); hi.ring(0, 0, 0, X, Y, 2.5, 0.1, L, { n: 48 });
+    for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, p = rad(a, 2.55), e = rad(a, i % 2 ? 2.95 : 3.3); hi.loft([[...p, 0, 0.05, 0.12, G], [...e, 0, 0.01, 0.01, L]], { seg: 4, sub: 1 }); }
+    add(haloInner, hi, goldMat); body.add(haloOuter, haloInner);
+    return { root, body, legL, legR, armL, armR, haloOuter, haloInner, chestCore, flashMaterials: [goldMat, darkMat] };
   }
 
   // 【萬金刺】高速金刺（共用幾何材質，100 根同時齊射依然 60fps 絲滑！）
@@ -13796,116 +13725,103 @@ window.Entities3D = (() => {
     return _laolaoShared;
   }
 
+  // 姥姥各部位幾何（分身會重複建立，因此全部走快取）
+  const _laoGeo = (k) => _efxG('laoboss_' + k, () => {
+    const B = 0x4a3226, D = 0x2a1a14, E = 0x6a4a34, P = 0xcbb89c, Q = 0x9c8468, V = 0x8a1420, W = 0xe4e0d4, b = _loftBuilder(), TAU = Math.PI * 2;
+    if (k === 'trunk') { // 佝僂樹軀：主幹＋纏繞木筋，胸腔裂開如肋骨
+      b.loft([[0, 0.7, -0.2, 2.7, 2.5, D], [0, 2.2, -0.3, 2.1, 2.0, B], [0, 4.2, -0.4, 1.5, 1.4, B], [0, 6.0, -0.35, 1.65, 1.3, D], [0, 7.8, -0.1, 2.0, 1.35, B], [0, 8.9, 0.3, 1.5, 1.05, B], [0, 9.4, 0.8, 0.65, 0.6, D]], { seg: 26, sub: 4, lobes: 9, amp: 0.08 });
+      for (let i = 0; i < 13; i++) { const a0 = i / 13 * TAU, tw = i % 2 ? 1.5 : -1.1; b.loft(Array.from({ length: 9 }, (_, j) => { const t = j / 8, a = a0 + tw * t, y = 0.4 + t * 8.2, q = 2.75 - Math.sin(Math.min(1, t * 1.7) * 1.57) * 1.2 + Math.max(0, t - 0.55) * 0.95, open = (y > 5.5 && y < 8 && Math.cos(a) > 0.55) ? 0.72 : 1; return [Math.sin(a) * q, y, -0.3 + Math.cos(a) * q * 0.85 * open, 0.32 - t * 0.12, 0.3 - t * 0.12, i % 3 ? B : E]; }), { seg: 8, sub: 3 }); }
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 5; i++) { const y = 8.1 - i * 0.55; b.loft([[s * 1.75, y + 0.35, 0.1, 0.2, 0.2, B], [s * 1.75, y + 0.1, 1.2, 0.18, 0.18, E], [s * 1.25, y - 0.2, 2.1, 0.14, 0.14, Q], [s * 0.72, y - 0.42, 2.45 - Math.abs(i - 2) * 0.12, 0.03, 0.03, P]], { seg: 7 }); }
+        b.loft([[s * 0.4, 9.0, 0.6, 0.55, 0.5, B], [s * 1.5, 8.9, 0.4, 0.75, 0.65, E], [s * 2.35, 8.35, 0.5, 0.75, 0.72, B], [s * 2.6, 7.5, 0.6, 0.45, 0.45, D]], { seg: 12, lobes: 5, amp: 0.1 });
+        for (let i = 0; i < 4; i++) b.loft([[s * (1.5 + i * 0.3), 8.9, 0.1 - i * 0.1, 0.2, 0.2, D], [s * (1.9 + i * 0.42), 10.0 - i * 0.2, -0.3, 0.14, 0.14, B], [s * (2.0 + i * 0.75), 11.0 - i * 0.45, -0.8, 0.02, 0.02, E]], { seg: 6 });
+      }
+      for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + 0.2, L = 2.6 + (i % 3) * 0.9; b.loft([[Math.sin(a) * 1.4, 1.6, Math.cos(a) * 1.4, 0.45, 0.45, B], [Math.sin(a) * 2.6, 0.75, Math.cos(a) * 2.6, 0.36, 0.36, D], [Math.sin(a + 0.15) * (2.4 + L * 0.6), 0.32, Math.cos(a + 0.15) * (2.4 + L * 0.6), 0.22, 0.2, B], [Math.sin(a - 0.1) * (2.4 + L), -0.15, Math.cos(a - 0.1) * (2.4 + L), 0.03, 0.03, D]], { seg: 7 }); }
+    } else if (k === 'root') { // 活動巨根：沿 +z 拱起再扎入地
+      b.loft([[0, 0.3, -0.4, 0.62, 0.62, B], [0, 0.1, 0.9, 0.56, 0.56, D], [0, -0.7, 2.3, 0.46, 0.46, B], [0.25, -2.1, 3.3, 0.36, 0.36, E], [-0.15, -2.75, 4.6, 0.24, 0.22, B], [0.35, -2.6, 5.9, 0.12, 0.12, D], [0, -2.9, 6.8, 0.02, 0.02, D]], { seg: 10, sub: 4, lobes: 4, amp: 0.1 });
+      for (const s of [-1, 1]) b.loft([[0, -0.9, 2.4, 0.22, 0.22, B], [s * 0.9, -1.9, 3.2, 0.16, 0.16, D], [s * 1.6, -2.7, 4.3, 0.1, 0.1, B], [s * 1.9, -2.85, 5.2, 0.02, 0.02, D]], { seg: 6 });
+      for (let i = 0; i < 4; i++) b.loft([[0, 0.4 - i * 0.55, 0.9 + i * 0.75, 0.12, 0.12, D], [(i % 2 ? 0.2 : -0.2), 1.1 - i * 0.6, 1.0 + i * 0.85, 0.02, 0.02, E]], { seg: 5 });
+    } else if (k === 'vines') { // 血藤：纏身＋垂掛
+      for (let i = 0; i < 5; i++) b.loft(Array.from({ length: 15 }, (_, j) => { const t = j / 14, a = i * 1.26 + t * 7.5, y = 0.7 + t * 8, q = 2.95 - Math.sin(Math.min(1, t * 1.7) * 1.57) * 1.15 + Math.max(0, t - 0.55) * 1.1; return [Math.sin(a) * q, y, -0.3 + Math.cos(a) * q * 0.88, 0.1, 0.1, V]; }), { seg: 6, sub: 3 });
+      for (let i = 0; i < 9; i++) { const a = i * 0.7, x = Math.sin(a) * 0.35, y = 6.8 + Math.cos(a) * 0.35; b.loft([[x, y, 1.6, 0.11, 0.11, 0xc01c30], [x * 3, y + (y - 6.8) * 2, 1.35, 0.09, 0.09, V], [x * 5, y + (y - 6.8) * 4.4, 0.7, 0.04, 0.04, V]], { seg: 6 }); }
+    } else if (k === 'head') { // 枯木老嫗：深陷眼窩、鷹勾鼻、裂口獠牙
+      b.loft([[0, -1.35, 0.72, 0.2, 0.16, P], [0, -1.05, 0.55, 0.42, 0.42, P], [0, -0.55, 0.3, 0.66, 0.68, Q], [0, 0.05, 0.12, 0.86, 0.88, P], [0, 0.6, 0.0, 0.9, 0.95, P], [0, 1.05, -0.1, 0.72, 0.75, P], [0, 1.35, -0.15, 0.25, 0.25, Q]], { seg: 22, sub: 4 });
+      b.loft([[0, 0.38, 0.92, 0.09, 0.08, P], [0, 0.05, 1.2, 0.11, 0.12, P], [0, -0.25, 1.42, 0.13, 0.12, P], [0, -0.42, 1.28, 0.05, 0.05, Q]], { seg: 9 });
+      b.loft([[-0.46, -0.55, 0.78, 0.03, 0.05, 0x1a0508], [0, -0.66, 0.96, 0.05, 0.17, 0x1a0508], [0.46, -0.55, 0.78, 0.03, 0.05, 0x1a0508]], { seg: 8 });
+      for (const s of [-1, 1]) {
+        b.orb(s * 0.37, 0.2, 0.8, 0.25, 0.19, 0.13, 0x120608); b.loft([[s * 0.08, 0.36, 1.0, 0.08, 0.08, Q], [s * 0.4, 0.52, 0.98, 0.11, 0.1, P], [s * 0.78, 0.4, 0.62, 0.05, 0.05, Q]], { seg: 7 });
+        b.loft([[s * 0.3, -0.08, 0.93, 0.09, 0.07, P], [s * 0.6, -0.14, 0.75, 0.13, 0.11, P], [s * 0.8, 0.0, 0.35, 0.05, 0.05, Q]], { seg: 7 });
+        for (let i = 0; i < 4; i++) b.tuft([s * (0.1 + i * 0.1), -0.53 + i * 0.015, 0.99 - i * 0.045], [s * (0.1 + i * 0.1), -0.72 - (i === 2 ? 0.16 : 0), 1.02 - i * 0.045], 0.035, W, W);
+        for (let i = 0; i < 4; i++) b.loft([[s * (0.45 + i * 0.09), -0.3 - i * 0.07, 0.75 - i * 0.12, 0.025, 0.02, Q], [s * (0.35 + i * 0.08), -0.9 - i * 0.03, 0.65 - i * 0.1, 0.015, 0.015, Q]], { seg: 5, sub: 1 });
+      }
+    } else if (k === 'hair') { // 及腰白髮（uv.y 供擺動）
+      for (let i = 0; i < 34; i++) { const t = i / 33, a = 0.75 + t * (TAU - 1.5), L = 3.6 + ((i * 7) % 5) * 0.75, w = 0.17 + (i % 3) * 0.05, sx = Math.sin(a), cz = Math.cos(a), hs = Math.sin(i * 5.3) * 0.25;
+        b.surf(2, 12, (u, v) => { const q = 0.72 + Math.sin(Math.min(1, v * 3) * 1.57) * 0.32 + v * 0.75, k = (u - 0.5) * w * 2 * (1 - v * v * 0.95), n = Math.abs(u - 0.5) < 0.1 ? 0.04 : 0; return [sx * (q + n) + cz * k + hs * v, 1.25 - v * L + Math.cos(v * 3) * 0.1 - 0.15, cz * (q + n) - sx * k - 0.1 - v * 0.25, v > 0.7 ? 0xa8b0a4 : (i % 4 ? W : 0xc4c4b8)]; }); }
+    } else if (k === 'crown') { // 鹿角狀枯枝冠
+      for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.42 + Math.PI, s = Math.sin(a), c = Math.cos(a), H = 3.4 - Math.abs(i - 4) * 0.28, x = (i - 4) / 4;
+        b.loft([[x * 0.6, -0.4, -0.1 + c * 0.2, 0.26, 0.26, D], [x * 1.9, H * 0.45, c * 0.7, 0.2, 0.2, B], [x * 3.1, H * 0.72, c * 1.1, 0.13, 0.13, D], [x * 4.3, H * 1.12, c * 1.5, 0.02, 0.02, E]], { seg: 7, sub: 4, lobes: 3, amp: 0.12 });
+        for (let j = 0; j < 4; j++) { const t = 0.35 + j * 0.16, px = x * (0.6 + t * 3.6), py = H * t * 1.1 - 0.1, pz = c * (0.2 + t * 1.3), d = j % 2 ? 1 : -1; b.loft([[px, py, pz, 0.1, 0.1, D], [px + d * 0.5, py + 0.55, pz + 0.35 * d, 0.07, 0.07, B], [px + d * 0.7, py + 1.25 - j * 0.12, pz + 0.7 * d, 0.01, 0.01, E]], { seg: 5 }); } }
+      for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; b.loft([[Math.cos(a) * 0.6, -0.1, Math.sin(a) * 0.6, 0.24, 0.24, D], [Math.cos(a) * 2.5, 0.95, Math.sin(a) * 2.5, 0.17, 0.17, B], [Math.cos(a) * 4.0, 0.75, Math.sin(a) * 4.0, 0.1, 0.1, D], [Math.cos(a) * 4.7, 0.1, Math.sin(a) * 4.7, 0.02, 0.02, E]], { seg: 7 }); }
+    } else if (k === 'leaves') { // 血葉與垂藤簾
+      for (let i = 0; i < 230; i++) { const h = (n) => { const v = Math.sin(i * 91.7 + n * 47.3) * 43758.5; return v - Math.floor(v); }, a = h(1) * TAU, q = 1.2 + h(2) * 3.4, y = 0.55 + h(3) * 1.9 - Math.abs(q - 2.4) * 0.15, w = 0.2 + h(4) * 0.2, d = h(5) * TAU, c = h(6) < 0.55 ? 0x8a1822 : (h(6) < 0.8 ? 0x4a1a1c : 0x2e4028), x = Math.cos(a) * q, z = Math.sin(a) * q * 0.85;
+        b.surf(2, 2, (u, v) => { const e = (u - 0.5) * w * 2 * Math.sin(v * 2.7 + 0.25), l = v * w * 3.4; return [x + Math.cos(d) * l - Math.sin(d) * e, y - v * v * 0.35 + Math.abs(u - 0.5) * 0.12, z + Math.sin(d) * l + Math.cos(d) * e, c]; }); }
+      for (let i = 0; i < 20; i++) { const a = i / 20 * TAU + 0.15, q = 3.0 + (i % 3) * 0.65, L = 2.4 + (i * 5 % 4) * 0.8; if (Math.sin(a) > 0.75) continue; b.surf(1, 8, (u, v) => [Math.cos(a) * q + (u - 0.5) * 0.22 * (1.1 - v), 0.6 - v * L, Math.sin(a) * q, v > 0.6 ? 0x8a1822 : 0x33402a]); }
+    } else if (k === 'arm') { // 主臂：樹皮袖＋枯骨前臂＋長爪
+      b.loft([[0, 0.5, 0, 0.62, 0.62, B], [0, -0.6, 0, 0.55, 0.55, E], [0, -1.9, -0.05, 0.38, 0.38, B], [0, -2.9, 0, 0.44, 0.44, D], [0, -4.2, 0.4, 0.27, 0.27, Q], [0, -5.3, 0.85, 0.22, 0.2, P]], { seg: 12, sub: 4, lobes: 5, amp: 0.12 });
+      for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; b.loft([[Math.cos(a) * 0.38, -2.6, Math.sin(a) * 0.38, 0.12, 0.12, D], [Math.cos(a) * 0.42, -3.5, Math.sin(a) * 0.42 + 0.15, 0.1, 0.1, B], [Math.cos(a) * 0.7, -4.3 - (i % 2) * 0.5, Math.sin(a) * 0.7 + 0.3, 0.01, 0.01, E]], { seg: 5 }); }
+      b.loft([[0, -2.8, -0.3, 0.2, 0.2, D], [0, -2.6, -0.9, 0.12, 0.12, B], [0, -2.0, -1.4, 0.01, 0.01, E]], { seg: 6 });
+      b.orb(0, -5.55, 0.95, 0.42, 0.42, 0.2, P, 12);
+      for (let f = -2; f <= 2; f++) { const x = f * 0.18, l = 1 - Math.abs(f) * 0.12; b.loft([[x, -5.75, 1.0, 0.1, 0.1, P], [x * 2.1, -6.4 * (0.98 + l * 0.02), 1.3, 0.075, 0.075, Q], [x * 2.5, -6.55 - l * 0.35, 1.45, 0.1, 0.1, P], [x * 2.8, -6.7 - l * 0.9, 1.35, 0.065, 0.065, P], [x * 2.7, -6.9 - l * 1.55, 0.95, 0.01, 0.01, V]], { seg: 7 }); }
+    } else { // 千手輪的枯枝鬼手（三種長度）
+      const L = 3.4 + (+k.slice(4)) * 0.85;
+      b.loft([[0, -0.4, 0, 0.3, 0.3, D], [0, L * 0.3, 0.12, 0.2, 0.2, Q], [0, L * 0.52, 0, 0.24, 0.24, P], [0, L * 0.85, 0.1, 0.14, 0.14, P], [0, L, 0.15, 0.17, 0.15, P]], { seg: 9, sub: 3, lobes: 4, amp: 0.08 });
+      b.orb(0, L + 0.28, 0.2, 0.33, 0.36, 0.15, P, 10);
+      for (let f = -2; f <= 2; f++) { const x = f * 0.15, q = 1 - Math.abs(f) * 0.1, th = Math.abs(f) === 2 ? 0.5 : 1; b.loft([[x, L + 0.45 * th, 0.2, 0.085, 0.085, P], [x * 2.2, L + 0.5 * th + 0.45 * q, 0.42, 0.06, 0.06, Q], [x * 2.6, L + 0.5 * th + 0.85 * q, 0.62, 0.075, 0.075, P], [x * 2.7, L + 0.5 * th + 1.25 * q, 0.98, 0.01, 0.01, V]], { seg: 6 }); }
+    }
+    return b.build();
+  });
+
+  // 千手樹妖・姥姥：佝僂老嫗自千年妖樹中長出，白髮垂腰、肋間血心搏動、背後千手鬼輪
   function createLaolaoBossMesh() {
-    const sh = _getLaolaoShared();
-    const root = new THREE.Group();
-    const body = new THREE.Group();
-    root.add(body);
-    const bMat = new THREE.MeshStandardMaterial({ color: 0x2a1b14, roughness: 0.92 });
-    const pMat = new THREE.MeshStandardMaterial({ color: 0xd9cbb8, emissive: 0x3b2c20, emissiveIntensity: 0.25, roughness: 0.72 });
-    const cMat = new THREE.MeshStandardMaterial({ color: 0xff2438, emissive: 0xc20c1e, emissiveIntensity: 1.25, roughness: 0.2 });
-    const flashMaterials = [bMat, pMat, cMat];
+    const root = new THREE.Group(), body = new THREE.Group(), TAU = Math.PI * 2; root.add(body);
+    const bMat = _sculptMat({ rough: 0.9, ns: 1.3, bump: 0.16, vary: 0.75, grain: [2.2, 0.45, 2.2], rim: 0.55, rimC: 0x58c890, crack: 0.9, cs: 0.7, cw: 0.06, hot: 0xff7080, warm: 0xd01028, emissive: 0x3b1214, ei: 0.35 });
+    const pMat = _sculptMat({ rough: 0.65, ns: 2.4, bump: 0.05, vary: 0.55, grain: [2, 0.5, 2], rim: 0.5, rimC: 0x90ffc8, emissive: 0x3b1214, ei: 0.3 });
+    const cMat = _sculptMat({ rough: 0.25, ns: 1.6, bump: 0.12, vary: 0.4, env: 0.3, crack: 2.2, cs: 1.4, cw: 0.2, hot: 0xff9080, warm: 0xff1a30, rim: 1.2, rimC: 0xff4058, emissive: 0x3b1214, ei: 1.0 });
+    const vineMat = _sculptMat({ rough: 0.4, ns: 2, vary: 0.4, env: 0.25, emissive: 0x8a0a1c, ei: 0.7, rim: 0.6, rimC: 0xff4050 });
+    const hairMat = _sculptMat({ rough: 0.6, ns: 3, vary: 0.4, grain: [4, 0.4, 4], sway: 0.35, rim: 0.4, rimC: 0xa0ffd0, emissive: 0x20302a, ei: 0.5 });
+    const leafMat = _sculptMat({ rough: 0.8, ns: 1, vary: 0.4, sway: 0.12, rim: 0.4, rimC: 0xff5060, emissive: 0x300a0c, ei: 0.5 });
+    const add = (p, k, mat) => { const m = new THREE.Mesh(_laoGeo(k), mat); p.add(m); return m; };
+    const spr = (p, c, s, o, x, y, z) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: _texGlow(), color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.scale.set(s, s, 1); m.position.set(x, y, z); p.add(m); return m; };
+    add(body, 'trunk', bMat); add(body, 'vines', vineMat);
 
-    // 1. 下半身 8 條盤根錯節、會蠕動抓地推進的古樹根鬚 (y: 0..3.6m)
+    // 八條會爬行的巨根
     const roots = [];
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const rg = new THREE.Group();
-      rg.position.set(Math.cos(a) * 1.4, 2.8, Math.sin(a) * 1.4);
-      rg.rotation.y = -a + Math.PI * 0.5;
-      const rUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 2.6, 6), bMat);
-      rUpper.position.set(0, -1.1, 0.8); rUpper.rotation.x = 0.55;
-      const rTip = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.4, 5), sh.darkWoodMat);
-      rTip.position.set(0, -2.3, 2.1); rTip.rotation.x = 1.15;
-      rg.add(rUpper, rTip);
-      body.add(rg);
-      roots.push({ grp: rg, phase: i * 0.8 });
-    }
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, rg = new THREE.Group(); rg.position.set(Math.cos(a) * 1.4, 2.8, Math.sin(a) * 1.4); rg.rotation.order = 'YXZ'; rg.rotation.y = -a + Math.PI * 0.5; add(rg, 'root', bMat).scale.set(i % 2 ? 1 : -1, 1, 0.85 + (i % 3) * 0.14); body.add(rg); roots.push({ grp: rg, phase: i * 0.8 }); }
 
-    // 2. 佝僂扭曲的千年樹母主軀幹＋裂開樹皮中搏動的【血紅精血樹心】 (y: 2.6..9.5m)
-    const lowerTrunk = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 2.35, 3.8, 10), bMat);
-    lowerTrunk.position.y = 4.2;
-    const upperTrunk = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.6, 3.6, 10), bMat);
-    upperTrunk.position.set(0, 7.2, 0.45); upperTrunk.rotation.x = 0.18;
-    const bloodCore = new THREE.Mesh(new THREE.OctahedronGeometry(1.05, 1), cMat);
-    bloodCore.position.set(0, 6.8, 1.95);
-    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.12, 6, 20), sh.bloodVineMat);
-    coreRing.position.set(0, 6.8, 1.88);
-    body.add(lowerTrunk, upperTrunk, bloodCore, coreRing);
+    // 肋間搏動的精血樹心
+    const bloodCore = new THREE.Group(); bloodCore.position.set(0, 6.8, 1.35);
+    const heart = new THREE.Mesh(_efxG('laoheart', () => { const b = _loftBuilder(), V = 0xc01c30; b.loft([[0, -1.05, 0.1, 0.12, 0.12, V], [0.05, -0.55, 0.1, 0.52, 0.46, V], [0, 0.1, 0, 0.78, 0.62, V], [-0.05, 0.6, 0, 0.6, 0.5, V], [0, 0.9, 0, 0.2, 0.2, V]], { seg: 16 }); for (const s of [-1, 1]) b.loft([[s * 0.25, 0.5, 0, 0.2, 0.2, V], [s * 0.4, 1.1, -0.1, 0.17, 0.17, 0x701020], [s * 0.9, 1.5, -0.5, 0.1, 0.1, 0x701020]], { seg: 8 }); return b.build(); }), cMat);
+    bloodCore.add(heart); spr(bloodCore, 0xff2038, 5.2, 0.8, 0, 0, 0.6); body.add(bloodCore);
 
-    // 3. 陰森慘白木雕老嫗面孔、幽綠血瞳與垂掛 6 盞【妖魂燈籠】的枯枝樹冠 (y: 9.2..12.2m)
-    const head = new THREE.Group();
-    head.position.set(0, 9.6, 1.25);
-    const skull = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 0), pMat);
-    skull.scale.set(0.92, 1.18, 0.96);
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), sh.emeraldGlowMat); eyeL.position.set(-0.36, 0.18, 0.88);
-    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), sh.crimsonGlowMat); eyeR.position.set(0.36, 0.18, 0.88);
-    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.25), sh.darkWoodMat); mouth.position.set(0, -0.42, 0.86);
-    head.add(skull, eyeL, eyeR, mouth);
-    body.add(head);
+    // 首級：慘白木面、左碧右赤雙瞳、白髮
+    const head = new THREE.Group(); head.position.set(0, 9.75, 1.45); head.rotation.x = 0.16; head.scale.setScalar(1.18); body.add(head);
+    add(head, 'head', pMat); const hair = add(head, 'hair', hairMat); hair.frustumCulled = false;
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(_gBall(), new THREE.MeshBasicMaterial({ color: s < 0 ? 0x9affd0 : 0xff6a70 })); e.scale.set(0.12, 0.085, 0.07); e.position.set(s * 0.37, 0.2, 0.92); head.add(e); spr(head, s < 0 ? 0x30ff98 : 0xff2030, 1.15, 0.85, s * 0.38, 0.2, 1.05); }
 
-    const crownGrp = new THREE.Group();
-    crownGrp.position.set(0, 10.6, 0.4);
-    const crownMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(2.8, 0), sh.leafCanopyMat);
-    crownMesh.scale.set(1.55, 0.65, 1.25);
-    crownGrp.add(crownMesh);
-    const lanterns = [];
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.26, 4.2, 5), sh.darkWoodMat);
-      br.position.set(Math.cos(a) * 2.8, 0.2, Math.sin(a) * 2.8);
-      br.rotation.z = -Math.cos(a) * 1.1; br.rotation.x = Math.sin(a) * 1.1;
-      const lnt = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), i % 2 === 0 ? sh.crimsonGlowMat : sh.emeraldGlowMat);
-      lnt.position.set(Math.cos(a) * 4.4, -0.9, Math.sin(a) * 4.4);
-      crownGrp.add(br, lnt);
-      lanterns.push({ mesh: lnt, phase: i * 1.05 });
-    }
-    body.add(crownGrp);
+    // 枯枝冠、血葉與六盞妖魂燈籠
+    const crownGrp = new THREE.Group(); crownGrp.position.set(0, 10.6, 0.4); body.add(crownGrp); add(crownGrp, 'crown', bMat); add(crownGrp, 'leaves', leafMat).frustumCulled = false;
+    const lanterns = [], cage = _efxG('laolantern', () => { const b = _loftBuilder(), D = 0x3a2418; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, c = Math.cos(a), s = Math.sin(a); b.loft([[c * 0.12, 0.55, s * 0.12, 0.04, 0.04, D], [c * 0.42, 0.15, s * 0.42, 0.04, 0.04, D], [c * 0.38, -0.3, s * 0.38, 0.04, 0.04, D], [c * 0.1, -0.6, s * 0.1, 0.03, 0.03, D]], { seg: 5, sub: 2 }); } b.loft([[0, 1.5, 0, 0.03, 0.03, D], [0, 0.5, 0, 0.03, 0.03, D]], { seg: 5, sub: 1 }); b.orb(0, 0.55, 0, 0.24, 0.1, 0.24, D, 8); b.tuft([0, -0.55, 0], [0, -1.3, 0], 0.07, 0x8a1420, 0x8a1420); return b.build(); });
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, gp = new THREE.Group(), col = i % 2 ? 0x46ffa0 : 0xff3848; gp.position.set(Math.cos(a) * 4.4, -0.9, Math.sin(a) * 4.4); const soul = new THREE.Mesh(_gBall(), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xc8ffe4 : 0xffc0c0 })); soul.scale.set(0.22, 0.3, 0.22); gp.add(soul, new THREE.Mesh(cage, bMat)); spr(gp, col, 2.8, 0.8, 0, 0, 0); crownGrp.add(gp); lanterns.push({ mesh: gp, phase: i * 1.05 }); }
 
-    // 4. 左右巨型枯枝雙主臂
-    const buildMainArm = (side) => {
-      const ag = new THREE.Group(); ag.position.set(side * 2.35, 8.2, 0.6);
-      const u = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 3.2, 6), bMat); u.position.y = -1.5;
-      const f = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 3.4, 6), pMat); f.position.set(0, -4.1, 0.7); f.rotation.x = -0.35;
-      for (let cl = -1; cl <= 1; cl++) {
-        const finger = new THREE.Mesh(new THREE.ConeGeometry(0.11, 1.5, 4), pMat);
-        finger.position.set(cl * 0.26, -5.8, 1.25); finger.rotation.x = Math.PI - 0.3;
-        ag.add(finger);
-      }
-      ag.add(u, f);
-      return ag;
-    };
-    const armL = buildMainArm(-1);
-    const armR = buildMainArm(1);
-    body.add(armL, armR);
+    const mkArm = (s) => { const ag = new THREE.Group(); ag.position.set(s * 2.35, 8.2, 0.6); add(ag, 'arm', pMat).scale.x = s; body.add(ag); return ag; };
+    const armL = mkArm(-1), armR = mkArm(1);
 
-    // 5. 背後展開【千手枯藤輪】（18 隻會扭動抓空氣的蒼白枯枝鬼手！）
-    const thousandHandsWheel = new THREE.Group();
-    thousandHandsWheel.position.set(0, 7.6, -1.65);
-    const wheelRing = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.28, 6, 28), sh.bloodVineMat);
-    thousandHandsWheel.add(wheelRing);
+    // 千手鬼輪：荊棘血環＋十八鬼手
+    const thousandHandsWheel = new THREE.Group(); thousandHandsWheel.position.set(0, 7.6, -1.65); body.add(thousandHandsWheel);
+    thousandHandsWheel.add(new THREE.Mesh(_efxG('laowheel', () => { const b = _loftBuilder(); for (let j = 0; j < 3; j++) b.loft(Array.from({ length: 61 }, (_, i) => { const a = i / 60 * TAU, w = a * 9 + j * 2.09, q = 3.9 + Math.cos(w) * 0.24; return [Math.cos(a) * q, Math.sin(a) * q, Math.sin(w) * 0.24, 0.14, 0.14, j ? 0x5a2020 : 0x8a1420]; }), { seg: 6, sub: 2 }); for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, q = i % 2 ? 3.3 : 4.5, c = Math.cos(a), s = Math.sin(a); b.loft([[c * 3.9, s * 3.9, 0, 0.09, 0.09, 0x5a2020], [c * q, s * q, 0.25, 0.01, 0.01, 0xd08070]], { seg: 5, sub: 1 }); } return b.build(); }), vineMat));
     const ghostArms = [];
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2;
-      const ga = new THREE.Group();
-      ga.position.set(Math.cos(a) * 4.0, Math.sin(a) * 4.0, 0);
-      ga.rotation.z = a - Math.PI * 0.5;
-      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 3.6 + (i % 3) * 0.8, 5), i % 2 === 0 ? pMat : bMat);
-      seg.position.y = 1.9;
-      const palm = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), pMat);
-      palm.position.y = 3.8 + (i % 3) * 0.8;
-      for (let f = -1; f <= 1; f++) {
-        const fg = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.95, 4), pMat);
-        fg.position.set(f * 0.22, 4.45 + (i % 3) * 0.8, 0.1); fg.rotation.z = -f * 0.28;
-        ga.add(fg);
-      }
-      ga.add(seg, palm);
-      thousandHandsWheel.add(ga);
-      ghostArms.push({ grp: ga, baseZ: a - Math.PI * 0.5, phase: i * 0.65 });
-    }
-    body.add(thousandHandsWheel);
-
-    return { root, body, roots, bloodCore, armL, armR, thousandHandsWheel, ghostArms, lanterns, flashMaterials };
+    for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, ga = new THREE.Group(); ga.position.set(Math.cos(a) * 4.0, Math.sin(a) * 4.0, (i % 2) * 0.35); ga.rotation.z = a - Math.PI * 0.5; add(ga, 'hand' + i % 3, i % 3 === 1 ? bMat : pMat).scale.x = i % 2 ? 1 : -1; thousandHandsWheel.add(ga); ghostArms.push({ grp: ga, baseZ: a - Math.PI * 0.5, phase: i * 0.65 }); }
+    return { root, body, roots, bloodCore, armL, armR, thousandHandsWheel, ghostArms, lanterns, flashMaterials: [bMat, pMat, cMat] };
   }
 
   // 【千手抓天 / 鬼手連拍】蒼白枯木巨爪鬼手
@@ -14989,174 +14905,115 @@ window.Entities3D = (() => {
   // ============================================================================
   // 地心火山 Boss V2：【熔岩巨獸・炎魔】（1 億血 · 熔岩龜裂黑曜石甲四腳巨獸＋4座背脊火山＋20處全身活火＋12倍弱點地心反應核！）
   // ============================================================================
+  const _gBossFlame = () => _efxG('bossflame', () => { const g = new THREE.CylinderGeometry(0.12, 0.8, 1, 16, 8, true); g.translate(0, 0.5, 0); return g; });
+  // 焚世炎魔獸：熔岩血肉外覆黑曜板甲，盤角獅首、火焰鬃毛、背脊火山群、流星錘尾
   function createLavaBehemothBossMesh() {
-    const root = new THREE.Group();
-    const body = new THREE.Group();
-    root.add(body);
+    const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+    const K = 0x4a3a38, B = 0x6a4e46, H = 0x2c2226, M = 0x74250e, W = 0xffe6b0, X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], TAU = Math.PI * 2;
+    const rockMat = _sculptMat({ metal: 0.1, rough: 0.72, ns: 0.75, bump: 0.32, vary: 0.65, env: 0.12, crack: 1.5, cs: 0.34, cw: 0.13, hot: 0xffdc70, warm: 0xff3a04, rim: 0.9, rimC: 0xff5a18, emissive: 0x3b0e04, ei: 0.35 });
+    const fleshMat = _sculptMat({ rough: 0.6, ns: 0.6, bump: 0.25, vary: 0.8, crack: 1.7, cs: 0.6, cw: 0.24, hot: 0xffe890, warm: 0xff4a06, rim: 0.7, rimC: 0xff7020, emissive: 0x3b0e04, ei: 0.9 });
+    const hornMat = _sculptMat({ metal: 0.35, rough: 0.35, ns: 1.1, bump: 0.12, vary: 0.45, env: 0.45, grain: [1, 2.4, 1], rim: 1.0, rimC: 0xff6a20, emissive: 0x3b0e04, ei: 0.25 });
+    const hotMat = new THREE.MeshBasicMaterial({ color: 0xffd060 }), eyeMat = new THREE.MeshBasicMaterial({ color: 0xfff2b0 }), fangMat = _sculptMat({ rough: 0.4, ns: 2, vary: 0.3, env: 0.3, rim: 0.5, rimC: 0xff8030, emissive: 0x803010, ei: 0.3 });
+    const glowS = (p, c, s, o, x, y, z) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: _texGlow(), color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.scale.set(s, s, 1); m.position.set(x, y, z); p.add(m); return m; };
+    const add = (p, b, mat) => { const m = new THREE.Mesh(b.build(), mat); p.add(m); return m; };
 
-    const crustTex = _getLavaCrustTex();
-    const flameTex = _getLavaFlameScrollTex();
-    const obsidianMat = new THREE.MeshStandardMaterial({ map: crustTex, color: 0xa67c72, emissive: 0x451004, emissiveIntensity: 0.48, roughness: 0.86, metalness: 0.25 });
-    const basaltMat = new THREE.MeshStandardMaterial({ map: crustTex, color: 0xc28a74, emissive: 0x5c1806, emissiveIntensity: 0.55, roughness: 0.82, metalness: 0.2 });
-    const magmaCrackMat = new THREE.MeshStandardMaterial({ color: 0xff6208, emissive: 0xff3b00, emissiveIntensity: 1.25, roughness: 0.18 });
-    const whiteHotMat = new THREE.MeshBasicMaterial({ color: 0xfff8c4 });
-    const flameOuterMat = new THREE.MeshBasicMaterial({ map: flameTex, color: 0xff5508, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false });
-    const flameInnerMat = new THREE.MeshBasicMaterial({ color: 0xffe46b, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false });
-    const flashMaterials = [obsidianMat, basaltMat, magmaCrackMat];
+    // 0. 腳下熔岩池
+    const groundAura = new THREE.Mesh(_gFace(), _fxMat('pool', 'fire', { s: 4, spd: 0.5, bias: 0.05 }));
+    groundAura.scale.set(27, 27, 1); groundAura.rotation.x = -Math.PI * 0.5; groundAura.position.y = 0.24; root.add(groundAura);
 
-    // 0. 腳下翻滾的焦黑熔岩氣場環（走過之處岩漿沸騰！）
-    const groundAura = new THREE.Mesh(
-      new THREE.PlaneGeometry(26, 26),
-      new THREE.MeshBasicMaterial({ map: _getLavaVentCraterTex(), transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
-    );
-    groundAura.rotation.x = -Math.PI * 0.5; groundAura.position.y = 0.22;
-    root.add(groundAura);
-
-    // 1. 巨型四腳熔岩軀幹（熾白發光腹爐＋熔岩龜裂黑曜巨岩鎧甲＋背脊火山角棘！）
-    const magmaBodyCore = new THREE.Mesh(new THREE.SphereGeometry(5.0, 14, 12), magmaCrackMat);
-    magmaBodyCore.scale.set(1.16, 0.92, 1.66);
-    magmaBodyCore.position.set(0, 6.8, 0);
-    body.add(magmaBodyCore);
-
-    const boulderOffsets = [
-      [0, 8.8, 3.6, 3.8, 2.7, 3.6], [0, 9.2, -1.6, 4.1, 3.0, 4.0], [0, 7.8, -6.0, 3.2, 2.4, 3.2],
-      [-3.8, 7.6, 2.8, 2.8, 2.6, 3.4], [3.8, 7.6, 2.8, 2.8, 2.6, 3.4],
-      [-3.6, 7.3, -2.4, 2.7, 2.4, 3.2], [3.6, 7.3, -2.4, 2.7, 2.4, 3.2],
-      [0, 5.2, 5.2, 3.2, 1.9, 2.4]
-    ];
-    boulderOffsets.forEach(([x, y, z, sx, sy, sz], i) => {
-      const b = new THREE.Mesh(new THREE.DodecahedronGeometry(1.0, 0), i % 2 === 0 ? obsidianMat : basaltMat);
-      b.scale.set(sx, sy, sz); b.position.set(x, y, z);
-      b.rotation.set(i * 0.4, i * 0.7, i * 0.3);
-      body.add(b);
-    });
-
-    // 背脊 5 根鋒利黑曜熔岩背棘！
-    for (let sp = 0; sp < 5; sp++) {
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(1.15 - sp * 0.1, 4.8 - sp * 0.4, 5), sp % 2 === 0 ? obsidianMat : magmaCrackMat);
-      spike.position.set(0, 11.4 - sp * 0.35, 4.8 - sp * 2.6);
-      spike.rotation.x = -0.35;
-      body.add(spike);
-    }
-
-    // 渾身冒火！4 座背脊火山煙囪＋16 處動態翻湧 3D 烈焰！
-    const bodyFlames = [];
-    const addFlamePlume = (parent, x, y, z, r, h, phase) => {
-      const fg = new THREE.Group();
-      fg.position.set(x, y, z);
-      const outer = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7, 1, true), flameOuterMat);
-      outer.position.y = h * 0.45;
-      const inner = new THREE.Mesh(new THREE.ConeGeometry(r * 0.56, h * 0.76, 6, 1, true), flameInnerMat);
-      inner.position.y = h * 0.36;
-      fg.add(outer, inner);
-      parent.add(fg);
-      bodyFlames.push({ grp: fg, outer, inner, phase });
-      return fg;
+    // 活火：每簇一片外焰＋一片內焰
+    const bodyFlames = [], outerM = [0, 1, 2].map(() => _fxMat('flame', 'fire', { p: 6, s: 1.3, spd: 1.5, tip: 0.75, bias: 0.38, rim: 0.9, a: 0.1, b: 0.5 })), innerM = _fxMat('flame', 'fire', { p: 5, s: 1.0, spd: 2.0, tip: 0.6, bias: 0.65, rim: 1.4, a: 0.12, b: 0.6 });
+    const plume = (parent, x, y, z, r, h, tilt = 0, roll = 0) => {
+      const fg = new THREE.Group(), i = bodyFlames.length; fg.position.set(x, y, z); fg.scale.set(r * 1.25, h * 1.3, r * 1.25); fg.rotation.set(tilt, 0, roll);
+      const outer = new THREE.Mesh(_gBossFlame(), outerM[i % 3]), holder = new THREE.Group(), inner = new THREE.Mesh(_gBossFlame(), innerM); holder.scale.set(0.58, 0.7, 0.58); holder.add(inner); fg.add(outer, holder); parent.add(fg);
+      bodyFlames.push({ grp: fg, outer, inner, phase: i * 1.3 }); return fg;
     };
 
-    const ventCoords = [[-2.4, 10.9, 2.8], [2.4, 10.9, 2.8], [-2.2, 11.1, -2.0], [2.2, 11.1, -2.0]];
-    ventCoords.forEach(([vx, vy, vz], i) => {
-      const chimney = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 2.05, 3.2, 7), obsidianMat);
-      chimney.position.set(vx, vy, vz);
-      const glowMouth = new THREE.Mesh(new THREE.CircleGeometry(1.15, 10), whiteHotMat);
-      glowMouth.rotation.x = -Math.PI * 0.5; glowMouth.position.set(vx, vy + 1.62, vz);
-      body.add(chimney, glowMouth);
-      addFlamePlume(body, vx, vy + 1.5, vz, 1.8, 7.6, i * 1.4);
-    });
+    // 1. 熔岩血肉軀幹：厚肩、收腰、隆臀
+    const f = _loftBuilder(), k = _loftBuilder(), h = _loftBuilder();
+    f.loft([[0, 7.0, -8.6, 1.3, 1.3, M], [0, 7.3, -6.6, 3.2, 3.0, M], [0, 7.0, -3.8, 3.7, 3.3, M], [0, 6.9, -0.6, 3.5, 2.9, M], [0, 7.4, 2.4, 4.5, 3.7, M], [0, 7.8, 4.8, 3.9, 3.4, M], [0, 8.0, 6.6, 2.6, 2.5, M], [0, 8.0, 8.0, 1.9, 1.9, M]], { seg: 26, sub: 5, lobes: 5, amp: 0.03 });
+    // 板甲：由尾向首層層覆蓋，縫隙透出岩漿
+    for (let r = 0; r < 7; r++) for (let c = -3; c <= 3; c++) {
+      const z = -6.8 + r * 1.95, fat = 1 - Math.abs(r - 4.2) * 0.075, a = c * 0.43 + (r % 2 ? 0.2 : 0), q = 4.1 * fat;
+      if (Math.abs(a) > 1.45) continue;
+      k.rock(Math.sin(a) * q * 1.04, 7.0 + (r > 3 ? 0.5 : 0) + Math.cos(a) * q * 0.86, z, 0.98 - Math.abs(a) * 0.08, 0.8, 1.22, (r + c) % 2 ? K : B, r * 13 + c + 5, 0.34);
+    }
+    for (const s of [-1, 1]) for (let r = 0; r < 5; r++) k.rock(s * (3.9 - Math.abs(r - 3) * 0.28), 5.9 + (r % 2) * 0.5, -5.2 + r * 2.35, 0.75, 1.45, 1.15, r % 2 ? H : K, r * 7 + s + 30, 0.3);
+    for (let r = 0; r < 4; r++) k.rock(0, 4.35 + r * 0.42, 1.5 + r * 1.35, 1.9 - r * 0.15, 0.6, 0.95, r % 2 ? B : K, r + 60, 0.25); // 胸骨
+    // 背脊刀棘：兩側小、中央大
+    for (let i = 0; i < 7; i++) { const z = 4.9 - i * 1.95, y = 11.0 - Math.abs(i - 1.8) * 0.42, L = 3.7 - Math.abs(i - 2) * 0.36; h.loft([[0, y - 1.0, z + 0.5, 0.42, 1.1, H], [0, y + L * 0.45, z - 0.25, 0.32, 0.8, H], [0, y + L, z - 1.5, 0.02, 0.03, 0xd05010]], { seg: 6 });
+      for (const s of [-1, 1]) h.loft([[s * 1.5, y - 1.0, z - 0.4, 0.24, 0.6, H], [s * 2.0, y + 0.1, z - 0.8, 0.18, 0.42, H], [s * 2.5, y + 1.0, z - 1.6, 0.02, 0.02, 0xd05010]], { seg: 6 }); }
+    // 四座背火山口
+    for (const [x, z, q] of [[-2.9, 2.9, 1.1], [2.9, 2.9, 1.1], [-2.6, -2.7, 0.92], [2.6, -2.7, 0.92]]) {
+      const s = Math.sign(x), y = 9.7;
+      k.loft([[x, y - 0.6, z, 1.65 * q, 1.65 * q, H], [x + s * 0.3, y + 0.6, z, 1.22 * q, 1.22 * q, K], [x + s * 0.6, y + 1.75, z, 0.9 * q, 0.9 * q, B], [x + s * 0.62, y + 1.85, z, 0.66 * q, 0.66 * q, H], [x + s * 0.5, y + 1.3, z, 0.5 * q, 0.5 * q, H]], { seg: 11, lobes: 5, amp: 0.13 });
+      const m = new THREE.Mesh(_gBall(), hotMat); m.scale.set(0.74 * q, 0.2, 0.74 * q); m.position.set(x + s * 0.6, y + 1.72, z); body.add(m);
+      plume(body, x + s * 0.6, y + 1.5, z, 1.35 * q, 6.4 * q, -0.12, -s * 0.13);
+    }
+    add(body, f, fleshMat); add(body, k, rockMat); add(body, h, hornMat);
+    plume(body, 0, 10.6, 5.6, 2.1, 4.8, -0.5); for (const s of [-1, 1]) { plume(body, s * 2.2, 9.8, 5.7, 1.7, 4.4, -0.55, -s * 0.5); plume(body, s * 3.0, 7.8, 5.8, 1.4, 3.6, -0.6, -s * 1.1); plume(body, s * 3.6, 8.6, -4.6, 1.1, 3.4, -0.4, -s * 0.5); }
 
-    const extraFlames = [
-      [0, 12.0, 0.6, 2.4, 8.6], [0, 10.6, -5.2, 2.0, 6.6], [-5.0, 9.2, 3.4, 1.65, 5.8], [5.0, 9.2, 3.4, 1.65, 5.8],
-      [-4.8, 8.8, -2.5, 1.5, 5.2], [4.8, 8.8, -2.5, 1.5, 5.2], [-3.4, 5.6, 6.4, 1.25, 4.4], [3.4, 5.6, 6.4, 1.25, 4.4],
-      [-5.4, 2.2, 4.6, 1.35, 4.6], [5.4, 2.2, 4.6, 1.35, 4.6], [-5.0, 2.2, -4.6, 1.35, 4.6], [5.0, 2.2, -4.6, 1.35, 4.6]
-    ];
-    extraFlames.forEach(([fx, fy, fz, fr, fh], i) => addFlamePlume(body, fx, fy, fz, fr, fh, i * 0.85 + 2.0));
-
-    // 2. 威猛角魔火山石巨首＋發光獠牙＋可張大嘴噴熔岩的可動下顎！(headGroup + jawGroup)
-    const headGroup = new THREE.Group();
-    headGroup.position.set(0, 7.9, 7.6);
-    const skull = new THREE.Mesh(new THREE.DodecahedronGeometry(3.3, 0), obsidianMat);
-    skull.scale.set(1.15, 0.9, 1.32);
-    const mouthFurnace = new THREE.Mesh(new THREE.SphereGeometry(2.25, 10, 8), whiteHotMat);
-    mouthFurnace.position.set(0, -0.5, 1.55);
-    headGroup.add(skull, mouthFurnace);
+    // 2. 獅龍魔首：眉骨壓眼、寬吻利齒、盤旋巨角
+    const headGroup = new THREE.Group(); headGroup.position.set(0, 7.9, 7.6); body.add(headGroup);
+    const hf = _loftBuilder(), hk = _loftBuilder(), hh = _loftBuilder(), hw = _loftBuilder();
+    hf.loft([[0, 0.2, -1.2, 1.8, 1.8, M], [0, 0.3, 0.6, 2.2, 1.7, M], [0, 0.1, 2.4, 1.6, 1.1, M], [0, -0.1, 3.9, 1.2, 0.65, M]], { seg: 18 });
+    hk.loft([[0, 1.1, -1.5, 1.9, 1.1, K], [0, 1.45, 0.2, 2.25, 1.15, B], [0, 1.2, 1.7, 1.75, 0.95, K], [0, 0.72, 3.0, 1.35, 0.78, B], [0, 0.5, 4.3, 1.28, 0.72, K], [0, 0.35, 5.0, 0.85, 0.5, H], [0, 0.25, 5.2, 0.3, 0.2, H]], { seg: 18, lobes: 6, amp: 0.045 });
+    for (let i = 0; i < 5; i++) hk.rock(0, 2.25 - i * 0.24, -0.6 + i * 1.15, 0.75 - i * 0.07, 0.42, 0.75, i % 2 ? K : H, i + 80, 0.25);
     for (const s of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.46, 0.42), whiteHotMat);
-      eye.position.set(s * 1.5, 0.78, 2.8); eye.rotation.z = -s * 0.25;
-      const horn1 = new THREE.Mesh(new THREE.ConeGeometry(0.92, 5.4, 6), basaltMat);
-      horn1.position.set(s * 2.4, 2.8, -0.4); horn1.rotation.z = -s * 0.56; horn1.rotation.x = -0.35;
-      const hornTip = new THREE.Mesh(new THREE.ConeGeometry(0.48, 3.2, 5), magmaCrackMat);
-      hornTip.position.set(s * 3.6, 5.0, -1.2); hornTip.rotation.z = -s * 0.35; hornTip.rotation.x = -0.2;
-      headGroup.add(eye, horn1, hornTip);
+      hk.loft([[s * 0.35, 1.45, 3.0, 0.32, 0.3, H], [s * 1.15, 1.75, 2.5, 0.42, 0.42, H], [s * 2.05, 2.05, 1.6, 0.4, 0.42, H], [s * 2.6, 2.5, 0.4, 0.1, 0.12, H]], { seg: 8 }); // 眉骨
+      hk.rock(s * 2.0, 0.0, 1.2, 0.62, 0.85, 1.25, K, 90 + s, 0.25); hk.rock(s * 1.95, -0.9, -0.1, 0.55, 0.85, 0.95, H, 94 + s, 0.25);
+      hk.loft([[s * 0.95, 0.35, 3.0, 0.28, 0.4, K], [s * 1.2, 0.05, 4.1, 0.3, 0.42, B], [s * 0.85, 0.05, 4.95, 0.2, 0.3, K]], { seg: 8 });
+      const nose = new THREE.Mesh(_gBall(), hotMat); nose.scale.set(0.2, 0.13, 0.12); nose.position.set(s * 0.42, 0.62, 4.98); headGroup.add(nose);
+      const eye = new THREE.Mesh(_gBall(), eyeMat); eye.scale.set(0.62, 0.24, 0.3); eye.position.set(s * 1.42, 1.02, 2.72); eye.rotation.set(0.1, s * 0.75, s * 0.34); headGroup.add(eye); glowS(headGroup, 0xff9020, 3.2, 0.8, s * 1.5, 1.05, 3.0);
+      // 盤旋巨角（帶環節）
+      const hp = Array.from({ length: 15 }, (_, i) => { const t = i / 14, a = -0.5 + t * 4.4, q = 2.35 - t * 0.95; return [s * (1.7 + t * 2.6 + Math.sin(t * 3.1) * 0.5), 2.0 + Math.sin(a + 0.5) * q * 0.95, -0.9 - (1 - Math.cos(a + 0.5)) * q * 0.75 + t * t * 2.6, (0.95 - t * 0.9) * (i % 2 ? 1 : 1.13), (0.95 - t * 0.9) * (i % 2 ? 1 : 1.13), t > 0.82 ? 0xe06018 : (i % 2 ? H : 0x44343a)]; });
+      hh.loft(hp, { seg: 12, sub: 3 });
+      for (let i = 0; i < 3; i++) hh.loft([[s * 2.0, 0.4 - i * 0.65, -0.3, 0.3, 0.36, H], [s * 2.9, 0.4 - i * 0.75, -0.9, 0.22, 0.26, H], [s * (3.7 - i * 0.3), 0.75 - i * 0.9, -1.9, 0.02, 0.02, 0xd05010]], { seg: 6 });
+      hw.loft([[s * 1.0, -0.05, 4.2, 0.27, 0.27, W], [s * 1.12, -0.95, 4.45, 0.2, 0.2, W], [s * 1.02, -1.75, 4.3, 0.02, 0.02, W]], { seg: 8 });
+      for (let i = 0; i < 6; i++) hw.loft([[s * (1.08 + i * 0.09), -0.1, 3.7 - i * 0.52, 0.15, 0.18, W], [s * (1.1 + i * 0.09), -0.68 - (i % 2) * 0.16, 3.7 - i * 0.52, 0.01, 0.01, W]], { seg: 6 });
     }
-    const jawGroup = new THREE.Group();
-    jawGroup.position.set(0, -1.1, 0.4);
-    const jawStone = new THREE.Mesh(new THREE.BoxGeometry(4.0, 1.25, 3.8), basaltMat);
-    jawStone.position.set(0, -0.42, 1.65);
-    jawGroup.add(jawStone);
-    for (let t = -2; t <= 2; t++) {
-      const fang = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.25, 4), whiteHotMat);
-      fang.position.set(t * 0.72, 0.46, 3.25);
-      jawGroup.add(fang);
-    }
-    headGroup.add(jawGroup);
-    addFlamePlume(headGroup, 0, 2.6, 0.2, 1.75, 6.4, 9.2);
-    body.add(headGroup);
+    for (let i = -2; i <= 2; i++) hw.loft([[i * 0.32, -0.05, 4.85 - Math.abs(i) * 0.08, 0.13, 0.13, W], [i * 0.32, -0.55, 4.9 - Math.abs(i) * 0.08, 0.01, 0.01, W]], { seg: 6 });
+    add(headGroup, hf, fleshMat); add(headGroup, hk, rockMat); add(headGroup, hh, hornMat); add(headGroup, hw, fangMat);
+    const throat = new THREE.Mesh(_gBall(), hotMat); throat.scale.set(1.15, 0.5, 1.8); throat.position.set(0, -0.55, 1.5); headGroup.add(throat); glowS(headGroup, 0xff6a10, 5, 0.65, 0, -0.7, 3.2);
+    const jawGroup = new THREE.Group(); jawGroup.position.set(0, -1.1, 0.4); headGroup.add(jawGroup);
+    const jk = _loftBuilder(), jw = _loftBuilder();
+    jk.loft([[0, 0.1, -0.5, 1.7, 0.7, K], [0, -0.25, 1.2, 1.55, 0.6, B], [0, -0.35, 2.9, 1.2, 0.5, K], [0, -0.25, 4.1, 0.7, 0.4, H], [0, -0.2, 4.4, 0.2, 0.2, H]], { seg: 16, lobes: 5, amp: 0.05 });
+    for (let i = 0; i < 4; i++) jk.loft([[0, -0.7, 3.6 - i * 0.85, 0.26, 0.3, H], [0, -1.35 + i * 0.1, 3.5 - i * 0.9, 0.16, 0.2, H], [0, -2.0 + i * 0.2, 2.9 - i * 0.95, 0.02, 0.02, 0xd05010]], { seg: 6 }); // 岩鬚
+    for (const s of [-1, 1]) { jw.loft([[s * 0.8, 0.0, 3.65, 0.25, 0.25, W], [s * 1.0, 0.85, 3.85, 0.18, 0.18, W], [s * 0.95, 1.55, 3.65, 0.02, 0.02, W]], { seg: 8 }); for (let i = 0; i < 5; i++) jw.loft([[s * (1.0 + i * 0.09), 0.02, 3.1 - i * 0.55, 0.14, 0.17, W], [s * (1.02 + i * 0.09), 0.52 + (i % 2) * 0.16, 3.1 - i * 0.55, 0.01, 0.01, W]], { seg: 6 }); }
+    const tongue = new THREE.Mesh(_gBall(), hotMat); tongue.scale.set(0.95, 0.2, 1.9); tongue.position.set(0, 0.02, 1.9); jawGroup.add(tongue); add(jawGroup, jk, rockMat); add(jawGroup, jw, fangMat);
 
-    // 3. 四條超粗壯可動熔岩龜裂巨腿（帶肩部火山岩盔、熔岩關節、腳踝烈焰！）
-    const buildStoneLeg = (sideX, sideZ) => {
-      const lg = new THREE.Group();
-      lg.position.set(sideX * 5.2, 6.2, sideZ * 4.7);
-      const shoulder = new THREE.Mesh(new THREE.DodecahedronGeometry(2.55, 0), obsidianMat);
-      const magmaJoint = new THREE.Mesh(new THREE.SphereGeometry(1.7, 8, 8), magmaCrackMat);
-      magmaJoint.position.y = -2.2;
-      const shin = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.3, 4.6, 7), basaltMat);
-      shin.position.y = -4.0;
-      const paw = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.85, 1.45, 8), obsidianMat);
-      paw.position.set(0, -5.6, 0.4);
-      lg.add(shoulder, magmaJoint, shin, paw);
-      for (let c = -1; c <= 1; c++) {
-        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.48, 1.85, 4), magmaCrackMat);
-        claw.rotation.x = Math.PI * 0.52;
-        claw.position.set(c * 1.0, -5.9, 2.45);
-        lg.add(claw);
-      }
-      return lg;
+    // 3. 四肢：熔岩肌肉＋岩塊臂甲＋三趾黑曜巨爪
+    const buildLeg = (s, hind) => {
+      const lg = new THREE.Group(); lg.position.set(s * 5.2, 6.2, hind ? -4.7 : 4.7);
+      const a = _loftBuilder(), b = _loftBuilder(), c = _loftBuilder(), z = hind ? -1 : 1, kx = -s;
+      a.loft([[kx * 1.6, 1.9, 0, 1.3, 1.8, M], [kx * 0.5, 0.9, 0, 2.0, 2.2, M], [0, -0.9, z * -0.25, 1.75, 1.85, M], [0, -2.5, z * -0.6, 1.2, 1.3, M], [0, -4.0, z * -0.15, 1.05, 1.15, M], [0, -5.3, 0.1, 1.25, 1.35, M]], { seg: 16 });
+      for (let i = 0; i < 3; i++) for (let j = -1; j <= 1; j++) b.rock(s * (1.25 - Math.abs(j) * 0.4 - i * 0.12), 1.35 - i * 1.25, j * 1.3 - z * i * 0.15, 0.95, 0.9, 0.98, (i + j) % 2 ? K : B, i * 5 + j + (hind ? 100 : 120) + s, 0.32);
+      for (let i = 0; i < 9; i++) { const g = i / 9 * TAU, t = i % 3; b.rock(Math.cos(g) * 1.15, -3.2 - t * 0.75, Math.sin(g) * 1.2 - z * 0.3, 0.72, 0.95, 0.75, i % 2 ? K : H, i + 140, 0.28); }
+      c.loft([[s * 1.4, 1.2, 0, 0.45, 0.6, H], [s * 2.4, 2.1, -0.4, 0.32, 0.42, H], [s * 3.0, 3.7, -1.1, 0.02, 0.02, 0xd05010]], { seg: 7 }); c.loft([[0, -1.9, z * -1.5, 0.4, 0.4, H], [0, -1.7, z * -2.5, 0.25, 0.25, H], [0, -1.1, z * -3.3, 0.02, 0.02, 0xd05010]], { seg: 6 });
+      b.rock(0, -5.45, 0.25, 1.9, 0.85, 2.0, K, 160, 0.16);
+      for (const t of [-1, 0, 1]) { b.loft([[t * 0.8, -5.4, 0.9, 0.6, 0.6, B], [t * 1.15, -5.5, 2.1, 0.62, 0.56, K], [t * 1.25, -5.75, 2.9, 0.4, 0.36, H]], { seg: 8 }); c.loft([[t * 1.22, -5.5, 2.7, 0.36, 0.36, H], [t * 1.35, -5.45, 3.6, 0.27, 0.27, H], [t * 1.42, -6.1, 4.5, 0.02, 0.02, 0xe07020]], { seg: 7 }); }
+      add(lg, a, fleshMat); add(lg, b, rockMat); add(lg, c, hornMat); plume(lg, -s * 0.2, -4.9, hind ? 1.0 : -1.4, 1.15, 3.1, z * -0.35); body.add(lg); return lg;
     };
-    const legFL = buildStoneLeg(-1, 1);
-    const legFR = buildStoneLeg(1, 1);
-    const legBL = buildStoneLeg(-1, -1);
-    const legBR = buildStoneLeg(1, -1);
-    body.add(legFL, legFR, legBL, legBR);
+    const legFL = buildLeg(-1, false), legFR = buildLeg(1, false), legBL = buildLeg(-1, true), legBR = buildLeg(1, true);
 
-    // 4. 熔岩重岩尾錘
-    const tailGroup = new THREE.Group();
-    tailGroup.position.set(0, 6.4, -8.2);
-    for (let s = 0; s < 4; s++) {
-      const seg = new THREE.Mesh(new THREE.DodecahedronGeometry(1.85 - s * 0.22, 0), s % 2 === 0 ? obsidianMat : magmaCrackMat);
-      seg.position.set(0, -0.4 * s, -2.1 * (s + 1));
-      tailGroup.add(seg);
-    }
-    const tailClub = new THREE.Mesh(new THREE.DodecahedronGeometry(2.4, 0), magmaCrackMat);
-    tailClub.position.set(0, -1.2, -10.2);
-    tailGroup.add(tailClub);
-    addFlamePlume(tailGroup, 0, 0.3, -10.2, 2.1, 6.4, 5.5);
-    body.add(tailGroup);
+    // 4. 節尾＋燃燒的流星錘
+    const tailGroup = new THREE.Group(); tailGroup.position.set(0, 6.4, -8.2); body.add(tailGroup);
+    const tf = _loftBuilder(), tk = _loftBuilder(), th = _loftBuilder(), tp = [[0, 0.6, 1.0, 1.7], [0, 0.5, -1.6, 1.5], [0, -0.3, -4.2, 1.1], [0, -0.7, -6.6, 0.85], [0, 0.0, -8.8, 0.8], [0, 0.9, -10.2, 0.9]];
+    tf.loft(tp.map((p) => [p[0], p[1], p[2], p[3], p[3], M]), { seg: 14, sub: 4 });
+    for (let i = 0; i < 9; i++) { const t = i / 9 * 4.6, j = Math.floor(t), e = t - j, p = tp[j], q = tp[j + 1], y = p[1] + (q[1] - p[1]) * e, z = p[2] + (q[2] - p[2]) * e, w = p[3] + (q[3] - p[3]) * e; for (const s of [-1, 0, 1]) tk.rock(s * w * 0.78, y + w * (s ? 0.42 : 0.85), z, w * 0.62, w * 0.5, 0.78, (i + s) % 2 ? K : B, i * 3 + s + 200, 0.3); th.loft([[0, y + w, z, 0.2, 0.36, H], [0, y + w + 1.2, z - 0.8, 0.02, 0.02, 0xd05010]], { seg: 6 }); }
+    tk.rock(0, 1.1, -11.4, 2.05, 2.0, 2.1, K, 230, 0.3);
+    for (let i = 0; i < 14; i++) { const y = 1 - (i + 0.5) / 7, a = i * 2.4, q = Math.sqrt(1 - y * y), d = [Math.cos(a) * q, y, Math.sin(a) * q]; th.loft([[d[0] * 1.5, 1.1 + d[1] * 1.5, -11.4 + d[2] * 1.5, 0.45, 0.45, H], [d[0] * 3.3, 1.1 + d[1] * 3.3, -11.4 + d[2] * 3.3, 0.02, 0.02, 0xe07020]], { seg: 6, sub: 2 }); }
+    add(tailGroup, tf, fleshMat); add(tailGroup, tk, rockMat); add(tailGroup, th, hornMat); plume(tailGroup, 0, 1.4, -11.4, 2.3, 5.6, -0.15);
 
-    // 5. V2【地心熔核反應爐（放五招過熱彈出外露 9 秒，三層旋轉金紅環＋沖天弱點提示光柱，12 倍弱點傷害！）】
-    const coreGroup = new THREE.Group();
-    coreGroup.position.set(0, 13.6, 0.5);
-    const coreCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(2.8, 0), whiteHotMat);
-    const coreShell = new THREE.Mesh(new THREE.SphereGeometry(3.6, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.58, depthWrite: false }));
-    const coreRing1 = new THREE.Mesh(new THREE.TorusGeometry(4.8, 0.38, 8, 28), new THREE.MeshBasicMaterial({ color: 0xfff8c0, transparent: true, opacity: 0.95 }));
-    const coreRing2 = new THREE.Mesh(new THREE.TorusGeometry(6.0, 0.28, 6, 28), new THREE.MeshBasicMaterial({ color: 0xff5a14, transparent: true, opacity: 0.88 }));
-    coreRing2.rotation.x = Math.PI * 0.5;
-    const coreBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 3.2, 46, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff3a8, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }));
-    coreBeam.position.y = 22;
-    coreGroup.add(coreCrystal, coreShell, coreRing1, coreRing2, coreBeam);
-    coreGroup.visible = false;
-    body.add(coreGroup);
-
-    return { root, body, groundAura, headGroup, jawGroup, legFL, legFR, legBL, legBR, tailGroup, coreGroup, coreRing1, coreRing2, bodyFlames, flameTex, flashMaterials };
+    // 5. 地心熔核（過熱時外露 9 秒的 12 倍弱點）
+    const coreGroup = new THREE.Group(); coreGroup.position.set(0, 13.6, 0.5);
+    const coreShell = new THREE.Mesh(_gBall(), _fxMat('flame', 'fire', { p: 8, s: 3, spd: 1.2, tip: 0, bias: 0.4, rim: 0.4, a: 0.01, b: 0.01 })); coreShell.scale.setScalar(3.6);
+    const ringM = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
+    const coreRing1 = new THREE.Mesh(new THREE.TorusGeometry(4.8, 0.28, 8, 48), ringM(0xffe890, 0.95)), coreRing2 = new THREE.Mesh(new THREE.TorusGeometry(6.0, 0.2, 8, 48), ringM(0xff6a1c, 0.9)); coreRing2.rotation.x = Math.PI * 0.5;
+    const coreBeam = new THREE.Mesh(_gBossFlame(), _fxMat('flame', 'gold', { p: 6, s: 3, spd: 2.4, tip: 0.2, bias: 0.3, a: 0.02, b: 0.5 })); coreBeam.scale.set(3.0, 46, 3.0);
+    coreGroup.add(new THREE.Mesh(new THREE.IcosahedronGeometry(2.5, 1), eyeMat), coreShell, coreRing1, coreRing2, coreBeam); glowS(coreGroup, 0xffb040, 16, 0.8, 0, 0, 0);
+    coreGroup.visible = false; body.add(coreGroup);
+    return { root, body, groundAura, headGroup, jawGroup, legFL, legFR, legBL, legBR, tailGroup, coreGroup, coreRing1, coreRing2, bodyFlames, flameTex: null, flashMaterials: [rockMat, fleshMat, hornMat] };
   }
 
   // 【地板火焰 V2】（快取熔岩裂口＋流動火焰貼圖沖天火柱＋4道高速上升火環！）
@@ -15504,7 +15361,7 @@ window.Entities3D = (() => {
         for (let i = 0; i < rings.length - 1; i++) for (let s = 0; s < seg; s++) {
           const a = base + i * seg + s, b = base + i * seg + (s + 1) % seg; I.push(a, b, a + seg, b, b + seg, a + seg);
         }
-        for (const e of [0, rings.length - 1]) { // 兩端封口
+        if (!o.open) for (const e of [0, rings.length - 1]) { // 兩端封口
           const r = rings[e], c = P.length / 3; P.push(r[0], r[1], r[2]); C.push(...r[5]); U.push(0, 0);
           for (let s = 0; s < seg; s++) { const a = base + e * seg + s, b = base + e * seg + (s + 1) % seg; if (e) I.push(a, b, c); else I.push(b, a, c); }
         }
@@ -15514,6 +15371,40 @@ window.Entities3D = (() => {
       tuft(b, e, r, c0, c1, bend = 0) {
         const m = (k) => b.map((v, j) => v + (e[j] - v) * k), a = m(0.4), d = m(0.75);
         return api.loft([[...b, r * 0.7, r * 0.55, c0], [a[0], a[1] - bend, a[2], r, r * 0.6, c0], [d[0], d[1] - bend * 0.7, d[2], r * 0.55, r * 0.36, c1], [...e, 0.02, 0.02, c1]], { seg: 6, sub: 2 });
+      },
+      // 橢球／甲片：沿 y 軸放樣
+      orb(x, y, z, rx, ry, rz, c, seg = 10) {
+        return api.loft([-1, -0.8, -0.35, 0.35, 0.8, 1].map((v) => { const k = Math.sqrt(1 - v * v); return [x, y + v * ry, z, rx * k + 0.01, rz * k + 0.01, c]; }), { seg, sub: 2 });
+      },
+      // 圓環（u、v 為環面兩軸），a0..a1 可只取一段弧
+      ring(x, y, z, u, v, R, r, c, o = {}) {
+        const n = o.n || 32, a0 = o.a0 || 0, a1 = o.a1 === undefined ? Math.PI * 2 : o.a1;
+        return api.loft(Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n, k = Math.cos(a) * R, s = Math.sin(a) * R; return [x + u[0] * k + v[0] * s, y + u[1] * k + v[1] * s, z + u[2] * k + v[2] * s, r, o.r2 || r, c]; }), { seg: o.seg || 8, sub: 1 });
+      },
+      // 鎖鏈：沿折線逐節交錯
+      chain(pts, R, r, c) {
+        let left = 0, k = 0;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(d[0], d[1], d[2]) || 1, t = norm(d), s = norm(cross(Math.abs(t[1]) > 0.8 ? [0, 0, 1] : [0, 1, 0], t)), w = cross(t, s);
+          for (; left < L; left += R * 1.75, k++) { const e = left / L, v = (k % 2 ? s : w).map((q) => q * 0.66); api.ring(a[0] + d[0] * e, a[1] + d[1] * e, a[2] + d[2] * e, t, v, R * 1.25, r, c, { n: 10, seg: 5 }); }
+          left -= L;
+        }
+        return api;
+      },
+      // 岩塊：不共用頂點，保留銳利切面
+      rock(x, y, z, rx, ry, rz, c, seed = 1, jag = 0.22) {
+        const S = 8, H = 5, col = rgb(c), hs = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7 + seed * 74.7) * 43758.5453; return v - Math.floor(v); };
+        const at = (h, s) => { const q = (h % H === 0) ? 0 : s % S, f = h / H * Math.PI, a = (q + (h % 2) * 0.5) / S * Math.PI * 2, k = 1 - jag * 0.5 + (hs(h, q) - 0.5) * 2 * jag; return [x + Math.sin(f) * Math.cos(a) * rx * k, y + Math.cos(f) * ry * k, z + Math.sin(f) * Math.sin(a) * rz * k]; };
+        const tri = (a, b, d, sh) => { for (const p of [a, b, d]) { I.push(P.length / 3); P.push(...p); C.push(col[0] * sh, col[1] * sh, col[2] * sh); U.push(p[0] * 0.2, p[1] * 0.2); } };
+        for (let h = 0; h < H; h++) for (let s = 0; s < S; s++) { const a = at(h, s), b = at(h, s + 1), d = at(h + 1, s), e = at(h + 1, s + 1), sh = 0.75 + hs(h + 9, s) * 0.5; if (h) tri(a, b, d, sh); if (h < H - 1) tri(b, e, d, sh * 0.94); }
+        return api;
+      },
+      // 任意曲面：fn(u, v) → [x, y, z, 顏色]；uv 為 (u, v)，供布料擺動使用
+      surf(nu, nv, fn) {
+        const base = P.length / 3;
+        for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const q = fn(i / nu, j / nv); P.push(q[0], q[1], q[2]); C.push(...rgb(q[3])); U.push(i / nu, j / nv); }
+        for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = base + j * (nu + 1) + i; I.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); }
+        return api;
       },
       build() {
         const g = new THREE.BufferGeometry();
@@ -15525,6 +15416,45 @@ window.Entities3D = (() => {
       }
     };
     return api;
+  }
+
+  // ── 雕塑材質：立體雜訊（凹凸＋色差）、發光裂紋、假環境反射、邊緣光、布料擺動，同一支著色器靠參數切換 ──
+  const _SCULPT_FN = `uniform float uT, uNs, uBump, uVar, uCs, uCw, uCi, uEnv, uRimI; uniform vec3 uGrain, uHot, uWarm, uRimC; varying vec3 vSP; float sH, sK;
+    float sh1(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float sn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(sh1(i), sh1(i + vec3(1,0,0)), f.x), mix(sh1(i + vec3(0,1,0)), sh1(i + vec3(1,1,0)), f.x), f.y), mix(mix(sh1(i + vec3(0,0,1)), sh1(i + vec3(1,0,1)), f.x), mix(sh1(i + vec3(0,1,1)), sh1(i + vec3(1,1,1)), f.x), f.y), f.z); }
+  `;
+  function _sculptMat(o = {}) {
+    const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: o.metal || 0, roughness: o.rough === undefined ? 0.8 : o.rough, emissive: o.emissive || 0, emissiveIntensity: o.ei === undefined ? 0.4 : o.ei, side: THREE.DoubleSide });
+    const V = (a) => new THREE.Vector3(a[0], a[1], a[2]), u = {
+      uT: _fxTime, uNs: { value: o.ns || 1 }, uBump: { value: o.bump || 0 }, uVar: { value: o.vary || 0 }, uCs: { value: o.cs || 1 }, uCw: { value: o.cw || 0.1 }, uCi: { value: o.crack || 0 }, uEnv: { value: o.env || 0 }, uRimI: { value: o.rim || 0 },
+      uGrain: { value: V(o.grain || [1, 1, 1]) }, uHot: { value: new THREE.Color(o.hot || 0xffe080) }, uWarm: { value: new THREE.Color(o.warm || 0xff4a08) }, uRimC: { value: new THREE.Color(o.rimC || 0xffffff) }, uSway: { value: o.sway || 0 }
+    };
+    m.extensions = { derivatives: true };
+    m.sculpt = u;
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, u);
+      sh.vertexShader = 'uniform float uT, uSway; varying vec3 vSP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vSP = position;
+        #ifdef USE_UV
+          transformed.x += sin(uT * 1.9 - uv.y * 4.5 + position.x) * uSway * uv.y * uv.y; transformed.z += cos(uT * 1.5 - uv.y * 5.0 + position.x * 1.7) * uSway * uv.y * uv.y;
+        #endif`);
+      sh.fragmentShader = _SCULPT_FN + sh.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 sq = vSP * uGrain * uNs; sH = sn(sq) * 0.5 + sn(sq * 2.3 + 7.0) * 0.3 + sn(sq * 5.9) * 0.2;
+        diffuseColor.rgb *= mix(1.0, 0.35 + sH * 1.3, uVar); sK = 0.0;
+        if (uCi > 0.0) { vec3 cq = vSP * uCs; float w = sn(cq * 1.7 + 3.0), n = sn(cq + w * 1.1); sK = smoothstep(1.0 - uCw, 1.0, 1.0 - abs(n * 2.0 - 1.0)) * smoothstep(0.22, 0.6, sn(cq * 0.55 + 11.0) + 0.1); diffuseColor.rgb *= 1.0 - 0.6 * sK; }`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { float bh = (sH - sK * 0.5) * uBump; vec3 bx = dFdx(vViewPosition), by = dFdy(vViewPosition), r1 = cross(by, normal), r2 = cross(normal, bx); float dt = dot(bx, r1);
+          vec3 gr = sign(dt) * (dFdx(bh) * r1 + dFdy(bh) * r2); normal = normalize(abs(dt) * normal + gr + normal * 1e-7); }`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { vec3 vd = normalize(vViewPosition); float fr = pow(1.0 - abs(dot(normal, vd)), 3.0); vec3 rf = reflect(-vd, normal);
+          totalEmissiveRadiance += mix(uWarm, uHot, smoothstep(0.35, 1.0, sK)) * sK * uCi * (0.8 + 0.3 * sin(uT * 2.1 + vSP.y * 0.7 + vSP.z * 0.5)) + uRimC * fr * uRimI;
+          float ev = 0.22 + 0.4 * smoothstep(-0.4, 0.8, rf.y) + 0.95 * smoothstep(0.42, 0.55, rf.y) * smoothstep(0.86, 0.7, rf.y) + 0.4 * smoothstep(0.12, 0.0, abs(rf.y + 0.12 + rf.x * 0.15)) - 0.2 * smoothstep(-0.2, -0.7, rf.y);
+          totalEmissiveRadiance += diffuseColor.rgb * ev * uEnv; }`);
+    };
+    m.defines = Object.assign(m.defines || {}, { USE_UV: '' });
+    return m;
   }
 
   const _texFur = () => _efxCanvasTex('fur', 256, (g, s) => {

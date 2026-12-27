@@ -39638,7 +39638,7 @@
     const xw = Boolean(xuanwuBoss && xuanwuBoss.alive && xuanwuBoss.engaged), xwU = xw && xuanwuBoss.state === 'ult';
     if (xw || world.isInTianji(player.pos.x, player.pos.z)) {
       const q = xw ? xuanwuBoss.S : 1; camCtrl.maxDist = Math.max(camCtrl.maxDist, 68);
-      goalSwDist = Math.max(goalSwDist, xwU ? 105 * q : xw ? 40 * q + 4 : 8); goalSwH = Math.max(goalSwH, xwU ? 46 * q : xw ? 4 * q : 1); goalFov = Math.max(goalFov, xwU ? 78 : xw ? 72 : 64); goalFar = Math.max(goalFar, 2600);
+      goalSwDist = Math.max(goalSwDist, xwU ? 105 * q : xw ? 42 * q + 4 : 8); goalSwH = Math.max(goalSwH, xwU ? 46 * q : xw ? 4 * q : 1); goalFov = Math.max(goalFov, xwU ? 78 : xw ? 72 : 64); goalFar = Math.max(goalFar, 2600);
     }
     if (voidCannon) { goalSwDist = Math.max(goalSwDist, 92); goalSwH = Math.max(goalSwH, 52); goalFov = Math.max(goalFov, 76); goalFar = Math.max(goalFar, 2400); }
     if (illusionSunActive) {
@@ -39712,7 +39712,7 @@
     }
 
     // 玄武型高 130 公尺：視線抬高才看得到全身
-    { const w = xuanwuBoss && xuanwuBoss.alive && xuanwuBoss.engaged; camCtrl.tjLook = w ? (xuanwuBoss.state === 'ult' ? 30 : 27) * xuanwuBoss.S : world.isInTianji(player.pos.x, player.pos.z) ? 10 : 0; }
+    { const w = xuanwuBoss && xuanwuBoss.alive && xuanwuBoss.engaged; camCtrl.tjLook = w ? (xuanwuBoss.state === 'ult' ? 26 : 17) * xuanwuBoss.S : world.isInTianji(player.pos.x, player.pos.z) ? 10 : 0; }
     // 冰神降臨：視線抬高，讓天上的虛影與落下的拳頭都在畫面內
     camCtrl.xueTilt = (camCtrl.xueTilt || 0) + ((xueGod ? 8.5 : camCtrl.tjLook || 0) - (camCtrl.xueTilt || 0)) * Math.min(1, dt * 2.5);
     if (camCtrl.xueTilt > 0.02) target.y += camCtrl.xueTilt;
@@ -40083,6 +40083,7 @@
       if (Math.hypot(ie.x - 14 - player.pos.x, ie.z - player.pos.z) < 70) label3D(ie.x - 14, 28, ie.z, '🦊 返回九尾天宮（靠近按 9）', '#ffe46b', 13);
       const gt = world.ICE_PALACE_GATE, pl = world.ICE_PALACE, sw = snowWitchBoss;
       const TJ = world.TIANJI, xt = xuanwuBoss;
+      if (xt && xt.alive && xt.engaged && !player.dead) label3D(player.pos.x, player.pos.y + 5.5, player.pos.z, '▼', '#7dffb0', 20); // 戰車太大，標出玩家位置
       if (_tianjiOpen() && Math.hypot(pl.x + pl.radius * 0.62 - player.pos.x, pl.z + pl.radius * 0.62 - player.pos.z) < 130) label3D(pl.x + pl.radius * 0.62, pl.y + 23, pl.z + pl.radius * 0.62, '🏯 天機閣機關城（靠近按 9 前往）', '#ffd98a');
       if (Math.hypot(TJ.gateX - 46 - player.pos.x, TJ.z - player.pos.z) < 70) label3D(TJ.gateX - 46, TJ.y + 23, TJ.z, '❄️ 返回冰晶宮殿（靠近按 9）', '#a5f3fc', 13);
       if (xt && xt.alive && world.isInTianji(player.pos.x, player.pos.z) && player.pos.x > TJ.cityX1 - 160) label3D(xt.pos.x, xt.pos.y + 150 * xt.S, xt.pos.z, `🐢 機關城 Boss・天機傀儡玄武型（HP ${Math.ceil(xt.hp).toLocaleString()} / ${xt.maxHp.toLocaleString()}）`, '#ffd98a');

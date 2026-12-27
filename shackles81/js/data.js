@@ -2007,7 +2007,7 @@ window.GAME_DATA = (() => {
       name: '冰原猛獁象',
       shortName: '冰原猛獁象',
       title: '極北冰原巨獸',
-      maxHp: 100000,
+      maxHp: 500000,
       damage: 5000,
       exp: 26000,
       spiritStones: 60000,

@@ -44062,7 +44062,7 @@
           state.iceFieldUnlocked = true;
           const kc = world.MAMMOTH_KING_CENTER, near = dest === 'mammoth_king';
           tx = near ? kc.x - 74 : world.ICE_ENTRY_POS.x + 34; tz = kc.z; rotY = Math.PI * 0.5; yaw = -Math.PI * 0.5;
-          label = near ? '🦣 已傳送至【猛獁王冰湖】！迎戰 1,300 萬血史前巨獸【冰原猛獁王】！' : '❄️ 已傳送至【第五章・極北冰原】！20 隻冰原猛獁象（10 萬血）與 1,300 萬血【冰原猛獁王】！'; col = 0x9ef6ff;
+          label = near ? '🦣 已傳送至【猛獁王冰湖】！迎戰 1,300 萬血史前巨獸【冰原猛獁王】！' : '❄️ 已傳送至【第五章・極北冰原】！20 隻冰原猛獁象（50 萬血）與 1,300 萬血【冰原猛獁王】！'; col = 0x9ef6ff;
         } else if (dest === 'nine_tail_empress') {
           state.goldGodDefeated = Math.max(1, state.goldGodDefeated || 0);
           state.laolaoDefeated = Math.max(1, state.laolaoDefeated || 0);

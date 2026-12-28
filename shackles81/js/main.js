@@ -152,6 +152,7 @@
     tianjiScroll: false,              // 《天機卷宗》：太一聖主、紫霄劍尊、大雷音寺首座
     zhuxianSwordsUnlocked: false,     // 被動【誅仙四劍】
     zhuxianSwordsOff: false,
+    zhuxianForm: 0,                   // 0 環身、1 執劍、2 合一
     ultimateCannonUnlocked: false,    // 【究極法炮】
     windBlastUnlocked: false,         // 【風・吹飛】
     lightKickUnlocked: false,         // 【光・光速踢】
@@ -428,6 +429,7 @@
     state.unlockedAbilities = Array.isArray(parsed.unlockedAbilities)
       ? parsed.unlockedAbilities.slice()
       : ['sword_wave', 'qi_burst', 'heal_breath'];
+    if (state.zhuxianSwordsUnlocked) ['zhuxian_zhu', 'zhuxian_lu', 'zhuxian_jue', 'zhuxian_xian'].forEach((k) => { if (!state.unlockedAbilities.includes(k)) state.unlockedAbilities.push(k); }); // 舊存檔補發誅仙四招
     if (state.swordFlightUnlocked && !state.unlockedAbilities.includes('sword_flight')) {
       state.unlockedAbilities.push('sword_flight');
     }
@@ -1276,10 +1278,9 @@
     else if (abilityId === 'wind_pressure') performPlayerWindPressure();
     else if (abilityId === 'ultimate_cannon') performPlayerUltimateCannon();
     else if (abilityId === 'wind_blast') performPlayerWindBlast();
+    else if (ZX_SK[abilityId]) performZhuxianSkill(abilityId);
     else if (abilityId === 'zhuxian_swords') {
-      state.zhuxianSwordsOff = !state.zhuxianSwordsOff;
-      showToast(state.zhuxianSwordsOff ? '⚔️ 【誅仙四劍】已收劍入鞘' : '⚔️ 【誅仙四劍】出鞘環繞！', 'info');
-      markUnsaved(); updateHUD();
+      cycleZhuxianForm();
     }
     else if (abilityId === 'ice_force_field') {
       state.iceForceFieldOff = !state.iceForceFieldOff;
@@ -29304,11 +29305,11 @@
   function finalizeMoziRewards() {
     const b = moziBoss, first = !state.moziShacklesBroken; state.moziDefeated = (state.moziDefeated || 0) + 1; state.tianjiScroll = true;
     if (first) { state.moziShacklesBroken = true; state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 52); if (state._hiddenShackles) state._hiddenShackles.unlockedCount = Math.max(state._hiddenShackles.unlockedCount || 0, state.shacklesBrokenCount); }
-    state.zhuxianSwordsUnlocked = state.ultimateCannonUnlocked = state.windBlastUnlocked = true; ['zhuxian_swords', 'ultimate_cannon', 'wind_blast'].forEach((k) => unlockAbility(k, true));
+    state.zhuxianSwordsUnlocked = state.ultimateCannonUnlocked = state.windBlastUnlocked = true; ['zhuxian_swords', 'ultimate_cannon', 'wind_blast'].forEach((k) => unlockAbility(k, true)); Object.keys(ZX_SK).forEach((k) => unlockAbility(k, true));
     AUDIO.bossVictory(); gainExp(b.cfg.exp, b.cfg.name); gainSpiritStones(b.cfg.spiritStones, player.pos);
     for (let i = 0; i < 8; i++) spawnLootOrb(_tjV(player.pos.x + (i - 3.5) * 3, player.pos.y + 0.5, player.pos.z), DATA.rollBossDrop());
     markUnsaved(); updateHUD(); updateBossHUD();
-    showToast(first ? `🗡️ 擊敗【天機閣主・墨子淵】！取得《天機卷宗》，再開兩道枷鎖（共破 ${state.shacklesBrokenCount} 道）！獲得被動【誅仙四劍】、【究極法炮】與【風・吹飛】！` : '🗡️ 再次擊敗【天機閣主・墨子淵】！獲得大量經驗與靈石！', 'gold');
+    showToast(first ? `🗡️ 擊敗【天機閣主・墨子淵】！取得《天機卷宗》，再開兩道枷鎖（共破 ${state.shacklesBrokenCount} 道）！獲得【誅仙四劍】（按 0 切換型態）與誅、戮、絕、陷四招，以及【究極法炮】、【風・吹飛】！` : '🗡️ 再次擊敗【天機閣主・墨子淵】！獲得大量經驗與靈石！', 'gold');
   }
   // 畫面疊圖：招式大字與《天機卷宗》
   function drawMoziOverlay(dt) {
@@ -29320,7 +29321,7 @@
     }
     if (g) {
       g.t = (performance.now() - g.t0) / 1000; const L = 0.95, p = g.t / L; if (p >= 1) mzGlyph = null; else {
-        const s = Math.min(w, h) * 0.4, q = Math.min(1, g.t / 0.13), z = 2.6 - 1.6 * q * q + p * 0.12, sh = g.t < 0.35 ? (0.35 - g.t) * 34 : 0; c.save(); c.globalAlpha = Math.min(1, q * 1.2) * Math.min(1, (1 - p) * 2.6); c.translate(w / 2 + (Math.random() - 0.5) * sh, h * 0.27 + (Math.random() - 0.5) * sh); c.scale(z, z); c.rotate(-0.05);
+        const s = Math.min(w, h) * 0.4 * (g.k || 1), q = Math.min(1, g.t / 0.13), z = 2.6 - 1.6 * q * q + p * 0.12, sh = g.t < 0.35 ? (0.35 - g.t) * 34 : 0; c.save(); c.globalAlpha = Math.min(1, q * 1.2) * Math.min(1, (1 - p) * 2.6); c.translate(w / 2 + (Math.random() - 0.5) * sh, h * 0.27 + (Math.random() - 0.5) * sh); c.scale(z, z); c.rotate(-0.05);
         c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${Math.round(s)}px ${KAI}`; c.shadowColor = g.c; c.shadowBlur = 46; c.lineWidth = s * 0.075; c.strokeStyle = 'rgba(10,2,6,0.92)'; c.strokeText(g.ch, 0, 0); c.fillStyle = g.c; c.fillText(g.ch, 0, 0); c.shadowBlur = 0;
         const k = Math.min(1, Math.max(0, (g.t - 0.08) / 0.16)); c.globalAlpha *= 0.85; c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(-s * 0.72, s * 0.5); c.lineTo(-s * 0.72 + s * 1.44 * k, s * 0.5 - s * k); c.lineTo(-s * 0.72 + s * 1.44 * k, s * 0.5 - s * k + s * 0.018); c.fill(); c.restore(); // 一道斬痕劃過
       }
@@ -29482,27 +29483,92 @@
 
   // ── 被動【誅仙四劍】：四劍繞身自動飛斬小怪；Boss 戰時四劍合一為【誅仙帝劍】，每 1.3 秒一斬：劍身 1 倍＋風壓劍氣 0.6 倍＋烈焰 0.4 倍（合計最多 2 倍基傷）──
   const zxFly = []; let zxFused = null, zxMerge = 0, zxTick = 0; const zxQi = [];
-  function clearZhuxianSwords() { while (zxFly.length) _mzRel(zxFly.pop().mesh); zxFused = _mzRel(zxFused && zxFused.mesh); while (zxQi.length) _mzRel(zxQi.pop().mesh); zxMerge = 0; }
+  // 型態（state.zhuxianForm）：0 環身（預設）、1 執劍（手持誅，另外三劍在旁邊飛）、2 合一（平時環身，戰鬥時四劍合入手中，揮劍放出帝劍劍氣）
+  const ZX_FORMS = ['環身', '執劍', '合一'], ZX_HAND = ['playerTridentGroup', 'playerPanguAxeGroup', 'playerWanHuoSwordGroup', 'playerIceSpecialSwordGroup', 'swordGroup'];
+  let zxHand = null, zxAtk = 0, zxAtkCd = 0, zxHot = 0; const zxOwned = () => state.zhuxianSwordsUnlocked || state.unlockedAbilities.includes('zhuxian_swords');
+  function cycleZhuxianForm() {
+    if (!zxOwned()) { showToast('尚未取得【誅仙四劍】！（擊敗天機閣主・墨子淵獲得）', 'warn'); return; }
+    if (state.zhuxianSwordsOff) { state.zhuxianSwordsOff = false; state.zhuxianForm = 0; } else if ((state.zhuxianForm || 0) >= 2) { state.zhuxianSwordsOff = true; state.zhuxianForm = 0; } else state.zhuxianForm = (state.zhuxianForm || 0) + 1;
+    showToast(state.zhuxianSwordsOff ? '⚔️ 【誅仙四劍】已收劍入鞘' : ['⚔️ 【誅仙四劍・環身】四劍環繞護身，自動斬敵！', '🗡️ 【誅仙四劍・執劍】誅劍在手，戮、絕、陷伴飛出擊！', '⚔️ 【誅仙四劍・合一】平時環身，戰鬥時四劍合入手中！'][state.zhuxianForm], 'gold');
+    if (!state.zhuxianSwordsOff) { spawnBossVfx('heroLightBurst', player.pos, 0.6, {}); AUDIO.swordFlight(true); } markUnsaved(); updateHUD();
+  }
+  // which：null 還原原本武器、0 誅、1 帝劍
+  function _zxHold(which, elapsed) {
+    const md = player.meshData, el = md && md.armR && md.armR.elbow; if (!el) return; if (which === null) { if (zxHand && zxHand.on) { zxHand.on = false; zxHand.g.visible = false; syncPlayerEquipmentVisuals(); } return; }
+    if (!zxHand || zxHand.el !== el) { const g = new THREE.Group(), t = new THREE.Group(), E = window.Entities3D, m = [E.createZxSword0Mesh(), E.createZxFusedMesh()]; t.rotation.y = Math.PI / 2; m.forEach((o, i) => { o.rotation.set(-Math.PI / 2, 0, 0); o.scale.setScalar(i ? 2.5 : 2.1); o.position.set(0, i ? 0.42 : 0.34, 0); t.add(o); }); g.add(t); el.add(g); zxHand = { el, g, m }; }
+    const h = zxHand, sg = md.swordGroup, sw = player.attackTimer > 0 ? 1 : 0; h.on = true; h.g.visible = true; h.g.position.copy(sg.position); h.g.rotation.set(sg.rotation.x, 0, 0); ZX_HAND.forEach((k) => { if (md[k]) md[k].visible = false; }); h.m.forEach((o, i) => { o.visible = i === which; }); h.m[which].userData.anim(elapsed, 0.75 + sw * 0.25, sw); md.weaponSlashColor = which ? 0xffb050 : 0xff5030; md.weaponSlashInnerColor = 0xfff0d0;
+  }
+  function clearZhuxianSwords() { _zxHold(null); while (zxFly.length) _mzRel(zxFly.pop().mesh); zxFused = _mzRel(zxFused && zxFused.mesh); while (zxQi.length) _mzRel(zxQi.pop().mesh); zxMerge = 0; }
   function updateZhuxianSwords(dt, elapsed) {
-    const on = (state.zhuxianSwordsUnlocked || state.unlockedAbilities.includes('zhuxian_swords')) && !state.zhuxianSwordsOff && !player.dead;
+    updateZxCasts(dt, elapsed); const on = zxOwned() && !state.zhuxianSwordsOff && !player.dead;
     if (!on) { if (zxFly.length || zxFused || zxQi.length) clearZhuxianSwords(); return; }
     while (zxFly.length < 4) { const i = zxFly.length; zxFly.push({ mesh: bossFxMesh('ZxSword' + i, player.pos, 2.5), i, t: 0, cd: i * 0.25, tgt: null }); }
     zxTick -= dt; if (zxTick <= 0) { zxTick = 0.15; const L = _getAllAliveCombatTargets().filter((T) => T.ref.alive !== false && !T.ref.gone && Math.abs(T.pos.y - player.pos.y) < 60).map((T) => { T.d = Math.hypot(T.pos.x - player.pos.x, T.pos.z - player.pos.z) - T.radius; return T; }); zxFly.boss = L.filter((T) => T.isBoss && T.ref.engaged && T.d < 60).sort((a, b) => a.d - b.d)[0] || null; zxFly.mobs = L.filter((T) => !T.isBoss && T.d < 26).sort((a, b) => a.d - b.d).slice(0, 4); }
-    const B = zxFly.boss && zxFly.boss.ref.alive !== false ? zxFly.boss : null; zxMerge = Math.max(0, Math.min(1, zxMerge + (B ? dt : -dt) * 2.2)); const mg = _sm(zxMerge), P = player.pos, atk = () => getComputedStats().attack, hit = (T, m) => { if (T.ref.alive !== false) (T.passive || T.hit)(Math.max(1, Math.round(atk() * m))); };
-    const bk = player.rotY + Math.PI, hx = P.x + Math.sin(bk) * 1.8, hy = P.y + 5.8 + Math.sin(elapsed * 1.8) * 0.25, hz = P.z + Math.cos(bk) * 1.8; // 合體處：頭頂後方
+    const fm = state.zhuxianForm || 0, B = zxFly.boss && zxFly.boss.ref.alive !== false ? zxFly.boss : null, M = (zxFly.mobs || []).filter((T) => T.ref.alive !== false); zxHot = fm === 2 && (B || M.length || player.attackTimer > 0) ? 2.5 : Math.max(0, zxHot - dt); zxAtkCd -= dt; const swing = player.attackTimer > zxAtk; zxAtk = player.attackTimer || 0; zxMerge = Math.max(0, Math.min(1, zxMerge + ((fm === 0 && B) || (fm === 2 && zxHot > 0) ? dt : -dt) * (fm === 2 ? 3.4 : 2.2))); const mg = _sm(zxMerge), P = player.pos, atk = () => getComputedStats().attack, hit = (T, m) => { if (T.ref.alive !== false) (T.passive || T.hit)(Math.max(1, Math.round(atk() * m))); };
+    const bk = player.rotY + (fm === 2 ? -0.9 : Math.PI), bd = fm === 2 ? 0.7 : 1.8, hx = P.x + Math.sin(bk) * bd, hy = P.y + (fm === 2 ? 1.6 : 5.8 + Math.sin(elapsed * 1.8) * 0.25), hz = P.z + Math.cos(bk) * bd; // 合體處：頭頂後方；合一型態在手中
+    const slash = (T, a, side, d) => { const dx = Math.sin(a), dz = Math.cos(a); AUDIO.swordWave(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.4); const o = { x: P.x + dx * 3, z: P.z + dz * 3, y: P.y + 2.4, ry: a, d: 0, L: Math.max(6, d - 3), T, n: 0, mesh: bossFxMesh('ZxWave', _tjV(P.x, P.y + 2.4, P.z), 5.5) }; o.mesh.rotation.set(0, a, side * 0.45); zxQi.push(o); spawnBossVfx('zxCut', _tjV(P.x + dx * 5, P.y, P.z + dz * 5), 0.3, { R: 9, a, t: side * 0.45, y: 2.8 }); if (T && T.d < 16) hit(T, 1); else o.m1 = 1; };
+    if (fm === 1) { _zxHold(0, elapsed); if (swing) { const a = player.rotY, T = (B ? [B] : []).concat(M).find((q) => Math.hypot(q.pos.x - P.x, q.pos.z - P.z) - q.radius < 9 && Math.abs(_wrapAng(Math.atan2(q.pos.x - P.x, q.pos.z - P.z) - a)) < 1.2); spawnBossVfx('zxCut', _tjV(P.x + Math.sin(a) * 2.5, P.y, P.z + Math.cos(a) * 2.5), 0.28, { R: 5, a, t: player.comboStep % 2 ? 0.5 : -0.5, y: 1.7 }); if (T) hit(T, 0.5); } } else if (fm === 2 && mg > 0.9) { _zxHold(1, elapsed); if (swing && zxAtkCd <= 0) { zxAtkCd = 1.3; const T = B || M[0] || null, ex = T ? T.pos.x - P.x : 0, ez = T ? T.pos.z - P.z : 0, a = T ? Math.atan2(ex, ez) : player.rotY; if (T) player.rotY = a; slash(T, a, player.comboStep % 2 ? 1 : -1, T ? Math.hypot(ex, ez) : 40); } } else _zxHold(null);
     zxFly.forEach((o) => {
       const m = o.mesh, a = elapsed * 1.7 + o.i * Math.PI / 2; let x = P.x + Math.sin(a) * 3, y = P.y + 2 + Math.sin(elapsed * 2.2 + o.i * 1.6) * 0.3, z = P.z + Math.cos(a) * 3, rx = -Math.PI / 2 + 0.25, ry = a; o.cd -= dt;
       if (mg > 0) { x += (hx - x) * mg; y += (hy - y) * mg; z += (hz - z) * mg; o.tgt = null; o.t = 0; }
-      else { if (!o.tgt && o.cd <= 0) { const T = (zxFly.mobs || [])[o.i % Math.max(1, (zxFly.mobs || []).length)]; if (T && T.ref.alive !== false) { o.tgt = T; o.t = 0; o.h = 0; } }
-        if (o.tgt) { o.t += dt * 2.6; const T = o.tgt, q = o.t < 0.5 ? _sm(o.t * 2) : 1 - _sm(o.t * 2 - 1), ox = T.pos.x - x, oy = T.pos.y + 1.4 - y, oz = T.pos.z - z; if (o.t < 0.55) { ry = Math.atan2(ox, oz); rx = -Math.atan2(oy, Math.hypot(ox, oz)); } x += ox * q; y += oy * q; z += oz * q; if (!o.h && o.t >= 0.48) { o.h = 1; hit(T, 0.5); spawnBossVfx('zxCut', _tjV(T.pos.x, T.pos.y, T.pos.z), 0.25, { R: 3.2, a: ry, t: (Math.random() - 0.5) * 2 }); } if (o.t >= 1) { o.tgt = null; o.cd = 0.5 + o.i * 0.08; } } }
-      m.visible = mg < 0.98; m.position.set(x, y, z); m.rotation.set(rx, ry, 0); m.scale.setScalar(2.5); m.userData.anim(elapsed, 0.8);
+      else { if (fm === 1) { const q = player.rotY + Math.PI + (o.i - 2) * 1.05; x = P.x + Math.sin(q) * 2.5; z = P.z + Math.cos(q) * 2.5; y = P.y + 3 + Math.sin(elapsed * 2.2 + o.i * 1.6) * 0.3; ry = player.rotY; } if (!o.tgt && o.cd <= 0 && !(fm === 1 && o.i === 0)) { const T = fm === 1 && B ? B : M[o.i % Math.max(1, M.length)]; if (T && T.ref.alive !== false) { o.tgt = T; o.t = 0; o.h = 0; } }
+        if (o.tgt) { o.t += dt * 2.6; const T = o.tgt, q = o.t < 0.5 ? _sm(o.t * 2) : 1 - _sm(o.t * 2 - 1), ox = T.pos.x - x, oy = T.pos.y + 1.4 - y, oz = T.pos.z - z; if (o.t < 0.55) { ry = Math.atan2(ox, oz); rx = -Math.atan2(oy, Math.hypot(ox, oz)); } x += ox * q; y += oy * q; z += oz * q; if (!o.h && o.t >= 0.48) { o.h = 1; hit(T, T.isBoss ? 0.4 : 0.5); spawnBossVfx('zxCut', _tjV(T.pos.x, T.pos.y, T.pos.z), 0.25, { R: 3.2, a: ry, t: (Math.random() - 0.5) * 2 }); } if (o.t >= 1) { o.tgt = null; o.cd = 0.5 + o.i * 0.08; } } }
+      m.visible = mg < 0.98 && !(fm === 1 && o.i === 0); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); m.scale.setScalar(2.5); m.userData.anim(elapsed, 0.8);
     });
-    if (mg > 0.9) {
+    if (mg > 0.9 && fm === 0) {
       if (!zxFused) { zxFused = { mesh: bossFxMesh('ZxFused', _tjV(hx, hy, hz), 8), t: 0, h: 0 }; spawnBossVfx('heroLightBurst', _tjV(hx, hy - 2, hz), 0.6, {}); AUDIO.swordFlight(true); } const F = zxFused, m = F.mesh; F.t += dt; const T = B, t = F.t % 1.3, q = Math.max(0, Math.min(1, (t - 0.75) / 0.3)), wu = _sm(t / 0.7), dx = T ? T.pos.x - P.x : Math.sin(player.rotY), dz = T ? T.pos.z - P.z : Math.cos(player.rotY), d = Math.hypot(dx, dz) || 1, a = Math.atan2(dx, dz), side = Math.floor(F.t / 1.3) % 2 ? 1 : -1, sw = Math.sin(q * Math.PI);
       m.position.set(hx + dx / d * sw * 5, hy - sw * 1.6, hz + dz / d * sw * 5); m.rotation.set(-1.25 * (1 - sw) + 0.15 * sw - (q > 0 ? 0 : wu * 0.35), a + (q > 0 && q < 1 ? (0.5 - q) * 3.4 * side : side * 0.9 * wu * (q >= 1 ? 1 - wu : 1)), 0); m.scale.setScalar(8 + sw * 4.5); m.userData.anim(elapsed, 1, sw);
-      if (t < 0.7) F.h = 0; if (T && !F.h && q >= 0.5) { F.h = 1; AUDIO.swordWave(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.4); const o = { x: P.x + dx / d * 3, z: P.z + dz / d * 3, y: P.y + 2.4, ry: a, d: 0, L: Math.max(6, d - 3), T, n: 0, mesh: bossFxMesh('ZxWave', _tjV(P.x, P.y + 2.4, P.z), 5.5) }; o.mesh.rotation.set(0, a, side * 0.45); zxQi.push(o); spawnBossVfx('zxCut', _tjV(P.x + dx / d * 5, P.y, P.z + dz / d * 5), 0.3, { R: 9, a, t: side * 0.45, y: 2.8 }); if (T.d < 16) hit(T, 1); else o.m1 = 1; }
+      if (t < 0.7) F.h = 0; if (T && !F.h && q >= 0.5) { F.h = 1; slash(T, a, side, d); }
     } else if (zxFused) { zxFused = _mzRel(zxFused.mesh); }
-    for (let i = zxQi.length - 1; i >= 0; i--) { const o = zxQi[i]; if (!o.fire) { o.d += 85 * dt; const s = Math.sin(o.ry), c = Math.cos(o.ry); o.mesh.position.set(o.x + s * o.d, o.y, o.z + c * o.d); o.mesh.userData.anim(o.d * 0.02, 1); if (o.d >= o.L) { o.fire = 1; o.t = 0; hit(o.T, 0.6 + (o.m1 ? 1 : 0)); spawnBossVfx('zxFire', _tjV(o.x + s * o.L, player.pos.y, o.z + c * o.L), 0.7, {}); o.mesh = _mzRel(o.mesh); } } else { o.t += dt; if (o.t > 0.25) { hit(o.T, 0.4); zxQi.splice(i, 1); } } }
+    for (let i = zxQi.length - 1; i >= 0; i--) { const o = zxQi[i]; if (!o.fire) { o.d += 85 * dt; const s = Math.sin(o.ry), c = Math.cos(o.ry); o.mesh.position.set(o.x + s * o.d, o.y, o.z + c * o.d); o.mesh.userData.anim(o.d * 0.02, 1); if (o.d >= o.L) { o.fire = 1; o.t = 0; if (o.T) hit(o.T, 0.6 + (o.m1 ? 1 : 0)); if (fm === 2) M.forEach((T) => { if (T !== o.T && Math.hypot(T.pos.x - o.x - s * o.L, T.pos.z - o.z - c * o.L) < 9 + T.radius) hit(T, 1); }); spawnBossVfx('zxFire', _tjV(o.x + s * o.L, player.pos.y, o.z + c * o.L), 0.7, {}); o.mesh = _mzRel(o.mesh); } } else { o.t += dt; if (o.t > 0.25) { if (o.T) hit(o.T, 0.4); zxQi.splice(i, 1); } } }
+  }
+
+  // ── 玩家神通【誅仙・誅／戮／絕／陷】：瞄準滑鼠，附近有敵人就鎖定最近的一個 ──
+  const ZX_SK = {
+    zhuxian_zhu: { ch: '誅', c: '#ff4a2c', cost: 220, cd: 14, msg: '🗡️ 【誅仙・誅】三柄帝劍自天而降（4＋4＋5 倍基傷）！' },
+    zhuxian_lu: { ch: '戮', c: '#c45cff', cost: 240, cd: 18, msg: '🟣 【誅仙・戮】四劍圍斬 108 刀（合計 13 倍基傷）！' },
+    zhuxian_jue: { ch: '絕', c: '#b4f4ff', cost: 160, cd: 10, msg: '❄️ 【誅仙・絕】以 500 的速度一斬而過（8 倍基傷，裂隙再爆 4 倍）！' },
+    zhuxian_xian: { ch: '陷', c: '#ffc23a', cost: 200, cd: 16, msg: '🟡 【誅仙・陷】大地塌陷，九劍破土（10 倍基傷）！' }
+  };
+  const zxCasts = [], zxSkCd = {};
+  function performZhuxianSkill(id) {
+    const K = ZX_SK[id], nm = `【誅仙・${K.ch}】`; if (!state.unlockedAbilities.includes(id)) { showToast(`尚未解鎖${nm}！（擊敗天機閣主・墨子淵獲得）`, 'warn'); return; } if (player.dead) return;
+    if ((zxSkCd[id] || 0) > 0) { showToast(`${nm}冷卻中（剩餘 ${zxSkCd[id].toFixed(1)} 秒）`, 'warn'); return; }
+    const inf = state.authorOverrides && state.authorOverrides.infiniteEnergy; if (!inf && player.energy < K.cost) { showToast(`能量不足！（施放${nm}需 ${K.cost} 能量）`, 'warn'); return; }
+    if (!inf) player.energy -= K.cost; zxSkCd[id] = K.cd; player.castingTimer = 0.35;
+    const P = player.pos, aim = getMouseGroundAimPoint(110), D = (q) => Math.hypot(q.pos.x - aim.x, q.pos.z - aim.z) - q.radius, T = _getAllAliveCombatTargets().filter((q) => q.ref.alive !== false && !q.ref.gone && D(q) < 16 && Math.hypot(q.pos.x - P.x, q.pos.z - P.z) - q.radius < 130 && Math.abs(q.pos.y - P.y) < 60).sort((a, b) => D(a) - D(b))[0] || null;
+    const x = T ? T.pos.x : aim.x, z = T ? T.pos.z : aim.z, dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); if (d > 0.3) player.rotY = Math.atan2(dx, dz);
+    const o = { id, K, T, x, z, y: world.getHeightAt(x, z), age: 0, n: 0, fx: [], ry: player.rotY, atk: getComputedStats().attack }; if (T && T.pos.y < o.y) o.y = T.pos.y; if (id === 'zhuxian_jue') { o.L = Math.min(110, Math.max(30, d + (T ? T.radius : 0) + 12)); o.x = P.x; o.z = P.z; o.y = P.y; o.d = 0; }
+    zxCasts.push(o); _mzInk(K.ch); mzGlyph.k = 0.6; AUDIO.swordFlight(true); showToast(K.msg, 'gold'); updateHUD();
+  }
+  function clearZxCasts() { while (zxCasts.length) zxCasts.pop().fx.forEach((f) => _mzRel(f.mesh)); }
+  function updateZxCasts(dt, elapsed) {
+    for (const k in zxSkCd) if (zxSkCd[k] > 0) zxSkCd[k] = Math.max(0, zxSkCd[k] - dt); if (player.dead) { if (zxCasts.length) clearZxCasts(); return; }
+    const around = (x, z, r, m, atk) => _getAllAliveCombatTargets().forEach((T) => { if (T.ref.alive !== false && Math.hypot(T.pos.x - x, T.pos.z - z) < r + T.radius) T.hit(Math.max(1, Math.round(atk * m))); }), shake = (v) => { camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, v); };
+    const add = (o, name, r) => { const f = { mesh: bossFxMesh(name, _tjV(o.x, o.y, o.z), r), x: o.x, z: o.z, r, age: 0 }; o.fx.push(f); return f; }, sky = (T) => T && T.ref.alive !== false && !T.ref.gone;
+    for (let i = zxCasts.length - 1; i >= 0; i--) {
+      const o = zxCasts[i]; o.age += dt; const t = o.age; let end = 9; if (o.id !== 'zhuxian_jue' && sky(o.T)) { o.x = o.T.pos.x; o.z = o.T.pos.z; }
+      if (o.id === 'zhuxian_zhu') {
+        end = 2.7; if (o.n < 3 && t >= 0.1 + o.n * 0.5) { const f = add(o, 'ZxFall', o.n === 2 ? 20 : 15); f.m = o.n++ === 2 ? 5 : 4; f.mesh.rotation.y = Math.atan2(camera.position.x - o.x, camera.position.z - o.z); f.mesh.userData.pick(0, 1.1); }
+        for (const f of o.fx) { f.age += dt; f.mesh.userData.anim(f.age, 0.5, 1.5); f.mesh.visible = f.age < 1.5; if (!f.hit && f.age >= 0.5) { f.hit = 1; AUDIO.bossHeavySlam(); shake(f.m === 5 ? 4 : 2.4); _mzFlashFx('#ff4a2c', 0.22, 0.2); spawnBossVfx('zxBlast', _tjV(f.x, o.y, f.z), 1.2, { scale: f.r / 14 }); spawnBossVfx('zxShock', _tjV(f.x, o.y, f.z), 1.1, { R: f.r * 2.1, k: 0 }); around(f.x, f.z, f.r, f.m, o.atk); } }
+      } else if (o.id === 'zhuxian_lu') {
+        end = 3; if (o.n < 3 && t >= 0.05 + o.n * 0.55) { const f = add(o, 'ZxDome', 18); f.k = 0; f.last = o.n++ === 2; if (!o.sw) o.sw = [0, 1, 2, 3].map((q) => { const m = add(o, 'ZxSword' + q, 9); m.sw = q + 1; return m; }); }
+        for (const f of o.fx) { f.age += dt; if (f.sw) { const a = t * 5 + f.sw * Math.PI / 2, k = _sm(t / 0.25) * (1 - _sm((t - 1.75) / 0.3)); f.mesh.visible = k > 0.01; f.mesh.position.set(o.x + Math.sin(a) * 17 * k, o.y + 5 + Math.sin(t * 9 + f.sw) * 2.5, o.z + Math.cos(a) * 17 * k); f.mesh.rotation.set(0.15, a + Math.PI + Math.sin(t * 16 + f.sw) * 0.9, 0); f.mesh.scale.setScalar(9 * k + 0.01); f.mesh.userData.anim(t, 1); continue; }
+          f.mesh.userData.anim(f.age, 0.3, 0.26, 1.2); f.mesh.visible = f.age < 1.2; while (f.k < 6 && f.age >= 0.3 + f.k * 0.044) { f.k++; if (f.k % 3 === 1) AUDIO.swordWave(); shake(1.3); around(f.x, f.z, f.r, 0.72, o.atk); } // 每輪 36 刀＝6 下×6 刀
+          if (!f.b && f.age >= 0.6) { f.b = 1; AUDIO.bossHeavySlam(); shake(f.last ? 4 : 2); _mzFlashFx('#c45cff', 0.2, 0.2); spawnBossVfx('zxShock', _tjV(f.x, o.y, f.z), 1, { R: f.last ? 42 : 24, k: 1 }); if (f.last) for (const e of [-0.8, 0.8]) spawnBossVfx('zxCut', _tjV(f.x, o.y, f.z), 0.7, { R: 32, a: Math.atan2(camera.position.x - f.x, camera.position.z - f.z), t: e, x: -0.2, y: 9 }); } }
+      } else if (o.id === 'zhuxian_jue') {
+        end = 1.4; const s = Math.sin(o.ry), c = Math.cos(o.ry), pt = _tjV(o.x, o.y, o.z), line = (m) => _getAllAliveCombatTargets().forEach((T) => { const ex = T.pos.x - o.x, ez = T.pos.z - o.z, al = ex * s + ez * c, sd = Math.abs(ex * c - ez * s); if (T.ref.alive !== false && al > -T.radius && al < o.L + T.radius && sd < 8 + T.radius && Math.abs(T.pos.y - o.y) < 40) T.hit(Math.max(1, Math.round(o.atk * m))); });
+        if (t < 0.12) { player.invulnTimer = Math.max(player.invulnTimer || 0, 0.2); } else if (!o.n) { o.n = 1; o.go = 1; AUDIO.dash(); _mzFlashFx('#ffffff', 0.35, 0.18); shake(2.4); spawnBossVfx('zxDash', pt, 0.6, { L: o.L, W: 6 }).mesh.rotation.y = o.ry; spawnBossVfx('zxSlit', pt, 1.4, { L: o.L, W: 7 }).mesh.rotation.y = o.ry; line(8); }
+        if (o.go) { const st = Math.min(o.L - o.d, 500 * dt), wx = player.pos.x + s * st, wz = player.pos.z + c * st; o.d += st; player.pos.x = wx; player.pos.z = wz; world.resolveCollision(player.pos, 0.65); if (!(player.flightAltOffset > 0.5)) player.pos.y = world.getHeightAt(player.pos.x, player.pos.z); player.rotY = o.ry; player.dashTimer = 0; player.invulnTimer = Math.max(player.invulnTimer || 0, 0.4); if (player.meshData) player.meshData.root.position.copy(player.pos); if (o.d >= o.L - 0.01) { o.go = 0; spawnBossVfx('zxShock', player.pos, 0.9, { R: 18, k: 2 }); spawnBossVfx('zxCut', player.pos, 0.4, { R: 11, a: o.ry, t: 0.5, y: 2.6 }); } }
+        if (o.n === 1 && t >= 0.75) { o.n = 2; AUDIO.bossHeavySlam(); shake(2.6); _mzFlashFx('#b4f4ff', 0.2, 0.2); line(4); }
+      } else {
+        end = 2.6; if (!o.n) { o.n = 1; add(o, 'ZxPit', 18); } const f = o.fx[0]; f.age += dt; f.mesh.userData.anim(f.age, 0.45, 1.2, 2.5);
+        if (f.age < 1.2) _getAllAliveCombatTargets().forEach((T) => { const r = T.ref; if (T.isBoss || !r || !r.pos || r.alive === false) return; const ex = f.x - r.pos.x, ez = f.z - r.pos.z, q = Math.hypot(ex, ez); if (q > 34) return; r.rootedTimer = Math.max(r.rootedTimer || 0, 0.5); if (q > 1.5) { const v = Math.min(q - 1, 38 * dt) / q; r.pos.x += ex * v; r.pos.z += ez * v; } }); // 把小怪吸進坑裡
+        if (!f.a && f.age >= 0.45) { f.a = 1; AUDIO.bossHeavySlam(); shake(2.4); _mzFlashFx('#ffc23a', 0.18, 0.2); spawnBossVfx('tjDust', _tjV(f.x, o.y, f.z), 0.9, { R: 28 }); }
+        if (!f.b && f.age >= 1.2) { f.b = 1; AUDIO.bossHeavySlam(); shake(4); _mzFlashFx('#ffffff', 0.35, 0.2); spawnBossVfx('zxBlast', _tjV(f.x, o.y, f.z), 1.2, { scale: 1.3 }); spawnBossVfx('zxShock', _tjV(f.x, o.y, f.z), 1.2, { R: 38, k: 3 }); around(f.x, f.z, 20, 10, o.atk); }
+      }
+      if (t >= end && zxCasts[i] === o) { o.fx.forEach((f) => _mzRel(f.mesh)); zxCasts.splice(i, 1); }
+    }
   }
 
   // ── 玩家神通【究極法炮】：耗盡靈力凝成巨球，500×500、30 倍基傷（CD 90s）──
@@ -40268,6 +40334,7 @@
       const g = moziBoss, on = Boolean(g && g.alive && g.engaged), q = on ? Math.max(0.35, g.S) : 1, [cd, ch, cf] = mzUlt ? [190, 74, 78] : mzStar ? [120, 48, 76] : on ? ({ swords: [46, 15, 74], cannon: [34, 9, 72], domain: [48, 24, 74], jue: [50, 19, 74], zhu: [56, 19, 78], lu: [40, 17, 74], xian: [46, 21, 74] }[g.state] || (mzField ? [34, 22, 72] : [22, 6, 68])) : [16, 4, 66];
       goalSwDist = Math.max(goalSwDist, cd * q); goalSwH = Math.max(goalSwH, ch * q); goalFov = Math.max(goalFov, cf); goalFar = Math.max(goalFar, 2600);
     }
+    if (zxCasts.length && zxCasts.some((o) => o.age < 2)) { goalSwDist = Math.max(goalSwDist, 46); goalSwH = Math.max(goalSwH, 20); goalFov = Math.max(goalFov, 74); goalFar = Math.max(goalFar, 2000); }
     if (ultCannon) { goalSwDist = Math.max(goalSwDist, 110); goalSwH = Math.max(goalSwH, 60); goalFov = Math.max(goalFov, 78); goalFar = Math.max(goalFar, 2600); }
     if (voidCannon) { goalSwDist = Math.max(goalSwDist, 92); goalSwH = Math.max(goalSwH, 52); goalFov = Math.max(goalFov, 76); goalFar = Math.max(goalFar, 2400); }
     if (illusionSunActive) {
@@ -41929,7 +41996,10 @@
         if (costEl) costEl.textContent = '耗100·吹飛60公尺';
       } else if (abId === 'zhuxian_swords') {
         setSlotCd(0, 1);
-        if (costEl) costEl.textContent = state.zhuxianSwordsOff ? '被動·已收劍' : '被動·四劍護身';
+        if (costEl) costEl.textContent = state.zhuxianSwordsOff ? '已收劍·按0切換' : `${ZX_FORMS[state.zhuxianForm || 0]}·按0切換`;
+      } else if (ZX_SK[abId]) {
+        setSlotCd(zxSkCd[abId] || 0, ZX_SK[abId].cd);
+        if (costEl) costEl.textContent = `耗${ZX_SK[abId].cost}·${{ zhuxian_zhu: '帝劍連劈13倍', zhuxian_lu: '108刀13倍', zhuxian_jue: '衝斬12倍', zhuxian_xian: '塌陷10倍' }[abId]}`;
       } else if (abId === 'wind_pressure') {
         setSlotCd(player.skillWindPressureCooldown, 40.0);
         if (costEl) costEl.textContent = '耗240·全場壓制10秒';
@@ -44586,6 +44656,8 @@
         }
       } else if (e.code === 'Digit6') {
         performOneSwordOpensHeaven();
+      } else if (e.code === 'Digit0') {
+        if (!e.repeat) cycleZhuxianForm();
       } else if (e.code === 'Digit7') {
         useHpPill();
       } else if (e.code === 'Digit8') {

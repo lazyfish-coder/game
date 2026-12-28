@@ -524,7 +524,8 @@ window.World3D = (() => {
   // --------------------------------------------------------------------------
   const WD_TYPES = { block: 0, pave: 1, soil: 2, sand: 3, wood: 4, metal: 5, roof: 6, ice: 7, rock: 8, cloth: 9, leaf: 10, plaster: 11, floor: 12 };
   let _wdTex = null;
-  const _wdU = { uWDt: { value: null }, uWDTime: { value: 0 } };
+  const _wdCol = (h) => ({ value: THREE.Color ? new THREE.Color(h) : null });
+  const _wdU = { uWDt: { value: null }, uWDTime: { value: 0 }, uSkT: _wdCol(0x1d2a48), uSkG: _wdCol(0xc0673a), uSkF: _wdCol(0x2a3044) }; // uSk*：天頂／光暈／地平線色，供反射使用
 
   // 512² 無縫噪聲：R 雲狀雜訊、G 碎裂紋（0＝縫）、B 錯縫砌石（0＝縫，亮度＝每塊深淺）、A 纖維／刮痕
   function _wdNoiseTexture() {
@@ -573,10 +574,15 @@ window.World3D = (() => {
   };
   const _WD_BUMP = { block: 0.85, pave: 0.6, floor: 0.6, soil: 0.75, sand: 0.7, wood: 0.6, metal: 0.25, roof: 1, ice: 0.5, rock: 1.3, cloth: 0.35, leaf: 1.1, plaster: 0.4 };
 
+  // 各材質的飽和度壓縮、污漬、反射強度：漆、布、沙不會再像塑膠
+  const _WD_LOOK = { block: [.5, .5, .1], pave: [.5, .45, .3], soil: [.3, .3, .05], sand: [.42, .3, 0], wood: [.3, .5, .1], metal: [.34, .55, 1], roof: [.45, .55, .3], ice: [.45, .2, .8], rock: [.45, .5, .08], cloth: [.42, .5, 0], leaf: [.35, .3, .05], plaster: [.52, .6, .1], floor: [.45, .45, .55], inlay: [.5, .8, 0] };
   function _wdPatch(m, type) {
-    if (m.userData.wd || !_WD_FN[type]) return;
-    m.userData.wd = type; m.extensions = { derivatives: true }; const std = m.type === 'MeshStandardMaterial', basic = m.type === 'MeshBasicMaterial', mossy = /block|pave|soil|roof|rock/.test(type) && !basic;
+    if (m.userData.wd || !(_WD_FN[type] || type === 'inlay')) return;
+    m.userData.wd = type; m.extensions = { derivatives: true }; const std = m.type === 'MeshStandardMaterial', basic = m.type === 'MeshBasicMaterial', lam = m.type === 'MeshLambertMaterial', lit = std || lam, mossy = /block|pave|soil|roof|rock/.test(type) && !basic, [sat, grime, refl] = _WD_LOOK[type], f1 = (v) => v.toFixed(3);
+    if (/soil|sand|ice/.test(type) && m.map && m.map.wrapS === THREE.RepeatWrapping) { m.map.wrapS = m.map.wrapT = THREE.MirroredRepeatWrapping; m.map.needsUpdate = true; } // 鏡像重複，消除貼圖接縫
+    if (lam) { m.defines = Object.assign(m.defines || {}, { STANDARD: '' }); }
     m.onBeforeCompile = (sh) => {
+      if (lam) { const L = THREE.ShaderLib.standard; sh.vertexShader = L.vertexShader; sh.fragmentShader = L.fragmentShader; sh.uniforms.roughness = { value: type === 'metal' ? 0.42 : type === 'floor' ? 0.62 : 0.9 }; sh.uniforms.metalness = { value: type === 'metal' ? 0.6 : 0 }; } // Lambert 只在頂點打光，改走逐像素
       Object.assign(sh.uniforms, _wdU);
       sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
         { vec4 wq = vec4(transformed, 1.0); vec3 wn = normal;
@@ -584,24 +590,55 @@ window.World3D = (() => {
           wq = instanceMatrix * wq; wn = mat3(instanceMatrix) * wn;
         #endif
         vWP = (modelMatrix * wq).xyz; vWN = normalize(mat3(modelMatrix) * wn); }`);
-      sh.fragmentShader = `uniform sampler2D uWDt; varying vec3 vWP; varying vec3 vWN; float wdH; float wdC;
+      sh.fragmentShader = `uniform sampler2D uWDt; uniform vec3 uSkT, uSkG, uSkF; varying vec3 vWP; varying vec3 vWN; float wdH; float wdC; float wdF; float wdW;
         #define T(p) texture2D(uWDt, p)
-        void wd(vec2 q, bool up, out float h, out float c, out float moss, out float snow) { h = 0.0; c = 1.0; moss = 0.0; snow = 0.0; ${_WD_FN[type]} }
+        void wd(vec2 q, bool up, out float h, out float c, out float moss, out float snow) { h = 0.0; c = 1.0; moss = 0.0; snow = 0.0; ${_WD_FN[type] || 'vec4 a = T(q * 0.09); h = a.r; c = 0.7 + a.r * 0.5;'} }
         ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         { vec3 an = abs(vWN); bool up = an.y > 0.72; vec2 q = up ? vWP.xz : (an.x > an.z ? vWP.zy : vWP.xy);
           float h1, c1, mo, sn, h2, c2, m2, s2; wd(q, up, h1, c1, mo, sn);
-          float fd = exp(-length(vWP - cameraPosition) * ${/sand|soil|ice/.test(type) ? '0.012' : '0.016'});
-          wd(q + vec2(0.035, 0.06), up, h2, c2, m2, s2); float em = clamp((h1 - h2) * ${(_WD_BUMP[type] * 2.2).toFixed(2)}, -0.55, 0.55) * fd;
-          wdH = h1; wdC = c1; vec3 base = diffuseColor.rgb; float lum = dot(base, vec3(0.3, 0.6, 0.1));
+          float fd = exp(-length(vWP - cameraPosition) * ${/sand|soil|ice/.test(type) ? '0.012' : '0.016'}); wdF = fd;
+          wd(q + vec2(0.035, 0.06), up, h2, c2, m2, s2); float em = clamp((h1 - h2) * ${f1((_WD_BUMP[type] || 0.3) * (lit ? 1.1 : 2.2))}, -0.55, 0.55) * fd;
+          wdH = h1; wdC = c1; vec3 base = diffuseColor.rgb; float mxc = max(base.r, max(base.g, base.b)), mnc = min(base.r, min(base.g, base.b)), sa = (mxc - mnc) / (mxc + 0.001);
+          float lum = dot(base, vec3(0.3, 0.6, 0.1)); base = mix(base, vec3(lum), smoothstep(0.2, 0.9, sa) * ${f1(sat)}) * mix(1.0, 0.72, smoothstep(0.45, 1.0, mxc));
+          float g1 = T(q * 0.0131 + 0.17).r, g2 = up ? T(q * 0.047).r : T(vec2(q.x * 0.23, q.y * 0.017)).r; wdW = clamp((g1 * 0.55 + g2 * 0.45 - 0.36) * 3.2, 0.0, 1.0);
+          base *= mix(vec3(1.0), mix(vec3(0.5, 0.47, 0.43), vec3(1.08), wdW), ${f1(grime)});
           diffuseColor.rgb = base * mix(1.0, c1, 0.45 + 0.55 * fd) * (1.0 + em) + base * em * 0.25;
-          ${mossy ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.15, 0.06) * (0.5 + c1) * (0.35 + lum * 2.6), mo * smoothstep(-0.2, 0.7, vWN.y) * uMoss);' : ''}
+          ${mossy ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.13, 0.06) * (0.5 + c1) * (0.35 + lum * 2.6), mo * smoothstep(-0.2, 0.7, vWN.y) * uMoss);' : ''}
+          ${type === 'ice' ? 'diffuseColor.rgb *= up ? 0.8 : mix(0.62, 1.12, T(vWP.xz * 0.05 + vWP.y * 0.09).r);' : ''}
+          ${type === 'inlay' ? 'float wr = smoothstep(0.3, 0.56, T(q * 0.13).r * 0.6 + T(q * 0.61).r * 0.4); diffuseColor.rgb *= 0.62; diffuseColor.a *= 0.25 + 0.75 * wr;' : ''}
           ${type === 'ice' ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.64, 0.78) * (0.9 + em), sn * smoothstep(0.3, 0.9, vWN.y));' : ''} }`)
           .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-          roughnessFactor = clamp(roughnessFactor * (1.25 - wdC * 0.3), 0.08, 1.0);`);
+          roughnessFactor = clamp(roughnessFactor * (1.35 - wdC * 0.35) + (1.0 - wdW) * ${type === 'metal' ? '0.3' : '0.08'}, 0.12, 1.0);`)
+          .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          { float bh = wdH * ${f1((_WD_BUMP[type] || 0) * 0.085)}; vec3 bx = dFdx(vViewPosition), by = dFdy(vViewPosition), r1 = cross(by, normal), r2 = cross(normal, bx); float dt = dot(bx, r1);
+            vec3 gr = sign(dt) * (dFdx(bh) * r1 + dFdy(bh) * r2); normal = normalize(mix(normal, normalize(abs(dt) * normal + gr + normal * 1e-7), wdF)); }`)
+          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          { totalEmissiveRadiance *= ${type === 'metal' ? '0.4' : type === 'ice' || type === 'leaf' ? '0.7' : '0.55'} * (0.5 + wdC * 0.5);
+            vec3 vd = normalize(vWP - cameraPosition), wn = normalize(vWN + (normal.xyz - geometryNormal) * 0.6), rf = reflect(vd, wn); float fr = pow(1.0 - max(0.0, dot(-vd, wn)), 4.0), gl = 1.0 - roughnessFactor;
+            vec3 sk = mix(uSkF, uSkT, smoothstep(0.05, 0.8, rf.y)) + uSkG * exp(-abs(rf.y - 0.06) * 7.0) * 0.55; sk = mix(sk * 0.22, sk, smoothstep(-0.25, 0.1, rf.y));
+            ${type === 'metal' ? 'totalEmissiveRadiance += diffuseColor.rgb * (sk * 1.5 + 0.1) * (0.35 + gl) + sk * fr * 0.3 * gl;' : refl > 0 ? `totalEmissiveRadiance += sk * (0.04 + fr) * gl * gl * ${f1(refl * 1.6)};` : ''} }`);
       if (mossy) { sh.uniforms.uMoss = _wdMoss; sh.fragmentShader = 'uniform float uMoss;\n' + sh.fragmentShader; }
     };
     m.customProgramCacheKey = () => 'wd-' + type + (std ? 's' : basic ? 'b' : 'l');
     m.needsUpdate = true;
+  }
+
+  // 寫實水面：兩層流動波紋、菲涅耳反射天色、日光碎光、深淺變化
+  function _wdWater(m) {
+    if (m.userData.wd) return; m.userData.wd = 'water'; m.map = null; m.emissive.multiplyScalar(0.3); m.opacity = Math.max(m.opacity, 0.92); m.extensions = { derivatives: true };
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, _wdU); sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'uniform sampler2D uWDt; uniform float uWDTime; uniform vec3 uSkT, uSkG, uSkF; varying vec3 vWP;\n' + sh.fragmentShader.replace('#include <output_fragment>', 'WD_OUT').replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'WD_OUT').replace('WD_OUT', `
+        { vec2 q = vWP.xz; float t = uWDTime; vec3 vd = normalize(vWP - cameraPosition); float ds = length(vWP - cameraPosition), k = exp(-ds * 0.013);
+          vec2 a = q * 0.022 + vec2(t * 0.006, t * 0.011), b = q * 0.061 - vec2(t * 0.017, t * 0.004), c = q * 0.19 + vec2(-t * 0.02, t * 0.03);
+          #define W(o) (texture2D(uWDt, a + (o) * 0.022).r * 1.5 + texture2D(uWDt, b + (o) * 0.061).r * 0.8 + texture2D(uWDt, c + (o) * 0.19).r * 0.3)
+          float h = W(vec2(0.0)), hx = W(vec2(0.35, 0.0)), hz = W(vec2(0.0, 0.35)); vec3 n = normalize(vec3((h - hx) * 1.5 * (0.25 + k), 1.0, (h - hz) * 1.5 * (0.25 + k)));
+          vec3 r = reflect(vd, n); r.y = abs(r.y); float fr = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(-vd, n)), 4.0);
+          vec3 sk = mix(uSkF, uSkT, smoothstep(0.05, 0.7, r.y)) + uSkG * exp(-r.y * 7.0) * 0.5; float lu = dot(diffuse, vec3(0.3, 0.6, 0.1));
+          vec3 deep = mix(diffuse, vec3(lu), 0.35) * (0.28 + 0.4 * smoothstep(1.0, 1.7, h)); float s = pow(max(0.0, dot(r, normalize(vec3(-0.32, 0.36, -0.88)))), 220.0) + 0.35 * pow(max(0.0, dot(r, normalize(vec3(-0.34, 0.58, 0.24)))), 90.0);
+          float fm = smoothstep(1.62, 1.8, h) * k * 0.22; gl_FragColor = vec4(mix(deep, sk * 1.15, fr * 0.85) + (uSkG * 0.5 + 0.5) * s * 0.8 + fm, diffuseColor.a); }`);
+    };
+    m.customProgramCacheKey = () => 'wd-water'; m.needsUpdate = true;
   }
   const _wdMoss = { value: 1 };
 
@@ -615,12 +652,107 @@ window.World3D = (() => {
     return mx > 0.6 ? 'plaster' : 'block';
   }
 
+  // 發光小物（原本是純色三角錐／菱形）：錐 → 搖曳火焰，菱形／球 → 有明暗的燈籠
+  function _wdGlow(m, flame) {
+    if (m.userData.wdl) return; m.userData.wdl = 1; if (flame) { m.transparent = true; m.depthWrite = false; m.side = THREE.DoubleSide; }
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, _wdU); sh.vertexShader = 'uniform float uWDTime; varying vec3 vGN, vGV; varying float vGY; varying vec3 vGP;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+        vec3 gw = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vGY = uv.y; ${flame ? 'float gk = uv.y * uv.y; transformed.xz += vec2(sin(uWDTime * 7.0 + gw.x * 3.0 + uv.y * 5.0), cos(uWDTime * 6.1 + gw.z * 3.0 + uv.y * 4.0)) * gk * uFw; transformed.y += sin(uWDTime * 9.0 + gw.x + gw.z) * gk * uFw * 1.2;' : ''}
+        #include <project_vertex>
+        vGN = normalMatrix * normal; vGV = -mvPosition.xyz; vGP = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+      if (flame) { sh.uniforms.uFw = { value: 0.13 }; sh.vertexShader = 'uniform float uFw;\n' + sh.vertexShader; }
+      sh.fragmentShader = 'uniform sampler2D uWDt; uniform float uWDTime; varying vec3 vGN, vGV; varying float vGY; varying vec3 vGP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        { float nv = abs(dot(normalize(vGN), normalize(vGV))); ${flame ? `float n = texture2D(uWDt, vec2((vGP.x + vGP.z) * 0.33, vGP.y * 0.16 - uWDTime * 0.42)).r, k = smoothstep(0.05, 0.75, nv - (1.0 - n) * 0.35 - vGY * 0.25);
+          diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.0, 0.62, 0.45), mix(diffuseColor.rgb, vec3(1.0, 0.95, 0.8), 0.6) * 1.5, k * (1.0 - vGY * 0.75)); diffuseColor.a *= smoothstep(0.0, 0.3, nv - (1.0 - n) * 0.3 * (0.4 + vGY)) * 0.95;`
+          : 'float cap = smoothstep(0.4, 0.47, abs(vGY - 0.5)); diffuseColor.rgb *= (0.42 + 0.95 * pow(nv, 1.4)) * mix(1.0, 0.14, cap) * (0.86 + 0.14 * step(0.18, fract(vGY * 9.0)));'} }`);
+    };
+    m.customProgramCacheKey = () => (flame ? 'wd-flame' : 'wd-lamp'); m.needsUpdate = true;
+  }
+
+  // ── 積木幾何自動換成自然形體：松針／闊葉樹冠、岩山、巨石、飛簷屋頂、樹幹、圓滑柱身 ──
+  const _wdGeoCache = new Map(), _wdLeafMats = new Map(); let _wdLeafTex = null;
+  function _wdLeafTexture() { // 左半：松枝；右半：闊葉叢
+    if (_wdLeafTex) return _wdLeafTex; const S = 512, c = document.createElement('canvas'); c.width = S * 2; c.height = S; const g = c.getContext('2d'); let sd = 77; const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    const sh = (v) => { const k = Math.round(v * 255); return `rgb(${k},${k},${k})`; };
+    g.lineCap = 'round'; const twig = (x, y, a, L, w) => { const n = L / 5 | 0; for (let i = 0; i < n; i++) { const t = i / n, px = x + Math.cos(a) * L * t, py = y + Math.sin(a) * L * t, nl = (34 - t * 20) * (0.7 + r() * 0.5); for (const s of [-1, 1]) { const b = a + s * (0.75 + r() * 0.45); g.strokeStyle = sh(0.42 + r() * 0.5); g.lineWidth = 2.6; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(b) * nl, py + Math.sin(b) * nl); g.stroke(); } } g.strokeStyle = sh(0.3); g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); };
+    for (let i = 0; i < 9; i++) { const y = 30 + i * 48, L = 80 + i * 17; for (const s of [-1, 1]) twig(S / 2, S - y, -Math.PI / 2 + s * (1.15 - i * 0.05), 215 - i * 19 + r() * 20, 4); } twig(S / 2, S - 8, -Math.PI / 2, S - 40, 8);
+    for (let i = 0; i < 260; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 205, x = S * 1.5 + Math.cos(a) * d, y = S / 2 + Math.sin(a) * d, b = r() * 6.283, L = 24 + r() * 22; g.save(); g.translate(x, y); g.rotate(b); const k = 0.4 + r() * 0.55; g.fillStyle = sh(k); g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(0, -L * 0.62, L, 0); g.quadraticCurveTo(0, L * 0.62, -L, 0); g.fill(); g.strokeStyle = sh(k * 0.7); g.lineWidth = 1.6; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L, 0); g.stroke(); g.restore(); }
+    // 透明處填入平均色，避免縮小時出現黑白邊
+    const im = g.getImageData(0, 0, S * 2, S), D = im.data; for (let i = 0; i < D.length; i += 4) if (D[i + 3] < 8) D[i] = D[i + 1] = D[i + 2] = 130;
+    const t = new THREE.DataTexture(new Uint8Array(D.buffer), S * 2, S, THREE.RGBAFormat); t.flipY = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return (_wdLeafTex = t);
+  }
+  function _wdLeafMat(m) {
+    let L = _wdLeafMats.get(m); if (L) return L; const map = _wdLeafTexture(); L = new THREE.MeshLambertMaterial({ map, alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, color: m.color.clone().multiplyScalar(2.1), emissive: m.emissive ? m.emissive.clone() : 0, emissiveIntensity: (m.emissiveIntensity || 0) * 0.3 }); const hs = {}; L.color.getHSL(hs); L.color.setHSL(hs.h * 0.8 + 0.05, Math.min(0.38, hs.s * 0.62), Math.min(0.42, Math.max(0.2, hs.l)));
+    L.userData.wd = 'leaf'; L.onBeforeCompile = (sh) => { sh.uniforms.uT = _wdU.uWDTime; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { vec4 w0 = modelMatrix * vec4(position, 1.0); float w = sin(uT * 1.3 + w0.x * 0.35 + w0.z * 0.27) + 0.45 * sin(uT * 3.3 + w0.x * 1.1 + w0.y); transformed.xz += vec2(0.05, 0.035) * w * (0.4 + abs(uv.x - 0.5)); }`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>').replace('#include <lights_lambert_vertex>', '#include <lights_lambert_vertex>\n vLightBack = vLightFront; vIndirectBack = vIndirectFront;'); };
+    L.depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.42 }); _wdLeafMats.set(m, L); return L;
+  }
+  function _wdCardGeo(cards) { // cards：[中心, 右向量, 上向量, 右半?, 明暗, 法線]
+    const P = [], N = [], U = [], C = [], I = []; cards.forEach(([o, r, u, k, s, n], q) => { [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => { P.push(o[0] + r[0] * a + u[0] * b, o[1] + r[1] * a + u[1] * b, o[2] + r[2] * a + u[2] * b); N.push(...n); U.push(k * 0.5 + (a + 1) * 0.25, (b + 1) / 2); C.push(s, s, s); }); I.push(q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3); });
+    const g = new THREE.BufferGeometry(); [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['color', C, 3]].forEach(([k, a, n]) => g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), n))); g.setIndex(I); return g;
+  }
+  function _wdPineGeo(R, H, v) { // 錐形樹冠 → 輪生下垂松枝
+    const cards = [], rows = Math.max(4, Math.min(8, Math.round(H * 1.6))); for (let i = 0; i < rows; i++) { const t = i / rows, y = -H / 2 + H * t * 0.92, L = (R * (1 - t) * 1.18 + R * 0.12), n = 7 - (i / rows * 3 | 0); for (let j = 0; j < n; j++) { const a = (j + _wdHash(i, j, v) * 0.5 + (i % 2) * 0.5) / n * 6.283, dr = -0.24 - _wdHash(i, j, v + 5) * 0.22 + t * 0.35, c = Math.cos(a), s = Math.sin(a), k = L * (0.85 + _wdHash(i, j, v + 9) * 0.3), roll = (_wdHash(i, j, v + 3) - 0.5) * 0.7; cards.push([[c * k * 0.5, y + dr * k * 0.5 + 0.1, s * k * 0.5], [-s * k * 0.46, roll * k * 0.3, c * k * 0.46], [c * k * 0.5, dr * k * 0.5, s * k * 0.5], 0, 0.55 + t * 0.55 + _wdHash(i, j, v + 7) * 0.25, [c * 0.55, 0.8, s * 0.55]]); } }
+    for (let j = 0; j < 3; j++) { const a = j * 1.05 + v; cards.push([[0, H * 0.32, 0], [Math.cos(a) * R * 0.3, 0, Math.sin(a) * R * 0.3], [0, H * 0.26, 0], 0, 1.15, [0, 1, 0]]); } return _wdCardGeo(cards);
+  }
+  function _wdBushGeo(R, v) { // 團狀樹冠 → 闊葉叢
+    const cards = [], n = Math.round(Math.min(54, 26 + R * 5)); for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) / n * 1.85, q = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + v, d = [q * Math.cos(a), y, q * Math.sin(a)], k = R * (0.68 + _wdHash(i, v, 1) * 0.3), z = R * (0.36 + _wdHash(i, v, 2) * 0.18), b = _wdHash(i, v, 4) * 6.283, tx = [-Math.sin(a), 0, Math.cos(a)], ty = [-d[1] * Math.cos(a), q, -d[1] * Math.sin(a)], cb = Math.cos(b), sb = Math.sin(b), tl = (_wdHash(i, v, 6) - 0.5) * 1.3; const r = tx.map((e, j) => (e * cb + ty[j] * sb + d[j] * tl) * z), u = tx.map((e, j) => (-e * sb + ty[j] * cb) * z); cards.push([d.map((e, j) => e * k * (j === 1 ? 0.8 : 1)), r, u, 1, 0.5 + (y + 1) * 0.3 + _wdHash(i, v, 8) * 0.25, [d[0] * 0.8, d[1] * 0.8 + 0.4, d[2] * 0.8]]); } return _wdCardGeo(cards);
+  }
+  const _wdRidge = (x, y, z) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < 4; i++) { const n = _wdN3(x * f, y * f, z * f); s += (1 - Math.abs(n * 2 - 1)) * a; a *= 0.5; f *= 2.13; } return s; };
+  function _wdN3(x, y, z) { const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), f = (t) => t * t * (3 - 2 * t), u = f(x - X), v = f(y - Y), w = f(z - Z), h = (a, b, c) => _wdHash(X + a, Y + b, Z + c), l = (a, b, t) => a + (b - a) * t; return l(l(l(h(0, 0, 0), h(1, 0, 0), u), l(h(0, 1, 0), h(1, 1, 0), u), v), l(l(h(0, 0, 1), h(1, 0, 1), u), l(h(0, 1, 1), h(1, 1, 1), u), v), w); }
+  function _wdCragGeo(rt, rb, H, v, open) { // 錐／柱岩體 → 嶙峋山岩（底部與高度不變，碰撞照舊）
+    const g = new THREE.CylinderGeometry(rt, rb, H, 36, Math.min(26, Math.max(8, Math.round(H / rb * 9))), open), p = g.attributes.position, R = Math.max(rt, rb); for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const t = (y + H / 2) / H, r = Math.hypot(x, z); if (r < 1e-4 && t < 0.5) continue; const a = Math.atan2(z, x), k = 1.7, n = _wdRidge(Math.cos(a) * k + v * 7, y / R * 1.15, Math.sin(a) * k + v * 3), st = Math.round(n * 7) / 7 * 0.5 + n * 0.5, off = (st - 0.5) * R * 0.72 * (0.35 + 0.65 * Math.min(1, r / R + 0.25)); const e = r > 1e-4 ? (r + off * (t > 0.97 && rt > 0.1 ? 0.5 : 1)) / r : 0; x *= Math.max(0.12, e); z *= Math.max(0.12, e); if (t > 0.05) y += (n - 0.5) * H * 0.16 * (rt < 0.1 ? 1 : 0.35); p.setXYZ(i, x, y, z); }
+    const f = g.toNonIndexed(); g.computeVertexNormals(); const q = g.toNonIndexed(); f.computeVertexNormals(); const A = f.attributes.normal.array, B = q.attributes.normal.array; for (let i = 0; i < A.length; i++) A[i] = A[i] * 0.55 + B[i] * 0.45; f.setAttribute('position', q.attributes.position); return f;
+  }
+  function _wdBoulderGeo(R, v) { const g = new THREE.IcosahedronGeometry(R, 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / R, y = p.getY(i) / R, z = p.getZ(i) / R; let n = _wdRidge(x * 1.1 + v * 5, y * 1.1, z * 1.1 + v), c = 1; for (let k = 0; k < 7; k++) { const a = _wdHash(k, v, 1) * 6.283, e = _wdHash(k, v, 2) * 1.8 - 0.75, q = Math.sqrt(Math.max(0, 1 - e * e)), d = x * Math.cos(a) * q + y * e + z * Math.sin(a) * q, m = 0.62 + _wdHash(k, v, 3) * 0.24; if (d > m) c = Math.min(c, m / d); } c *= 0.94 + (n - 0.5) * 0.24; p.setXYZ(i, x * c * R * 1.1, y * c * R * 1.05, z * c * R * 1.1); } g.computeVertexNormals(); return g; } // 平面切削出岩石稜角
+  function _wdRoofGeo(R, H) { // 四角錐屋頂 → 凹曲飛簷、瓦壟、屋脊
+    const P = [], N = 40, M = 12, I = [], at = (s, i, t, li) => { const u = i / N * 2 - 1, a0 = Math.PI / 2 * s, e = 0.7071 * R * 1.07, q = Math.pow(Math.abs(u), 5) * t * t * t, k = e * t, x = u * k, z = k, y = H * (Math.pow(1 - t, 1.45) - 0.5) + q * R * 0.13 + li, c = Math.cos(a0 + Math.PI / 4), n = Math.sin(a0 + Math.PI / 4); return [x * c + z * n, y, -x * n + z * c]; };
+    for (let s = 0; s < 4; s++) { const b = P.length / 3; for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) P.push(...at(s, i, j / M, (i % 4 === 0 ? 0.03 : i % 4 === 2 ? 0 : 0.015) * R * 0.55 * (0.4 + j / M * 0.6))); for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = b + j * (N + 1) + i; I.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); }
+      const c = P.length / 3; for (let i = 0; i <= N; i++) { P.push(...at(s, i, 1, 0.02 * R)); P.push(...at(s, i, 0.985, -0.035 * R)); } for (let i = 0; i < N; i++) { const a = c + i * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+      const d = P.length / 3, w = 0.028 * R; for (let j = 0; j <= M; j++) { const t = j / M * 1.02, p = at(s, N, Math.min(1, t), 0), l = Math.hypot(p[0], p[2]) || 1, tx = -p[2] / l, tz = p[0] / l; [[-w, 0], [-w * 0.7, w * 1.9], [w * 0.7, w * 1.9], [w, 0]].forEach(([o, h]) => P.push(p[0] * (t > 1 ? 1.02 : 1) + tx * o, p[1] + h, p[2] * (t > 1 ? 1.02 : 1) + tz * o)); } for (let j = 0; j < M; j++) for (let i = 0; i < 3; i++) { const a = d + j * 4 + i; I.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); } const e = d + M * 4; I.push(e, e + 1, e + 2, e, e + 2, e + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+  }
+  function _wdShardGeo(R, H, v) { // 冰錐 → 一簇六角冰晶，尖端偏斜
+    const P = [], h = (i, k) => _wdHash(i, v, k), tri = (...t) => t.forEach((q) => P.push(...q)); const shard = (x, z, r, L, lx, lz, k) => { const n = 6, y0 = -H / 2, ring = (t, s) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.283 + k, q = r * s * (0.8 + h(i, k + 2) * 0.4); return [x + lx * t * L + Math.cos(a) * q, y0 + L * (t + (t > 0.5 ? (h(i, k + 5) - 0.5) * 0.16 : 0)), z + lz * t * L + Math.sin(a) * q]; }), A = ring(0, 1), B = ring(0.68, 0.74), tp = [x + lx * L + r * 0.25, y0 + L, z + lz * L]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; tri(A[i], B[i], A[j]); tri(A[j], B[i], B[j]); tri(B[i], tp, B[j]); } };
+    shard(0, 0, R * 0.72, H, 0, 0, 1); for (let i = 0; i < 5; i++) { const a = i * 1.257 + v, L = H * (0.28 + h(i, 9) * 0.36); shard(Math.cos(a) * R * 0.55, Math.sin(a) * R * 0.55, R * (0.26 + h(i, 11) * 0.2), L, Math.cos(a) * 0.34, Math.sin(a) * 0.34, i + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.computeVertexNormals(); return g;
+  }
+  function _wdTrunkGeo(rt, rb, H, v) { const g = new THREE.CylinderGeometry(rt, rb, H, 14, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = (y + H / 2) / H, a = Math.atan2(z, x), k = 1 + 0.13 * Math.sin(a * 5 + v + t * 3) * (1 - t * 0.6) + Math.pow(1 - t, 7) * (0.55 + 0.4 * Math.sin(a * 4 + v)); p.setXYZ(i, x * k + Math.sin(t * 4 + v) * rb * 0.28 * t * (1 - t) * 4, y, z * k + Math.cos(t * 3 + v) * rb * 0.22 * t * (1 - t) * 4); } g.computeVertexNormals(); return g; }
+  function _wdReshape(o) {
+    if (o.isMesh && !o.isInstancedMesh && !Array.isArray(o.material) && o.material.type === 'MeshBasicMaterial' && !o.material.map && o.material.blending === THREE.NormalBlending && o.geometry.parameters && !o.userData.wdg) {
+      const q = o.geometry.parameters, t = o.geometry.type.replace('Geometry', ''), once = (k, f) => { let n = _wdGeoCache.get(k); if (!n) { n = f(); _wdGeoCache.set(k, n); } o.userData.wdg = 1; o.geometry = n; };
+      const lathe = (pts) => new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), 16);
+      if (t === 'Cone' && q.height < 7 && q.radialSegments <= 8 && q.radialSegments > 4) { once(`fl${q.radius.toFixed(2)},${q.height.toFixed(2)}`, () => lathe([0, .08, .2, .34, .5, .66, .82, .94, 1.12].map((v, i) => [q.radius * [.25, .72, 1, 1.02, .82, .56, .3, .12, .001][i], (v - 0.5) * q.height]))); _wdGlow(o.material, true); return; }
+      if (t === 'Octahedron' && !o.material.transparent && q.radius < 1.3) { const r = q.radius; once(`la${r.toFixed(2)}`, () => lathe([[.001, -1.05], [.12, -1.05], [.42, -.92], [.44, -.84], [.72, -.6], [.86, -.25], [.88, .05], [.8, .4], [.6, .7], [.42, .86], [.42, .94], [.12, 1.05], [.001, 1.05]].map(([a, b]) => [a * r, b * r]))); _wdGlow(o.material, false); return; }
+      if (t === 'Sphere' && !o.material.transparent && q.radius < 1.6) { o.userData.wdg = 1; _wdGlow(o.material, false); return; }
+    }
+    if (o.isInstancedMesh || o.userData.wdg || Array.isArray(o.material) || !o.geometry.parameters) return; o.userData.wdg = 1;
+    const ty = o.material.userData.wd, g = o.geometry, T = g.type.replace('Geometry', ''), p = g.parameters, v = Math.abs(Math.round(o.position.x * 3 + o.position.z * 7)) % 5, full = !p.thetaLength || p.thetaLength > 6.28; if (!ty || ty === 'inlay' || ty === 'water') return;
+    const use = (k, f) => { const K = k + '|' + [p.radiusTop, p.radiusBottom, p.radius, p.height, p.tube, p.openEnded].map((q) => (typeof q === 'number' ? q.toFixed(2) : q ? 1 : '')).join(','); let n = _wdGeoCache.get(K); if (!n) { n = f(); _wdGeoCache.set(K, n); } o.geometry = n; };
+    const leafy = (k, f) => { use(k, f); const L = _wdLeafMat(o.material); o.material = L; o.customDepthMaterial = L.depthMat; };
+    if (ty === 'leaf') { if (T === 'Cone' && p.radialSegments < 12 && p.radius > 0.6) leafy('pine' + v, () => _wdPineGeo(p.radius, p.height, v)); else if (/Dodeca|Icosa|Octa|Sphere/.test(T) && p.radius > 0.5) leafy('bush' + v, () => _wdBushGeo(p.radius, v)); return; }
+    if (/Dodeca|Icosa/.test(T) && /rock|block|pave|sand|plaster|soil/.test(ty) && !p.detail && p.radius > 0.25) { use('bo' + v, () => _wdBoulderGeo(p.radius, v)); return; }
+    if (ty === 'rock' && /Cone|Cylinder/.test(T) && full && !p.openEnded && p.radialSegments <= 9 && Math.max(p.radius || 0, p.radiusBottom || 0) > 0.8) { use('cr' + v, () => _wdCragGeo(T === 'Cone' ? 0 : p.radiusTop, T === 'Cone' ? p.radius : p.radiusBottom, p.height, v)); return; }
+    if (ty === 'ice' && full && (T === 'Cone' || (T === 'Cylinder' && p.radiusTop < p.radiusBottom * 0.35)) && p.radialSegments <= 8 && p.height > 1) { use('sh' + v, () => _wdShardGeo(T === 'Cone' ? p.radius : p.radiusBottom, p.height, v)); return; }
+    if (ty === 'roof' && T === 'Cone' && p.radialSegments === 4 && full && !p.openEnded) { use('rf', () => _wdRoofGeo(p.radius, p.height)); return; }
+    if (T === 'Cylinder' && full && p.radialSegments < 16 && /wood|plaster|metal|cloth|leaf|block/.test(ty)) {
+      const r = Math.max(p.radiusTop, p.radiusBottom); if (ty === 'wood' && p.height > 3.5 && p.radiusTop < p.radiusBottom * 0.85 && !p.openEnded) { use('tr' + v, () => _wdTrunkGeo(p.radiusTop, p.radiusBottom, p.height, v)); return; }
+      if (r < 2.2 && p.height > r * 0.6) use('cy', () => new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, r > 0.5 ? 24 : 12, p.heightSegments, p.openEnded)); return;
+    }
+    if (T === 'Torus' && p.radialSegments < 9 && p.tubularSegments > 11) use('to' + Math.round((p.arc || 6.283) * 100), () => new THREE.TorusGeometry(p.radius, p.tube, 10, Math.max(40, p.tubularSegments), p.arc));
+  }
+
   // 走訪整個場景套用材質細節；特效類（透明、疊加、天空）一律跳過
   function wdApplyMaterials(root) {
     if (!_wdNoiseTexture()) return;
     root.traverse((o) => {
       if (!o.isMesh || !o.material || !o.geometry) return;
       (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+        if (m.userData && !m.userData.wd && !Array.isArray(o.material) && m.name !== 'd:none' && m.blending === THREE.NormalBlending && Math.abs(Math.abs(o.rotation.x) - Math.PI / 2) < 0.01) {
+          const c = m.color, gp = o.geometry.parameters || {};
+          if (m.type === 'MeshStandardMaterial' && m.transparent && /Plane|Circle/.test(o.geometry.type) && (gp.width * gp.height > 60 || gp.radius > 4) && c && c.b >= c.r) { _wdWater(m); return; }
+          if (m.type === 'MeshBasicMaterial' && !m.map && /Ring|Circle/.test(o.geometry.type)) { _wdPatch(m, 'inlay'); return; }
+        }
         if (!m.userData || m.userData.wd || (m.transparent && !/^d:/.test(m.name || '')) || m.blending !== THREE.NormalBlending || m.fog === false || m.isShaderMaterial) return;
         const nm = /^d:(\w+)/.exec(m.name || '');
         let type = nm ? nm[1] : null;
@@ -628,16 +760,17 @@ window.World3D = (() => {
         if (!type) type = _wdGuess(m);
         if (type && type !== 'none') _wdPatch(m, type);
       });
+      _wdReshape(o);
     });
   }
 
   // 分區氛圍：fog＝霧色（也是地平線顏色）、top／mid＝天頂與中段、glow＝落日或靈光、sky 天光、gnd 地面反光、sun 主光
   //   mtn 遠山剪影、cloud 雲量、star 星星、aur 極光、moss 青苔量
   const WD_MOODS = {
-    village: { fog: 0x2a3044, top: 0x070c1c, mid: 0x1d2a48, glow: 0xc0673a, sky: 0x94a6d6, gnd: 0x3a2e24, si: 0.82, sun: 0xffd2a0, li: 1.02, mtn: 1, cloud: 0.55, star: 1, aur: 0, moss: 1 },
-    wolf: { fog: 0x1f2b38, top: 0x050914, mid: 0x17263a, glow: 0x8c2f36, sky: 0x8fa6cc, gnd: 0x26302a, si: 0.8, sun: 0xcfdcff, li: 0.95, mtn: 1, cloud: 0.7, star: 0.8, aur: 0, moss: 1 },
+    village: { fog: 0x2a3044, top: 0x070c1c, mid: 0x1d2a48, glow: 0xc0673a, sky: 0x94a6d6, gnd: 0x3a2e24, si: 1.02, sun: 0xffd2a0, li: 1.02, mtn: 1, cloud: 0.55, star: 1, aur: 0, moss: 1 },
+    wolf: { fog: 0x1f2b38, top: 0x050914, mid: 0x17263a, glow: 0x8c2f36, sky: 0x8fa6cc, gnd: 0x26302a, si: 1.02, sun: 0xcfdcff, li: 0.95, mtn: 1, cloud: 0.7, star: 0.8, aur: 0, moss: 1 },
     market: { fog: 0x3a2d38, top: 0x0a0c1e, mid: 0x2b2740, glow: 0xe08040, sky: 0xb0a0c8, gnd: 0x4a3424, si: 0.82, sun: 0xffc890, li: 1.0, mtn: 1, cloud: 0.5, star: 0.9, aur: 0, moss: 0.4 },
-    cave: { fog: 0x17121f, top: 0x0b0812, mid: 0x140f1c, glow: 0x3a1c50, sky: 0x9a92c0, gnd: 0x241c2c, si: 0.8, sun: 0xd8c8ff, li: 0.8, mtn: 0, cloud: 0, star: 0, aur: 0, moss: 0.7 },
+    cave: { fog: 0x17121f, top: 0x0b0812, mid: 0x140f1c, glow: 0x3a1c50, sky: 0x9a92c0, gnd: 0x241c2c, si: 1.0, sun: 0xd8c8ff, li: 0.8, mtn: 0, cloud: 0, star: 0, aur: 0, moss: 0.7 },
     mist: { fog: 0x4a6474, top: 0x142438, mid: 0x36566c, glow: 0xe0b080, sky: 0xb4cce0, gnd: 0x3a4238, si: 0.86, sun: 0xffe6c4, li: 1.0, mtn: 1, cloud: 0.8, star: 0.25, aur: 0, moss: 1 },
     sea: { fog: 0x0f4658, top: 0x1c7a90, mid: 0x145a70, glow: 0x5fe0f0, sky: 0x9fe0f0, gnd: 0x14404c, si: 0.85, sun: 0xb8f4ff, li: 0.85, mtn: 0, cloud: 0.4, star: 0, aur: 0, moss: 0.6 },
     sect: { fog: 0x3d5f78, top: 0x12284a, mid: 0x2f5a80, glow: 0xffd8a0, sky: 0xb8d4f0, gnd: 0x38424c, si: 0.88, sun: 0xfff0d4, li: 1.02, mtn: 1, cloud: 1, star: 0.4, aur: 0.15, moss: 0.35 },
@@ -645,10 +778,10 @@ window.World3D = (() => {
     desert: { fog: 0xb0744a, top: 0x26305c, mid: 0x8a5a5e, glow: 0xffb45a, sky: 0xe0c0b0, gnd: 0x6a4428, si: 0.72, sun: 0xffcf98, li: 0.88, mtn: 0.7, cloud: 0.5, star: 0.25, aur: 0, moss: 0 },
     ruins: { fog: 0x4a321c, top: 0x20140a, mid: 0x38240f, glow: 0xffc060, sky: 0xe0c8a0, gnd: 0x4a3018, si: 0.72, sun: 0xffe0a8, li: 0.8, mtn: 0, cloud: 0, star: 0, aur: 0, moss: 0.1 },
     frost: { fog: 0x5a86a8, top: 0x081a3c, mid: 0x285a88, glow: 0xa0e0ff, sky: 0xb8dcff, gnd: 0x4a6880, si: 0.86, sun: 0xe4f4ff, li: 0.95, mtn: 1, cloud: 0.6, star: 0.9, aur: 1, moss: 0 },
-    swamp: { fog: 0x1c3630, top: 0x050d10, mid: 0x12302a, glow: 0x4a8a50, sky: 0x90c0a8, gnd: 0x1c2c20, si: 0.86, sun: 0xc8f0d0, li: 0.92, mtn: 0.8, cloud: 0.9, star: 0.3, aur: 0.1, moss: 1 },
+    swamp: { fog: 0x1c3630, top: 0x050d10, mid: 0x12302a, glow: 0x4a8a50, sky: 0x90c0a8, gnd: 0x1c2c20, si: 1.05, sun: 0xc8f0d0, li: 0.92, mtn: 0.8, cloud: 0.9, star: 0.3, aur: 0.1, moss: 1 },
     gold: { fog: 0x3a2a14, top: 0x0e0a14, mid: 0x2c2018, glow: 0xffb840, sky: 0xe0c890, gnd: 0x40301c, si: 0.82, sun: 0xffe0a0, li: 0.98, mtn: 0.6, cloud: 0.4, star: 1, aur: 0, moss: 0 },
     peak: { fog: 0x8a6a5c, top: 0x16244e, mid: 0x5a4a6c, glow: 0xffc868, sky: 0xd8c8d8, gnd: 0x54483c, si: 0.82, sun: 0xffe0b0, li: 1.02, mtn: 1, cloud: 1, star: 0.6, aur: 0, moss: 0.2 },
-    lava: { fog: 0x3c140a, top: 0x0c0406, mid: 0x2a0c08, glow: 0xff5a18, sky: 0xd89880, gnd: 0x5a2010, si: 0.8, sun: 0xffb080, li: 0.92, mtn: 0.8, cloud: 1, star: 0, aur: 0, moss: 0 },
+    lava: { fog: 0x3c140a, top: 0x0c0406, mid: 0x2a0c08, glow: 0xff5a18, sky: 0xd89880, gnd: 0x5a2010, si: 1.0, sun: 0xffb080, li: 0.92, mtn: 0.8, cloud: 1, star: 0, aur: 0, moss: 0 },
     palace: { fog: 0x3a2c5c, top: 0x0a0820, mid: 0x2c2054, glow: 0xffb878, sky: 0xc8b8f0, gnd: 0x443450, si: 0.84, sun: 0xffe4c0, li: 1.0, mtn: 0.5, cloud: 0.8, star: 1, aur: 0.5, moss: 0 },
     arctic: { fog: 0x34557a, top: 0x040a1e, mid: 0x15325a, glow: 0x5cc8c4, sky: 0x8fb4e0, gnd: 0x2c4260, si: 0.6, sun: 0xe6eeff, li: 0.8, mtn: 1, cloud: 0.45, star: 1, aur: 1, moss: 0 },
     tianji: { fog: 0x3a4a5c, top: 0x070d1c, mid: 0x1c3046, glow: 0xe0954a, sky: 0xb0c4dc, gnd: 0x4a3c2a, si: 0.92, sun: 0xffdcae, li: 1.05, mtn: 0.6, cloud: 0.9, star: 1, aur: 0.3, moss: 0 },
@@ -851,16 +984,16 @@ window.World3D = (() => {
     const dirLight = new THREE.DirectionalLight(0xffd2a0, 0.98);
     dirLight.position.set(-38, 66, 26);
     dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 512;
-    dirLight.shadow.mapSize.height = 512;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
     dirLight.shadow.camera.near = 10;
     dirLight.shadow.camera.far = 165;
-    const sd = 40;
+    const sd = 46;
     dirLight.shadow.camera.left = -sd;
     dirLight.shadow.camera.right = sd;
     dirLight.shadow.camera.top = sd;
     dirLight.shadow.camera.bottom = -sd;
-    dirLight.shadow.bias = -0.0007;
+    dirLight.shadow.bias = -0.0009; dirLight.shadow.normalBias = 0.06;
     scene.add(dirLight);
     scene.add(dirLight.target);
 
@@ -4699,7 +4832,7 @@ window.World3D = (() => {
         dg.fillStyle = '#c99752';
         dg.fillRect(0, 0, 512, 512);
         for (let y = 0; y < 512; y += 14) {
-          dg.strokeStyle = y % 28 === 0 ? 'rgba(246, 212, 138, 0.34)' : 'rgba(138, 86, 36, 0.28)';
+          dg.strokeStyle = y % 28 === 0 ? 'rgba(236, 206, 148, 0.1)' : 'rgba(138, 96, 56, 0.09)';
           dg.lineWidth = 4;
           dg.beginPath();
           for (let x = 0; x <= 512; x += 32) {
@@ -4707,10 +4840,6 @@ window.World3D = (() => {
             if (x === 0) dg.moveTo(x, wy); else dg.lineTo(x, wy);
           }
           dg.stroke();
-        }
-        for (let i = 0; i < 1800; i++) {
-          dg.fillStyle = i % 2 === 0 ? 'rgba(255, 232, 172, 0.16)' : 'rgba(110, 62, 22, 0.18)';
-          dg.fillRect((i * 73) % 512, (i * 139) % 512, 3, 2);
         }
         const t = new THREE.CanvasTexture(dc);
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -8152,11 +8281,10 @@ window.World3D = (() => {
           g.add(cone);
         }
       } else {
-        for (let i = 0; i < 2; i++) {
-          const b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.13, 2.2, 5), charredMat);
-          b.position.set(i === 0 ? 0.72 : -0.68, h * 0.72, 0);
-          b.rotation.z = i === 0 ? -0.92 : 0.86;
-          g.add(b);
+        for (let i = 0; i < (THREE.Quaternion ? 9 : 0); i++) { // 枯枝：主枝向外上揚，末端再分岔
+          const a = i * 2.4, t = 0.42 + i * 0.065, L = 2.5 - i * 0.16, up = 0.55 + (i % 3) * 0.2, dir = new THREE.Vector3(Math.cos(a), up, Math.sin(a)).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+          const b = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.1 - i * 0.006, L, 6), charredMat); b.position.set(0, h * t, 0).addScaledVector(dir, L / 2); b.quaternion.copy(q); g.add(b);
+          const d2 = new THREE.Vector3(Math.cos(a + 0.9), up + 0.5, Math.sin(a + 0.9)).normalize(), c = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.045, L * 0.6, 5), charredMat); c.position.set(0, h * t, 0).addScaledVector(dir, L * 0.6).addScaledVector(d2, L * 0.3); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d2); g.add(c);
         }
       }
       scene.add(g);
@@ -8172,6 +8300,7 @@ window.World3D = (() => {
         stalk.position.set((Math.random() - 0.5) * 2.2, bh / 2, (Math.random() - 0.5) * 2.2);
         stalk.rotation.z = (Math.random() - 0.5) * 0.12;
         g.add(stalk);
+        for (let k = 0; k < 3; k++) { const lf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75 + k * 0.12, 0), pineLeafMat); lf.position.set(stalk.position.x + (Math.random() - 0.5) * 0.9, bh * (0.98 - k * 0.17), stalk.position.z + (Math.random() - 0.5) * 0.9); lf.scale.y = 0.8; g.add(lf); }
       }
       scene.add(g);
       obstacles.push({ x, z, r: 1.25, camH: 8.0 });
@@ -8382,6 +8511,11 @@ window.World3D = (() => {
     wdApplyMaterials(scene);
     if (scene.userData.ch4ZoneGroups) Object.values(scene.userData.ch4ZoneGroups).forEach((g) => { if (g) wdApplyMaterials(g); });
     if (Array.isArray(scene.userData.extraCullables)) scene.userData.extraCullables.forEach((ec) => { if (ec && ec.obj) wdApplyMaterials(ec.obj); });
+    // 陰影：不透明的實體全部投影與受影；大片天花板、地坪不投影，室內才不會整間變黑
+    if (THREE.DataTexture) { const seen = new Set(), mark = (root) => root && root.traverse((o) => {
+      if (!o.isMesh || !o.material || Array.isArray(o.material) || !o.material.userData.wd || seen.has(o)) return; seen.add(o); const k = o.material.userData.wd; if (k === 'water' || k === 'inlay' || o.material.type === 'MeshBasicMaterial') return; o.receiveShadow = true; if (o.isInstancedMesh) return;
+      tmpBox.setFromObject(o); const w = tmpBox.max.x - tmpBox.min.x, d = tmpBox.max.z - tmpBox.min.z, h = tmpBox.max.y - tmpBox.min.y, big = Math.max(w, d), mn = Math.min(w, d); o.castShadow = h > 0.35 && !(mn > 13 && h < mn * 0.6) && !(big > 46) && h < 60; });
+      mark(scene); if (scene.userData.ch4ZoneGroups) Object.values(scene.userData.ch4ZoneGroups).forEach(mark); (scene.userData.extraCullables || []).forEach((e) => mark(e && e.obj)); }
     const gArr = groundGeo.attributes.position.array, gdx = 720 / 96, gdz = 2760 / 280;
     const wdGroundY = (x, z) => { // 與畫面上的粗網格地形同高，草才不會浮空
       const u = (x + 455) / gdx, v = (z + 2560) / gdz; if (u < 0 || u >= 96 || v < 0 || v >= 280 || (z < -1300 && z > -2700)) return getHeightAt(x, z);
@@ -8427,6 +8561,7 @@ window.World3D = (() => {
       scene.fog.color.lerp(c.fog, k); hemiLight.color.lerp(c.sky, k); hemiLight.groundColor.lerp(c.gnd, k); dirLight.color.lerp(c.sun, k);
       hemiLight.intensity += (m.si - hemiLight.intensity) * k; dirLight.intensity += (m.li - dirLight.intensity) * k; _wdMoss.value += (m.moss - _wdMoss.value) * k;
       const u = wdSky.userData.u; u.uFog.value.copy(scene.fog.color); u.uTop.value.lerp(c.top, k); u.uMid.value.lerp(c.mid, k); u.uGlow.value.lerp(c.glow, k);
+      _wdU.uSkT.value.copy(u.uMid.value).lerp(u.uTop.value, 0.35); _wdU.uSkG.value.copy(u.uGlow.value); _wdU.uSkF.value.copy(scene.fog.color);
       [['uMtn', 'mtn'], ['uCloud', 'cloud'], ['uStar', 'star'], ['uAur', 'aur']].forEach(([a, b]) => { u[a].value += (m[b] - u[a].value) * k; });
       if (wdPlants) wdPlants(fx, fz, name);
     }

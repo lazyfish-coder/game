@@ -44726,7 +44726,7 @@
       attack() { if (mammothCine.active || empressTaixuDomainAnim.active) return; const T = _touchTarget(11); if (T && !player.dead) player.rotY = Math.atan2(T.pos.x - player.pos.x, T.pos.z - player.pos.z); performBasicAttack(); }, // 自動面向身邊的敵人
       dash() { if (!mammothCine.active && !empressTaixuDomainAnim.active) performDash(); },
       // 手機：降低解析度、關陰影；切回電腦時還原
-      enable(on) { this.on = on; this.x = this.y = 0; if (!renderer) return; renderScale = Math.min(window.devicePixelRatio || 1, on ? 1.25 : 1.5); renderer.setPixelRatio(renderScale); scene.traverse((o) => { if (o.isDirectionalLight) o.castShadow = !on; }); }
+      enable(on) { this.on = on; this.x = this.y = 0; if (!renderer) return; renderScale = Math.min(window.devicePixelRatio || 1, on ? 1.25 : 1.5); renderer.setPixelRatio(renderScale); if (window.RenderFX) window.RenderFX.level = on ? 1 : 2; scene.traverse((o) => { if (o.isDirectionalLight) o.castShadow = !on; }); }
     };
     // 全視窗攔截右鍵選單，讓「一直按住滑鼠右鍵移動」在畫面任何位置都能順暢控制視角
     window.addEventListener('contextmenu', (e) => {
@@ -46190,12 +46190,12 @@
       : null;
     camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 220);
 
-    renderer = new THREE.WebGLRenderer({ antialias: window.GAME_DEVICE !== 'mobile', powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ antialias: !window.RenderFX, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderScale = Math.min(window.devicePixelRatio || 1, 1.5); // 高解析螢幕較銳利；跑不動時 animate() 會自動降
     renderer.setPixelRatio(renderScale);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
     document.getElementById('webgl-container').appendChild(renderer.domElement);
@@ -46465,9 +46465,10 @@
   // 畫質自動調整：連續 90 格平均低於約 45 FPS 就降一級解析度（最低 1.0，本次遊玩不再升回）
   let renderScale = 1, _rsSum = 0, _rsN = 0;
   function tuneRenderScale(dt) {
-    const lo = window.GameTouch && window.GameTouch.on ? 0.75 : 1; if (!gameStarted || renderScale <= lo) return; // 手機可再降
+    const lo = window.GameTouch && window.GameTouch.on ? 0.75 : 1; if (!gameStarted || (renderScale <= lo && !(window.RenderFX && window.RenderFX.level > 1))) return; // 手機可再降
     _rsSum += dt; if (++_rsN < 90) return;
-    if (_rsSum / _rsN > 0.022) { renderScale = Math.max(lo, renderScale - 0.25); renderer.setPixelRatio(renderScale); }
+    if (_rsSum / _rsN > 0.022 && window.RenderFX && window.RenderFX.level > 1 && renderScale <= 1.25) window.RenderFX.level = 1; // 先關接觸陰影，再降解析度
+    else if (_rsSum / _rsN > 0.022) { renderScale = Math.max(lo, renderScale - 0.25); renderer.setPixelRatio(renderScale); }
     _rsSum = 0; _rsN = 0;
   }
 
@@ -46476,7 +46477,7 @@
     const dt = Math.min(0.05, clock.getDelta());
     tuneRenderScale(dt);
     shadowFrameToggle = (shadowFrameToggle + 1) & 3;
-    if (renderer && shadowFrameToggle === 0 && (!gameStarted || player.pos.z > -2365)) {
+    if (renderer && (shadowFrameToggle & 1) === 0) {
       renderer.shadowMap.needsUpdate = true;
     }
 
@@ -46825,7 +46826,7 @@
     }
 
     const warmed = _prewarmBuddhaFx();
-    renderer.render(scene, camera);
+    if (window.RenderFX) window.RenderFX.render(renderer, scene, camera); else renderer.render(scene, camera);
     if (warmed) _releaseEmpressMesh(warmed);
   }
 

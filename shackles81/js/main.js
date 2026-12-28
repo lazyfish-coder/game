@@ -152,7 +152,7 @@
     shengdiUnlocked: false,           // 第六章・九天十地・中州聖地（擊敗墨子淵後，臺邊金色巨門按 9）
     shengdiIntroSeen: false,
     jingangIntroSeen: false,
-    jingangDefeated: 0,               // 擊敗【大雷音寺護法・怒目金剛（2000萬血）】次數
+    jingangDefeated: 0,               // 擊敗【大雷音寺護法・怒目金剛（500萬血）】次數
     jingangShacklesBroken: false,     // 再開 27 道枷鎖（八十一道全開）
     worldDomainUnlocked: false,       // 【世界領域】
     tianjiScroll: false,              // 《天機卷宗》：太一聖主、紫霄劍尊、大雷音寺首座

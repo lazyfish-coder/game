@@ -2157,7 +2157,7 @@ window.GAME_DATA = (() => {
       name: '大雷音寺護法・怒目金剛',
       shortName: '怒目金剛',
       title: '【登天台】鎮守山門的體修巔峰・佛光護體，刀槍不入',
-      maxHp: 20000000,
+      maxHp: 5000000,
       exp: 40000000,
       spiritStones: 90000000,
       moveSpeed: 24.0,

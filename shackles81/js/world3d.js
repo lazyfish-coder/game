@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -760, maxX: 9480, minZ: -9600, maxZ: 520 };
+  const WORLD_BOUNDS = { minX: -760, maxX: 13300, minZ: -9600, maxZ: 520 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -110,7 +110,20 @@ window.World3D = (() => {
   const ICE_PALACE_GATE = { x: 3678, z: -7450 };
   // 天機閣・機關城：冰晶宮殿以東的浮空城；長街（gateX→cityX1）通往天工演武場（圓形，機關戰車玄武）
   const TIANJI = { x: 5600, z: -7450, y: 20.0, gateX: 5000, cityX1: 5660, arenaX: 6020, arenaR: 372, inX: 7300, inR: 230, zxX: 9000, zxR: 380 };
-  const isInTianji = (x, z) => x >= 4600, isInNeige = (x, z) => x >= 6800 && x < 8200, isInZhuxian = (x, z) => x >= 8200; // 天機內閣、誅仙臺也算天機閣的一部分
+  const isInTianji = (x, z) => x >= 4600 && x < 10200, isInNeige = (x, z) => x >= 6800 && x < 8200, isInZhuxian = (x, z) => x >= 8200 && x < 10200; // 天機內閣、誅仙臺也算天機閣的一部分
+  const WORLD_DOMAIN_ARENA = { x: -300, z: -9420, y: 10.0, radius: 78 }; // 玩家【世界領域】
+  // 第六章・九天十地・中州聖地：入口廣場 → 三座平台（仙門弟子／大妖／天驕）→ 登天台；座標相對 SHENG.x，沿 +x 一路往上
+  const SHENG = { x: 11000, z: -7450, y: 20, R0: 62, w: 34, w2: 46, pr: 100, P: [{ x: 300, y: 60 }, { x: 650, y: 105 }, { x: 1000, y: 150 }], top: { x: 1590, y: 215, R: 280 }, gateX: 1330, st: [[58, 204, 34], [396, 554, 34], [746, 904, 34], [1096, 1314, 46]] };
+  SHENG.h = (x) => { for (let i = 0; i < 4; i++) { const [a, b] = SHENG.st[i], y0 = i ? SHENG.P[i - 1].y : SHENG.y, y1 = i < 3 ? SHENG.P[i].y : SHENG.top.y; if (x <= a) return y0; if (x < b) return y0 + (y1 - y0) * (x - a) / (b - a); } return SHENG.top.y; };
+  SHENG.ax = SHENG.x + SHENG.top.x; // 登天台中心
+  const isInSheng = (x, z) => x >= 10200, isInDengtian = (x, z) => x >= SHENG.x + SHENG.gateX - 20;
+  // 可走範圍：四段階梯 ∪ 四個圓臺，取最近的一個投影回去
+  function clampSheng(p, r) {
+    const X = p.x - SHENG.x, Z = p.z - SHENG.z, L = [[0, SHENG.R0], ...SHENG.P.map((q) => [q.x, SHENG.pr]), [SHENG.top.x, SHENG.top.R - 3]]; let best = null, bd = 1e9; const tryP = (x, z) => { const d = Math.hypot(x - X, z - Z); if (d < bd) { bd = d; best = [x, z]; } };
+    for (const [cx, R] of L) { const d = Math.hypot(X - cx, Z); if (d <= R - r) return; tryP(cx + (X - cx) / d * (R - r), Z / d * (R - r)); }
+    for (const [a, b, w] of SHENG.st) { const x = Math.max(a - 12, Math.min(b + 12, X)), z = Math.max(-w + r, Math.min(w - r, Z)); if (x === X && z === Z) return; tryP(x, z); }
+    p.x = SHENG.x + best[0]; p.z = SHENG.z + best[1];
+  }
   const isInIcePalace = (x, z) => x >= 2700 && x < 4600 && z < -8150 && z > -8900;
   const isInIceField = (x, z) => x >= 2700 && x < 4600 && Math.abs(z - ICE_FIELD.z) <= 700;
   const isInAntarctic = (x, z) => x >= 2700 && x < 4600 && z <= -8900;
@@ -178,6 +191,7 @@ window.World3D = (() => {
   // --------------------------------------------------------------------------
   function getHeightAt(x, z) {
     if (isInTianji(x, z)) return TIANJI.y;
+    if (isInSheng(x, z)) return SHENG.h(x - SHENG.x);
     // 0-gold. 新手村重生點正後方【隱蔽曲折山縫小路】(z: 104..225) 與群山環抱之【妖族護族機關・黃金神殿核心】(z >= 225)
     if (z >= 220) {
       return 2.0;
@@ -786,9 +800,11 @@ window.World3D = (() => {
     arctic: { fog: 0x34557a, top: 0x040a1e, mid: 0x15325a, glow: 0x5cc8c4, sky: 0x8fb4e0, gnd: 0x2c4260, si: 0.6, sun: 0xe6eeff, li: 0.8, mtn: 1, cloud: 0.45, star: 1, aur: 1, moss: 0 },
     tianji: { fog: 0x3a4a5c, top: 0x070d1c, mid: 0x1c3046, glow: 0xe0954a, sky: 0xb0c4dc, gnd: 0x4a3c2a, si: 0.92, sun: 0xffdcae, li: 1.05, mtn: 0.6, cloud: 0.9, star: 1, aur: 0.3, moss: 0 },
     zhuxian: { fog: 0x3c1a22, top: 0x07040e, mid: 0x2a0e1c, glow: 0xff5a30, sky: 0xd8b0b8, gnd: 0x4a2824, si: 0.95, sun: 0xffd0b0, li: 1.08, mtn: 0.4, cloud: 1, star: 1, aur: 0.15, moss: 0 },
+    sheng: { fog: 0xc9b596, top: 0x2f5c9c, mid: 0x7fa4cc, glow: 0xffcf80, sky: 0xc4d4ee, gnd: 0x8a7a62, si: 0.78, sun: 0xffe2b0, li: 1.12, mtn: 0, cloud: 0.75, star: 0, aur: 0, moss: 0.15 },
     domain: { fog: 0x151a26, top: 0x080c18, mid: 0x162035, glow: 0x613d30, sky: 0x90a4d0, gnd: 0x332820, si: 0.78, sun: 0xffd2a0, li: 0.98, mtn: 0, cloud: 0.3, star: 1, aur: 0, moss: 0 }
   };
   function wdMoodAt(x, z) {
+    if (isInSheng(x, z)) return 'sheng';
     if (isInZhuxian(x, z)) return 'zhuxian';
     if (isInTianji(x, z)) return 'tianji';
     if (isInIceField(x, z) || isInAntarctic(x, z) || isInIcePalace(x, z)) return 'arctic';
@@ -7905,10 +7921,14 @@ window.World3D = (() => {
       for (const k in TB) { const B = TB[k]; if (!B.P.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(B.P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(B.N), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(B.U), 2)); const m = new THREE.Mesh(g, B.mat); m.frustumCulled = false; (k === 'zxring' ? zxWheel : zxGroup).add(m); B.P = B.N = B.U = null; }
       const zxMist = tjMist.clone(); zxMist.color.setHex(0x8a3a34); for (let i = 0; i < 30; i++) { const m = put(zxGroup, gCirc, zxMist, Math.cos(i * 2.4) * (ZR + 90 + ihs(i) * 480), -60 - ihs(i + 8) * 70, Math.sin(i * 2.4) * (ZR + 90 + ihs(i) * 480), 240 + ihs(i + 4) * 240, 1, 170); m.rotation.y = i; }
       const mzPortalA = mkPortal(); mzPortalA.position.set(NR - 9, 0, 0); mzPortalA.rotation.y = -Math.PI / 2; mzPortalA.visible = false; neigeGroup.add(mzPortalA); const mzPortalB = mkPortal(); mzPortalB.position.set(-ZR + 10, 0, 0); mzPortalB.rotation.y = Math.PI / 2; zxGroup.add(mzPortalB); scene.add(zxGroup);
-      scene.userData.iceWorldAnim = { tianjiGate: tjPortalA, neigeGate: mgPortalA, zhuxianGate: mzPortalA, portal: icePortalA, palaceGate: icePortalC, spin: icePortalSpin, update(dt, el, fx, fy, fz) {
+      const shengGate = window.Shengdi3D ? window.Shengdi3D.gate() : new THREE.Group(); shengGate.position.set(ZR - 16, 0, 0); shengGate.rotation.y = -Math.PI / 2; shengGate.visible = false; zxGroup.add(shengGate); // 擊敗墨子淵後在他背後升起的金色巨門
+      const shengGroup = window.Shengdi3D ? window.Shengdi3D.build(scene, SHENG) : null, worldDomGroup = window.Shengdi3D ? window.Shengdi3D.domain(scene, WORLD_DOMAIN_ARENA) : null;
+      scene.userData.iceWorldAnim = { tianjiGate: tjPortalA, neigeGate: mgPortalA, zhuxianGate: mzPortalA, shengGate, shengGroup, worldDomGroup, portal: icePortalA, palaceGate: icePortalC, spin: icePortalSpin, update(dt, el, fx, fy, fz) {
         for (let i = 0; i < snN; i++) { const j = i * 3, k = 0.6 + (i % 7) * 0.13; snP[j] = wrap(snP[j] - (15 + Math.sin(el * 0.4) * 7) * k * dt, fx, 75); snP[j + 1] = wrap(snP[j + 1] - 7.5 * k * dt, fy + 22, 30); snP[j + 2] = wrap(snP[j + 2] + Math.sin(el * 0.9 + i) * 3.4 * dt, fz, 75); }
         snG.attributes.position.needsUpdate = true; this.t = el;
-        if (isInZhuxian(fx, fz)) { zxWheel.rotation.y = el * 0.09; zxCore[0].material.opacity = 0.7 + 0.2 * Math.sin(el * 1.7); return; }
+        if (worldDomGroup && worldDomGroup.visible) worldDomGroup.userData.tick(el);
+        if (isInSheng(fx, fz)) { if (shengGroup) shengGroup.userData.tick(el, dt); return; }
+        if (isInZhuxian(fx, fz)) { if (shengGate.visible && shengGate.userData.tick) shengGate.userData.tick(el); zxWheel.rotation.y = el * 0.09; zxCore[0].material.opacity = 0.7 + 0.2 * Math.sin(el * 1.7); return; }
         if (isInNeige(fx, fz)) { nRing.forEach((g, i) => { g.rotation.z += dt * (0.14 + i * 0.05) * (i % 2 ? -1 : 1); }); nArm.rotation.y = el * 0.08; return; }
         if (isInTianji(fx, fz)) { tjSpin2.forEach(([g, v]) => { g.rotation.z += v * dt; }); arm2.forEach((g, i) => { g.rotation.z += dt * (0.12 + i * 0.05) * (i % 2 ? -1 : 1); }); armil.rotation.y = el * 0.07; return; }
         if (isInIcePalace(fx, fz)) { pHalo.rotation.z += dt * 0.06; pSpin.forEach(([m, y, i]) => { m.position.y = y + Math.sin(el * 0.6 + i) * 0.7; m.rotation.y = el * 0.25 + i; }); return; }
@@ -7916,7 +7936,7 @@ window.World3D = (() => {
       }, snow };
 
       scene.add(volcanoCoreGroup, kalpaFireGroup);
-      scene.userData.ch4ZoneGroups = { yaozuInnerGroup, rocPeakGroup, volcanoCoreGroup, kalpaFireGroup, empressPalaceGroup, taixuIllusionGroup, iceFieldGroup, antarcticGroup, icePalaceGroup, tianjiGroup, neigeGroup, zxGroup };
+      scene.userData.ch4ZoneGroups = { yaozuInnerGroup, rocPeakGroup, volcanoCoreGroup, kalpaFireGroup, empressPalaceGroup, taixuIllusionGroup, iceFieldGroup, antarcticGroup, icePalaceGroup, tianjiGroup, neigeGroup, zxGroup, shengGroup, worldDomGroup };
       scene.userData.volcanoWorldAnim = { volcanoLavaTex, dbBeacon, cauldronFlame, cauldronRingA, cauldronRingB, kfWall, kfSkyHalo };
 
       scene.add(yaozuInnerGroup);
@@ -8531,7 +8551,7 @@ window.World3D = (() => {
     });
     const wdBlocked = (x, z, mood) => {
       const ax = Math.abs(x);
-      if (mood === 'tianji' || mood === 'zhuxian') return true;
+      if (mood === 'tianji' || mood === 'zhuxian' || mood === 'sheng') return true;
       if (mood === 'village') { if (ax < (z > 102 ? 0 : 4.4) || (z < -20 && z > -142 && ax < 47) || Math.hypot(x - PLAZA_CENTER.x, z - PLAZA_CENTER.z) < 14 || Math.hypot(x, z - 98) < 4) return true; }
       else if (mood === 'wolf') { if (z > -352 && Math.abs(x - getMountainTrailCenterX(z)) < 5 || z <= -412 && ax < 7 || Math.hypot(x, z + 380) < 20 || (x < -24 && z < -350 && z > -410)) return true; }
       else if (mood === 'market') { if (ax < 62) return true; }
@@ -8724,7 +8744,7 @@ window.World3D = (() => {
 
       // 六大領域空間圓形邊界碰撞（火獄 / 劍獄 / 森林 / 沙漠之海 / 冰封世界 / 萬火，絕不掉出領域！）
       if (posObj.z <= -9000) {
-        const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA, FROST_WORLD_ARENA, MYRIAD_FIRE_ARENA, GOLD_DREAM_ARENA, NIGHTMARE_VILLAGE_ARENA, KALPA_FIRE_ARENA, TAIXU_ILLUSION_ARENA, ANTARCTIC_ARENA];
+        const arenas = [FIRE_PRISON_ARENA, SWORD_PRISON_ARENA, FOREST_DOMAIN_ARENA, DESERT_SEA_ARENA, FROST_WORLD_ARENA, MYRIAD_FIRE_ARENA, GOLD_DREAM_ARENA, NIGHTMARE_VILLAGE_ARENA, KALPA_FIRE_ARENA, TAIXU_ILLUSION_ARENA, ANTARCTIC_ARENA, WORLD_DOMAIN_ARENA];
         for (let i = 0; i < arenas.length; i++) {
           const ar = arenas[i];
           if (Math.abs(posObj.x - ar.x) <= 95 && Math.abs(posObj.z - ar.z) <= 95) {
@@ -8741,7 +8761,8 @@ window.World3D = (() => {
         }
       }
 
-      if (isInZhuxian(posObj.x, posObj.z)) { const T = TIANJI, dx = posObj.x - T.zxX, dz = posObj.z - T.z, d = Math.hypot(dx, dz), m = T.zxR - 4 - radius; if (d > m) { posObj.x = T.zxX + dx / d * m; posObj.z = T.z + dz / d * m; } }
+      if (isInSheng(posObj.x, posObj.z)) clampSheng(posObj, radius);
+      else if (isInZhuxian(posObj.x, posObj.z)) { const T = TIANJI, dx = posObj.x - T.zxX, dz = posObj.z - T.z, d = Math.hypot(dx, dz), m = T.zxR - 4 - radius; if (d > m) { posObj.x = T.zxX + dx / d * m; posObj.z = T.z + dz / d * m; } }
       else if (isInNeige(posObj.x, posObj.z)) { const T = TIANJI, dx = posObj.x - T.inX, dz = posObj.z - T.z, d = Math.hypot(dx, dz), m = T.inR - 4 - radius; if (d > m) { posObj.x = T.inX + dx / d * m; posObj.z = T.z + dz / d * m; } }
       else if (isInTianji(posObj.x, posObj.z)) { // 可走範圍＝入口廣場 ∪ 長街 ∪ 演武場
         const T = TIANJI, zz = posObj.z - T.z, inside = (cx, R) => Math.hypot(posObj.x - cx, zz) <= R - radius;
@@ -9112,7 +9133,7 @@ window.World3D = (() => {
       if (wdSky) wdUpdate(dt, elapsed, fx, fz);
 
       // 進入太古沙海盆地（250m 沙蟲王戰場）或【懸空山巔・金翅大鵬王戰場】時大幅拉遠能見度並放大天空穹頂！
-      const inIce = isInIceField(fx, fz) || isInAntarctic(fx, fz) || isInIcePalace(fx, fz), inTj = isInTianji(fx, fz);
+      const inIce = isInIceField(fx, fz) || isInAntarctic(fx, fz) || isInIcePalace(fx, fz), inSg = isInSheng(fx, fz), inTj = isInTianji(fx, fz) || inSg;
       const inSandwormBasin = (fz < -5150 && fz > -7200 && !inIce && !inTj);
       const inRocPeak = (fx >= 595 && fx < 945 && fz <= -8560 && fz >= -8880);
       const inVolcanoCore = (fx >= 960 && fx < 1560 && fz <= -8500 && fz >= -8940);
@@ -9122,13 +9143,13 @@ window.World3D = (() => {
       skyMesh.scale.setScalar(inEmpressPalace || inIce || inTj ? 3.8 : ((inRocPeak || inVolcanoCore || inKalpaFire || inTaixuDomain) ? 2.85 : (inSandwormBasin ? 2.45 : 1.0)));
       skyMesh.position.y = inRocPeak ? 65 : (inVolcanoCore ? -40 : (inEmpressPalace ? 12 : 0));
       if (scene.fog) {
-        const targetDensity = inTj ? 0.00062 : inIce ? 0.00105 : inEmpressPalace ? 0.0003 : ((inRocPeak || inVolcanoCore || inKalpaFire || inTaixuDomain) ? 0.0005 : ((fz < -6360 && fz > -7100) ? 0.0018 : (inSandwormBasin ? 0.00072 : 0.0074)));
+        const targetDensity = inSg ? 0.00042 : inTj ? 0.00062 : inIce ? 0.00105 : inEmpressPalace ? 0.0003 : ((inRocPeak || inVolcanoCore || inKalpaFire || inTaixuDomain) ? 0.0005 : ((fz < -6360 && fz > -7100) ? 0.0018 : (inSandwormBasin ? 0.00072 : 0.0074)));
         scene.fog.density += (targetDensity - scene.fog.density) * Math.min(1, dt * 3.0);
       }
       const iwa = scene.userData.iceWorldAnim;
       if (iwa) {
         if (iwa.portal.visible && (inEmpressPalace || inIce || inTj)) iwa.spin.forEach((o, i) => { o.rotation.z += dt * (i % 2 ? -0.5 : 0.35); });
-        iwa.snow.visible = inIce || inTj; if (inIce || inTj) iwa.update(dt, elapsed, fx, fy, fz);
+        iwa.snow.visible = inIce || (inTj && !inSg); if (inIce || inTj) iwa.update(dt, elapsed, fx, fy, fz);
       }
       const ewa = scene.userData.empressWorldAnim;
       if (ewa) {
@@ -9424,6 +9445,8 @@ window.World3D = (() => {
           _syncCh4(ch4.icePalaceGroup, isInIcePalace(fx, fz));
           _syncCh4(ch4.tianjiGroup, isInTianji(fx, fz) && fx < 6800);
           _syncCh4(ch4.zxGroup, isInZhuxian(fx, fz));
+          _syncCh4(ch4.shengGroup, isInSheng(fx, fz));
+          _syncCh4(ch4.worldDomGroup, Math.abs(fx - WORLD_DOMAIN_ARENA.x) <= 100 && Math.abs(fz - WORLD_DOMAIN_ARENA.z) <= 100);
           _syncCh4(ch4.neigeGroup, isInNeige(fx, fz));
           _syncCh4(ch4.kalpaFireGroup, Math.abs(fx - KALPA_FIRE_ARENA.x) <= 165 && Math.abs(fz - KALPA_FIRE_ARENA.z) <= 165);
           _syncCh4(ch4.taixuIllusionGroup, Math.abs(fx - TAIXU_ILLUSION_ARENA.x) <= 185 && Math.abs(fz - TAIXU_ILLUSION_ARENA.z) <= 185);
@@ -9630,6 +9653,13 @@ window.World3D = (() => {
       ICE_PALACE_GATE,
       isInIcePalace,
       TIANJI,
+      SHENG,
+      WORLD_DOMAIN_ARENA,
+      isInSheng,
+      isInDengtian,
+      clampSheng,
+      setShengOpened: (flag) => { const a = scene.userData.iceWorldAnim; if (a) a.shengGate.visible = Boolean(flag); },
+      setLeiyinReveal: (k) => { const a = scene.userData.iceWorldAnim; if (a && a.shengGroup) a.shengGroup.userData.reveal(k); WD_MOODS.sheng.cloud = 0.75 * (1 - Math.max(0, Math.min(1, k))); },
       isInTianji,
       isInNeige,
       isInZhuxian,

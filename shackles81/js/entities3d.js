@@ -16672,7 +16672,7 @@ window.Entities3D = (() => {
   }
 
   return {
-    _kit: { _loftBuilder, _sculptMat, _efx, _fxAdd, _texSeal, _texRing },
+    _kit: { _loftBuilder, _sculptMat, _efx, _fxAdd, _texSeal, _texRing, _efxG, _gFlat, _gCyl, _gBall, _gFace, _gSpike, _gPipe, _gHelix, _gRock, _texGlow, _texRays, _texCrack, _texFlow, _texRift, _texWan, _fxDebris, _heroBlast, _setRingR, EMPRESS_FX },
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
     animatePlayer,

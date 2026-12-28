@@ -2136,6 +2136,44 @@ window.GAME_DATA = (() => {
         ult: { name: '究極法炮', damage: 60000, size: 500, hpRatio: 0.01 }
       }
     },
+    // ── 第六章・九天十地・中州聖地 ──
+    mob_xianmen: {
+      id: 'mob_xianmen', name: '仙門弟子', shortName: '仙門弟子', title: '中州聖地外門・御劍飛仙',
+      maxHp: 1000000, damage: 10000, exp: 90000, spiritStones: 200000,
+      moveSpeed: 17.0, swordSpeed: 82, aggroRange: 62, leashRange: 78, attackCooldown: 2.2, respawnTime: 40, hitR: 0.6, height: 4
+    },
+    mob_dayao: {
+      id: 'mob_dayao', name: '大妖', shortName: '大妖', title: '鎮守天階的上古妖獸',
+      maxHp: 1000000, damage: 10000, exp: 95000, spiritStones: 200000,
+      moveSpeed: 20.0, dashSpeed: 92, dashLength: 40, aggroRange: 62, leashRange: 82, attackCooldown: 2.0, respawnTime: 40, hitR: 2.4, height: 6
+    },
+    mob_tianjiao: {
+      id: 'mob_tianjiao', name: '各路天驕', shortName: '天驕', title: '九天十地各方聖子聖女',
+      maxHp: 1500000, damage: 12000, exp: 140000, spiritStones: 320000,
+      moveSpeed: 16.0, aggroRange: 64, leashRange: 78, attackCooldown: 2.1, respawnTime: 45, hitR: 0.8, height: 4
+    },
+    boss_jingang: {
+      id: 'boss_jingang',
+      name: '大雷音寺護法・怒目金剛',
+      shortName: '怒目金剛',
+      title: '【登天台】鎮守山門的體修巔峰・佛光護體，刀槍不入',
+      maxHp: 20000000,
+      exp: 40000000,
+      spiritStones: 90000000,
+      moveSpeed: 24.0,
+      basicMult: 5,          // 所有招式都會被擋掉，只有普攻有效；普攻傷害再乘這個倍率
+      aggroRange: 150,
+      respawnTime: 300,
+      height: 17,
+      skills: {
+        punch: { name: '揮拳', damage: 35000, range: 150 },
+        quake: { name: '捶地', damage: 30000 },
+        combo: { name: '連續拳', damage: 35000, hits: 5 },
+        sky: { name: '天拳', damage: 35000, radius: 17, wave: 20000 },
+        meteor: { name: '流星', damage: 30000, radius: 10, duration: 6.5 },
+        grab: { name: '連招', damage: 40000 }
+      }
+    },
     boss_nine_tail_empress: {
       id: 'boss_nine_tail_empress',
       name: '萬妖女皇・九尾天狐',
@@ -2430,6 +2468,14 @@ window.GAME_DATA = (() => {
       category: '劍道領域',
       costText: '耗320·30s萬劍飛斬·CD60s',
       desc: '擊敗青雲宗宗主【玄機子】習得的領域展開！將周遭所有敵人拖入【劍獄領域】30 秒，領域內不斷有璀璨神劍橫空飛斬敵陣，每一把飛劍皆造成 1 倍基礎傷害！（冷卻 60 秒）'
+    },
+    world_domain: {
+      id: 'world_domain',
+      name: '世界領域',
+      icon: '🌏',
+      category: '終極領域',
+      costText: '耗400·30s萬象殺伐·CD60s',
+      desc: '擊敗大雷音寺護法・怒目金剛、八十一道枷鎖全開後領悟的終極領域！一念生天地：把周遭所有敵人拖進自己的世界 30 秒，烈火灼燒、飛劍斬擊、木刺穿心，還不時有巨魚躍出咬人，天頂更有三柱天光不停掃動。冷卻 60 秒。'
     },
     forest_domain: {
       id: 'forest_domain',
@@ -2734,7 +2780,9 @@ window.GAME_DATA = (() => {
     { id: 'tianji_city', region: '第五章・天機閣', name: '天機閣機關城', desc: '懸浮於暴風雪之上的機械傀儡城，長街盡頭是天工演武場', x: 5000, z: -7450, radius: 90 },
     { id: 'xuanwu_tank', region: '第五章・天機閣', name: '天工演武場（天機傀儡・玄武型）', desc: '2,000 萬血巨型戰爭機關【天機傀儡・玄武型】', x: 6020, z: -7450, radius: 340 },
     { id: 'mang_elder', region: '第五章・天機閣', name: '天機內閣（算盡天機・盲眼老人）', desc: '500 萬血、能預判出招的內閣長老【盲眼老人】', x: 7300, z: -7450, radius: 230 },
-    { id: 'mo_ziyuan', region: '第五章・天機閣', name: '誅仙臺（天機閣主・墨子淵）', desc: '【區域守關】2,600 萬血、手持誅仙四劍的天機閣主【墨子淵】', x: 9000, z: -7450, radius: 380 }
+    { id: 'mo_ziyuan', region: '第五章・天機閣', name: '誅仙臺（天機閣主・墨子淵）', desc: '【區域守關】2,600 萬血、手持誅仙四劍的天機閣主【墨子淵】', x: 9000, z: -7450, radius: 380 },
+    { id: 'shengdi', region: '第六章・九天十地', name: '中州聖地（上山天階）', desc: '懸浮仙山與金色天階，沿途有仙門弟子、大妖、各路天驕', x: 11000, z: -7450, radius: 90 },
+    { id: 'jingang', region: '第六章・九天十地', name: '登天台（大雷音寺護法・怒目金剛）', desc: '2,000 萬血體修巔峰【怒目金剛】，招式全擋，只有普攻有效', x: 12590, z: -7450, radius: 290 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)

@@ -3429,6 +3429,10 @@ kbd {
 .domain-expand-overlay.theme-sword .de-flash { background: #c8fff4; }
 
 /* 森林主題 */
+.domain-expand-overlay.theme-world .de-vignette { background: radial-gradient(circle at center, rgba(255, 216, 112, 0.12) 0%, rgba(16, 26, 70, 0.72) 62%, rgba(3, 5, 20, 0.95) 100%); }
+.domain-expand-overlay.theme-world .de-ring { border-color: #ffd870; box-shadow: 0 0 44px rgba(255, 200, 90, 0.75), inset 0 0 44px rgba(90, 170, 255, 0.5); }
+.domain-expand-overlay.theme-world .de-title { color: #fff4cc; text-shadow: 0 0 22px #ffc850, 0 0 52px #4a9cff; }
+.domain-expand-overlay.theme-world .de-flash { background: #fff2c8; }
 .domain-expand-overlay.theme-forest .de-vignette {
   background: radial-gradient(circle at center, rgba(64, 255, 130, 0.14) 18%, rgba(3, 20, 10, 0.88) 100%);
 }

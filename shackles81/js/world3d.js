@@ -109,7 +109,7 @@ window.World3D = (() => {
   const ICE_PALACE = { x: 3300, z: -8525, y: 14.0, radius: 100 };
   const ICE_PALACE_GATE = { x: 3678, z: -7450 };
   // 天機閣・機關城：冰晶宮殿以東的浮空城；長街（gateX→cityX1）通往天工演武場（圓形，機關戰車玄武）
-  const TIANJI = { x: 5600, z: -7450, y: 20.0, gateX: 5000, cityX1: 5660, arenaX: 6020, arenaR: 372, inX: 7300, inR: 160 };
+  const TIANJI = { x: 5600, z: -7450, y: 20.0, gateX: 5000, cityX1: 5660, arenaX: 6020, arenaR: 372, inX: 7300, inR: 230 };
   const isInTianji = (x, z) => x >= 4600, isInNeige = (x, z) => x >= 6800; // 天機內閣也算天機閣的一部分
   const isInIcePalace = (x, z) => x >= 2700 && x < 4600 && z < -8150 && z > -8900;
   const isInIceField = (x, z) => x >= 2700 && x < 4600 && Math.abs(z - ICE_FIELD.z) <= 700;

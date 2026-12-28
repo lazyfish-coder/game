@@ -2106,8 +2106,8 @@ window.GAME_DATA = (() => {
         flurry: { name: '連打棍', damage: 10000, hits: 100 },
         finger: { name: '天道指', damage: 35000, size: 50 },
         wrath: { name: '天怒', damage: 10000, count: 50, duration: 5 },
-        sweep: { name: '棍圈', damage: 15000, radius: 50 },
-        slam: { name: '棍擊', damage: 35000, length: 100 }
+        sweep: { name: '棍圈', damage: 15000, radius: 150 },
+        slam: { name: '棍擊', damage: 35000, length: 300 }
       }
     },
     boss_nine_tail_empress: {
@@ -2659,7 +2659,7 @@ window.GAME_DATA = (() => {
     { id: 'ice_palace', region: '第五章・極北冰原', name: '冰晶宮殿（寒冰魔女・雪姬）', desc: '天機閣外圍大陣的陣眼・1,400 萬血冰系大能【雪姬】', x: 3238, z: -8525, radius: 100 },
     { id: 'tianji_city', region: '第五章・天機閣', name: '天機閣機關城', desc: '懸浮於暴風雪之上的機械傀儡城，長街盡頭是天工演武場', x: 5000, z: -7450, radius: 90 },
     { id: 'xuanwu_tank', region: '第五章・天機閣', name: '天工演武場（天機傀儡・玄武型）', desc: '2,000 萬血巨型戰爭機關【天機傀儡・玄武型】', x: 6020, z: -7450, radius: 340 },
-    { id: 'mang_elder', region: '第五章・天機閣', name: '天機內閣（算盡天機・盲眼老人）', desc: '500 萬血、能預判出招的內閣長老【盲眼老人】', x: 7300, z: -7450, radius: 160 }
+    { id: 'mang_elder', region: '第五章・天機閣', name: '天機內閣（算盡天機・盲眼老人）', desc: '500 萬血、能預判出招的內閣長老【盲眼老人】', x: 7300, z: -7450, radius: 230 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)

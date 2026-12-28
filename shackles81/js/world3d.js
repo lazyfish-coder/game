@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -760, maxX: 7600, minZ: -9600, maxZ: 520 };
+  const WORLD_BOUNDS = { minX: -760, maxX: 9480, minZ: -9600, maxZ: 520 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -109,8 +109,8 @@ window.World3D = (() => {
   const ICE_PALACE = { x: 3300, z: -8525, y: 14.0, radius: 100 };
   const ICE_PALACE_GATE = { x: 3678, z: -7450 };
   // 天機閣・機關城：冰晶宮殿以東的浮空城；長街（gateX→cityX1）通往天工演武場（圓形，機關戰車玄武）
-  const TIANJI = { x: 5600, z: -7450, y: 20.0, gateX: 5000, cityX1: 5660, arenaX: 6020, arenaR: 372, inX: 7300, inR: 230 };
-  const isInTianji = (x, z) => x >= 4600, isInNeige = (x, z) => x >= 6800; // 天機內閣也算天機閣的一部分
+  const TIANJI = { x: 5600, z: -7450, y: 20.0, gateX: 5000, cityX1: 5660, arenaX: 6020, arenaR: 372, inX: 7300, inR: 230, zxX: 9000, zxR: 380 };
+  const isInTianji = (x, z) => x >= 4600, isInNeige = (x, z) => x >= 6800 && x < 8200, isInZhuxian = (x, z) => x >= 8200; // 天機內閣、誅仙臺也算天機閣的一部分
   const isInIcePalace = (x, z) => x >= 2700 && x < 4600 && z < -8150 && z > -8900;
   const isInIceField = (x, z) => x >= 2700 && x < 4600 && Math.abs(z - ICE_FIELD.z) <= 700;
   const isInAntarctic = (x, z) => x >= 2700 && x < 4600 && z <= -8900;
@@ -652,9 +652,11 @@ window.World3D = (() => {
     palace: { fog: 0x3a2c5c, top: 0x0a0820, mid: 0x2c2054, glow: 0xffb878, sky: 0xc8b8f0, gnd: 0x443450, si: 0.84, sun: 0xffe4c0, li: 1.0, mtn: 0.5, cloud: 0.8, star: 1, aur: 0.5, moss: 0 },
     arctic: { fog: 0x34557a, top: 0x040a1e, mid: 0x15325a, glow: 0x5cc8c4, sky: 0x8fb4e0, gnd: 0x2c4260, si: 0.6, sun: 0xe6eeff, li: 0.8, mtn: 1, cloud: 0.45, star: 1, aur: 1, moss: 0 },
     tianji: { fog: 0x3a4a5c, top: 0x070d1c, mid: 0x1c3046, glow: 0xe0954a, sky: 0xb0c4dc, gnd: 0x4a3c2a, si: 0.92, sun: 0xffdcae, li: 1.05, mtn: 0.6, cloud: 0.9, star: 1, aur: 0.3, moss: 0 },
+    zhuxian: { fog: 0x3c1a22, top: 0x07040e, mid: 0x2a0e1c, glow: 0xff5a30, sky: 0xd8b0b8, gnd: 0x4a2824, si: 0.95, sun: 0xffd0b0, li: 1.08, mtn: 0.4, cloud: 1, star: 1, aur: 0.15, moss: 0 },
     domain: { fog: 0x151a26, top: 0x080c18, mid: 0x162035, glow: 0x613d30, sky: 0x90a4d0, gnd: 0x332820, si: 0.78, sun: 0xffd2a0, li: 0.98, mtn: 0, cloud: 0.3, star: 1, aur: 0, moss: 0 }
   };
   function wdMoodAt(x, z) {
+    if (isInZhuxian(x, z)) return 'zhuxian';
     if (isInTianji(x, z)) return 'tianji';
     if (isInIceField(x, z) || isInAntarctic(x, z) || isInIcePalace(x, z)) return 'arctic';
     if (z > 215) return 'gold';
@@ -7735,9 +7737,49 @@ window.World3D = (() => {
       const nArm = new THREE.Group(); nArm.position.y = 165; neigeGroup.add(nArm); put(nArm, sph, tjCyanMat, 0, 0, 0, 9, 9, 9); const nRing = [[92, tjBrassMat, 1.2, 0], [78, tjCyanMat, 1.5, 0.6], [66, tjBrassMat, 0.7, 1.7], [50, tjBrassMat, 2.2, 0.9], [34, tjCyanMat, 1.1, 2.4]].map(([R, m, rx, ry], i) => { const h = new THREE.Group(); h.rotation.set(rx, ry, 0); nArm.add(h); return i % 2 ? put(h, tor, m, 0, 0, 0, R, R, R) : gear(h, R, m, 0, 0, 0); });
       for (let i = 0; i < 26; i++) { const m = put(neigeGroup, gCirc, tjMist, Math.cos(i * 2.4) * (NR + 60 + ihs(i) * 380), -50 - ihs(i + 8) * 60, Math.sin(i * 2.4) * (NR + 60 + ihs(i) * 380), 220 + ihs(i + 4) * 200, 1, 150); m.rotation.y = i; }
       const mgPortalA = mkPortal(); mgPortalA.position.set(AX + AR - 26, 0, 0); mgPortalA.rotation.y = -Math.PI / 2; mgPortalA.visible = false; tianjiGroup.add(mgPortalA); const mgPortalB = mkPortal(); mgPortalB.position.set(-NR + 9, 0, 0); mgPortalB.rotation.y = Math.PI / 2; neigeGroup.add(mgPortalB); scene.add(neigeGroup);
-      scene.userData.iceWorldAnim = { tianjiGate: tjPortalA, neigeGate: mgPortalA, portal: icePortalA, palaceGate: icePortalC, spin: icePortalSpin, update(dt, el, fx, fy, fz) {
+      // ── 誅仙臺：內閣東側傳送門進入；懸在血色天穹中的圓形劍臺，四柄通天古劍插在四角、萬劍劍塚環繞、東側閣主大殿 ──
+      const zxGroup = new THREE.Group(), ZR = tc.zxR, ZC = [0xff3020, 0xb84cff, 0x9ff0ff, 0xffc040]; zxGroup.position.set(tc.zxX, tc.y, tc.z); for (const k in TB) { TB[k].P = []; TB[k].N = []; TB[k].U = []; }
+      ZC.forEach((c, i) => tw3('zx' + i, { name: 'd:none', color: c, emissive: c, emissiveIntensity: 0.75, roughness: 0.4 })); tw3('blade', { name: 'd:none', color: 0x8e97a8, emissive: 0x1a1420, emissiveIntensity: 0.7, roughness: 0.32, metalness: 0.75 }); tw3('blade2', { name: 'd:none', color: 0x453a44, emissive: 0x180c10, emissiveIntensity: 0.7, roughness: 0.45, metalness: 0.7 }); tw3('zxring', { name: 'd:none', color: 0xb8925a, emissive: 0x6a3410, emissiveIntensity: 0.8, roughness: 0.35, metalness: 0.7 });
+      const zxT = mkCan(2048, (g, n) => { const h = n / 2, bg = g.createRadialGradient(h, h, 40, h, h, h); bg.addColorStop(0, '#3a2a30'); bg.addColorStop(0.45, '#231a24'); bg.addColorStop(1, '#17121c'); g.fillStyle = bg; g.fillRect(0, 0, n, n); g.translate(h, h);
+        for (let k = 0; k < 13; k++) { const m = 14 + k * 8, r0 = 150 + k * 67; for (let i = 0; i < m; i++) { const a0 = i / m * 6.2832 + k * 0.3, a1 = a0 + 6.2832 / m, v = ihs(i * 7 + k * 23); g.beginPath(); g.arc(0, 0, r0 + 65, a0, a1); g.arc(0, 0, r0, a1, a0, true); g.closePath(); g.fillStyle = `rgba(${130 + v * 70 | 0},${105 + v * 50 | 0},${115 + v * 50 | 0},${0.04 + v * 0.12})`; g.fill(); g.strokeStyle = 'rgba(5,3,8,0.85)'; g.lineWidth = 3; g.stroke(); } }
+        // 劍痕
+        for (let i = 0; i < 130; i++) { const a = ihs(i) * 6.2832, r = 160 + ihs(i + 50) * 820, L = 20 + ihs(i + 9) * 90, b = ihs(i + 31) * 6.2832; g.save(); g.translate(Math.cos(a) * r, Math.sin(a) * r); g.rotate(b); g.fillStyle = 'rgba(4,2,6,0.8)'; g.beginPath(); g.moveTo(-L, 0); g.lineTo(0, -2.5); g.lineTo(L, 0); g.lineTo(0, 2.5); g.fill(); g.restore(); }
+        for (const [r, w, c] of [[1006, 18, '#b8863c'], [968, 4, '#ff6a48'], [880, 8, '#b8863c'], [500, 4, '#ff6a48'], [470, 10, '#b8863c'], [168, 12, '#d8a050']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+        const cs = ['#ff5238', '#c878ff', '#b8f4ff', '#ffcc58']; g.textAlign = 'center'; g.textBaseline = 'middle';
+        '誅戮絕陷'.split('').forEach((ch, i) => { const a = i / 4 * 6.2832 + Math.PI / 4; g.save(); g.rotate(a + Math.PI / 2); g.strokeStyle = cs[i]; g.lineWidth = 5; g.globalAlpha = 0.9; g.beginPath(); g.arc(0, -680, 158, 0, 7); g.stroke(); g.beginPath(); for (let k = 0; k < 9; k++) { const q = k * 4 / 9 * 6.2832; g[k ? 'lineTo' : 'moveTo'](Math.sin(q) * 150, -680 + Math.cos(q) * 150); } g.stroke(); g.fillStyle = cs[i]; g.font = '900 210px "Kaiti TC","STKaiti",serif'; g.fillText(ch, 0, -676); g.restore(); // 能量溝槽通往中央
+          g.save(); g.rotate(a); g.fillStyle = cs[i]; g.globalAlpha = 0.55; g.fillRect(172, -5, 330, 10); g.restore(); });
+        for (let i = 0; i < 48; i++) { g.save(); g.rotate(i / 48 * 6.2832); g.fillStyle = i % 4 ? '#8a6430' : '#e8b460'; g.beginPath(); g.moveTo(0, -960); g.lineTo(9, -900); g.lineTo(0, -888); g.lineTo(-9, -900); g.fill(); g.restore(); }
+        for (let i = 0; i < 8; i++) { g.save(); g.rotate(i / 8 * 6.2832); g.fillStyle = i % 2 ? '#d8a050' : '#ff7a50'; g.beginPath(); g.moveTo(0, -156); g.lineTo(20, -20); g.lineTo(0, 0); g.lineTo(-20, -20); g.fill(); g.restore(); } });
+      put(zxGroup, gCirc, fMat(zxT), 0, 0.05, 0, ZR, 1, ZR); bat('dark', c48, 0, -5, 0, ZR + 74, 10, ZR + 74); bat('bronze', c48, 0, -11, 0, ZR + 80, 3, ZR + 80); bat('stone', cyl(1, 0.05, 13), 0, -190, 0, ZR * 1.08, 360, ZR * 1.08);
+      // 劍：以劍尖為原點、劍身沿 +y；s＝全長
+      const swd = (x, y, z, s, ry, rx, rz, kb, kg, wd = 1) => { const c = Math.cos(ry), q = Math.sin(ry), cx = Math.cos(rx), sx = Math.sin(rx), cz = Math.cos(rz), sz = Math.sin(rz), at = (k, g, u, v, sx2, sy, sz2) => { const a = u * cz - v * sz, b0 = u * sz + v * cz, b = b0 * cx, w = b0 * sx; bat(k, g, x + a * c + w * q, y + b, z - a * q + w * c, sx2, sy, sz2, ry, rx, rz); }; at(kb, zBld, 0, s * 0.4, s * 0.05 * wd, s * 0.8, s * 0.014); at(kg, box, 0, s * 0.8, s * 0.2 * wd, s * 0.028, s * 0.035); at(kg, c8, 0, s * 0.89, s * 0.013, s * 0.16, s * 0.013); at(kg, sph, 0, s * 0.98, s * 0.024, s * 0.024, s * 0.024); return at; };
+      const zBld = new THREE.BufferGeometry(); { const P = [], H = [[-0.5, 0.02], [-0.38, 0.8], [0.44, 1], [0.5, 1.1]], q = [[1, 0], [0, 1], [-1, 0], [0, -1]]; for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) { const [a, b] = [q[k], q[(k + 1) % 4]], [y0, r0] = H[i], [y1, r1] = H[i + 1], A = [a[0] * r0, y0, a[1] * r0], B = [b[0] * r0, y0, b[1] * r0], C = [b[0] * r1, y1, b[1] * r1], D = [a[0] * r1, y1, a[1] * r1]; P.push(...A, ...D, ...C, ...A, ...C, ...B); } zBld.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); zBld.computeVertexNormals(); } TB.blade.mat.side = TB.blade2.mat.side = THREE.DoubleSide;
+      // 四柄通天古劍（高 300）：插在臺緣四角，鐵鍊匯向穹頂劍輪
+      for (let i = 0; i < 4; i++) { const a = i / 4 * 6.2832 + Math.PI / 4, x = Math.cos(a) * (ZR + 34), z = Math.sin(a) * (ZR + 34), s = 330, ry = -a + Math.PI / 2, lean = -0.07, at = swd(x, -26, z, s, ry, lean, 0, i === 1 ? 'blade2' : 'blade', 'bronze', [1.15, 1, 0.8, 1.5][i]);
+        for (const e of [-1, 1]) at('zx' + i, box, 0, s * 0.44, s * 0.007, s * 0.66, s * 0.0305); for (let k = 0; k < 7; k++) at('zx' + i, cyl(0.02, 1, 4), 0, s * (0.16 + k * 0.09), s * 0.014, s * 0.03, s * 0.017); at('zx' + i, sph, 0, s * 0.8, s * 0.034, s * 0.034, s * 0.034); at('zx' + i, sph, 0, s * 0.98, s * 0.018, s * 0.018, s * 0.03);
+        for (const e of [-1, 1]) { at('bronze', box, e * s * 0.11, s * 0.815, s * 0.03, s * 0.09, s * 0.03); at('bronze', sph, e * s * 0.11, s * 0.87, s * 0.02, s * 0.035, s * 0.02); } for (let k = 0; k < 6; k++) at('red', c16, 0, s * (0.83 + k * 0.022), s * 0.016, s * 0.009, s * 0.016);
+        for (let k = 0; k < 11; k++) { const b = a + (k - 5) * 0.052, r = ZR + 20 + ihs(k + i * 9) * 26, w = 6 + ihs(k * 3 + i) * 12; bat('stone', cyl(0.3, 1, 5), Math.cos(b) * r, w * 0.6, Math.sin(b) * r, w, w * 1.7, w, k, 0.2, 0.2 - ihs(k) * 0.5); }
+        // 鐵鍊
+        const A = [x * 0.98, 236, z * 0.98], N = 40; for (let k = 0; k < N; k++) { const t = k / N, px = A[0] * (1 - t * 0.8), pz = A[2] * (1 - t * 0.8), py = A[1] + t * 40 - Math.sin(t * 3.1416) * 46; bat('iron', box, px, py, pz, k % 2 ? 2 : 5, k % 2 ? 5 : 2, 11, -a - Math.PI / 2, 0, 0); } }
+      // 劍塚：臺緣插滿殘劍
+      for (let i = 0; i < 190; i++) { const a = ihs(i * 3 + 1) * 6.2832, r = ZR + 6 + ihs(i * 5) * 62; if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < 0.09 || Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.2) continue; const s = 12 + ihs(i + 7) * 26; swd(Math.cos(a) * r, -s * 0.16, Math.sin(a) * r, s, ihs(i + 2) * 6.28, (ihs(i + 4) - 0.5) * 0.8, (ihs(i + 6) - 0.5) * 0.5, i % 3 ? 'blade' : 'blade2', i % 4 ? 'bronze' : 'iron', 1.1); }
+      // 臺緣劍欄與火盆
+      for (let i = 0; i < 72; i++) { const a = i / 72 * 6.2832; if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < 0.07) continue; const x = Math.cos(a) * (ZR + 1), z = Math.sin(a) * (ZR + 1); bat('bronze', box, x, 1.6, z, 2.6, 3.2, 2.6, -a); if (i % 6 === 0) { bat('dark', cyl(1, 0.5, 8), x, 6, z, 4, 6, 4); bat('bronze', c16, x, 9, z, 4.6, 1, 4.6); bat('zx0', sph, x, 11, z, 2.6, 3.6, 2.6); bat('zx3', sph, x, 10.4, z, 3.2, 1.8, 3.2); } else bat('iron', cyl(0.05, 1, 4), x, 5, z, 0.9, 5, 0.9); }
+      // 東側：九階大殿、寶座與副閣
+      for (let i = 0; i < 9; i++) bat('stone', box, ZR + 34 + i * 6, i * 1.7, 0, 60 - i * 2, 3.4, 150 - i * 6); pagoda(ZR + 132, 0, 128, 4, 38, 0, 14); for (const e of [-1, 1]) { pagoda(ZR + 118, e * 142, 60, 5, 24, 0, 0); bat('dark', cyl(1, 0.12, 11), ZR + 118, -90, e * 142, 66, 180, 66); bat('zx' + (e > 0 ? 0 : 3), box, ZR + 51, 38, e * 22, 0.6, 46, 9); bat('bronze', box, ZR + 51, 62, e * 22, 1.6, 2.4, 12); } bat('dark', cyl(1, 0.12, 13), ZR + 132, -110, 0, 120, 240, 120);
+      { const pl = put(zxGroup, new THREE.PlaneGeometry(74, 23), new THREE.MeshBasicMaterial({ map: mkCan(512, (g, n) => { g.fillStyle = '#180a0c'; g.fillRect(0, 0, n, n); g.strokeStyle = '#d9a84e'; g.lineWidth = 20; g.strokeRect(10, 10, n - 20, n - 20); g.save(); g.scale(1, 3.2); g.fillStyle = '#ff7850'; g.font = '900 128px "Kaiti TC","STKaiti",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('誅仙臺', n / 2, n / 6.4); g.restore(); }), fog: false }), ZR + 64, 47, 0); pl.rotation.y = -Math.PI / 2; }
+      // 遠方浮空劍峰
+      for (let i = 0; i < 16; i++) { const a = i * 2.39996 + 0.4, d = ZR + 260 + ihs(i) * 420, w = 40 + ihs(i + 4) * 46, y = -90 + ihs(i + 8) * 170, x = Math.cos(a) * d, z = Math.sin(a) * d; bat('stone', cyl(1, 0.06, 9), x, y - w * 1.2, z, w, w * 2.4, w); swd(x, y - w * 0.2, z, w * (2.4 + ihs(i + 2) * 2), i, 0.1 * (ihs(i) - 0.5), 0.2 * (ihs(i + 1) - 0.5), 'blade2', 'bronze', 1.4); if (i % 3 === 0) pagoda(x + w * 0.5, z, w * 0.45, 3, w * 0.3, a, y); }
+      // 穹頂劍輪：三十六柄劍朝外，緩緩旋轉
+      for (let i = 0; i < 36; i++) { const a = i / 36 * 6.2832, r = i % 3 ? 78 : 78; swd(Math.cos(a) * (r + (i % 3 ? 62 : 96)), 0, Math.sin(a) * (r + (i % 3 ? 62 : 96)), i % 3 ? 62 : 96, -a + Math.PI / 2, -Math.PI / 2, 0, 'zxring', 'zxring', 1.5); } for (const r of [72, 58]) bat('zxring', tor, 0, 0, 0, r, r, r * 1.6, 0, Math.PI / 2);
+      const zxWheel = new THREE.Group(); zxWheel.position.y = 285; zxGroup.add(zxWheel); const zxCore = [0, 1].map((i) => put(zxWheel, gCirc, new THREE.MeshBasicMaterial({ map: wdDotTexture(), color: i ? 0xffd890 : 0xff4a28, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), 0, -2 - i, 0, i ? 60 : 130, 1, i ? 60 : 130));
+      for (const k in TB) { const B = TB[k]; if (!B.P.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(B.P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(B.N), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(B.U), 2)); const m = new THREE.Mesh(g, B.mat); m.frustumCulled = false; (k === 'zxring' ? zxWheel : zxGroup).add(m); B.P = B.N = B.U = null; }
+      const zxMist = tjMist.clone(); zxMist.color.setHex(0x8a3a34); for (let i = 0; i < 30; i++) { const m = put(zxGroup, gCirc, zxMist, Math.cos(i * 2.4) * (ZR + 90 + ihs(i) * 480), -60 - ihs(i + 8) * 70, Math.sin(i * 2.4) * (ZR + 90 + ihs(i) * 480), 240 + ihs(i + 4) * 240, 1, 170); m.rotation.y = i; }
+      const mzPortalA = mkPortal(); mzPortalA.position.set(NR - 9, 0, 0); mzPortalA.rotation.y = -Math.PI / 2; mzPortalA.visible = false; neigeGroup.add(mzPortalA); const mzPortalB = mkPortal(); mzPortalB.position.set(-ZR + 10, 0, 0); mzPortalB.rotation.y = Math.PI / 2; zxGroup.add(mzPortalB); scene.add(zxGroup);
+      scene.userData.iceWorldAnim = { tianjiGate: tjPortalA, neigeGate: mgPortalA, zhuxianGate: mzPortalA, portal: icePortalA, palaceGate: icePortalC, spin: icePortalSpin, update(dt, el, fx, fy, fz) {
         for (let i = 0; i < snN; i++) { const j = i * 3, k = 0.6 + (i % 7) * 0.13; snP[j] = wrap(snP[j] - (15 + Math.sin(el * 0.4) * 7) * k * dt, fx, 75); snP[j + 1] = wrap(snP[j + 1] - 7.5 * k * dt, fy + 22, 30); snP[j + 2] = wrap(snP[j + 2] + Math.sin(el * 0.9 + i) * 3.4 * dt, fz, 75); }
         snG.attributes.position.needsUpdate = true; this.t = el;
+        if (isInZhuxian(fx, fz)) { zxWheel.rotation.y = el * 0.09; zxCore[0].material.opacity = 0.7 + 0.2 * Math.sin(el * 1.7); return; }
         if (isInNeige(fx, fz)) { nRing.forEach((g, i) => { g.rotation.z += dt * (0.14 + i * 0.05) * (i % 2 ? -1 : 1); }); nArm.rotation.y = el * 0.08; return; }
         if (isInTianji(fx, fz)) { tjSpin2.forEach(([g, v]) => { g.rotation.z += v * dt; }); arm2.forEach((g, i) => { g.rotation.z += dt * (0.12 + i * 0.05) * (i % 2 ? -1 : 1); }); armil.rotation.y = el * 0.07; return; }
         if (isInIcePalace(fx, fz)) { pHalo.rotation.z += dt * 0.06; pSpin.forEach(([m, y, i]) => { m.position.y = y + Math.sin(el * 0.6 + i) * 0.7; m.rotation.y = el * 0.25 + i; }); return; }
@@ -7745,7 +7787,7 @@ window.World3D = (() => {
       }, snow };
 
       scene.add(volcanoCoreGroup, kalpaFireGroup);
-      scene.userData.ch4ZoneGroups = { yaozuInnerGroup, rocPeakGroup, volcanoCoreGroup, kalpaFireGroup, empressPalaceGroup, taixuIllusionGroup, iceFieldGroup, antarcticGroup, icePalaceGroup, tianjiGroup, neigeGroup };
+      scene.userData.ch4ZoneGroups = { yaozuInnerGroup, rocPeakGroup, volcanoCoreGroup, kalpaFireGroup, empressPalaceGroup, taixuIllusionGroup, iceFieldGroup, antarcticGroup, icePalaceGroup, tianjiGroup, neigeGroup, zxGroup };
       scene.userData.volcanoWorldAnim = { volcanoLavaTex, dbBeacon, cauldronFlame, cauldronRingA, cauldronRingB, kfWall, kfSkyHalo };
 
       scene.add(yaozuInnerGroup);
@@ -8355,7 +8397,7 @@ window.World3D = (() => {
     });
     const wdBlocked = (x, z, mood) => {
       const ax = Math.abs(x);
-      if (mood === 'tianji') return true;
+      if (mood === 'tianji' || mood === 'zhuxian') return true;
       if (mood === 'village') { if (ax < (z > 102 ? 0 : 4.4) || (z < -20 && z > -142 && ax < 47) || Math.hypot(x - PLAZA_CENTER.x, z - PLAZA_CENTER.z) < 14 || Math.hypot(x, z - 98) < 4) return true; }
       else if (mood === 'wolf') { if (z > -352 && Math.abs(x - getMountainTrailCenterX(z)) < 5 || z <= -412 && ax < 7 || Math.hypot(x, z + 380) < 20 || (x < -24 && z < -350 && z > -410)) return true; }
       else if (mood === 'market') { if (ax < 62) return true; }
@@ -8564,7 +8606,8 @@ window.World3D = (() => {
         }
       }
 
-      if (isInNeige(posObj.x, posObj.z)) { const T = TIANJI, dx = posObj.x - T.inX, dz = posObj.z - T.z, d = Math.hypot(dx, dz), m = T.inR - 4 - radius; if (d > m) { posObj.x = T.inX + dx / d * m; posObj.z = T.z + dz / d * m; } }
+      if (isInZhuxian(posObj.x, posObj.z)) { const T = TIANJI, dx = posObj.x - T.zxX, dz = posObj.z - T.z, d = Math.hypot(dx, dz), m = T.zxR - 4 - radius; if (d > m) { posObj.x = T.zxX + dx / d * m; posObj.z = T.z + dz / d * m; } }
+      else if (isInNeige(posObj.x, posObj.z)) { const T = TIANJI, dx = posObj.x - T.inX, dz = posObj.z - T.z, d = Math.hypot(dx, dz), m = T.inR - 4 - radius; if (d > m) { posObj.x = T.inX + dx / d * m; posObj.z = T.z + dz / d * m; } }
       else if (isInTianji(posObj.x, posObj.z)) { // 可走範圍＝入口廣場 ∪ 長街 ∪ 演武場
         const T = TIANJI, zz = posObj.z - T.z, inside = (cx, R) => Math.hypot(posObj.x - cx, zz) <= R - radius;
         if (!inside(T.gateX, 60) && !inside(T.arenaX, T.arenaR - 4) && !(posObj.x > T.gateX && posObj.x < T.arenaX && Math.abs(zz) <= 40 - radius)) {
@@ -9244,7 +9287,8 @@ window.World3D = (() => {
           _syncCh4(ch4.iceFieldGroup, isInIceField(fx, fz));
           _syncCh4(ch4.antarcticGroup, isInAntarctic(fx, fz));
           _syncCh4(ch4.icePalaceGroup, isInIcePalace(fx, fz));
-          _syncCh4(ch4.tianjiGroup, isInTianji(fx, fz) && !isInNeige(fx, fz));
+          _syncCh4(ch4.tianjiGroup, isInTianji(fx, fz) && fx < 6800);
+          _syncCh4(ch4.zxGroup, isInZhuxian(fx, fz));
           _syncCh4(ch4.neigeGroup, isInNeige(fx, fz));
           _syncCh4(ch4.kalpaFireGroup, Math.abs(fx - KALPA_FIRE_ARENA.x) <= 165 && Math.abs(fz - KALPA_FIRE_ARENA.z) <= 165);
           _syncCh4(ch4.taixuIllusionGroup, Math.abs(fx - TAIXU_ILLUSION_ARENA.x) <= 185 && Math.abs(fz - TAIXU_ILLUSION_ARENA.z) <= 185);
@@ -9453,6 +9497,8 @@ window.World3D = (() => {
       TIANJI,
       isInTianji,
       isInNeige,
+      isInZhuxian,
+      setZhuxianOpened: (flag) => { if (scene.userData.iceWorldAnim) scene.userData.iceWorldAnim.zhuxianGate.visible = Boolean(flag); },
       setNeigeOpened: (flag) => { if (scene.userData.iceWorldAnim) scene.userData.iceWorldAnim.neigeGate.visible = Boolean(flag); },
       setTianjiOpened: (flag) => { if (scene.userData.iceWorldAnim) scene.userData.iceWorldAnim.tianjiGate.visible = Boolean(flag); },
       setIcePalaceOpened: (flag) => { if (scene.userData.iceWorldAnim) scene.userData.iceWorldAnim.palaceGate.visible = Boolean(flag); },

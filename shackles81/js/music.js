@@ -318,6 +318,6 @@
     };
   }
   // 地區氛圍 → 曲子（domain＝Boss 領域內，沿用原曲）
-  const ZONE = { village: 'qingshi', market: 'qingshi', wolf: 'forest', cave: 'forest', tomb: 'forest', swamp: 'forest', lava: 'forest', mist: 'qingyun', sect: 'qingyun', desert: 'desert', ruins: 'desert', frost: 'ice', arctic: 'ice', tianji: 'jiguan', palace: 'heaven', gold: 'heaven', peak: 'heaven', sea: 'heaven' };
+  const ZONE = { village: 'qingshi', market: 'qingshi', wolf: 'forest', cave: 'forest', tomb: 'forest', swamp: 'forest', lava: 'forest', mist: 'qingyun', sect: 'qingyun', desert: 'desert', ruins: 'desert', frost: 'ice', arctic: 'ice', tianji: 'jiguan', zhuxian: 'jiguan', palace: 'heaven', gold: 'heaven', peak: 'heaven', sea: 'heaven' };
   return { create, TUNES, INST, ZONE, barEvents };
 })();

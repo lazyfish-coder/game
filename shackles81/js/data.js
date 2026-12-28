@@ -2110,6 +2110,32 @@ window.GAME_DATA = (() => {
         slam: { name: '棍擊', damage: 35000, length: 300 }
       }
     },
+    boss_mo_ziyuan: {
+      id: 'boss_mo_ziyuan',
+      name: '天機閣主・墨子淵',
+      shortName: '墨子淵',
+      title: '【區域守關】天機閣主・執掌上古帝兵誅仙四劍',
+      maxHp: 26000000,
+      exp: 26000000,
+      spiritStones: 60000000,
+      moveSpeed: 17.0,
+      aggroRange: 170,
+      respawnTime: 300,
+      height: 15,
+      skills: {
+        slash: { name: '砍擊', damage: 20000 },
+        zhu: { name: '誅仙・誅', damage: 40000 },
+        lu: { name: '誅仙・戮', damage: 5000, hits: 108 },
+        jue: { name: '誅仙・絕', damage: 35000, speed: 500 },
+        xian: { name: '誅仙・陷', damage: 35000 },
+        field: { name: '誅仙・四劍', slash: 1000, sword: 10000, bolt: 10000, duration: 9 },
+        star: { name: '星墜', damage: 40000, size: 200 },
+        cannon: { name: '法炮', damage: 5000, count: 200, duration: 10 },
+        swords: { name: '真・萬劍歸宗', damage: 3000, count: 3000, duration: 20, gates: 100 },
+        domain: { name: '領域・神劍域', damage: 3000, gates: 10, perSec: 3, duration: 12 },
+        ult: { name: '究極法炮', damage: 60000, size: 500, hpRatio: 0.01 }
+      }
+    },
     boss_nine_tail_empress: {
       id: 'boss_nine_tail_empress',
       name: '萬妖女皇・九尾天狐',
@@ -2565,6 +2591,30 @@ window.GAME_DATA = (() => {
       costText: '耗90·瞬移踢擊2倍基傷·CD4s',
       desc: '擊敗【天機傀儡・玄武型】連破兩道枷鎖後領悟！「你被光速踢過嗎？」整個人化作光粒，瞬間出現在準心旁的敵人面前踢出一腳，造成 2 倍基礎傷害，踢擊的光柱會貫穿後方 34 公尺內的敵人。（冷卻 4 秒）'
     },
+    zhuxian_swords: {
+      id: 'zhuxian_swords',
+      name: '誅仙四劍',
+      icon: '⚔️',
+      category: '上古帝兵・被動',
+      costText: '被動·不耗能量',
+      desc: '【被動】擊敗【天機閣主・墨子淵】獲得！誅、戮、絕、陷四劍環繞周身，自動飛斬附近小怪；遇上 Boss 時四劍合一，化為【誅仙帝劍】自動揮砍，附帶風壓、劍氣與烈焰，一劍最多 2 倍基礎傷害。不必裝備也會生效；裝進欄位可隨時收起或展開。'
+    },
+    ultimate_cannon: {
+      id: 'ultimate_cannon',
+      name: '究極法炮',
+      icon: '🔵',
+      category: '靈氣終極絕殺',
+      costText: '耗盡靈力·500×500·30倍基傷·CD90s',
+      desc: '擊敗【天機閣主・墨子淵】獲得！把全身靈力（至少 200）凝成一顆超大靈力球砸向滑鼠指向處，500×500 範圍內所有敵人受到 30 倍基礎傷害。（冷卻 90 秒）'
+    },
+    wind_blast: {
+      id: 'wind_blast',
+      name: '風・吹飛',
+      icon: '🍃',
+      category: '風之力擊退',
+      costText: '耗100·周圍60公尺吹飛·CD8s',
+      desc: '擊敗【天機閣主・墨子淵】連破兩道枷鎖後領悟！狂風自腳下炸開，把周圍 60 公尺內的敵人全部吹飛出去並短暫站不起來；Boss 也會被推開一小段。（冷卻 8 秒）'
+    },
     wind_pressure: {
       id: 'wind_pressure',
       name: '風・威壓',
@@ -2659,7 +2709,8 @@ window.GAME_DATA = (() => {
     { id: 'ice_palace', region: '第五章・極北冰原', name: '冰晶宮殿（寒冰魔女・雪姬）', desc: '天機閣外圍大陣的陣眼・1,400 萬血冰系大能【雪姬】', x: 3238, z: -8525, radius: 100 },
     { id: 'tianji_city', region: '第五章・天機閣', name: '天機閣機關城', desc: '懸浮於暴風雪之上的機械傀儡城，長街盡頭是天工演武場', x: 5000, z: -7450, radius: 90 },
     { id: 'xuanwu_tank', region: '第五章・天機閣', name: '天工演武場（天機傀儡・玄武型）', desc: '2,000 萬血巨型戰爭機關【天機傀儡・玄武型】', x: 6020, z: -7450, radius: 340 },
-    { id: 'mang_elder', region: '第五章・天機閣', name: '天機內閣（算盡天機・盲眼老人）', desc: '500 萬血、能預判出招的內閣長老【盲眼老人】', x: 7300, z: -7450, radius: 230 }
+    { id: 'mang_elder', region: '第五章・天機閣', name: '天機內閣（算盡天機・盲眼老人）', desc: '500 萬血、能預判出招的內閣長老【盲眼老人】', x: 7300, z: -7450, radius: 230 },
+    { id: 'mo_ziyuan', region: '第五章・天機閣', name: '誅仙臺（天機閣主・墨子淵）', desc: '【區域守關】2,600 萬血、手持誅仙四劍的天機閣主【墨子淵】', x: 9000, z: -7450, radius: 380 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)

@@ -45,6 +45,8 @@ body.mobile .skill-icon { font-size: 1.15rem; }
 body.mobile .skill-name { font-size: 9px; line-height: 1.05; max-width: 94%; white-space: nowrap; overflow: hidden; }
 body.mobile .skill-cd { border-radius: 50%; font-size: 0.8rem; }
 body.mobile #skill-btn-atk .skill-icon { font-size: 1.9rem; }
+body.mobile .skill-icon .abi { width: 34px; height: 34px; }
+body.mobile #skill-btn-atk .skill-icon .abi { width: 56px; height: 56px; }
 body.mobile #skill-btn-atk { right: 19px; bottom: 19px; width: 86px; height: 86px; }
 body.mobile #skill-btn-dash { right: 136px; bottom: 43px; width: 52px; height: 52px; }
 body.mobile .ability-slots-bar button:nth-child(1) { right: 120px; bottom: 90px; width: 52px; height: 52px; }

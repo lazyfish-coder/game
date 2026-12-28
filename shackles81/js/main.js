@@ -1177,6 +1177,11 @@
   let selectedAbilitySlotIdx = 0; // 能力背包目前選定的戰場槽位 (0~4)
 
   // 解鎖能力進入「能力背包」（若有空槽位會自動裝入前 5 格之一）
+  // 招式圖標：有專屬圖就用圖，否則退回文字符號（測試環境不載入 icons.js）
+  function abilityIconHtml(id) {
+    return (window.AbilityIcons && window.AbilityIcons.html(id)) || (DATA.ABILITIES[id] && DATA.ABILITIES[id].icon) || '✨';
+  }
+
   function unlockAbility(abilityId, autoEquip = true) {
     if (!DATA.ABILITIES[abilityId]) return;
     if (!state.unlockedAbilities.includes(abilityId)) {
@@ -23403,7 +23408,7 @@
         const randAb = DATA.ABILITIES[allAbKeys[Math.floor(Math.random() * allAbKeys.length)]];
         const ic = el.querySelector('.skill-icon');
         const nm = el.querySelector('.skill-name');
-        if (ic && randAb) ic.textContent = randAb.icon || '💰';
+        if (ic && randAb) ic.innerHTML = abilityIconHtml(randAb.id);
         if (nm && randAb) nm.textContent = randAb.name || '???';
       }
     });
@@ -41831,7 +41836,7 @@
         return `
           <button class="skill-slot" data-ability-slot="${idx}" data-ability-id="${ab.id}" title="${ab.desc}">
             <span class="skill-key">${keyNum}</span>
-            <span class="skill-icon">${ab.icon}</span>
+            <span class="skill-icon">${abilityIconHtml(ab.id)}</span>
             <span class="skill-name">${ab.name}</span>
             <span id="slot-cost-${idx}" class="skill-cost">${ab.costText}</span>
             <span id="slot-cd-${idx}" class="skill-cd"></span>
@@ -42059,7 +42064,7 @@
         return `
           <div class="ab-slot-card filled ${isSel ? 'selected' : ''}" data-select-ab-slot="${idx}">
             <div class="ab-slot-num">槽位 ${idx + 1}（按 ${idx + 1}）</div>
-            <div class="ab-slot-title">${ab.icon} ${ab.name}</div>
+            <div class="ab-slot-title">${abilityIconHtml(ab.id)} ${ab.name}</div>
             <div class="ab-slot-sub">${ab.category}</div>
             <button class="mini-btn danger" data-unequip-ab-slot="${idx}">卸下</button>
           </div>
@@ -42165,7 +42170,7 @@
         return `
           <div class="ab-card ${unlocked ? 'unlocked' : 'locked-card'}">
             <div class="ab-card-head">
-              <span class="ab-icon">${ab.icon}</span>
+              <span class="ab-icon">${abilityIconHtml(ab.id)}</span>
               <div>
                 <div class="ab-name">${ab.name} <span class="ab-cat">${ab.category}</span></div>
                 <div class="ab-cost">${ab.costText}</div>
@@ -44076,7 +44081,7 @@
       markUnsaved();
       updateHUD();
       renderAuthorModal();
-      showToast(`✨ 已${master ? '升至大成並' : '單獨'}獲得能力【${ab.icon} ${ab.name}】！（按 K 可調整 1~5 戰場槽位）`, 'gold');
+      showToast(`✨ 已${master ? '升至大成並' : '單獨'}獲得能力【${ab.name}】！（按 K 可調整 1~5 戰場槽位）`, 'gold');
     }
   }
 
@@ -44201,7 +44206,7 @@
           return `
             <div class="auth-ab-card ${unlocked ? 'unlocked' : ''}">
               <div class="auth-ab-top">
-                <div class="auth-ab-name">${ab.icon} ${ab.name} <span class="auth-ab-cat">· ${ab.category}</span></div>
+                <div class="auth-ab-name">${abilityIconHtml(ab.id)} ${ab.name} <span class="auth-ab-cat">· ${ab.category}</span></div>
                 <span class="auth-ab-status ${badgeClass}">${badgeText}</span>
               </div>
               <div class="auth-ab-btns">
@@ -44319,6 +44324,7 @@
     if (subEl) subEl.innerHTML = subtitle;
     if (listEl) {
       listEl.innerHTML = rewards.map((rw) => {
+        const iconAb = rw.abilityId || Object.keys(DATA.ABILITIES).find((k) => (rw.name || '').includes(DATA.ABILITIES[k].name)); // 沒標招式代號的戰利品，用名稱對
         let slotBadge = '';
         if (rw.abilityId) {
           const sIdx = state.abilitySlots.indexOf(rw.abilityId);
@@ -44329,7 +44335,7 @@
         const cls = rw.isUpgrade ? ' upgrade' : '';
         return `
           <div class="boss-reward-card${cls}">
-            <div class="boss-reward-icon">${rw.icon || '✨'}</div>
+            <div class="boss-reward-icon">${iconAb ? abilityIconHtml(iconAb) : rw.icon || '✨'}</div>
             <div class="boss-reward-info">
               <div class="boss-reward-head">
                 <span class="boss-reward-name">${rw.name}</span>
@@ -45693,6 +45699,7 @@
     window.addEventListener('pointerdown', autoStartGuzheng, { passive: true });
     window.addEventListener('keydown', autoStartGuzheng, { passive: true });
 
+    if (window.AbilityIcons) [['atk', 'attack'], ['dash', 'dash']].forEach(([b, id]) => { const e = document.querySelector(`#skill-btn-${b} .skill-icon`); if (e) e.innerHTML = window.AbilityIcons.html(id); });
     document.getElementById('skill-btn-atk').onclick = () => performBasicAttack();
     document.getElementById('skill-btn-dash').onclick = () => performDash();
     const abBar = document.getElementById('ability-slots-bar');

@@ -1126,6 +1126,12 @@ kbd {
   line-height: 1.2;
 }
 
+/* 招式圖標（js/icons.js） */
+.abi { width: 1.5em; height: 1.5em; vertical-align: -0.4em; pointer-events: none; -webkit-user-drag: none; }
+.skill-icon .abi { width: 34px; height: 34px; display: block; margin: 0 auto; }
+.ab-icon .abi { width: 46px; height: 46px; display: block; }
+.boss-reward-icon .abi { width: 44px; height: 44px; display: block; }
+
 .skill-name {
   font-size: 0.78rem;
   font-weight: 700;

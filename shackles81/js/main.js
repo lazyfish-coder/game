@@ -32157,6 +32157,17 @@
   const waterBeamRaycaster = new THREE.Raycaster();
   const waterBeamExplosions = [];
 
+  // 手機沒有滑鼠：自動瞄準鏡頭前方最近的敵人；沒有敵人就瞄準鏡頭前方地面
+  function _touchTarget(range) {
+    const fx = -Math.sin(camCtrl.yaw), fz = -Math.cos(camCtrl.yaw); let best = null, bs = Infinity;
+    for (const T of _getAllAliveCombatTargets()) { const r = T.ref; if (r && (r.alive === false || r.gone)) continue; const dx = T.pos.x - player.pos.x, dz = T.pos.z - player.pos.z, d = Math.hypot(dx, dz), e = d - T.radius; if (e > range || Math.abs(T.pos.y - player.pos.y) > 60) continue; const s = Math.max(0, e) * (d > 0.1 ? 1.9 - 0.9 * (dx * fx + dz * fz) / d : 1) + 1; if (s < bs) { bs = s; best = T; } }
+    return best;
+  }
+  function _touchAimPoint(maxRange) {
+    const T = _touchTarget(Math.min(maxRange, 90)), k = Math.min(22, maxRange); let x = player.pos.x - Math.sin(camCtrl.yaw) * k, z = player.pos.z - Math.cos(camCtrl.yaw) * k;
+    if (T) { const dx = T.pos.x - player.pos.x, dz = T.pos.z - player.pos.z, d = Math.hypot(dx, dz), q = d > maxRange ? maxRange / d : 1; x = player.pos.x + dx * q; z = player.pos.z + dz * q; }
+    return new THREE.Vector3(x, world.getHeightAt(x, z), z);
+  }
   function getMouseGroundAimPoint(maxRange = DATA.PLAYER_BASE.skillWaterBeamRange) {
     const fallback = new THREE.Vector3(
       player.pos.x + Math.sin(player.rotY) * Math.min(16, maxRange),
@@ -32164,6 +32175,7 @@
       player.pos.z + Math.cos(player.rotY) * Math.min(16, maxRange)
     );
     if (!camera || !world) return fallback;
+    if (window.GameTouch && window.GameTouch.on) return _touchAimPoint(maxRange);
 
     const ndc = mouseNDC.initialized ? mouseNDC : { x: 0, y: -0.06 };
     waterBeamRaycaster.setFromCamera(ndc, camera);
@@ -37777,6 +37789,7 @@
       if (keys['KeyS'] || keys['ArrowDown']) f -= 1;
       if (keys['KeyD'] || keys['ArrowRight']) r += 1;
       if (keys['KeyA'] || keys['ArrowLeft']) r -= 1;
+      const T = window.GameTouch; if (T && T.on && (T.x || T.y)) { f = T.y; r = T.x; } // 手機搖桿：任意方向
     }
 
     const vec = new THREE.Vector3();
@@ -44607,7 +44620,7 @@
               player.lastSpaceTapTime = nowTap;
             }
           }
-          if (!player.swordFlight) performBasicAttack();
+          if (!player.swordFlight) if (!window.GameTouch.on) performBasicAttack();
         }
       } else if (e.code in digitMap) {
         const sIdx = digitMap[e.code];
@@ -44705,6 +44718,16 @@
     });
 
     const container = document.getElementById('webgl-container');
+    // 手機操作橋接（js/mobile.js 使用）
+    window.GameTouch = {
+      on: false, x: 0, y: 0, started: () => gameStarted, modal: () => Boolean(activeModal), cine: () => Boolean(mammothCine.active || empressTaixuDomainAnim.active), unlock: () => AUDIO.unlock(),
+      cam(dx, dy) { camCtrl.yaw -= dx * 0.0058; camCtrl.pitch = Math.max(-1.02, Math.min(1.15, camCtrl.pitch + dy * 0.0048)); },
+      zoom(k) { camCtrl.distance = Math.max(camCtrl.minDist, Math.min(camCtrl.maxDist, camCtrl.distance + k)); },
+      attack() { if (mammothCine.active || empressTaixuDomainAnim.active) return; const T = _touchTarget(11); if (T && !player.dead) player.rotY = Math.atan2(T.pos.x - player.pos.x, T.pos.z - player.pos.z); performBasicAttack(); }, // 自動面向身邊的敵人
+      dash() { if (!mammothCine.active && !empressTaixuDomainAnim.active) performDash(); },
+      // 手機：降低解析度、關陰影；切回電腦時還原
+      enable(on) { this.on = on; this.x = this.y = 0; if (!renderer) return; renderScale = Math.min(window.devicePixelRatio || 1, on ? 1.25 : 1.5); renderer.setPixelRatio(renderScale); scene.traverse((o) => { if (o.isDirectionalLight) o.castShadow = !on; }); }
+    };
     // 全視窗攔截右鍵選單，讓「一直按住滑鼠右鍵移動」在畫面任何位置都能順暢控制視角
     window.addEventListener('contextmenu', (e) => {
       if (gameStarted && !activeModal) e.preventDefault();
@@ -44724,6 +44747,7 @@
     });
 
     container.addEventListener('mousedown', (e) => {
+      if (window.GameTouch.on) return; // 手機點畫面是轉視角
       if (!gameStarted || activeModal || tribulationAnim.active || bossExec.active || shackleAnim.active || wallPunchAnim.active || wolfExec.active || ghostExec.active || floorSmashAnim.active || widowExec.active || ceilingSmashAnim.active || pillEnrageAnim.active) return;
       AUDIO.unlock();
       if (e.button === 0) {
@@ -46166,7 +46190,7 @@
       : null;
     camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 220);
 
-    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ antialias: window.GAME_DEVICE !== 'mobile', powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderScale = Math.min(window.devicePixelRatio || 1, 1.5); // 高解析螢幕較銳利；跑不動時 animate() 會自動降
     renderer.setPixelRatio(renderScale);
@@ -46441,9 +46465,9 @@
   // 畫質自動調整：連續 90 格平均低於約 45 FPS 就降一級解析度（最低 1.0，本次遊玩不再升回）
   let renderScale = 1, _rsSum = 0, _rsN = 0;
   function tuneRenderScale(dt) {
-    if (!gameStarted || renderScale <= 1) return;
+    const lo = window.GameTouch && window.GameTouch.on ? 0.75 : 1; if (!gameStarted || renderScale <= lo) return; // 手機可再降
     _rsSum += dt; if (++_rsN < 90) return;
-    if (_rsSum / _rsN > 0.022) { renderScale = Math.max(1, renderScale - 0.25); renderer.setPixelRatio(renderScale); }
+    if (_rsSum / _rsN > 0.022) { renderScale = Math.max(lo, renderScale - 0.25); renderer.setPixelRatio(renderScale); }
     _rsSum = 0; _rsN = 0;
   }
 

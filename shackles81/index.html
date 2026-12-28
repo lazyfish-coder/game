@@ -3,15 +3,19 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>八十一道枷鎖 · 3D 仙俠修真</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261216fo" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="stylesheet" href="css/style.css?v=20261216fp" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261216fp" />
+  <script src="js/three.min.js?v=20261216fp"></script>
 </head>
 
 <body>
@@ -20,6 +24,16 @@
     <div id="webgl-container"></div>
     <canvas id="overlay-canvas"></canvas>
     <div id="frost-freeze-overlay"></div>
+
+    <!-- 開場選擇設備（js/mobile.js） -->
+    <div id="device-select">
+      <div class="dev-title">八十一道枷鎖</div>
+      <div class="dev-sub">你用什麼設備玩？</div>
+      <div class="dev-cards">
+        <button data-device="mobile"><i></i><b>📱</b><span>手機／平板</span><small>虛擬搖桿・觸控按鈕・自動瞄準</small></button>
+        <button data-device="desktop"><i></i><b>💻</b><span>電腦</span><small>鍵盤 WASD＋滑鼠瞄準</small></button>
+      </div>
+    </div>
 
     <!-- 說書人開場序章 -->
     <div id="storyteller-overlay" class="overlay storyteller-overlay active">
@@ -1337,15 +1351,16 @@
   </div>
 
   <!-- 遊戲腳本依序載入 -->
-  <script src="js/data.js?v=20261216fo"></script>
-  <script src="js/music.js?v=20261216fo"></script>
-  <script src="js/audio.js?v=20261216fo"></script>
-  <script src="js/boss_vfx_sfx.js?v=20261216fo"></script>
-  <script src="js/boss_models3d.js?v=20261216fo"></script>
-  <script src="js/storyteller.js?v=20261216fo"></script>
-  <script src="js/world3d.js?v=20261216fo"></script>
-  <script src="js/entities3d.js?v=20261216fo"></script>
-  <script src="js/main.js?v=20261216fo"></script>
+  <script src="js/data.js?v=20261216fp"></script>
+  <script src="js/music.js?v=20261216fp"></script>
+  <script src="js/audio.js?v=20261216fp"></script>
+  <script src="js/boss_vfx_sfx.js?v=20261216fp"></script>
+  <script src="js/boss_models3d.js?v=20261216fp"></script>
+  <script src="js/mobile.js?v=20261216fp"></script>
+  <script src="js/storyteller.js?v=20261216fp"></script>
+  <script src="js/world3d.js?v=20261216fp"></script>
+  <script src="js/entities3d.js?v=20261216fp"></script>
+  <script src="js/main.js?v=20261216fp"></script>
 </body>
 
 </html>

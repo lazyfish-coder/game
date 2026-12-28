@@ -40691,7 +40691,7 @@
     }
     if (secondElderBoss && secondElderBoss.alive && Math.hypot(secondElderBoss.pos.x - player.pos.x, secondElderBoss.pos.z - player.pos.z) < 120) {
       const sp = projectToScreen(new THREE.Vector3(secondElderBoss.pos.x, secondElderBoss.pos.y + 4.8, secondElderBoss.pos.z));
-      if (sp.visible) {
+      if (sp && sp.visible) {
         overlayCtx.font = 'bold 14px "PingFang TC", sans-serif'; overlayCtx.textAlign = 'center';
         const sTxt = secondElderBoss.phase2Revived ? `✨ 青雲宗・二長老（回魂金身 HP ${Math.ceil(secondElderBoss.hp).toLocaleString()} / ${secondElderBoss.maxHp.toLocaleString()}）` : `⚔️ 青雲宗・二長老（HP ${Math.ceil(secondElderBoss.hp).toLocaleString()} / ${secondElderBoss.maxHp.toLocaleString()}）`;
         overlayCtx.lineWidth = 4; overlayCtx.strokeStyle = 'rgba(0,0,0,0.85)'; overlayCtx.strokeText(sTxt, sp.x, sp.y);
@@ -41041,7 +41041,7 @@
     }
     if (gateGolemBoss && gateGolemBoss.alive && Math.hypot(gateGolemBoss.pos.x - player.pos.x, gateGolemBoss.pos.z - player.pos.z) < 72) {
       const gp = projectToScreen(new THREE.Vector3(gateGolemBoss.pos.x, gateGolemBoss.pos.y + 4.8, gateGolemBoss.pos.z));
-      if (gp.visible) {
+      if (gp && gp.visible) {
         overlayCtx.font = 'bold 14px "PingFang TC", sans-serif';
         overlayCtx.textAlign = 'center';
         const gTxt = `🤖 青雲宗・守門傀儡（HP ${Math.ceil(gateGolemBoss.hp).toLocaleString()} / ${gateGolemBoss.maxHp.toLocaleString()}）`;

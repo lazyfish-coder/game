@@ -259,5 +259,5 @@
     b.flush(G); const ring = put(G, new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ name: 'd:none', map: K._texSeal(false), color: 0xffd870, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending }), 0, 44, 0, 170, 170, 1); ring.rotation.x = PI / 2; G.userData.tick = (t) => { ring.rotation.z = t * 0.12; dome.rotation.y = t * 0.02; sea.position.y = -5 + Math.sin(t) * 0.4; }; G.visible = false; scene.add(G); return G;
   }
 
-  window.Shengdi3D = { build, domain, gate, batcher, cloudTex, dotTex };
+  window.Shengdi3D = { build, domain, gate, batcher, cloudTex, dotTex, kit: { batcher, stdMats, put, can, signTex, cloudTex, dotTex, tint, rigHuman, boltGeo, hs, sat, ss, easeOut, n3 } };
 })();

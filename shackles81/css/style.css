@@ -1053,6 +1053,13 @@ kbd {
   text-align: center;
 }
 
+/* 後期過場：上緣只留黑邊、字幕可換行，期間收起 HUD */
+.cinema-overlay.late .cinema-bar.top { height: 46px; border-bottom: none; }
+.cinema-overlay.late .cinema-bar.bottom { height: auto; min-height: 76px; padding: 10px 24px; border-top: none; }
+body.mobile .cinema-overlay.late .cinema-bar.top { height: 26px; }
+body.mobile .cinema-overlay.late .cinema-bar.bottom { min-height: 46px; padding: 6px 60px; }
+body.cine-late #hud, body.cine-late #tc { visibility: hidden; }
+
 .execution-slash-overlay {
   position: fixed;
   inset: 0;

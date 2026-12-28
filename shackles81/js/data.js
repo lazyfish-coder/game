@@ -2174,6 +2174,30 @@ window.GAME_DATA = (() => {
         grab: { name: '連招', damage: 40000 }
       }
     },
+    boss_wuxiang: {
+      id: 'boss_wuxiang',
+      name: '大雷音寺首座・無相大師',
+      shortName: '無相大師',
+      title: '【屠村元兇之一】滿口慈悲的偽善高僧・佛門黑蓮陣之主',
+      maxHp: 35000000,
+      exp: 60000000,
+      spiritStones: 120000000,
+      moveSpeed: 26.0,
+      aggroRange: 190,
+      respawnTime: 300,
+      height: 15,
+      skills: {
+        palm: { name: '普通掌', damage: 30000 },
+        shen: { name: '神掌', damage: 40000 },
+        long: { name: '龍掌', damage: 45000 },
+        mo: { name: '魔掌', damage: 20000, radius: 11, duration: 6.5 },
+        god: { name: '掌之魔神', damage: 55000, size: 300 },
+        rulai: { name: '如來一掌', damage: 35000, size: 200, pin: 20 },
+        wan: { name: '萬掌朝宗', damage: 20000, duration: 6 },
+        dragon: { name: '神龍掌', damage: 30000 },
+        di: { name: '神帝掌', damage: 66000, size: 500 }
+      }
+    },
     boss_nine_tail_empress: {
       id: 'boss_nine_tail_empress',
       name: '萬妖女皇・九尾天狐',
@@ -2468,6 +2492,14 @@ window.GAME_DATA = (() => {
       category: '劍道領域',
       costText: '耗320·30s萬劍飛斬·CD60s',
       desc: '擊敗青雲宗宗主【玄機子】習得的領域展開！將周遭所有敵人拖入【劍獄領域】30 秒，領域內不斷有璀璨神劍橫空飛斬敵陣，每一把飛劍皆造成 1 倍基礎傷害！（冷卻 60 秒）'
+    },
+    divine_palm: {
+      id: 'divine_palm',
+      name: '神帝掌',
+      icon: '👑',
+      category: '掌法絕學',
+      costText: '耗500·18倍基傷·CD45s',
+      desc: '擊敗大雷音寺首座・無相大師習得的掌法絕學！身後升起一隻遮天巨掌，一路火花帶閃電向前推平，對 260×120 範圍內所有敵人造成 18 倍基礎傷害。附近有敵人時會自動瞄準。冷卻 45 秒。'
     },
     world_domain: {
       id: 'world_domain',
@@ -2782,7 +2814,8 @@ window.GAME_DATA = (() => {
     { id: 'mang_elder', region: '第五章・天機閣', name: '天機內閣（算盡天機・盲眼老人）', desc: '500 萬血、能預判出招的內閣長老【盲眼老人】', x: 7300, z: -7450, radius: 230 },
     { id: 'mo_ziyuan', region: '第五章・天機閣', name: '誅仙臺（天機閣主・墨子淵）', desc: '【區域守關】2,600 萬血、手持誅仙四劍的天機閣主【墨子淵】', x: 9000, z: -7450, radius: 380 },
     { id: 'shengdi', region: '第六章・九天十地', name: '中州聖地（上山天階）', desc: '懸浮仙山與金色天階，沿途有仙門弟子、大妖、各路天驕', x: 11000, z: -7450, radius: 90 },
-    { id: 'jingang', region: '第六章・九天十地', name: '登天台（大雷音寺護法・怒目金剛）', desc: '2,000 萬血體修巔峰【怒目金剛】，招式全擋，只有普攻有效', x: 12590, z: -7450, radius: 290 }
+    { id: 'jingang', region: '第六章・九天十地', name: '登天台（大雷音寺護法・怒目金剛）', desc: '500 萬血體修巔峰【怒目金剛】，招式全擋，只有普攻有效', x: 12590, z: -7450, radius: 290 },
+    { id: 'wuxiang', region: '第六章・九天十地', name: '大雷音寺（首座・無相大師）', desc: '3,500 萬血、屠村元兇之一【無相大師】，掌法通天', x: 14600, z: -7450, radius: 320 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)
@@ -2878,6 +2911,19 @@ window.GAME_DATA = (() => {
     };
   }
 
+  function createDragonShoes() {
+    return {
+      id: 'relic_dragon_shoes',
+      name: '龍鞋',
+      slot: 'boots',
+      rarity: 'artifact',
+      bonus: 160,
+      isDragonShoes: true,
+      locked: true,
+      desc: '【彩色神靴】擊敗【大雷音寺首座・無相大師】獲得（移動速度 +160%）！裝備後衝刺距離變成約 2.4 倍、無敵時間更長，並有金龍虛影裹身同行！'
+    };
+  }
+
   function createIceBattleArmor() {
     return {
       id: 'relic_ice_battle_armor',
@@ -2925,6 +2971,7 @@ window.GAME_DATA = (() => {
     createBloodLanternAccessory,
     createRocWingsArmor,
     createIceBattleArmor,
+    createDragonShoes,
     rollEquipment,
     rollMobDrop,
     rollBossDrop,

@@ -10519,6 +10519,7 @@
       [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8], [goldGodBoss, damageGoldGodBoss, 4500, 4.4], [laolaoBoss, damageLaolaoBoss, 4500, 5.4], [rocKingBoss, damageRocKingBoss, 5500, 7.2], [lavaBehemothBoss, damageLavaBehemothBoss, 6500, 10.5], [nineTailEmpressBoss, damageNineTailEmpressBoss, 12000, 8.8], [mammothKingBoss, damageMammothKingBoss, 6500, 12], [snowWitchBoss, damageSnowWitchBoss, 7000, 4.5], [mangBoss, damageMangBoss, 8000, 4]
     ];
     bosses.forEach(([b, fn, atk, radius]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, isBoss: true, radius, hit: (d) => fn(d, true), atk }); });
+    if (mangBoss && mangBoss.alive) list.find((t) => t.ref === mangBoss).passive = (d) => damageMangBoss(d, false, 2); // 被動傷害不消耗他的閃避次數
     if (xuanwuBoss && xuanwuBoss.alive) list.push({ pos: xuanwuBoss.hitPos, ref: xuanwuBoss, isBoss: true, radius: 55 * xuanwuBoss.S, hit: (d) => damageXuanwuBoss(d, true), atk: 9000 });
     return list;
   }
@@ -26518,7 +26519,7 @@
           if (!t || !t.ref || !t.ref.alive) continue;
           const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
           if (d <= 18.0 + (t.radius || 2.0)) {
-            t.hit(halfSecDmg, false);
+            (t.passive || t.hit)(halfSecDmg, false);
             spawnSparkBurst(new THREE.Vector3(t.pos.x, t.pos.y + 2.2, t.pos.z), 0xff6a18, 5, 10.0);
           }
         }
@@ -26537,7 +26538,7 @@
         entry.tick -= dt;
         if (entry.tick <= 0) {
           entry.tick = 0.5;
-          entry.target.hit(Math.max(5, Math.round(burnPerSec * 0.5)), false);
+          (entry.target.passive || entry.target.hit)(Math.max(5, Math.round(burnPerSec * 0.5)), false);
           spawnSparkBurst(new THREE.Vector3(entry.target.pos.x, entry.target.pos.y + 2.5, entry.target.pos.z), 0xff4808, 4, 9.0);
         }
         if (entry.timer <= 0) fireEnchantBurnTargets.delete(ref);
@@ -28695,7 +28696,7 @@
     iceOrbTick += dt; const tick = iceOrbTick >= 0.08; if (tick) iceOrbTick = 0; const list = tick ? _getAllAliveCombatTargets().filter((t) => Math.abs(t.pos.x - player.pos.x) < 24 && Math.abs(t.pos.z - player.pos.z) < 24) : null, dmg = tick && list.length ? Math.max(1, Math.round(getComputedStats().attack * 0.25)) : 0;
     iceOrbs.forEach((o) => {
       const a = elapsed * 2.7 + o.i * 2.0944; o.hit = Math.max(0, o.hit - dt * 4); o.mesh.position.set(player.pos.x + Math.cos(a) * 3.1, player.pos.y + 1.5 + Math.sin(elapsed * 2 + o.i * 2) * 0.35, player.pos.z + Math.sin(a) * 3.1); o.mesh.rotation.y = -a - Math.PI / 2; o.mesh.userData.anim(elapsed + o.i, o.hit);
-      if (tick) list.forEach((t) => { if (Math.hypot(t.pos.x - o.mesh.position.x, t.pos.z - o.mesh.position.z) > t.radius + 0.9 || Math.abs(t.pos.y - player.pos.y) > ((t.ref.cfg && t.ref.cfg.height) || 9) || (o.cd.get(t.ref) || 0) > elapsed) return; if (o.cd.size > 40) o.cd.clear(); o.cd.set(t.ref, elapsed + 0.9); o.hit = 1; t.hit(dmg); });
+      if (tick) list.forEach((t) => { if (Math.hypot(t.pos.x - o.mesh.position.x, t.pos.z - o.mesh.position.z) > t.radius + 0.9 || Math.abs(t.pos.y - player.pos.y) > ((t.ref.cfg && t.ref.cfg.height) || 9) || (o.cd.get(t.ref) || 0) > elapsed) return; if (o.cd.size > 40) o.cd.clear(); o.cd.set(t.ref, elapsed + 0.9); o.hit = 1; (t.passive || t.hit)(dmg); });
     });
   }
 
@@ -29004,10 +29005,10 @@
     b.pos.x = p.x; b.pos.z = p.z; spawnBossVfx('mgBlink', b.pos, 0.6, { mg: 1, R: 5 }); b.rotY = Math.atan2(player.pos.x - b.pos.x, player.pos.z - b.pos.z); b.meshData.root.position.copy(b.pos); b.meshData.root.rotation.y = b.rotY; AUDIO.dash();
   }
   // 被動【閃躲】：一次攻擊消耗一枚；0.12 秒內的同一波攻擊算同一次。出招中只側身、不換位置
-  // 普攻不消耗：有銅錢時一律側身閃過，次數不減、也不換位置
+  // 普攻（1）與被動傷害（2：冰力場、胸口火柱、反燒）不消耗：有銅錢時一律側身閃過，次數不減、也不換位置
   function _mgDodge(basic) {
     const b = mangBoss; if (b.evade > 0) return true; if (b.ch < 1) return false;
-    if (basic) { b.eye = 1; spawnBossVfx('mgBlink', b.pos, 0.3, { mg: 1, R: 3 }); addFloatingText(_tjV(b.pos.x, b.pos.y + 13, b.pos.z), '👁️ 普攻無效', '#b8c4c0', 18); return true; }
+    if (basic === 2) return true; if (basic) { b.eye = 1; spawnBossVfx('mgBlink', b.pos, 0.3, { mg: 1, R: 3 }); addFloatingText(_tjV(b.pos.x, b.pos.y + 13, b.pos.z), '👁️ 普攻無效', '#b8c4c0', 18); return true; }
     b.ch--; b.evade = 0.12; b.eye = 1; spawnBossVfx('mgEye', _tjV(b.pos.x, b.pos.y + 14.5, b.pos.z), 0.5, { mg: 1 });
     addFloatingText(_tjV(b.pos.x, b.pos.y + 13, b.pos.z), b.ch ? `👁️ 算到了（剩 ${b.ch}）` : '💫 天機已盡！快打！', b.ch ? '#9dffcf' : '#ffe08a', b.ch ? 21 : 27);
     if (b.state === 'chase') { const a = Math.atan2(b.pos.x - player.pos.x, b.pos.z - player.pos.z) + (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.8), r = 15 + Math.random() * 8; _mgBlink(player.pos.x + Math.sin(a) * r, player.pos.z + Math.cos(a) * r); } else spawnBossVfx('mgBlink', b.pos, 0.35, { mg: 1, R: 3.6 });

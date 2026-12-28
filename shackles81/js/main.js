@@ -28997,23 +28997,25 @@
   }
   function _engageMang() {
     const b = mangBoss; b.engaged = true; _mgState('roar'); AUDIO.bossCharge(true); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.8);
-    showToast('👁️ 500 萬血內閣長老【算盡天機・盲眼老人】：他頭頂亮著幾枚銅錢，就能百分百閃掉幾次攻擊（3 秒回一枚）。用連擊把銅錢打光！', 'warn'); updateBossHUD();
+    showToast('👁️ 500 萬血內閣長老【算盡天機・盲眼老人】：他頭頂亮著幾枚銅錢，就能百分百閃掉幾次攻擊（3 秒回一枚）。普攻打不掉銅錢，要連放招式！', 'warn'); updateBossHUD();
   }
   function _mgBlink(x, z) {
     const b = mangBoss, C = b.arena || _mgArena(), p = { x, z }; _mamClampTo(p, C, C.R - 4); spawnBossVfx('mgBlink', b.pos, 0.6, { mg: 1, R: 5 });
     b.pos.x = p.x; b.pos.z = p.z; spawnBossVfx('mgBlink', b.pos, 0.6, { mg: 1, R: 5 }); b.rotY = Math.atan2(player.pos.x - b.pos.x, player.pos.z - b.pos.z); b.meshData.root.position.copy(b.pos); b.meshData.root.rotation.y = b.rotY; AUDIO.dash();
   }
   // 被動【閃躲】：一次攻擊消耗一枚；0.12 秒內的同一波攻擊算同一次。出招中只側身、不換位置
-  function _mgDodge() {
+  // 普攻不消耗：有銅錢時一律側身閃過，次數不減、也不換位置
+  function _mgDodge(basic) {
     const b = mangBoss; if (b.evade > 0) return true; if (b.ch < 1) return false;
+    if (basic) { b.eye = 1; spawnBossVfx('mgBlink', b.pos, 0.3, { mg: 1, R: 3 }); addFloatingText(_tjV(b.pos.x, b.pos.y + 13, b.pos.z), '👁️ 普攻無效', '#b8c4c0', 18); return true; }
     b.ch--; b.evade = 0.12; b.eye = 1; spawnBossVfx('mgEye', _tjV(b.pos.x, b.pos.y + 14.5, b.pos.z), 0.5, { mg: 1 });
     addFloatingText(_tjV(b.pos.x, b.pos.y + 13, b.pos.z), b.ch ? `👁️ 算到了（剩 ${b.ch}）` : '💫 天機已盡！快打！', b.ch ? '#9dffcf' : '#ffe08a', b.ch ? 21 : 27);
     if (b.state === 'chase') { const a = Math.atan2(b.pos.x - player.pos.x, b.pos.z - player.pos.z) + (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.8), r = 15 + Math.random() * 8; _mgBlink(player.pos.x + Math.sin(a) * r, player.pos.z + Math.cos(a) * r); } else spawnBossVfx('mgBlink', b.pos, 0.35, { mg: 1, R: 3.6 });
     updateBossHUD(); return true;
   }
-  function damageMangBoss(dmg, isHeavy = false) {
+  function damageMangBoss(dmg, isHeavy = false, basic = false) {
     const b = mangBoss; if (!b || !b.alive || mammothCine.active) return;
-    if (!b.engaged) _engageMang(); if (_mgDodge()) return;
+    if (!b.engaged) _engageMang(); if (_mgDodge(basic)) return;
     const d = Math.max(1, Math.round(dmg)); b.hp = Math.max(0, b.hp - d); b.hitFlash = 0.12; AUDIO.hit(isHeavy);
     addFloatingText(_tjV(b.pos.x + (Math.random() - 0.5) * 5, b.pos.y + 9 + Math.random() * 3, b.pos.z), `${isHeavy ? '💥' : ''}-${d.toLocaleString()}`, isHeavy ? '#ffe08a' : '#ffffff', isHeavy ? 26 : 19);
     if (b.hp <= 0) { b.alive = false; b.engaged = false; b.respawnTimer = b.cfg.respawnTime || 240; clearMangEffects(); startMammothCine('mgdefeat'); return; }
@@ -36367,7 +36369,7 @@
     }
     if (mammothKingBoss && mammothKingBoss.alive) checkHit(mammothKingBoss.pos, 12, () => damageMammothKingBoss(dmg, isThirdHit), mammothKingBoss, true);
     if (snowWitchBoss && snowWitchBoss.alive) checkHit(snowWitchBoss.pos, 4, () => damageSnowWitchBoss(dmg, isThirdHit), snowWitchBoss, true);
-    if (mangBoss && mangBoss.alive) checkHit(mangBoss.pos, 4, () => damageMangBoss(dmg, isThirdHit), mangBoss, true);
+    if (mangBoss && mangBoss.alive) checkHit(mangBoss.pos, 4, () => damageMangBoss(dmg, isThirdHit, true), mangBoss, true);
     if (xuanwuBoss && xuanwuBoss.alive) checkHit(xuanwuBoss.hitPos, 54 * xuanwuBoss.S, () => damageXuanwuBoss(dmg, isThirdHit), xuanwuBoss, true);
     laolaoShadows.forEach((sh) => {
       if (sh.alive) checkHit(sh.pos, 2.4, () => damageLaolaoShadow(sh, dmg, isThirdHit), sh, false);
@@ -41766,7 +41768,7 @@
 
     if (showMang) {
       const x = mangBoss, L = { cane: 2.7, slam: 1.25, flurry: 5.75, finger: 2.15, sweep: 1.35, wrath: 6 }, names = { cane: '🦯 【盲人棍】立刻變向！', slam: '⚡ 【棍擊】往旁邊閃！', flurry: '👊 【連打棍】離開他的正面，繞背反打！', finger: '☝️ 【天道指】離開方陣！', sweep: '🌀 【棍圈】棍子掃到時按 Shift！', wrath: '🌩️ 【天怒】一直跑！' };
-      if (tagEl) tagEl.textContent = `👁️ 天機預判 ${'●'.repeat(x.ch)}${'○'.repeat(x.cfg.dodge.max - x.ch)}　${x.ch ? `接下來 ${x.ch} 次攻擊會被閃掉` : '預判耗盡，快打！'}`; if (nameEl) nameEl.textContent = x.cfg.name;
+      if (tagEl) tagEl.textContent = `👁️ 天機預判 ${'●'.repeat(x.ch)}${'○'.repeat(x.cfg.dodge.max - x.ch)}　${x.ch ? `再用 ${x.ch} 次招式破解，普攻無效` : '預判耗盡，快打！'}`; if (nameEl) nameEl.textContent = x.cfg.name;
       document.getElementById('boss-hp-text').textContent = `${Math.ceil(x.hp).toLocaleString()} / ${x.maxHp.toLocaleString()}`; document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (x.hp / x.maxHp) * 100)}%`;
       if (castWrap) { castWrap.classList.remove('hidden'); if (castName) castName.textContent = names[x.state] || '👁️ 盲眼老人側耳聽著你的腳步聲……'; if (castFill) castFill.style.width = L[x.state] ? `${Math.min(100, x.stateTimer / L[x.state] * 100)}%` : '100%'; }
       return;

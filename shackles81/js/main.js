@@ -150,8 +150,7 @@
     moziDefeated: 0,                  // 擊敗【天機閣主・墨子淵（2600萬血）】次數
     moziShacklesBroken: false,        // 再開兩道枷鎖（第 51、52 道）
     tianjiScroll: false,              // 《天機卷宗》：太一聖主、紫霄劍尊、大雷音寺首座
-    zhuxianSwordsUnlocked: false,     // 被動【誅仙四劍】
-    zhuxianSwordsOff: false,
+    zhuxianSwordsUnlocked: false,     // 武器【誅仙四劍】（裝備欄）
     zhuxianForm: 0,                   // 0 環身、1 執劍、2 合一
     ultimateCannonUnlocked: false,    // 【究極法炮】
     windBlastUnlocked: false,         // 【風・吹飛】
@@ -429,6 +428,9 @@
     state.unlockedAbilities = Array.isArray(parsed.unlockedAbilities)
       ? parsed.unlockedAbilities.slice()
       : ['sword_wave', 'qi_burst', 'heal_breath'];
+    if (state.unlockedAbilities.includes('zhuxian_swords')) state.zhuxianSwordsUnlocked = true;
+    state.unlockedAbilities = state.unlockedAbilities.filter((k) => k !== 'zhuxian_swords'); // 誅仙四劍已改成武器
+    if (state.zhuxianSwordsUnlocked) grantZhuxianSwords();
     if (state.zhuxianSwordsUnlocked) ['zhuxian_zhu', 'zhuxian_lu', 'zhuxian_jue', 'zhuxian_xian'].forEach((k) => { if (!state.unlockedAbilities.includes(k)) state.unlockedAbilities.push(k); }); // 舊存檔補發誅仙四招
     if (state.swordFlightUnlocked && !state.unlockedAbilities.includes('sword_flight')) {
       state.unlockedAbilities.push('sword_flight');
@@ -535,6 +537,7 @@
     state.abilitySlots = Array.isArray(parsed.abilitySlots) && parsed.abilitySlots.length === DATA.MAX_ABILITY_SLOTS
       ? parsed.abilitySlots.slice()
       : ['sword_wave', 'qi_burst', 'heal_breath', state.metalAbilityUnlocked ? 'metal_spikes' : null, state.swordFlightUnlocked ? 'sword_flight' : null];
+    state.abilitySlots = state.abilitySlots.map((k) => (k === 'zhuxian_swords' ? null : k));
     if (typeof state.swordFlightUses !== 'number') state.swordFlightUses = 0;
     if (typeof state.zombieSummonUses !== 'number') state.zombieSummonUses = 0;
     if (typeof state.bloodQiSlashUses !== 'number') state.bloodQiSlashUses = 0;
@@ -1229,7 +1232,7 @@
 
   function triggerAbilityById(abilityId) {
     if (!abilityId) return;
-    if (xueWall && abilityId !== 'ice_force_field' && abilityId !== 'zhuxian_swords') xueWallHit(3); // 冰城牆：出招算三下
+    if (xueWall && abilityId !== 'ice_force_field') xueWallHit(3); // 冰城牆：出招算三下
     if (abilityId === 'sword_wave') performSwordWave();
     else if (abilityId === 'qi_burst') performQiBurst();
     else if (abilityId === 'heal_breath') performHealSkill();
@@ -1279,9 +1282,6 @@
     else if (abilityId === 'ultimate_cannon') performPlayerUltimateCannon();
     else if (abilityId === 'wind_blast') performPlayerWindBlast();
     else if (ZX_SK[abilityId]) performZhuxianSkill(abilityId);
-    else if (abilityId === 'zhuxian_swords') {
-      cycleZhuxianForm();
-    }
     else if (abilityId === 'ice_force_field') {
       state.iceForceFieldOff = !state.iceForceFieldOff;
       showToast(state.iceForceFieldOff ? '🧊 【冰力場】已收起' : '🧊 【冰力場】已展開！', 'info');
@@ -29196,7 +29196,7 @@
 
   // ==========================================================================
   // 第五章・誅仙臺【區域守關】天機閣主・墨子淵（2,600 萬血）：手持誅仙四劍；血量剩 1% 鎖血並放出【究極法炮】
-  // 玩家獎勵：被動【誅仙四劍】、【究極法炮】、【風・吹飛】、《天機卷宗》
+  // 玩家獎勵：武器【誅仙四劍】、【究極法炮】、【風・吹飛】、《天機卷宗》
   // ==========================================================================
   // 在玩家領域內（半徑 76）招式範圍縮成 0.3 倍（moziBoss.S）
   let moziBoss = null, mzField = null, mzStar = null, mzUlt = null, mzDom = null, mzPit = null, mzHeld = null, mzGlyph = null, mzTime = 0, mzSwarm = null, mzScroll = 0;
@@ -29305,11 +29305,11 @@
   function finalizeMoziRewards() {
     const b = moziBoss, first = !state.moziShacklesBroken; state.moziDefeated = (state.moziDefeated || 0) + 1; state.tianjiScroll = true;
     if (first) { state.moziShacklesBroken = true; state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 52); if (state._hiddenShackles) state._hiddenShackles.unlockedCount = Math.max(state._hiddenShackles.unlockedCount || 0, state.shacklesBrokenCount); }
-    state.zhuxianSwordsUnlocked = state.ultimateCannonUnlocked = state.windBlastUnlocked = true; ['zhuxian_swords', 'ultimate_cannon', 'wind_blast'].forEach((k) => unlockAbility(k, true)); Object.keys(ZX_SK).forEach((k) => unlockAbility(k, true));
+    state.zhuxianSwordsUnlocked = state.ultimateCannonUnlocked = state.windBlastUnlocked = true; grantZhuxianSwords(); ['ultimate_cannon', 'wind_blast'].forEach((k) => unlockAbility(k, true)); Object.keys(ZX_SK).forEach((k) => unlockAbility(k, true));
     AUDIO.bossVictory(); gainExp(b.cfg.exp, b.cfg.name); gainSpiritStones(b.cfg.spiritStones, player.pos);
     for (let i = 0; i < 8; i++) spawnLootOrb(_tjV(player.pos.x + (i - 3.5) * 3, player.pos.y + 0.5, player.pos.z), DATA.rollBossDrop());
     markUnsaved(); updateHUD(); updateBossHUD();
-    showToast(first ? `🗡️ 擊敗【天機閣主・墨子淵】！取得《天機卷宗》，再開兩道枷鎖（共破 ${state.shacklesBrokenCount} 道）！獲得【誅仙四劍】（按 0 切換型態）與誅、戮、絕、陷四招，以及【究極法炮】、【風・吹飛】！` : '🗡️ 再次擊敗【天機閣主・墨子淵】！獲得大量經驗與靈石！', 'gold');
+    showToast(first ? `🗡️ 擊敗【天機閣主・墨子淵】！取得《天機卷宗》，再開兩道枷鎖（共破 ${state.shacklesBrokenCount} 道）！獲得神器武器【誅仙四劍】（按 B 裝備、按 0 切換型態）與誅、戮、絕、陷四招，以及【究極法炮】、【風・吹飛】！` : '🗡️ 再次擊敗【天機閣主・墨子淵】！獲得大量經驗與靈石！', 'gold');
   }
   // 畫面疊圖：招式大字與《天機卷宗》
   function drawMoziOverlay(dt) {
@@ -29481,17 +29481,18 @@
     if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos); if (world.refreshVisibility) world.refreshVisibility(player.pos); AUDIO.bossCharge(true); markUnsaved(); updateHUD(); showToast('🗡️ 【誅仙臺】四柄通天古劍之下，天機閣主墨子淵正在等你。', 'gold');
   }
 
-  // ── 被動【誅仙四劍】：四劍繞身自動飛斬小怪；Boss 戰時四劍合一為【誅仙帝劍】，每 1.3 秒一斬：劍身 1 倍＋風壓劍氣 0.6 倍＋烈焰 0.4 倍（合計最多 2 倍基傷）──
+  // ── 武器【誅仙四劍】：四劍繞身自動飛斬小怪；Boss 戰時四劍合一為【誅仙帝劍】，每 1.3 秒一斬：劍身 1 倍＋風壓劍氣 0.6 倍＋烈焰 0.4 倍（合計最多 2 倍基傷）──
   const zxFly = []; let zxFused = null, zxMerge = 0, zxTick = 0; const zxQi = [];
   // 型態（state.zhuxianForm）：0 環身（預設）、1 執劍（手持誅，另外三劍在旁邊飛）、2 合一（平時環身，戰鬥時四劍合入手中，揮劍放出帝劍劍氣）
   const ZX_FORMS = ['環身', '執劍', '合一'], ZX_HAND = ['playerTridentGroup', 'playerPanguAxeGroup', 'playerWanHuoSwordGroup', 'playerIceSpecialSwordGroup', 'swordGroup'];
-  let zxHand = null, zxAtk = 0, zxAtkCd = 0, zxHot = 0; const zxOwned = () => state.zhuxianSwordsUnlocked || state.unlockedAbilities.includes('zhuxian_swords');
+  let zxHand = null, zxAtk = 0, zxAtkCd = 0, zxHot = 0; const zxOwned = () => { const w = state.equipped && state.equipped.weapon; return Boolean(w && w.isZhuxianSwords); };
   function cycleZhuxianForm() {
-    if (!zxOwned()) { showToast('尚未取得【誅仙四劍】！（擊敗天機閣主・墨子淵獲得）', 'warn'); return; }
-    if (state.zhuxianSwordsOff) { state.zhuxianSwordsOff = false; state.zhuxianForm = 0; } else if ((state.zhuxianForm || 0) >= 2) { state.zhuxianSwordsOff = true; state.zhuxianForm = 0; } else state.zhuxianForm = (state.zhuxianForm || 0) + 1;
-    showToast(state.zhuxianSwordsOff ? '⚔️ 【誅仙四劍】已收劍入鞘' : ['⚔️ 【誅仙四劍・環身】四劍環繞護身，自動斬敵！', '🗡️ 【誅仙四劍・執劍】誅劍在手，戮、絕、陷伴飛出擊！', '⚔️ 【誅仙四劍・合一】平時環身，戰鬥時四劍合入手中！'][state.zhuxianForm], 'gold');
-    if (!state.zhuxianSwordsOff) { spawnBossVfx('heroLightBurst', player.pos, 0.6, {}); AUDIO.swordFlight(true); } markUnsaved(); updateHUD();
+    if (!zxOwned()) { showToast(state.zhuxianSwordsUnlocked ? '要先從背包（B）裝備【誅仙四劍】才能切換型態！' : '尚未取得【誅仙四劍】！（擊敗天機閣主・墨子淵獲得）', 'warn'); return; }
+    state.zhuxianForm = ((state.zhuxianForm || 0) + 1) % 3; showToast(['⚔️ 【誅仙四劍・環身】四劍環繞護身，自動斬敵！', '🗡️ 【誅仙四劍・執劍】誅劍在手，戮、絕、陷伴飛出擊！', '⚔️ 【誅仙四劍・合一】平時環身，戰鬥時四劍合入手中！'][state.zhuxianForm], 'gold');
+    spawnBossVfx('heroLightBurst', player.pos, 0.6, {}); AUDIO.swordFlight(true); markUnsaved(); updateHUD(); if (activeModal === 'bag') renderBagModal();
   }
+  // 放進背包；已經有就不重複給
+  function grantZhuxianSwords() { state.zhuxianSwordsUnlocked = true; const w = DATA.createZhuxianSwords(), e = state.equipped && state.equipped.weapon; if ((e && e.id === w.id) || state.inventory.some((it) => it && it.id === w.id)) return false; state.inventory.push(w); return true; }
   // which：null 還原原本武器、0 誅、1 帝劍
   function _zxHold(which, elapsed) {
     const md = player.meshData, el = md && md.armR && md.armR.elbow; if (!el) return; if (which === null) { if (zxHand && zxHand.on) { zxHand.on = false; zxHand.g.visible = false; syncPlayerEquipmentVisuals(); } return; }
@@ -29500,7 +29501,7 @@
   }
   function clearZhuxianSwords() { _zxHold(null); while (zxFly.length) _mzRel(zxFly.pop().mesh); zxFused = _mzRel(zxFused && zxFused.mesh); while (zxQi.length) _mzRel(zxQi.pop().mesh); zxMerge = 0; }
   function updateZhuxianSwords(dt, elapsed) {
-    updateZxCasts(dt, elapsed); const on = zxOwned() && !state.zhuxianSwordsOff && !player.dead;
+    updateZxCasts(dt, elapsed); const on = zxOwned() && !player.dead;
     if (!on) { if (zxFly.length || zxFused || zxQi.length) clearZhuxianSwords(); return; }
     while (zxFly.length < 4) { const i = zxFly.length; zxFly.push({ mesh: bossFxMesh('ZxSword' + i, player.pos, 2.5), i, t: 0, cd: i * 0.25, tgt: null }); }
     zxTick -= dt; if (zxTick <= 0) { zxTick = 0.15; const L = _getAllAliveCombatTargets().filter((T) => T.ref.alive !== false && !T.ref.gone && Math.abs(T.pos.y - player.pos.y) < 60).map((T) => { T.d = Math.hypot(T.pos.x - player.pos.x, T.pos.z - player.pos.z) - T.radius; return T; }); zxFly.boss = L.filter((T) => T.isBoss && T.ref.engaged && T.d < 60).sort((a, b) => a.d - b.d)[0] || null; zxFly.mobs = L.filter((T) => !T.isBoss && T.d < 26).sort((a, b) => a.d - b.d).slice(0, 4); }
@@ -29511,7 +29512,7 @@
     zxFly.forEach((o) => {
       const m = o.mesh, a = elapsed * 1.7 + o.i * Math.PI / 2; let x = P.x + Math.sin(a) * 3, y = P.y + 2 + Math.sin(elapsed * 2.2 + o.i * 1.6) * 0.3, z = P.z + Math.cos(a) * 3, rx = -Math.PI / 2 + 0.25, ry = a; o.cd -= dt;
       if (mg > 0) { x += (hx - x) * mg; y += (hy - y) * mg; z += (hz - z) * mg; o.tgt = null; o.t = 0; }
-      else { if (fm === 1) { const q = player.rotY + Math.PI + (o.i - 2) * 1.05; x = P.x + Math.sin(q) * 2.5; z = P.z + Math.cos(q) * 2.5; y = P.y + 3 + Math.sin(elapsed * 2.2 + o.i * 1.6) * 0.3; ry = player.rotY; } if (!o.tgt && o.cd <= 0 && !(fm === 1 && o.i === 0)) { const T = fm === 1 && B ? B : M[o.i % Math.max(1, M.length)]; if (T && T.ref.alive !== false) { o.tgt = T; o.t = 0; o.h = 0; } }
+      else { if (fm === 1) { const q = player.rotY + [0, 1, -1.35, 2][o.i]; x = P.x + Math.sin(q) * 2.5; z = P.z + Math.cos(q) * 2.5; y = P.y + 3 + Math.sin(elapsed * 2.2 + o.i * 1.6) * 0.3; ry = player.rotY; } if (!o.tgt && o.cd <= 0 && !(fm === 1 && o.i === 0)) { const T = fm === 1 && B ? B : M[o.i % Math.max(1, M.length)]; if (T && T.ref.alive !== false) { o.tgt = T; o.t = 0; o.h = 0; } }
         if (o.tgt) { o.t += dt * 2.6; const T = o.tgt, q = o.t < 0.5 ? _sm(o.t * 2) : 1 - _sm(o.t * 2 - 1), ox = T.pos.x - x, oy = T.pos.y + 1.4 - y, oz = T.pos.z - z; if (o.t < 0.55) { ry = Math.atan2(ox, oz); rx = -Math.atan2(oy, Math.hypot(ox, oz)); } x += ox * q; y += oy * q; z += oz * q; if (!o.h && o.t >= 0.48) { o.h = 1; hit(T, T.isBoss ? 0.4 : 0.5); spawnBossVfx('zxCut', _tjV(T.pos.x, T.pos.y, T.pos.z), 0.25, { R: 3.2, a: ry, t: (Math.random() - 0.5) * 2 }); } if (o.t >= 1) { o.tgt = null; o.cd = 0.5 + o.i * 0.08; } } }
       m.visible = mg < 0.98 && !(fm === 1 && o.i === 0); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); m.scale.setScalar(2.5); m.userData.anim(elapsed, 0.8);
     });
@@ -41994,9 +41995,6 @@
       } else if (abId === 'wind_blast') {
         setSlotCd(player.skillWindBlastCooldown, 8.0);
         if (costEl) costEl.textContent = '耗100·吹飛60公尺';
-      } else if (abId === 'zhuxian_swords') {
-        setSlotCd(0, 1);
-        if (costEl) costEl.textContent = state.zhuxianSwordsOff ? '已收劍·按0切換' : `${ZX_FORMS[state.zhuxianForm || 0]}·按0切換`;
       } else if (ZX_SK[abId]) {
         setSlotCd(zxSkCd[abId] || 0, ZX_SK[abId].cd);
         if (costEl) costEl.textContent = `耗${ZX_SK[abId].cost}·${{ zhuxian_zhu: '帝劍連劈13倍', zhuxian_lu: '108刀13倍', zhuxian_jue: '衝斬12倍', zhuxian_xian: '塌陷10倍' }[abId]}`;
@@ -43150,6 +43148,7 @@
     if (context === 'equipped') {
       actions = `
         <button class="mini-btn" data-action="unequip" data-slot="${item.slot}">卸下</button>
+        ${item.isZhuxianSwords ? `<button class="mini-btn equip" data-action="zhuxian-form">⚔️ 型態：${ZX_FORMS[state.zhuxianForm || 0]}（0）</button>` : ''}
         ${item.isScorchedJadeFire ? `<button class="mini-btn equip" data-action="toggle-jade-fire">${state.scorchedJadeFireMode ? '🔥 火模式：開' : '⚪ 火模式：關'}</button>` : ''}
         <button class="mini-btn synth ${isSynthSource ? 'active' : ''}" data-action="select-synth" data-id="${item.id}">
           ${isSynthSource ? '取消合成' : '作為主裝合成'}
@@ -43193,7 +43192,7 @@
             <div class="gear-sub">【${r.name}】${slot.name} · <strong>${slot.statLabel} +${item.bonus}%</strong></div>
           </div>
         </div>
-        ${item.isRelic ? `<div class="gear-desc">${item.desc}</div>` : ''}
+        ${item.isRelic || item.isZhuxianSwords ? `<div class="gear-desc">${item.desc}</div>` : ''}
         ${item.slot === 'weapon' && item.rarity === 'mythic' && !item.isTrident ? `<div class="gear-desc" style="color:#ff8f8f;">⚡ 神話劍技：每次揮劍必斬出赤金劍氣貫穿敵人 ｜ ✨ 背後浮現護道小金人（純特效）</div>` : ''}
         ${item.slot === 'weapon' && item.rarity === 'legendary' ? `<div class="gear-desc" style="color:#ffe27a;">✨ 傳說外觀：裝備後背後浮現【護道小金人】（純特效）</div>` : ''}
         <div class="gear-actions">${actions}</div>
@@ -45149,6 +45148,11 @@
         state.equipped.armor = ia; syncPlayerEquipmentVisuals(); AUDIO.loot(5); markUnsaved(); updateHUD(); renderAuthorModal();
         showToast('❄️ 已賜予並裝備【寒冰戰衣】（+165%，冰凍區域全屬性再 +10%）！', 'gold');
       };
+      const giveZxBtn = document.getElementById('btn-auth-give-zhuxian');
+      if (giveZxBtn) giveZxBtn.onclick = () => {
+        grantZhuxianSwords(); const it = state.inventory.find((x) => x && x.isZhuxianSwords); if (it) equipItem(it.id);
+        renderAuthorModal(); showToast('⚔️ 已賜予並裝備神器【誅仙四劍】（攻擊 +180%）！按 0 切換型態', 'gold');
+      };
       const giveIceSwordBtn = document.getElementById('btn-auth-give-ice-sword');
       if (giveIceSwordBtn) {
         giveIceSwordBtn.onclick = () => {
@@ -46131,6 +46135,8 @@
         equipItem(btn.dataset.id);
       } else if (action === 'unequip') {
         unequipSlot(btn.dataset.slot);
+      } else if (action === 'zhuxian-form') {
+        cycleZhuxianForm();
       } else if (action === 'toggle-jade-fire') {
         toggleScorchedJadeFireMode();
       } else if (action === 'decompose') {

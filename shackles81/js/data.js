@@ -2591,14 +2591,6 @@ window.GAME_DATA = (() => {
       costText: '耗90·瞬移踢擊2倍基傷·CD4s',
       desc: '擊敗【天機傀儡・玄武型】連破兩道枷鎖後領悟！「你被光速踢過嗎？」整個人化作光粒，瞬間出現在準心旁的敵人面前踢出一腳，造成 2 倍基礎傷害，踢擊的光柱會貫穿後方 34 公尺內的敵人。（冷卻 4 秒）'
     },
-    zhuxian_swords: {
-      id: 'zhuxian_swords',
-      name: '誅仙四劍',
-      icon: '⚔️',
-      category: '上古帝兵・被動',
-      costText: '被動·不耗能量',
-      desc: '【被動】擊敗【天機閣主・墨子淵】獲得！誅、戮、絕、陷四劍環繞周身，自動飛斬附近小怪；遇上 Boss 時四劍合一，化為【誅仙帝劍】自動揮砍，附帶風壓、劍氣與烈焰，一劍最多 2 倍基礎傷害。不必裝備也會生效。按 0 切換型態：【環身】四劍自動護身；【執劍】手持誅劍，另外三劍伴飛出擊；【合一】平時環身，戰鬥時四劍合入手中，揮劍放出帝劍劍氣；再按一次收劍。'
-    },
     zhuxian_zhu: {
       id: 'zhuxian_zhu',
       name: '誅仙・誅',
@@ -2784,6 +2776,19 @@ window.GAME_DATA = (() => {
     };
   }
 
+  function createZhuxianSwords() {
+    return {
+      id: 'relic_zhuxian_swords',
+      name: '誅仙四劍',
+      slot: 'weapon',
+      rarity: 'artifact',
+      bonus: 180,
+      isZhuxianSwords: true,
+      locked: true,
+      desc: '【上古帝兵・彩色】擊敗【天機閣主・墨子淵】獲得（攻擊 +180%）！裝備後四劍自動出擊，按 0 切換型態：【環身】四劍護身，遇 Boss 合體揮砍；【執劍】手持誅劍，另外三劍伴飛；【合一】戰鬥時四劍合入手中，揮劍放出帝劍劍氣，每斬最多 2 倍基礎傷害。'
+    };
+  }
+
   function createIceSpecialSword() {
     return {
       id: 'relic_ice_special_sword',
@@ -2868,6 +2873,7 @@ window.GAME_DATA = (() => {
     createWanHuoSword,
     createReviveAmulet,
     createIceSpecialSword,
+    createZhuxianSwords,
     createBloodLanternAccessory,
     createRocWingsArmor,
     createIceBattleArmor,

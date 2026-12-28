@@ -2186,6 +2186,7 @@ window.GAME_DATA = (() => {
       aggroRange: 190,
       respawnTime: 300,
       height: 15,
+      phase2: { hp: 35000000, dmg: 1.3, slap: 15000 }, // 無相魔佛：第二條血、傷害倍率、五指山下每 3.5 秒補一掌
       skills: {
         palm: { name: '普通掌', damage: 30000 },
         shen: { name: '神掌', damage: 40000 },

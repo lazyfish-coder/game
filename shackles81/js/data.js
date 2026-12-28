@@ -2088,6 +2088,28 @@ window.GAME_DATA = (() => {
         ult: { name: '幻滅神砲', damage: 30000, size: 300 }
       }
     },
+    boss_mang_elder: {
+      id: 'boss_mang_elder',
+      name: '算盡天機・盲眼老人',
+      shortName: '盲眼老人',
+      title: '天機內閣 Boss・能預判出招的占卜大師',
+      maxHp: 5000000,
+      exp: 7200000,
+      spiritStones: 15000000,
+      moveSpeed: 13.0,
+      aggroRange: 110,
+      respawnTime: 240,
+      height: 13,
+      dodge: { every: 3, max: 3 },
+      skills: {
+        cane: { name: '盲人棍', damage: 30000 },
+        flurry: { name: '連打棍', damage: 10000, hits: 100 },
+        finger: { name: '天道指', damage: 35000, size: 50 },
+        wrath: { name: '天怒', damage: 10000, count: 50, duration: 5 },
+        sweep: { name: '棍圈', damage: 15000, radius: 50 },
+        slam: { name: '棍擊', damage: 35000, length: 100 }
+      }
+    },
     boss_nine_tail_empress: {
       id: 'boss_nine_tail_empress',
       name: '萬妖女皇・九尾天狐',
@@ -2543,6 +2565,14 @@ window.GAME_DATA = (() => {
       costText: '耗90·瞬移踢擊2倍基傷·CD4s',
       desc: '擊敗【天機傀儡・玄武型】連破兩道枷鎖後領悟！「你被光速踢過嗎？」整個人化作光粒，瞬間出現在準心旁的敵人面前踢出一腳，造成 2 倍基礎傷害，踢擊的光柱會貫穿後方 34 公尺內的敵人。（冷卻 4 秒）'
     },
+    wind_pressure: {
+      id: 'wind_pressure',
+      name: '風・威壓',
+      icon: '🌬️',
+      category: '風之力壓制',
+      costText: '耗240·全場壓制10秒·CD40s',
+      desc: '擊敗【算盡天機・盲眼老人】連破兩道枷鎖後領悟！天穹風印轟然壓下，將在場所有敵人壓在地上，移動速度只剩四分之一，每秒受到基礎傷害的十分之一，持續 10 秒。（冷卻 40 秒）'
+    },
     void_cannon: {
       id: 'void_cannon',
       name: '幻・幻滅神砲',
@@ -2628,7 +2658,8 @@ window.GAME_DATA = (() => {
     { id: 'mammoth_king', region: '第五章・極北冰原', name: '猛獁王冰湖（冰原猛獁王）', desc: '1,300 萬血史前巨獸【冰原猛獁王】盤踞的冰湖', x: 3440, z: -7450, radius: 110 },
     { id: 'ice_palace', region: '第五章・極北冰原', name: '冰晶宮殿（寒冰魔女・雪姬）', desc: '天機閣外圍大陣的陣眼・1,400 萬血冰系大能【雪姬】', x: 3238, z: -8525, radius: 100 },
     { id: 'tianji_city', region: '第五章・天機閣', name: '天機閣機關城', desc: '懸浮於暴風雪之上的機械傀儡城，長街盡頭是天工演武場', x: 5000, z: -7450, radius: 90 },
-    { id: 'xuanwu_tank', region: '第五章・天機閣', name: '天工演武場（天機傀儡・玄武型）', desc: '2,000 萬血巨型戰爭機關【天機傀儡・玄武型】', x: 6020, z: -7450, radius: 340 }
+    { id: 'xuanwu_tank', region: '第五章・天機閣', name: '天工演武場（天機傀儡・玄武型）', desc: '2,000 萬血巨型戰爭機關【天機傀儡・玄武型】', x: 6020, z: -7450, radius: 340 },
+    { id: 'mang_elder', region: '第五章・天機閣', name: '天機內閣（算盡天機・盲眼老人）', desc: '500 萬血、能預判出招的內閣長老【盲眼老人】', x: 7300, z: -7450, radius: 160 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)

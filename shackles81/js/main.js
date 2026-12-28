@@ -140,6 +140,11 @@
     xuanwuIntroSeen: false,
     xuanwuDefeated: 0,                // 擊敗【天機傀儡・玄武型（2000萬血）】次數
     xuanwuShacklesBroken: false,      // 再開兩道枷鎖（第 47、48 道）
+    neigeUnlocked: false,             // 天機內閣
+    mangIntroSeen: false,
+    mangDefeated: 0,                  // 擊敗【算盡天機・盲眼老人（500萬血）】次數
+    mangShacklesBroken: false,        // 再開兩道枷鎖（第 49、50 道）
+    windPressureUnlocked: false,      // 【風・威壓】
     lightKickUnlocked: false,         // 【光・光速踢】
     voidCannonUnlocked: false,        // 【幻・幻滅神砲】
     lightJetUnlocked: false,          // 光之力進階：【光・光噴射】（射向滑鼠，每秒 0.5 倍基傷！）
@@ -660,6 +665,7 @@
     if (player.pos.x <= -54 && player.pos.z <= -2016 && player.pos.z >= -2054) return '青雲禁地小徑（通往萬古劍冢）';
     if (world.isInEmpressPalace(player.pos.x, player.pos.z)) return '萬妖聖殿・九尾女皇天宮（800×800）';
     if (world.isInAntarctic(player.pos.x, player.pos.z)) return '猛獁王領域・南極';
+    if (world.isInNeige(player.pos.x, player.pos.z)) return '天機閣・天機內閣（算盡天機盲眼老人）';
     if (world.isInTianji(player.pos.x, player.pos.z)) return player.pos.x > world.TIANJI.cityX1 ? '天機閣・天工演武場（天機傀儡玄武型）' : '第五章・天機閣機關城';
     if (world.isInIcePalace(player.pos.x, player.pos.z)) return '極北冰原・冰晶宮殿（寒冰魔女雪姬）';
     if (world.isInIceField(player.pos.x, player.pos.z)) return Math.hypot(player.pos.x - world.MAMMOTH_KING_CENTER.x, player.pos.z - world.MAMMOTH_KING_CENTER.z) < 130 ? '極北冰原・猛獁王冰湖（冰原猛獁王）' : '第五章・極北冰原（猛獁象群）';
@@ -1257,6 +1263,7 @@
     else if (abilityId === 'ice_hand') performPlayerIceHand();
     else if (abilityId === 'light_kick') performPlayerLightKick();
     else if (abilityId === 'void_cannon') performPlayerVoidCannon();
+    else if (abilityId === 'wind_pressure') performPlayerWindPressure();
     else if (abilityId === 'ice_force_field') {
       state.iceForceFieldOff = !state.iceForceFieldOff;
       showToast(state.iceForceFieldOff ? '🧊 【冰力場】已收起' : '🧊 【冰力場】已展開！', 'info');
@@ -1374,6 +1381,7 @@
     skillIceHandCooldown: 0,
     skillLightKickCooldown: 0,
     skillVoidCannonCooldown: 0,
+    skillWindPressureCooldown: 0,
     xueThaw: 0,
     xueLift: null,
     xueKnockFreeze: 0,
@@ -6702,6 +6710,7 @@
       if (nineTailEmpressBoss && nineTailEmpressBoss.alive && inR(nineTailEmpressBoss.pos, 9.0)) damageNineTailEmpressBoss(d, true);
       if (mammothKingBoss && mammothKingBoss.alive && inR(mammothKingBoss.pos, 12)) damageMammothKingBoss(d, true);
       if (snowWitchBoss && snowWitchBoss.alive && inR(snowWitchBoss.pos, 5)) damageSnowWitchBoss(d, true);
+      if (mangBoss && mangBoss.alive && inR(mangBoss.pos, 5)) damageMangBoss(d, true);
       if (xuanwuBoss && xuanwuBoss.alive && inR(xuanwuBoss.hitPos, 55 * xuanwuBoss.S)) damageXuanwuBoss(d, true);
       laolaoShadows.forEach((sh) => { if (sh.alive && inR(sh.pos, 2.2)) damageLaolaoShadow(sh, d, true); });
       laolaoDecoys.forEach((dc) => { if (dc.alive && inR(dc.pos, 2.8)) damageLaolaoDecoy(dc, d); });
@@ -10142,6 +10151,7 @@
     hitSingleBoss(boss, damageBoss, 2.2);
     hitSingleBoss(mammothKingBoss, damageMammothKingBoss, 12);
     hitSingleBoss(snowWitchBoss, damageSnowWitchBoss, 5);
+    hitSingleBoss(mangBoss, damageMangBoss, 5);
     if (xuanwuBoss && xuanwuBoss.alive && Math.hypot(xuanwuBoss.hitPos.x - centerPos.x, xuanwuBoss.hitPos.z - centerPos.z) <= radius + 55 * xuanwuBoss.S) { if (applySlow) xuanwuBoss.slowTimer = Math.max(xuanwuBoss.slowTimer || 0, 1.6); if (dmg > 0) damageXuanwuBoss(dmg, isCrit); }
     hitSingleBoss(corpseDaoist, damageCorpseDaoist, 2.2);
     hitSingleBoss(bloodWolfKing, damageBloodWolfKing, 2.6);
@@ -10506,7 +10516,7 @@
       [gateGolemBoss, damageGateGolemBoss, 700, 2.9], [secondElderBoss, damageSecondElderBoss, 550, 2.8], [firstElderBoss, damageFirstElderBoss, 650, 2.8],
       [sectMasterBoss, damageSectMasterBoss, 750, 3.0], [berserkApeBoss, damageBerserkApeBoss, 850, 3.8], [redScorpionBoss, damageRedScorpionBoss, 1000, 3.4],
       [sandwormKingBoss, damageSandwormKingBoss, 1500, 14.0], [garudaPriestBoss, damageGarudaPriestBoss, 1200, 3.8],
-      [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8], [goldGodBoss, damageGoldGodBoss, 4500, 4.4], [laolaoBoss, damageLaolaoBoss, 4500, 5.4], [rocKingBoss, damageRocKingBoss, 5500, 7.2], [lavaBehemothBoss, damageLavaBehemothBoss, 6500, 10.5], [nineTailEmpressBoss, damageNineTailEmpressBoss, 12000, 8.8], [mammothKingBoss, damageMammothKingBoss, 6500, 12], [snowWitchBoss, damageSnowWitchBoss, 7000, 4.5]
+      [lengWushuangBoss, damageLengWushuangBoss, 3000, 4.0], [swampDragonBoss, damageSwampDragonBoss, 3500, 5.8], [goldGodBoss, damageGoldGodBoss, 4500, 4.4], [laolaoBoss, damageLaolaoBoss, 4500, 5.4], [rocKingBoss, damageRocKingBoss, 5500, 7.2], [lavaBehemothBoss, damageLavaBehemothBoss, 6500, 10.5], [nineTailEmpressBoss, damageNineTailEmpressBoss, 12000, 8.8], [mammothKingBoss, damageMammothKingBoss, 6500, 12], [snowWitchBoss, damageSnowWitchBoss, 7000, 4.5], [mangBoss, damageMangBoss, 8000, 4]
     ];
     bosses.forEach(([b, fn, atk, radius]) => { if (b && b.alive) list.push({ pos: b.pos, ref: b, isBoss: true, radius, hit: (d) => fn(d, true), atk }); });
     if (xuanwuBoss && xuanwuBoss.alive) list.push({ pos: xuanwuBoss.hitPos, ref: xuanwuBoss, isBoss: true, radius: 55 * xuanwuBoss.S, hit: (d) => damageXuanwuBoss(d, true), atk: 9000 });
@@ -12363,6 +12373,7 @@
     if (nineTailEmpressBoss && nineTailEmpressBoss.alive) hitTarget('nine_tail_empress', nineTailEmpressBoss.pos, 9.0, () => damageNineTailEmpressBoss(dmg, true));
     if (mammothKingBoss && mammothKingBoss.alive) hitTarget('mammoth_king', mammothKingBoss.pos, 12, () => damageMammothKingBoss(dmg, true));
     if (snowWitchBoss && snowWitchBoss.alive) hitTarget('snow_witch', snowWitchBoss.pos, 5, () => damageSnowWitchBoss(dmg, true));
+    if (mangBoss && mangBoss.alive) hitTarget('mang_elder', mangBoss.pos, 5, () => damageMangBoss(dmg, true));
     if (xuanwuBoss && xuanwuBoss.alive) hitTarget('xuanwu', xuanwuBoss.hitPos, 55 * xuanwuBoss.S, () => damageXuanwuBoss(dmg, true));
     laolaoShadows.forEach((sh, si) => { if (sh.alive) hitTarget('laolao_shadow_' + si, sh.pos, 2.4, () => damageLaolaoShadow(sh, dmg, true)); });
     laolaoDecoys.forEach((dc, di) => { if (dc.alive) hitTarget('laolao_decoy_' + di, dc.pos, 3.0, () => damageLaolaoDecoy(dc, dmg)); });
@@ -28114,15 +28125,16 @@
   }
 
   // ── 過場：共用一個狀態，kind 決定演哪一段 ──
-  const MAM_CINE_LEN = { intro: 8.4, domain: 4.2, defeat: 6.0, xueintro: 6.4, xuegrab: 4.0, xuedefeat: 5.6, tjintro: 7.0, tjgrab: 3.9, tjdefeat: 6.6 };
+  const MAM_CINE_LEN = { intro: 8.4, domain: 4.2, defeat: 6.0, xueintro: 6.4, xuegrab: 4.0, xuedefeat: 5.6, tjintro: 7.0, tjgrab: 3.9, tjdefeat: 6.6, mgintro: 7.2, mgdefeat: 6.6 };
   const _cineText = (t) => { const s = document.getElementById('cinema-subtitle'); if (s) s.textContent = t; };
   function startMammothCine(kind) {
-    clearHeldInputs(); closeModals(); clearPlayerIceHand(); clearPlayerVoidCannon();
+    clearHeldInputs(); closeModals(); clearPlayerIceHand(); clearPlayerVoidCannon(); clearWindPressure();
     Object.assign(mammothCine, { active: true, kind, timer: 0, step: 0 });
     const cine = document.getElementById('cinema-bars'); if (cine) cine.classList.remove('hidden');
     const b = mammothKingBoss;
     if (kind.startsWith('xue')) _xueCineStart(kind);
     if (kind.startsWith('tj')) _tjCineStart(kind);
+    if (kind.startsWith('mg')) _mgCineStart(kind);
     if (kind === 'intro') { _cineText('📜 你已知道真相——體內八十一道金光，是「活體鑰匙」的封印。'); AUDIO.bossCharge(false); }
     if (kind === 'domain') { clearMammothKingEffects(); _mamIdle(1.4); _cineText('🦣 冰原猛獁王仰天長嘯，萬年寒氣自大地湧出……'); AUDIO.bossCharge(true); }
     if (kind === 'defeat' && b) {
@@ -28137,6 +28149,7 @@
     const cine = document.getElementById('cinema-bars'); if (cine) cine.classList.add('hidden');
     if (kind.startsWith('xue')) _xueCineEnd(kind);
     if (kind.startsWith('tj')) _tjCineEnd(kind);
+    if (kind.startsWith('mg')) _mgCineEnd(kind);
     if (kind === 'intro') { state.iceFieldIntroSeen = true; showToast('❄️ 【第五章・極北冰原】（推薦 Lv.60～75）穿越 20 隻冰原猛獁象的雪原，東方冰湖盤踞著【冰原猛獁王】！', 'gold'); }
     if (kind === 'domain' && b && b.alive) {
       const ar = world.ANTARCTIC_ARENA;
@@ -28156,6 +28169,7 @@
     const t = c.timer, e = (x) => { const q = Math.max(0, Math.min(1, x)); return q * q * (3 - 2 * q); };
     if (c.kind.startsWith('xue')) _xueCineFrame(c.kind, t, dt, elapsed);
     else if (c.kind.startsWith('tj')) _tjCineFrame(c.kind, t, dt, elapsed);
+    else if (c.kind.startsWith('mg')) _mgCineFrame(c.kind, t, dt, elapsed);
     else if (c.kind === 'intro') {
       const F = world.ICE_FIELD, p = world.ICE_ENTRY_POS;
       if (t < 3.6) { const q = e(t / 3.6); camera.position.set(F.x - 330 + q * 190, 42 + q * 30, F.z + 90 - q * 60); camera.lookAt(F.x + 80, 34 + q * 60, F.z - 10); }
@@ -28949,6 +28963,206 @@
       if (!v.hit && q > 0.68) { v.hit = 1; _releaseEmpressMesh(v.warn); v.warn = null; AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 5); _getAllAliveCombatTargets().forEach((T) => { if (Math.abs(T.pos.x - v.x) <= 150 + T.radius && Math.abs(T.pos.z - v.z) <= 150 + T.radius) T.hit(v.dmg); }); if (!voidCannon) return; }
       if (q > 1.8) clearPlayerVoidCannon();
     }
+  }
+
+  // ==========================================================================
+  // 第五章・天機內閣【算盡天機・盲眼老人】（500 萬血）：每 3 秒存一次閃避（最多 3 次），有次數時攻擊必定落空；玩家神通【風・威壓】
+  // ==========================================================================
+  // 在玩家領域內（半徑 76）招式範圍縮成 0.5 倍（mangBoss.S）
+  let mangBoss = null, mgStaff = null, mgArc = null, mgStorm = null, mgFlurry = null, mgFly = null;
+  const mgCanes = [], mgFingers = [], mgBolts = [], mgMarks = [];
+  const MG_ORDER = ['cane', 'slam', 'flurry', 'finger', 'sweep', 'wrath'];
+  const _neigeOpen = () => Boolean(state.neigeUnlocked || (state.xuanwuDefeated || 0) > 0);
+  const _mgArena = () => { const T = world.TIANJI; return { x: T.inX, y: T.y, z: T.z, R: T.inR - 6 }; };
+
+  function initMangBoss() {
+    if (!world || !world.TIANJI) return;
+    const cfg = DATA.ENEMIES.boss_mang_elder, a = _mgArena(), md = window.Entities3D.createMangElderMesh(), h = _tjV(a.x + 36, a.y, a.z);
+    md.root.position.copy(h); md.root.rotation.y = -Math.PI * 0.5; scene.add(md.root);
+    mangBoss = { cfg, meshData: md, home: h, pos: h.clone(), rotY: -Math.PI * 0.5, S: 1, hp: cfg.maxHp, maxHp: cfg.maxHp, alive: true, engaged: false, respawnTimer: 0, hitFlash: 0, state: 'chase', stateTimer: 0, skillCooldown: 2, skillCycle: 0, step: 0, slowTimer: 0, rootedTimer: 0, ch: 3, chT: 0, evade: 0, eye: 0, strafe: 1, pv: { x: 0, z: 0 }, pl: null };
+  }
+  const _mgRel = (m) => { if (m) _releaseEmpressMesh(m); return null; };
+  function _mgClearCast() { mgStaff = _mgRel(mgStaff); mgArc = _mgRel(mgArc); mgFlurry = _mgRel(mgFlurry); while (mgMarks.length) _mgRel(mgMarks.pop()); }
+  function clearMangEffects() {
+    _mgClearCast(); [mgCanes, mgFingers, mgBolts].forEach((l) => { while (l.length) { const o = l.pop(); _mgRel(o.mesh); _mgRel(o.warn); } });
+    if (mgStorm) { _mgRel(mgStorm.mesh); mgStorm = null; } mgFly = null;
+    for (let i = bossFxList.length - 1; i >= 0; i--) if (bossFxList[i].opts.mg) { _releaseEmpressMesh(bossFxList[i].mesh); bossFxList.splice(i, 1); }
+  }
+  const _mgState = (s) => { const b = mangBoss; _mgClearCast(); b.state = s; b.stateTimer = 0; b.step = 0; b.lock = null; };
+  const _mgIdle = (cd) => { _mgState('chase'); mangBoss.skillCooldown = cd * (mangBoss.hp < mangBoss.maxHp * 0.5 ? 0.7 : 1); };
+  function resetMangBoss() {
+    const b = mangBoss; if (!b) return;
+    clearMangEffects(); Object.assign(b, { engaged: false, hp: b.maxHp, rotY: -Math.PI * 0.5, S: 1, skillCycle: 0, iceFreezeTimer: 0, ch: 3, chT: 0, evade: 0, eye: 0, pl: null }); b.pos.copy(b.home); _mgIdle(2);
+    b.meshData.root.position.copy(b.pos); b.meshData.root.rotation.y = b.rotY; b.meshData.pose({ t: simElapsed, sit: 1 }); updateBossHUD();
+  }
+  function _engageMang() {
+    const b = mangBoss; b.engaged = true; _mgState('roar'); AUDIO.bossCharge(true); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.8);
+    showToast('👁️ 500 萬血內閣長老【算盡天機・盲眼老人】：他頭頂亮著幾枚銅錢，就能百分百閃掉幾次攻擊（3 秒回一枚）。用連擊把銅錢打光！', 'warn'); updateBossHUD();
+  }
+  function _mgBlink(x, z) {
+    const b = mangBoss, C = b.arena || _mgArena(), p = { x, z }; _mamClampTo(p, C, C.R - 4); spawnBossVfx('mgBlink', b.pos, 0.6, { mg: 1, R: 5 });
+    b.pos.x = p.x; b.pos.z = p.z; spawnBossVfx('mgBlink', b.pos, 0.6, { mg: 1, R: 5 }); b.rotY = Math.atan2(player.pos.x - b.pos.x, player.pos.z - b.pos.z); b.meshData.root.position.copy(b.pos); b.meshData.root.rotation.y = b.rotY; AUDIO.dash();
+  }
+  // 被動【閃躲】：一次攻擊消耗一枚；0.12 秒內的同一波攻擊算同一次。出招中只側身、不換位置
+  function _mgDodge() {
+    const b = mangBoss; if (b.evade > 0) return true; if (b.ch < 1) return false;
+    b.ch--; b.evade = 0.12; b.eye = 1; spawnBossVfx('mgEye', _tjV(b.pos.x, b.pos.y + 14.5, b.pos.z), 0.5, { mg: 1 });
+    addFloatingText(_tjV(b.pos.x, b.pos.y + 13, b.pos.z), b.ch ? `👁️ 算到了（剩 ${b.ch}）` : '💫 天機已盡！快打！', b.ch ? '#9dffcf' : '#ffe08a', b.ch ? 21 : 27);
+    if (b.state === 'chase') { const a = Math.atan2(b.pos.x - player.pos.x, b.pos.z - player.pos.z) + (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.8), r = 15 + Math.random() * 8; _mgBlink(player.pos.x + Math.sin(a) * r, player.pos.z + Math.cos(a) * r); } else spawnBossVfx('mgBlink', b.pos, 0.35, { mg: 1, R: 3.6 });
+    updateBossHUD(); return true;
+  }
+  function damageMangBoss(dmg, isHeavy = false) {
+    const b = mangBoss; if (!b || !b.alive || mammothCine.active) return;
+    if (!b.engaged) _engageMang(); if (_mgDodge()) return;
+    const d = Math.max(1, Math.round(dmg)); b.hp = Math.max(0, b.hp - d); b.hitFlash = 0.12; AUDIO.hit(isHeavy);
+    addFloatingText(_tjV(b.pos.x + (Math.random() - 0.5) * 5, b.pos.y + 9 + Math.random() * 3, b.pos.z), `${isHeavy ? '💥' : ''}-${d.toLocaleString()}`, isHeavy ? '#ffe08a' : '#ffffff', isHeavy ? 26 : 19);
+    if (b.hp <= 0) { b.alive = false; b.engaged = false; b.respawnTimer = b.cfg.respawnTime || 240; clearMangEffects(); startMammothCine('mgdefeat'); return; }
+    updateBossHUD();
+  }
+  const _mgHurt = (d, why) => { if (player.dead || _playerDodging()) return false; damagePlayer(d, `🦯 盲眼老人・${why}`); return true; };
+  // 預判：依玩家目前速度推算 s 秒後的位置
+  const _mgLead = (s) => { const b = mangBoss, C = b.arena || _mgArena(), p = { x: player.pos.x + b.pv.x * s, z: player.pos.z + b.pv.z * s }; _mamClampTo(p, C, C.R - 3); return p; };
+
+  // ── 過場 ──
+  function _mgCineStart(kind) {
+    const b = mangBoss, a = _mgArena();
+    if (kind === 'mgintro') { _cineText('📜 天機內閣。四壁卷宗，記著天下每一個人的生死。'); AUDIO.bellToll(); }
+    if (kind === 'mgdefeat') { b.S = 1; b.pos.set(a.x + 16, a.y, a.z); b.rotY = -Math.PI * 0.5; _setEntityInScene(b.meshData.root, true); if (!player.dead) { player.pos.set(a.x - 12, a.y, a.z + 4); player.rotY = Math.PI * 0.5; player.flightAltOffset = 0; if (player.meshData) { player.meshData.root.position.copy(player.pos); player.meshData.root.rotation.y = player.rotY; } if (world.refreshVisibility) world.refreshVisibility(player.pos); } _cineText('🦯 「三千六百種打法，老夫全算過了……」'); AUDIO.bossHeavySlam(); }
+  }
+  function _mgCineFrame(kind, t, dt, elapsed) {
+    const b = mangBoss, md = b.meshData, a = _mgArena(); _setEntityInScene(md.root, true); md.root.position.copy(b.pos); md.root.rotation.y = b.rotY;
+    if (kind === 'mgintro') {
+      const up = _sm((t - 3.4) / 1), ey = _sm((t - 4.9) / 0.4);
+      if (t < 2.9) { const q = _sm(t / 2.9); camera.position.set(a.x - 140 + q * 70, a.y + 74 - q * 48, a.z + 84 - q * 50); camera.lookAt(b.pos.x, a.y + 34 - q * 16, a.z); }
+      else { const q = _sm((t - 2.9) / 3.6); camera.position.set(b.pos.x - 34 + q * 13, a.y + 6 + q * 4.5, a.z + 17 - q * 13); camera.lookAt(b.pos.x, a.y + 8.6 + q * 1.6, a.z); }
+      _cineStep(0, 2.9, () => { _cineText('👁️ 「不必報名字。你推門之前，老夫已經看完這一場了。」'); AUDIO.bossCharge(false); });
+      _cineStep(1, 4.9, () => { _cineText('🦯 內閣長老，盲眼老人。「前三招，你都會落空。」'); AUDIO.bossCharge(true); camCtrl.shakeIntensity = 1; spawnBossVfx('mgEye', _tjV(b.pos.x - 1, a.y + 14.5, a.z), 1.2, { mg: 1 }); spawnBossVfx('mgBlink', b.pos, 1, { mg: 1, R: 9 }); });
+      md.pose({ t: elapsed, sit: 1 - up, cast: ey * (1 - _sm((t - 6.4) / 0.5)), eye: ey });
+    } else {
+      const k = _sm((t - 0.6) / 1.4), f = _sm((t - 2.9) / 1.1); md.pose({ t: elapsed, sit: k, lean: k * 0.25, head: k * 0.35 * (1 - f), ch: t < 0.5 ? 2 : t < 1 ? 1 : 0, eye: f }); md.root.scale.setScalar(t > 4 ? 0.001 : 1);
+      _cineStep(0, 1.9, () => { _cineText('「……偏偏沒有算到，你根本不照天命出招。」'); AUDIO.bellToll(); });
+      _cineStep(1, 3.9, () => { AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = 2.4; spawnBossVfx('mgBlink', b.pos, 1.3, { mg: 1, R: 12 }); spawnBossVfx('mgBlast', b.pos, 1.5, { mg: 1, scale: 0.5 }); });
+      _cineStep(2, 4.5, () => { AUDIO.bellToll(); spawnGoldenBreakthroughVfx(player.pos); spawnBossVfx('heroLightBurst', player.pos, 1.2, { mg: 1 }); _cineText('🔓 第四十九、五十道枷鎖應聲而斷！天穹之風俯首——【威壓】！'); });
+      if (t < 4.4) { const an = 0.55 + t * 0.12; camera.position.set(b.pos.x - Math.cos(an) * (30 - k * 7), a.y + 9 - k * 2, a.z + Math.sin(an) * (30 - k * 7)); camera.lookAt(b.pos.x, a.y + 8 - k * 1.5, a.z); } else { const an = t * 0.5; camera.position.set(player.pos.x + Math.cos(an) * 13, player.pos.y + 5, player.pos.z + Math.sin(an) * 13); camera.lookAt(player.pos.x, player.pos.y + 2.2, player.pos.z); }
+    }
+  }
+  function _mgCineEnd(kind) {
+    const b = mangBoss; b.meshData.root.scale.setScalar(1);
+    if (kind === 'mgintro') { state.mangIntroSeen = true; if (b.alive && !b.engaged) _engageMang(); }
+    if (kind === 'mgdefeat') { scene.remove(b.meshData.root); finalizeMangRewards(); }
+  }
+  function finalizeMangRewards() {
+    const b = mangBoss, first = !state.mangShacklesBroken; state.mangDefeated = (state.mangDefeated || 0) + 1;
+    if (first) { state.mangShacklesBroken = true; state.shacklesBrokenCount = Math.max((state.shacklesBrokenCount || 0) + 2, 50); if (state._hiddenShackles) state._hiddenShackles.unlockedCount = Math.max(state._hiddenShackles.unlockedCount || 0, state.shacklesBrokenCount); }
+    state.windPressureUnlocked = true; unlockAbility('wind_pressure', true);
+    AUDIO.bossVictory(); gainExp(b.cfg.exp, b.cfg.name); gainSpiritStones(b.cfg.spiritStones, player.pos);
+    for (let i = 0; i < 6; i++) spawnLootOrb(_tjV(player.pos.x + (i - 2.5) * 3, player.pos.y + 0.5, player.pos.z), DATA.rollBossDrop());
+    markUnsaved(); updateHUD(); updateBossHUD();
+    showToast(first ? `🦯 擊敗【算盡天機・盲眼老人】！再開兩道枷鎖（共破 ${state.shacklesBrokenCount} 道）！獲得【風・威壓】：全場敵人壓在地上 10 秒！` : '🦯 再次擊敗【算盡天機・盲眼老人】！獲得大量經驗與靈石！', 'gold');
+  }
+
+  // ── 場上物件 ──
+  function updateMangFx(dt, elapsed) {
+    const b = mangBoss; if (!b) return; const sk = b.cfg.skills, S = b.S, gy = b.pos.y, alt = _playerAlt(), drop = (l, i) => { _mgRel(l[i].mesh); _mgRel(l[i].warn); l.splice(i, 1); }, pd = (o) => Math.hypot(player.pos.x - o.x, player.pos.z - o.z);
+    if (b.engaged && dt > 0) { if (b.pl) { const k = Math.min(1, dt * 8), vx = (player.pos.x - b.pl.x) / dt, vz = (player.pos.z - b.pl.z) / dt; if (Math.hypot(vx, vz) < 90) { b.pv.x += (vx - b.pv.x) * k; b.pv.z += (vz - b.pv.z) * k; } } b.pl = { x: player.pos.x, z: player.pos.z }; }
+    for (let i = mgCanes.length - 1; i >= 0; i--) { // 盲人棍
+      const o = mgCanes[i]; o.age += dt; o.mesh.userData.anim(o.age, 0.95, 2.1);
+      if (!o.hit && o.age >= 0.95) { o.hit = 1; AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.7); spawnBossVfx('mgBlast', _tjV(o.x, gy, o.z), 1, { mg: 1, scale: 0.62 * S + 0.1 }); if (pd(o) < 11 * S && alt < 100 && _mgHurt(sk.cane.damage, '盲人棍')) _mamKnock(o.x, o.z, 30); }
+      if (o.age >= 2.1) drop(mgCanes, i);
+    }
+    for (let i = mgFingers.length - 1; i >= 0; i--) { // 天道指：50×50
+      const o = mgFingers[i], H = 25 * S; o.age += dt; o.mesh.userData.anim(o.age, 1.8, 3.1); if (o.warn) o.warn.userData.anim(Math.min(1, o.age / 1.8), o.age, o.age > 1.1);
+      if (!o.hit && o.age >= 1.8) { o.hit = 1; o.warn = _mgRel(o.warn); AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 3.4); spawnBossVfx('mgBlast', _tjV(o.x, gy, o.z), 1.7, { mg: 1, scale: 2 * S }); spawnBossVfx('tjDust', _tjV(o.x, gy, o.z), 1.4, { mg: 1, R: 46 * S }); if (_inSq(o.x, o.z, H) && alt < 150 && _mgHurt(sk.finger.damage, '天道指')) _mamKnock(o.x, o.z, 46); }
+      if (o.age >= 3.1) drop(mgFingers, i);
+    }
+    const w = mgStorm; if (w) { // 天怒：5 秒 50 道，一半追著玩家、一半隨機
+      w.age += dt; const n = sk.wrath.count, k = _sm(w.age / 0.8) * (1 - _sm((w.age - 6.4) / 0.6)); w.mesh.userData.anim(w.age, k);
+      while (w.n < n && w.age >= 0.9 + w.n * sk.wrath.duration / n) { const i = w.n++, C = b.arena || _mgArena(), p = i % 2 ? { x: player.pos.x + (Math.random() - 0.5) * 80 * S, z: player.pos.z + (Math.random() - 0.5) * 80 * S } : _mgLead(i % 4 ? 0.1 : 0.55); _mamClampTo(p, C, C.R - 2); const m = bossFxMesh('MgBolt', _tjV(p.x, gy, p.z)); m.rotation.y = Math.random() * 6; m.userData.anim(0, 0.6, 1); mgBolts.push({ mesh: m, x: p.x, z: p.z, age: 0 }); }
+      if (w.age > 7) { _mgRel(w.mesh); mgStorm = null; }
+    }
+    for (let i = mgBolts.length - 1; i >= 0; i--) { const o = mgBolts[i]; o.age += dt; o.mesh.userData.anim(o.age, 0.6, 1); if (!o.hit && o.age >= 0.6) { o.hit = 1; if (i % 2 === 0) AUDIO.hit(true); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.55); if (pd(o) < 4.5 && alt < 120) _mgHurt(sk.wrath.damage, '天怒'); } if (o.age >= 1) drop(mgBolts, i); }
+    const f = mgFly; if (f) { // 棍圈：打飛 0.85 秒，落地才受傷
+      if (player.dead) mgFly = null; else { f.t += dt; const q = Math.min(1, f.t / 0.85), C = b.arena || _mgArena(); player.dashTimer = 0; player.swordFlight = false; player.pos.x += f.x * 50 * S * dt; player.pos.z += f.z * 50 * S * dt; _mamClampTo(player.pos, C, C.R - 2); player.pos.y = gy + Math.sin(q * Math.PI) * 17; player.rotY += dt * 17; if (player.meshData) { player.meshData.root.position.copy(player.pos); player.meshData.root.rotation.y = player.rotY; }
+        if (q >= 1) { mgFly = null; player.pos.y = gy; player.flightAltOffset = 0; player.invulnTimer = 0; damagePlayer(sk.sweep.damage, '🦯 盲眼老人・棍圈'); spawnBossVfx('tjDust', player.pos, 0.9, { mg: 1, R: 9 }); AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.5); } }
+    }
+  }
+
+  function updateMangBoss(dt, elapsed) {
+    const b = mangBoss; if (!b) return; const md = b.meshData, sk = b.cfg.skills, A = _mgArena();
+    if (!b.alive) { b.respawnTimer -= dt; if (b.respawnTimer <= 0) { b.alive = true; resetMangBoss(); } return; }
+    if (b.hitFlash > 0) { b.hitFlash -= dt; md.flashMaterials.forEach((m) => { if (m.baseEi === undefined) m.baseEi = m.emissiveIntensity; m.emissiveIntensity = b.hitFlash > 0 ? m.baseEi + 0.5 : m.baseEi; }); }
+    const inHall = world.isInNeige(player.pos.x, player.pos.z), inDom = playerDomainState.active && playerDomainState.arena;
+    if (!b.engaged) { if (inHall && !player.dead) { if (!state.mangIntroSeen && !b.noIntro) { startMammothCine('mgintro'); return; } if (Math.hypot(player.pos.x - b.pos.x, player.pos.z - b.pos.z) < b.cfg.aggroRange) _engageMang(); } md.pose({ t: elapsed, sit: 1 }); return; }
+    if (!inDom && !player.dead && !inHall) { resetMangBoss(); showToast('🦯 你離開了天機內閣，盲眼老人坐回原位。', 'info'); return; }
+    const C = inDom ? { x: playerDomainState.arena.x, y: playerDomainState.arena.y || world.getHeightAt(player.pos.x, player.pos.z), z: playerDomainState.arena.z, R: (playerDomainState.arena.radius || 76) - 4 } : A, S1 = inDom ? 0.5 : 1;
+    if (S1 !== b.S) { clearMangEffects(); b.S = S1; _mgIdle(1); if (inDom) b.pos.set(C.x + 18, C.y, C.z); else b.pos.copy(b.home); } b.arena = C; const S = b.S, gy = b.pos.y = C.y;
+    b.stateTimer += dt; if (b.slowTimer > 0) b.slowTimer -= dt; if (b.rootedTimer > 0) b.rootedTimer -= dt; b.evade = Math.max(0, b.evade - dt); b.eye = Math.max(0, b.eye - dt * 1.6);
+    if (b.ch < b.cfg.dodge.max) { b.chT += dt; if (b.chT >= b.cfg.dodge.every) { b.chT -= b.cfg.dodge.every; b.ch++; } } else b.chT = 0;
+    const dx = player.pos.x - b.pos.x, dz = player.pos.z - b.pos.z, dist = Math.hypot(dx, dz) || 1, want = Math.atan2(dx, dz), t = b.stateTimer, P = { t: elapsed, ch: b.ch, eye: b.eye }, once = (n, at, fn) => { if (b.step === n && t >= at) { b.step = n + 1; fn(); } };
+    const turn = (s) => { b.rotY += Math.max(-s * dt, Math.min(s * dt, _wrapAng(want - b.rotY))); }, mark = (n, x, z, s) => { const m = bossFxMesh(n, _tjV(x, gy, z), s); mgMarks.push(m); return m; }, ry = (r) => { mgStaff.position.set(b.pos.x, gy + 6 * S, b.pos.z); mgStaff.rotation.y = r; };
+    if (b.state === 'roar') { P.cast = _sm(t / 0.4) * (1 - _sm((t - 1.1) / 0.4)); P.eye = P.cast; turn(3); if (t > 1.5) _mgIdle(0.6); }
+    else if (b.state === 'chase') { // 拄杖緩行，保持 18～34 公尺
+      turn(4); const v = b.rootedTimer > 0 ? 0 : b.cfg.moveSpeed * (b.slowTimer > 0 ? 0.6 : 1), f = dist > 34 ? 1 : dist < 16 ? -0.7 : 0; b.pos.x += (dx / dist * f + dz / dist * 0.45 * b.strafe) * v * dt; b.pos.z += (dz / dist * f - dx / dist * 0.45 * b.strafe) * v * dt; if (Math.hypot(b.pos.x - C.x, b.pos.z - C.z) > C.R - 6) b.strafe *= -1; P.walk = v > 0 ? 1 : 0; if (!player.dead && !mgFly) b.skillCooldown -= dt;
+      if (b.skillCooldown <= 0 && !player.dead) {
+        const s = MG_ORDER[b.skillCycle++ % MG_ORDER.length]; _mgState(s); AUDIO.bossCharge(s === 'finger' || s === 'wrath');
+        showToast({ cane: '🦯 【盲人棍】他算準你要跑去哪！看到法陣立刻變向（一根 30,000）！', slam: '⚡ 【棍擊】手杖伸長 100 公尺砸下來，往旁邊閃（35,000）！', flurry: '👊 【連打棍】出現在你背後狂戳 100 下（一下 10,000）！馬上衝刺離開正面！', finger: '☝️ 【天道指】蒼天一指！離開 50×50 的方陣（35,000）！', sweep: '🌀 【棍圈】半徑 50 公尺橫掃！退出圈外，或在棍子掃到時按 Shift（15,000）！', wrath: '🌩️ 【天怒】5 秒落下 50 道天雷，一直跑（一道 10,000）！' }[s], 'warn');
+      }
+    } else if (b.state === 'cane') { // 落在玩家跑的方向上
+      turn(3); const n = b.hp < b.maxHp * 0.5 ? 6 : 4; P.raise = _sm(t / 0.3) * (0.8 + 0.2 * Math.sin(t * 11)) * (1 - _sm((t - n * 0.6 - 0.2) / 0.4)); P.eye = 1;
+      if (b.step < n && t >= 0.3 + b.step * 0.6) { b.step++; const p = _mgLead(0.95), m = bossFxMesh('MgCane', _tjV(p.x, gy, p.z), S); m.rotation.y = Math.random() * 6; m.userData.anim(0, 0.95, 2.1); mgCanes.push({ mesh: m, x: p.x, z: p.z, age: 0 }); } if (t > n * 0.6 + 1.3) _mgIdle(1.7);
+    } else if (b.state === 'slam') { // 0.75 秒鎖定方向、1.25 秒砸下
+      const L = sk.slam.length * S; if (t < 0.75) turn(6); else if (!b.lock) b.lock = { r: b.rotY };
+      once(0, 0.02, () => { mark('TjLane', b.pos.x, b.pos.z, 1).scale.set(14 * S, 1, L); }); if (mgMarks[0]) { mgMarks[0].rotation.y = b.rotY; mgMarks[0].userData.anim(Math.min(1, t / 1.25), t); }
+      const up = _sm(t / 0.5), dn = Math.pow(Math.max(0, Math.min(1, (t - 1.08) / 0.17)), 2), ext = _sm((t - 0.3) / 0.6), out = 1 - _sm((t - 1.9) / 0.3); P.raise = up * (1 - dn); P.thrust = dn * out; P.hide = t > 0.3 && t < 2.2;
+      if (t > 0.3 && t < 2.2) { if (!mgStaff) mgStaff = bossFxMesh('MgStaff'); ry(b.rotY); mgStaff.rotation.x = -1.75 * (1 - dn) + 0.055 * dn; mgStaff.userData.anim(t, 6 + (L - 6) * ext * out, 1.9 * S + 0.3, out); } else mgStaff = _mgRel(mgStaff);
+      once(1, 1.25, () => { AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 3); while (mgMarks.length) _mgRel(mgMarks.pop()); const s = Math.sin(b.rotY), c = Math.cos(b.rotY); spawnBossVfx('mgRift', b.pos, 1.3, { mg: 1, scale: S, rotY: b.rotY }); for (const q of [0.35, 0.65, 0.95]) spawnBossVfx('tjDust', _tjV(b.pos.x + s * L * q, gy, b.pos.z + c * L * q), 1.1, { mg: 1, R: 15 * S }); const al = dx * s + dz * c, sd = Math.abs(dx * c - dz * s); if (al > -2 && al < L + 2 && sd < 7 * S + 0.8 && _playerAlt() < 14 && _mgHurt(sk.slam.damage, '棍擊')) _mamKnock(player.pos.x - (dx * c - dz * s) * c - s, player.pos.z + (dx * c - dz * s) * s - c, 34); }); if (t > 2.4) _mgIdle(1.6);
+    } else if (b.state === 'flurry') { // 順移到背後，0.7 秒後開始狂戳；轉身很慢，離開正面就打不到
+      once(0, 0.05, () => _mgBlink(player.pos.x - Math.sin(player.rotY) * 11, player.pos.z - Math.cos(player.rotY) * 11)); const on = t > 0.75 && t < 5.75; if (t > 0.1 && t < 0.6) turn(5); else if (on) turn(0.75); P.lean = 0.12; P.thrust = on ? 0.6 + 0.4 * Math.sin(t * 60) : _sm(t / 0.3) * 0.15; P.hide = on;
+      once(1, 0.1, () => { mark('TjLane', b.pos.x, b.pos.z, 1).scale.set(10 * S, 1, 30 * S); }); if (mgMarks[0]) { mgMarks[0].rotation.y = b.rotY; mgMarks[0].userData.anim(Math.min(1, t / 0.75), t); if (t > 0.75) while (mgMarks.length) _mgRel(mgMarks.pop()); }
+      if (on) { if (!mgFlurry) { mgFlurry = bossFxMesh('MgFlurry', null, S); b.pokes = 0; } mgFlurry.position.set(b.pos.x, gy + 5.6 * S, b.pos.z); mgFlurry.rotation.y = b.rotY; mgFlurry.userData.anim(t, Math.min(1, (t - 0.75) / 0.12) * Math.min(1, (5.75 - t) / 0.15)); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.35);
+        const N = sk.flurry.hits; while (b.pokes < N && t >= 0.75 + b.pokes * 5 / N) { b.pokes++; if (b.pokes % 3 === 0) AUDIO.swordWave(); const s = Math.sin(b.rotY), c = Math.cos(b.rotY), al = dx * s + dz * c, sd = Math.abs(dx * c - dz * s); if (al > -1 && al < 30 * S && sd < 5 * S + 0.6 && _playerAlt() < 12 && !player.dead && !_playerDodging()) { if ((player.invulnTimer || 0) <= 0.36) player.invulnTimer = 0; _mgHurt(sk.flurry.damage, '連打棍'); } } // 每一戳都算傷害，不吃上一戳的受傷無敵
+        if (mangBoss.state !== 'flurry') return; } else if (mgFlurry) mgFlurry = _mgRel(mgFlurry); if (t > 6.3) _mgIdle(1.8);
+    } else if (b.state === 'finger') { turn(2); const n = b.hp < b.maxHp * 0.5 ? 2 : 1; P.cast = _sm(t / 0.4) * (1 - _sm((t - 1.9 - (n - 1) * 1.3) / 0.4)); P.eye = 1;
+      if (b.step < n && t >= 0.35 + b.step * 1.3) { b.step++; const p = _mgLead(0.5), m = bossFxMesh('MgFinger', _tjV(p.x, gy, p.z), 25 * S), w = bossFxMesh('MgWarn', _tjV(p.x, gy, p.z), 50 * S), cq = Math.atan2(camera.position.x - p.x, camera.position.z - p.z); m.rotation.y = cq; m.userData.anim(0, 1.8, 3.1); w.userData.anim(0, 0, false); mgFingers.push({ mesh: m, warn: w, x: p.x, z: p.z, age: 0 }); } if (t > 2.6 + (n - 1) * 1.3) _mgIdle(1.7);
+    } else if (b.state === 'sweep') { // 1.05 秒伸棍，0.55 秒掃一圈
+      const R = sk.sweep.radius * S, T0 = 1.05, D = 0.55; if (t < T0) turn(2); once(0, 0.02, () => mark('MgCircle', b.pos.x, b.pos.z, 1).scale.set(R, 1, R)); if (mgMarks[0]) mgMarks[0].userData.anim(Math.min(1, t / T0), t, 1 - _sm((t - T0 - D) / 0.2));
+      const q = Math.max(0, Math.min(1, (t - T0) / D)), ang = q * (Math.PI * 2 + 0.5), out = 1 - _sm((t - T0 - D - 0.05) / 0.25), ext = _sm((t - 0.35) / 0.6); if (!b.lock) b.lock = { a: 0, hit: 0 }; P.thrust = _sm(t / 0.4) * out; P.hide = t > 0.35 && out > 0; P.lean = 0.1; P.spin = t < T0 ? -0.35 * _sm(t / 0.9) : ang * (out > 0 ? 1 : 0); const yaw = b.rotY + (t < T0 ? P.spin : ang);
+      if (t > 0.35 && out > 0) { if (!mgStaff) mgStaff = bossFxMesh('MgStaff'); ry(yaw); mgStaff.position.y = gy + 3.4; mgStaff.rotation.x = 0.03; mgStaff.userData.anim(t, 5 + (R - 5) * ext * out, 1.5 * S + 0.3, out); } else mgStaff = _mgRel(mgStaff);
+      if (t > T0 && out > 0) { if (!mgArc) { mgArc = bossFxMesh('MgArc'); AUDIO.swordFlight(true); } mgArc.position.set(b.pos.x, gy + 3.2, b.pos.z); mgArc.scale.set(R, 1.5, R); mgArc.rotation.y = yaw; mgArc.userData.anim(t, out); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.8); } else mgArc = _mgRel(mgArc);
+      if (q > 0 && !b.lock.hit) { const rel = ((want - b.rotY) % 6.2832 + 6.2832) % 6.2832; for (const z of [rel, rel + 6.2832]) if (z >= b.lock.a && z <= ang && !b.lock.hit && dist < R + 1 && !player.dead && !mgFly) { if (_playerDodging()) addFloatingText(_tjV(player.pos.x, player.pos.y + 3, player.pos.z), '✨ 閃過棍圈！', '#a5f3fc', 20); else if (_playerAlt() < 9 && !(player.invulnTimer > 0.4)) { b.lock.hit = 1; mgFly = { t: 0, x: dx / dist, z: dz / dist }; AUDIO.hit(true); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2); spawnBossVfx('tjHit', _tjV(player.pos.x, player.pos.y + 1, player.pos.z), 0.4, { mg: 1 }); } } b.lock.a = ang; } if (t > 2.3) _mgIdle(1.7);
+    } else if (b.state === 'wrath') { turn(2); P.cast = _sm(t / 0.5) * (1 - _sm((t - 5.8) / 0.5)); P.raise = P.cast * 0.9; P.eye = 1; once(0, 0.2, () => { const m = bossFxMesh('MgStorm', _tjV(C.x + (player.pos.x - C.x) * 0.5, gy, C.z + (player.pos.z - C.z) * 0.5)); m.userData.anim(0, 0); mgStorm = { mesh: m, age: 0, n: 0 }; }); if (t > 6.4) _mgIdle(1.8); }
+    _mamClampTo(b.pos, C, C.R - 4); b.rotY = _wrapAng(b.rotY); md.root.position.copy(b.pos); md.root.rotation.y = b.rotY; md.pose(P); b.hudT = (b.hudT || 0) - dt; if (b.hudT <= 0) { b.hudT = 0.1; updateBossHUD(); }
+  }
+
+  function enterNeige() {
+    const T = world.TIANJI; state.neigeUnlocked = true; if (xuanwuBoss && xuanwuBoss.engaged) resetXuanwuBoss(); player.pos.set(T.inX - T.inR + 34, T.y, T.z); player.rotY = Math.PI * 0.5; camCtrl.yaw = -Math.PI * 0.5; player.flightAltOffset = 0;
+    if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos); if (world.refreshVisibility) world.refreshVisibility(player.pos); AUDIO.bossCharge(true); markUnsaved(); updateHUD(); showToast('📜 【天機內閣】天下卷宗盡藏於此，盲眼老人已經在等你了。', 'gold');
+  }
+
+  // ── 玩家神通【風・威壓】：全場敵人壓在地上 10 秒，移動只剩 1/4，每秒 1/10 基傷（CD 40s）──
+  let windPress = null;
+  function performPlayerWindPressure() {
+    if (!state.windPressureUnlocked && !state.unlockedAbilities.includes('wind_pressure')) { showToast('尚未解鎖【風・威壓】！（擊敗天機內閣・盲眼老人獲得）', 'warn'); return; }
+    if ((player.skillWindPressureCooldown || 0) > 0) { showToast(`【風・威壓】冷卻中（剩餘 ${player.skillWindPressureCooldown.toFixed(1)} 秒）`, 'warn'); return; }
+    const inf = state.authorOverrides && state.authorOverrides.infiniteEnergy, cost = 240; if (!inf && player.energy < cost) { showToast(`能量不足！（施放【風・威壓】需 ${cost} 能量）`, 'warn'); return; }
+    if (!inf) player.energy -= cost; player.skillWindPressureCooldown = 40; player.castingTimer = 0.5; clearWindPressure();
+    windPress = { t: 0, tick: 0, dmg: Math.max(1, Math.round(getComputedStats().attack * 0.1)), map: new Map() }; spawnBossVfx('mgPressCast', player.pos, 2, { R: 90 }); AUDIO.bossCharge(true); AUDIO.swordFlight(true); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.6);
+    showToast(`🌬️ 【風・威壓】跪下！全場敵人移動只剩四分之一，每秒 ${windPress.dmg.toLocaleString()} 傷害，持續 10 秒！`, 'gold'); updateHUD();
+  }
+  const _wpFree = (e) => { _mgRel(e.mesh); if (e.lie && e.root) e.root.rotation.x = 0; };
+  function clearWindPressure() { if (!windPress) return; windPress.map.forEach(_wpFree); windPress = null; }
+  // 要在所有敵人移動完之後呼叫：把這一格的位移拉回四分之三（瞬移、傳送不受影響）
+  function updateWindPressure(dt) {
+    const w = windPress; if (!w) return; if (player.dead || w.t >= 10.5) { clearWindPressure(); return; } w.t += dt; if (w.t < 0.5) return;
+    w.tick += dt; const tick = w.tick >= 1; if (tick) w.tick -= 1; const k = _sm((w.t - 0.5) / 0.3) * (1 - _sm((w.t - 10.1) / 0.4)), seen = new Set(), hits = [];
+    for (const T of _getAllAliveCombatTargets()) {
+      const r = T.ref, p = r && r.pos; if (!p || Math.abs(T.pos.x - player.pos.x) > 400 || Math.abs(T.pos.z - player.pos.z) > 400) continue; const d = Math.hypot(T.pos.x - player.pos.x, T.pos.z - player.pos.z); if (d > 400 || (T.isBoss && !r.engaged && d > 120)) continue;
+      seen.add(r); let e = w.map.get(r); const root = r.meshData && r.meshData.root; if (!e) { e = { x: p.x, z: p.z, root, lie: !T.isBoss && T.radius < 2.5, mesh: null, age: 0 }; w.map.set(r, e); }
+      const mx = p.x - e.x, mz = p.z - e.z, m = Math.hypot(mx, mz); if (m > 0 && m < 6) { p.x -= mx * 0.75; p.z -= mz * 0.75; if (root) { root.position.x -= mx * 0.75; root.position.z -= mz * 0.75; } } e.x = p.x; e.z = p.z; e.age += dt; if (e.lie && root) root.rotation.x = 1.3 * k;
+      if (!e.mesh && d < 150 && [...w.map.values()].filter((q) => q.mesh).length < 14) e.mesh = bossFxMesh('MgPress'); if (e.mesh) { const R = Math.min(60, Math.max(2.2, T.radius * 1.15)); e.mesh.position.set(T.pos.x, p.y, T.pos.z); e.mesh.userData.anim(e.age, k, R, Math.max(9, R * 2.6)); }
+      if (tick) hits.push(T);
+    }
+    w.map.forEach((e, r) => { if (!seen.has(r)) { _wpFree(e); w.map.delete(r); } }); hits.forEach((T) => { if (T.ref.alive !== false) T.hit(w.dmg); });
   }
 
   // ── 玩家神通 2：【日・幻日墮落】（拉遠視角降下遮天黃金幻日，轟爆 18 倍基礎傷害！CD 45s）──
@@ -31424,6 +31638,7 @@
         if (nineTailEmpressBoss && nineTailEmpressBoss.alive && inR(nineTailEmpressBoss.pos, 9.0)) damageNineTailEmpressBoss(dmg, true);
         if (mammothKingBoss && mammothKingBoss.alive && inR(mammothKingBoss.pos, 12)) damageMammothKingBoss(dmg, true);
         if (snowWitchBoss && snowWitchBoss.alive && inR(snowWitchBoss.pos, 5)) damageSnowWitchBoss(dmg, true);
+        if (mangBoss && mangBoss.alive && inR(mangBoss.pos, 5)) damageMangBoss(dmg, true);
         if (xuanwuBoss && xuanwuBoss.alive && inR(xuanwuBoss.hitPos, 55 * xuanwuBoss.S)) damageXuanwuBoss(dmg, true);
         laolaoShadows.forEach((sh) => { if (sh.alive && inR(sh.pos, 2.4)) damageLaolaoShadow(sh, dmg, true); });
         garudaSummonedGuards.forEach((gg) => { if (gg.alive && inR(gg.pos, 2.5)) damageGarudaGuard(gg, dmg, true); });
@@ -31895,6 +32110,7 @@
       if (nineTailEmpressBoss && nineTailEmpressBoss.alive) tryBeamHit(nineTailEmpressBoss.pos, () => damageNineTailEmpressBoss(tickDmg, false), 7.5);
       if (mammothKingBoss && mammothKingBoss.alive) tryBeamHit(mammothKingBoss.pos, () => damageMammothKingBoss(tickDmg, false), 9);
       if (snowWitchBoss && snowWitchBoss.alive) tryBeamHit(snowWitchBoss.pos, () => damageSnowWitchBoss(tickDmg, false), 4);
+      if (mangBoss && mangBoss.alive) tryBeamHit(mangBoss.pos, () => damageMangBoss(tickDmg, false), 4);
       if (xuanwuBoss && xuanwuBoss.alive) tryBeamHit(xuanwuBoss.hitPos, () => damageXuanwuBoss(tickDmg, false), 54 * xuanwuBoss.S);
       laolaoShadows.forEach((sh) => { if (sh.alive) tryBeamHit(sh.pos, () => damageLaolaoShadow(sh, tickDmg, false), 1.5); });
       garudaSummonedGuards.forEach((gg) => { if (gg.alive) tryBeamHit(gg.pos, () => damageGarudaGuard(gg, tickDmg, false), 1.0); });
@@ -32570,6 +32786,7 @@
           if (nineTailEmpressBoss && nineTailEmpressBoss.alive && hitAt(nineTailEmpressBoss.pos, 9.0)) damageNineTailEmpressBoss(fb.damage, true);
           if (mammothKingBoss && mammothKingBoss.alive && hitAt(mammothKingBoss.pos, 12)) damageMammothKingBoss(fb.damage, true);
           if (snowWitchBoss && snowWitchBoss.alive && hitAt(snowWitchBoss.pos, 5)) damageSnowWitchBoss(fb.damage, true);
+          if (mangBoss && mangBoss.alive && hitAt(mangBoss.pos, 5)) damageMangBoss(fb.damage, true);
           if (xuanwuBoss && xuanwuBoss.alive && hitAt(xuanwuBoss.hitPos, 55 * xuanwuBoss.S)) damageXuanwuBoss(fb.damage, true);
           laolaoShadows.forEach((sh) => { if (sh.alive && hitAt(sh.pos, 2.4)) damageLaolaoShadow(sh, fb.damage, true); });
           garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitAt(gg.pos, 2.4)) damageGarudaGuard(gg, fb.damage, true); });
@@ -35706,6 +35923,7 @@
             if (nineTailEmpressBoss && nineTailEmpressBoss.alive && hitR(nineTailEmpressBoss.pos, 9.0)) damageNineTailEmpressBoss(bp.damage, true);
             if (mammothKingBoss && mammothKingBoss.alive && hitR(mammothKingBoss.pos, 12)) damageMammothKingBoss(bp.damage, true);
             if (snowWitchBoss && snowWitchBoss.alive && hitR(snowWitchBoss.pos, 5)) damageSnowWitchBoss(bp.damage, true);
+            if (mangBoss && mangBoss.alive && hitR(mangBoss.pos, 5)) damageMangBoss(bp.damage, true);
             if (xuanwuBoss && xuanwuBoss.alive && hitR(xuanwuBoss.hitPos, 55 * xuanwuBoss.S)) damageXuanwuBoss(bp.damage, true);
             laolaoShadows.forEach((sh) => { if (sh.alive && hitR(sh.pos, 2.4)) damageLaolaoShadow(sh, bp.damage, true); });
             garudaSummonedGuards.forEach((gg) => { if (gg.alive && hitR(gg.pos, 2.4)) damageGarudaGuard(gg, bp.damage, true); });
@@ -35950,6 +36168,7 @@
     if (nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.engaged) resetNineTailEmpressBoss();
     if (mammothKingBoss && mammothKingBoss.alive && mammothKingBoss.engaged) resetMammothKingBoss();
     if (snowWitchBoss && snowWitchBoss.alive && snowWitchBoss.engaged) resetSnowWitchBoss();
+    if (mangBoss && mangBoss.alive && mangBoss.engaged) resetMangBoss();
     if (xuanwuBoss && xuanwuBoss.alive && xuanwuBoss.engaged) resetXuanwuBoss();
     clearEnemyProjectilesAndPrisons();
 
@@ -36148,6 +36367,7 @@
     }
     if (mammothKingBoss && mammothKingBoss.alive) checkHit(mammothKingBoss.pos, 12, () => damageMammothKingBoss(dmg, isThirdHit), mammothKingBoss, true);
     if (snowWitchBoss && snowWitchBoss.alive) checkHit(snowWitchBoss.pos, 4, () => damageSnowWitchBoss(dmg, isThirdHit), snowWitchBoss, true);
+    if (mangBoss && mangBoss.alive) checkHit(mangBoss.pos, 4, () => damageMangBoss(dmg, isThirdHit), mangBoss, true);
     if (xuanwuBoss && xuanwuBoss.alive) checkHit(xuanwuBoss.hitPos, 54 * xuanwuBoss.S, () => damageXuanwuBoss(dmg, isThirdHit), xuanwuBoss, true);
     laolaoShadows.forEach((sh) => {
       if (sh.alive) checkHit(sh.pos, 2.4, () => damageLaolaoShadow(sh, dmg, isThirdHit), sh, false);
@@ -36331,6 +36551,7 @@
     if (nineTailEmpressBoss && nineTailEmpressBoss.alive && Math.hypot(nineTailEmpressBoss.pos.x - player.pos.x, nineTailEmpressBoss.pos.z - player.pos.z) <= radius + 9.0) damageNineTailEmpressBoss(dmg, true);
     if (mammothKingBoss && mammothKingBoss.alive && Math.hypot(mammothKingBoss.pos.x - player.pos.x, mammothKingBoss.pos.z - player.pos.z) <= radius + 12) damageMammothKingBoss(dmg, true);
     if (snowWitchBoss && snowWitchBoss.alive && Math.hypot(snowWitchBoss.pos.x - player.pos.x, snowWitchBoss.pos.z - player.pos.z) <= radius + 5) damageSnowWitchBoss(dmg, true);
+    if (mangBoss && mangBoss.alive && Math.hypot(mangBoss.pos.x - player.pos.x, mangBoss.pos.z - player.pos.z) <= radius + 5) damageMangBoss(dmg, true);
     if (xuanwuBoss && xuanwuBoss.alive && Math.hypot(xuanwuBoss.hitPos.x - player.pos.x, xuanwuBoss.hitPos.z - player.pos.z) <= radius + 55 * xuanwuBoss.S) damageXuanwuBoss(dmg, true);
     laolaoShadows.forEach((sh) => { if (sh.alive && Math.hypot(sh.pos.x - player.pos.x, sh.pos.z - player.pos.z) <= radius + 2.4) damageLaolaoShadow(sh, dmg, true); });
     garudaSummonedGuards.forEach((gg) => { if (gg.alive && Math.hypot(gg.pos.x - player.pos.x, gg.pos.z - player.pos.z) <= radius + 2.4) damageGarudaGuard(gg, dmg, true); });
@@ -37410,6 +37631,7 @@
     if (player.skillLightSlashCooldown > 0) player.skillLightSlashCooldown = Math.max(0, player.skillLightSlashCooldown - dt);
     if (player.skillIceHandCooldown > 0) player.skillIceHandCooldown = Math.max(0, player.skillIceHandCooldown - dt);
     if (player.skillLightKickCooldown > 0) player.skillLightKickCooldown = Math.max(0, player.skillLightKickCooldown - dt);
+    if (player.skillWindPressureCooldown > 0) player.skillWindPressureCooldown = Math.max(0, player.skillWindPressureCooldown - dt);
     if (player.skillVoidCannonCooldown > 0) player.skillVoidCannonCooldown = Math.max(0, player.skillVoidCannonCooldown - dt);
     if (player.empressPressureTimer > 0) {
       player.empressPressureTimer = Math.max(0, player.empressPressureTimer - dt);
@@ -39275,6 +39497,10 @@
         p.hitIds.add('snow_witch');
         damageSnowWitchBoss(p.damage, true);
       }
+      if (mangBoss && mangBoss.alive && !p.hitIds.has('mang_elder') && Math.abs(mangBoss.pos.y + 6 - p.pos.y) <= 9 && Math.hypot(mangBoss.pos.x - p.pos.x, mangBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 4) {
+        p.hitIds.add('mang_elder');
+        damageMangBoss(p.damage, true);
+      }
       if (mammothKingBoss && mammothKingBoss.alive && !p.hitIds.has('mammoth_king') && Math.abs(mammothKingBoss.pos.y + 11 - p.pos.y) <= 15 && Math.hypot(mammothKingBoss.pos.x - p.pos.x, mammothKingBoss.pos.z - p.pos.z) <= (p.hitRadius || 2.5) + 11) {
         p.hitIds.add('mammoth_king');
         damageMammothKingBoss(p.damage, true);
@@ -39464,6 +39690,9 @@
       } else if (snowWitchBoss && snowWitchBoss.alive && Math.abs(snowWitchBoss.pos.y + 6 - sp.pos.y) <= 9 && Math.hypot(snowWitchBoss.pos.x - sp.pos.x, snowWitchBoss.pos.z - sp.pos.z) <= 5) {
         damageSnowWitchBoss(sp.damage, true);
         hit = true;
+      } else if (mangBoss && mangBoss.alive && Math.abs(mangBoss.pos.y + 6 - sp.pos.y) <= 9 && Math.hypot(mangBoss.pos.x - sp.pos.x, mangBoss.pos.z - sp.pos.z) <= 5) {
+        damageMangBoss(sp.damage, true);
+        hit = true;
       } else if (namelessSoulBoss && namelessSoulBoss.alive && Math.abs((namelessSoulBoss.pos.y + 1.6) - sp.pos.y) <= 3.2 && Math.hypot(namelessSoulBoss.pos.x - sp.pos.x, namelessSoulBoss.pos.z - sp.pos.z) < 2.6) {
         damageNamelessSoulBoss(sp.damage, true);
         hit = true;
@@ -39640,6 +39869,9 @@
       const q = xw ? xuanwuBoss.S : 1; camCtrl.maxDist = Math.max(camCtrl.maxDist, 68);
       goalSwDist = Math.max(goalSwDist, xwU ? 105 * q : xw ? 42 * q + 4 : 8); goalSwH = Math.max(goalSwH, xwU ? 46 * q : xw ? 4 * q : 1); goalFov = Math.max(goalFov, xwU ? 78 : xw ? 72 : 64); goalFar = Math.max(goalFar, 2600);
     }
+    if (world.isInNeige(player.pos.x, player.pos.z) || (mangBoss && mangBoss.alive && mangBoss.engaged)) { // 內閣：平時看清老人，天道指／棍擊時拉遠
+      const g = mangBoss, on = Boolean(g && g.alive && g.engaged), far = on && (mgFingers.length || mgStorm || g.state === 'slam' || g.state === 'sweep'), q = on ? g.S : 1; const fg = mgFingers.length > 0, fl = on && g.state === 'flurry'; goalSwDist = Math.max(goalSwDist, fg ? 105 * q : far ? 30 * q : 15 * q); goalSwH = Math.max(goalSwH, fg ? 30 * q : fl ? 24 : far ? 12 * q : 4 * q); goalFov = Math.max(goalFov, far ? 72 : 66);
+    }
     if (voidCannon) { goalSwDist = Math.max(goalSwDist, 92); goalSwH = Math.max(goalSwH, 52); goalFov = Math.max(goalFov, 76); goalFar = Math.max(goalFar, 2400); }
     if (illusionSunActive) {
       goalSwDist = Math.max(goalSwDist, 78.0);
@@ -39712,7 +39944,7 @@
     }
 
     // 玄武型高 130 公尺：視線抬高才看得到全身
-    { const w = xuanwuBoss && xuanwuBoss.alive && xuanwuBoss.engaged; camCtrl.tjLook = w ? (xuanwuBoss.state === 'ult' ? 26 : 17) * xuanwuBoss.S : world.isInTianji(player.pos.x, player.pos.z) ? 10 : 0; }
+    { const w = xuanwuBoss && xuanwuBoss.alive && xuanwuBoss.engaged; camCtrl.tjLook = w ? (xuanwuBoss.state === 'ult' ? 26 : 17) * xuanwuBoss.S : world.isInNeige(player.pos.x, player.pos.z) ? (mgFingers.length ? 30 : 2.5) : world.isInTianji(player.pos.x, player.pos.z) ? 10 : 0; }
     // 冰神降臨：視線抬高，讓天上的虛影與落下的拳頭都在畫面內
     camCtrl.xueTilt = (camCtrl.xueTilt || 0) + ((xueGod ? 8.5 : camCtrl.tjLook || 0) - (camCtrl.xueTilt || 0)) * Math.min(1, dt * 2.5);
     if (camCtrl.xueTilt > 0.02) target.y += camCtrl.xueTilt;
@@ -39721,6 +39953,9 @@
       const q = _tjLocal(desiredPos), S = xuanwuBoss.S; if (Math.abs(q.u) < 60 * S && Math.abs(q.v) < 86 * S && desiredPos.y < xuanwuBoss.pos.y + 72 * S) desiredPos.y = xuanwuBoss.pos.y + 72 * S;
       const A = _tjArena(), cx = desiredPos.x - A.x, cz = desiredPos.z - A.z, cd = Math.hypot(cx, cz), M = A.R - 8; // 貼牆時鏡頭留在場內、改為升高
       if (cd > M && Math.hypot(player.pos.x - A.x, player.pos.z - A.z) < A.R) { desiredPos.x = A.x + cx / cd * M; desiredPos.z = A.z + cz / cd * M; desiredPos.y += Math.min(60, cd - M) * 0.5; }
+    }
+    if (world.isInNeige(player.pos.x, player.pos.z)) { // 內閣：鏡頭不穿出書牆
+      const A = _mgArena(), cx = desiredPos.x - A.x, cz = desiredPos.z - A.z, cd = Math.hypot(cx, cz), M = A.R - 4; if (cd > M) { desiredPos.x = A.x + cx / cd * M; desiredPos.z = A.z + cz / cd * M; desiredPos.y += Math.min(50, cd - M) * 0.4; }
     }
     const camLerp = camSolved.occluded ? Math.min(1, dt * 28) : Math.min(1, dt * 12);
     camera.position.lerp(desiredPos, camLerp);
@@ -40086,7 +40321,11 @@
       if (xt && xt.alive && xt.engaged && !player.dead) label3D(player.pos.x, player.pos.y + 5.5, player.pos.z, '▼', '#7dffb0', 20); // 戰車太大，標出玩家位置
       if (_tianjiOpen() && Math.hypot(pl.x + pl.radius * 0.62 - player.pos.x, pl.z + pl.radius * 0.62 - player.pos.z) < 130) label3D(pl.x + pl.radius * 0.62, pl.y + 23, pl.z + pl.radius * 0.62, '🏯 天機閣機關城（靠近按 9 前往）', '#ffd98a');
       if (Math.hypot(TJ.gateX - 46 - player.pos.x, TJ.z - player.pos.z) < 70) label3D(TJ.gateX - 46, TJ.y + 23, TJ.z, '❄️ 返回冰晶宮殿（靠近按 9）', '#a5f3fc', 13);
-      if (xt && xt.alive && world.isInTianji(player.pos.x, player.pos.z) && player.pos.x > TJ.cityX1 - 160) label3D(xt.pos.x, xt.pos.y + 150 * xt.S, xt.pos.z, `🐢 機關城 Boss・天機傀儡玄武型（HP ${Math.ceil(xt.hp).toLocaleString()} / ${xt.maxHp.toLocaleString()}）`, '#ffd98a');
+      const mg = mangBoss; if (mg && mg.engaged && !player.dead && (mgFingers.length || mg.state === 'flurry')) label3D(player.pos.x, player.pos.y + 5.5, player.pos.z, '▼', '#7dffb0', 20);
+      if (_neigeOpen() && Math.hypot(TJ.arenaX + TJ.arenaR - 26 - player.pos.x, TJ.z - player.pos.z) < 320) label3D(TJ.arenaX + TJ.arenaR - 26, TJ.y + 23, TJ.z, '📜 天機內閣（靠近按 9 挑戰盲眼老人）', '#9dffcf');
+      if (Math.hypot(TJ.inX - TJ.inR + 9 - player.pos.x, TJ.z - player.pos.z) < 60) label3D(TJ.inX - TJ.inR + 9, TJ.y + 23, TJ.z, '⚙️ 返回天工演武場（靠近按 9）', '#ffd98a', 13);
+      if (mg && mg.alive && Math.hypot(mg.pos.x - player.pos.x, mg.pos.z - player.pos.z) < 220) label3D(mg.pos.x, mg.pos.y + 19, mg.pos.z, `🦯 ${mg.cfg.name}（HP ${Math.ceil(mg.hp).toLocaleString()} / ${mg.maxHp.toLocaleString()}）`, '#9dffcf');
+      if (xt && xt.alive && !world.isInNeige(player.pos.x, player.pos.z) && world.isInTianji(player.pos.x, player.pos.z) && player.pos.x > TJ.cityX1 - 160) label3D(xt.pos.x, xt.pos.y + 150 * xt.S, xt.pos.z, `🐢 機關城 Boss・天機傀儡玄武型（HP ${Math.ceil(xt.hp).toLocaleString()} / ${xt.maxHp.toLocaleString()}）`, '#ffd98a');
       if (_icePalaceOpen() && Math.hypot(gt.x + 8 - player.pos.x, gt.z - player.pos.z) < 260) label3D(gt.x + 8, 30, gt.z, '👑 冰晶宮殿（靠近按 9 挑戰寒冰魔女・雪姬）', '#c4b5fd');
       if (Math.hypot(pl.x - pl.radius + 7 - player.pos.x, pl.z - player.pos.z) < 60) label3D(pl.x - pl.radius + 7, pl.y + 23, pl.z, '❄️ 返回極北冰原（靠近按 9）', '#a5f3fc', 13);
       if (sw && sw.alive && Math.hypot(sw.pos.x - player.pos.x, sw.pos.z - player.pos.z) < 200) label3D(sw.pos.x, sw.pos.y + 21, sw.pos.z, `❄️ 冰晶宮殿 Boss・寒冰魔女雪姬（HP ${Math.ceil(sw.hp).toLocaleString()} / ${sw.maxHp.toLocaleString()}）`, '#ddd6fe');
@@ -41280,6 +41519,9 @@
       } else if (abId === 'light_kick') {
         setSlotCd(player.skillLightKickCooldown, 4.0);
         if (costEl) costEl.textContent = '耗90·瞬移踢2倍';
+      } else if (abId === 'wind_pressure') {
+        setSlotCd(player.skillWindPressureCooldown, 40.0);
+        if (costEl) costEl.textContent = '耗240·全場壓制10秒';
       } else if (abId === 'void_cannon') {
         setSlotCd(player.skillVoidCannonCooldown, 60.0);
         if (costEl) costEl.textContent = '耗480·300×300·20倍';
@@ -41473,6 +41715,7 @@
     const showNineTailEmpress = nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.engaged;
     const showMammothKing = mammothKingBoss && mammothKingBoss.alive && mammothKingBoss.engaged;
     const showSnowWitch = snowWitchBoss && snowWitchBoss.alive && snowWitchBoss.engaged;
+    const showMang = mangBoss && mangBoss.alive && mangBoss.engaged;
     const showXuanwu = xuanwuBoss && xuanwuBoss.alive && xuanwuBoss.engaged;
     const showLavaBehemoth = lavaBehemothBoss && lavaBehemothBoss.alive && lavaBehemothBoss.engaged;
     const showRocKing = rocKingBoss && rocKingBoss.alive && rocKingBoss.engaged;
@@ -41500,7 +41743,7 @@
     const showWolf = bloodWolfKing && bloodWolfKing.alive && bloodWolfKing.engaged;
     const showCorpse = corpseDaoist && corpseDaoist.alive && corpseDaoist.engaged;
     const showScar = boss && boss.alive && boss.engaged;
-    if (!showXuanwu && !showSnowWitch && !showMammothKing && !showNineTailEmpress && !showLavaBehemoth && !showRocKing && !showLaolao && !showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showMang && !showXuanwu && !showSnowWitch && !showMammothKing && !showNineTailEmpress && !showLavaBehemoth && !showRocKing && !showLaolao && !showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       syncMusic(null);
       return;
@@ -41509,7 +41752,7 @@
     barWrap.classList.remove('hidden');
     const DOOM = 'b_doom', MOON = 'b_moon', SAND = 'b_sand', BLADE = 'b_blade', ENGINE = 'b_engine'; // 曲子見 js/music.js
     syncMusic([
-      [showXuanwu, xuanwuBoss, ENGINE], [showSnowWitch, snowWitchBoss, DOOM], [showMammothKing, mammothKingBoss, DOOM], [showNineTailEmpress, nineTailEmpressBoss, MOON], [showLavaBehemoth, lavaBehemothBoss, DOOM], [showRocKing, rocKingBoss, DOOM],
+      [showMang, mangBoss, BLADE], [showXuanwu, xuanwuBoss, ENGINE], [showSnowWitch, snowWitchBoss, DOOM], [showMammothKing, mammothKingBoss, DOOM], [showNineTailEmpress, nineTailEmpressBoss, MOON], [showLavaBehemoth, lavaBehemothBoss, DOOM], [showRocKing, rocKingBoss, DOOM],
       [showLaolao, laolaoBoss, MOON], [showGoldGod, goldGodBoss, DOOM], [showSwampDragon, swampDragonBoss, MOON], [showLeng, lengWushuangBoss, BLADE], [showGaruda, garudaPriestBoss, SAND], [showSandwormKing, sandwormKingBoss, SAND],
       [showRedScorpion, redScorpionBoss, SAND], [showBerserkApe, berserkApeBoss, SAND], [showNameless, namelessSoulBoss, BLADE], [showSectMaster, sectMasterBoss, BLADE], [showFirstElder, firstElderBoss, BLADE], [showSecondElder, secondElderBoss, BLADE],
       [showGateGolem, gateGolemBoss, BLADE], [showArrayElder, arrayElderBoss, BLADE], [showZhaoWuji, zhaoWujiBoss, BLADE], [showWaterKing, waterKingBoss, DOOM], [showGiantTurtle, giantTurtleBoss, BLADE], [showIronPalm, ironPalmBoss, BLADE],
@@ -41521,6 +41764,13 @@
     const castName = document.getElementById('boss-cast-name');
     const castFill = document.getElementById('boss-cast-fill');
 
+    if (showMang) {
+      const x = mangBoss, L = { cane: 2.7, slam: 1.25, flurry: 5.75, finger: 2.15, sweep: 1.05, wrath: 6 }, names = { cane: '🦯 【盲人棍】立刻變向！', slam: '⚡ 【棍擊】往旁邊閃！', flurry: '👊 【連打棍】離開他的正面，繞背反打！', finger: '☝️ 【天道指】離開方陣！', sweep: '🌀 【棍圈】退出圈外或按 Shift！', wrath: '🌩️ 【天怒】一直跑！' };
+      if (tagEl) tagEl.textContent = `👁️ 天機預判 ${'●'.repeat(x.ch)}${'○'.repeat(x.cfg.dodge.max - x.ch)}　${x.ch ? `接下來 ${x.ch} 次攻擊會被閃掉` : '預判耗盡，快打！'}`; if (nameEl) nameEl.textContent = x.cfg.name;
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(x.hp).toLocaleString()} / ${x.maxHp.toLocaleString()}`; document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (x.hp / x.maxHp) * 100)}%`;
+      if (castWrap) { castWrap.classList.remove('hidden'); if (castName) castName.textContent = names[x.state] || '👁️ 盲眼老人側耳聽著你的腳步聲……'; if (castFill) castFill.style.width = L[x.state] ? `${Math.min(100, x.stateTimer / L[x.state] * 100)}%` : '100%'; }
+      return;
+    }
     if (showXuanwu) {
       const x = xuanwuBoss, L = { cannon: 3, ult: 7, heat: 6, laser: 6, gatling: 5.7 }, names = { cannon: '💣 【大砲】續力中，離開方陣！', laser: '🔴 【雷射炮】不要停，橫向跑！', heaven: '☀️ 【天意大砲】離開光柱！', crush: '🛞 【輾壓】往兩側閃！', gatling: '🔫 【雷射機槍】持續移動！', arm: '🐍 【機械手臂】按 Shift 閃開！', orbital: '🛰️ 【太空狙擊】注意頭頂！', ult: '🌸 【幻滅神砲】跑出 300×300！', heat: '🔥 砲管過熱！裝甲失效，傷害 +50%！' };
       if (tagEl) tagEl.textContent = '⚙️ 第五章・天機閣 機關城 Boss（裝甲減傷 25%）'; if (nameEl) nameEl.textContent = x.cfg.name;
@@ -43046,6 +43296,7 @@
     if (nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.engaged) resetNineTailEmpressBoss();
     if (mammothKingBoss && mammothKingBoss.alive && mammothKingBoss.engaged) resetMammothKingBoss();
     if (snowWitchBoss && snowWitchBoss.alive && snowWitchBoss.engaged) resetSnowWitchBoss();
+    if (mangBoss && mangBoss.alive && mangBoss.engaged) resetMangBoss();
     if (xuanwuBoss && xuanwuBoss.alive && xuanwuBoss.engaged) resetXuanwuBoss();
     spiritBoatSailAnim.active = true;
     spiritBoatSailAnim.timer = 0;
@@ -43747,6 +43998,11 @@
         if (world && world.TIANJI) {
           const T = world.TIANJI, pl = world.ICE_PALACE, k = pl.radius * 0.62;
           if (_tianjiOpen() && Math.hypot(player.pos.x - pl.x - k, player.pos.z - pl.z - k) <= 18) { enterTianji(); return; }
+          if (_neigeOpen() && Math.hypot(player.pos.x - T.arenaX - T.arenaR + 26, player.pos.z - T.z) <= 22) { enterNeige(); return; }
+          if (Math.hypot(player.pos.x - T.inX + T.inR - 9, player.pos.z - T.z) <= 20) {
+            if (mangBoss && mangBoss.engaged) resetMangBoss(); player.pos.set(T.arenaX + T.arenaR - 50, T.y, T.z); player.flightAltOffset = 0; if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos); if (world.refreshVisibility) world.refreshVisibility(player.pos);
+            AUDIO.bossCharge(false); showToast('⚙️ 已返回【天工演武場】！', 'info'); updateHUD(); return;
+          }
           if (Math.hypot(player.pos.x - T.gateX + 46, player.pos.z - T.z) <= 20) {
             if (xuanwuBoss && xuanwuBoss.engaged) resetXuanwuBoss(); player.pos.set(pl.x + k - 16, pl.y, pl.z + k - 16); player.flightAltOffset = 0; if (player.meshData && player.meshData.root) player.meshData.root.position.copy(player.pos); if (world.refreshVisibility) world.refreshVisibility(player.pos);
             AUDIO.bossCharge(false); showToast('❄️ 已返回【冰晶宮殿】！', 'info'); updateHUD(); return;
@@ -44712,6 +44968,9 @@
           if (playerDomainState.active) endPlayerDomainExpansion(true);
           resetLengWushuangBoss();
           tx = 0; tz = -7155; rotY = Math.PI; yaw = 0; msg = '❄️ 已傳送至【寒霜冰原・太一巡察戰場】！前方為區域守關 300 萬血【聖地巡察使・冷無霜】！'; col = 0x9ef6ff;
+        } else if (dest === 'mang_elder') {
+          state.neigeUnlocked = true; state.tianjiUnlocked = true; state.icePalaceUnlocked = true; state.iceFieldUnlocked = true; if (mangBoss) mangBoss.noIntro = true;
+          const T = world.TIANJI; tx = T.inX - 30; tz = T.z; rotY = Math.PI * 0.5; yaw = -Math.PI * 0.5; label = '🦯 已傳送至【天機內閣】！迎戰 500 萬血【算盡天機・盲眼老人】！'; col = 0x9dffcf;
         } else if (dest === 'tianji_city' || dest === 'xuanwu_tank') {
           state.tianjiUnlocked = true; state.icePalaceUnlocked = true; state.iceFieldUnlocked = true; const T = world.TIANJI, near = dest === 'xuanwu_tank'; if (near && xuanwuBoss) xuanwuBoss.noIntro = true;
           tx = near ? T.arenaX - 120 : T.gateX + 16; tz = T.z; rotY = Math.PI * 0.5; yaw = -Math.PI * 0.5;
@@ -45589,6 +45848,7 @@
     initMammothKingBoss();
     initSnowWitchBoss();
     initXuanwuBoss();
+    initMangBoss();
     // 20 隻冰原猛獁象：四群散布在入口到冰湖之間
     for (let i = 0; i < 20; i++) {
       const g = Math.floor(i / 5), k = i % 5, a = k * 1.2566 + g, cx = [2985, 3110, 3225, 3345][g], cz = [-7395, -7530, -7385, -7520][g];
@@ -45648,12 +45908,13 @@
     if (world.setIcePortalOpened) world.setIcePortalOpened(_iceFieldVisited());
     if (world.setIcePalaceOpened) world.setIcePalaceOpened(_icePalaceOpen());
     if (world.setTianjiOpened) world.setTianjiOpened(_tianjiOpen());
+    if (world.setNeigeOpened) world.setNeigeOpened(_neigeOpen());
     bossCullTimer = 0;
     const allBosses = [
       boss, corpseDaoist, bloodWolfKing, bloodWolfGod, thousandFaces,
       poisonWidow, ironPalmBoss, giantTurtleBoss, waterKingBoss,
       zhaoWujiBoss, namelessSoulBoss, arrayElderBoss, gateGolemBoss, secondElderBoss, firstElderBoss, sectMasterBoss, berserkApeBoss, redScorpionBoss,
-      sandwormKingBoss, garudaPriestBoss, lengWushuangBoss, swampDragonBoss, goldGodBoss, laolaoBoss, rocKingBoss, lavaBehemothBoss, nineTailEmpressBoss, mammothKingBoss, snowWitchBoss, xuanwuBoss
+      sandwormKingBoss, garudaPriestBoss, lengWushuangBoss, swampDragonBoss, goldGodBoss, laolaoBoss, rocKingBoss, lavaBehemothBoss, nineTailEmpressBoss, mammothKingBoss, snowWitchBoss, xuanwuBoss, mangBoss
     ];
     for (let i = 0; i < allBosses.length; i++) {
       const b = allBosses[i];
@@ -45662,8 +45923,8 @@
         if (!rocDefeatAnim.active && !lavaDefeatAnim.active && !empressDefeatAnim.active && !mammothCine.active && b.meshData.root.parent === scene) scene.remove(b.meshData.root);
         continue;
       }
-      const rX = b === nineTailEmpressBoss || b === mammothKingBoss || b === xuanwuBoss ? 900 : b === snowWitchBoss ? 300 : b === sandwormKingBoss ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 185);
-      const rZ = b === nineTailEmpressBoss || b === mammothKingBoss || b === xuanwuBoss ? 900 : b === snowWitchBoss ? 300 : b === sandwormKingBoss ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 155);
+      const rX = b === nineTailEmpressBoss || b === mammothKingBoss || b === xuanwuBoss ? 900 : b === snowWitchBoss || b === mangBoss ? 330 : b === sandwormKingBoss ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 185);
+      const rZ = b === nineTailEmpressBoss || b === mammothKingBoss || b === xuanwuBoss ? 900 : b === snowWitchBoss || b === mangBoss ? 330 : b === sandwormKingBoss ? 560 : ((b === rocKingBoss || b === lavaBehemothBoss) ? 260 : 155);
       const vis = Boolean(b.engaged) || (Math.abs(b.pos.z - player.pos.z) <= rZ && Math.abs(b.pos.x - player.pos.x) <= rX);
       _setEntityInScene(b.meshData.root, vis);
     }
@@ -45982,6 +46243,9 @@
         if (!mammothCine.active) updateSnowWitchFx(effDt, simElapsed);
         if (!(xuanwuBoss && xuanwuBoss.iceFreezeTimer > 0) && !mammothCine.active && _bossShouldTick(xuanwuBoss, 700, 900)) updateXuanwuBoss(effDt, simElapsed);
         if (!mammothCine.active) updateXuanwuFx(effDt, simElapsed);
+        if (!(mangBoss && mangBoss.iceFreezeTimer > 0) && !mammothCine.active && _bossShouldTick(mangBoss, 400, 400)) updateMangBoss(effDt, simElapsed);
+        if (!mammothCine.active) updateMangFx(effDt, simElapsed);
+        if (!mammothCine.active) updateWindPressure(effDt);
         updatePlayerLightSlashes(dt);
         updatePlayerLightJet(dt, simElapsed);
         if (empressFallingSuns.length > 0 || empressSunExplosions.length > 0) updateEmpressSunsAndExplosions(dt, simElapsed);

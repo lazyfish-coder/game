@@ -474,6 +474,19 @@ kbd {
   color: #e6dfd1;
 }
 
+.quest-ch { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 4px; background: rgba(232, 190, 99, 0.2); color: var(--gold-bright); font-size: 0.68rem; }
+.quest-side { margin-top: 4px; font-size: 0.71rem; color: #b9c9d8; }
+
+/* 設定 */
+.settings-card { width: min(440px, 92vw); }
+.set-row { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); font-size: 0.9rem; }
+.set-row span { flex: 0 0 8.4em; }
+.set-row input[type=range] { flex: 1; accent-color: #e8be63; height: 24px; }
+.set-row b { width: 3.4em; text-align: right; color: var(--gold-bright); font-weight: 600; }
+.set-row .hud-mini-btn { flex: 0 1 auto; min-width: 72px; margin-left: auto; padding: 8px 14px; }
+.set-row:last-child { border-bottom: 0; }
+.set-row:last-child .hud-mini-btn { width: 100%; }
+
 /* Boss 頂部血條與蓄力條 */
 .boss-hud {
   position: absolute;

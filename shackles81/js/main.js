@@ -5577,7 +5577,7 @@
         bloodWolfKing.state = 'chase';
         bloodWolfKing.skillGapTimer = 1.0;
         AUDIO.wolfHowl();
-        showToast('🐺 踏上黑風山頂！妖獸霸主【血狼王】（HP 6000）仰天長嘯撲來！', 'warn');
+        showToast(`🐺 踏上黑風山頂！妖獸霸主【血狼王】（HP ${bossHpText('wolf')}）仰天長嘯撲來！`, 'warn');
         updateBossHUD();
       }
       return;
@@ -6252,7 +6252,7 @@
         bloodWolfGod.state = 'chase';
         bloodWolfGod.skillGapTimer = 0.85;
         AUDIO.wolfHowl();
-        showToast('🩸 踏入【血狼神洞府】！隱藏妖神【血狼神（HP 15000）】血瞳睜開！', 'warn');
+        showToast(`🩸 踏入【血狼神洞府】！隱藏妖神【血狼神（HP ${bossHpText('wolfgod')}）】血瞳睜開！`, 'warn');
         updateBossHUD();
       }
       return;
@@ -7559,7 +7559,7 @@
         giantTurtleBoss.state = 'chase';
         giantTurtleBoss.skillGapTimer = 1.1;
         AUDIO.tsunamiRoar();
-        showToast('🐢 千年老龜【河底巨鼋（HP 30000）】背負上古石碑破浪現身！', 'warn');
+        showToast(`🐢 千年老龜【河底巨鼋（HP ${bossHpText('turtle')}）】背負上古石碑破浪現身！`, 'warn');
         updateBossHUD();
       }
       return;
@@ -9484,7 +9484,7 @@
         zhaoWujiBoss.state = 'chase';
         zhaoWujiBoss.skillGapTimer = 0.9;
         AUDIO.zhaoRedCleave(true);
-        showToast('⚔️ 【青雲宗外門長老・趙無極（HP 40000）】攔在內門城牆前！「當年測靈之事，豈容你活著說出去！」', 'warn');
+        showToast(`⚔️ 【青雲宗外門長老・趙無極（HP ${bossHpText('zhao')}）】攔在內門城牆前！「當年測靈之事，豈容你活著說出去！」`, 'warn');
         updateBossHUD();
       }
       return;
@@ -32930,10 +32930,7 @@
     const fwdZ = Math.cos(player.rotY);
     let tx = player.pos.x + fwdX * 10.0;
     let tz = player.pos.z + fwdZ * 10.0;
-    const bossCandidates = [
-      namelessSoulBoss, zhaoWujiBoss, waterKingBoss, giantTurtleBoss,
-      ironPalmBoss, poisonWidow, thousandFaces, bloodWolfGod, bloodWolfKing, corpseDaoist, boss
-    ];
+    const bossCandidates = BOSS_IDS.map(guideBoss);
     let bestD = 28.0;
     for (let i = 0; i < bossCandidates.length; i++) {
       const b = bossCandidates[i];
@@ -34942,7 +34939,7 @@
         thousandFaces.state = 'chase';
         thousandFaces.skillGapTimer = 1.0;
         AUDIO.disguisePoof();
-        showToast('🎭 遭遇地下黑市 Boss【黑市情報販・千面鬼】（11000 血）！市集民眾驚慌四散逃跑！', 'warn');
+        showToast(`🎭 遭遇地下黑市 Boss【黑市情報販・千面鬼】（${bossHpText('faces')} 血）！市集民眾驚慌四散逃跑！`, 'warn');
         updateBossHUD();
       }
       return;
@@ -35651,7 +35648,7 @@
         poisonWidow.state = 'chase';
         poisonWidow.skillGapTimer = 0.85;
         AUDIO.poisonWindHowl();
-        showToast('☠️ 遭遇地下百毒派區域守關【百毒門外門執事・毒寡婦】（13500 血）！小心毒風與背後黑氣！', 'warn');
+        showToast(`☠️ 遭遇地下百毒派區域守關【百毒門外門執事・毒寡婦】（${bossHpText('widow')} 血）！小心毒風與背後黑氣！`, 'warn');
         updateBossHUD();
       }
       return;
@@ -36804,7 +36801,7 @@
         ironPalmBoss.state = 'chase';
         ironPalmBoss.skillGapTimer = 0.9;
         AUDIO.palmStrike();
-        showToast('🖐️ 遭遇第二章大 Boss【漕幫大當家・鐵掌翻江】（20000 血）！', 'warn');
+        showToast(`🖐️ 遭遇第二章大 Boss【漕幫大當家・鐵掌翻江】（${bossHpText('palm')} 血）！`, 'warn');
         updateBossHUD();
       }
       return;
@@ -39837,7 +39834,7 @@
       const locEl = document.getElementById('minimap-loc-label');
       if (locEl) locEl.textContent = curLoc;
       const regSubEl = document.getElementById('hud-region-sub');
-      if (regSubEl) { const rk = getCurrentRegionKey(); regSubEl.textContent = rk === 'desert' ? '第三域・西漠罪土' : (rk === 'qingyun' ? '第二域・青雲篇' : '第一域・青石荒野'); }
+      if (regSubEl) { const rk = getCurrentRegionKey(); regSubEl.textContent = window.Guide && window.Guide.REGIONS[rk] ? window.Guide.REGIONS[rk].place : rk === 'desert' ? '第三域・西漠罪土' : (rk === 'qingyun' ? '第二域・青雲篇' : '第一域・青石荒野'); }
     }
 
     if (!sealHintShown) {
@@ -41607,6 +41604,27 @@
     return Math.max(-0.85, Math.min(0.85, (pt.x / Math.max(1, overlayCanvas.width)) * 2 - 1));
   }
 
+  // ── 主線指引（js/guide.js）──
+  function guideBoss(id) {
+    return { scar: boss, corpse: corpseDaoist, wolf: bloodWolfKing, wolfgod: bloodWolfGod, faces: thousandFaces, widow: poisonWidow, palm: ironPalmBoss, turtle: giantTurtleBoss, water: waterKingBoss, zhao: zhaoWujiBoss, nameless: namelessSoulBoss, array: arrayElderBoss, golem: gateGolemBoss, elder2: secondElderBoss, elder1: firstElderBoss, master: sectMasterBoss, ape: berserkApeBoss, scorpion: redScorpionBoss, worm: sandwormKingBoss, garuda: garudaPriestBoss, leng: lengWushuangBoss, swamp: swampDragonBoss, gold: goldGodBoss, laolao: laolaoBoss, roc: rocKingBoss, lava: lavaBehemothBoss, empress: nineTailEmpressBoss, mammoth: mammothKingBoss, witch: snowWitchBoss, tank: xuanwuBoss, mang: mangBoss, mozi: moziBoss, jingang: jingangBoss, wuxiang: wuxiangBoss, jian: jianBoss, ling: lingBoss }[id] || null;
+  }
+  const BOSS_IDS = ['scar', 'corpse', 'wolf', 'wolfgod', 'faces', 'widow', 'palm', 'turtle', 'water', 'zhao', 'nameless', 'array', 'golem', 'elder2', 'elder1', 'master', 'ape', 'scorpion', 'worm', 'garuda', 'leng', 'swamp', 'gold', 'laolao', 'roc', 'lava', 'empress', 'mammoth', 'witch', 'tank', 'mang', 'mozi', 'jingang', 'wuxiang', 'jian', 'ling'];
+  const bossHpText = (id) => { const b = guideBoss(id); return b ? b.maxHp.toLocaleString() : '?'; };
+  const SETTINGS = { bgm: 1, sfx: 1, guide: true, shake: 1 };
+  try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('shackles81_settings') || '{}')); } catch (e) {}
+  const saveSettings = () => { try { localStorage.setItem('shackles81_settings', JSON.stringify(SETTINGS)); } catch (e) {} };
+  let guideTgt = null, guideAt = 0, guideY = 0; const _gv = new THREE.Vector3();
+  function drawGuide() {
+    const G = window.Guide; if (!G || !world || !player || !camera) return;
+    const now = performance.now();
+    if (now >= guideAt) { guideAt = now + 250; guideTgt = G.target(state, world, player.pos); if (guideTgt) guideY = world.getHeightAt(guideTgt.x, guideTgt.z) + 5; }
+    if (!SETTINGS.guide || !guideTgt || guideTgt.hide || player.dead || activeModal || musicBoss || mammothCine.active || tyDuel || spiritBoatSailAnim.active) return;
+    if (Math.abs(guideY) > 5000 || !isFinite(guideY)) return;
+    guideTgt.dist = Math.hypot(guideTgt.x - player.pos.x, guideTgt.z - player.pos.z);
+    _gv.set(guideTgt.x, guideY, guideTgt.z).applyMatrix4(camera.matrixWorldInverse); const v = { x: _gv.x, y: _gv.y, z: _gv.z }; _gv.applyMatrix4(camera.projectionMatrix);
+    G.draw(overlayCtx, overlayCanvas.width, overlayCanvas.height, v, (_gv.x * 0.5 + 0.5) * overlayCanvas.width, (-_gv.y * 0.5 + 0.5) * overlayCanvas.height, guideTgt, now / 1000);
+  }
+
   function render2DOverlay(dt) {
     overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
     // 斬仙術・一式：全場 0.3 倍慢動作時間凝滯視覺濾鏡與警示！
@@ -41785,7 +41803,7 @@
       if (dNS < 74) {
         const p = projectToScreen(new THREE.Vector3(namelessSoulBoss.pos.x, namelessSoulBoss.pos.y + 5.1, namelessSoulBoss.pos.z));
         if (p) {
-          const lbl = '🗡️ 秘境隱藏 Boss・劍冢守墓靈（無名殘魂 · HP 60000）';
+          const lbl = `🗡️ 秘境隱藏 Boss・劍冢守墓靈（無名殘魂 · HP ${bossHpText('nameless')}）`;
           overlayCtx.font = '700 16px "Noto Serif TC", serif';
           overlayCtx.textAlign = 'center';
           overlayCtx.fillStyle = 'rgba(0,0,0,0.88)';
@@ -41800,7 +41818,7 @@
       if (dZW < 78) {
         const p = projectToScreen(new THREE.Vector3(zhaoWujiBoss.pos.x, zhaoWujiBoss.pos.y + 4.9, zhaoWujiBoss.pos.z));
         if (p) {
-          const lbl = `⚔️ 青雲外門長老・趙無極（HP 40000）${zhaoWujiBoss.isFlyingSword ? '【御劍】' : ''}`;
+          const lbl = `⚔️ 青雲外門長老・趙無極（HP ${bossHpText('zhao')}）${zhaoWujiBoss.isFlyingSword ? '【御劍】' : ''}`;
           overlayCtx.font = '700 16px "Noto Serif TC", serif';
           overlayCtx.textAlign = 'center';
           overlayCtx.fillStyle = 'rgba(0,0,0,0.88)';
@@ -42798,6 +42816,15 @@
       ctx.stroke();
     }
 
+    for (let i = 7; i < BOSS_IDS.length; i++) { // 第二章之後的 Boss
+      const b = guideBoss(BOSS_IDS[i]); if (!b || !b.alive || !b.pos || Math.abs(b.pos.x - player.pos.x) > 130 || Math.abs(b.pos.z - player.pos.z) > 130) continue;
+      ctx.beginPath(); ctx.arc(toMapX(b.pos.x), toMapY(b.pos.z), 5.6, 0, Math.PI * 2); ctx.fillStyle = '#ff4a30'; ctx.fill(); ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 1.6; ctx.stroke();
+    }
+    if (SETTINGS.guide && guideTgt && !guideTgt.hide) { // 下一站的方向：遠的貼在雷達邊緣
+      const dx = (guideTgt.x - player.pos.x) * scale, dy = (guideTgt.z - player.pos.z) * scale, m = Math.hypot(dx, dy), k = m > half - 13 ? (half - 13) / m : 1;
+      ctx.save(); ctx.translate(half + dx * k, half + dy * k); ctx.rotate(Math.PI / 4); ctx.fillStyle = '#ffd56a'; ctx.strokeStyle = '#4a2c06'; ctx.lineWidth = 1.5; ctx.fillRect(-4, -4, 8, 8); ctx.strokeRect(-4, -4, 8, 8); ctx.restore();
+    }
+
     if (ironPalmBoss && ironPalmBoss.alive) {
       ctx.fillStyle = ironPalmBoss.enraged ? '#ff2438' : '#ffc838';
       ctx.beginPath();
@@ -42829,6 +42856,7 @@
   // HUD 與視窗 UI 渲染
   // --------------------------------------------------------------------------
   function updateHUD() {
+    if (tpReset && !activeModal) { tpReset = false; resetEngagedBosses(700); }
     const stats = getComputedStats();
     const reqExp = DATA.getExpRequired(state.level);
     const realm = DATA.getRealmName(state.level);
@@ -42935,27 +42963,10 @@
     }
 
     const questEl = document.getElementById('hud-quest-text');
-    if (questEl) {
-      let nextQuestHtml = '';
-      if (!state.hasScorchedJade) {
-        nextQuestHtml = '擊敗北側破廟的<strong>野狗幫幫主・刀疤劉</strong>，奪回父母遺物「焦黑玉佩」（先刷幫派小弟提升修為！）';
-      } else if (!state.hasBlackRobeClue) {
-        nextQuestHtml = '大殿後牆已一拳轟穿！穿過北側破口前往<strong>荒村村口・亂葬崗</strong>，討伐遊蕩精英 Boss<strong>腐屍道人</strong>追查黑夜線索！';
-      } else if (!state.wolfShacklesBroken) {
-        nextQuestHtml = '循亂葬崗北方走上<strong>黑風林山路</strong>直抵山頂，斬滅盤踞山頂的妖獸霸主<strong>血狼王（6000 血）</strong>！';
-      } else if (!state.hasBaidumenIntel) {
-        nextQuestHtml = '從黑風山頂往北<strong>下山抵達邊境市集</strong>，擊敗<strong>黑市情報販・千面鬼（11000 血）</strong>拷問屠村黑霧毒粉的來源！';
-      } else if (!state.hasSpiritStoneClue) {
-        nextQuestHtml = '深入地板底下的<strong>地下黑市地宮深處</strong>，擊敗區域守關菁英<strong>百毒門外門執事・毒寡婦（13500 血）</strong>，追查黑霧背後的真正主使！';
-      } else if (!state.ironPalmShacklesBroken) {
-        nextQuestHtml = '已轟穿地宮天花板！翻越<strong>青雲古鐘峰</strong>（小心 500 血山狼）下山前往<strong>第二章：煙雨江湖・青雲水鄉</strong>，討伐<strong>漕幫大當家・鐵掌翻江（20000 血）</strong>追查「青雲宗」線索！';
-      } else {
-        nextQuestHtml = '已斬殺<strong>鐵掌翻江</strong>並突破 11 道枷鎖（大金塊大成 9 倍 · 獲得【翻江鎮雲劍】＆【如來佛掌】）！線索直指當年主持測靈的<strong>青雲宗</strong>！';
-      }
-      if (nextQuestHtml !== lastQuestHtml) {
-        lastQuestHtml = nextQuestHtml;
-        questEl.innerHTML = nextQuestHtml;
-      }
+    if (questEl && window.Guide) {
+      const st = window.Guide.current(state), gb = guideBoss(st.id), wp = guideTgt && guideTgt.boat && DATA.SPIRIT_BOAT_WAYPOINTS.find((w) => w.id === guideTgt.boat);
+      const h = window.Guide.html(state, gb ? gb.maxHp * (st.id === 'ling' ? 3 : 1) : 0, wp ? wp.name : '');
+      if (h !== lastQuestHtml) { lastQuestHtml = h; questEl.innerHTML = h; }
     }
 
     const cdDash = document.getElementById('skill-cd-dash');
@@ -44522,6 +44533,7 @@
     qingyun: new Image(),
     desert: new Image()
   };
+  if (window.Guide) for (const k in window.Guide.REGIONS) { regionMapImages[k] = new Image(); regionMapImages[k].src = window.Guide.REGIONS[k].img + '?v=20261216gh'; }
   regionMapImages.qingshi.src = 'assets/maps/region1_qingshi_map.jpg?v=20261216j';
   regionMapImages.qingyun.src = 'assets/maps/region2_qingyun_map.jpg?v=20261216j';
   regionMapImages.desert.src = 'assets/maps/region3_desert_map.jpg?v=20261216dg';
@@ -44533,6 +44545,7 @@
 
   // 區域劃分：抵達青雲篇前 (z >= -866) 全部屬於【第一域：青石荒野～百毒地宮】；踏上青雲山路起 (z < -866) 屬於【第二域：青雲篇・煙雨大河】
   function getCurrentRegionKey() {
+    const gk = window.Guide && world ? window.Guide.regionOf(world, player.pos.x, player.pos.z) : null; if (gk) return gk;
     if (player.pos.z < -2680) return 'desert';
     if (player.pos.z < -866) return 'qingyun';
     return 'qingshi';
@@ -44550,7 +44563,8 @@
     });
     const pill = document.getElementById('region-current-pill');
     if (pill) {
-      pill.textContent = curRegion === 'desert'
+      const GR = window.Guide && window.Guide.REGIONS[curRegion];
+      pill.textContent = GR ? `📍 目前位於：${getCurrentLocationName()}` : curRegion === 'desert'
         ? `📍 目前位於：第三域（西漠）・${getCurrentLocationName()}`
         : curRegion === 'qingyun'
         ? `📍 目前位於：第二域・${getCurrentLocationName()}`
@@ -44609,7 +44623,8 @@
       }
       ctx.restore();
     };
-    drawSeal(region === 'desert' ? '西漠輿圖' : (region === 'qingyun' ? '青雲輿圖' : '青石輿圖'));
+    const gReg = window.Guide && window.Guide.REGIONS[region];
+    drawSeal(gReg ? gReg.seal : region === 'desert' ? '西漠輿圖' : (region === 'qingyun' ? '青雲輿圖' : '青石輿圖'));
 
     // 3. 右下角古風羅盤方位徽記
     const drawCompass = () => {
@@ -44768,6 +44783,22 @@
       ctx.restore();
     };
 
+    if (gReg) { // 第四～六域：地標資料在 js/guide.js
+      const G = window.Guide, cur = G.current(state);
+      if (titleEl) titleEl.textContent = gReg.title;
+      if (descEl) descEl.innerHTML = gReg.desc;
+      ctx.save(); ctx.strokeStyle = 'rgba(96, 40, 18, 0.62)'; ctx.lineWidth = 2.6; ctx.setLineDash([7, 6]); ctx.beginPath(); // 主線路徑
+      gReg.pins.filter((p) => p.step !== 'gold').forEach((p, i) => { if (i) ctx.lineTo(p.nx * W, p.ny * H); else ctx.moveTo(p.nx * W, p.ny * H); }); ctx.stroke(); ctx.restore();
+      const rows = gReg.pins.map((p) => { const st = G.STEPS.find((q) => q.id === p.step), done = st.done(state), next = cur.id === st.id; return { p, st, done, next }; });
+      rows.forEach(({ p, st, done, next }) => drawScrollPin(p.nx, p.ny, done ? 'rgba(92, 224, 148, 1)' : next ? 'rgba(255, 214, 90, 1)' : 'rgba(255, 92, 72, 1)', next ? 8 : 6.5, p.name, `${done ? '✅' : next ? '⭐ 下一站・' : 'Boss・'}${st.name}`, p.side));
+      if (curRegion === region) { const q = G.pinPos(region, world, player.pos.x, player.pos.z); if (q) drawPlayerMarker(q.nx, q.ny); }
+      if (listEl) listEl.innerHTML = rows.map(({ p, st, done, next }) => `
+          <div class="region-lm-row">
+            <div class="region-lm-head"><span class="region-lm-name">${p.name}・${st.name}</span><span class="region-lm-tag ${done ? 'done' : next ? 'info' : 'alive'}">${done ? '✅ 已擊敗' : next ? '⭐ 下一站' : `👹 ${G.big((guideBoss(st.id) || {}).maxHp * (st.id === 'ling' ? 3 : 1) || 0)}血`}</span></div>
+            <div class="region-lm-sub">${p.sub}</div>
+          </div>`).join('');
+      return;
+    }
     if (region === 'qingshi') {
       if (titleEl) titleEl.textContent = '🗺️ 第一域：青石荒野・邊境暗域（青雲篇前全圖）';
       if (descEl) {
@@ -44812,12 +44843,12 @@
       if (listEl) {
         const items = [
           { name: '🏚️ 青石鎮廢墟＆測靈廣場', tag: '起點', cls: 'info', sub: '幫派小弟盤踞，破敗故鄉出發之地。' },
-          { name: '⛩️ 荒山古廟大殿・刀疤劉', tag: boss && boss.alive ? '👹 存活' : '✅ 已破', cls: boss && boss.alive ? 'alive' : 'done', sub: `HP 1200｜後牆通道：${state.rearWallBroken ? '🔓 已轟穿' : '🔒 待破開'}` },
-          { name: '🪦 村口・亂葬崗・腐屍道人', tag: corpseDaoist && corpseDaoist.alive ? '👹 存活' : '✅ 已破', cls: corpseDaoist && corpseDaoist.alive ? 'alive' : 'done', sub: 'HP 3000｜解鎖萬金飛刺大成(25塊)＆召喚殭屍' },
-          { name: '🐺 黑風林山頂・血狼王', tag: bloodWolfKing && bloodWolfKing.alive ? '👹 存活' : '✅ 已破', cls: bloodWolfKing && bloodWolfKing.alive ? 'alive' : 'done', sub: 'HP 6000｜解鎖【金・鐵陣】' },
-          { name: '🩸 隱藏洞府・血狼神', tag: bloodWolfGod && bloodWolfGod.alive ? '👹 隱藏妖神' : '✅ 已斬', cls: bloodWolfGod && bloodWolfGod.alive ? 'alive' : 'done', sub: '位於黑風山頂正西 133m 血狼秘徑盡頭｜HP 15000｜獲狼變身＆血氣斬' },
-          { name: '🏮 邊境大市集・千面鬼＆天寶道商', tag: thousandFaces && thousandFaces.alive ? '👹 存活' : '✅ 已破', cls: thousandFaces && thousandFaces.alive ? 'alive' : 'done', sub: `HP 11000｜按 O 買渡劫護盾｜市集地板：${state.marketFloorBroken ? '🔓 已打穿' : '🔒 待破開'}` },
-          { name: '☠️ 地下黑市・百毒門內殿・毒寡婦', tag: poisonWidow && poisonWidow.alive ? '👹 區域守關' : '✅ 已破', cls: poisonWidow && poisonWidow.alive ? 'alive' : 'done', sub: `HP 13500｜破頂通道：${state.ugCeilingBroken ? '🔓 已打穿通往青雲篇' : '🔒 擊敗毒寡婦開啟'}` }
+          { name: '⛩️ 荒山古廟大殿・刀疤劉', tag: boss && boss.alive ? '👹 存活' : '✅ 已破', cls: boss && boss.alive ? 'alive' : 'done', sub: `HP ${bossHpText('scar')}｜後牆通道：${state.rearWallBroken ? '🔓 已轟穿' : '🔒 待破開'}` },
+          { name: '🪦 村口・亂葬崗・腐屍道人', tag: corpseDaoist && corpseDaoist.alive ? '👹 存活' : '✅ 已破', cls: corpseDaoist && corpseDaoist.alive ? 'alive' : 'done', sub: `HP ${bossHpText('corpse')}｜解鎖萬金飛刺大成(25塊)＆召喚殭屍` },
+          { name: '🐺 黑風林山頂・血狼王', tag: bloodWolfKing && bloodWolfKing.alive ? '👹 存活' : '✅ 已破', cls: bloodWolfKing && bloodWolfKing.alive ? 'alive' : 'done', sub: `HP ${bossHpText('wolf')}｜解鎖【金・鐵陣】` },
+          { name: '🩸 隱藏洞府・血狼神', tag: bloodWolfGod && bloodWolfGod.alive ? '👹 隱藏妖神' : '✅ 已斬', cls: bloodWolfGod && bloodWolfGod.alive ? 'alive' : 'done', sub: `位於黑風山頂正西 133m 血狼秘徑盡頭｜HP ${bossHpText('wolfgod')}｜獲狼變身＆血氣斬` },
+          { name: '🏮 邊境大市集・千面鬼＆天寶道商', tag: thousandFaces && thousandFaces.alive ? '👹 存活' : '✅ 已破', cls: thousandFaces && thousandFaces.alive ? 'alive' : 'done', sub: `HP ${bossHpText('faces')}｜按 O 買渡劫護盾｜市集地板：${state.marketFloorBroken ? '🔓 已打穿' : '🔒 待破開'}` },
+          { name: '☠️ 地下黑市・百毒門內殿・毒寡婦', tag: poisonWidow && poisonWidow.alive ? '👹 區域守關' : '✅ 已破', cls: poisonWidow && poisonWidow.alive ? 'alive' : 'done', sub: `HP ${bossHpText('widow')}｜破頂通道：${state.ugCeilingBroken ? '🔓 已打穿通往青雲篇' : '🔒 擊敗毒寡婦開啟'}` }
         ];
         listEl.innerHTML = items.map((it) => `
           <div class="region-lm-row">
@@ -44896,7 +44927,7 @@
       }
       drawScrollPin(0.56, 0.455, ironPalmBoss && ironPalmBoss.alive ? 'rgba(255, 196, 56, 1)' : 'rgba(92, 224, 148, 1)', 6.5, '漕幫總舵大碼頭', 'Boss·鐵掌翻江', 'right');
       drawScrollPin(0.535, 0.365, 'rgba(128, 242, 180, 1)', 5.5, '大河河岸・古渡口', '按 H 輕功水上飄', 'left');
-      drawScrollPin(0.50, 0.255, giantTurtleBoss && giantTurtleBoss.alive ? 'rgba(56, 232, 255, 1)' : 'rgba(92, 224, 148, 1)', 7, '浩瀚大河・河底巨鼋', '野外 Boss (HP 30000)', 'right');
+      drawScrollPin(0.50, 0.255, giantTurtleBoss && giantTurtleBoss.alive ? 'rgba(56, 232, 255, 1)' : 'rgba(92, 224, 148, 1)', 7, '浩瀚大河・河底巨鼋', `野外 Boss (HP ${bossHpText('turtle')})`, 'right');
       drawScrollPin(0.50, 0.11, state.waterElementUnlocked ? 'rgba(110, 255, 185, 1)' : 'rgba(176, 128, 255, 1)', 6, '🌀 水下遺跡漩渦', state.waterElementUnlocked ? '已獲水行神通' : '擊敗巨鼋後可潛入', 'right');
 
       if (curRegion === 'qingyun') {
@@ -44920,16 +44951,16 @@
           { name: '🔔 青雲古鐘山頂', tag: state.bellStrikeCount > 0 ? `已敲 ${state.bellStrikeCount} 次` : '可互動', cls: state.bellStrikeCount > 0 ? 'done' : 'info', sub: '山頂古老巨鐘，揮劍或點擊按鈕即可敲響（日後將有大用）。' },
           { name: '🏮 青雲水鄉・運河古城', tag: '水鬼區', cls: 'info', sub: '600 血水鬼盤踞，會於地面製造緩速水攤。' },
           { name: '🟢 水鄉綠門・護宗陣道古師（陣法老者）', tag: (state.arrayElderDefeated || 0) > 0 ? '✅ 已破陣' : ((state.zhaoWujiDefeated || 0) > 0 ? '⭐ 必打目標' : '👹 陣法 Boss'), cls: (state.arrayElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '位於青雲水鄉東側水鬼旁綠門｜HP 100（限縮陣單次最多20傷）｜火星陣、雷劫陣、7000血分身、地刺陣、盤古一斧｜擊敗後開啟青雲宗內門！' },
-          { name: '🤖 青雲宗核心四象廣場（守門傀儡）', tag: (state.gateGolemDefeated || 0) > 0 ? '✅ 已擊敗' : '👹 核心 Boss #1', cls: (state.gateGolemDefeated || 0) > 0 ? 'done' : 'alive', sub: '穿過青雲內門廣場直走｜HP 100,000 · 跑速 50 · 700 傷｜擊敗掉【體修丹】！' },
-          { name: '⚔️ 青雲宗・二長老大殿（二長老）', tag: (state.secondElderDefeated || 0) > 0 ? '✅ 已破陣' : '👹 核心 Boss #2', cls: (state.secondElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場西側大殿｜HP 100,000＋金光復活 50,000｜萬法劍陣、斬仙三式、定108碎身斬｜掉回魂飾、劍陣＆木鎮！' },
-          { name: '🔥 青雲宗・大長老大殿（大長老）', tag: (state.firstElderDefeated || 0) > 0 ? '✅ 已破陣' : '👹 核心 Boss #3', cls: (state.firstElderDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場東側大殿｜HP 160,000｜預判未來10%閃避反擊、火砲、神火、移動火陣、地火流星砸穿屋頂、地獄手｜掉地火流星、木刺＆木鎮大成！' },
-          { name: '👑 青雲宗・宗主大殿（區域守關・玄機子）', tag: (state.sectMasterDefeated || 0) > 0 ? '✅ 已揭真相' : '👑 區域守關', cls: (state.sectMasterDefeated || 0) > 0 ? 'done' : 'alive', sub: '核心廣場正北至高大殿｜HP 200,000｜神劍、萬火陣、地火流星、劍柱陣、劍炮、斬仙三式、80%火獄、40%劍獄｜掉彩色神器【萬火劍】、火獄、劍獄、森林領域＆木刺大成！' },
-          { name: '🖐️ 漕幫大碼頭・鐵掌翻江', tag: ironPalmBoss && ironPalmBoss.alive ? '👹 存活' : '✅ 已破', cls: ironPalmBoss && ironPalmBoss.alive ? 'alive' : 'done', sub: 'HP 20000｜破十一鎖、大金塊大成 9 倍、獲翻江鎮雲劍＆如來佛掌。' },
+          { name: '🤖 青雲宗核心四象廣場（守門傀儡）', tag: (state.gateGolemDefeated || 0) > 0 ? '✅ 已擊敗' : '👹 核心 Boss #1', cls: (state.gateGolemDefeated || 0) > 0 ? 'done' : 'alive', sub: `穿過青雲內門廣場直走｜HP ${bossHpText('golem')} · 跑速 50 · 700 傷｜擊敗掉【體修丹】！` },
+          { name: '⚔️ 青雲宗・二長老大殿（二長老）', tag: (state.secondElderDefeated || 0) > 0 ? '✅ 已破陣' : '👹 核心 Boss #2', cls: (state.secondElderDefeated || 0) > 0 ? 'done' : 'alive', sub: `核心廣場西側大殿｜HP ${bossHpText('elder2')}＋金光復活 50,000｜萬法劍陣、斬仙三式、定108碎身斬｜掉回魂飾、劍陣＆木鎮！` },
+          { name: '🔥 青雲宗・大長老大殿（大長老）', tag: (state.firstElderDefeated || 0) > 0 ? '✅ 已破陣' : '👹 核心 Boss #3', cls: (state.firstElderDefeated || 0) > 0 ? 'done' : 'alive', sub: `核心廣場東側大殿｜HP ${bossHpText('elder1')}｜預判未來10%閃避反擊、火砲、神火、移動火陣、地火流星砸穿屋頂、地獄手｜掉地火流星、木刺＆木鎮大成！` },
+          { name: '👑 青雲宗・宗主大殿（區域守關・玄機子）', tag: (state.sectMasterDefeated || 0) > 0 ? '✅ 已揭真相' : '👑 區域守關', cls: (state.sectMasterDefeated || 0) > 0 ? 'done' : 'alive', sub: `核心廣場正北至高大殿｜HP ${bossHpText('master')}｜神劍、萬火陣、地火流星、劍柱陣、劍炮、斬仙三式、80%火獄、40%劍獄｜掉彩色神器【萬火劍】、火獄、劍獄、森林領域＆木刺大成！` },
+          { name: '🖐️ 漕幫大碼頭・鐵掌翻江', tag: ironPalmBoss && ironPalmBoss.alive ? '👹 存活' : '✅ 已破', cls: ironPalmBoss && ironPalmBoss.alive ? 'alive' : 'done', sub: `HP ${bossHpText('palm')}｜破十一鎖、大金塊大成 9 倍、獲翻江鎮雲劍＆如來佛掌。` },
           { name: '🏞️ 大河河岸・古渡口', tag: '輕功渡河', cls: 'info', sub: '踏入大河前須按 [H] 開啟輕功水上飄，能量歸零將直接溺死！' },
-          { name: '🐢 浩瀚大河・河底巨鼋', tag: giantTurtleBoss && giantTurtleBoss.alive ? '👹 野外 Boss' : '✅ 已破', cls: giantTurtleBoss && giantTurtleBoss.alive ? 'alive' : 'done', sub: 'HP 30000（周圍伴生 1500 血回血小烏龜）｜獲水行神通、大水刃＆水線。' },
+          { name: '🐢 浩瀚大河・河底巨鼋', tag: giantTurtleBoss && giantTurtleBoss.alive ? '👹 野外 Boss' : '✅ 已破', cls: giantTurtleBoss && giantTurtleBoss.alive ? 'alive' : 'done', sub: `HP ${bossHpText('turtle')}（周圍伴生 1500 血回血小烏龜）｜獲水行神通、大水刃＆水線。` },
           { name: '🌀 水下龍宮遺跡・水人王', tag: (state.waterKingDefeated || 0) > 0 ? '✅ 已破' : '🔱 小 Boss', cls: (state.waterKingDefeated || 0) > 0 ? 'done' : 'alive', sub: '2000 血水人＆5000 血水人王｜獲傳奇迴旋三叉戟，開啟青雲宗通道。' },
-          { name: '⚔️ 青雲宗城牆・外門長老趙無極', tag: zhaoWujiBoss && zhaoWujiBoss.alive ? '👹 長老 Boss' : '✅ 已破', cls: zhaoWujiBoss && zhaoWujiBoss.alive ? 'alive' : 'done', sub: 'HP 40000｜劍御紅眼絕斬、天降大劍、50% 御劍、每扣 10% 飲酒回血、萬劍歸宗 81 劍！' },
-          { name: '🗡️ 青雲宗秘境・萬古劍冢（無名殘魂）', tag: namelessSoulBoss && namelessSoulBoss.alive ? '✨ 隱藏 Boss' : '✅ 已承劍訣', cls: namelessSoulBoss && namelessSoulBoss.alive ? 'alive' : 'done', sub: '外門西側禁地小徑｜HP 60000 非必打｜掉【一劍開天】（10倍傷・冷卻30s）！' }
+          { name: '⚔️ 青雲宗城牆・外門長老趙無極', tag: zhaoWujiBoss && zhaoWujiBoss.alive ? '👹 長老 Boss' : '✅ 已破', cls: zhaoWujiBoss && zhaoWujiBoss.alive ? 'alive' : 'done', sub: `HP ${bossHpText('zhao')}｜劍御紅眼絕斬、天降大劍、50% 御劍、每扣 10% 飲酒回血、萬劍歸宗 81 劍！` },
+          { name: '🗡️ 青雲宗秘境・萬古劍冢（無名殘魂）', tag: namelessSoulBoss && namelessSoulBoss.alive ? '✨ 隱藏 Boss' : '✅ 已承劍訣', cls: namelessSoulBoss && namelessSoulBoss.alive ? 'alive' : 'done', sub: `外門西側禁地小徑｜HP ${bossHpText('nameless')} 非必打｜掉【一劍開天】（10倍傷・冷卻30s）！` }
         ];
         listEl.innerHTML = items.map((it) => `
           <div class="region-lm-row">
@@ -44957,6 +44988,7 @@
     for (let i = 0; i < DATA.SPIRIT_BOAT_WAYPOINTS.length; i++) {
       const wp = DATA.SPIRIT_BOAT_WAYPOINTS[i];
       if (state.visitedWaypoints.includes(wp.id)) continue;
+      if (wp.doneKey && state[wp.doneKey] > 0) { state.visitedWaypoints.push(wp.id); continue; } // 舊存檔打過的補錄
       if (Math.hypot(player.pos.x - wp.x, player.pos.z - wp.z) <= wp.radius) {
         state.visitedWaypoints.push(wp.id);
         markUnsaved();
@@ -44976,31 +45008,38 @@
     targetWp: null
   };
 
+  // 離開後還在交戰的 Boss 要重置；minDist＝只重置離玩家這麼遠以外的
+  let tpReset = false;
+  function resetEngagedBosses(minDist = 0) {
+    const on = (b) => Boolean(b && b.alive && b.engaged && Math.hypot((b.home || b.pos).x - player.pos.x, (b.home || b.pos).z - player.pos.z) >= minDist);
+    if (on(sectMasterBoss)) resetSectMasterBoss();
+    if (on(berserkApeBoss)) resetBerserkApeBoss();
+    if (on(redScorpionBoss)) resetRedScorpionBoss();
+    if (on(sandwormKingBoss)) resetSandwormKingBoss();
+    if (on(garudaPriestBoss)) resetGarudaPriestBoss();
+    if (on(lengWushuangBoss)) resetLengWushuangBoss();
+    if (on(swampDragonBoss)) resetSwampDragonBoss();
+    if (on(goldGodBoss)) resetGoldGodBoss();
+    if (on(laolaoBoss)) resetLaolaoBoss();
+    if (on(rocKingBoss)) resetRocKingBoss();
+    if (on(lavaBehemothBoss)) resetLavaBehemothBoss();
+    if (on(nineTailEmpressBoss)) resetNineTailEmpressBoss();
+    if (on(mammothKingBoss)) resetMammothKingBoss();
+    if (on(snowWitchBoss)) resetSnowWitchBoss();
+    if (on(mangBoss)) resetMangBoss();
+    if (on(moziBoss)) resetMoziBoss();
+    if (on(jingangBoss)) resetJingangBoss();
+    if (on(wuxiangBoss)) resetWuxiangBoss();
+    if (on(jianBoss)) resetJianBoss();
+    if (on(lingBoss)) resetLingBoss();
+    if (on(xuanwuBoss)) resetXuanwuBoss();
+  }
+
   function startSpiritBoatSail(wp) {
     if (!wp || spiritBoatSailAnim.active || domainExpandAnim.active) return;
     closeModals();
     if (playerDomainState.active) endPlayerDomainExpansion(true);
-    if (sectMasterBoss && sectMasterBoss.alive && sectMasterBoss.engaged) resetSectMasterBoss();
-    if (berserkApeBoss && berserkApeBoss.alive && berserkApeBoss.engaged) resetBerserkApeBoss();
-    if (redScorpionBoss && redScorpionBoss.alive && redScorpionBoss.engaged) resetRedScorpionBoss();
-    if (sandwormKingBoss && sandwormKingBoss.alive && sandwormKingBoss.engaged) resetSandwormKingBoss();
-    if (garudaPriestBoss && garudaPriestBoss.alive && garudaPriestBoss.engaged) resetGarudaPriestBoss();
-    if (lengWushuangBoss && lengWushuangBoss.alive && lengWushuangBoss.engaged) resetLengWushuangBoss();
-    if (swampDragonBoss && swampDragonBoss.alive && swampDragonBoss.engaged) resetSwampDragonBoss();
-    if (goldGodBoss && goldGodBoss.alive && goldGodBoss.engaged) resetGoldGodBoss();
-    if (laolaoBoss && laolaoBoss.alive && laolaoBoss.engaged) resetLaolaoBoss();
-    if (rocKingBoss && rocKingBoss.alive && rocKingBoss.engaged) resetRocKingBoss();
-    if (lavaBehemothBoss && lavaBehemothBoss.alive && lavaBehemothBoss.engaged) resetLavaBehemothBoss();
-    if (nineTailEmpressBoss && nineTailEmpressBoss.alive && nineTailEmpressBoss.engaged) resetNineTailEmpressBoss();
-    if (mammothKingBoss && mammothKingBoss.alive && mammothKingBoss.engaged) resetMammothKingBoss();
-    if (snowWitchBoss && snowWitchBoss.alive && snowWitchBoss.engaged) resetSnowWitchBoss();
-    if (mangBoss && mangBoss.alive && mangBoss.engaged) resetMangBoss();
-    if (moziBoss && moziBoss.alive && moziBoss.engaged) resetMoziBoss();
-    if (jingangBoss && jingangBoss.alive && jingangBoss.engaged) resetJingangBoss();
-    if (wuxiangBoss && wuxiangBoss.alive && wuxiangBoss.engaged) resetWuxiangBoss();
-    if (jianBoss && jianBoss.alive && jianBoss.engaged) resetJianBoss();
-    if (lingBoss && lingBoss.alive && lingBoss.engaged) resetLingBoss();
-    if (xuanwuBoss && xuanwuBoss.alive && xuanwuBoss.engaged) resetXuanwuBoss();
+    resetEngagedBosses();
     spiritBoatSailAnim.active = true;
     spiritBoatSailAnim.timer = 0;
     spiritBoatSailAnim.duration = 1.55;
@@ -45077,6 +45116,13 @@
     }).join('');
   }
 
+  function renderSettings() {
+    ['bgm', 'sfx', 'shake'].forEach((k) => { const r = document.getElementById('set-' + k), t = document.getElementById('set-' + k + '-val'), v = Math.round(SETTINGS[k] * 100); if (r) r.value = String(v); if (t) t.textContent = v ? `${v}%` : '關'; });
+    const g = document.getElementById('set-guide'); if (g) { g.textContent = SETTINGS.guide ? '開' : '關'; g.classList.toggle('active', SETTINGS.guide); }
+    const m = document.getElementById('btn-mute'); if (m) m.textContent = AUDIO.isMuted() ? '🔇 已靜音（點一下恢復）' : '🔊 全部靜音';
+  }
+  function applySettings() { if (AUDIO.setVolumes) AUDIO.setVolumes(SETTINGS.bgm, SETTINGS.sfx); }
+
   function openModal(name) {
     closeModals();
     clearHeldInputs();
@@ -45106,6 +45152,9 @@
     } else if (name === 'region-map') {
       renderRegionMapModal(getCurrentRegionKey());
       document.getElementById('modal-region-map').classList.remove('hidden');
+    } else if (name === 'settings') {
+      renderSettings();
+      document.getElementById('modal-settings').classList.remove('hidden');
     } else if (name === 'spirit-boat') {
       if (!state.spiritBoatUnlocked) {
         showToast('尚未獲得【青雲神舟】！（擊敗青雲宗宗主・玄機子解鎖）', 'warn');
@@ -45156,7 +45205,7 @@
     closeSavePasswordDialog();
     activeModal = null;
     synthSourceId = null;
-    ['modal-cultivation', 'modal-bag', 'modal-abilities', 'modal-market-shop', 'modal-restaurant', 'modal-forge', 'modal-region-map', 'modal-spirit-boat', 'modal-relic', 'modal-boss-rewards', 'modal-save', 'modal-author', 'modal-author-auth'].forEach((id) => {
+    ['modal-cultivation', 'modal-bag', 'modal-abilities', 'modal-market-shop', 'modal-restaurant', 'modal-forge', 'modal-region-map', 'modal-settings', 'modal-spirit-boat', 'modal-relic', 'modal-boss-rewards', 'modal-save', 'modal-author', 'modal-author-auth'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -46236,7 +46285,7 @@
     document.getElementById('btn-auth-respawn-boss').onclick = () => {
       resetBossForFight();
       AUDIO.bossCharge(false);
-      showToast('👹 已於荒山古廟大殿重新召喚刀疤劉（滿血 1200）！', 'warn');
+      showToast('👹 已於荒山古廟大殿重新召喚刀疤劉！', 'warn');
     };
     document.getElementById('btn-auth-forge-bag').onclick = () => authorForgeEquipment(false);
     document.getElementById('btn-auth-forge-equip').onclick = () => authorForgeEquipment(true);
@@ -46522,6 +46571,7 @@
       // 全圖傳送快捷地點
       const tpBtn = e.target.closest('[data-auth-tp]');
       if (tpBtn) {
+        tpReset = true; // 傳送完由 updateHUD 重置被丟下的 Boss
         const dest = tpBtn.dataset.authTp;
         const unlockAllGates = () => {
           state.rearWallBroken = true;
@@ -46906,11 +46956,11 @@
       closeModals();
       window.Storyteller.open(() => {});
     };
-    document.getElementById('btn-mute').onclick = () => {
-      const next = !AUDIO.isMuted();
-      AUDIO.setMuted(next);
-      document.getElementById('btn-mute').textContent = next ? '🔇 靜音' : '🔊 音效';
-    };
+    document.getElementById('btn-mute').onclick = () => { AUDIO.setMuted(!AUDIO.isMuted()); renderSettings(); };
+    document.getElementById('btn-open-settings').onclick = () => openModal('settings');
+    ['bgm', 'sfx', 'shake'].forEach((k) => { const r = document.getElementById('set-' + k); if (r) r.oninput = () => { SETTINGS[k] = Math.max(0, Math.min(1, Number(r.value) / 100)); applySettings(); renderSettings(); }; if (r) r.onchange = () => { saveSettings(); if (k === 'sfx') AUDIO.uiClick(); }; });
+    const gBtn = document.getElementById('set-guide'); if (gBtn) gBtn.onclick = () => { SETTINGS.guide = !SETTINGS.guide; saveSettings(); renderSettings(); };
+    applySettings();
     const bgmBtn = document.getElementById('btn-bgm-toggle');
     if (bgmBtn) {
       bgmBtn.onclick = () => {
@@ -47292,7 +47342,7 @@
         spawnRingVfx(player.pos, 0.8, 4.5, 0x52f7ff, 0.55, 0.25);
         markUnsaved();
         updateHUD();
-        showToast('🌊 已傳送至【大河河岸】！按 H 開啟【輕功水上飄】渡河挑戰小烏龜與【河底巨鼋（30000 血）】！', 'gold');
+        showToast('🌊 已傳送至【大河河岸】！按 H 開啟【輕功水上飄】渡河挑戰小烏龜與【河底巨鼋】！', 'gold');
       };
     }
     const unlockWaterBtn = document.getElementById('btn-auth-unlock-water');
@@ -48058,7 +48108,7 @@
         updateGoldBlockSkill(effDt, simElapsed);
         updateProjectilesAndVfx(effDt, simElapsed);
         updateCamera(dt);
-        if ((shadowFrameToggle & 1) === 0 || worldSlowMoTimer > 0) render2DOverlay(dt);
+        if ((shadowFrameToggle & 1) === 0 || worldSlowMoTimer > 0) { render2DOverlay(dt); drawGuide(); }
         hudSyncTimer += dt;
         if (hudSyncTimer >= 0.08) {
           hudSyncTimer = 0;

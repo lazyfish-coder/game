@@ -13,9 +13,9 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261216gg" />
-  <link rel="stylesheet" href="css/mobile.css?v=20261216gg" />
-  <script src="js/three.min.js?v=20261216gg"></script>
+  <link rel="stylesheet" href="css/style.css?v=20261216gh" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261216gh" />
+  <script src="js/three.min.js?v=20261216gh"></script>
 </head>
 
 <body>
@@ -223,7 +223,7 @@
           </div>
           <div class="mini-row">
             <button id="btn-replay-story" class="hud-mini-btn">📜 序章</button>
-            <button id="btn-mute" class="hud-mini-btn">🔊 音效</button>
+            <button id="btn-open-settings" class="hud-mini-btn" title="音量、鏡頭震動、指引箭頭">⚙️ 設定</button>
             <button id="btn-open-author" class="hud-mini-btn author-mini-btn" title="開啟作者面板（快捷鍵 ` 或 F9）">🛠️ 作者</button>
           </div>
         </div>
@@ -1255,6 +1255,21 @@
       </div>
     </div>
 
+    <!-- 設定 -->
+    <div id="modal-settings" class="modal-backdrop hidden">
+      <div class="modal-card settings-card">
+        <div class="modal-header">
+          <div><div class="modal-kicker">SETTINGS <span class="pause-pill">⏸ 外界時間已暫停</span></div><h3>⚙️ 設定</h3></div>
+          <button class="modal-close" data-close-modal>✕</button>
+        </div>
+        <label class="set-row"><span>🎶 配樂音量</span><input id="set-bgm" type="range" min="0" max="100" step="5" value="100"><b id="set-bgm-val">100%</b></label>
+        <label class="set-row"><span>⚔️ 音效音量</span><input id="set-sfx" type="range" min="0" max="100" step="5" value="100"><b id="set-sfx-val">100%</b></label>
+        <label class="set-row"><span>📳 鏡頭震動</span><input id="set-shake" type="range" min="0" max="100" step="5" value="100"><b id="set-shake-val">100%</b></label>
+        <div class="set-row"><span>🧭 主線指引箭頭</span><button id="set-guide" class="hud-mini-btn active">開</button></div>
+        <div class="set-row"><button id="btn-mute" class="hud-mini-btn">🔊 全部靜音</button></div>
+      </div>
+    </div>
+
     <!-- 區域大地圖視窗 (M) -->
     <div id="modal-region-map" class="modal-backdrop hidden">
       <div class="modal-card region-map-modal">
@@ -1270,6 +1285,9 @@
           <button class="author-tab-btn active" data-region-tab="qingshi">🗺️ 第一域：青石荒野～百毒地宮</button>
           <button class="author-tab-btn" data-region-tab="qingyun">🌊 第二域：青雲篇・煙雨大河</button>
           <button class="author-tab-btn" data-region-tab="desert">🏜️ 第三域：西漠罪土・大漠遺跡</button>
+          <button class="author-tab-btn" data-region-tab="yaozu">🐉 第四域：萬妖山脈</button>
+          <button class="author-tab-btn" data-region-tab="ice">❄️ 第五域：極北・天機閣</button>
+          <button class="author-tab-btn" data-region-tab="sheng">☁️ 第六域：九天十地</button>
           <span id="region-current-pill" class="region-current-pill">📍 目前位於：第一域</span>
         </div>
 
@@ -1376,23 +1394,24 @@
   </div>
 
   <!-- 遊戲腳本依序載入 -->
-  <script src="js/data.js?v=20261216gg"></script>
-  <script src="js/music.js?v=20261216gg"></script>
-  <script src="js/audio.js?v=20261216gg"></script>
-  <script src="js/boss_vfx_sfx.js?v=20261216gg"></script>
-  <script src="js/boss_models3d.js?v=20261216gg"></script>
-  <script src="js/mobile.js?v=20261216gg"></script>
-  <script src="js/storyteller.js?v=20261216gg"></script>
-  <script src="js/render_fx.js?v=20261216gg"></script>
-  <script src="js/world3d.js?v=20261216gg"></script>
-  <script src="js/entities3d.js?v=20261216gg"></script>
-  <script src="js/figures3d.js?v=20261216gg"></script>
-  <script src="js/shengdi3d.js?v=20261216gg"></script>
-  <script src="js/leiyin3d.js?v=20261216gg"></script>
-  <script src="js/zixiao3d.js?v=20261216gg"></script>
-  <script src="js/taiyi3d.js?v=20261216gg"></script>
-  <script src="js/icons.js?v=20261216gg"></script>
-  <script src="js/main.js?v=20261216gg"></script>
+  <script src="js/data.js?v=20261216gh"></script>
+  <script src="js/music.js?v=20261216gh"></script>
+  <script src="js/audio.js?v=20261216gh"></script>
+  <script src="js/boss_vfx_sfx.js?v=20261216gh"></script>
+  <script src="js/boss_models3d.js?v=20261216gh"></script>
+  <script src="js/mobile.js?v=20261216gh"></script>
+  <script src="js/storyteller.js?v=20261216gh"></script>
+  <script src="js/render_fx.js?v=20261216gh"></script>
+  <script src="js/world3d.js?v=20261216gh"></script>
+  <script src="js/entities3d.js?v=20261216gh"></script>
+  <script src="js/figures3d.js?v=20261216gh"></script>
+  <script src="js/shengdi3d.js?v=20261216gh"></script>
+  <script src="js/leiyin3d.js?v=20261216gh"></script>
+  <script src="js/zixiao3d.js?v=20261216gh"></script>
+  <script src="js/taiyi3d.js?v=20261216gh"></script>
+  <script src="js/guide.js?v=20261216gh"></script>
+  <script src="js/icons.js?v=20261216gh"></script>
+  <script src="js/main.js?v=20261216gh"></script>
 </body>
 
 </html>

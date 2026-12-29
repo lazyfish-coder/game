@@ -10,6 +10,7 @@ window.GameAudio = (() => {
   let ctx = null;
   let muted = false;
   let masterGain = null;
+  let sfxGain = null, volBgm = 1, volSfx = 1; // 設定面板的音量 0～1
   let dryBus = null;
   let reverbBus = null;
   let bgmBus = null;
@@ -115,14 +116,15 @@ window.GameAudio = (() => {
 
       // 配樂走自己的壓縮與殘響，不會被戰鬥音效壓得忽大忽小
       bgmBus = ctx.createGain();
-      bgmBus.gain.value = 0.25;
+      bgmBus.gain.value = 0.25 * volBgm;
 
       dryBus.connect(hp);
       reverbBus.connect(convolver);
       convolver.connect(hp);
       hp.connect(lp);
       lp.connect(comp);
-      comp.connect(masterGain);
+      sfxGain = ctx.createGain(); sfxGain.gain.value = volSfx;
+      comp.connect(sfxGain); sfxGain.connect(masterGain);
       bgmBus.connect(masterGain);
       const limiter = ctx.createDynamicsCompressor(); // 音效與配樂疊加時防爆音
       limiter.threshold.value = -4; limiter.knee.value = 2; limiter.ratio.value = 20; limiter.attack.value = 0.002; limiter.release.value = 0.12;
@@ -500,6 +502,11 @@ window.GameAudio = (() => {
       if (!muted && bgmEnabled) {
         startBgmInternal();
       }
+    },
+    setVolumes(bgm, sfx) {
+      volBgm = bgm; volSfx = sfx;
+      if (sfxGain) sfxGain.gain.value = sfx;
+      if (bgmBus) bgmBus.gain.value = 0.25 * bgm;
     },
     isMuted() {
       return muted;

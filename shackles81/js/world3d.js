@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -760, maxX: 18200, minZ: -9600, maxZ: 520 };
+  const WORLD_BOUNDS = { minX: -760, maxX: 21400, minZ: -9600, maxZ: 520 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -117,8 +117,9 @@ window.World3D = (() => {
   SHENG.h = (x) => { for (let i = 0; i < 4; i++) { const [a, b] = SHENG.st[i], y0 = i ? SHENG.P[i - 1].y : SHENG.y, y1 = i < 3 ? SHENG.P[i].y : SHENG.top.y; if (x <= a) return y0; if (x < b) return y0 + (y1 - y0) * (x - a) / (b - a); } return SHENG.top.y; };
   SHENG.ax = SHENG.x + SHENG.top.x; // 登天台中心
   const LEIYIN = { x: 14600, z: -7450, y: 215, R: 300 }, isInLeiyin = (x, z) => x >= 13500 && x < 15800; // 大雷音寺・金剛法壇（圓形）
-  const ZIXIAO = { x: 17200, z: -7450, y: 260, R: 330 }, isInZixiao = (x, z) => x >= 15800; // 紫霄聖地・紫霄劍臺（圓形）
-  let zixDark = false;
+  const ZIXIAO = { x: 17200, z: -7450, y: 260, R: 330 }, isInZixiao = (x, z) => x >= 15800 && x < 18600; // 紫霄聖地・紫霄劍臺（圓形）
+  const TAIYI = { x: 20400, z: -7450, y: 320, R: 360 }, isInTaiyi = (x, z) => x >= 18600; // 太一聖地・觀星臺（圓形）
+  let zixDark = false, taiDark = 0;
   let leiDark = false;
   const isInSheng = (x, z) => x >= 10200 && x < 13500, isInDengtian = (x, z) => x >= SHENG.x + SHENG.gateX - 20 && x < 13500;
   // 可走範圍：四段階梯 ∪ 四個圓臺，取最近的一個投影回去
@@ -195,6 +196,7 @@ window.World3D = (() => {
   // --------------------------------------------------------------------------
   function getHeightAt(x, z) {
     if (isInTianji(x, z)) return TIANJI.y;
+    if (isInTaiyi(x, z)) return TAIYI.y;
     if (isInZixiao(x, z)) return ZIXIAO.y;
     if (isInLeiyin(x, z)) return LEIYIN.y;
     if (isInSheng(x, z)) return SHENG.h(x - SHENG.x);
@@ -811,9 +813,14 @@ window.World3D = (() => {
     leidark: { fog: 0x3a1c40, top: 0x0a0414, mid: 0x2c1038, glow: 0xff3a78, sky: 0xc8a4d8, gnd: 0x4a2c4a, si: 0.95, sun: 0xffc8e0, li: 1.05, mtn: 0, cloud: 0.8, star: 1, aur: 0, moss: 0 },
     zixiao: { fog: 0x4a3a6c, top: 0x120a2c, mid: 0x40306a, glow: 0xc080ff, sky: 0xc8b8f0, gnd: 0x4a3e60, si: 0.92, sun: 0xe8d8ff, li: 1.12, mtn: 0, cloud: 0.8, star: 1, aur: 0.3, moss: 0 },
     zxdark: { fog: 0x241440, top: 0x06030f, mid: 0x20103c, glow: 0xa040ff, sky: 0xc0a8e8, gnd: 0x3a2c54, si: 0.98, sun: 0xe0c8ff, li: 1.06, mtn: 0, cloud: 1, star: 0.4, aur: 0, moss: 0 },
+    taiyi: { fog: 0x2c3c68, top: 0x050a20, mid: 0x1c3468, glow: 0xffc870, sky: 0xc4d4f8, gnd: 0x4c4a58, si: 0.92, sun: 0xfff0d0, li: 1.14, mtn: 0, cloud: 0.55, star: 1, aur: 0.35, moss: 0 },
+    tydark: { fog: 0x3c2a1c, top: 0x0c0806, mid: 0x3a220c, glow: 0xffa030, sky: 0xe8c8a0, gnd: 0x5a4024, si: 0.95, sun: 0xffd890, li: 1.1, mtn: 0, cloud: 0.8, star: 0.7, aur: 0, moss: 0 },
+    tyheaven: { fog: 0x10142c, top: 0x010108, mid: 0x0a0e2c, glow: 0xffe0a0, sky: 0xb8c4f0, gnd: 0x3a3448, si: 0.96, sun: 0xfff0d0, li: 1.08, mtn: 0, cloud: 0.6, star: 1, aur: 0.6, moss: 0 },
+    tysaint: { fog: 0xd8b880, top: 0x34589c, mid: 0xb8a888, glow: 0xffd470, sky: 0xe4dcd0, gnd: 0x9a8258, si: 0.85, sun: 0xffe8b8, li: 1.2, mtn: 0, cloud: 0.5, star: 0, aur: 0, moss: 0 },
     domain: { fog: 0x151a26, top: 0x080c18, mid: 0x162035, glow: 0x613d30, sky: 0x90a4d0, gnd: 0x332820, si: 0.78, sun: 0xffd2a0, li: 0.98, mtn: 0, cloud: 0.3, star: 1, aur: 0, moss: 0 }
   };
   function wdMoodAt(x, z) {
+    if (isInTaiyi(x, z)) return ['taiyi', 'taiyi', 'tydark', 'tyheaven', 'tysaint'][taiDark];
     if (isInZixiao(x, z)) return zixDark ? 'zxdark' : 'zixiao';
     if (isInLeiyin(x, z)) return leiDark ? 'leidark' : 'leiyin';
     if (isInSheng(x, z)) return 'sheng';
@@ -7937,11 +7944,13 @@ window.World3D = (() => {
       const shengGroup = window.Shengdi3D ? window.Shengdi3D.build(scene, SHENG) : null, worldDomGroup = window.Shengdi3D ? window.Shengdi3D.domain(scene, WORLD_DOMAIN_ARENA) : null;
       const leiyinGroup = window.Leiyin3D ? window.Leiyin3D.build(scene, LEIYIN) : null;
       const zixiaoGroup = window.Zixiao3D ? window.Zixiao3D.build(scene, ZIXIAO) : null, zixGate = window.Zixiao3D && leiyinGroup ? window.Zixiao3D.gateway() : null; if (zixGate) { zixGate.position.set(LEIYIN.R - 16, LEIYIN.y, 0); leiyinGroup.add(zixGate); }
-      scene.userData.iceWorldAnim = { zixiaoGroup, zixGate, leiyinGroup, tianjiGate: tjPortalA, neigeGate: mgPortalA, zhuxianGate: mzPortalA, shengGate, shengGroup, worldDomGroup, portal: icePortalA, palaceGate: icePortalC, spin: icePortalSpin, update(dt, el, fx, fy, fz) {
+      const taiyiGroup = window.Taiyi3D ? window.Taiyi3D.build(scene, TAIYI) : null, taiGate = window.Taiyi3D && zixiaoGroup ? window.Taiyi3D.gateway() : null; if (taiGate) { taiGate.position.set(ZIXIAO.R - 16, ZIXIAO.y, 0); zixiaoGroup.add(taiGate); }
+      scene.userData.iceWorldAnim = { taiyiGroup, taiGate, zixiaoGroup, zixGate, leiyinGroup, tianjiGate: tjPortalA, neigeGate: mgPortalA, zhuxianGate: mzPortalA, shengGate, shengGroup, worldDomGroup, portal: icePortalA, palaceGate: icePortalC, spin: icePortalSpin, update(dt, el, fx, fy, fz) {
         for (let i = 0; i < snN; i++) { const j = i * 3, k = 0.6 + (i % 7) * 0.13; snP[j] = wrap(snP[j] - (15 + Math.sin(el * 0.4) * 7) * k * dt, fx, 75); snP[j + 1] = wrap(snP[j + 1] - 7.5 * k * dt, fy + 22, 30); snP[j + 2] = wrap(snP[j + 2] + Math.sin(el * 0.9 + i) * 3.4 * dt, fz, 75); }
         snG.attributes.position.needsUpdate = true; this.t = el;
         if (worldDomGroup && worldDomGroup.visible) worldDomGroup.userData.tick(el);
-        if (isInZixiao(fx, fz)) { if (zixiaoGroup) zixiaoGroup.userData.tick(el, dt); return; }
+        if (isInTaiyi(fx, fz)) { if (taiyiGroup) taiyiGroup.userData.tick(el, dt); return; }
+        if (isInZixiao(fx, fz)) { if (zixiaoGroup) zixiaoGroup.userData.tick(el, dt); if (taiGate && taiGate.visible) taiGate.userData.tick(el); return; }
         if (isInLeiyin(fx, fz)) { if (leiyinGroup) leiyinGroup.userData.tick(el, dt); if (zixGate && zixGate.visible) zixGate.userData.tick(el); return; }
         if (isInSheng(fx, fz)) { if (shengGroup) shengGroup.userData.tick(el, dt); return; }
         if (isInZhuxian(fx, fz)) { if (shengGate.visible && shengGate.userData.tick) shengGate.userData.tick(el); zxWheel.rotation.y = el * 0.09; zxCore[0].material.opacity = 0.7 + 0.2 * Math.sin(el * 1.7); return; }
@@ -7952,7 +7961,7 @@ window.World3D = (() => {
       }, snow };
 
       scene.add(volcanoCoreGroup, kalpaFireGroup);
-      scene.userData.ch4ZoneGroups = { yaozuInnerGroup, rocPeakGroup, volcanoCoreGroup, kalpaFireGroup, empressPalaceGroup, taixuIllusionGroup, iceFieldGroup, antarcticGroup, icePalaceGroup, tianjiGroup, neigeGroup, zxGroup, shengGroup, worldDomGroup, leiyinGroup, zixiaoGroup };
+      scene.userData.ch4ZoneGroups = { yaozuInnerGroup, rocPeakGroup, volcanoCoreGroup, kalpaFireGroup, empressPalaceGroup, taixuIllusionGroup, iceFieldGroup, antarcticGroup, icePalaceGroup, tianjiGroup, neigeGroup, zxGroup, shengGroup, worldDomGroup, leiyinGroup, zixiaoGroup, taiyiGroup };
       scene.userData.volcanoWorldAnim = { volcanoLavaTex, dbBeacon, cauldronFlame, cauldronRingA, cauldronRingB, kfWall, kfSkyHalo };
 
       scene.add(yaozuInnerGroup);
@@ -8567,7 +8576,7 @@ window.World3D = (() => {
     });
     const wdBlocked = (x, z, mood) => {
       const ax = Math.abs(x);
-      if (mood === 'tianji' || mood === 'zhuxian' || mood === 'sheng' || mood === 'leiyin' || mood === 'leidark' || mood === 'zixiao' || mood === 'zxdark') return true;
+      if (mood === 'tianji' || mood === 'zhuxian' || mood === 'sheng' || mood === 'leiyin' || mood === 'leidark' || mood === 'zixiao' || mood === 'zxdark' || mood === 'taiyi' || mood.startsWith('ty')) return true;
       if (mood === 'village') { if (ax < (z > 102 ? 0 : 4.4) || (z < -20 && z > -142 && ax < 47) || Math.hypot(x - PLAZA_CENTER.x, z - PLAZA_CENTER.z) < 14 || Math.hypot(x, z - 98) < 4) return true; }
       else if (mood === 'wolf') { if (z > -352 && Math.abs(x - getMountainTrailCenterX(z)) < 5 || z <= -412 && ax < 7 || Math.hypot(x, z + 380) < 20 || (x < -24 && z < -350 && z > -410)) return true; }
       else if (mood === 'market') { if (ax < 62) return true; }
@@ -8777,6 +8786,7 @@ window.World3D = (() => {
         }
       }
 
+      if (isInTaiyi(posObj.x, posObj.z)) { const dx = posObj.x - TAIYI.x, dz = posObj.z - TAIYI.z, d = Math.hypot(dx, dz), m = TAIYI.R - 3 - radius; if (d > m) { posObj.x = TAIYI.x + dx / d * m; posObj.z = TAIYI.z + dz / d * m; } }
       if (isInZixiao(posObj.x, posObj.z)) { const dx = posObj.x - ZIXIAO.x, dz = posObj.z - ZIXIAO.z, d = Math.hypot(dx, dz), m = ZIXIAO.R - 3 - radius; if (d > m) { posObj.x = ZIXIAO.x + dx / d * m; posObj.z = ZIXIAO.z + dz / d * m; } }
       if (isInLeiyin(posObj.x, posObj.z)) { const dx = posObj.x - LEIYIN.x, dz = posObj.z - LEIYIN.z, d = Math.hypot(dx, dz), m = LEIYIN.R - 3 - radius; if (d > m) { posObj.x = LEIYIN.x + dx / d * m; posObj.z = LEIYIN.z + dz / d * m; } }
       else if (isInSheng(posObj.x, posObj.z)) clampSheng(posObj, radius);
@@ -9151,7 +9161,7 @@ window.World3D = (() => {
       if (wdSky) wdUpdate(dt, elapsed, fx, fz);
 
       // 進入太古沙海盆地（250m 沙蟲王戰場）或【懸空山巔・金翅大鵬王戰場】時大幅拉遠能見度並放大天空穹頂！
-      const inIce = isInIceField(fx, fz) || isInAntarctic(fx, fz) || isInIcePalace(fx, fz), inSg = isInSheng(fx, fz) || isInLeiyin(fx, fz) || isInZixiao(fx, fz), inTj = isInTianji(fx, fz) || inSg;
+      const inIce = isInIceField(fx, fz) || isInAntarctic(fx, fz) || isInIcePalace(fx, fz), inSg = isInSheng(fx, fz) || isInLeiyin(fx, fz) || isInZixiao(fx, fz) || isInTaiyi(fx, fz), inTj = isInTianji(fx, fz) || inSg;
       const inSandwormBasin = (fz < -5150 && fz > -7200 && !inIce && !inTj);
       const inRocPeak = (fx >= 595 && fx < 945 && fz <= -8560 && fz >= -8880);
       const inVolcanoCore = (fx >= 960 && fx < 1560 && fz <= -8500 && fz >= -8940);
@@ -9466,6 +9476,7 @@ window.World3D = (() => {
           _syncCh4(ch4.shengGroup, isInSheng(fx, fz));
           _syncCh4(ch4.leiyinGroup, isInLeiyin(fx, fz));
           _syncCh4(ch4.zixiaoGroup, isInZixiao(fx, fz));
+          _syncCh4(ch4.taiyiGroup, isInTaiyi(fx, fz));
           _syncCh4(ch4.worldDomGroup, Math.abs(fx - WORLD_DOMAIN_ARENA.x) <= 100 && Math.abs(fz - WORLD_DOMAIN_ARENA.z) <= 100);
           _syncCh4(ch4.neigeGroup, isInNeige(fx, fz));
           _syncCh4(ch4.kalpaFireGroup, Math.abs(fx - KALPA_FIRE_ARENA.x) <= 165 && Math.abs(fz - KALPA_FIRE_ARENA.z) <= 165);
@@ -9678,6 +9689,11 @@ window.World3D = (() => {
       isInLeiyin,
       ZIXIAO,
       isInZixiao,
+      TAIYI,
+      isInTaiyi,
+      setTaiyiGate: (v) => { const a = scene.userData.iceWorldAnim; if (a && a.taiGate) a.taiGate.visible = Boolean(v); },
+      // 0 平時、1 開戰、2 奪法、3 偽天道、4 成聖
+      setTaiyiDark: (k) => { const a = scene.userData.iceWorldAnim; taiDark = Math.max(0, Math.min(4, k | 0)); if (a && a.taiyiGroup) a.taiyiGroup.userData.dark(taiDark); },
       setZixiaoGate: (v) => { const a = scene.userData.iceWorldAnim; if (a && a.zixGate) a.zixGate.visible = Boolean(v); },
       setZixiaoDark: (k) => { const a = scene.userData.iceWorldAnim; zixDark = k > 0; if (a && a.zixiaoGroup) a.zixiaoGroup.userData.dark(k); },
       setLeiyinDark: (k) => { const a = scene.userData.iceWorldAnim; leiDark = k > 0; if (a && a.leiyinGroup) a.leiyinGroup.userData.dark(k); },

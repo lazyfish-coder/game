@@ -106,7 +106,7 @@
   // ── 巨掌：沿用如來佛掌的手形；指尖 +z、掌心朝下 ──
   let _hand = null; const handG = () => { if (_hand) return _hand; const q = E.createHeroBuddhaPalmMesh(); return (_hand = [q.children[0].geometry, q.children[1].geometry]); };
   const mkPalm = (o) => { const f = K._efx(), mt = K._sculptMat(Object.assign({ metal: 0.35, rough: 0.35, ns: 1.6, bump: 0.02, vary: 0.25, env: 0.5 }, o.m)); if (o.m && o.m.color) mt.color.setHex(o.m.color); mt.transparent = true; mt.fog = false; const H = new THREE.Mesh(handG()[0], mt); f.g.add(H); if (o.arm) { const A = new THREE.Mesh(handG()[1], mt); f.g.add(A); }
-    const w = f.mesh(K._gFace(), o.c, 0, K._texWan()), g = f.mesh(K._gFace(), o.g, 0, K._texGlow()), ha = f.mesh(K._gFlat(), o.c, 0, K._texSeal(false)), au = o.pal.map((p, i) => fxA(f, 'flame', K._gVaseR || K._gCyl(), p, { p: 12, s: 2, spd: 3.4 + i, tip: 0.75, bias: 0.25 - i * 0.1, a: 0.04, b: 0.6, rim: 0.5 })), bl = o.bolt ? Array.from({ length: o.bolt }, (_, i) => f.mesh(boltGeo(i % 4), i % 2 ? 0xffffff : 0xffd860, 0)) : []; w.rotation.x = g.rotation.x = PI / 2; w.position.set(0.02, -0.7, -0.1); g.position.set(0, -0.8, 0.4); w.scale.set(1.8, 1.8, 1); g.scale.set(8, 8, 1); ha.position.set(0, 1.2, 0.2);
+    const w = f.mesh(K._gFace(), o.c, 0, o.mark || K._texWan()), g = f.mesh(K._gFace(), o.g, 0, K._texGlow()), ha = f.mesh(K._gFlat(), o.c, 0, K._texSeal(false)), au = o.pal.map((p, i) => fxA(f, 'flame', K._gVaseR || K._gCyl(), p, { p: 12, s: 2, spd: 3.4 + i, tip: 0.75, bias: 0.25 - i * 0.1, a: 0.04, b: 0.6, rim: 0.5 })), bl = o.bolt ? Array.from({ length: o.bolt }, (_, i) => f.mesh(boltGeo(i % 4), i % 2 ? 0xffffff : 0xffd860, 0)) : []; w.rotation.x = g.rotation.x = PI / 2; w.position.set(0.02, -0.7, -0.1); g.position.set(0, -0.8, 0.4); w.scale.set(1.8, 1.8, 1); g.scale.set(8, 8, 1); ha.position.set(0, 1.2, 0.2);
     // 掌後三重法陣＋環掌經文＋金光拖尾＋掌前氣盾；神帝掌再加千手輪
     const s2 = f.mesh(K._gFlat(), o.g, 0, K._texSeal(true)), s3 = f.mesh(K._gFlat(), o.c, 0, K._texRing()), bd = band(f, o.c), tr = motes(f, 'trail', o.wheel ? 220 : 80, o.c, o.g, o.wheel ? 7 : 3.4, o.wheel ? 9 : 17, o.wheel ? 0.3 : 0.62, o.wheel ? 0.5 : 1.1), sh = f.mesh(K._gFlat(), 0xffffff, 0, K._texRing()), wh = o.wheel ? [0, 1].map((i) => f.mesh(K._gFlat(), i ? 0xff5a18 : 0xffa030, 0, handsTex())) : [], ry = o.wheel ? f.mesh(K._gFlat(), 0xffc060, 0, K._texRays()) : null;
     f.g.userData.anim = (op, t, p = 0) => { mt.opacity = op; H.visible = op > 0.01; w.material.opacity = op * (0.75 + 0.25 * Math.sin(t * 9)); g.material.opacity = op * (0.18 + 0.2 * p); ha.scale.set(9, 1, 9); ha.rotation.y = t; ha.material.opacity = op * 0.5;
@@ -183,5 +183,5 @@
   function tintChip() { return K._efxG('sg_chip', () => tint(new THREE.DodecahedronGeometry(1, 0), 0xa8987e)); }
 
   Object.assign(E, { createWuxiangMesh, createWxDemonMesh, createWxPalmMesh, createWxDarkMesh, createWxGodMesh, createWxQiMesh, createWxDragonMesh, createHeroDragonMesh, createWxMountMesh, createWxSquareMesh, createWxLaneMesh, createWxAuraMesh });
-  window.Leiyin3D = { build, kit: { motes, shell, dragon, glowM } };
+  window.Leiyin3D = { build, kit: { motes, shell, dragon, glowM, SM, mkPalm } };
 })();

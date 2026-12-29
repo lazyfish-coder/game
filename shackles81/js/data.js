@@ -2199,6 +2199,34 @@ window.GAME_DATA = (() => {
         di: { name: '神帝掌', damage: 66000, size: 500 }
       }
     },
+    boss_lingxiao: {
+      id: 'boss_lingxiao',
+      name: '太一聖主・凌霄子',
+      shortName: '凌霄子',
+      title: '【屠村元兇之三】整場陰謀的總策劃者，要抽乾你體內八十一道金光、強行飛升成仙',
+      maxHp: 40000000, // 每一階段；三階段共 1.2 億
+      exp: 200000000,
+      spiritStones: 400000000,
+      moveSpeed: 34.0,
+      aggroRange: 210,
+      respawnTime: 300,
+      height: 18,
+      lives: 3,
+      skills: {
+        yin: { name: '太一帝印', damage: 60000, size: 200 },
+        xing: { name: '星河倒懸', damage: 12000, count: 30, radius: 9 },
+        guang: { name: '太一神光', damage: 40000, radius: 20, speed: 130 },
+        suo: { name: '抽光鎖鏈', time: 8, pillars: 4, hits: 3, heal: 0.05, power: 0.1, max: 5 },
+        zhang: { name: '奪神帝掌', damage: 66000, half: 60, length: 330, speed: 210 },
+        lei: { name: '奪紫霄雷劍', damage: 35000, radius: 8 },
+        zhu: { name: '奪誅仙四劍', damage: 25000 },
+        shi: { name: '時光倒流', back: 3, lock: 15 },
+        zhai: { name: '摘星', damage: 80000 },
+        he: { name: '天掌合擊', damage: 70000, half: 52 },
+        jie: { name: '八十一道天劫', damage: 15000, count: 81, duration: 15, radius: 6.5 },
+        chou: { name: '抽乾', damage: 90000, at: 0.2, time: 6, presses: 26 }
+      }
+    },
     boss_dugu: {
       id: 'boss_dugu',
       name: '紫霄聖地劍尊・獨孤敗',
@@ -2841,7 +2869,8 @@ window.GAME_DATA = (() => {
     { id: 'shengdi', region: '第六章・九天十地', name: '中州聖地（上山天階）', desc: '懸浮仙山與金色天階，沿途有仙門弟子、大妖、各路天驕', x: 11000, z: -7450, radius: 90 },
     { id: 'jingang', region: '第六章・九天十地', name: '登天台（大雷音寺護法・怒目金剛）', desc: '500 萬血體修巔峰【怒目金剛】，招式全擋，只有普攻有效', x: 12590, z: -7450, radius: 290 },
     { id: 'wuxiang', region: '第六章・九天十地', name: '大雷音寺（首座・無相大師）', desc: '3,500 萬血、屠村元兇之一【無相大師】，掌法通天', x: 14600, z: -7450, radius: 320 },
-    { id: 'dugu', region: '第六章・九天十地', name: '紫霄聖地（劍尊・獨孤敗）', desc: '6,500 萬血、屠村元兇之二【獨孤敗】，紫霄劍道登峰造極', x: 17200, z: -7450, radius: 350 }
+    { id: 'dugu', region: '第六章・九天十地', name: '紫霄聖地（劍尊・獨孤敗）', desc: '6,500 萬血、屠村元兇之二【獨孤敗】，紫霄劍道登峰造極', x: 17200, z: -7450, radius: 350 },
+    { id: 'lingxiao', region: '第六章・九天十地', name: '太一聖地（聖主・凌霄子）', desc: '三階段共 1.2 億血、屠村元兇之三【凌霄子】，會奪走你的神通；擊敗後正道成聖', x: 20400, z: -7450, radius: 380 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)
@@ -2893,6 +2922,19 @@ window.GAME_DATA = (() => {
       isZhuxianSwords: true,
       locked: true,
       desc: '【上古帝兵・彩色】擊敗【天機閣主・墨子淵】獲得（攻擊 +180%）！裝備後四劍自動出擊，按 0 切換型態：【環身】四劍護身，遇 Boss 合體揮砍；【執劍】手持誅劍，另外三劍伴飛；【合一】戰鬥時四劍合入手中，揮劍放出帝劍劍氣，每斬最多 2 倍基礎傷害。手持時（執劍、合一）每揮一劍還會放出一片【火劍氣】追蹤敵人，每個敵人 0.25 倍基礎傷害！'
+    };
+  }
+
+  function createFatherSword() {
+    return {
+      id: 'relic_father_sword',
+      name: '父親的傳承劍',
+      slot: 'weapon',
+      rarity: 'artifact',
+      bonus: 250,
+      isFatherSword: true,
+      locked: true,
+      desc: '【彩色聖器】擊敗【太一聖主・凌霄子】後取回（攻擊 +250%）！爹留下來的那把劍。劍身的金紋，在你正道成聖的那一刻全部亮起——每一劍都帶著金光。'
     };
   }
 
@@ -3008,6 +3050,7 @@ window.GAME_DATA = (() => {
     createIceSpecialSword,
     createZhuxianSwords,
     createLeiSword,
+    createFatherSword,
     createBloodLanternAccessory,
     createRocWingsArmor,
     createIceBattleArmor,

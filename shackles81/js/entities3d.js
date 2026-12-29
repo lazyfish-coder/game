@@ -294,7 +294,7 @@ window.Entities3D = (() => {
     return {
       root, auraRing, auraInnerRing, hips, spine, headGroup, ponytailPivot, coatBack, coatFront, coatSideL, coatSideR, waistRibbon, capePivot, legL, legR, armL, armR, swordGroup,
       playerTridentGroup, playerPanguAxeGroup, playerWanHuoSwordGroup, playerWanHuoBackArray, playerIceSpecialSwordGroup, playerFourIceArraysGroup, playerRocWingsGroup, pAxeBladeMat, bladeMat, flyBladeMat, fVein,
-      slashGroup, slashOuter, slashInner, flyingSword, fAura, fTrail, weaponSlashColor: 0xffd269, weaponSlashInnerColor: 0xfff5cf,
+      slashGroup, slashOuter, slashInner, flyingSword, fAura, fTrail, weaponSlashColor: 0xffd269, weaponSlashInnerColor: 0xfff5cf, sageMats: { hairMat, softHairMat, innerRobeMat, darkClothMat },
       eqVisuals: {
         weaponTrimMat, swordVeinMat, swordModels, bladeFlames, bladeAura, bladeAuraMat, swordTasselPivot, tasselMat, ornateGuardGroup, guardGemMat, swordOrbitRing, outerRobeMat, trimGoldMat, basePauldrons, lapels,
         armorPlateMat, armorTrimMat, armorGemMat, armorHaloMat, armorTiers, pauldrons, capeMat, eqArmorBlades, eqArmorChest, eqArmorBracerL, eqArmorBracerR, eqArmorHaloGroup, backHaloOuter, backHaloInner, backSilkMat,

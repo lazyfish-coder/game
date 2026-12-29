@@ -816,11 +816,12 @@ window.World3D = (() => {
     taiyi: { fog: 0x2c3c68, top: 0x050a20, mid: 0x1c3468, glow: 0xffc870, sky: 0xc4d4f8, gnd: 0x4c4a58, si: 0.92, sun: 0xfff0d0, li: 1.14, mtn: 0, cloud: 0.55, star: 1, aur: 0.35, moss: 0 },
     tydark: { fog: 0x3c2a1c, top: 0x0c0806, mid: 0x3a220c, glow: 0xffa030, sky: 0xe8c8a0, gnd: 0x5a4024, si: 0.95, sun: 0xffd890, li: 1.1, mtn: 0, cloud: 0.8, star: 0.7, aur: 0, moss: 0 },
     tyheaven: { fog: 0x10142c, top: 0x010108, mid: 0x0a0e2c, glow: 0xffe0a0, sky: 0xb8c4f0, gnd: 0x3a3448, si: 0.96, sun: 0xfff0d0, li: 1.08, mtn: 0, cloud: 0.6, star: 1, aur: 0.6, moss: 0 },
+    tywhite: { fog: 0xffffff, top: 0xffffff, mid: 0xffffff, glow: 0x000000, sky: 0xf4f6ff, gnd: 0xc8c4c0, si: 0.95, sun: 0xffffff, li: 1.0, mtn: 0, cloud: 0, star: 0, aur: 0, moss: 0 },
     tysaint: { fog: 0xd8b880, top: 0x34589c, mid: 0xb8a888, glow: 0xffd470, sky: 0xe4dcd0, gnd: 0x9a8258, si: 0.85, sun: 0xffe8b8, li: 1.2, mtn: 0, cloud: 0.5, star: 0, aur: 0, moss: 0 },
     domain: { fog: 0x151a26, top: 0x080c18, mid: 0x162035, glow: 0x613d30, sky: 0x90a4d0, gnd: 0x332820, si: 0.78, sun: 0xffd2a0, li: 0.98, mtn: 0, cloud: 0.3, star: 1, aur: 0, moss: 0 }
   };
   function wdMoodAt(x, z) {
-    if (isInTaiyi(x, z)) return ['taiyi', 'taiyi', 'tydark', 'tyheaven', 'tysaint'][taiDark];
+    if (isInTaiyi(x, z)) return ['taiyi', 'taiyi', 'tydark', 'tyheaven', 'tysaint', 'tywhite'][taiDark];
     if (isInZixiao(x, z)) return zixDark ? 'zxdark' : 'zixiao';
     if (isInLeiyin(x, z)) return leiDark ? 'leidark' : 'leiyin';
     if (isInSheng(x, z)) return 'sheng';
@@ -9476,7 +9477,7 @@ window.World3D = (() => {
           _syncCh4(ch4.shengGroup, isInSheng(fx, fz));
           _syncCh4(ch4.leiyinGroup, isInLeiyin(fx, fz));
           _syncCh4(ch4.zixiaoGroup, isInZixiao(fx, fz));
-          _syncCh4(ch4.taiyiGroup, isInTaiyi(fx, fz));
+          _syncCh4(ch4.taiyiGroup, taiDark !== 5 && isInTaiyi(fx, fz)); // 5＝純白領域，把場地整個藏起來
           _syncCh4(ch4.worldDomGroup, Math.abs(fx - WORLD_DOMAIN_ARENA.x) <= 100 && Math.abs(fz - WORLD_DOMAIN_ARENA.z) <= 100);
           _syncCh4(ch4.neigeGroup, isInNeige(fx, fz));
           _syncCh4(ch4.kalpaFireGroup, Math.abs(fx - KALPA_FIRE_ARENA.x) <= 165 && Math.abs(fz - KALPA_FIRE_ARENA.z) <= 165);
@@ -9693,7 +9694,7 @@ window.World3D = (() => {
       isInTaiyi,
       setTaiyiGate: (v) => { const a = scene.userData.iceWorldAnim; if (a && a.taiGate) a.taiGate.visible = Boolean(v); },
       // 0 平時、1 開戰、2 奪法、3 偽天道、4 成聖
-      setTaiyiDark: (k) => { const a = scene.userData.iceWorldAnim; taiDark = Math.max(0, Math.min(4, k | 0)); if (a && a.taiyiGroup) a.taiyiGroup.userData.dark(taiDark); },
+      setTaiyiDark: (k) => { const a = scene.userData.iceWorldAnim; taiDark = Math.max(0, Math.min(5, k | 0)); if (a && a.taiyiGroup) { a.taiyiGroup.userData.dark(taiDark > 4 ? 3 : taiDark); const g = a.taiyiGroup; if (taiDark === 5) g.visible = false; else if (!g.visible && g.userData.wasWhite) { g.visible = true; if (!g.parent) scene.add(g); } g.userData.wasWhite = taiDark === 5; } },
       setZixiaoGate: (v) => { const a = scene.userData.iceWorldAnim; if (a && a.zixGate) a.zixGate.visible = Boolean(v); },
       setZixiaoDark: (k) => { const a = scene.userData.iceWorldAnim; zixDark = k > 0; if (a && a.zixiaoGroup) a.zixiaoGroup.userData.dark(k); },
       setLeiyinDark: (k) => { const a = scene.userData.iceWorldAnim; leiDark = k > 0; if (a && a.leiyinGroup) a.leiyinGroup.userData.dark(k); },

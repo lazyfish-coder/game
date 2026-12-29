@@ -3703,3 +3703,6 @@ body.cine-late #hud, body.cine-late #tc { visibility: hidden; }
   color: rgba(200, 232, 255, 0.78);
   letter-spacing: 0.16em;
 }
+
+/* 【萬法歸一】純白決鬥：只留雙方血條、普攻與閃避 */
+body.ty-wan .hud-top-right, body.ty-wan .hud-quest-box, body.ty-wan .player-resource-row, body.ty-wan .ability-slots-bar button, body.ty-wan .player-panel .bar-group:nth-of-type(n+4), body.ty-wan #tc-row, body.ty-wan #tc-fly, body.ty-wan #tc-use, body.ty-wan #tc-up, body.ty-wan #tc-down { display: none !important; }

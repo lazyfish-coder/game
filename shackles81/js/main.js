@@ -423,8 +423,9 @@
 
   function syncPlayerEquipmentVisuals() {
     if (player && player.meshData && window.Entities3D && window.Entities3D.updatePlayerEquipmentVisuals) {
-      window.Entities3D.updatePlayerEquipmentVisuals(player.meshData, state.equipped);
-      if (window.Taiyi3D) window.Taiyi3D.sageLook(player.meshData, Boolean(state.saint)); // 成聖：白金聖袍、聖輪、銀髮
+      window.Entities3D.updatePlayerEquipmentVisuals(player.meshData, _worn());
+      if (_tyBare()) ZX_HAND.forEach((k) => { if (player.meshData[k]) player.meshData[k].visible = false; }); // 手上那把凡鐵劍由 _tyIron 掛
+      if (window.Taiyi3D) window.Taiyi3D.sageLook(player.meshData, Boolean(state.saint) && !_tyBare()); // 成聖：白金聖袍、聖輪、銀髮
     }
   }
 
@@ -700,6 +701,7 @@
   // 獨孤敗：平時貼近看劍招，開天／斬天拉遠仰看
   const JJ_CAM = { idle: [26, 7, 70], chase: [26, 7, 70], roar: [26, 6, 72], lei: [38, 12, 74], wan: [40, 9, 78], tian: [40, 15, 76], long: [40, 14, 76], wei: [40, 14, 76], kai: [46, 7, 84], shi: [26, 8, 72], zhan1: [44, 17, 76], zhan9: [70, 11, 86], rest: [26, 7, 70] };
   let tyDuel = null, tyWhite = null; // 【萬法歸一】決鬥狀態、純白世界
+  const NO_GEAR = { weapon: null, armor: null, accessory: null, boots: null }, _tyBare = () => Boolean(tyWhite && tyWhite.full), _worn = () => _tyBare() ? NO_GEAR : state.equipped || NO_GEAR; // 純白領域裡誰都沒有裝備；只影響外觀與特效判斷，不動存檔裡的 state.equipped
   const TY_CAM = { idle: [30, 7, 72], yin: [58, 9, 86], xing: [44, 12, 80], guang: [46, 11, 80], suo: [34, 14, 76], zhang: [48, 9, 84], lei: [34, 9, 74], zhu: [46, 18, 78], shi: [44, 15, 80], zhai: [58, 8, 88], he: [64, 14, 86], jie: [44, 9, 82], chou: [30, 6, 80] };
   const WX_CAM = { idle: [24, 7, 70], chase: [24, 7, 70], palm: [30, 9, 72], shen: [42, 15, 76], long: [36, 11, 74], mo: [48, 20, 76], god: [72, 12, 84], rulai: [68, 13, 84], seal: [18, 5, 68], wan: [40, 17, 74], dragon: [50, 23, 76], di: [72, 10, 86], rest: [24, 7, 70] };
   const JG_CAM = { idle: [24, 7, 70], chase: [24, 7, 70], punch: [34, 10, 74], combo: [36, 11, 74], quake: [38, 14, 74], sky: [44, 18, 78], meteor: [46, 18, 76], grab: [30, 9, 72], rest: [22, 6, 70] };
@@ -1196,7 +1198,7 @@
       hpRegenCapped: uncappedHpRegen > maxHpRegen,
       healSkillValue: Math.max(1, Math.round(base.healSkillAmount * (1 + armorPct / 100) * totalMult * pressureMult * saintMult))
     };
-    if (tyDuel) Object.assign(out, { maxHp: 100, attack: 5, hpRegen: 0, maxHpRegen: 0, healSkillValue: 0 }); // 【萬法歸一】眾生平等
+    if (tyDuel) Object.assign(out, { maxHp: 100, attack: 5, moveSpeed: TY_MAN_SPEED, hpRegen: 0, maxHpRegen: 0, healSkillValue: 0 }); // 【萬法歸一】眾生平等
     return out;
   }
 
@@ -9911,23 +9913,23 @@
   let playerTridentFly = null;
 
   function isPlayerWieldingTrident() {
-    const wp = state.equipped && state.equipped.weapon;
+    const wp = _worn().weapon;
     return Boolean(wp && (wp.isTrident || wp.id === 'relic_water_trident' || (wp.name && wp.name.includes('三叉戟'))));
   }
 
 
   function isPlayerWieldingPanguAxe() {
-    const wp = state.equipped && state.equipped.weapon;
+    const wp = _worn().weapon;
     return Boolean(wp && (wp.isPanguAxe || wp.id === 'relic_pangu_axe' || (wp.name && wp.name.includes('開天斧'))));
   }
 
   function isPlayerWieldingWanHuoSword() {
-    const wp = state.equipped && state.equipped.weapon;
+    const wp = _worn().weapon;
     return Boolean(wp && (wp.isWanHuoSword || wp.id === 'relic_wan_huo_sword' || (wp.name && wp.name.includes('萬火劍'))));
   }
 
   function isPlayerWieldingIceSpecialSword() {
-    const wp = state.equipped && state.equipped.weapon;
+    const wp = _worn().weapon;
     return Boolean(wp && (wp.isIceSpecialSword || wp.id === 'relic_ice_special_sword' || wp.rarity === 'ice_special'));
   }
 
@@ -12278,7 +12280,7 @@
   }
 
   function isPlayerWieldingMythicSword() {
-    const wp = state.equipped && state.equipped.weapon;
+    const wp = _worn().weapon;
     return Boolean(wp && wp.rarity === 'mythic' && !isPlayerWieldingTrident());
   }
 
@@ -24346,7 +24348,7 @@
 
   function triggerBloodLanternLifesteal(rawDmg) {
     if (player.dead || rawDmg <= 0) return;
-    const acc = state.equipped && state.equipped.accessory;
+    const acc = _worn().accessory;
     if (!acc || !(acc.isBloodLantern || acc.id === 'relic_blood_lantern')) return;
     const now = performance.now();
     if (now - _lastBloodLanternHealAt < 180) return;
@@ -25231,7 +25233,7 @@
   let rocDefeatAnim = { active: false, timer: 0, startPos: new THREE.Vector3(), startAlt: 12, feathers: [], clockRing: null, wingsOrb: null, knelt: false, dissolved: false, shackleBurst: false };
 
   function isPlayerWearingRocWingsArmor() {
-    const arm = state.equipped && state.equipped.armor;
+    const arm = _worn().armor;
     return Boolean(arm && (arm.isRocWingsArmor || arm.id === 'relic_roc_wings_armor' || (arm.name && arm.name.includes('金鵬神翼'))));
   }
 
@@ -26453,14 +26455,13 @@
   const fireEnchantBurnTargets = new Map(); // 裝備火屬性附魔反燒追蹤表（每秒基傷 1/5）
 
   function isPlayerWearingFireScorchedJade() {
-    const acc = state.equipped && state.equipped.accessory;
+    const acc = _worn().accessory;
     if (!acc || !state.scorchedJadeFireAwakened || !state.scorchedJadeFireMode) return false;
     return Boolean(acc.isScorchedJadeFire || acc.id === 'relic_scorched_jade' || acc.rarity === 'fire_special');
   }
 
   function hasAnyFireEnchantedEquipment() {
-    if (!state.equipped) return false;
-    return Object.values(state.equipped).some((it) => Boolean(it && it.fireEnchant));
+    return Object.values(_worn()).some((it) => Boolean(it && it.fireEnchant));
   }
 
   function upgradeFatherPendantToFireSpecial() {
@@ -30133,7 +30134,7 @@
   }
 
   // ── 武器【紫霄雷劍】：每揮一劍，雷電就劈在附近敵人身上（最多 3 個、Boss 優先），各 0.5 倍基傷 ──
-  const LEI_SWORD = { range: 26, max: 3, mult: 0.5 }, leiOwned = () => { const w = state.equipped && state.equipped.weapon; return Boolean(w && w.isLeiSword); }; let leiHand = null, leiAtk = 0;
+  const LEI_SWORD = { range: 26, max: 3, mult: 0.5 }, leiOwned = () => { const w = _worn().weapon; return Boolean(w && w.isLeiSword); }; let leiHand = null, leiAtk = 0;
   function updateLeiSword(dt, elapsed) {
     const on = leiOwned() && !player.dead, md = player.meshData, el = md && md.armR && md.armR.elbow; if (!on || !el) { if (leiHand && leiHand.on) { leiHand.on = false; leiHand.g.visible = false; syncPlayerEquipmentVisuals(); } leiAtk = player.attackTimer || 0; return; }
     if (!leiHand || leiHand.el !== el) { const g = new THREE.Group(), t = new THREE.Group(), o = window.Entities3D.createJjSwordMesh(); t.rotation.y = Math.PI / 2; o.rotation.set(-Math.PI / 2, 0, 0); o.scale.setScalar(2.2); o.position.set(0, 0.36, 0); t.add(o); g.add(t); el.add(g); leiHand = { el, g, o }; }
@@ -30220,7 +30221,7 @@
   function _tyPinPress() { const w = tyPin; if (!w) return false; if (performance.now() - (w.last || 0) > 60) { w.last = performance.now(); w.n++; AUDIO.hit(w.n % 5 === 0); _tyShake(0.6); if (w.n % 4 === 0) addFloatingText(_tjV(w.x, w.y + 3.5, w.z), `💪 扯斷 ${Math.min(81, Math.round(w.n / w.need * 81))} / 81`, '#ffe08a', 22); if (w.n >= w.need) _tyBreak(); } return true; }
 
   function updateLingFx(dt, elapsed) {
-    updateFatherSword(dt, elapsed); updateSaint(dt, elapsed); for (const k in tyLock) if (tyLock[k] > 0) tyLock[k] = Math.max(0, tyLock[k] - dt);
+    updateFatherSword(dt, elapsed); updateSaint(dt, elapsed); _tyIron(); for (const k in tyLock) if (tyLock[k] > 0) tyLock[k] = Math.max(0, tyLock[k] - dt);
     const b = lingBoss; if (!b || !b.engaged) return; const sk = b.cfg.skills, S = b.S, C = b.arena || _tyArena(), gy = C.y, P = player.pos, alt = P.y - gy, q0 = Math.max(0.55, S), syncP = () => { if (player.meshData) { player.meshData.root.position.copy(P); player.meshData.root.rotation.y = player.rotY; } };
     tyHistT += dt; if (tyHistT > 0.1) { tyHistT = 0; tyHist.push({ x: P.x, z: P.z }); if (tyHist.length > sk.shi.back * 10) tyHist.shift(); }
     for (let i = tyLater.length - 1; i >= 0; i--) { const o = tyLater[i]; o.t -= dt; if (o.t <= 0) { tyLater.splice(i, 1); o.fn(); if (!b.engaged || mammothCine.active) return; } }
@@ -30328,17 +30329,25 @@
   function _tyWhiteOn() { if (!tyWhite) { const a = _tyArena(); tyWhite = { mesh: bossFxMesh('TyWhite', _tjV(a.x, a.y, a.z), 1), o: 1 }; } return tyWhite; }
   function _tyWhiteFull() { // 白球吞沒之後：換場、藏起外面的一切
     const w = _tyWhiteOn(), a = _tyArena(); w.mesh.position.set(a.x, a.y, a.z); w.mesh.userData.anim(90, 1, 1); if (w.full) return; w.full = 1; if (world.setTaiyiDark) world.setTaiyiDark(5); if (window.RenderFX) window.RenderFX.white = 1, window.RenderFX.bloom = 0.04; if (document.body && document.body.classList) document.body.classList.add('ty-wan');
-    const b = lingBoss; b.aura = _mzRel(b.aura); b.avatar = _mzRel(b.avatar); b.avO = 0; for (let i = bossFxList.length - 1; i >= 0; i--) if (bossFxList[i].opts.ty) { _releaseEmpressMesh(bossFxList[i].mesh); bossFxList.splice(i, 1); } if (AUDIO.setMusic) AUDIO.setMusic('b_wan', false);
+    const b = lingBoss; b.aura = _mzRel(b.aura); b.avatar = _mzRel(b.avatar); b.avO = 0; b.meshData.setMan(true); _tyStrip(); for (let i = bossFxList.length - 1; i >= 0; i--) if (bossFxList[i].opts.ty) { _releaseEmpressMesh(bossFxList[i].mesh); bossFxList.splice(i, 1); } if (AUDIO.setMusic) AUDIO.setMusic('b_wan', false);
   }
   function _tyDuelOff() {
-    const d = tyDuel, b = lingBoss; tyDuel = null; if (d) { _mzRel(d.warn); if (!player.dead) player.hp = Math.max(1, Math.min(getComputedStats().maxHp, d.hp0)); } if (tyWhite) { _mzRel(tyWhite.mesh); tyWhite = null; }
+    const d = tyDuel, b = lingBoss; tyDuel = null; if (d) { _mzRel(d.warn); if (!player.dead) player.hp = Math.max(1, Math.min(getComputedStats().maxHp, d.hp0)); } if (tyWhite) { _mzRel(tyWhite.mesh); tyWhite = null; } if (b) b.meshData.setMan(false); _tyIron(); syncPlayerEquipmentVisuals();
     if (window.RenderFX) window.RenderFX.white = 0, window.RenderFX.bloom = 1; if (document.body && document.body.classList) document.body.classList.remove('ty-wan'); if (b) b.meshData.root.scale.setScalar(TY_Z * b.S); if (world.setTaiyiDark) world.setTaiyiDark(b && b.engaged ? b.life : 0); updateHUD();
   }
-  const TY_MAN = 0.108; // 凡人身高
+  // 一身裝備、聖袍、環身的劍與冰晶全部收起，手上換成跟他一模一樣的凡鐵劍
+  let ironHand = null;
+  function _tyStrip() { clearZhuxianSwords(); updateLeiSword(0, 0); updateFatherSword(0, 0); updateSaint(0, 0); updateIceForceField(0, 0); updateDragonShoes(0, 0); syncPlayerEquipmentVisuals(); _tyIron(); }
+  function _tyIron() {
+    const on = _tyBare(), md = player.meshData, el = md && md.armR && md.armR.elbow; if (!on || !el) { if (ironHand && ironHand.on) { ironHand.on = false; ironHand.g.visible = false; } return; }
+    if (!ironHand || ironHand.el !== el) { const g = new THREE.Group(), t = new THREE.Group(), o = window.Entities3D.createIronSwordMesh(); t.rotation.y = Math.PI / 2; o.rotation.set(-Math.PI / 2, 0, 0); o.scale.setScalar(1.25); o.position.set(0, 0.12, 0); t.add(o); g.add(t); el.add(g); ironHand = { el, g }; }
+    const sg = md.swordGroup; ironHand.on = true; ironHand.g.visible = true; ironHand.g.position.copy(sg.position); ironHand.g.rotation.set(sg.rotation.x, 0, 0); ZX_HAND.forEach((k) => { if (md[k]) md[k].visible = false; });
+  }
+  const TY_MAN = 0.108, TY_MAN_SPEED = 10; // 凡人的身高與腳程
   function _tyDuelStart() {
     const b = lingBoss, a = _tyArena(); if (tyDuel) return; _tyWhiteFull(); if (player.wolfForm) exitWolfForm(false); tyDuel = { x: a.x, y: a.y, z: a.z, R: 24, bhp: 100, hp0: player.hp, t: 0, tap: -9, st: 0, i: 0, w: 1, mv: null, rest: 0.9, wait: 0, hits: 0, hitT: 9, inv: 0, fl: 0, sw: -9, last: '', side: 1, px: 0, bx: 0, warn: null, grd: 0 };
     player.hp = 100; player.invulnTimer = 0.8; player.attackCooldown = 0; b.pos.set(a.x + 5, a.y, a.z); b.rotY = -Math.PI * 0.5; b.meshData.root.scale.setScalar(TY_MAN); _shengPut(a.x - 5, a.z, Math.PI * 0.5); camCtrl.yaw = -Math.PI * 0.5 + 0.3; camCtrl.pitch = 0.25; camCtrl.distance = Math.min(camCtrl.distance, 8.5);
-    showToast('⚪ 【萬法歸一】雙方各 100 滴血，每一劍 5 點。沒有招式——只剩你和他！', 'warn'); updateHUD(); updateBossHUD();
+    showToast('⚪ 【萬法歸一】雙方各 100 滴血，每一劍 5 點。沒有招式、沒有裝備——一人一把劍！', 'warn'); updateHUD(); updateBossHUD();
   }
   const _tyTxt = (p, s, c, z = 22) => addFloatingText(_tjV(p.x + (Math.random() - 0.5) * 0.5, p.y + 2.35, p.z), s, c, z);
   function _tyClash() { // 拼刀：雙方彈開，他露出破綻
@@ -30347,10 +30356,10 @@
   }
   function _tyDuelSwing() {
     const d = tyDuel, b = lingBoss, P = player.pos, cl = d.t - d.tap > 0.6; d.tap = d.t; if (player.dead || activeModal || player.attackCooldown > 0 || d.over !== undefined || mammothCine.active) return; AUDIO.unlock(); player.attackCooldown = 0.45; player.attackTimer = 0.28; player.comboStep = (player.comboStep + 1) % 3; player.comboResetTimer = 1.3; AUDIO.swordSwing(player.comboStep); d.clr = cl; d.sw = d.t; // clr：看準了才出的一劍（亂揮不算），才拼得到刀
-    const dx = b.pos.x - P.x, dz = b.pos.z - P.z, ds = Math.hypot(dx, dz) || 1; if (ds < 6) player.rotY = Math.atan2(dx, dz); const go = Math.min(0.55, Math.max(0, ds - 1.5)); P.x += Math.sin(player.rotY) * go; P.z += Math.cos(player.rotY) * go; const k = player.comboStep; _tyFx('tyInkCut', _tjV(P.x, d.y, P.z), 0.36, { rotY: player.rotY, c: 0x0c0c12, c2: state.saint ? 0xd08a10 : 0x30303c, R: 2.7, y: 1.15, t: [1.05, 0.22, -0.3][k], f: k === 2 ? 1 : 0 });
+    const dx = b.pos.x - P.x, dz = b.pos.z - P.z, ds = Math.hypot(dx, dz) || 1; if (ds < 6) player.rotY = Math.atan2(dx, dz); const go = Math.min(0.55, Math.max(0, ds - 1.5)); P.x += Math.sin(player.rotY) * go; P.z += Math.cos(player.rotY) * go; const k = player.comboStep; _tyFx('tyInkCut', _tjV(P.x, d.y, P.z), 0.36, { rotY: player.rotY, c: 0x0c0c12, c2: 0x30303c, R: 2.7, y: 1.15, t: [1.05, 0.22, -0.3][k], f: k === 2 ? 1 : 0 });
     if (ds > 3.5) return; if (d.inv > 0) { _tyTxt(b.pos, '閃', '#8a8a96'); return; }
     if (d.mv ? !d.clr : d.rest <= 0) { d.grd++; d.wait += 0.35; if (d.grd > 1 && !d.mv) { d.next = 'd'; d.wait = 9; } AUDIO.hit(false); _tyTxt(b.pos, d.mv ? '架開' : '擋', '#7a7a88', 24); _tyFx('tyInkHit', _tjV(b.pos.x - dx / ds * 0.7, d.y + 1.2, b.pos.z - dz / ds * 0.7), 0.3, { c: 0x9a9aa8, s: 0.35, y: 1.2, r: Math.random() * 6 }); return; }
-    d.bhp = Math.max(0, d.bhp - 5); d.hits++; d.hitT = 0; d.fl = 0.12; b.hitFlash = 0.1; _tyTxt(b.pos, '-5', '#0c0c12', 30); _tyFx('tyInkHit', _tjV(b.pos.x, d.y + 1.2, b.pos.z), 0.55, { c: 0x0c0c12, c2: state.saint ? 0xc88410 : 0x0c0c12, s: 0.62, y: 1.2, r: Math.random() * 6 }); AUDIO.hit(true); _tyShake(0.35); updateBossHUD();
+    d.bhp = Math.max(0, d.bhp - 5); d.hits++; d.hitT = 0; d.fl = 0.12; b.hitFlash = 0.1; _tyTxt(b.pos, '-5', '#0c0c12', 30); _tyFx('tyInkHit', _tjV(b.pos.x, d.y + 1.2, b.pos.z), 0.55, { c: 0x0c0c12, s: 0.62, y: 1.2, r: Math.random() * 6 }); AUDIO.hit(true); _tyShake(0.35); updateBossHUD();
     if (d.bhp <= 0) { d.over = 0; d.mv = null; d.warn = _mzRel(d.warn); _tyFx('tyInkHit', _tjV(b.pos.x, d.y + 1.2, b.pos.z), 1.6, { c: 0x08080c, s: 2.4, y: 1.2, r: 1 }); _tyFx('tyRipple', _tjV(b.pos.x, d.y, b.pos.z), 1.8, { s: 9 }); AUDIO.bossHeavySlam(); AUDIO.bellToll(); _tyShake(1.6); addFloatingText(_tjV(b.pos.x, d.y + 3.6, b.pos.z), '勝負已分', '#0c0c12', 36); }
   }
   function _tyDuelStrike(s) {
@@ -30418,7 +30427,7 @@
         if (!b.wn) { b.wn = 1; _tyWhiteFull(); b.pos.set(a.x + 5, a.y, a.z); b.rotY = -Math.PI / 2; md.root.scale.setScalar(TY_MAN); X.set(a.x - 5, a.y, a.z); player.rotY = Math.PI / 2; _tyFx('tyRipple', _tjV(a.x + 5, a.y, a.z), 3, { s: 6 }); _tyFx('tyRipple', _tjV(a.x - 5, a.y, a.z), 3, { s: 6 }); }
         put({ p: t > 8.6 ? 'wind' : 'idle', sword: 1, v: 6 }); pm(); const m = tyWhite.mesh.userData; m.sh(0, X.x, X.z, 1.9, 1); m.sh(1, b.pos.x, b.pos.z, 2.1, 1); const q = _sm((t - T - 0.9) / 3.4), z = _sm((t - 9.1) / 1.3); if (z <= 0) cam(a.x, a.y + 1.9 - q * 0.4, a.z + 15 - q * 4.5, a.x, a.y + 2.5 - q * 0.5, a.z); else cam(a.x - 13.5 * z, a.y + 1.5 + z * 1.8, a.z + 10.5 * (1 - z), a.x + 2 * z, a.y + 2 - z * 0.4, a.z);
       }
-      _cineStep(0, 2.5, () => { AUDIO.bossCharge(true); _cineText('👑 「那就——誰都別想當神。」'); }); _cineStep(1, T, () => { AUDIO.bellToll(); camCtrl.shakeIntensity = 2; _cineText('⚪ 領域展開——'); }); _cineStep(2, T + 1.2, () => { camCtrl.shakeIntensity = 0; AUDIO.bellToll(); _tyFx('tyInkTitle', _tjV(a.x, a.y + 5.1, a.z - 1), 6.4, { s: '萬法歸一', w: 11 }); _cineText('⚪ 領域展開——【萬法歸一】'); }); _cineStep(3, 7.5, () => _cineText('沒有神通，沒有境界。你一百滴血，我一百滴血。')); _cineStep(4, 9.1, () => { AUDIO.swordWave(); _cineText('⚔️ 「來。像個人一樣，打一場。」'); }); return; }
+      _cineStep(0, 2.5, () => { AUDIO.bossCharge(true); _cineText('👑 「那就——誰都別想當神。」'); }); _cineStep(1, T, () => { AUDIO.bellToll(); camCtrl.shakeIntensity = 2; _cineText('⚪ 領域展開——'); }); _cineStep(2, T + 1.2, () => { camCtrl.shakeIntensity = 0; AUDIO.bellToll(); _tyFx('tyInkTitle', _tjV(a.x, a.y + 5.1, a.z - 1), 6.4, { s: '萬法歸一', w: 11 }); _cineText('⚪ 領域展開——【萬法歸一】'); }); _cineStep(3, 7.3, () => _cineText('法寶、帝袍、神通、境界——全都沒了。你一百滴血，我一百滴血。')); _cineStep(4, 9.1, () => { AUDIO.swordWave(); _cineText('⚔️ 「一人一把劍。來，像個人一樣，打一場。」'); }); return; }
     if (kind === 'tyrise3') { // 偽天道：把自己燒成一尊星空法相
       const up = _sm((t - 2.6) / 0.8), ri = t > 3.4; put({ p: t < 2.6 ? 'kneel' : 'spread', kneel: _sm((t - 0.3) / 0.6) * (1 - up), hand: t > 2.6 ? 1 : 0, charge: up, v: 6 }); pm(); if (ri) { b.avT = 1; _tyAvatar(dt * 1.5, elapsed, 1, t < 6.4 ? 'spread' : 'up', 2, 1 - _sm((t - 7) / 1.5), { x: b.pos.x - 60, z: a.z }); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2.2); }
       _cineStep(0, 1.1, () => _cineText('「飛升之門，就在眼前。只差最後一把鑰匙……」')); _cineStep(1, 2.6, () => { if (world.setTaiyiDark) world.setTaiyiDark(3); _tyFx('tyAscend', b.pos, 8, { scale: 1.4 }); AUDIO.bossCharge(true); AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = 7; _cineText('🌌 「門不開——那本座，就自己做這片天！」'); }); _cineStep(2, 4.6, () => { AUDIO.bossHeavySlam(); AUDIO.bellToll(); _cineText('星河倒灌進他的身體。整片天空，睜開了眼睛。'); }); _cineStep(3, 7, () => { _tyFx('tyNova', _tjV(b.pos.x + 60, a.y, a.z), 2.4, { scale: 0.7 }); AUDIO.bossHeavySlam(); AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = 9; _cineText('👁️ 第三階段——【偽天道】'); });
@@ -30470,7 +30479,7 @@
   function _fillVitals() { const s = getComputedStats(); if (player.dead) return; player.hp = s.maxHp; player.energy = s.maxEnergy; }
 
   // ── 武器【父親的傳承劍】：手上的劍模型（數值加成在 data.js）──
-  const fatherOwned = () => { const w = state.equipped && state.equipped.weapon; return Boolean(w && w.isFatherSword); }; let faHand = null;
+  const fatherOwned = () => { const w = _worn().weapon; return Boolean(w && w.isFatherSword); }; let faHand = null;
   function updateFatherSword(dt, elapsed) {
     const on = fatherOwned() && !player.dead, md = player.meshData, el = md && md.armR && md.armR.elbow; if (!on || !el) { if (faHand && faHand.on) { faHand.on = false; faHand.g.visible = false; syncPlayerEquipmentVisuals(); } return; }
     if (!faHand || faHand.el !== el) { const g = new THREE.Group(), t = new THREE.Group(), o = window.Entities3D.createFatherSwordMesh(); t.rotation.y = Math.PI / 2; o.rotation.set(-Math.PI / 2, 0, 0); o.scale.setScalar(2.25); o.position.set(0, 0.36, 0); t.add(o); g.add(t); el.add(g); faHand = { el, g, o }; }
@@ -30479,7 +30488,7 @@
   // ── 正道成聖：數值 ×10 在 getComputedStats；這裡管腦後金輪、出招金環、命中金痕 ──
   let saintM = null, saintCd = 0; const saintAt = { x: 0, z: 0, d: 0, mv: 0 };
   function updateSaint(dt, elapsed) {
-    saintCd = Math.max(0, saintCd - dt); if (window.Taiyi3D && player.meshData && Boolean(player.meshData._sage && player.meshData._sage.on) !== Boolean(state.saint)) syncPlayerEquipmentVisuals(); if (!state.saint || player.dead) { if (saintM) { _mzRel(saintM.mesh); saintM = null; } return; } if (!saintM) saintM = { mesh: bossFxMesh('TySaint', player.pos, 1), c: 0 };
+    saintCd = Math.max(0, saintCd - dt); if (window.Taiyi3D && player.meshData && Boolean(player.meshData._sage && player.meshData._sage.on) !== (Boolean(state.saint) && !_tyBare())) syncPlayerEquipmentVisuals(); if (!state.saint || _tyBare() || player.dead) { if (saintM) { _mzRel(saintM.mesh); saintM = null; } return; } if (!saintM) saintM = { mesh: bossFxMesh('TySaint', player.pos, 1), c: 0 };
     const o = saintM; o.c += ((player.attackTimer > 0 || player.castingTimer > 0 ? 1 : 0) - o.c) * Math.min(1, dt * 9); o.mesh.visible = !player.wolfForm; o.mesh.position.copy(player.pos); o.mesh.rotation.y = player.rotY; o.mesh.userData.anim(0.6, elapsed, o.c);
     const A = saintAt, mx = player.pos.x - A.x, mz = player.pos.z - A.z, m = Math.hypot(mx, mz); A.x = player.pos.x; A.z = player.pos.z; A.mv += ((dt > 0 && m / dt > 2 ? 1 : 0) - A.mv) * Math.min(1, dt * 8); if (window.Taiyi3D) window.Taiyi3D.sageTick(player.meshData, elapsed, dt, o.c, A.mv); if (m > 6) A.d = 0; else A.d += m;
     if (A.d > 1.5 && !player.wolfForm && !player.swordFlight && !(player.flightAltOffset > 0.3)) { A.d = 0; A.s = -(A.s || 1); spawnBossVfx('tyLotus', _tjV(player.pos.x + Math.cos(player.rotY) * 0.22 * A.s, player.pos.y, player.pos.z - Math.sin(player.rotY) * 0.22 * A.s), 1.5, { rotY: Math.random() * 6 }); } // 步步生蓮
@@ -30487,7 +30496,7 @@
   // 招式真的放出去了才算（能量或冷卻有變動）
   const _saintSig = () => { let s = player.energy * 1.7; for (const k in player) if (typeof player[k] === 'number' && /cooldown|timer/i.test(k)) s += player[k]; for (const k in zxSkCd) s += zxSkCd[k]; return s; };
   function _saintCast() { spawnBossVfx('tySaintCast', _tjV(player.pos.x, player.pos.y, player.pos.z), 0.95, { rotY: player.rotY }); }
-  function _saintMark(p, text) { // 傷害數字跳出來的地方，留一道金痕
+  function _saintMark(p, text) { if (_tyBare()) return false; // 傷害數字跳出來的地方，留一道金痕
     if (!/^[^\d+]{0,6}-?[\d,]+[!！]*$/.test(text) || Math.abs(p.x - player.pos.x) + Math.abs(p.z - player.pos.z) < 0.7) return false; if (saintCd <= 0) { saintCd = 0.08; const d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); spawnBossVfx('tyGold', _tjV(p.x, p.y - 1.2, p.z), 0.5, { a: Math.atan2(p.x - player.pos.x, p.z - player.pos.z), t: Math.random() * 2.4 - 1.2, scale: Math.min(2.6, 0.7 + d * 0.05) }); } return true;
   }
 
@@ -30504,7 +30513,7 @@
     for (let i = divPalms.length - 1; i >= 0; i--) { const o = divPalms[i], W = 0.9; o.age += dt; const sx = Math.sin(o.a), sz = Math.cos(o.a), k = _sm(o.age / 0.6); o.mesh.rotation.set(-Math.PI / 2, o.a, 0); o.mesh.scale.setScalar(20 * (0.5 + 0.5 * k)); if (o.age < W) { o.mesh.userData.anim(k, o.age, k); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, k); } else { if (!o.go) { o.go = 1; AUDIO.bossHeavySlam(); AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = 4; } o.d += 240 * dt; o.mesh.userData.anim(Math.min(1, (DIV_PALM.len - o.d) / 50), o.age, 1); o.tr = (o.tr || 0) + dt; if (o.tr > 0.11 && o.d > 0) { o.tr = 0; spawnBossVfx('wxBurn', _tjV(o.x + sx * o.d, o.y, o.z + sz * o.d), 1.1, { rotY: o.a, w: DIV_PALM.half * 2 }); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 2); } _getAllAliveCombatTargets().forEach((T) => { if (T.ref.alive === false || o.hit.has(T.ref)) return; const ex = T.pos.x - o.x, ez = T.pos.z - o.z, al = ex * sx + ez * sz; if (al > -8 && al <= o.d && Math.abs(ex * sz - ez * sx) < DIV_PALM.half + T.radius && Math.abs(T.pos.y - o.y) < 90) { o.hit.add(T.ref); T.hit(o.dmg); spawnBossVfx('tjBlast', _tjV(T.pos.x, T.pos.y, T.pos.z), 0.8, { scale: 0.7 }); } }); } o.mesh.position.set(o.x + sx * o.d, o.y + 44, o.z + sz * o.d); if (o.d > DIV_PALM.len) { _mzRel(o.mesh); divPalms.splice(i, 1); } }
   }
   // ── 神靴【龍鞋】：衝刺距離約 2.4 倍，金龍虛影裹身 ──
-  const _dragonShoes = () => { const e = state.equipped && state.equipped.boots; return Boolean(e && e.isDragonShoes); }; let shoeDragon = null;
+  const _dragonShoes = () => { const e = _worn().boots; return Boolean(e && e.isDragonShoes); }; let shoeDragon = null;
   function updateDragonShoes(dt, elapsed) {
     const on = player.dashTimer > 0 && _dragonShoes() && !player.dead; if (on && !shoeDragon) { shoeDragon = { mesh: bossFxMesh('HeroDragon', player.pos, 1.25), k: 0 }; shoeDragon.mesh.rotation.order = 'YXZ'; }
     if (!shoeDragon) return; const o = shoeDragon; o.k += (on ? dt * 9 : -dt * 3.2); if (on) o.a = Math.atan2(player.dashDir.x, player.dashDir.z); if (o.k <= 0) { _mzRel(o.mesh); shoeDragon = null; return; } o.k = Math.min(1, o.k); if (on) o.p = player.pos.clone(); else if (o.p) { o.p.x += Math.sin(o.a) * 60 * dt; o.p.z += Math.cos(o.a) * 60 * dt; o.p.y += 14 * dt; } o.mesh.position.set(o.p.x + Math.sin(o.a) * 2.6, o.p.y + 1.7, o.p.z + Math.cos(o.a) * 2.6); o.mesh.rotation.set(on ? 0 : -0.25, o.a, 0); o.mesh.userData.anim(elapsed * 1.6, on ? 0.9 : 0.3, o.k * 0.72);
@@ -30529,7 +30538,7 @@
   const zxFly = []; let zxFused = null, zxMerge = 0, zxTick = 0; const zxQi = [];
   // 型態（state.zhuxianForm）：0 環身（預設）、1 執劍（手持誅，另外三劍在旁邊飛）、2 合一（平時環身，戰鬥時四劍合入手中，揮劍放出帝劍劍氣）
   const ZX_FORMS = ['環身', '執劍', '合一'], ZX_HAND = ['playerTridentGroup', 'playerPanguAxeGroup', 'playerWanHuoSwordGroup', 'playerIceSpecialSwordGroup', 'swordGroup'];
-  let zxHand = null, zxAtk = 0, zxAtkCd = 0, zxHot = 0; const zxOwned = () => { const w = state.equipped && state.equipped.weapon; return Boolean(w && w.isZhuxianSwords); };
+  let zxHand = null, zxAtk = 0, zxAtkCd = 0, zxHot = 0; const zxOwned = () => { const w = _worn().weapon; return Boolean(w && w.isZhuxianSwords); };
   function cycleZhuxianForm() {
     if (!zxOwned()) { showToast(state.zhuxianSwordsUnlocked ? '要先從背包（B）裝備【誅仙四劍】才能切換型態！' : '尚未取得【誅仙四劍】！（擊敗天機閣主・墨子淵獲得）', 'warn'); return; }
     state.zhuxianForm = ((state.zhuxianForm || 0) + 1) % 3; showToast(['⚔️ 【誅仙四劍・環身】四劍環繞護身，自動斬敵！', '🗡️ 【誅仙四劍・執劍】誅劍在手，戮、絕、陷伴飛出擊！', '⚔️ 【誅仙四劍・合一】平時環身，戰鬥時四劍合入手中！'][state.zhuxianForm], 'gold');

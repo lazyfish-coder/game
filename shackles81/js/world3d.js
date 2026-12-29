@@ -513,7 +513,7 @@ window.World3D = (() => {
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeatX, repeatY);
-    return tex;
+    tex.name = 'avg#464846'; return tex;
   }
 
   function createHallFloorTexture() {
@@ -545,6 +545,7 @@ window.World3D = (() => {
   //   材質類型寫在材質的 name：'d:石材類型'（見 WD_TYPES）；沒寫的依顏色自動判斷；'d:none' 不套用
   // --------------------------------------------------------------------------
   const WD_TYPES = { block: 0, pave: 1, soil: 2, sand: 3, wood: 4, metal: 5, roof: 6, ice: 7, rock: 8, cloth: 9, leaf: 10, plaster: 11, floor: 12 };
+  const WD_HD = typeof window !== 'undefined' && window.GAME_DEVICE === 'mobile' ? 1 : 3; // 場地圖案的解析度倍率；手機維持原尺寸省記憶體
   let _wdTex = null;
   const _wdCol = (h) => ({ value: THREE.Color ? new THREE.Color(h) : null });
   const _wdU = { uWDt: { value: null }, uWDTime: { value: 0 }, uSkT: _wdCol(0x1d2a48), uSkG: _wdCol(0xc0673a), uSkF: _wdCol(0x2a3044) }; // uSk*：天頂／光暈／地平線色，供反射使用
@@ -578,70 +579,112 @@ window.World3D = (() => {
     _wdU.uWDt.value = t; return (_wdTex = t);
   }
 
-  // 每種材質回傳 vec2(高度 0..1, 亮度係數)；q＝沿表面的公尺座標，up＝是否朝上的面
+  // 每種材質寫出 h＝高度(公尺)、c＝亮度、moss、snow、wdTn＝色偏；q＝沿表面的公尺座標，up＝朝上的面，wdP＝一個像素涵蓋幾公尺（遠處用來淡掉細縫）
   const _WD_FN = {
-    block: 'vec4 a = T(q * 0.105), n = T(q * 0.031); h = a.b * 0.8 + n.r * 0.35; c = mix(0.42, 1.0, smoothstep(0.0, 0.5, a.b)) * (0.72 + a.b * 0.42) * (0.66 + n.r * 0.68); moss = smoothstep(0.55, 0.75, n.r) * (1.0 - smoothstep(0.0, 0.7, a.b)) * 0.7;',
-    pave: 'vec4 a = T(q * 0.062), n = T(q * 0.023), g = T(q * 0.21), f = T(q * 0.017 + 0.4); float ck = smoothstep(0.0, 0.05, f.g + step(n.r, 0.5)); h = a.b * 0.7 + g.r * 0.4 + ck * 0.2; c = mix(0.5, 1.0, smoothstep(0.0, 0.5, a.b)) * mix(0.6, 1.0, ck) * (0.66 + a.b * 0.46) * (0.62 + n.r * 0.76) * (0.78 + g.r * 0.44); moss = smoothstep(0.52, 0.72, n.r) * (1.0 - smoothstep(0.1, 0.8, a.b)) * 0.55;',
-    floor: 'vec4 a = T(q * 0.04), n = T(q * 0.017), g = T(q * 0.19); h = a.b * 0.55 + g.r * 0.3 + min(a.g * 3.0, 1.0) * 0.35; c = mix(0.55, 1.0, smoothstep(0.0, 0.4, a.b)) * mix(0.68, 1.0, smoothstep(0.0, 0.16, a.g)) * (0.72 + n.r * 0.56) * (0.84 + g.r * 0.32);',
-    soil: 'vec4 a = T(q * 0.19), n = T(q * 0.027), g = T(q * 0.071), f = T(q * 0.61); h = a.r * 0.9 + f.r * 0.4 + g.r * 0.5; c = (0.48 + n.r) * (0.5 + a.r * 0.68 + f.r * 0.34); moss = smoothstep(0.42, 0.58, n.r + (a.r - 0.5) * 0.35 + (f.r - 0.5) * 0.15) * 0.85;',
-    sand: 'vec4 n = T(q * 0.012), g = T(q * 0.24); float w = sin((q.y + n.r * 26.0 + q.x * 0.22) * 2.1), w2 = sin((q.y * 0.6 - q.x * 0.35 + n.r * 40.0) * 0.55); h = w * 0.16 + w2 * 0.3 + g.r * 0.3 + 0.5; c = (0.74 + n.r * 0.5) * (0.93 + w * 0.05 + w2 * 0.05) * (0.88 + g.r * 0.24);',
-    wood: 'vec2 s = up ? q : q; vec4 a = T(s * vec2(0.36, 0.11)), n = T(q * 0.05); float pl = abs(fract(s.x * 1.35) - 0.5) * 2.0; h = a.a * 0.75 + smoothstep(1.0, 0.9, pl) * 0.4; c = (0.5 + a.a * 0.95) * (0.72 + n.r * 0.56) * mix(0.55, 1.0, smoothstep(1.0, 0.93, pl));',
-    metal: 'vec4 a = T(q * 0.27), n = T(q * 0.06); h = a.a * 0.22 + a.r * 0.3; c = (0.74 + n.r * 0.5) * (0.88 + a.a * 0.24);',
-    roof: 'vec3 hn = vWN; vec2 d = normalize(hn.xz + 1e-4); float u2 = abs(hn.y) > 0.985 ? vWP.x : dot(vWP.xz, vec2(-d.y, d.x)), v2 = abs(hn.y) > 0.985 ? vWP.z : vWP.y / max(0.25, sqrt(1.0 - hn.y * hn.y)); float ff = clamp(fwidth(u2) * 2.2, 0.0, 1.0), rb = mix(abs(fract(u2 * 1.15) - 0.5) * 2.0, 0.62, ff), rw = mix(fract(v2 * 1.1), 0.5, clamp(fwidth(v2) * 2.2, 0.0, 1.0)); vec4 n = T(q * 0.05), g = T(vec2(floor(u2 * 1.15), floor(v2 * 1.1)) * 0.137); h = (1.0 - rb * rb) * 0.9 + rw * 0.3; c = (0.42 + (1.0 - rb * rb) * 0.85) * (0.78 + rw * 0.3) * (0.68 + n.r * 0.5 + g.r * 0.2); moss = smoothstep(0.56, 0.74, n.r) * rb * 0.6;',
-    ice: 'vec4 a = T(q * 0.034), n = T(q * 0.011), g = T(q * 0.13); float k = 1.0 - smoothstep(0.0, 0.1, a.g), k2 = 1.0 - smoothstep(0.0, 0.07, g.g); h = n.r * 0.4 + g.r * 0.25 - k * 0.3; float sn = smoothstep(0.47, 0.6, n.r + (g.r - 0.5) * 0.3); c = (0.72 + n.r * 0.5) + k * 0.6 + k2 * 0.14; snow = sn * 0.75;',
-    rock: 'vec4 a = T(q * 0.047), n = T(q * 0.013), g = T(q * 0.19), f = T(vec2(q.x * 0.03, q.y * 0.11)); float rg = 1.0 - abs(a.r * 2.0 - 1.0), st = up ? 0.5 : f.r; float ck = smoothstep(0.0, 0.09, a.g); h = rg * 0.7 + g.r * 0.45 + st * 0.7 + ck * 0.15; c = mix(0.72, 1.0, ck) * (0.42 + n.r * 0.55 + rg * 0.28) * (0.76 + g.r * 0.48) * (0.72 + st * 0.56); moss = up ? smoothstep(0.42, 0.6, a.r) * 0.8 : smoothstep(0.55, 0.72, n.r) * 0.4;',
-    cloth: 'vec4 n = T(q * 0.05), g = T(q * 0.4); vec2 wv = sin(q * 26.0); float dm = length(fract(q * 0.42) - 0.5), or = smoothstep(0.03, 0.0, abs(dm - 0.34)) + smoothstep(0.03, 0.0, abs(dm - 0.2)) + smoothstep(0.09, 0.06, dm); h = g.a * 0.3 + or * 0.25; c = (0.74 + n.r * 0.44) * (0.96 + wv.x * wv.y * 0.05) * (1.0 + or * 0.13) * (0.9 + g.a * 0.18);',
-    leaf: 'vec4 a = T(q * 0.31), n = T(q * 0.09), f = T(q * 0.83); float lf = min(f.g, 0.7) * 0.7 + a.r * 0.6; h = lf * 1.1 + n.r * 0.5; c = (0.2 + lf * 1.1) * (0.5 + n.r * 1.0);',
-    plaster: 'vec4 a = T(q * 0.08), n = T(q * 0.022); h = a.r * 0.4 + min(a.g * 4.0, 1.0) * 0.16; c = (0.7 + n.r * 0.48) * (0.88 + a.r * 0.24) * mix(0.8, 1.0, smoothstep(0.0, 0.05, a.g + step(0.5, n.r)));'
+    block: `vec4 g = T(q * 0.23), n = T(q * 0.031), m = T(q * 0.93), s = slab(q + (g.ra - 0.5) * 0.06, vec2(1.42, 0.6), 0.3); float e = s.x - smoothstep(0.52, 0.72, g.r) * 0.07 * s.z, sm = seam(e, 0.012), bv = smoothstep(0.0, 0.11, e);
+      h = sm * 0.02 + bv * 0.022 + s.w * 1.6 + g.r * 0.05 + m.r * 0.014; c = mix(0.36, 1.0, sm) * (0.84 + bv * 0.16) * (0.72 + s.y * 0.46) * (0.64 + n.r * 0.7) * (0.74 + g.r * 0.5) * (0.86 + m.r * 0.28); wdTn = mix(vec3(1.07, 1.0, 0.9), vec3(0.92, 1.0, 1.1), s.z); moss = smoothstep(0.5, 0.72, n.r + (g.r - 0.5) * 0.3) * (1.0 - sm * 0.55 * bv) * 0.8;`,
+    pave: `vec4 g = T(q * 0.21), n = T(q * 0.023), f = T(q * 0.03 + 0.4), m = T(q * 0.87), s = slab(q + (g.ra - 0.5) * 0.05, vec2(1.95, 1.22), 0.42); float br = step(0.93, s.y), e = s.x - smoothstep(0.5, 0.7, g.r) * 0.09 * s.z, sm = seam(e, 0.014), bv = smoothstep(0.0, 0.1, e), ck = smoothstep(0.0, 0.05 + wdP * 0.3, f.g + step(s.z, 0.66));
+      h = sm * 0.02 + bv * 0.016 + s.w * 2.0 + g.r * 0.04 + m.r * 0.01 + ck * 0.014 - br * 0.03; c = mix(0.44, 1.0, sm) * (0.86 + bv * 0.14) * mix(0.55, 1.0, ck) * (0.76 + s.y * 0.4) * (0.62 + n.r * 0.74) * (0.72 + g.r * 0.54) * (0.86 + m.r * 0.28) * (1.0 - br * 0.22); wdTn = mix(vec3(1.08, 1.0, 0.88), vec3(0.91, 1.0, 1.1), s.z); moss = smoothstep(0.46, 0.68, n.r + (g.r - 0.5) * 0.4) * (1.0 - sm * bv * 0.86) * 0.85 + br * 0.4;`,
+    floor: `vec4 a = T(q * 0.045), n = T(q * 0.017), g = T(q * 0.19), m = T(q * 0.9), s = slab(q, vec2(2.4, 2.4), 0.0); float e = s.x - smoothstep(0.6, 0.76, g.r) * 0.05 * s.z, sm = seam(e, 0.007), bv = smoothstep(0.0, 0.05, e), vn = 1.0 - smoothstep(0.0, 0.09, a.g);
+      h = sm * 0.01 + bv * 0.007 + s.w * 0.8 + g.r * 0.012 + m.r * 0.002; c = mix(0.42, 1.0, sm) * (0.84 + s.y * 0.26) * (0.74 + n.r * 0.52) * (0.86 + g.r * 0.28) * (1.0 - vn * 0.2 * step(0.35, s.z)); wdTn = mix(vec3(1.04, 1.0, 0.95), vec3(0.95, 1.0, 1.06), s.z);`,
+    carve: `vec4 s = slab(q, vec2(2.3, 1.5), 0.3); float sm = seam(s.x, 0.007); vec4 a = T(q * 0.045), n = T(q * 0.017), g = T(q * 0.21), m = T(q * 0.87); float ck = smoothstep(0.0, 0.05 + wdP * 0.25, a.g + step(n.a, 0.52)); h = g.r * 0.03 + m.r * 0.008 + ck * 0.012 + sm * 0.008 + s.w * 0.6; c = mix(0.74, 1.0, sm) * (0.9 + s.y * 0.2) * mix(0.6, 1.0, ck) * (0.7 + n.r * 0.6) * (0.78 + g.r * 0.44) * (0.88 + m.r * 0.24);`,
+    arena: `vec2 d = q - uCen.xy; float r = length(d), an = atan(d.y, d.x) * 0.15915494; vec4 g = T(q * 0.21), n = T(q * 0.021), m = T(q * 0.87), a = T(q * 0.033); float ri = floor(r / 2.3), nn = max(6.0, floor((ri + 0.5) * 2.3 * 6.2832 / 3.3)), x = an * nn + hs(vec2(ri, 3.1)), ci = floor(x), fx = x - ci, fr2 = r / 2.3 - ri; ci = mod(ci + nn * 4.0, nn);
+      vec2 ee = vec2(min(fx, 1.0 - fx) * r * 6.2832 / nn, min(fr2, 1.0 - fr2) * 2.3); float k1 = hs(vec2(ci, ri)), k2 = hs(vec2(ri + 9.0, ci)), e = min(ee.x, ee.y) - smoothstep(0.5, 0.72, g.r) * 0.1 * k2, sm = seam(e, 0.016), bv = smoothstep(0.0, 0.12, e), ck = smoothstep(0.0, 0.06 + wdP * 0.3, a.g + step(k2, 0.6));
+      h = sm * 0.022 + bv * 0.018 + (k1 - 0.5) * 0.02 + g.r * 0.04 + m.r * 0.01 + ck * 0.014; c = mix(0.36, 1.0, sm) * mix(0.55, 1.0, ck) * (0.76 + k1 * 0.42) * (0.68 + n.r * 0.64) * (0.74 + g.r * 0.5) * (0.86 + m.r * 0.28); wdTn = mix(vec3(1.06, 1.0, 0.9), vec3(0.93, 1.0, 1.08), k2);`,
+    soil: `vec4 a = T(q * 0.19), n = T(q * 0.027), g = T(q * 0.071), f = T(q * 0.61), p2 = T(q * 1.07); vec2 pg = q / 0.17, pi = floor(pg); float pr = hs(pi), pw = 0.12 + 0.3 * hs(pi + 17.0); float gv = smoothstep(0.5, 0.64, g.r * 0.62 + a.r * 0.38), pb = smoothstep(pw, pw * 0.45, length((fract(pg) - 0.5 - (vec2(pr, hs(pi + 5.0)) - 0.5) * 0.36) * mix(vec2(0.75, 1.35), vec2(1.35, 0.8), pr)) + (f.r - 0.5) * 0.5) * step(0.68, fract(pr * 13.0)) * gv * (1.0 - smoothstep(0.03, 0.16, wdP)); h = a.r * 0.08 + g.r * 0.12 + f.r * 0.03 + pb * 0.018;
+      c = 1.12 * (0.5 + n.r) * (0.5 + a.r * 0.66 + f.r * 0.36) * mix(1.0, 0.9 + pb * (0.35 + pr * 0.5), gv); wdTn = mix(vec3(1.0), vec3(1.1, 1.05, 1.02), gv * 0.8); moss = smoothstep(0.42, 0.58, n.r + (a.r - 0.5) * 0.35 + (f.r - 0.5) * 0.15) * 0.85 * (1.0 - gv * 0.7);`,
+    sand: `vec4 n = T(q * 0.012), g = T(q * 0.24), m = T(q * 0.9), b = T(q * 0.043); float wv = q.y * 0.9 + q.x * 0.42 + n.r * 11.0 + b.r * 2.6, f1 = fract(wv * 1.7), r1 = f1 < 0.7 ? f1 / 0.7 : (1.0 - f1) / 0.3, k1 = (1.0 - smoothstep(0.04, 0.2, wdP)) * smoothstep(0.36, 0.56, b.r + (g.r - 0.5) * 0.3), f2 = fract(wv * 0.13), r2 = f2 < 0.74 ? f2 / 0.74 : (1.0 - f2) / 0.26; r2 = r2 * r2 * (3.0 - 2.0 * r2);
+      h = r1 * 0.04 * k1 + r2 * 0.34 + g.r * 0.05 + m.r * 0.012; c = (0.68 + n.r * 0.56) * (0.84 + r2 * 0.22) * (0.94 + (r1 - 0.4) * 0.16 * k1) * (0.84 + g.r * 0.32) * (0.9 + m.r * 0.2); wdTn = mix(vec3(0.95, 0.97, 1.04), vec3(1.05, 1.0, 0.94), r2);`,
+    snow: `vec4 n = T(q * 0.013), g = T(q * vec2(0.05, 0.16)), m = T(q * 0.83), b = T(q * 0.034); float wv = q.y * 0.8 - q.x * 0.5 + n.r * 14.0 + b.r * 4.0, f2 = fract(wv * 0.11), r2 = f2 < 0.72 ? f2 / 0.72 : (1.0 - f2) / 0.28; r2 = r2 * r2 * (3.0 - 2.0 * r2); float ic = smoothstep(0.60, 0.68, n.r + (b.r - 0.5) * 0.45), ck = 1.0 - smoothstep(0.0, 0.08, b.g);
+      h = (r2 * 0.42 + g.r * 0.16 + m.r * 0.015) * (1.0 - ic * 0.85); c = (0.8 + r2 * 0.2) * (0.84 + g.r * 0.3) * (0.95 + m.r * 0.1); vec2 gl = floor(q * 17.0); float sp = step(0.988, hs(gl)) * step(0.35, fract(hs(gl + 4.0) * 7.0 + dot(wdV, vec3(9.0, 5.0, 7.0)))) * (1.0 - smoothstep(0.012, 0.05, wdP)); c += sp * 1.1 * (1.0 - ic); wdTn = mix(mix(vec3(0.82, 0.93, 1.12), vec3(1.03, 1.01, 0.99), r2), vec3(0.40, 0.68, 0.92) * (0.8 + ck * 0.9), ic * 0.8);`,
+    wood: `float pi = floor(q.x / 0.72), pf = q.x / 0.72 - pi, k = hs(vec2(pi, 1.7)), ly = q.y / 3.4 + k * 5.0, li = floor(ly), lf = ly - li, k2 = hs(vec2(pi, li)), e = min(min(pf, 1.0 - pf) * 0.72, min(lf, 1.0 - lf) * 3.4), sm = seam(e, 0.005); vec4 a = T(q * vec2(0.36, 0.11) + k2), n = T(q * 0.05), g = T(q * vec2(0.9, 0.2) + k2 * 3.0); float nl = length(vec2(abs(pf - 0.5) * 0.72 - 0.2, min(lf, 1.0 - lf) * 3.4 - 0.12));
+      h = sm * 0.014 + a.a * 0.014 + g.a * 0.005 + (k2 - 0.5) * 0.008; c = (0.46 + a.a * 0.82 + g.a * 0.2) * (0.72 + n.r * 0.56) * mix(0.42, 1.0, sm) * (0.8 + k2 * 0.4) * mix(0.45, 1.0, max(smoothstep(0.012, 0.022, nl), smoothstep(0.01, 0.04, wdP))); wdTn = mix(vec3(1.06, 1.0, 0.92), vec3(0.95, 1.0, 1.05), k);`,
+    metal: `vec4 a = T(q * 0.27), n = T(q * 0.06), m = T(q * 0.8); h = a.a * 0.004 + a.r * 0.012 + m.r * 0.004; c = (0.72 + n.r * 0.52) * (0.86 + a.a * 0.24) * (0.9 + m.r * 0.2); wdTn = mix(vec3(1.0), vec3(0.72, 0.96, 0.9), smoothstep(0.56, 0.74, n.r + (a.r - 0.5) * 0.4) * 0.45);`,
+    roof: `vec3 wp = vWP + wdO, hn = vWN; vec2 d = normalize(hn.xz + 1e-4); float u2 = abs(hn.y) > 0.985 ? wp.x : dot(wp.xz, vec2(-d.y, d.x)), v2 = abs(hn.y) > 0.985 ? wp.z : wp.y / max(0.25, sqrt(1.0 - hn.y * hn.y)); float ff = clamp(wdP * 2.4, 0.0, 1.0), rb = mix(abs(fract(u2 * 1.6) - 0.5) * 2.0, 0.62, ff), fv = fract(v2 * 1.7), rw = mix(fv, 0.5, ff), id = hs(vec2(floor(u2 * 1.6), floor(v2 * 1.7))); vec4 n = T(q * 0.05), g = T(q * 0.4);
+      h = (1.0 - rb * rb) * 0.07 + rw * 0.03 + id * 0.012 * (1.0 - ff) + g.r * 0.01; c = (0.4 + (1.0 - rb * rb) * 0.85) * (0.74 + rw * 0.34) * mix(1.0, 0.72 + id * 0.5, 1.0 - ff) * (0.64 + n.r * 0.6) * (0.86 + g.r * 0.28); moss = smoothstep(0.54, 0.74, n.r) * (0.35 + rb * 0.65) * 0.7;`,
+    ice: `vec4 a = T(q * 0.034), n = T(q * 0.011), g = T(q * 0.13), m = T(q * 0.8); vec2 pv = up ? wdV.xz / max(0.3, -wdV.y) : vec2(0.0); vec4 d1 = T((q + pv * 0.35) * 0.041 + 0.3), d2 = T((q + pv * 1.1) * 0.027 + 0.6); float k = 1.0 - smoothstep(0.0, 0.05 + wdP * 0.2, a.g), k2 = 1.0 - smoothstep(0.0, 0.05, g.g), k3 = 1.0 - smoothstep(0.0, 0.12, d1.g), k4 = 1.0 - smoothstep(0.0, 0.16, d2.g);
+      float sn = smoothstep(0.5, 0.62, n.r + (g.r - 0.5) * 0.34 + (a.r - 0.5) * 0.3); h = g.r * 0.02 - k * 0.02 + sn * (0.05 + g.r * 0.1 + m.r * 0.02); c = (0.58 + n.r * 0.4 + d1.r * 0.3) + k * 0.7 + k2 * 0.1 + k3 * 0.3 + k4 * 0.2 + smoothstep(0.72, 0.8, d2.r) * 0.25; wdTn = mix(vec3(0.86, 1.0, 1.08), vec3(1.0), k); snow = sn * 0.88;`,
+    rock: `vec4 a = T(q * 0.047), n = T(q * 0.013), g = T(q * 0.19), f = T(vec2(q.x * 0.03, q.y * 0.11)), m = T(q * 0.71); float rg = 1.0 - abs(a.r * 2.0 - 1.0), st = up ? 0.5 : f.r, ck = smoothstep(0.0, 0.07 + wdP * 0.1, a.g), c2 = smoothstep(0.0, 0.1, g.g); h = rg * 0.14 + g.r * 0.09 + st * 0.16 + ck * 0.03 + m.r * 0.03 + c2 * 0.012;
+      c = mix(0.62, 1.0, ck) * mix(0.84, 1.0, c2) * (0.42 + n.r * 0.55 + rg * 0.28) * (0.74 + g.r * 0.5) * (0.72 + st * 0.56) * (0.84 + m.r * 0.32); wdTn = mix(vec3(1.07, 1.0, 0.92), vec3(0.93, 1.0, 1.08), f.a); moss = up ? smoothstep(0.42, 0.6, a.r) * 0.8 : smoothstep(0.55, 0.72, n.r) * 0.4;`,
+    cloth: `vec4 n = T(q * 0.05), g = T(q * 0.4); float wf = 1.0 - smoothstep(0.008, 0.035, wdP); vec2 wv = sin(q * 120.0) * wf, t = fract(q * 0.42) - 0.5, t2 = fract(q * 0.42 + 0.5) - 0.5; float r = length(t), a = atan(t.y, t.x), pt = 0.2 + 0.055 * cos(a * 8.0), aw = 0.012 + wdP * 0.42, or = smoothstep(aw, 0.0, abs(r - pt)) + smoothstep(aw, 0.0, abs(r - 0.33)) + smoothstep(0.07 + aw, 0.07 - aw, r) + smoothstep(aw, 0.0, abs(length(t2) - 0.09 - 0.03 * cos(atan(t2.y, t2.x) * 4.0))) + smoothstep(aw * 0.7, 0.0, abs(abs(t.x) + abs(t.y) - 0.47)) * 0.6; or = min(or, 1.0) * (1.0 - smoothstep(0.06, 0.3, wdP));
+      h = g.a * 0.004 + or * 0.008 + (wv.x * wv.y) * 0.0012 + n.r * 0.05; c = (0.74 + n.r * 0.44) * (0.96 + wv.x * wv.y * 0.08) * (1.0 + or * 0.3) * (0.9 + g.a * 0.18); wdTn = mix(vec3(1.0), vec3(1.12, 1.16, 0.95), or * 0.6);`,
+    leaf: 'vec4 a = T(q * 0.31), n = T(q * 0.09), f = T(q * 0.83); float lf = min(f.g, 0.7) * 0.7 + a.r * 0.6; h = lf * 0.09 + n.r * 0.04; c = (0.2 + lf * 1.1) * (0.5 + n.r * 1.0);',
+    plaster: `vec4 a = T(q * 0.08), n = T(q * 0.022), g = T(q * 0.33), m = T(q * 0.9); float ck = smoothstep(0.0, 0.05, a.g + step(0.5, n.r)), ex = up || wdS > 0.42 ? 0.0 : smoothstep(0.80 - uMoss * 0.1, 0.82 - uMoss * 0.1, n.r + (g.r - 0.5) * 0.2); h = a.r * 0.03 + g.r * 0.014 + m.r * 0.004 + ck * 0.006; c = (0.7 + n.r * 0.46) * (0.86 + a.r * 0.26) * (0.92 + g.r * 0.16) * mix(0.78, 1.0, ck);
+      if (ex > 0.0) { vec4 s = slab(q, vec2(0.46, 0.15), 0.0); float sm = seam(s.x, 0.008); h = mix(h, sm * 0.012 - 0.03 + g.r * 0.01, ex); c = mix(c, mix(0.35, 1.0, sm) * (0.5 + s.y * 0.34), ex); wdTn = mix(wdTn, vec3(1.0, 0.86, 0.76), ex); }`
   };
-  const _WD_BUMP = { block: 0.85, pave: 0.6, floor: 0.6, soil: 0.75, sand: 0.7, wood: 0.6, metal: 0.25, roof: 1, ice: 0.5, rock: 1.3, cloth: 0.35, leaf: 1.1, plaster: 0.4 };
+  const _WD_BUMP = { inlay: 0, floor: 0.8, leaf: 1.2, metal: 0.9 };
+  _wdU.uMoss = { value: 1 }; _wdU.uHQ = { value: 1 }; _wdU.uWet = { value: 0 };
 
   // 各材質的飽和度壓縮、污漬、反射強度：漆、布、沙不會再像塑膠
-  const _WD_LOOK = { block: [.5, .5, .1], pave: [.5, .45, .3], soil: [.3, .3, .05], sand: [.42, .3, 0], wood: [.3, .5, .1], metal: [.34, .55, 1], roof: [.45, .55, .3], ice: [.45, .2, .8], rock: [.45, .5, .08], cloth: [.42, .5, 0], leaf: [.35, .3, .05], plaster: [.52, .6, .1], floor: [.45, .45, .55], inlay: [.5, .8, 0] };
+  const _WD_LOOK = { block: [.5, .5, .1], pave: [.5, .45, .3], soil: [.3, .3, .05], sand: [.56, .3, 0], snow: [.3, .12, .1], wood: [.3, .5, .1], metal: [.34, .5, 1], roof: [.45, .55, .3], ice: [.45, .2, .8], rock: [.45, .5, .08], cloth: [.42, .4, 0], leaf: [.35, .3, .05], plaster: [.52, .5, .1], floor: [.45, .45, .6], carve: [.24, .2, .36], arena: [.36, .45, .3], inlay: [.5, .8, 0] };
   function _wdPatch(m, type) {
     if (m.userData.wd || !(_WD_FN[type] || type === 'inlay')) return;
-    m.userData.wd = type; m.extensions = { derivatives: true }; const std = m.type === 'MeshStandardMaterial', basic = m.type === 'MeshBasicMaterial', lam = m.type === 'MeshLambertMaterial', lit = std || lam, mossy = /block|pave|soil|roof|rock/.test(type) && !basic, [sat, grime, refl] = _WD_LOOK[type], f1 = (v) => v.toFixed(3);
-    if (/soil|sand|ice/.test(type) && m.map && m.map.wrapS === THREE.RepeatWrapping) { m.map.wrapS = m.map.wrapT = THREE.MirroredRepeatWrapping; m.map.needsUpdate = true; } // 鏡像重複，消除貼圖接縫
+    if (m.map && /^avg#/.test(m.map.name || '')) { m.color.multiply(new THREE.Color(parseInt(m.map.name.slice(4), 16))); m.map = null; } // 舊的重複石磚貼圖改由著色器逐塊畫
+    if (type === 'floor' && m.map) type = 'carve';
+    m.userData.wd = type; m.extensions = { derivatives: true }; const std = m.type === 'MeshStandardMaterial', basic = m.type === 'MeshBasicMaterial', lam = m.type === 'MeshLambertMaterial', lit = std || lam, mossy = /block|pave|soil|roof|rock/.test(type) && !basic, wet = /pave|soil|arena|carve/.test(type), relief = !!m.map && /carve|arena|inlay|pave/.test(type), [sat, grime, refl] = _WD_LOOK[type], f1 = (v) => v.toFixed(3), bk = _WD_BUMP[type] === undefined ? 1 : _WD_BUMP[type];
+    if (/soil|sand|ice|snow/.test(type) && m.map && m.map.wrapS === THREE.RepeatWrapping) { m.map.wrapS = m.map.wrapT = THREE.MirroredRepeatWrapping; m.map.needsUpdate = true; } // 鏡像重複，消除貼圖接縫
+    if (m.map && m.map.image) { m.map.anisotropy = Math.max(8, m.map.anisotropy || 1); m.map.needsUpdate = true; } // 斜看也清楚
     if (lam) { m.defines = Object.assign(m.defines || {}, { STANDARD: '' }); }
     m.onBeforeCompile = (sh) => {
-      if (lam) { const L = THREE.ShaderLib.standard; sh.vertexShader = L.vertexShader; sh.fragmentShader = L.fragmentShader; sh.uniforms.roughness = { value: type === 'metal' ? 0.42 : type === 'floor' ? 0.62 : 0.9 }; sh.uniforms.metalness = { value: type === 'metal' ? 0.6 : 0 }; } // Lambert 只在頂點打光，改走逐像素
-      Object.assign(sh.uniforms, _wdU);
+      if (lam) { const L = THREE.ShaderLib.standard; sh.vertexShader = L.vertexShader; sh.fragmentShader = L.fragmentShader; sh.uniforms.roughness = { value: type === 'metal' ? 0.42 : /floor|carve/.test(type) ? 0.62 : 0.9 }; sh.uniforms.metalness = { value: type === 'metal' ? 0.6 : 0 }; } // Lambert 只在頂點打光，改走逐像素
+      Object.assign(sh.uniforms, _wdU); sh.uniforms.uCen = { value: m.userData.cen || new THREE.Vector4() }; sh.uniforms.uMt = { value: relief && m.map.image ? 1.6 / (m.map.image.width || 512) : 0 };
       sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
         { vec4 wq = vec4(transformed, 1.0); vec3 wn = normal;
         #ifdef USE_INSTANCING
           wq = instanceMatrix * wq; wn = mat3(instanceMatrix) * wn;
         #endif
         vWP = (modelMatrix * wq).xyz; vWN = normalize(mat3(modelMatrix) * wn); }`);
-      sh.fragmentShader = `uniform sampler2D uWDt; uniform vec3 uSkT, uSkG, uSkF; varying vec3 vWP; varying vec3 vWN; float wdH; float wdC; float wdF; float wdW;
+      sh.fragmentShader = `uniform sampler2D uWDt; uniform vec3 uSkT, uSkG, uSkF; uniform float uMoss, uHQ, uWet, uMt; uniform vec4 uCen; varying vec3 vWP; varying vec3 vWN; float wdC, wdF, wdW, wdP, wdS, wdD = 0.0, wdA = 0.0; vec3 wdG = vec3(0.0), wdTn = vec3(1.0), wdV, wdO = vec3(0.0);
         #define T(p) texture2D(uWDt, p)
-        void wd(vec2 q, bool up, out float h, out float c, out float moss, out float snow) { h = 0.0; c = 1.0; moss = 0.0; snow = 0.0; ${_WD_FN[type] || 'vec4 a = T(q * 0.09); h = a.r; c = 0.7 + a.r * 0.5;'} }
+        float hs(vec2 p) { vec3 a = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
+        float seam(float e, float w) { return mix(smoothstep(w - 0.004, w + 0.014 + wdP * 1.4, e), 0.9, clamp(wdP * 7.0 - 0.2, 0.0, 1.0)); }
+        vec4 slab(vec2 q, vec2 z, float sp) { // 一塊塊石板：離邊緣幾公尺、兩個亂數、微微傾斜的高度
+          float r = floor(q.y / z.y), x = q.x / z.x + hs(vec2(r, 7.3)), c = floor(x), f = x - c, k = hs(vec2(c, r)), w = 1.0;
+          if (k < sp) { float s = 0.34 + 0.32 * fract(k * 37.0); if (f < s) { w = s; f /= s; } else { w = 1.0 - s; f = (f - s) / w; c += 0.5; } }
+          float fy = q.y / z.y - r, k1 = hs(vec2(c * 7.0 + 3.0, r + 3.7)), k2 = hs(vec2(r + 9.1, c * 5.0 + 1.0)); vec2 e = vec2(min(f, 1.0 - f) * w * z.x, min(fy, 1.0 - fy) * z.y); float R = min(0.08, z.y * 0.2), mn = min(e.x, e.y);
+          return vec4(mn > R ? mn : R - length(max(R - e, 0.0)), k1, k2, ((f - 0.5) * w * z.x * (k1 - 0.5) + (fy - 0.5) * z.y * (k2 - 0.5)) * 0.022 + (fract(k1 * 7.0) - 0.5) * 0.008); }
+        void wd(vec2 q, bool up, out float h, out float c, out float moss, out float snow) { h = 0.0; c = 1.0; moss = 0.0; snow = 0.0; ${_WD_FN[type] || 'vec4 a = T(q * 0.09); h = a.r * 0.02; c = 0.7 + a.r * 0.5;'} }
         ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        { vec3 an = abs(vWN); bool up = an.y > 0.72; vec2 q = up ? vWP.xz : (an.x > an.z ? vWP.zy : vWP.xy);
-          float h1, c1, mo, sn, h2, c2, m2, s2; wd(q, up, h1, c1, mo, sn);
-          float fd = exp(-length(vWP - cameraPosition) * ${/sand|soil|ice/.test(type) ? '0.012' : '0.016'}); wdF = fd;
-          wd(q + vec2(0.035, 0.06), up, h2, c2, m2, s2); float em = clamp((h1 - h2) * ${f1((_WD_BUMP[type] || 0.3) * (lit ? 1.1 : 2.2))}, -0.55, 0.55) * fd;
-          wdH = h1; wdC = c1; vec3 base = diffuseColor.rgb; float mxc = max(base.r, max(base.g, base.b)), mnc = min(base.r, min(base.g, base.b)), sa = (mxc - mnc) / (mxc + 0.001);
-          float lum = dot(base, vec3(0.3, 0.6, 0.1)); base = mix(base, vec3(lum), smoothstep(0.2, 0.9, sa) * ${f1(sat)}) * mix(1.0, 0.72, smoothstep(0.45, 1.0, mxc));
-          float g1 = T(q * 0.0131 + 0.17).r, g2 = up ? T(q * 0.047).r : T(vec2(q.x * 0.23, q.y * 0.017)).r; wdW = clamp((g1 * 0.55 + g2 * 0.45 - 0.36) * 3.2, 0.0, 1.0);
+        { vec3 an = abs(vWN); bool up = an.y > 0.72; vec3 t1 = up || an.x <= an.z ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0), t2 = up ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0); vec2 q = vec2(dot(vWP, t1), dot(vWP, t2)), fw = fwidth(q);
+          wdV = normalize(vWP - cameraPosition); wdP = min(1.5, max(min(fw.x, fw.y) * 1.6, max(fw.x, fw.y) * 0.5)); { vec3 b0 = diffuseColor.rgb; float m0 = max(b0.r, max(b0.g, b0.b)); wdS = max((m0 - min(b0.r, min(b0.g, b0.b))) / (m0 + 0.001), step(0.002, length(fwidth(vWN)))); } float ds = length(vWP - cameraPosition), h1, c1, mo, sn, h2, c2, m2, s2; wd(q, up, h1, c1, mo, sn); vec3 tn = wdTn;
+          float fd = exp(-ds * ${/sand|soil|ice|snow/.test(type) ? '0.011' : '0.014'}); wdF = fd; vec2 gr = vec2(0.0);
+          ${bk ? `if (uHQ > 0.5 && fd > 0.24) { float ep = max(0.022, wdP); wdO = t1 * ep; wd(q + vec2(ep, 0.0), up, h2, c2, m2, s2); gr.x = (h2 - h1) / ep; wdO = t2 * ep; wd(q + vec2(0.0, ep), up, h2, c2, m2, s2); gr.y = (h2 - h1) / ep; gr = clamp(gr * ${f1(bk)}, -1.2, 1.2) * fd * smoothstep(0.24, 0.34, fd); }` : ''}
+          vec3 base = diffuseColor.rgb; float mxc = max(base.r, max(base.g, base.b)), mnc = min(base.r, min(base.g, base.b)), sa = (mxc - mnc) / (mxc + 0.001);
+          ${relief ? `
+          #ifdef USE_MAP
+          { vec3 lw = vec3(0.4, 0.5, 0.1); float l0 = dot(texture2D(map, vUv).rgb, lw), lx = dot(texture2D(map, vUv + vec2(uMt, 0.0)).rgb, lw), ly = dot(texture2D(map, vUv + vec2(0.0, uMt)).rgb, lw); vec2 mg = vec2(lx - l0, up ? l0 - ly : ly - l0) * 3.2; gr += clamp(mg, -0.7, 0.7) * exp(-ds * 0.006); } // 圖案的明暗交界變成雕刻的稜線
+          #endif
+          wdA = smoothstep(0.22, 0.5, sa) * smoothstep(0.22, 0.5, mxc);` : ''}
+          ${wet ? 'if (up) { wdD = smoothstep(0.565, 0.645, T(q * 0.019 + 0.3).r * 0.74 + T(q * 0.083).r * 0.26 - h1 * 0.5) * smoothstep(0.96, 0.99, vWN.y) * uWet; gr *= 1.0 - wdD * 0.94; }' : ''}
+          wdG = t1 * gr.x + t2 * gr.y; wdG -= vWN * dot(wdG, vWN); float em = clamp(-dot(wdG, vec3(-0.5, 0.78, 0.36)) * ${lit ? '0.55' : '1.5'}, -0.5, 0.6);
+          wdC = c1; float lum = dot(base, vec3(0.3, 0.6, 0.1)); base = mix(base, vec3(lum), smoothstep(0.2, 0.9, sa) * ${f1(sat)}) * mix(1.0, ${/carve|arena/.test(type) ? '0.9' : '0.72'}, smoothstep(0.45, 1.0, mxc)) * mix(vec3(1.0), tn, 0.35 + 0.65 * fd);
+          float g1 = T(q * 0.0131 + 0.17).r, g2 = up ? T(q * 0.047).r : T(vec2(q.x * 0.071, q.y * 0.019)).r; wdW = clamp((g1 * 0.55 + g2 * 0.45 - 0.36) * 3.2, 0.0, 1.0);
           base *= mix(vec3(1.0), mix(vec3(0.5, 0.47, 0.43), vec3(1.08), wdW), ${f1(grime)});
-          diffuseColor.rgb = base * mix(1.0, c1, 0.45 + 0.55 * fd) * (1.0 + em) + base * em * 0.25;
-          ${mossy ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.13, 0.06) * (0.5 + c1) * (0.35 + lum * 2.6), mo * smoothstep(-0.2, 0.7, vWN.y) * uMoss);' : ''}
+          diffuseColor.rgb = base * mix(1.0, c1, 0.5 + 0.5 * fd) * (1.0 + em) + base * em * 0.2;
+          ${mossy ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.13, 0.06) * (0.5 + c1) * (0.35 + lum * 2.6) * (1.0 + em), mo * smoothstep(-0.2, 0.7, vWN.y) * uMoss);' : ''}
           ${type === 'ice' ? 'diffuseColor.rgb *= up ? 0.8 : mix(0.62, 1.12, T(vWP.xz * 0.05 + vWP.y * 0.09).r);' : ''}
           ${type === 'inlay' ? 'float wr = smoothstep(0.3, 0.56, T(q * 0.13).r * 0.6 + T(q * 0.61).r * 0.4); diffuseColor.rgb *= 0.62; diffuseColor.a *= 0.25 + 0.75 * wr;' : ''}
-          ${type === 'ice' ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.64, 0.78) * (0.9 + em), sn * smoothstep(0.3, 0.9, vWN.y));' : ''} }`)
+          ${type === 'ice' ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.64, 0.78) * (0.9 + em * 1.6), sn * smoothstep(0.3, 0.9, vWN.y));' : ''}
+          ${wet ? 'diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.44, 0.47), wdD);' : ''} }`)
           .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-          roughnessFactor = clamp(roughnessFactor * (1.35 - wdC * 0.35) + (1.0 - wdW) * ${type === 'metal' ? '0.3' : '0.08'}, 0.12, 1.0);`)
+          roughnessFactor = clamp(roughnessFactor * (1.35 - wdC * 0.35) + (1.0 - wdW) * ${type === 'metal' ? '0.3' : '0.08'}, 0.12, 1.0); roughnessFactor = mix(roughnessFactor, 0.34, wdA * 0.8); roughnessFactor = mix(roughnessFactor, 0.09, wdD);`)
           .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-          { float bh = wdH * ${f1((_WD_BUMP[type] || 0) * 0.085)}; vec3 bx = dFdx(vViewPosition), by = dFdy(vViewPosition), r1 = cross(by, normal), r2 = cross(normal, bx); float dt = dot(bx, r1);
-            vec3 gr = sign(dt) * (dFdx(bh) * r1 + dFdy(bh) * r2); normal = normalize(mix(normal, normalize(abs(dt) * normal + gr + normal * 1e-7), wdF)); }`)
+          normal = normalize(normal - (viewMatrix * vec4(wdG, 0.0)).xyz * 1.15);`)
           .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           { totalEmissiveRadiance *= ${type === 'metal' ? '0.4' : type === 'ice' || type === 'leaf' ? '0.7' : '0.55'} * (0.5 + wdC * 0.5);
-            vec3 vd = normalize(vWP - cameraPosition), wn = normalize(vWN + (normal.xyz - geometryNormal) * 0.6), rf = reflect(vd, wn); float fr = pow(1.0 - max(0.0, dot(-vd, wn)), 4.0), gl = 1.0 - roughnessFactor;
-            vec3 sk = mix(uSkF, uSkT, smoothstep(0.05, 0.8, rf.y)) + uSkG * exp(-abs(rf.y - 0.06) * 7.0) * 0.55; sk = mix(sk * 0.22, sk, smoothstep(-0.25, 0.1, rf.y));
-            ${type === 'metal' ? 'totalEmissiveRadiance += diffuseColor.rgb * (sk * 1.5 + 0.1) * (0.35 + gl) + sk * fr * 0.3 * gl;' : refl > 0 ? `totalEmissiveRadiance += sk * (0.04 + fr) * gl * gl * ${f1(refl * 1.6)};` : ''} }`);
-      if (mossy) { sh.uniforms.uMoss = _wdMoss; sh.fragmentShader = 'uniform float uMoss;\n' + sh.fragmentShader; }
+            vec3 vd = wdV, wn = normalize(vWN - wdG * 0.7), rf = reflect(vd, wn); float fr = pow(1.0 - max(0.0, dot(-vd, wn)), 4.0), gl = 1.0 - roughnessFactor;
+            vec3 sk = mix(uSkF, uSkT, smoothstep(0.05, 0.8, rf.y)) + uSkG * exp(-abs(rf.y - 0.06) * 7.0) * 0.55; sk = mix(sk * 0.22, sk, smoothstep(-0.25, 0.1, rf.y)); ${type === 'metal' ? '' : 'sk *= min(1.0, 0.24 / (dot(sk, vec3(0.333)) + 0.001));'} // 白天場景的天空很亮，反光設上限免得地板泛白
+            ${type === 'metal' ? 'totalEmissiveRadiance += diffuseColor.rgb * (sk * 1.5 + 0.1) * (0.35 + gl) + sk * fr * 0.3 * gl;' : refl > 0 ? `totalEmissiveRadiance += sk * (0.04 + fr) * gl * gl * ${f1(refl * 1.6)};` : ''}
+            ${relief ? 'totalEmissiveRadiance += diffuseColor.rgb * (sk * 1.1 + 0.04) * wdA;' : ''}
+            ${wet ? 'totalEmissiveRadiance += sk * (0.06 + 0.94 * fr) * wdD * (0.55 + 0.9 * smoothstep(0.42, 0.7, T(rf.xz / (0.3 + abs(rf.y)) * 0.11).r));' : ''} }`)
+          .replace('#include <fog_fragment>', `
+          #ifdef USE_FOG
+            float fogFactor = min(1.0, (1.0 - exp(- fogDensity * fogDensity * fogDepth * fogDepth)) * 1.07); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);
+          #endif`);
+      if (basic) sh.fragmentShader = sh.fragmentShader.replace('vec3 outgoingLight = reflectedLight.indirectDiffuse;', `vec3 outgoingLight = reflectedLight.indirectDiffuse;
+          { vec3 wn = normalize(vWN * sign(-dot(vWN, wdV) + 1e-5) - wdG * 0.7), rf = reflect(wdV, wn); float fr = pow(1.0 - max(0.0, dot(-wdV, wn)), 4.0); vec3 sk = mix(uSkF, uSkT, smoothstep(0.05, 0.8, rf.y)) + uSkG * exp(-abs(rf.y - 0.06) * 7.0) * 0.55; outgoingLight += diffuseColor.rgb * sk * wdA * 1.2 + sk * fr * (0.12 * wdC + wdD * 0.4); }`);
     };
-    m.customProgramCacheKey = () => 'wd-' + type + (std ? 's' : basic ? 'b' : 'l');
+    m.customProgramCacheKey = () => 'wd-' + type + (std ? 's' : basic ? 'b' : 'l') + (relief ? 'r' : '');
     m.needsUpdate = true;
   }
 
@@ -653,16 +696,16 @@ window.World3D = (() => {
       sh.fragmentShader = 'uniform sampler2D uWDt; uniform float uWDTime; uniform vec3 uSkT, uSkG, uSkF; varying vec3 vWP;\n' + sh.fragmentShader.replace('#include <output_fragment>', 'WD_OUT').replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'WD_OUT').replace('WD_OUT', `
         { vec2 q = vWP.xz; float t = uWDTime; vec3 vd = normalize(vWP - cameraPosition); float ds = length(vWP - cameraPosition), k = exp(-ds * 0.013);
           vec2 a = q * 0.022 + vec2(t * 0.006, t * 0.011), b = q * 0.061 - vec2(t * 0.017, t * 0.004), c = q * 0.19 + vec2(-t * 0.02, t * 0.03);
-          #define W(o) (texture2D(uWDt, a + (o) * 0.022).r * 1.5 + texture2D(uWDt, b + (o) * 0.061).r * 0.8 + texture2D(uWDt, c + (o) * 0.19).r * 0.3)
+          #define W(o) (texture2D(uWDt, a + (o) * 0.022).r * 1.5 + texture2D(uWDt, b + (o) * 0.061).r * 0.8 + texture2D(uWDt, c + (o) * 0.19).r * (0.08 + 0.3 * k))
           float h = W(vec2(0.0)), hx = W(vec2(0.35, 0.0)), hz = W(vec2(0.0, 0.35)); vec3 n = normalize(vec3((h - hx) * 1.5 * (0.25 + k), 1.0, (h - hz) * 1.5 * (0.25 + k)));
           vec3 r = reflect(vd, n); r.y = abs(r.y); float fr = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(-vd, n)), 4.0);
           vec3 sk = mix(uSkF, uSkT, smoothstep(0.05, 0.7, r.y)) + uSkG * exp(-r.y * 7.0) * 0.5; float lu = dot(diffuse, vec3(0.3, 0.6, 0.1));
-          vec3 deep = mix(diffuse, vec3(lu), 0.35) * (0.28 + 0.4 * smoothstep(1.0, 1.7, h)); float s = pow(max(0.0, dot(r, normalize(vec3(-0.32, 0.36, -0.88)))), 220.0) + 0.35 * pow(max(0.0, dot(r, normalize(vec3(-0.34, 0.58, 0.24)))), 90.0);
-          float fm = smoothstep(1.62, 1.8, h) * k * 0.22; gl_FragColor = vec4(mix(deep, sk * 1.15, fr * 0.85) + (uSkG * 0.5 + 0.5) * s * 0.8 + fm, diffuseColor.a); }`);
+          vec3 deep = mix(diffuse, vec3(lu), 0.35) * (0.28 + 0.4 * smoothstep(1.0, 1.7, h)); float s = pow(max(0.0, dot(r, normalize(vec3(-0.32, 0.36, -0.88)))), 220.0) + 0.35 * pow(max(0.0, dot(r, normalize(vec3(-0.34, 0.58, 0.24)))), 90.0); s *= 0.25 + 0.75 * k;
+          float fm = smoothstep(1.66, 1.9, h) * k * 0.12; gl_FragColor = vec4(mix(deep, sk * 1.15, fr * 0.85) + (uSkG * 0.5 + 0.5) * s * 0.8 + fm, diffuseColor.a); }`);
     };
     m.customProgramCacheKey = () => 'wd-water'; m.needsUpdate = true;
   }
-  const _wdMoss = { value: 1 };
+  const _wdMoss = _wdU.uMoss;
 
   function _wdGuess(m) { // 沒標記的材質：依顏色判斷
     if (m.metalness > 0.4) return 'metal';
@@ -732,6 +775,8 @@ window.World3D = (() => {
     for (let s = 0; s < 4; s++) { const b = P.length / 3; for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) P.push(...at(s, i, j / M, (i % 4 === 0 ? 0.03 : i % 4 === 2 ? 0 : 0.015) * R * 0.55 * (0.4 + j / M * 0.6))); for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = b + j * (N + 1) + i; I.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); }
       const c = P.length / 3; for (let i = 0; i <= N; i++) { P.push(...at(s, i, 1, 0.02 * R)); P.push(...at(s, i, 0.985, -0.035 * R)); } for (let i = 0; i < N; i++) { const a = c + i * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
       const d = P.length / 3, w = 0.028 * R; for (let j = 0; j <= M; j++) { const t = j / M * 1.02, p = at(s, N, Math.min(1, t), 0), l = Math.hypot(p[0], p[2]) || 1, tx = -p[2] / l, tz = p[0] / l; [[-w, 0], [-w * 0.7, w * 1.9], [w * 0.7, w * 1.9], [w, 0]].forEach(([o, h]) => P.push(p[0] * (t > 1 ? 1.02 : 1) + tx * o, p[1] + h, p[2] * (t > 1 ? 1.02 : 1) + tz * o)); } for (let j = 0; j < M; j++) for (let i = 0; i < 3; i++) { const a = d + j * 4 + i; I.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); } const e = d + M * 4; I.push(e, e + 1, e + 2, e, e + 2, e + 3); }
+    const f = P.length / 3, z = R * 0.028, pr = [[2.6, -1.2], [2.6, 0], [1.9, 0.5], [1.2, 0.8], [1.9, 1.5], [2.3, 2.3], [1.9, 3.1], [1.0, 3.7], [0.5, 4.3], [0.75, 4.7], [0.02, 6.2]]; pr.forEach(([r0, y]) => { for (let i = 0; i <= 12; i++) { const a = i / 12 * 6.2832; P.push(Math.cos(a) * r0 * z, H / 2 + y * z, Math.sin(a) * r0 * z); } }); for (let j = 0; j < pr.length - 1; j++) for (let i = 0; i < 12; i++) { const a = f + j * 13 + i; I.push(a, a + 13, a + 1, a + 1, a + 13, a + 14); } // 寶頂
+    for (let s = 0; s < 4; s++) for (let q = 0; q < 4; q++) { const p = at(s, N, 0.7 + q * 0.085, 0.05 * R), b = P.length / 3, t = R * 0.018; [[-t, 0, -t], [t, 0, -t], [t, 0, t], [-t, 0, t], [0, t * (q ? 3 : 5), 0]].forEach(([x, y, zz]) => P.push(p[0] + x, p[1] + y, p[2] + zz)); I.push(b, b + 4, b + 1, b + 1, b + 4, b + 2, b + 2, b + 4, b + 3, b + 3, b + 4, b); } // 脊獸
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(I); g.computeVertexNormals(); return g;
   }
   function _wdShardGeo(R, H, v) { // 冰錐 → 一簇六角冰晶，尖端偏斜
@@ -740,6 +785,61 @@ window.World3D = (() => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.computeVertexNormals(); return g;
   }
   function _wdTrunkGeo(rt, rb, H, v) { const g = new THREE.CylinderGeometry(rt, rb, H, 14, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = (y + H / 2) / H, a = Math.atan2(z, x), k = 1 + 0.13 * Math.sin(a * 5 + v + t * 3) * (1 - t * 0.6) + Math.pow(1 - t, 7) * (0.55 + 0.4 * Math.sin(a * 4 + v)); p.setXYZ(i, x * k + Math.sin(t * 4 + v) * rb * 0.28 * t * (1 - t) * 4, y, z * k + Math.cos(t * 3 + v) * rb * 0.22 * t * (1 - t) * 4); } g.computeVertexNormals(); return g; }
+  // ── 建築雕飾：倒角方塊、壁柱牆面、須彌座、柱礎柱頭、斗拱、浮雕陣圈、地毯花邊（外框不超出原本尺寸，碰撞照舊） ──
+  function _wdBoxes(list) { // list：[cx,cy,cz,w,h,d,倒角,繞y角度]；一次合成一個幾何，稜邊法線圓滑
+    const P = [], N = [], U = [], I = []; list.forEach(([cx, cy, cz, w, h, d, bv = 0.03, ry = 0]) => {
+      const H = [w / 2, h / 2, d / 2], b = Math.min(bv, H[0] * 0.45, H[1] * 0.45, H[2] * 0.45), o = P.length / 3, id = (a, x, y, z) => o + a * 8 + (x > 0 ? 1 : 0) + (y > 0 ? 2 : 0) + (z > 0 ? 4 : 0), c = Math.cos(ry), s = Math.sin(ry);
+      for (let a = 0; a < 3; a++) for (let k = 0; k < 8; k++) { const q = [k & 1 ? 1 : -1, k & 2 ? 1 : -1, k & 4 ? 1 : -1], p = q.map((e, i) => e * (H[i] - (i === a ? 0 : b))), n = [0, 0, 0]; n[a] = q[a]; P.push(cx + p[0] * c + p[2] * s, cy + p[1], cz - p[0] * s + p[2] * c); N.push(n[0] * c + n[2] * s, n[1], -n[0] * s + n[2] * c); const u = a === 0 ? -p[2] * q[0] / H[2] : p[0] * (a === 2 ? q[2] : 1) / H[0], v = a === 1 ? -p[2] * q[1] / H[2] : p[1] / H[1]; U.push(u * 0.5 + 0.5, v * 0.5 + 0.5); }
+      const tri = (i, j, k) => { const v = (t) => [P[t * 3], P[t * 3 + 1], P[t * 3 + 2]], A = v(i), B = v(j), C = v(k), e = B.map((x, q) => x - A[q]), f = C.map((x, q) => x - A[q]), m = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], g = [(A[0] + B[0] + C[0]) / 3 - cx, (A[1] + B[1] + C[1]) / 3 - cy, (A[2] + B[2] + C[2]) / 3 - cz]; if (m[0] * g[0] + m[1] * g[1] + m[2] * g[2] >= 0) I.push(i, j, k); else I.push(i, k, j); }, quad = (a, b2, c2, d2) => { tri(a, b2, c2); tri(b2, d2, c2); };
+      for (const s1 of [-1, 1]) { quad(id(0, s1, -1, -1), id(0, s1, 1, -1), id(0, s1, -1, 1), id(0, s1, 1, 1)); quad(id(1, -1, s1, -1), id(1, 1, s1, -1), id(1, -1, s1, 1), id(1, 1, s1, 1)); quad(id(2, -1, -1, s1), id(2, 1, -1, s1), id(2, -1, 1, s1), id(2, 1, 1, s1));
+        for (const s2 of [-1, 1]) { quad(id(0, s1, s2, -1), id(0, s1, s2, 1), id(1, s1, s2, -1), id(1, s1, s2, 1)); quad(id(0, s1, -1, s2), id(0, s1, 1, s2), id(2, s1, -1, s2), id(2, s1, 1, s2)); quad(id(1, -1, s1, s2), id(1, 1, s1, s2), id(2, -1, s1, s2), id(2, 1, s1, s2)); for (const s3 of [-1, 1]) tri(id(0, s1, s2, s3), id(1, s1, s2, s3), id(2, s1, s2, s3)); } } });
+    const g = new THREE.BufferGeometry(); [['position', P, 3], ['normal', N, 3], ['uv', U, 2]].forEach(([k, a, n]) => g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), n))); g.setIndex(I); return g;
+  }
+  function _wdWallGeo(w, h, d) { // 牆：牆腳、簷線、壁柱、中間嵌板
+    const L = [], ax = w >= d, len = ax ? w : d, t = ax ? d : w, thick = t > 5, add = (a, y, b, la, hh, lb, bv) => L.push(ax ? [a, y, b, la, hh, lb, bv] : [b, y, a, lb, hh, la, bv]), i = Math.min(0.16, t * 0.14), ph = Math.min(1.7, Math.max(0.35, h * 0.1)), ch = Math.min(1.1, Math.max(0.24, h * 0.06)), pw = Math.min(1.1, Math.max(0.3, h * 0.065));
+    add(0, 0, 0, len - i * 2, h, t - i * 2, 0.01); add(0, -h / 2 + ph / 2, 0, len, ph, t, 0.06); add(0, -h / 2 + ph + 0.09, 0, len - i, 0.18, t - i, 0.05); add(0, h / 2 - ch / 2, 0, len, ch, t, 0.06); add(0, h / 2 - ch * 1.35, 0, len - i, ch * 0.7, t - i, 0.05);
+    const y0 = -h / 2 + ph, y1 = h / 2 - ch, hh = y1 - y0, face = (N, S, put) => { const n = Math.max(1, Math.round(N / S)), sp = N / n; for (let k = 0; k <= n; k++) put(-N / 2 + k * sp, pw, y0 + hh / 2, hh, 0); for (let k = 0; k < n; k++) { const c = -N / 2 + (k + 0.5) * sp, iw = sp - pw * 2.4, ih = hh - pw * 2.2; if (iw > 0.8 && ih > 0.8) { put(c, iw, y0 + hh / 2, 0.14, 1, ih / 2); put(c, iw, y0 + hh / 2, 0.14, 1, -ih / 2); put(c - iw / 2, 0.14, y0 + hh / 2, ih, 1); put(c + iw / 2, 0.14, y0 + hh / 2, ih, 1); if (h > 11) put(c, iw, y0 + hh * 0.3, 0.12, 1); } } }, S = Math.min(11, Math.max(3.4, h * 0.62));
+    face(len - pw, S, (c, wd, y, hgt, lv, dy = 0) => add(c, y + dy, 0, wd, hgt, t - (lv ? i * 1.1 : i * 0.25), 0.04)); if (thick) face(t - pw, S, (c, wd, y, hgt, lv, dy = 0) => add(0, y + dy, c, len - (lv ? i * 1.1 : i * 0.25), hgt, wd, 0.04));
+    return _wdBoxes(L);
+  }
+  function _wdPlinthGeo(w, h, d) { // 臺基：上下枋、束腰、小間柱
+    const i = Math.min(0.32, h * 0.22), a = h * 0.24, b = h * 0.28, L = [[0, h / 2 - a / 2, 0, w, a, d, Math.min(0.08, a * 0.3)], [0, h / 2 - a - h * 0.04, 0, w - i, h * 0.08, d - i, 0.03], [0, 0, 0, w - i * 2, h, d - i * 2, 0.01], [0, -h / 2 + b + h * 0.04, 0, w - i, h * 0.08, d - i, 0.03], [0, -h / 2 + b / 2, 0, w, b, d, Math.min(0.08, b * 0.3)]];
+    const n1 = Math.min(26, Math.max(2, Math.round(w / 3.2))), n2 = Math.min(26, Math.max(2, Math.round(d / 3.2))); for (let k = 0; k <= n1; k++) L.push([(-0.5 + k / n1) * (w - 0.5 - i), 0, 0, 0.36, h * 0.5, d - i * 0.9, 0.04]); for (let k = 1; k < n2; k++) L.push([0, 0, (-0.5 + k / n2) * (d - 0.5 - i), w - i * 0.9, h * 0.5, 0.36, 0.04]); return _wdBoxes(L);
+  }
+  function _wdPillarGeo(a, b, H) { // 柱：覆蓮柱礎、束帶、收分柱身、柱頭
+    const e = [[0, 0], [1.5, 0], [1.5, 0.2], [1.5, 0.2], [1.36, 0.24], [1.36, 0.24], [1.5, 0.42], [1.46, 0.6], [1.26, 0.78], [1.12, 0.84], [1.12, 0.84], [1.16, 0.9], [1.16, 0.98], [1.12, 1.03], [1.12, 1.03], [1.0, 1.05], [1.0, 1.05]].map(([r, y]) => [r * b, y * b]), top = [[1, 1.5], [1, 1.5], [1.1, 1.48], [1.1, 1.34], [1.0, 1.32], [1.0, 1.32], [1.0, 0.92], [1.0, 0.92], [1.12, 0.86], [1.12, 0.74], [1.02, 0.7], [1.06, 0.5], [1.26, 0.3], [1.36, 0.24], [1.36, 0.24], [1.42, 0.22], [1.42, 0], [1.42, 0], [0, 0]].map(([r, y]) => [r * a, H - y * a]);
+    const mid = []; for (let k = 1; k < 5; k++) { const t = k / 5, y = b * 1.05 + (H - a * 1.5 - b * 1.05) * t; mid.push([(b + (a - b) * t) * (1 + 0.035 * Math.sin(t * 3.14)), y]); }
+    const g = new THREE.LatheGeometry(e.concat(mid, top).map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0001), y - H / 2)), b > 0.9 ? 28 : 18); g.computeVertexNormals(); return g;
+  }
+  let _wdTrimT = null, _wdMedT = null, _wdBrkM = null; const _wdTrimM = new Map();
+  const _wdCan = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+  function _wdTrimTex() { // 回紋＋卷草，灰階：亮＝凸、暗＝凹
+    return _wdTrimT || (_wdTrimT = _wdCan(1024, 128, (g) => { g.fillStyle = '#6c6c6c'; g.fillRect(0, 0, 1024, 128); g.fillStyle = '#fff'; g.fillRect(0, 4, 1024, 9); g.fillRect(0, 115, 1024, 9); g.fillStyle = '#b8b8b8'; g.fillRect(0, 18, 1024, 4); g.fillRect(0, 106, 1024, 4); g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineCap = 'butt'; g.lineJoin = 'miter';
+      for (let i = 0; i < 6; i++) { const x = i * 85.33 + 8; g.beginPath(); g.moveTo(x, 96); g.lineTo(x, 34); g.lineTo(x + 66, 34); g.lineTo(x + 66, 84); g.lineTo(x + 24, 84); g.lineTo(x + 24, 56); g.lineTo(x + 46, 56); g.lineTo(x + 46, 70); g.stroke(); g.beginPath(); g.moveTo(x - 4, 96); g.lineTo(x + 82, 96); g.stroke(); }
+      g.lineCap = 'round'; for (let i = 0; i < 4; i++) { const x = 512 + i * 128 + 64, s = i % 2 ? -1 : 1; g.lineWidth = 7; g.beginPath(); g.moveTo(x - 64, 64); g.bezierCurveTo(x - 40, 64 - s * 44, x + 14, 64 - s * 40, x + 14, 64 - s * 4); g.arc(x, 64 - s * 4, 14, 0, s > 0 ? 5 : -5, s < 0); g.stroke(); g.beginPath(); g.moveTo(x - 10, 64 - s * 30); g.bezierCurveTo(x + 30, 64 - s * 46, x + 44, 64 + s * 30, x + 64, 64); g.stroke(); g.fillStyle = '#fff'; for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(x + 34 - k * 14, 64 + s * (18 + k * 5), 11, 5, s * (0.8 + k * 0.3), 0, 6.3); g.fill(); } } }));
+  }
+  function _wdMedTex() { // 團花：如意雲頭環繞寶相花
+    return _wdMedT || (_wdMedT = _wdCan(512, 512, (g) => { g.translate(256, 256); g.lineCap = 'round'; const ring = (r, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 6.3); g.stroke(); }; ring(244, 7, '#fff'); ring(230, 3, '#ddd'); ring(150, 5, '#fff');
+      for (let i = 0; i < 12; i++) { g.save(); g.rotate(i * 0.5236); g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.moveTo(-26, 160); g.bezierCurveTo(-56, 186, -34, 222, -8, 204); g.bezierCurveTo(-2, 196, -8, 184, -18, 190); g.moveTo(26, 160); g.bezierCurveTo(56, 186, 34, 222, 8, 204); g.bezierCurveTo(2, 196, 8, 184, 18, 190); g.stroke(); g.restore(); }
+      for (const [n, r0, r1, w, c] of [[8, 60, 142, 34, '#e8e8e8'], [8, 40, 104, 24, '#fff'], [6, 14, 62, 17, '#ddd']]) for (let i = 0; i < n; i++) { g.save(); g.rotate((i + (r0 === 40 ? 0.5 : 0)) / n * 6.2832); g.fillStyle = c; g.beginPath(); g.moveTo(0, r0); g.bezierCurveTo(-w, r0 + (r1 - r0) * 0.3, -w * 0.8, r1 * 0.94, 0, r1); g.bezierCurveTo(w * 0.8, r1 * 0.94, w, r0 + (r1 - r0) * 0.3, 0, r0); g.fill(); g.globalCompositeOperation = 'destination-out'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, r0 + 6); g.lineTo(0, r1 - 14); g.stroke(); g.restore(); } g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 15, 0, 6.3); g.fill(); }));
+  }
+  function _wdTrimMat(col, o) { // 同色共用：金色走金屬、其他走玉石
+    const k = col.getHex() + '|' + (o ? 1 : 0); let m = _wdTrimM.get(k); if (m) return m; const au = col.r > col.b * 1.15; m = new THREE.MeshStandardMaterial(Object.assign({ name: 'd:carve', color: col.clone(), map: _wdTrimTex(), roughness: au ? 0.42 : 0.55, metalness: au ? 0.35 : 0.1, emissive: col.clone(), emissiveIntensity: au ? 0.1 : 0.42 }, o || {})); _wdTrimM.set(k, m); return m;
+  }
+  function _wdReliefRing(ri, ro) { // 平貼的圓環 → 高 5 公分、有斜邊的浮雕圈（XY 平面，與原本相同）
+    const n = Math.min(160, Math.max(48, Math.round(ro * 5))), w = ro - ri, bv = Math.min(0.05, w * 0.16), q = [[ri, 0, 0], [ri + bv, 0.05, 0.06], [ro - bv, 0.05, 0.94], [ro, 0, 1]], P = [], U = [], I = [], rep = Math.max(2, Math.round(ro * 6.2832 / (w * 8))); for (let i = 0; i <= n; i++) { const a = i / n * 6.2832; q.forEach(([r, z, v]) => { P.push(Math.cos(a) * r, Math.sin(a) * r, z); U.push(i / n * rep, v); }); if (i < n) for (let k = 0; k < 3; k++) { const c = i * 4 + k; I.push(c, c + 1, c + 4, c + 1, c + 5, c + 4); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+  }
+  function _wdCarpet(o, w, l, y) { // 地毯：四周織金花邊＋中軸團花
+    const bw = Math.min(0.9, w * 0.09), e = bw * 0.55, P = [], U = [], I = [], strip = (x0, z0, x1, z1, nx, nz) => { const L = Math.hypot(x1 - x0, z1 - z0), b = P.length / 3; [[x0, z0, 0, 0], [x1, z1, L, 0], [x0 + nx * bw, z0 + nz * bw, 0, 1], [x1 + nx * bw, z1 + nz * bw, L, 1]].forEach(([x, z, u, v]) => { P.push(x, 0, z); U.push(u / (bw * 8), v); }); I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }, W = w / 2 - e, D = l / 2 - e; strip(-W, D, W, D, 0, -1); strip(W, -D, -W, -D, 0, 1); strip(W, D - bw, W, -D + bw, -1, 0); strip(-W, -D + bw, -W, D - bw, 1, 0);
+    const mk = (pp, uu, ii) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pp), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uu), 2)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pp.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(ii); return g; }, gold = new THREE.Color(0xc89a48), M1 = _wdTrimMat(gold, { side: THREE.DoubleSide }), M2 = _wdTrimM.get('med') || new THREE.MeshStandardMaterial({ name: 'd:carve', color: gold, map: _wdMedTex(), alphaTest: 0.4, roughness: 0.6, metalness: 0.2, emissive: gold, emissiveIntensity: 0.08, side: THREE.DoubleSide }); _wdTrimM.set('med', M2);
+    const R = w * 0.3, sp = Math.max(R * 2.9, 5), n = Math.max(1, Math.floor((l - bw * 4) / sp)), A = [], B = [], C = []; for (let k = 0; k < n; k++) { const z = (k - (n - 1) / 2) * sp, b = A.length / 3; [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([x, q]) => { A.push(x * R, 0, z + q * R); B.push((x + 1) / 2, (1 - q) / 2); }); C.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    return [new THREE.Mesh(mk(P, U, I), M1), new THREE.Mesh(mk(A, B, C), M2)].map((m) => { m.position.y = y + 0.022; m.userData.wdg = 1; return m; });
+  }
+  function _wdEaveGeo(R, H) { // 屋簷下：額枋＋一排斗拱
+    const e = 0.7071 * R, hb = Math.min(1.1, Math.max(0.24, R * 0.06)), k = e * 0.76, n = Math.min(13, Math.max(3, Math.round(k * 2 / (hb * 2.6)))), L = [], y = -H / 2 - 0.02; for (let s = 0; s < 4; s++) { const a = Math.PI / 4 + s * Math.PI / 2, c = Math.cos(a), sn = Math.sin(a), at = (x, z, yy, w, h, d, b) => L.push([x * c + z * sn, yy, -x * sn + z * c, w, h, d, b, a]); at(0, k, y - hb * 1.14, k * 2 + hb * 0.5, hb * 0.34, hb * 0.42, 0.03);
+      for (let i = 0; i <= n; i++) { const x = -k + i / n * k * 2; at(x, k, y - hb * 0.84, hb * 0.52, hb * 0.26, hb * 0.52, 0.03); at(x, k + hb * 0.16, y - hb * 0.55, hb * 1.2, hb * 0.2, hb * 0.3, 0.03); at(x, k + hb * 0.3, y - hb * 0.5, hb * 0.26, hb * 0.24, hb * 1.3, 0.03); at(x, k + hb * 0.55, y - hb * 0.2, hb * 1.5, hb * 0.22, hb * 0.32, 0.03); } } return _wdBoxes(L);
+  }
   function _wdReshape(o) {
     if (o.isMesh && !o.isInstancedMesh && !Array.isArray(o.material) && o.material.type === 'MeshBasicMaterial' && !o.material.map && o.material.blending === THREE.NormalBlending && o.geometry.parameters && !o.userData.wdg) {
       const q = o.geometry.parameters, t = o.geometry.type.replace('Geometry', ''), once = (k, f) => { let n = _wdGeoCache.get(k); if (!n) { n = f(); _wdGeoCache.set(k, n); } o.userData.wdg = 1; o.geometry = n; };
@@ -749,14 +849,26 @@ window.World3D = (() => {
       if (t === 'Sphere' && !o.material.transparent && q.radius < 1.6) { o.userData.wdg = 1; _wdGlow(o.material, false); return; }
     }
     if (o.isInstancedMesh || o.userData.wdg || Array.isArray(o.material) || !o.geometry.parameters) return; o.userData.wdg = 1;
-    const ty = o.material.userData.wd, g = o.geometry, T = g.type.replace('Geometry', ''), p = g.parameters, v = Math.abs(Math.round(o.position.x * 3 + o.position.z * 7)) % 5, full = !p.thetaLength || p.thetaLength > 6.28; if (!ty || ty === 'inlay' || ty === 'water') return;
+    const ty = o.material.userData.wd, g = o.geometry, T = g.type.replace('Geometry', ''), p = g.parameters, v = Math.abs(Math.round(o.position.x * 3 + o.position.z * 7)) % 5, full = !p.thetaLength || p.thetaLength > 6.28;
+    if (ty === 'inlay' && T === 'Ring' && full && !o.material.map && p.outerRadius - p.innerRadius > 0.14 && p.outerRadius - p.innerRadius < p.outerRadius * 0.4 && THREE.InstancedMesh) { const k = `rr${p.innerRadius.toFixed(2)},${p.outerRadius.toFixed(2)}`; let n = _wdGeoCache.get(k); if (!n) { n = _wdReliefRing(p.innerRadius, p.outerRadius); _wdGeoCache.set(k, n); } o.geometry = n; const c = o.material.color; o.material = _wdTrimMat(c, null); _wdPatch(o.material, 'carve'); return; }
+    if (!ty || ty === 'inlay' || ty === 'water') return;
     const use = (k, f) => { const K = k + '|' + [p.radiusTop, p.radiusBottom, p.radius, p.height, p.tube, p.openEnded].map((q) => (typeof q === 'number' ? q.toFixed(2) : q ? 1 : '')).join(','); let n = _wdGeoCache.get(K); if (!n) { n = f(); _wdGeoCache.set(K, n); } o.geometry = n; };
     const leafy = (k, f) => { use(k, f); const L = _wdLeafMat(o.material); o.material = L; o.customDepthMaterial = L.depthMat; };
+    if (T === 'Box' && THREE.InstancedMesh && !/leaf|soil|sand|snow|ice/.test(ty)) { // 方塊：牆、臺基、地毯、其餘倒角
+      const sc = o.scale, one = Math.abs(sc.x - 1) + Math.abs(sc.y - 1) + Math.abs(sc.z - 1) < 0.02, w = p.width * Math.abs(sc.x), h = p.height * Math.abs(sc.y), d = p.depth * Math.abs(sc.z), mx = Math.max(w, d), mn = Math.min(w, d); if (!(w * h * d > 0) || p.widthSegments > 1 || p.heightSegments > 1) return;
+      const mk = (k, f) => { const K = `${k}|${[w, h, d].map((q) => q.toFixed(2))}${one ? '' : [sc.x, sc.y, sc.z].map((q) => q.toFixed(2))}`; let n = _wdGeoCache.get(K); if (!n) { n = f(); if (!one) { const P = n.attributes.position.array, N = n.attributes.normal.array, S = [sc.x, sc.y, sc.z]; for (let i = 0; i < P.length; i += 3) { let l = 0; for (let j = 0; j < 3; j++) { P[i + j] /= S[j]; N[i + j] *= S[j]; l += N[i + j] * N[i + j]; } l = Math.sqrt(l) || 1; for (let j = 0; j < 3; j++) N[i + j] /= l; } } _wdGeoCache.set(K, n); } o.geometry = n; };
+      if (/block|plaster|pave|wood|metal/.test(ty) && h >= 3 && mx >= 5 && (mn <= 5 || h > 5) && !o.material.map) { mk('wl', () => _wdWallGeo(w, h, d)); return; }
+      if (/block|plaster|pave|floor|metal/.test(ty) && h >= 0.85 && h < 3.2 && mn > 2.4 && h < mn * 0.7) { mk('pl', () => _wdPlinthGeo(w, h, d)); return; }
+      if (ty === 'cloth' && one && h < 0.3 && mn > 3 && mx > 8 && Math.abs(o.rotation.x) + Math.abs(o.rotation.z) < 0.01) { const al = d >= w; _wdCarpet(o, al ? w : d, al ? d : w, h / 2).forEach((m) => { if (!al) m.rotation.y = Math.PI / 2; o.add(m); }); return; }
+      mk('bv', () => _wdBoxes([[0, 0, 0, w, h, d, Math.min(0.09, Math.max(0.008, Math.min(w, h, d) * 0.12))]])); return;
+    }
+    if (ty === 'cloth' && T === 'Plane' && THREE.InstancedMesh && p.width > 3 && p.height > 8 && Math.abs(o.rotation.x + Math.PI / 2) < 0.01 && Math.abs(o.rotation.y) < 0.01 && Math.abs(o.rotation.z) < 0.01) { _wdCarpet(o, p.width, p.height, 0).forEach((m) => { const g = new THREE.Group(); g.rotation.x = Math.PI / 2; g.add(m); o.add(g); }); return; }
     if (ty === 'leaf') { if (T === 'Cone' && p.radialSegments < 12 && p.radius > 0.6) leafy('pine' + v, () => _wdPineGeo(p.radius, p.height, v)); else if (/Dodeca|Icosa|Octa|Sphere/.test(T) && p.radius > 0.5) leafy('bush' + v, () => _wdBushGeo(p.radius, v)); return; }
     if (/Dodeca|Icosa/.test(T) && /rock|block|pave|sand|plaster|soil/.test(ty) && !p.detail && p.radius > 0.25) { use('bo' + v, () => _wdBoulderGeo(p.radius, v)); return; }
     if (ty === 'rock' && /Cone|Cylinder/.test(T) && full && !p.openEnded && p.radialSegments <= 9 && Math.max(p.radius || 0, p.radiusBottom || 0) > 0.8) { use('cr' + v, () => _wdCragGeo(T === 'Cone' ? 0 : p.radiusTop, T === 'Cone' ? p.radius : p.radiusBottom, p.height, v)); return; }
     if (ty === 'ice' && full && (T === 'Cone' || (T === 'Cylinder' && p.radiusTop < p.radiusBottom * 0.35)) && p.radialSegments <= 8 && p.height > 1) { use('sh' + v, () => _wdShardGeo(T === 'Cone' ? p.radius : p.radiusBottom, p.height, v)); return; }
-    if (ty === 'roof' && T === 'Cone' && p.radialSegments === 4 && full && !p.openEnded) { use('rf', () => _wdRoofGeo(p.radius, p.height)); return; }
+    if (ty === 'roof' && T === 'Cone' && p.radialSegments === 4 && full && !p.openEnded) { use('rf', () => _wdRoofGeo(p.radius, p.height)); if (THREE.InstancedMesh && p.radius > 2.2) { const K = `ev${p.radius.toFixed(2)},${p.height.toFixed(2)}`; let n = _wdGeoCache.get(K); if (!n) { n = _wdEaveGeo(p.radius, p.height); _wdGeoCache.set(K, n); } const m = new THREE.Mesh(n, _wdBrkM || (_wdBrkM = new THREE.MeshStandardMaterial({ name: 'd:wood', color: 0x8a3a28, roughness: 0.8 }))); m.userData.wdg = 1; o.add(m); } return; }
+    if (T === 'Cylinder' && full && p.radialSegments < 24 && /wood|plaster|metal|cloth|block|pave/.test(ty) && !p.openEnded && THREE.InstancedMesh && o.scale.x === 1 && o.scale.y === 1 && Math.abs(o.rotation.x) + Math.abs(o.rotation.z) < 0.02 && p.height >= 4 && p.radiusTop >= 0.26 && p.radiusTop > p.radiusBottom * 0.72 && p.radiusTop <= p.radiusBottom * 1.02 && p.radiusBottom < 6 && p.height > p.radiusBottom * 4.2 && !(ty === 'wood' && p.radiusTop < p.radiusBottom * 0.85)) { use('pi', () => _wdPillarGeo(p.radiusTop, p.radiusBottom, p.height)); return; }
     if (T === 'Cylinder' && full && p.radialSegments < 16 && /wood|plaster|metal|cloth|leaf|block/.test(ty)) {
       const r = Math.max(p.radiusTop, p.radiusBottom); if (ty === 'wood' && p.height > 3.5 && p.radiusTop < p.radiusBottom * 0.85 && !p.openEnded) { use('tr' + v, () => _wdTrunkGeo(p.radiusTop, p.radiusBottom, p.height, v)); return; }
       if (r < 2.2 && p.height > r * 0.6) use('cy', () => new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, r > 0.5 ? 24 : 12, p.heightSegments, p.openEnded)); return;
@@ -779,6 +891,7 @@ window.World3D = (() => {
         const nm = /^d:(\w+)/.exec(m.name || '');
         let type = nm ? nm[1] : null;
         if (!type && m.type === 'MeshBasicMaterial') { if (!m.map || !/Circle|Plane/.test(o.geometry.type) || Math.abs(Math.abs(o.rotation.x) - Math.PI / 2) > 0.01) return; }
+        if (!type && m.map && m.type === 'MeshBasicMaterial' && o.geometry.type === 'CircleGeometry' && o.geometry.parameters.radius >= 70) { const w = new THREE.Vector3(); o.updateWorldMatrix(true, false); w.setFromMatrixPosition(o.matrixWorld); m.userData.cen = new THREE.Vector4(w.x, w.z, 0, 0); type = 'arena'; }
         if (!type) type = _wdGuess(m);
         if (type && type !== 'none') _wdPatch(m, type);
       });
@@ -820,6 +933,7 @@ window.World3D = (() => {
     tysaint: { fog: 0xd8b880, top: 0x34589c, mid: 0xb8a888, glow: 0xffd470, sky: 0xe4dcd0, gnd: 0x9a8258, si: 0.85, sun: 0xffe8b8, li: 1.2, mtn: 0, cloud: 0.5, star: 0, aur: 0, moss: 0 },
     domain: { fog: 0x151a26, top: 0x080c18, mid: 0x162035, glow: 0x613d30, sky: 0x90a4d0, gnd: 0x332820, si: 0.78, sun: 0xffd2a0, li: 0.98, mtn: 0, cloud: 0.3, star: 1, aur: 0, moss: 0 }
   };
+  const WD_WET = { village: 0.55, wolf: 0.6, market: 0.5, cave: 0.8, mist: 0.6, sect: 0.75, tomb: 0.8, swamp: 1, tianji: 0.5, zhuxian: 0.45, sheng: 0.3, leiyin: 0.25, leidark: 0.5, zixiao: 0.55, zxdark: 0.7, taiyi: 0.45, tydark: 0.4, tyheaven: 0.5, tysaint: 0.3 }; // 積水量
   function wdMoodAt(x, z) {
     if (isInTaiyi(x, z)) return ['taiyi', 'taiyi', 'tydark', 'tyheaven', 'tysaint', 'tywhite'][taiDark];
     if (isInZixiao(x, z)) return zixDark ? 'zxdark' : 'zixiao';
@@ -887,14 +1001,22 @@ window.World3D = (() => {
     wolf: [['grass', 0.86, 0.82, 0.6, 1.35, 0x2f4a34, 0x56683c], ['stone', 3.0, 0.45, 0.15, 0.55, 0x4a4e54, 0x666a70], ['fern', 3.2, 0.3, 0.8, 1.5, 0x2a4c34, 0x47683a]],
     market: [['grass', 1.4, 0.4, 0.45, 0.9, 0x55532c, 0x7a6c3c]],
     cave: [['stone', 2.6, 0.4, 0.1, 0.45, 0x2c2636, 0x4a4258], ['mush', 5.2, 0.3, 0.35, 0.8, 0x8a5ad0, 0x5ac0b0]],
-    mist: [['grass', 0.86, 0.78, 0.6, 1.25, 0x3e6244, 0x74884c], ['flower', 2.4, 0.2, 0.5, 0.85, 0xd8e4f0, 0x9ab8e8], ['stone', 3.6, 0.35, 0.12, 0.45, 0x5a666a, 0x78868a]],
+    mist: [['grass', 0.86, 0.78, 0.6, 1.25, 0x3e6244, 0x74884c], ['flower', 2.4, 0.2, 0.5, 0.85, 0xd8e4f0, 0x9ab8e8], ['reed', 5.2, 0.24, 0.8, 1.4, 0x5a7048, 0x8a8a52], ['stone', 3.6, 0.35, 0.12, 0.45, 0x5a666a, 0x78868a]],
     sea: [['weed', 2.0, 0.5, 0.9, 2.3, 0x1c7a66, 0x48b08a], ['stone', 3.2, 0.5, 0.15, 0.5, 0x2a5a66, 0x4a8490], ['mush', 5.0, 0.35, 0.6, 1.4, 0xe07a98, 0x48d8e0]],
     tomb: [['grass', 1.25, 0.5, 0.5, 1.15, 0x34504a, 0x5a7a68], ['stone', 3.0, 0.45, 0.12, 0.5, 0x38484a, 0x546668]],
-    desert: [['stone', 2.7, 0.34, 0.08, 0.38, 0x9a6a40, 0xc09060], ['dry', 5.4, 0.3, 0.5, 1.2, 0x8a6a3c, 0xb08c50]],
-    frost: [['ice', 3.4, 0.34, 0.2, 0.85, 0x9adcf8, 0xe0f6ff], ['snow', 3.0, 0.3, 0.4, 1.2, 0x8fb0cc, 0xb8d0e4]],
-    arctic: [['ice', 4.2, 0.3, 0.2, 1.0, 0x8fd2f4, 0xe0f6ff], ['snow', 2.6, 0.45, 0.5, 1.7, 0x9dbcd8, 0xc8dcec]],
-    swamp: [['grass', 0.86, 0.76, 0.6, 1.5, 0x24503a, 0x4f7a3e], ['mush', 4.2, 0.4, 0.35, 1.1, 0x9a5aff, 0x4ad890], ['fern', 3.4, 0.35, 0.8, 1.7, 0x1e5a3c, 0x3c7a48]],
+    desert: [['stone', 2.7, 0.34, 0.08, 0.38, 0x9a6a40, 0xc09060], ['dry', 4.2, 0.34, 0.5, 1.2, 0x8a6a3c, 0xb08c50], ['shrub', 9.5, 0.4, 0.9, 1.9, 0x6a5230, 0x94743e], ['bone', 21, 0.4, 0.7, 1.8, 0xcabfa0, 0xe4dcc4], ['rubble', 6.5, 0.34, 0.4, 1.3, 0x8a5c38, 0xb0855a]],
+    frost: [['ice', 3.4, 0.34, 0.2, 0.85, 0x9adcf8, 0xe0f6ff], ['snow', 3.6, 0.34, 0.6, 2.2, 0xa4c0da, 0xb4cce2]],
+    arctic: [['ice', 4.2, 0.3, 0.2, 1.0, 0x8fd2f4, 0xe0f6ff], ['snow', 4.4, 0.42, 0.9, 3.4, 0x8fa8c2, 0x9ab2ca]],
+    swamp: [['grass', 0.86, 0.76, 0.6, 1.5, 0x24503a, 0x4f7a3e], ['mush', 4.2, 0.4, 0.35, 1.1, 0x9a5aff, 0x4ad890], ['fern', 3.4, 0.35, 0.8, 1.7, 0x1e5a3c, 0x3c7a48], ['reed', 5.6, 0.3, 0.9, 1.7, 0x2a5a3a, 0x5a7a48]],
     lava: [['stone', 2.8, 0.5, 0.15, 0.7, 0x2a1c18, 0x4a2a20]]
+  };
+  const WD_LITTER = { // 落在石板、廣場、擂臺上的散落物：落葉、花瓣、碎石、石縫草
+    village: [['leafs', 2.7, 0.4, 0.7, 1.2, 0x6a4a22, 0xa07028], ['rubble', 6.2, 0.24, 0.3, 0.8, 0x55534c, 0x77736a]], wolf: [['leafs', 2.4, 0.46, 0.7, 1.3, 0x5a3c1e, 0x8a3a24], ['rubble', 5.4, 0.3, 0.3, 1.0, 0x4a4e54, 0x6a6e74]],
+    market: [['leafs', 3.6, 0.34, 0.6, 1.0, 0x9a7428, 0x8a4a24], ['rubble', 7.5, 0.2, 0.2, 0.5, 0x5a5048, 0x7a6c60]], cave: [['rubble', 4.4, 0.36, 0.3, 1.1, 0x2e2838, 0x4c445a]], mist: [['leafs', 3.0, 0.4, 0.7, 1.2, 0x7a8a48, 0xb0a058]],
+    sect: [['leafs', 3.2, 0.42, 0.6, 1.1, 0x5a7a44, 0x98a050], ['tuft', 2.3, 0.4, 0.3, 0.62, 0x3c5a38, 0x64804a], ['rubble', 8, 0.2, 0.2, 0.5, 0x5a6874, 0x7e8e9a]], tomb: [['leafs', 3.0, 0.36, 0.6, 1.2, 0x3a4a34, 0x5a5a38], ['rubble', 5.6, 0.3, 0.3, 1.0, 0x3a4648, 0x586668]],
+    ruins: [['rubble', 6.0, 0.32, 0.3, 1.1, 0x6a5030, 0x94784c]], gold: [['rubble', 7.0, 0.24, 0.3, 0.8, 0x6a5430, 0xa88848]], peak: [['rubble', 6.0, 0.3, 0.3, 1.0, 0x4a3e2c, 0x74603e], ['leafs', 4.2, 0.3, 0.7, 1.2, 0xb08c40, 0xd8b868]], lava: [['rubble', 4.6, 0.4, 0.3, 1.2, 0x241816, 0x4a2a20]],
+    palace: [['leafs', 3.4, 0.4, 0.6, 1.1, 0xc07ab0, 0xe8b0d8]], tianji: [['rubble', 9, 0.16, 0.2, 0.5, 0x4a5260, 0x7a7468]], sheng: [['leafs', 3.0, 0.42, 0.6, 1.1, 0xd88a9c, 0xf0c8c4]], leiyin: [['leafs', 3.2, 0.4, 0.7, 1.2, 0xb08828, 0xd8b45c]], leidark: [['leafs', 3.2, 0.4, 0.7, 1.2, 0x7a2a4a, 0xa84868]],
+    zixiao: [['leafs', 3.4, 0.36, 0.6, 1.1, 0x7a54b8, 0xb898e8], ['rubble', 7.5, 0.24, 0.3, 0.9, 0x4a4460, 0x7a7296]], zxdark: [['leafs', 3.4, 0.36, 0.6, 1.1, 0x5a34a0, 0x9a70d8], ['rubble', 6, 0.3, 0.3, 0.9, 0x3a3450, 0x645a80]], taiyi: [['leafs', 3.6, 0.36, 0.6, 1.1, 0xd0b060, 0xe8dcc0]], tysaint: [['leafs', 3.0, 0.45, 0.6, 1.2, 0xe0b850, 0xf0dca0]]
   };
   const _wdHash = (x, z, k) => { const s = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
   function _wdPlantGeo(kind) {
@@ -911,7 +1033,14 @@ window.World3D = (() => {
     else if (kind === 'fern') for (let i = 0; i < 8; i++) { const a = i * 0.785; blade(0, 0, a, 0.3 + (i % 2) * 0.16, 0.085, 0.55 + (i % 3) * 0.1); }
     else if (kind === 'flower') { for (let i = 0; i < 3; i++) { const a = i * 2.1, x = Math.cos(a) * 0.14, z = Math.sin(a) * 0.14, h = 0.34 + i * 0.07; blade(x, z, a, h, 0.01, 0.02); for (let k = 0; k < 5; k++) { const b = k * 1.257, d = b + 0.9; tri([x, h, z], [x + Math.cos(d) * 0.07, h + 0.03, z + Math.sin(d) * 0.07], [x + Math.cos(b) * 0.07, h + 0.03, z + Math.sin(b) * 0.07], [.8, 1.7, 1.7], [.8, .8, .8]); } } }
     else if (kind === 'stone') poly(1, 0.75, 6, 0.55);
-    else if (kind === 'snow') poly(1.2, 0.28, 8, 0.3);
+    else if (kind === 'snow') { const Rg = [[0, .3], [.3, .28], [.58, .2], [.82, .09], [1, -.06]], n = 20, at = (i, j) => { const a = (j % n) / n * 6.283, q = Rg[i][0] * (1 + 0.24 * Math.sin(a * 2 + 1) + 0.14 * Math.sin(a * 5 + 2)); return [Math.cos(a) * q * 1.35, Rg[i][1], Math.sin(a) * q]; }, nr = (i, j) => { const a = (j % n) / n * 6.283, t = Rg[i][0] * 0.42, l = Math.hypot(1, t); return [Math.cos(a) * t / l, 1 / l, Math.sin(a) * t / l]; }, al = [1, 0.95, 0.62, 0.2, 0], tq = (v, m, q) => v.forEach((p, i) => { P.push(...p); NN.push(...m[i]); CC.push(1, 0, al[q[i]]); });
+      for (let i = 0; i < 4; i++) for (let j = 0; j < n; j++) { tq([at(i, j), at(i + 1, j + 1), at(i + 1, j)], [nr(i, j), nr(i + 1, j + 1), nr(i + 1, j)], [i, i + 1, i + 1]); if (i) tq([at(i, j), at(i, j + 1), at(i + 1, j + 1)], [nr(i, j), nr(i, j + 1), nr(i + 1, j + 1)], [i, i, i + 1]); } }
+    else if (kind === 'leafs') for (let i = 0; i < 7; i++) { const a = i * 2.4, r = 0.16 + _wdHash(i, 3, 1) * 0.75, x = Math.cos(a) * r, z = Math.sin(a) * r, b = _wdHash(i, 5, 2) * 6.283, L = 0.07 + _wdHash(i, 7, 3) * 0.06, w = L * 0.5, y = 0.012 + i * 0.002, u = [Math.cos(b), Math.sin(b)], k = 0.7 + _wdHash(i, 9, 4) * 0.5, up = _wdHash(i, 2, 8) * 0.05; const A = [x - u[0] * L, y + up, z - u[1] * L], B = [x - u[1] * w, y, z + u[0] * w], C = [x + u[0] * L, y + 0.02, z + u[1] * L], D = [x + u[1] * w, y, z - u[0] * w]; tri(A, B, C, [k, k * 0.86, k], [0, 0, 0]); tri(A, C, D, [k, k, k * 1.1], [0, 0, 0]); }
+    else if (kind === 'rubble') for (let i = 0; i < 6; i++) { const n0 = P.length, a = i * 2.4, r = i ? 0.25 + _wdHash(i, 3, 5) * 0.6 : 0, q = i ? 0.06 + _wdHash(i, 4, 6) * 0.13 : 0.24; poly(q, q * 0.85, 5, 0.6); for (let k = n0; k < P.length; k += 3) { P[k] += Math.cos(a) * r; P[k + 2] += Math.sin(a) * r; if (P[k + 1] < 0) P[k + 1] = -0.02; } }
+    else if (kind === 'tuft') for (let i = 0; i < 6; i++) { const a = i * 2.4, r = (i - 2.5) * 0.09; blade(r, Math.sin(a) * 0.03, a, 0.24 + (i * 5 % 4) * 0.07, 0.016, 0.12); }
+    else if (kind === 'reed') { for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.05 + (i % 3) * 0.1; blade(Math.cos(a) * r, Math.sin(a) * r, a, 1.0 + (i * 5 % 4) * 0.22, 0.026, 0.16 + (i % 3) * 0.1); } for (let i = 0; i < 3; i++) { const n0 = P.length, a = i * 2.1 + 0.5; poly(0.045, 0.34, 6, 0.1); for (let k = n0; k < P.length; k += 3) { P[k] += Math.cos(a) * 0.16; P[k + 1] += 1.25 + i * 0.14; P[k + 2] += Math.sin(a) * 0.16; CC[k] *= 0.5; } blade(Math.cos(a) * 0.16, Math.sin(a) * 0.16, a, 1.4 + i * 0.14, 0.008, 0.01); } }
+    else if (kind === 'shrub') for (let i = 0; i < 16; i++) { const a = i * 2.4, L = 0.45 + (i * 5 % 4) * 0.14; blade(0, 0, a, L, 0.017, 0.3 + (i % 4) * 0.14); for (let k = 0; k < 3; k++) { const t = 0.4 + k * 0.18, x = Math.cos(a) * 0.36 * t, z = Math.sin(a) * 0.36 * t, n0 = P.length; blade(x, z, a + (k % 2 ? 1 : -1), 0.17, 0.009, 0.14); for (let m = n0 + 1; m < P.length; m += 3) P[m] += L * t; } }
+    else if (kind === 'bone') { const lay = (x, y, z, L, q, an, bend) => { const n0 = P.length; poly(q, L, 6, 0.12); for (let k = n0; k < P.length; k += 3) { const t = P[k + 1], u = P[k], w = P[k + 2], c = Math.cos(an), s = Math.sin(an), h = y + u + bend * Math.sin(Math.min(1, Math.max(0, t / L)) * 3.14), o = NN[k], m = NN[k + 1]; P[k] = x + c * t - s * w; P[k + 1] = h; P[k + 2] = z + s * t + c * w; NN[k] = c * m - s * NN[k + 2]; NN[k + 2] = s * m + c * NN[k + 2]; NN[k + 1] = o; } }; lay(-0.7, 0.03, 0, 1.4, 0.05, 0, 0.04); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) lay(-0.5 + i * 0.22, 0.04, 0, 0.55 - Math.abs(i - 2) * 0.06, 0.028, s * 1.45, 0.24); const n1 = P.length; poly(0.15, 0.2, 7, 0.25); for (let k = n1; k < P.length; k += 3) P[k] += 0.86; }
     else if (kind === 'ice') { poly(0.32, 1.5, 5, 0.3); const n = P.length; for (let i = 0; i < n; i += 3) { P.push(P[i] * 0.7 + 0.42 + P[i + 1] * 0.25, P[i + 1] * 0.6, P[i + 2] * 0.7 + 0.15); NN.push(NN[i], NN[i + 1], NN[i + 2]); CC.push(CC[i], 0, 0); } }
     else if (kind === 'mush') { poly(0.1, 0.62, 5, 0.1); poly(0.44, 0.3, 8, 0.12, 0.5); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(NN), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(CC), 3)); return g;
@@ -919,30 +1048,32 @@ window.World3D = (() => {
 
   function wdCreatePlants(scene, groundY, blocked) {
     if (!THREE.InstancedMesh || !THREE.DataTexture) return null;
-    const R = 36, pools = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), c1 = new THREE.Color(), c2 = new THREE.Color();
-    const get = (kind) => { if (pools[kind]) return pools[kind]; const max = kind === 'grass' ? 4600 : 700;
-      const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, emissive: /mush|ice/.test(kind) ? 0xffffff : 0x000000, emissiveIntensity: 0.32 });
-      mat.onBeforeCompile = (sh) => { sh.uniforms.uT = _wdU.uWDTime; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <color_vertex>', `vColor = vec3(color.r);
+    const pools = {}, RK = { grass: 40, tuft: 44 }, MX = { grass: 5200, leafs: 900, tuft: 1100 }, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), c1 = new THREE.Color(), c2 = new THREE.Color();
+    const get = (kind) => { if (pools[kind]) return pools[kind]; const max = MX[kind] || 700;
+      const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: kind === 'leafs' ? THREE.DoubleSide : THREE.FrontSide, emissive: /mush|ice/.test(kind) ? 0xffffff : 0x000000, emissiveIntensity: 0.32 });
+      const soft = kind === 'snow'; if (soft) { mat.transparent = true; mat.depthWrite = false; mat.customProgramCacheKey = () => 'wd-drift'; }
+      mat.onBeforeCompile = (sh) => { sh.uniforms.uT = _wdU.uWDTime; sh.vertexShader = 'uniform float uT; varying float vAl;\n' + sh.vertexShader.replace('#include <color_vertex>', `vColor = vec3(color.r); vAl = color.b;
           #ifdef USE_INSTANCING_COLOR
             vColor *= instanceColor;
           #endif`).replace('#include <begin_vertex>', `#include <begin_vertex>
           #ifdef USE_INSTANCING
             { vec2 ip = instanceMatrix[3].xz; float w = sin(uT * 1.7 + ip.x * 0.35 + ip.y * 0.22) + 0.5 * sin(uT * 3.9 + ip.x * 1.3); transformed.xz += vec2(0.075, 0.05) * w * color.g; }
           #endif`);
-        sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor;'); };
+        sh.fragmentShader = 'varying float vAl;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor;' + (soft ? ' diffuseColor.a *= vAl * 0.9;' : '')); };
       const im = new THREE.InstancedMesh(_wdPlantGeo(kind), mat, max); im.setColorAt(0, c1); im.frustumCulled = false; im.count = 0; im.visible = false; im.name = 'wdPlant'; // setColorAt 依當下 count 配置緩衝區，要在歸零前呼叫
       scene.add(im); return (pools[kind] = { im, max }); };
     let lx = 1e9, lz = 1e9, lm = '';
     return (x, z, mood) => {
       if (Math.abs(x - lx) < 5 && Math.abs(z - lz) < 5 && mood === lm) return;
-      lx = x; lz = z; lm = mood; const used = {}; blocked.near(x, z, R);
-      (WD_PLANTS[mood] || []).forEach(([kind, step, keep, s0, s1, a, b], k) => {
+      lx = x; lz = z; lm = mood; const used = {}, own = (WD_PLANTS[mood] || []).length; blocked.near(x, z, 58);
+      (WD_PLANTS[mood] || []).concat(WD_LITTER[mood] || []).forEach(([kind, step, keep, s0, s1, a, b], k) => {
+        const R = RK[kind] || 58, lit = k >= own;
         const p = get(kind); let n = 0; c1.setHex(a); const i0 = Math.ceil((x - R) / step), i1 = (x + R) / step, j0 = Math.ceil((z - R) / step), j1 = (z + R) / step;
         for (let i = i0; i <= i1 && n < p.max; i++) for (let j = j0; j <= j1 && n < p.max; j++) {
           const r = _wdHash(i, j, k); const px = (i + _wdHash(i, j, k + 11) * 0.9) * step, pz = (j + _wdHash(i, j, k + 23) * 0.9) * step, d2 = (px - x) * (px - x) + (pz - z) * (pz - z); if (d2 > R * R) continue;
-          const patch = 0.5 + 0.5 * Math.sin(px * 0.13 + Math.sin(pz * 0.09) * 2.2) * Math.cos(pz * 0.11 + k); if (r > keep * (0.35 + patch * 1.0) || wdMoodAt(px, pz) !== mood || blocked(px, pz, mood)) continue;
-          const t = _wdHash(i, j, k + 37), edge = Math.min(1, (R - Math.sqrt(d2)) / 7), sc = (s0 + (s1 - s0) * t * t) * edge; if (sc < 0.03) continue;
-          E.set(0, t * 40, 0); Q.setFromEuler(E); V.set(px, groundY(px, pz) - 0.03, pz); S.set(sc, sc * (kind === 'stone' ? 0.6 + r : 1), sc); M.compose(V, Q, S); p.im.setMatrixAt(n, M); c2.setHex(b); c2.lerp(c1, _wdHash(i, j, k + 51)); p.im.setColorAt(n, c2); n++;
+          const patch = 0.5 + 0.5 * Math.sin(px * 0.13 + Math.sin(pz * 0.09) * 2.2) * Math.cos(pz * 0.11 + k); if (r > keep * (0.35 + patch * 1.0) || wdMoodAt(px, pz) !== mood || (lit ? blocked.litter(px, pz, mood) : blocked(px, pz, mood))) continue;
+          const t = _wdHash(i, j, k + 37), edge = Math.min(1, (R - Math.sqrt(d2)) / 16), sc = (s0 + (s1 - s0) * t * t) * edge; if (sc < 0.03) continue;
+          E.set(0, t * 40, 0); Q.setFromEuler(E); V.set(px, groundY(px, pz) + (lit ? (kind === 'leafs' ? 0.1 : 0.05) : -0.03), pz); S.set(sc, sc * (kind === 'stone' ? 0.6 + r : 1), sc); M.compose(V, Q, S); p.im.setMatrixAt(n, M); c2.setHex(b); c2.lerp(c1, _wdHash(i, j, k + 51)); p.im.setColorAt(n, c2); n++;
         }
         p.im.count = n; p.im.visible = n > 0; p.im.instanceMatrix.needsUpdate = true; if (p.im.instanceColor) p.im.instanceColor.needsUpdate = true; used[kind] = 1;
       });
@@ -3160,8 +3291,8 @@ window.World3D = (() => {
 
       // 程序化烘焙精緻【上古八卦太極陣盤】地坪紋理（陰陽雙魚＋八方位卦象＋金色陣紋）
       const baguaCanvas = document.createElement('canvas');
-      baguaCanvas.width = baguaCanvas.height = 512;
-      const bctx = baguaCanvas.getContext('2d');
+      baguaCanvas.width = baguaCanvas.height = 512 * WD_HD;
+      const bctx = baguaCanvas.getContext('2d'); bctx.scale(WD_HD, WD_HD);
       bctx.fillStyle = '#12262b';
       bctx.fillRect(0, 0, 512, 512);
       bctx.translate(256, 256);
@@ -3219,7 +3350,7 @@ window.World3D = (() => {
 
       const baguaDisc = new THREE.Mesh(
         new THREE.CircleGeometry(43.5, 48),
-        new THREE.MeshBasicMaterial({ map: baguaTex, transparent: true, opacity: 0.92 })
+        new THREE.MeshStandardMaterial({ name: 'd:carve', map: baguaTex, roughness: 0.6, metalness: 0.1, emissive: 0x1a3a38, emissiveIntensity: 0.5 })
       );
       baguaDisc.rotation.x = -Math.PI / 2;
       baguaDisc.position.set(ARRAY_ELDER_CENTER.x, wtY + 0.08, ARRAY_ELDER_CENTER.z);
@@ -3424,7 +3555,7 @@ window.World3D = (() => {
         map: riverShimmerTex,
         color: 0x8ef7ff,
         transparent: true,
-        opacity: 0.34,
+        opacity: 0.1,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       });
@@ -3933,11 +4064,11 @@ window.World3D = (() => {
       const qyFloorTex = new THREE.CanvasTexture(qyTileCanvas);
       qyFloorTex.wrapS = THREE.RepeatWrapping;
       qyFloorTex.wrapT = THREE.RepeatWrapping;
-      qyFloorTex.repeat.set(18, 20);
+      qyFloorTex.repeat.set(18, 20); qyFloorTex.name = 'avg#2a3c4a';
 
       const qyFloor = new THREE.Mesh(
         new THREE.PlaneGeometry(150, 166),
-        new THREE.MeshStandardMaterial({ map: qyFloorTex, color: 0x9cb4c2, roughness: 0.78, metalness: 0.08 })
+        new THREE.MeshStandardMaterial({ name: 'd:pave', map: qyFloorTex, color: 0xe8f4ff, roughness: 0.78, metalness: 0.08 })
       );
       qyFloor.rotation.x = -Math.PI / 2;
       qyFloor.position.set(0, 10.04, -2032);
@@ -6023,7 +6154,7 @@ window.World3D = (() => {
         }
         // 地面細碎青苔裂石紋理
         swg.strokeStyle = 'rgba(72, 168, 112, 0.16)'; swg.lineWidth = 2;
-        for (let k = 0; k < 24; k++) {
+        for (let k = 1; k < 24; k++) {
           swg.beginPath(); swg.moveTo((k * 43) % 512, 0); swg.bezierCurveTo((k * 71) % 512, 180, (k * 29) % 512, 340, (k * 83) % 512, 512); swg.stroke();
         }
         const swFloorTex = new THREE.CanvasTexture(swCanvas);
@@ -6579,8 +6710,8 @@ window.World3D = (() => {
       //    翻湧流沙海＋滾動紋理 36m 沙暴巨壁＋220 顆飛舞金沙＋12 座巨型赤蠍岩拱＋天空血沙日輪！
       const desertSeaArenaGroup = new THREE.Group();
       desertSeaArenaGroup.position.set(DESERT_SEA_ARENA.x, DESERT_SEA_ARENA.y, DESERT_SEA_ARENA.z);
-      const dsCanvas = document.createElement('canvas'); dsCanvas.width = dsCanvas.height = 512;
-      const dsg = dsCanvas.getContext('2d');
+      const dsCanvas = document.createElement('canvas'); dsCanvas.width = dsCanvas.height = 512 * WD_HD;
+      const dsg = dsCanvas.getContext('2d'); dsg.scale(WD_HD, WD_HD);
       dsg.translate(256, 256);
       const dsRad = dsg.createRadialGradient(0, 0, 14, 0, 0, 254);
       dsRad.addColorStop(0, '#f5b852'); dsRad.addColorStop(0.38, '#c97428');
@@ -6667,8 +6798,8 @@ window.World3D = (() => {
       // ⑤ 【領域・冰封世界】(-440, 10, -8400, r = 76m)：聖地巡察使・冷無霜專屬極寒領域！
       const frostWorldArenaGroup = new THREE.Group();
       frostWorldArenaGroup.position.set(FROST_WORLD_ARENA.x, FROST_WORLD_ARENA.y, FROST_WORLD_ARENA.z);
-      const fwCanvas = document.createElement('canvas'); fwCanvas.width = fwCanvas.height = 512;
-      const fwg = fwCanvas.getContext('2d');
+      const fwCanvas = document.createElement('canvas'); fwCanvas.width = fwCanvas.height = 512 * WD_HD;
+      const fwg = fwCanvas.getContext('2d'); fwg.scale(WD_HD, WD_HD);
       fwg.translate(256, 256);
       const fwRad = fwg.createRadialGradient(0, 0, 14, 0, 0, 254);
       fwRad.addColorStop(0, '#2e6c99'); fwRad.addColorStop(0.32, '#1e5078');
@@ -6745,8 +6876,8 @@ window.World3D = (() => {
       // ⑥ 【領域・萬火】(+640, 10, -9200, r = 78m)：沼澤毒蛟血量 ≤ 50% 展開之十柱焚天萬火領域！
       const myriadFireArenaGroup = new THREE.Group();
       myriadFireArenaGroup.position.set(MYRIAD_FIRE_ARENA.x, MYRIAD_FIRE_ARENA.y, MYRIAD_FIRE_ARENA.z);
-      const mfCanvas = document.createElement('canvas'); mfCanvas.width = mfCanvas.height = 512;
-      const mfg = mfCanvas.getContext('2d');
+      const mfCanvas = document.createElement('canvas'); mfCanvas.width = mfCanvas.height = 512 * WD_HD;
+      const mfg = mfCanvas.getContext('2d'); mfg.scale(WD_HD, WD_HD);
       mfg.translate(256, 256);
       const mfRad = mfg.createRadialGradient(0, 0, 14, 0, 0, 254);
       mfRad.addColorStop(0, '#5c190a'); mfRad.addColorStop(0.45, '#3b1108');
@@ -6804,8 +6935,8 @@ window.World3D = (() => {
       // ⑦ 【領域・掏金人的夢想】(-640, 10, -9200, r = 78m)：金神分身展開之金碧輝煌貪念迷魂寶庫！
       const goldDreamArenaGroup = new THREE.Group();
       goldDreamArenaGroup.position.set(GOLD_DREAM_ARENA.x, GOLD_DREAM_ARENA.y, GOLD_DREAM_ARENA.z);
-      const gdCanvas = document.createElement('canvas'); gdCanvas.width = gdCanvas.height = 512;
-      const gdg = gdCanvas.getContext('2d');
+      const gdCanvas = document.createElement('canvas'); gdCanvas.width = gdCanvas.height = 512 * WD_HD;
+      const gdg = gdCanvas.getContext('2d'); gdg.scale(WD_HD, WD_HD);
       gdg.translate(256, 256);
       const gdRad = gdg.createRadialGradient(0, 0, 16, 0, 0, 254);
       gdRad.addColorStop(0, '#78500c'); gdRad.addColorStop(0.45, '#543608');
@@ -6886,8 +7017,8 @@ window.World3D = (() => {
       // ⑧ 【夢魘領域・十歲屠村之夜】(0, 10, -9420, r = 78m)：千手樹妖・姥姥重現主角十歲屠村火海夢魘！
       const nightmareArenaGroup = new THREE.Group();
       nightmareArenaGroup.position.set(NIGHTMARE_VILLAGE_ARENA.x, NIGHTMARE_VILLAGE_ARENA.y, NIGHTMARE_VILLAGE_ARENA.z);
-      const nmC = document.createElement('canvas'); nmC.width = nmC.height = 512;
-      const nmg = nmC.getContext('2d');
+      const nmC = document.createElement('canvas'); nmC.width = nmC.height = 512 * WD_HD;
+      const nmg = nmC.getContext('2d'); nmg.scale(WD_HD, WD_HD);
       nmg.fillStyle = '#180909'; nmg.fillRect(0, 0, 512, 512);
       const nmRad = nmg.createRadialGradient(256, 256, 20, 256, 256, 250);
       nmRad.addColorStop(0, '#3a1410'); nmRad.addColorStop(0.55, '#220b09'); nmRad.addColorStop(1, '#0e0404');
@@ -7059,8 +7190,8 @@ window.World3D = (() => {
       sanctumArena.position.set(GOLD_GOD_ARENA_CENTER.x, 2.0, GOLD_GOD_ARENA_CENTER.z);
 
       // 繪製精密妖族金輪機關地板紋理
-      const gsC = document.createElement('canvas'); gsC.width = gsC.height = 512;
-      const gsg = gsC.getContext('2d');
+      const gsC = document.createElement('canvas'); gsC.width = gsC.height = 512 * WD_HD;
+      const gsg = gsC.getContext('2d'); gsg.scale(WD_HD, WD_HD);
       gsg.translate(256, 256);
       const gsRad = gsg.createRadialGradient(0, 0, 12, 0, 0, 254);
       gsRad.addColorStop(0, '#594218'); gsRad.addColorStop(0.38, '#382a13');
@@ -7152,8 +7283,8 @@ window.World3D = (() => {
       // ① 沼澤毒蛟戰場地板【妖族內部螺旋入口】(0, 6, -8220) — 踩上去按 9 潛入妖族內部！
       // ② 【妖族內部・參天古木妖林】(420, 6, -8180..-8640) — 樹妖領地！
       // ======================================================================
-      const spiralC = document.createElement('canvas'); spiralC.width = spiralC.height = 512;
-      const spg = spiralC.getContext('2d');
+      const spiralC = document.createElement('canvas'); spiralC.width = spiralC.height = 512 * WD_HD;
+      const spg = spiralC.getContext('2d'); spg.scale(WD_HD, WD_HD);
       spg.translate(256, 256);
       const spRad = spg.createRadialGradient(0, 0, 10, 0, 0, 248);
       spRad.addColorStop(0, 'rgba(255, 242, 160, 0.96)');
@@ -7187,7 +7318,7 @@ window.World3D = (() => {
         );
         disc.rotation.x = -Math.PI * 0.5; disc.position.y = 0.22;
         const outerRing = new THREE.Mesh(
-          new THREE.TorusGeometry(12.2, 0.52, 8, 40),
+          new THREE.TorusGeometry(12.2, 0.52, 12, 96),
           new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.88 })
         );
         outerRing.rotation.x = Math.PI * 0.5; outerRing.position.y = 0.35;
@@ -7211,12 +7342,9 @@ window.World3D = (() => {
       const yig = yiGroundC.getContext('2d');
       yig.fillStyle = '#15291c'; yig.fillRect(0, 0, 512, 512);
       for (let i = 0; i < 650; i++) {
-        yig.fillStyle = i % 3 === 0 ? 'rgba(46,120,76,0.35)' : 'rgba(24,52,32,0.45)';
-        yig.beginPath(); yig.arc((i * 73) % 512, (i * 139) % 512, 6 + (i % 14), 0, Math.PI * 2); yig.fill();
+        const bx = (i * 73) % 512, by = (i * 139) % 512, br = 14 + (i % 14) * 3, bg = yig.createRadialGradient(bx, by, 1, bx, by, br); bg.addColorStop(0, i % 3 === 0 ? 'rgba(46,110,72,0.3)' : 'rgba(18,42,26,0.4)'); bg.addColorStop(1, 'rgba(20,40,28,0)');
+        yig.fillStyle = bg; yig.fillRect(bx - br, by - br, br * 2, br * 2);
       }
-      // 中央古玉妖石大道
-      yig.fillStyle = 'rgba(54, 78, 60, 0.55)';
-      yig.fillRect(216, 0, 80, 512);
       const yiGroundTex = new THREE.CanvasTexture(yiGroundC);
       yiGroundTex.wrapS = yiGroundTex.wrapT = THREE.RepeatWrapping;
       yiGroundTex.repeat.set(3, 5);
@@ -7224,6 +7352,8 @@ window.World3D = (() => {
       yiFloor.rotation.x = -Math.PI * 0.5;
       yiFloor.position.set(YAOZU_INNER_CENTER.x, 6.02, YAOZU_INNER_CENTER.z);
       yaozuInnerGroup.add(yiFloor);
+      { const L = []; for (let i = 0; i < 230; i++) { const z = 268 - i * 2.33, x = (_wdHash(i, 1, 3) - 0.5) * 8.4 + Math.sin(z * 0.03) * 2.4, w = 1.5 + _wdHash(i, 2, 3) * 2.1; if (Math.abs(z - 260) > 14) L.push([x, _wdHash(i, 3, 3) * 0.03, z, w, 0.14, 1.2 + _wdHash(i, 4, 3) * 1.1, 0.05, (_wdHash(i, 5, 3) - 0.5) * 0.9]); } // 中央古道：半埋的石板
+        const p = new THREE.Mesh(_wdBoxes(L), new THREE.MeshStandardMaterial({ name: 'd:pave', color: 0x5c7a66, roughness: 0.88 })); p.position.set(YAOZU_INNER_CENTER.x, 6.06, YAOZU_INNER_CENTER.z); p.userData.noSlab = 1; yaozuInnerGroup.add(p); }
 
       // 返回沼澤的螺旋出口（踩上按 9 返回沼澤毒蛟戰場）
       const yaozuReturnSpiral = makeSpiralPortal(YAOZU_INNER_ENTRY.x, 6.0, YAOZU_INNER_ENTRY.z);
@@ -7281,8 +7411,8 @@ window.World3D = (() => {
       // ③ 妖林最深處：【枯血古祭壇】（千手樹妖・姥姥戰場, center: 420, 6.0, -8720, r = 104m）
       const laolaoAltar = new THREE.Group();
       laolaoAltar.position.set(YAOZU_LAOLAO_CENTER.x, 6.0, YAOZU_LAOLAO_CENTER.z);
-      const laC = document.createElement('canvas'); laC.width = laC.height = 512;
-      const lag = laC.getContext('2d');
+      const laC = document.createElement('canvas'); laC.width = laC.height = 512 * WD_HD;
+      const lag = laC.getContext('2d'); lag.scale(WD_HD, WD_HD);
       lag.translate(256, 256);
       const laRad = lag.createRadialGradient(0, 0, 14, 0, 0, 252);
       laRad.addColorStop(0, '#4a1014'); laRad.addColorStop(0.42, '#2a1212');
@@ -7338,8 +7468,8 @@ window.World3D = (() => {
       const rocPeakGroup = new THREE.Group();
       rocPeakGroup.position.set(ROC_PEAK_CENTER.x, 72.0, ROC_PEAK_CENTER.z);
 
-      const rpC = document.createElement('canvas'); rpC.width = rpC.height = 512;
-      const rpg = rpC.getContext('2d');
+      const rpC = document.createElement('canvas'); rpC.width = rpC.height = 512 * WD_HD;
+      const rpg = rpC.getContext('2d'); rpg.scale(WD_HD, WD_HD);
       rpg.translate(256, 256);
       const rpRad = rpg.createRadialGradient(0, 0, 14, 0, 0, 252);
       rpRad.addColorStop(0, '#6e5628'); rpRad.addColorStop(0.45, '#473a22');
@@ -7458,8 +7588,8 @@ window.World3D = (() => {
       }
 
       // 主戰場【地心火山核心巨台】(1280, -40, -8720, r = 138m)：手繪黑曜石熔岩龜裂鍛造法陣！
-      const vcC = document.createElement('canvas'); vcC.width = vcC.height = 512;
-      const vcg = vcC.getContext('2d');
+      const vcC = document.createElement('canvas'); vcC.width = vcC.height = 512 * WD_HD;
+      const vcg = vcC.getContext('2d'); vcg.scale(WD_HD, WD_HD);
       vcg.translate(256, 256);
       const vcRad = vcg.createRadialGradient(0, 0, 18, 0, 0, 252);
       vcRad.addColorStop(0, '#3a1a12'); vcRad.addColorStop(0.55, '#261512'); vcRad.addColorStop(0.88, '#1b1110'); vcRad.addColorStop(1, '#ff4800');
@@ -7608,7 +7738,7 @@ window.World3D = (() => {
       const epDetailTex = new THREE.CanvasTexture(dtC); epDetailTex.wrapS = THREE.RepeatWrapping; epDetailTex.wrapT = THREE.RepeatWrapping; epDetailTex.anisotropy = 8;
       const epFloorGeo = new THREE.PlaneGeometry(EPH * 2, EPH * 2), dr = EPH * 2 / 25;
       epFloorGeo.setAttribute('uv2', new THREE.BufferAttribute(new Float32Array([0, dr, dr, dr, 0, 0, dr, 0]), 2));
-      const epFloor = new THREE.Mesh(epFloorGeo, new THREE.MeshBasicMaterial({ map: epFloorTex, lightMap: epDetailTex, lightMapIntensity: 1.75, side: THREE.DoubleSide }));
+      const epFloor = new THREE.Mesh(epFloorGeo, new THREE.MeshBasicMaterial({ name: 'd:carve', map: epFloorTex, lightMap: epDetailTex, lightMapIntensity: 1.75, side: THREE.DoubleSide }));
       epFloor.rotation.x = -Math.PI * 0.5; epFloor.position.y = 0.08;
       const epBase = new THREE.Mesh(new THREE.BoxGeometry(EPH * 2 + 8, 14, EPH * 2 + 8), new THREE.MeshLambertMaterial({ color: 0x3a2f4a }));
       epBase.position.y = -8.0; // 頂面低於地板 1m，遠看才不會閃爍
@@ -7690,7 +7820,7 @@ window.World3D = (() => {
       // ⑩ 領域展開【九尾焚天・太虛幻界】獨立空間戰場 (1120, 10, -9420, r = 92m)
       const taixuIllusionGroup = new THREE.Group();
       taixuIllusionGroup.position.set(TAIXU_ILLUSION_ARENA.x, TAIXU_ILLUSION_ARENA.y, TAIXU_ILLUSION_ARENA.z);
-      const txFloor = new THREE.Mesh(new THREE.CircleGeometry(94, 56), new THREE.MeshBasicMaterial({ map: epFloorTex, color: 0xc6ccff, side: THREE.DoubleSide }));
+      const txFloor = new THREE.Mesh(new THREE.CircleGeometry(94, 56), new THREE.MeshBasicMaterial({ name: 'd:carve', map: epFloorTex, color: 0xc6ccff, side: THREE.DoubleSide }));
       txFloor.rotation.x = -Math.PI * 0.5; txFloor.position.y = 0.08;
       const txWall = new THREE.Mesh(
         new THREE.CylinderGeometry(93, 93, 52, 36, 1, true),
@@ -7719,7 +7849,7 @@ window.World3D = (() => {
       // ----------------------------------------------------------------------
       const iceFieldGroup = new THREE.Group(), antarcticGroup = new THREE.Group();
       const ihs = (i) => { const v = Math.sin(i * 91.7 + 2.3) * 43758.5453; return v - Math.floor(v); };
-      const iceSnowMat = new THREE.MeshStandardMaterial({ name: 'd:sand', color: 0xa9bdd2, roughness: 0.92, metalness: 0 });
+      const iceSnowMat = new THREE.MeshStandardMaterial({ name: 'd:snow', color: 0xb4c6da, roughness: 0.92, metalness: 0 });
       const iceLakeMat = new THREE.MeshStandardMaterial({ name: 'd:ice', color: 0x3f86b8, roughness: 0.16, metalness: 0.28, emissive: 0x0b3a5e, emissiveIntensity: 0.4 });
       const iceSpireMat = new THREE.MeshStandardMaterial({ name: 'd:ice', color: 0x6fb8e4, roughness: 0.14, metalness: 0.2, emissive: 0x145a8c, emissiveIntensity: 0.5, flatShading: true });
       const iceRockMat = new THREE.MeshStandardMaterial({ name: 'd:rock', color: 0x5b6b7e, roughness: 0.9 });
@@ -7787,12 +7917,12 @@ window.World3D = (() => {
       const icePalaceGroup = new THREE.Group(), pa = ICE_PALACE, icePortalC = mkPortal(), icePortalD = mkPortal(), pSpin = [];
       icePortalC.position.set(ICE_PALACE_GATE.x + 8, 6, ICE_PALACE_GATE.z); icePortalC.rotation.y = -Math.PI / 2; icePortalC.visible = false; iceFieldGroup.add(icePortalC);
       icePalaceGroup.position.set(pa.x, pa.y, pa.z); icePortalD.position.set(-pa.radius + 7, 0, 0); icePortalD.rotation.y = Math.PI / 2; icePalaceGroup.add(icePortalD);
-      const pfC = document.createElement('canvas'); pfC.width = pfC.height = 1024; const pg = pfC.getContext('2d');
+      const pfC = document.createElement('canvas'); pfC.width = pfC.height = 2048; const pg = pfC.getContext('2d'); pg.scale(2, 2);
       const bg = pg.createRadialGradient(512, 512, 30, 512, 512, 512); bg.addColorStop(0, '#5f9fd0'); bg.addColorStop(0.5, '#2f6298'); bg.addColorStop(1, '#1d3f6c'); pg.fillStyle = bg; pg.fillRect(0, 0, 1024, 1024);
       for (let k = 0; k < 9; k++) for (let i = 0; i < 12 + k * 6; i++) { const n = 12 + k * 6, a0 = i / n * 6.2832 + (k % 2) * 0.12, a1 = (i + 1) / n * 6.2832 + (k % 2) * 0.12, r0 = 60 + k * 50, r1 = r0 + 48; pg.beginPath(); pg.arc(512, 512, r1, a0, a1); pg.arc(512, 512, r0, a1, a0, true); pg.closePath(); pg.fillStyle = `rgba(${150 + ihs(i * 7 + k) * 80 | 0},${205 + ihs(i + k * 9) * 40 | 0},255,${0.06 + ihs(i * 3 + k * 5) * 0.16})`; pg.fill(); pg.strokeStyle = 'rgba(12,34,66,0.75)'; pg.lineWidth = 2.5; pg.stroke(); }
       pg.save(); pg.translate(512, 512); pg.lineCap = 'round'; for (let i = 0; i < 6; i++) { pg.rotate(Math.PI / 3); for (const [w, c] of [[16, 'rgba(14,48,92,0.7)'], [7, 'rgba(214,244,255,0.9)']]) { pg.strokeStyle = c; pg.lineWidth = w; pg.beginPath(); pg.moveTo(0, 0); pg.lineTo(0, -330); for (const q of [110, 180, 250]) for (const e of [-1, 1]) { pg.moveTo(0, -q); pg.lineTo(e * (330 - q) * 0.42, -q - (330 - q) * 0.42); } pg.stroke(); } } pg.restore();
       for (const [q, w] of [[350, 5], [362, 2], [470, 7], [488, 2]]) { pg.strokeStyle = 'rgba(200,236,255,0.85)'; pg.lineWidth = w; pg.beginPath(); pg.arc(512, 512, q, 0, 6.3); pg.stroke(); }
-      const pfT = new THREE.CanvasTexture(pfC); pfT.anisotropy = 8; const pFloorMat = new THREE.MeshStandardMaterial({ name: 'd:none', map: pfT, roughness: 0.18, metalness: 0.25, emissive: 0x0c2c50, emissiveIntensity: 0.35 });
+      const pfT = new THREE.CanvasTexture(pfC); pfT.anisotropy = 8; const pFloorMat = new THREE.MeshStandardMaterial({ name: 'd:carve', map: pfT, color: 0x93a9c4, roughness: 0.36, metalness: 0.25, emissive: 0x0c2c50, emissiveIntensity: 0.35 });
       const pWallMat = new THREE.MeshStandardMaterial({ name: 'd:ice', color: 0x5f97c8, roughness: 0.22, metalness: 0.2, emissive: 0x123c68, emissiveIntensity: 0.45 }), pDarkMat = new THREE.MeshStandardMaterial({ name: 'd:ice', color: 0x33447e, roughness: 0.3, metalness: 0.35, emissive: 0x14185a, emissiveIntensity: 0.5 }), pTrimMat = new THREE.MeshStandardMaterial({ name: 'd:metal', color: 0xb8d8f4, roughness: 0.25, metalness: 0.65, emissive: 0x1c4c78, emissiveIntensity: 0.4 });
       const pf = put(icePalaceGroup, gCirc, pFloorMat, 0, 0, 0, pa.radius, 1, pa.radius); pf.receiveShadow = true;
       put(icePalaceGroup, cyl(1, 0.96, 48), pDarkMat, 0, -4.1, 0, pa.radius + 6, 8, pa.radius + 6); put(icePalaceGroup, cyl(0.96, 0.1, 14), iceSpireMat, 0, -58, 0, pa.radius, 100, pa.radius);
@@ -7848,7 +7978,7 @@ window.World3D = (() => {
         g.strokeStyle = 'rgba(111,232,255,0.6)'; g.lineWidth = 6; for (let i = 0; i < 8; i++) { g.save(); g.rotate((i + 0.5) / 8 * 6.2832); g.beginPath(); g.moveTo(0, -215); g.lineTo(0, -400); g.moveTo(0, -435); g.lineTo(0, -712); g.moveTo(0, -745); g.lineTo(0, -968); g.stroke(); g.restore(); }
         g.fillStyle = '#6fe8ff'; for (let i = 0; i < 28; i++) { const a = i * 4 % 28 / 28 * 6.2832 + 0.1, r = 840 + ihs(i) * 90; g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 7, 0, 7); g.fill(); }
         for (const e of [0, 1]) { g.save(); g.rotate(e * Math.PI); g.fillStyle = e ? '#e6c27a' : '#18202c'; g.beginPath(); g.arc(0, 0, 196, -Math.PI / 2, Math.PI / 2); g.arc(0, 98, 98, Math.PI / 2, -Math.PI / 2, true); g.arc(0, -98, 98, Math.PI / 2, -Math.PI / 2); g.fill(); g.restore(); } for (const e of [-1, 1]) { g.fillStyle = e > 0 ? '#18202c' : '#e6c27a'; g.beginPath(); g.arc(0, e * 98, 26, 0, 7); g.fill(); } });
-      const fMat = (t) => new THREE.MeshStandardMaterial({ name: 'd:none', map: t, roughness: 0.42, metalness: 0.4, emissive: 0x1a222e, emissiveIntensity: 0.55 });
+      const fMat = (t) => new THREE.MeshStandardMaterial({ name: 'd:carve', map: t, roughness: 0.42, metalness: 0.4, emissive: 0x1a222e, emissiveIntensity: 0.55 });
       const road = put(tianjiGroup, new THREE.PlaneGeometry(1, 1), fMat(roadT), (X0 + X1) / 2 + 60, 0, 0, X1 - X0 + 120, 84, 1); road.rotation.x = -Math.PI / 2; put(tianjiGroup, gCirc, fMat(arT), AX, 0.06, 0, AR, 1, AR);
       const plT = roadT.clone ? roadT.clone() : roadT; if (plT.repeat && plT !== roadT) { plT.repeat.set(1.6, 1.6); plT.needsUpdate = true; } put(tianjiGroup, gCirc, fMat(plT), X0, 0.04, 0, 66, 1, 66);
       // 浮島底座
@@ -8569,9 +8699,9 @@ window.World3D = (() => {
       return a + b < 1 ? h00 + (h10 - h00) * a + (h01 - h00) * b : h11 + (h01 - h11) * (1 - a) + (h10 - h11) * (1 - b);
     };
     // 貼地的石板、木棧道、地坪：草不可穿出
-    const wdSlabs = []; let nearO = [], nearB = [];
+    const wdSlabs = []; let nearO = [], nearB = [], nearW = 0;
     if (wdSky) scene.traverse((o) => {
-      if (!o.isMesh || !o.material || !o.geometry || !/^d:(pave|floor|wood|block|plaster)$/.test(o.material.name || '')) return;
+      if (!o.isMesh || o.userData.noSlab || !o.material || !o.geometry || !/^d:(pave|floor|wood|block|plaster)$/.test(o.material.name || '')) return;
       tmpBox.setFromObject(o); const a = tmpBox.min, b = tmpBox.max; if (b.x - a.x < 1 || b.z - a.z < 1 || b.x - a.x > 400) return;
       const gy = getHeightAt((a.x + b.x) / 2, (a.z + b.z) / 2); if (a.y < gy + 0.9 && b.y > gy - 0.3) wdSlabs.push({ minX: a.x, maxX: b.x, minZ: a.z, maxZ: b.z });
     });
@@ -8594,16 +8724,22 @@ window.World3D = (() => {
       for (let i = 0; i < nearB.length; i++) { const b = nearB[i]; if (x > b.minX - 0.3 && x < b.maxX + 0.3 && z > b.minZ - 0.3 && z < b.maxZ + 0.3) return true; }
       return false;
     };
+    wdBlocked.litter = (x, z, mood) => {
+      if (mood === 'sect' ? z < -2330 || Math.abs(x) > 74 : mood === 'mist' ? z < -1290 : mood === 'market' ? Math.abs(x) > 64 : mood === 'sheng' ? (x < SHENG.x + SHENG.gateX ? Math.hypot(x - SHENG.x, z - SHENG.z) > SHENG.R0 - 2 : Math.hypot(x - SHENG.x - SHENG.top.x, z - SHENG.z) > SHENG.top.R - 4) : mood.startsWith('lei') ? Math.hypot(x - LEIYIN.x, z - LEIYIN.z) > LEIYIN.R - 4 : mood[0] === 'z' && mood !== 'zhuxian' ? Math.hypot(x - ZIXIAO.x, z - ZIXIAO.z) > ZIXIAO.R - 4 : mood === 'taiyi' || mood === 'tysaint' ? Math.hypot(x - TAIYI.x, z - TAIYI.z) > TAIYI.R - 4 : mood === 'tianji' ? Math.abs(z - TIANJI.z) > 38 && Math.hypot(x - TIANJI.arenaX, z - TIANJI.z) > TIANJI.arenaR - 4 : mood === 'peak' ? Math.hypot(x - ROC_PEAK_CENTER.x, z - ROC_PEAK_CENTER.z) > 124 : mood === 'lava' ? Math.hypot(x - 1280, z + 8720) > 132 : mood === 'gold' ? Math.hypot(x, z - 345) > 110 : false) return true;
+      for (let i = 0; i < nearO.length; i++) { const o = nearO[i], dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz < o.r * o.r) return true; }
+      for (let i = 0; i < nearW; i++) { const b = nearB[i]; if (x > b.minX - 0.3 && x < b.maxX + 0.3 && z > b.minZ - 0.3 && z < b.maxZ + 0.3) return true; }
+      return false;
+    };
     wdBlocked.near = (x, z, R) => {
       const hit = (b) => b.maxX > x - R && b.minX < x + R && b.maxZ > z - R && b.minZ < z + R;
-      nearO = obstacles.filter((o) => Math.abs(o.x - x) < R + o.r && Math.abs(o.z - z) < R + o.r); nearB = boxWalls.filter(hit).concat(wdSlabs.filter(hit));
+      nearO = obstacles.filter((o) => Math.abs(o.x - x) < R + o.r && Math.abs(o.z - z) < R + o.r); nearB = boxWalls.filter(hit); nearW = nearB.length; nearB = nearB.concat(wdSlabs.filter(hit));
     };
     const wdPlants = wdCreatePlants(scene, wdGroundY, wdBlocked);
     const wdMoodCol = {}; let wdFirst = true;
     for (const k in WD_MOODS) { wdMoodCol[k] = {}; ['fog', 'top', 'mid', 'glow', 'sky', 'gnd', 'sun'].forEach((c) => { wdMoodCol[k][c] = new THREE.Color(WD_MOODS[k][c]); }); }
     function wdUpdate(dt, elapsed, fx, fz) {
       const name = wdMoodAt(fx, fz), m = WD_MOODS[name], c = wdMoodCol[name], k = wdFirst ? 1 : Math.min(1, dt * 1.6); wdFirst = false;
-      _wdU.uWDTime.value = elapsed;
+      _wdU.uWDTime.value = elapsed; _wdU.uHQ.value = window.RenderFX && window.RenderFX.level < 2 ? 0 : 1; _wdU.uWet.value += ((WD_WET[name] || 0) - _wdU.uWet.value) * k;
       scene.fog.color.lerp(c.fog, k); hemiLight.color.lerp(c.sky, k); hemiLight.groundColor.lerp(c.gnd, k); dirLight.color.lerp(c.sun, k);
       hemiLight.intensity += (m.si - hemiLight.intensity) * k; dirLight.intensity += (m.li - dirLight.intensity) * k; _wdMoss.value += (m.moss - _wdMoss.value) * k;
       const u = wdSky.userData.u; u.uFog.value.copy(scene.fog.color); u.uTop.value.lerp(c.top, k); u.uMid.value.lerp(c.mid, k); u.uGlow.value.lerp(c.glow, k);

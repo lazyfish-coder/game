@@ -2638,10 +2638,7 @@ window.Entities3D = (() => {
       m.tail.rotation.y = Math.sin(elapsed * 4.5) * 0.35;
 
       const showAvatar = state === 'charge_sky' || state === 'sky_claw' || state === 'exec_sky';
-      m.avatarGroup.visible = showAvatar;
-      if (showAvatar) {
-        m.avatarGroup.position.y = 4.4 + Math.sin(elapsed * 8) * 0.28;
-      }
+      m.avatarGroup.visible = false; // 方盒線框狼首已由 earlyfx3d 的血月狼首取代
 
       if (state === 'basic_claw' || state === 'exec_combo') {
         const p = Math.sin((phasePct || 0.5) * Math.PI);

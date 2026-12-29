@@ -2199,6 +2199,30 @@ window.GAME_DATA = (() => {
         di: { name: '神帝掌', damage: 66000, size: 500 }
       }
     },
+    boss_dugu: {
+      id: 'boss_dugu',
+      name: '紫霄聖地劍尊・獨孤敗',
+      shortName: '獨孤敗',
+      title: '【屠村元兇之二】當年一劍斬斷村口老槐樹、逼死你父母的絕世劍客',
+      maxHp: 65000000,
+      exp: 90000000,
+      spiritStones: 180000000,
+      moveSpeed: 32.0,
+      aggroRange: 200,
+      respawnTime: 300,
+      height: 16,
+      skills: {
+        lei: { name: '紫霄雷斬', damage: 35000, dragon: 30000 },
+        wan: { name: '萬劍朝宗', damage: 10000, count: 100, duration: 20, speed: 140 },
+        tian: { name: '天意劍', damage: 3500, count: 10, radius: 9 },
+        long: { name: '紫霄雷龍', damage: 20000, count: 3, duration: 6.5 },
+        wei: { name: '威壓', slow: 0.5, duration: 10 },
+        kai: { name: '開天一劍', damage: 70000, height: 500, width: 14, speed: 235 },
+        shi: { name: '紫霄劍式', damage: 60000, energy: 5000, radius: 9.5 },
+        zhan1: { name: '斬天一式', damage: 70000, size: 50, wind: 10000 },
+        zhan9: { name: '斬天九式・斬天', damage: 90000, size: 300, wind: 15000, windR: 800 }
+      }
+    },
     boss_nine_tail_empress: {
       id: 'boss_nine_tail_empress',
       name: '萬妖女皇・九尾天狐',
@@ -2816,7 +2840,8 @@ window.GAME_DATA = (() => {
     { id: 'mo_ziyuan', region: '第五章・天機閣', name: '誅仙臺（天機閣主・墨子淵）', desc: '【區域守關】2,600 萬血、手持誅仙四劍的天機閣主【墨子淵】', x: 9000, z: -7450, radius: 380 },
     { id: 'shengdi', region: '第六章・九天十地', name: '中州聖地（上山天階）', desc: '懸浮仙山與金色天階，沿途有仙門弟子、大妖、各路天驕', x: 11000, z: -7450, radius: 90 },
     { id: 'jingang', region: '第六章・九天十地', name: '登天台（大雷音寺護法・怒目金剛）', desc: '500 萬血體修巔峰【怒目金剛】，招式全擋，只有普攻有效', x: 12590, z: -7450, radius: 290 },
-    { id: 'wuxiang', region: '第六章・九天十地', name: '大雷音寺（首座・無相大師）', desc: '3,500 萬血、屠村元兇之一【無相大師】，掌法通天', x: 14600, z: -7450, radius: 320 }
+    { id: 'wuxiang', region: '第六章・九天十地', name: '大雷音寺（首座・無相大師）', desc: '3,500 萬血、屠村元兇之一【無相大師】，掌法通天', x: 14600, z: -7450, radius: 320 },
+    { id: 'dugu', region: '第六章・九天十地', name: '紫霄聖地（劍尊・獨孤敗）', desc: '6,500 萬血、屠村元兇之二【獨孤敗】，紫霄劍道登峰造極', x: 17200, z: -7450, radius: 350 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)
@@ -2867,7 +2892,20 @@ window.GAME_DATA = (() => {
       bonus: 180,
       isZhuxianSwords: true,
       locked: true,
-      desc: '【上古帝兵・彩色】擊敗【天機閣主・墨子淵】獲得（攻擊 +180%）！裝備後四劍自動出擊，按 0 切換型態：【環身】四劍護身，遇 Boss 合體揮砍；【執劍】手持誅劍，另外三劍伴飛；【合一】戰鬥時四劍合入手中，揮劍放出帝劍劍氣，每斬最多 2 倍基礎傷害。'
+      desc: '【上古帝兵・彩色】擊敗【天機閣主・墨子淵】獲得（攻擊 +180%）！裝備後四劍自動出擊，按 0 切換型態：【環身】四劍護身，遇 Boss 合體揮砍；【執劍】手持誅劍，另外三劍伴飛；【合一】戰鬥時四劍合入手中，揮劍放出帝劍劍氣，每斬最多 2 倍基礎傷害。手持時（執劍、合一）每揮一劍還會放出一片【火劍氣】追蹤敵人，每個敵人 0.25 倍基礎傷害！'
+    };
+  }
+
+  function createLeiSword() {
+    return {
+      id: 'relic_lei_sword',
+      name: '紫霄雷劍',
+      slot: 'weapon',
+      rarity: 'artifact',
+      bonus: 200,
+      isLeiSword: true,
+      locked: true,
+      desc: '【彩色神劍】擊敗【紫霄聖地劍尊・獨孤敗】獲得（攻擊 +200%）！裝備後每揮一劍，都會有紫霄神雷劈在附近最多 3 個敵人身上（Boss 優先），每道 0.5 倍基礎傷害！'
     };
   }
 
@@ -2969,6 +3007,7 @@ window.GAME_DATA = (() => {
     createReviveAmulet,
     createIceSpecialSword,
     createZhuxianSwords,
+    createLeiSword,
     createBloodLanternAccessory,
     createRocWingsArmor,
     createIceBattleArmor,

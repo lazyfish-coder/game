@@ -358,7 +358,7 @@ window.Entities3D = (() => {
     const wTier = wp ? (EQUIP_RARITY_PALETTES[wp.rarity] || EQUIP_RARITY_PALETTES.common).tier : 1, wShape = wp && wTier === 1 && /刀|刃/.test(wp.name || '') ? 'dao' : Math.min(6, wTier);
     for (const k in eq.swordModels) eq.swordModels[k].visible = k === String(wShape);
     for (const k in eq.bladeFlames) eq.bladeFlames[k].visible = Boolean(wp) && k === String(wTier);
-    md.swordGroup.visible = !isTrident && !isPanguAxe && !isWanHuoSword && !isIceSpecialSword && !(wp && wp.isZhuxianSwords); // 誅仙四劍的模型由 main.js 的 _zxHold 掛上
+    md.swordGroup.visible = !isTrident && !isPanguAxe && !isWanHuoSword && !isIceSpecialSword && !(wp && (wp.isZhuxianSwords || wp.isLeiSword)); // 誅仙四劍的模型由 main.js 的 _zxHold 掛上
     if (!wp) {
       md.swordGroup.scale.set(1, 1, 1);
       md.bladeMat.color.setHex(0xeff7ff);
@@ -16672,7 +16672,7 @@ window.Entities3D = (() => {
   }
 
   return {
-    _kit: { _fxTime, _loftBuilder, _sculptMat, _efx, _fxAdd, _texSeal, _texRing, _efxG, _gFlat, _gCyl, _gBall, _gFace, _gSpike, _gPipe, _gHelix, _gRock, _texGlow, _texRays, _texCrack, _texFlow, _texRift, _texWan, _fxDebris, _heroBlast, _setRingR, EMPRESS_FX },
+    _kit: { _fxTime, _loftBuilder, _sculptMat, _efx, _fxAdd, _texSeal, _texRing, _efxG, _gFlat, _gCyl, _gBall, _gFace, _gSpike, _gPipe, _gHelix, _gRock, _texGlow, _texRays, _texCrack, _texFlow, _texRift, _texWan, _fxDebris, _heroBlast, _setRingR, EMPRESS_FX, _hardBuilder, _zxBlade, _gZxWave },
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
     animatePlayer,

@@ -487,6 +487,32 @@ kbd {
 .set-row:last-child { border-bottom: 0; }
 .set-row:last-child .hud-mini-btn { width: 100%; }
 
+/* 試煉場 */
+.trial-card { width: min(860px, 96vw); }
+.modal-card { scrollbar-width: thin; scrollbar-color: rgba(232, 190, 99, 0.45) transparent; }
+.tr-res { padding: 14px 16px; margin-bottom: 14px; border-radius: 10px; border: 1px solid rgba(255, 214, 110, 0.6); background: linear-gradient(90deg, rgba(150, 100, 20, 0.45), rgba(60, 40, 14, 0.25)); }
+.tr-res.lose { border-color: rgba(235, 90, 80, 0.55); background: linear-gradient(90deg, rgba(120, 26, 24, 0.45), rgba(50, 14, 16, 0.25)); }
+.tr-res b { display: block; font-size: 1.12rem; color: #fff2cc; }
+.tr-res span { display: block; margin: 5px 0 10px; color: #ecdcb8; font-size: 0.9rem; }
+.tr-res div { display: flex; gap: 10px; }
+.tr-res .hud-mini-btn { flex: 0 1 180px; padding: 9px 12px; }
+.tr-modes { display: flex; gap: 8px; }
+.tr-modes .hud-mini-btn { flex: 1; padding: 9px 6px; font-size: 0.98rem; }
+.tr-modes small { display: block; margin-top: 2px; opacity: 0.75; font-size: 0.7rem; }
+.tr-note { margin: 9px 2px; color: #b9bccb; font-size: 0.83rem; }
+.tr-ch { margin: 12px 0 7px; color: var(--gold-bright); font-size: 0.92rem; }
+.tr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.tr-card { display: flex; flex-direction: column; gap: 2px; padding: 9px 11px; text-align: left; border-radius: 9px; border: 1px solid rgba(232, 190, 99, 0.35); background: rgba(255, 255, 255, 0.045); color: var(--text-main); font-family: inherit; cursor: pointer; }
+.tr-card b { font-size: 0.93rem; color: #fff0cf; }
+.tr-card small { font-size: 0.72rem; color: #a6a9ba; }
+.tr-card em { font-style: normal; font-size: 0.78rem; color: #8f93a6; }
+.tr-card.done em { color: #ffd76a; }
+button.tr-card:hover { border-color: var(--gold); background: rgba(232, 190, 99, 0.16); }
+.tr-card.off { opacity: 0.4; cursor: default; }
+.trial-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(235, 82, 70, 0.35); color: #ffe9b8; font-size: 0.86rem; font-variant-numeric: tabular-nums; pointer-events: auto; }
+.trial-bar.hidden { display: none; }
+.trial-bar .hud-mini-btn { flex: none; padding: 4px 12px; }
+
 /* Boss 頂部血條與蓄力條 */
 .boss-hud {
   position: absolute;

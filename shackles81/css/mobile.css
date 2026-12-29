@@ -58,6 +58,7 @@ body.mobile .ability-slots-bar button:nth-child(5) { right: 160px; bottom: 133px
 /* HUD 縮小 */
 body.mobile .player-panel { top: 6px; left: calc(6px + env(safe-area-inset-left)); transform: scale(0.6); transform-origin: top left; pointer-events: none; }
 body.mobile .player-resource-row, body.mobile .hud-quest-box { display: none; }
+body.mobile .trial-bar { margin-top: 3px; padding-top: 3px; font-size: 0.72rem; }
 body.mobile .boss-hud { top: 5px; width: min(430px, 40vw); padding: 5px 10px; }
 body.mobile .boss-tag { display: none; }
 body.mobile .boss-name { font-size: 0.72rem; }

@@ -13,9 +13,9 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261216gi" />
-  <link rel="stylesheet" href="css/mobile.css?v=20261216gi" />
-  <script src="js/three.min.js?v=20261216gi"></script>
+  <link rel="stylesheet" href="css/style.css?v=20261216gj" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261216gj" />
+  <script src="js/three.min.js?v=20261216gj"></script>
 </head>
 
 <body>
@@ -155,6 +155,7 @@
             <div id="boss-cast-fill" class="boss-cast-fill" style="width:0%"></div>
           </div>
         </div>
+        <div id="trial-bar" class="trial-bar hidden"><span id="trial-time">⚔️ 試煉</span><button id="trial-exit" class="hud-mini-btn">離開</button></div>
       </div>
 
       <!-- 右上：仙俠小地圖與功能鈕 -->
@@ -209,8 +210,8 @@
             <span class="btn-sub"><strong id="hud-ab-count">3/5</strong></span>
           </button>
           <button id="btn-goto-boss" class="hud-btn boss-btn">
-            <span>🏯 前往大殿 <kbd>G</kbd></span>
-            <span class="btn-sub">刀疤劉</span>
+            <span id="hud-goto-title">🏯 前往大殿 <kbd>G</kbd></span>
+            <span id="hud-goto-sub" class="btn-sub">刀疤劉</span>
           </button>
           <button id="btn-save-game" class="hud-btn save-btn" title="開啟存檔／讀檔視窗（每次重開會重置，只能用存檔載入舊進度）">
             <span>💾 存檔 / 讀檔 <kbd>P</kbd></span>
@@ -1271,6 +1272,17 @@
       </div>
     </div>
 
+    <!-- 試煉場：打過的 Boss 再挑戰 -->
+    <div id="modal-trial" class="modal-backdrop hidden">
+      <div class="modal-card trial-card">
+        <div class="modal-header">
+          <div><div class="modal-kicker">TRIAL HALL <span class="pause-pill">⏸ 外界時間已暫停</span></div><h3>⚔️ 試煉場</h3></div>
+          <button class="modal-close" data-close-modal>✕</button>
+        </div>
+        <div id="trial-body"></div>
+      </div>
+    </div>
+
     <!-- 區域大地圖視窗 (M) -->
     <div id="modal-region-map" class="modal-backdrop hidden">
       <div class="modal-card region-map-modal">
@@ -1395,25 +1407,26 @@
   </div>
 
   <!-- 遊戲腳本依序載入 -->
-  <script src="js/data.js?v=20261216gi"></script>
-  <script src="js/music.js?v=20261216gi"></script>
-  <script src="js/audio.js?v=20261216gi"></script>
-  <script src="js/boss_vfx_sfx.js?v=20261216gi"></script>
-  <script src="js/boss_models3d.js?v=20261216gi"></script>
-  <script src="js/mobile.js?v=20261216gi"></script>
-  <script src="js/storyteller.js?v=20261216gi"></script>
-  <script src="js/render_fx.js?v=20261216gi"></script>
-  <script src="js/world3d.js?v=20261216gi"></script>
-  <script src="js/entities3d.js?v=20261216gi"></script>
-  <script src="js/figures3d.js?v=20261216gi"></script>
-  <script src="js/shengdi3d.js?v=20261216gi"></script>
-  <script src="js/leiyin3d.js?v=20261216gi"></script>
-  <script src="js/zixiao3d.js?v=20261216gi"></script>
-  <script src="js/taiyi3d.js?v=20261216gi"></script>
-  <script src="js/hitfeel.js?v=20261216gi"></script>
-  <script src="js/guide.js?v=20261216gi"></script>
-  <script src="js/icons.js?v=20261216gi"></script>
-  <script src="js/main.js?v=20261216gi"></script>
+  <script src="js/data.js?v=20261216gj"></script>
+  <script src="js/music.js?v=20261216gj"></script>
+  <script src="js/audio.js?v=20261216gj"></script>
+  <script src="js/boss_vfx_sfx.js?v=20261216gj"></script>
+  <script src="js/boss_models3d.js?v=20261216gj"></script>
+  <script src="js/mobile.js?v=20261216gj"></script>
+  <script src="js/storyteller.js?v=20261216gj"></script>
+  <script src="js/render_fx.js?v=20261216gj"></script>
+  <script src="js/world3d.js?v=20261216gj"></script>
+  <script src="js/entities3d.js?v=20261216gj"></script>
+  <script src="js/figures3d.js?v=20261216gj"></script>
+  <script src="js/shengdi3d.js?v=20261216gj"></script>
+  <script src="js/leiyin3d.js?v=20261216gj"></script>
+  <script src="js/zixiao3d.js?v=20261216gj"></script>
+  <script src="js/taiyi3d.js?v=20261216gj"></script>
+  <script src="js/hitfeel.js?v=20261216gj"></script>
+  <script src="js/guide.js?v=20261216gj"></script>
+  <script src="js/trial.js?v=20261216gj"></script>
+  <script src="js/icons.js?v=20261216gj"></script>
+  <script src="js/main.js?v=20261216gj"></script>
 </body>
 
 </html>

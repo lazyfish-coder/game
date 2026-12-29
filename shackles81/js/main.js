@@ -188,6 +188,7 @@
     vastOceanUnlocked: false,     // 水系禁忌之術【汪洋大海】
     panguGiantAxeUnlocked: false, // 神器絕學【超大斧氣】
     hasPanguAxe: false,           // 彩色神器【盤古・開天斧】
+      trialRecords: {},             // 試煉場最快時間：{ Boss 代號: [全力, 同境, 逆天] }（秒）
       namelessSoulDefeated: 0,      // 擊敗青雲秘境隱藏 Boss「劍冢守墓靈・無名殘魂」次數
       oneSwordOpensHeavenUnlocked: false, // 獲得劍冢絕學【一劍開天】（10倍基傷・冷卻30秒）
       zhaoShacklesBroken: false,    // 擊敗趙無極後連破兩道枷鎖（第 12、13 道）
@@ -438,7 +439,7 @@
     const cleanParsed = Object.assign({}, parsed);
     delete cleanParsed.passwordHash;
     delete cleanParsed.hasPassword;
-    state = Object.assign(createDefaultState(), cleanParsed);
+    state = Object.assign(createDefaultState(), cleanParsed); if (trial) { trial = null; trialBar(); }
     state.upgrades = Object.assign({ attack: 0, hp: 0, energy: 0, energyRegen: 0 }, parsed.upgrades || {});
     state.equipped = Object.assign({ weapon: null, armor: null, accessory: null, boots: null }, parsed.equipped || {});
     state.inventory = Array.isArray(parsed.inventory) ? parsed.inventory : [];
@@ -700,6 +701,7 @@
   const WX_CAM2 = { idle: [44, 9, 80], chase: [44, 9, 80], palm: [46, 10, 80], shen: [50, 11, 82], long: [46, 10, 80], mo: [52, 14, 82], rest: [44, 9, 80] };
   // 獨孤敗：平時貼近看劍招，開天／斬天拉遠仰看
   const JJ_CAM = { idle: [26, 7, 70], chase: [26, 7, 70], roar: [26, 6, 72], lei: [38, 12, 74], wan: [40, 9, 78], tian: [40, 15, 76], long: [40, 14, 76], wei: [40, 14, 76], kai: [46, 7, 84], shi: [26, 8, 72], zhan1: [44, 17, 76], zhan9: [70, 11, 86], rest: [26, 7, 70] };
+  let trial = null; // 試煉場進行中：{ id, mode, b, t, on, sync, back, over }
   let tyDuel = null, tyWhite = null; // 【萬法歸一】決鬥狀態、純白世界
   const NO_GEAR = { weapon: null, armor: null, accessory: null, boots: null }, _tyBare = () => Boolean(tyWhite && tyWhite.full), _worn = () => _tyBare() ? NO_GEAR : state.equipped || NO_GEAR; // 純白領域裡誰都沒有裝備；只影響外觀與特效判斷，不動存檔裡的 state.equipped
   const TY_CAM = { idle: [30, 7, 72], yin: [58, 9, 86], xing: [44, 12, 80], guang: [46, 11, 80], suo: [34, 14, 76], zhang: [48, 9, 84], lei: [34, 9, 74], zhu: [46, 18, 78], shi: [44, 15, 80], zhai: [58, 8, 88], he: [64, 14, 86], jie: [44, 9, 82], chou: [30, 6, 80] };
@@ -1198,6 +1200,10 @@
       hpRegenCapped: uncappedHpRegen > maxHpRegen,
       healSkillValue: Math.max(1, Math.round(base.healSkillAmount * (1 + armorPct / 100) * totalMult * pressureMult * saintMult))
     };
+    if (trial && trial.sync && !trial.over) { // 試煉場【同境／逆天】：壓到跟 Boss 同一個水準（本來就比較低就不動）
+      const k = Math.min(1, trial.sync.hp / out.maxHp); out.attack = Math.min(out.attack, trial.sync.atk);
+      if (k < 1) { out.maxHp = trial.sync.hp; out.hpRegen = +(out.hpRegen * k).toFixed(1); out.maxHpRegen = +(out.maxHpRegen * k).toFixed(1); out.healSkillValue = Math.max(1, Math.round(out.healSkillValue * k)); }
+    }
     if (tyDuel) Object.assign(out, { maxHp: 100, attack: 5, moveSpeed: TY_MAN_SPEED, hpRegen: 0, maxHpRegen: 0, healSkillValue: 0 }); // 【萬法歸一】眾生平等
     return out;
   }
@@ -28282,10 +28288,11 @@
     if (kind === 'defeat') { if (b) { scene.remove(b.meshData.root); b.meshData.root.scale.setScalar(1); } finalizeMammothKingRewards(); }
     updateBossHUD();
   }
+  const trialCutCine = () => trial && trial.over && mammothCine.active && mammothCine.timer > 0.45; // 試煉打贏：結局動畫直接收尾
   const skipMammothCine = () => { if (mammothCine.active && mammothCine.timer > 0.4 && mammothCine.kind !== 'xuegrab' && mammothCine.kind !== 'tjgrab' && mammothCine.kind !== 'jggrab' && mammothCine.kind !== 'wxbite') _endMammothCine(); };
   const _cineStep = (n, t, fn) => { if (mammothCine.step === n && mammothCine.timer >= t) { mammothCine.step = n + 1; fn(); } };
   function updateMammothCine(dt, elapsed) {
-    const c = mammothCine, b = mammothKingBoss; c.timer += dt;
+    const c = mammothCine, b = mammothKingBoss; c.timer += dt; if (trialCutCine()) { _endMammothCine(); return; }
     const t = c.timer, e = (x) => { const q = Math.max(0, Math.min(1, x)); return q * q * (3 - 2 * q); };
     if (c.kind.startsWith('xue')) _xueCineFrame(c.kind, t, dt, elapsed);
     else if (c.kind.startsWith('tj')) _tjCineFrame(c.kind, t, dt, elapsed);
@@ -37582,7 +37589,7 @@
       }
       const acc = state.equipped && state.equipped.accessory;
       const hasReviveAcc = Boolean(acc && (acc.isReviveAmulet || acc.id === 'relic_revive_amulet'));
-      if (!tyDuel && hasReviveAcc && !state.reviveAmuletUsed) {
+      if (!tyDuel && !trial && hasReviveAcc && !state.reviveAmuletUsed) {
         state.reviveAmuletUsed = true;
         const stRev = getComputedStats();
         player.hp = Math.max(1, Math.round(stRev.maxHp * 0.5));
@@ -42876,6 +42883,7 @@
     if (tpReset && !activeModal) { tpReset = false; resetEngagedBosses(700); }
     const stats = getComputedStats();
     if (window.HitFeel) window.HitFeel.atk = stats.attack;
+    if (window.TrialHall) { const n = window.TrialHall.count(state), t = document.getElementById('hud-goto-title'), u = document.getElementById('hud-goto-sub'); if (t && n !== t._n) { t._n = n; if (n) { t.textContent = '⚔️ 試煉場'; u.textContent = `已解鎖 ${n} 隻`; } else { t.innerHTML = '🏯 前往大殿 <kbd>G</kbd>'; u.textContent = '刀疤劉'; } } }
     const reqExp = DATA.getExpRequired(state.level);
     const realm = DATA.getRealmName(state.level);
 
@@ -45028,6 +45036,48 @@
 
   // 離開後還在交戰的 Boss 要重置；minDist＝只重置離玩家這麼遠以外的
   let tpReset = false;
+  // ── 試煉場（名單、難度與畫面在 js/trial.js）──
+  let trialMode = 1, trialBarAt = 0;
+  const TRIAL_RESET = { scar: resetBossForFight, corpse: resetCorpseDaoist, wolf: resetBloodWolfKing, wolfgod: resetBloodWolfGod, faces: resetThousandFaces, widow: resetPoisonWidow, palm: resetIronPalmBoss, turtle: resetGiantTurtleBoss, water: resetWaterKingBoss, zhao: resetZhaoWujiBoss, nameless: resetNamelessSoulBoss, array: resetArrayElderBoss, golem: resetGateGolemBoss, elder2: resetSecondElderBoss, elder1: resetFirstElderBoss, master: resetSectMasterBoss, ape: resetBerserkApeBoss, scorpion: resetRedScorpionBoss, worm: resetSandwormKingBoss, garuda: resetGarudaPriestBoss, leng: resetLengWushuangBoss, swamp: resetSwampDragonBoss, gold: resetGoldGodBoss, laolao: resetLaolaoBoss, roc: resetRocKingBoss, lava: resetLavaBehemothBoss, empress: resetNineTailEmpressBoss, mammoth: resetMammothKingBoss, witch: resetSnowWitchBoss, tank: resetXuanwuBoss, mang: resetMangBoss, mozi: resetMoziBoss, jingang: resetJingangBoss, wuxiang: resetWuxiangBoss, jian: resetJianBoss, ling: resetLingBoss };
+  function renderTrial() { const el = document.getElementById('trial-body'); if (el) { el.innerHTML = window.TrialHall.html(state, trialMode, bossHpText, trial && trial.res); el.scrollTop = 0; } }
+  function openTrial() { if (player.dead || mammothCine.active || tyDuel) return; openModal('trial'); }
+  function trialBar() {
+    const el = document.getElementById('trial-bar'), on = Boolean(trial && !trial.over); if (!el) return; el.classList.toggle('hidden', !on); if (!on) return;
+    const T = window.TrialHall, b = T.best(state, trial.id, trial.mode); document.getElementById('trial-time').textContent = `⚔️ ${T.MODES[trial.mode].name}　${trial.on ? T.time(trial.t) : '靠近就開打'}${b ? `　最佳 ${T.time(b)}` : ''}`;
+  }
+  function _trialPut(x, y, z, rotY) {
+    if (playerDomainState.active) endPlayerDomainExpansion(true); if (player.wolfForm) exitWolfForm(false);
+    player.pos.set(x, y, z); player.rotY = rotY; player.flightAltOffset = 0; player.knockbackTimer = 0; camCtrl.yaw = rotY + Math.PI; player.invulnTimer = 1.2;
+    if (player.meshData) { player.meshData.root.position.copy(player.pos); player.meshData.root.rotation.y = rotY; } if (world.refreshVisibility) world.refreshVisibility(player.pos);
+    const s = getComputedStats(); player.hp = s.maxHp; player.energy = s.maxEnergy; tpReset = true;
+  }
+  function startTrial(id, mode) {
+    const T = window.TrialHall, d = T.get(id), b = guideBoss(id); if (!d || !b || !d.beaten(state) || player.dead) return;
+    const back = trial ? trial.back : { x: player.pos.x, y: player.pos.y, z: player.pos.z, rotY: player.rotY, water: player.waterWalk }; closeModals(true);
+    if (b.alive) TRIAL_RESET[id](); else b.respawnTimer = 0; b.noIntro = true; b.wanRetry = false; b.iceFreezeTimer = 0; // 倒下的 Boss 走牠自己的復活流程
+    trial = { id, mode, b, t: 0, off: 0, on: false, over: false, sync: T.sync(id, mode, b.cfg.maxHp || b.maxHp), back, res: null };
+    const h = b.home, x = h.x + d.x, z = h.z + d.z; if (id === 'turtle') player.waterWalk = true; else if (id === 'water') player.waterWalk = false;
+    _trialPut(x, world.getHeightAt(x, z), z, Math.atan2(-d.x, -d.z)); tpReset = false; BOSS_IDS.forEach((k) => { const q = k !== id && guideBoss(k); if (q && q.alive && q.engaged) TRIAL_RESET[k](); });
+    AUDIO.dash(); AUDIO.bossCharge(true); spawnRingVfx(player.pos, 0.8, 6, 0xffd269, 0.6, 0.22); showToast(`⚔️ 【試煉・${T.MODES[mode].name}】${d.name}！`, 'warn'); trialBar(); updateHUD();
+  }
+  function endTrial(win, why = '') {
+    const T = window.TrialHall, q = trial, b = q.b; q.over = true; q.wait = win ? 1.6 : 0.2; q.res = { id: q.id, mode: q.mode, win, why, t: q.t, left: Math.max(1, Math.ceil((q.left === undefined ? 1 : q.left) * 100)) };
+    if (win) { Object.assign(q.res, T.record(state, q.id, q.mode, q.t)); q.res.best = T.best(state, q.id, q.mode); markUnsaved(); } else if (b.alive && !player.dead) TRIAL_RESET[q.id]();
+    if (!player.dead) { const s = getComputedStats(); player.hp = s.maxHp; player.energy = s.maxEnergy; } trialBar(); updateHUD();
+  }
+  function leaveTrial() { const p = trial.back; trial = null; trialBar(); if (player.dead) return; player.waterWalk = p.water; _trialPut(p.x, p.y, p.z, p.rotY); updateHUD(); }
+  // 只在正常遊玩時跑：過場動畫與開著視窗的時間不計入
+  function tickTrial(dt) {
+    const q = trial, b = q.b;
+    if (q.over) { if (!player.dead && (q.wait -= dt) <= 0) { q.wait = 1e9; openModal('trial'); } return; }
+    if (player.dead) { endTrial(false, '你倒下了'); return; }
+    if (q.on) q.t += dt; else if (b.alive && b.engaged) q.on = true;
+    if (b.engaged) { const f = b.hp / b.maxHp; q.left = q.id === 'ling' ? (3 - (b.life || 1) + f) / 3 : f; } // Boss 會在你倒下時自己補滿，所以先記著
+    if (q.on && !b.alive) { endTrial(true); return; }
+    if (q.on && !b.engaged) { if ((q.off += dt) > 3) { endTrial(false, '你離開了戰場'); return; } } else q.off = 0;
+    if ((trialBarAt -= dt) <= 0) { trialBarAt = 0.1; trialBar(); }
+  }
+
   function resetEngagedBosses(minDist = 0) {
     const on = (b) => Boolean(b && b.alive && b.engaged && Math.hypot((b.home || b.pos).x - player.pos.x, (b.home || b.pos).z - player.pos.z) >= minDist);
     if (on(sectMasterBoss)) resetSectMasterBoss();
@@ -45170,6 +45220,8 @@
     } else if (name === 'region-map') {
       renderRegionMapModal(getCurrentRegionKey());
       document.getElementById('modal-region-map').classList.remove('hidden');
+    } else if (name === 'trial') {
+      renderTrial(); document.getElementById('modal-trial').classList.remove('hidden');
     } else if (name === 'settings') {
       renderSettings();
       document.getElementById('modal-settings').classList.remove('hidden');
@@ -45219,11 +45271,12 @@
     }
   }
 
-  function closeModals() {
+  function closeModals(keepTrial) {
+    if (activeModal === 'trial' && trial && trial.over && keepTrial !== true) leaveTrial(); // 看完結算就回到原地
     closeSavePasswordDialog();
     activeModal = null;
     synthSourceId = null;
-    ['modal-cultivation', 'modal-bag', 'modal-abilities', 'modal-market-shop', 'modal-restaurant', 'modal-forge', 'modal-region-map', 'modal-settings', 'modal-spirit-boat', 'modal-relic', 'modal-boss-rewards', 'modal-save', 'modal-author', 'modal-author-auth'].forEach((id) => {
+    ['modal-cultivation', 'modal-bag', 'modal-abilities', 'modal-market-shop', 'modal-restaurant', 'modal-forge', 'modal-region-map', 'modal-settings', 'modal-trial', 'modal-spirit-boat', 'modal-relic', 'modal-boss-rewards', 'modal-save', 'modal-author', 'modal-author-auth'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -46183,7 +46236,11 @@
       }
     });
     document.getElementById('btn-story-load').onclick = () => openModal('save');
-    document.getElementById('btn-goto-boss').onclick = () => goToBossTemple();
+    document.getElementById('btn-goto-boss').onclick = () => { if (window.TrialHall && window.TrialHall.count(state)) openTrial(); else goToBossTemple(); };
+    const trialExit = document.getElementById('trial-exit'); if (trialExit) trialExit.onclick = () => { if (trial && !trial.over) endTrial(false, '你離開了試煉'); };
+    const trialModal = document.getElementById('modal-trial'); if (trialModal) trialModal.addEventListener('click', (e) => {
+      const q = (a) => e.target.closest(`[${a}]`), m = q('data-trial-mode'), g = q('data-trial'); if (m) { trialMode = Number(m.dataset.trialMode); AUDIO.uiClick(); renderTrial(); } else if (g) startTrial(g.dataset.trial, trialMode); else if (q('data-trial-back')) closeModals();
+    });
     const openMapBtn = document.getElementById('btn-open-region-map');
     if (openMapBtn) openMapBtn.onclick = () => openModal('region-map');
     const openBoatBtn = document.getElementById('btn-open-spirit-boat');
@@ -48125,8 +48182,9 @@
         updateIronPrisonsAndEnemyProjectiles(effDt, simElapsed);
         updateGoldBlockSkill(effDt, simElapsed);
         updateProjectilesAndVfx(effDt, simElapsed);
+        if (trial) tickTrial(dt);
         updateCamera(dt);
-        if ((shadowFrameToggle & 1) === 0 || worldSlowMoTimer > 0) { render2DOverlay(dt); drawGuide(); }
+        if ((shadowFrameToggle & 1) === 0 || worldSlowMoTimer > 0) { render2DOverlay(dt); if (!trial) drawGuide(); }
         hudSyncTimer += dt;
         if (hudSyncTimer >= 0.08) {
           hudSyncTimer = 0;

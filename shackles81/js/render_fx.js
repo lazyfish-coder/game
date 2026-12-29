@@ -26,7 +26,7 @@
     R.out = mat(`uniform sampler2D tC, tA, tB, tB2, tD; uniform vec2 uPx, uNF; uniform float uAo, uB, uW;
       float lz(vec2 p) { float d = texture2D(tD, p).r * 2.0 - 1.0; return 2.0 * uNF.x * uNF.y / (uNF.y + uNF.x - d * (uNF.y - uNF.x)); }
       void main() {
-        vec3 c = texture2D(tC, v).rgb; float wh = uW * smoothstep(0.86, 0.985, min(c.r, min(c.g, c.b)));   // 純白領域：白就是白，不收高光、不壓四角
+        vec3 c = texture2D(tC, v).rgb; vec3 rw = min(c, vec3(1.0));   // 純白領域（uW）：整張直接用原色，白就是白，淺色衣服的明暗也留得住
         if (uAo > 0.5) { float z = lz(v), s = 0.0, w = 0.0; for (int i = -1; i <= 2; i++) for (int j = -1; j <= 2; j++) { vec2 p = v + (vec2(float(i), float(j)) - 0.5) * uPx * 2.0; float k = exp(-abs(lz(p) - z) / (0.12 + z * 0.02)); s += texture2D(tA, p).r * k; w += k; }
           float ao = w > 0.01 ? s / w : 1.0, m = max(c.r, max(c.g, c.b)); c *= mix(vec3(1.0), mix(vec3(0.16, 0.18, 0.24), vec3(1.0), ao), 1.0 - smoothstep(0.7, 1.1, m)); }
         c += (texture2D(tB, v).rgb * 0.3 + texture2D(tB2, v).rgb * 0.34) * uB;
@@ -35,8 +35,8 @@
         c = max(vec3(0.0), c * mix(vec3(0.94, 0.99, 1.09), vec3(1.05, 1.0, 0.94), smoothstep(0.05, 0.55, l))); // 冷影暖光
         c = pow(c, vec3(0.9)) * 1.04; vec3 x = max(vec3(0.0), c - 0.5); c = min(c, vec3(0.5)) + 0.48 * (1.0 - exp(-x / 0.62));   // 高光柔和收尾，不死白
         c = mix(c, c * c * (3.0 - 2.0 * c), 0.3);
-        vec2 q = v - 0.5; c *= 1.0 - dot(q, q) * 0.42 * (1.0 - uW); c = mix(c, vec3(1.0), wh);
-        c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0 * (1.0 - wh);
+        vec2 q = v - 0.5; c *= 1.0 - dot(q, q) * 0.42; c = mix(c, rw, uW);
+        c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0 * (1.0 - uW);
         gl_FragColor = vec4(c, 1.0);
       }`, { tC: V(), tA: V(), tB: V(), tB2: V(), tD: V(), uPx: P(), uNF: P(), uAo: { value: 1 }, uB: { value: 1 }, uW: { value: 0 } });
   }

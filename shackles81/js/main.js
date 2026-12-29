@@ -3089,6 +3089,7 @@
   }
 
   function spawnDashGhost(pos, rotY) {
+    if (_tyBare()) return; // 純白領域裡，淺色殘影會擋住人
     const ghost = new THREE.Mesh(
       new THREE.CylinderGeometry(0.28, 0.44, 1.55, 10),
       new THREE.MeshBasicMaterial({
@@ -30349,6 +30350,11 @@
     player.hp = 100; player.invulnTimer = 0.8; player.attackCooldown = 0; b.pos.set(a.x + 5, a.y, a.z); b.rotY = -Math.PI * 0.5; b.meshData.root.scale.setScalar(TY_MAN); _shengPut(a.x - 5, a.z, Math.PI * 0.5); camCtrl.yaw = -Math.PI * 0.5 + 0.3; camCtrl.pitch = 0.25; camCtrl.distance = Math.min(camCtrl.distance, 8.5);
     showToast('⚪ 【萬法歸一】雙方各 100 滴血，每一劍 5 點。沒有招式、沒有裝備——一人一把劍！', 'warn'); updateHUD(); updateBossHUD();
   }
+  // 兩個人、鏡頭、地上的墨跡一起平移（純白裡看不出來）
+  function _tyShift(x, z) {
+    const mv = (p) => { p.x += x; p.z += z; }, d = tyDuel; mv(player.pos); mv(lingBoss.pos); mv(camera.position); [d.rp, d.rb].forEach((q) => { if (q) mv(q); }); if (d.warn) mv(d.warn.position); bossFxList.forEach((e) => { if (e.opts && e.opts.ty) mv(e.mesh.position); }); floatingTexts.forEach((t) => mv(t.pos)); vfxList.forEach((v) => { if (v.mesh) mv(v.mesh.position); }); if (player.meshData) player.meshData.root.position.copy(player.pos);
+  }
+  const _tyStain = (p, c, s = 1.3) => _tyFx('tyInkStain', _tjV(p.x + (Math.random() - 0.5) * 0.7, tyDuel.y, p.z + (Math.random() - 0.5) * 0.7), 9, { c, s: s * (0.7 + Math.random() * 0.7), r: Math.random() * 6, n: Math.floor(Math.random() * 3) }); // 地上的墨跡，留 9 秒
   const _tyTxt = (p, s, c, z = 22) => addFloatingText(_tjV(p.x + (Math.random() - 0.5) * 0.5, p.y + 2.35, p.z), s, c, z);
   function _tyClash() { // 拼刀：雙方彈開，他露出破綻
     const d = tyDuel, b = lingBoss, P = player.pos, a = Math.atan2(b.pos.x - P.x, b.pos.z - P.z), m = _tjV((P.x + b.pos.x) / 2, d.y + 1.3, (P.z + b.pos.z) / 2); _tyFx('tyInkHit', m, 0.5, { c: 0x15151c, c2: 0xc88410, s: 0.9, y: 1.3, r: Math.random() * 6 }); _tyFx('tyRipple', _tjV(m.x, d.y, m.z), 0.9, { s: 3.4 }); AUDIO.bellToll(); AUDIO.hit(true); _tyShake(0.7);
@@ -30359,7 +30365,7 @@
     const dx = b.pos.x - P.x, dz = b.pos.z - P.z, ds = Math.hypot(dx, dz) || 1; if (ds < 6) player.rotY = Math.atan2(dx, dz); const go = Math.min(0.55, Math.max(0, ds - 1.5)); P.x += Math.sin(player.rotY) * go; P.z += Math.cos(player.rotY) * go; const k = player.comboStep; _tyFx('tyInkCut', _tjV(P.x, d.y, P.z), 0.36, { rotY: player.rotY, c: 0x0c0c12, c2: 0x30303c, R: 2.7, y: 1.15, t: [1.05, 0.22, -0.3][k], f: k === 2 ? 1 : 0 });
     if (ds > 3.5) return; if (d.inv > 0) { _tyTxt(b.pos, '閃', '#8a8a96'); return; }
     if (d.mv ? !d.clr : d.rest <= 0) { d.grd++; d.wait += 0.35; if (d.grd > 1 && !d.mv) { d.next = 'd'; d.wait = 9; } AUDIO.hit(false); _tyTxt(b.pos, d.mv ? '架開' : '擋', '#7a7a88', 24); _tyFx('tyInkHit', _tjV(b.pos.x - dx / ds * 0.7, d.y + 1.2, b.pos.z - dz / ds * 0.7), 0.3, { c: 0x9a9aa8, s: 0.35, y: 1.2, r: Math.random() * 6 }); return; }
-    d.bhp = Math.max(0, d.bhp - 5); d.hits++; d.hitT = 0; d.fl = 0.12; b.hitFlash = 0.1; _tyTxt(b.pos, '-5', '#0c0c12', 30); _tyFx('tyInkHit', _tjV(b.pos.x, d.y + 1.2, b.pos.z), 0.55, { c: 0x0c0c12, s: 0.62, y: 1.2, r: Math.random() * 6 }); AUDIO.hit(true); _tyShake(0.35); updateBossHUD();
+    d.bhp = Math.max(0, d.bhp - 5); d.hits++; d.hitT = 0; d.fl = 0.12; b.hitFlash = 0.1; _tyTxt(b.pos, '-5', '#0c0c12', 30); _tyStain(b.pos, 0x14141c); _tyFx('tyInkHit', _tjV(b.pos.x, d.y + 1.2, b.pos.z), 0.55, { c: 0x0c0c12, s: 0.62, y: 1.2, r: Math.random() * 6 }); AUDIO.hit(true); _tyShake(0.35); updateBossHUD();
     if (d.bhp <= 0) { d.over = 0; d.mv = null; d.warn = _mzRel(d.warn); _tyFx('tyInkHit', _tjV(b.pos.x, d.y + 1.2, b.pos.z), 1.6, { c: 0x08080c, s: 2.4, y: 1.2, r: 1 }); _tyFx('tyRipple', _tjV(b.pos.x, d.y, b.pos.z), 1.8, { s: 9 }); AUDIO.bossHeavySlam(); AUDIO.bellToll(); _tyShake(1.6); addFloatingText(_tjV(b.pos.x, d.y + 3.6, b.pos.z), '勝負已分', '#0c0c12', 36); }
   }
   function _tyDuelStrike(s) {
@@ -30368,27 +30374,28 @@
     else if (s.k === 'ring') for (let i = 0; i < 3; i++) _tyFx('tyInkCut', _tjV(b.pos.x, d.y, b.pos.z), 0.42, { rotY: b.rotY + i * 2.09, c: 0x9a0c12, c2: 0x20060a, R: 3.7, y: 0.9 + i * 0.2, t: 0 });
     else _tyFx('tyInkCut', _tjV(b.pos.x, d.y, b.pos.z), 0.36, { rotY: b.rotY, c: 0x9a0c12, c2: 0x20060a, R: 3, y: 1.15, t: s.f ? -0.35 : 0.25, f: s.f ? 1 : 0 });
     if (!on || player.dead) return; const back = Math.abs(_wrapAng(Math.atan2(-ex, -ez) - player.rotY)) > 1.7; if (d.clr && d.t - d.sw < 0.2 && d.sw > 0 && !back && s.k !== 'ring') { _tyClash(); return; }
-    if (_wxDodge()) { _tyTxt(P, '閃！', '#2a7a50', 24); return; } damagePlayer(5, '👑 凌霄子・萬法歸一'); player.invulnTimer = Math.min(player.invulnTimer || 0, 0.15); player.attackCooldown = Math.max(player.attackCooldown, 0.2); _tyFx('tyInkHit', _tjV(P.x, d.y + 1.2, P.z), 0.55, { c: 0xa80c14, s: 0.6, y: 1.2, r: Math.random() * 6 }); _mamKnock(b.pos.x, b.pos.z, 5);
+    if (_wxDodge()) { _tyTxt(P, '閃！', '#2a7a50', 24); return; } damagePlayer(5, '👑 凌霄子・萬法歸一'); _tyStain(P, 0x8c0a12); player.invulnTimer = Math.min(player.invulnTimer || 0, 0.15); player.attackCooldown = Math.max(player.attackCooldown, 0.2); _tyFx('tyInkHit', _tjV(P.x, d.y + 1.2, P.z), 0.55, { c: 0xa80c14, s: 0.6, y: 1.2, r: Math.random() * 6 }); _mamKnock(b.pos.x, b.pos.z, 5);
     if (player.dead) { b.wanRetry = true; showToast('⚪ 你倒下了……但他也只剩一口氣。回到【太一聖地】，決鬥會直接重新開始！', 'warn'); }
   }
   function _tyDuelTick(dt, elapsed) {
     const b = lingBoss, d = tyDuel, md = b.meshData, P = player.pos, C = d, lo = d.bhp <= 20 || player.hp <= 20 ? 0.78 : d.bhp <= 50 ? 0.88 : 1; d.t += dt; d.inv = Math.max(0, d.inv - dt); d.fl = Math.max(0, d.fl - dt); d.hitT += dt; if (d.hitT > 1.1) d.hits = 0; if (b.hitFlash > 0) { b.hitFlash -= dt; md.flashMaterials.forEach((m) => { if (m.baseEi === undefined) m.baseEi = m.emissiveIntensity; m.emissiveIntensity = b.hitFlash > 0 ? m.baseEi + 0.4 : m.baseEi; }); }
-    player.swordFlight = player.goldBootsFlight = false; player.flightAltOffset = 0; _mamClampTo(P, C, C.R - 0.8); const dx = P.x - b.pos.x, dz = P.z - b.pos.z, ds = Math.hypot(dx, dz) || 1, want = Math.atan2(dx, dz), O = { t: elapsed, dt, p: 'idle', v: 10, sword: 1 }, turn = (q) => { b.rotY += Math.max(-q * dt, Math.min(q * dt, _wrapAng(want - b.rotY))); }, step = (q) => { b.pos.x += Math.sin(q[0]) * q[1]; b.pos.z += Math.cos(q[0]) * q[1]; };
+    player.swordFlight = player.goldBootsFlight = false; player.flightAltOffset = 0; { const ox = P.x - d.x, oz = P.z - d.z; if (Math.hypot(ox, oz) > 170) _tyShift(-ox, -oz); } // 沒有邊界：走太遠就整組搬回場中央，畫面上看不出來
+    const dx = P.x - b.pos.x, dz = P.z - b.pos.z, ds = Math.hypot(dx, dz) || 1, want = Math.atan2(dx, dz), O = { t: elapsed, dt, p: 'idle', v: 10, sword: 1 }, turn = (q) => { b.rotY += Math.max(-q * dt, Math.min(q * dt, _wrapAng(want - b.rotY))); }, step = (q) => { b.pos.x += Math.sin(q[0]) * q[1]; b.pos.z += Math.cos(q[0]) * q[1]; };
     if (!camCtrl.isDragging && !player.dead && ds > 1.2) camCtrl.yaw += _wrapAng(Math.atan2(b.pos.x - P.x, b.pos.z - P.z) - Math.PI + 0.3 - camCtrl.yaw) * Math.min(1, dt * 1.6); // 鏡頭慢慢轉到斜後方，兩個人都看得到
     if (d.ds) { const q = d.ds, t0 = _sm(q.t / 0.15); q.t += dt; const t1 = _sm(q.t / 0.15); b.pos.x += q.sx * q.L * (t1 - t0); b.pos.z += q.sz * q.L * (t1 - t0); if (q.t >= 0.15) d.ds = null; }
-    if (d.over !== undefined) { d.over += dt; O.p = 'kneel'; O.kneel = _sm((d.over - 0.3) / 0.7); tyWhite.o = 1 - _sm((d.over - 1.3) / 0.8); if (window.RenderFX) window.RenderFX.white = tyWhite.o; if (d.over > 1.3 && !d.back) { d.back = 1; if (world.setTaiyiDark) world.setTaiyiDark(3); AUDIO.bossHeavySlam(); } if (d.over > 2.15) { b.alive = false; b.engaged = false; b.wanRetry = false; b.hp = 0; b.respawnTimer = b.cfg.respawnTime || 300; clearLingEffects(); if (world.setTaiyiDark) world.setTaiyiDark(3); startMammothCine('tydefeat'); return; } }
+    if (d.over !== undefined) { d.over += dt; O.p = 'kneel'; O.kneel = _sm((d.over - 0.3) / 0.7); tyWhite.o = 1 - _sm((d.over - 1.3) / 0.8); if (window.RenderFX) window.RenderFX.white = tyWhite.o; if (d.over > 1.3 && !d.back) { d.back = 1; _tyShift(d.x - P.x, d.z - P.z); if (world.setTaiyiDark) world.setTaiyiDark(3); AUDIO.bossHeavySlam(); } if (d.over > 2.15) { b.alive = false; b.engaged = false; b.wanRetry = false; b.hp = 0; b.respawnTimer = b.cfg.respawnTime || 300; clearLingEffects(); if (world.setTaiyiDark) world.setTaiyiDark(3); startMammothCine('tydefeat'); return; } }
     else if (player.dead) { d.mv = null; d.warn = _mzRel(d.warn); turn(3); }
     else if (d.mv) {
       const s = TY_STEP[d.mv[d.i]], w = d.w = s.w * lo * (d.i && s.k === 'sec' ? 0.86 : 1); d.st += dt; if (d.st < w) { const k = d.st / w; if (k < 0.6) turn(k < 0.3 ? 14 : 5); O.p = s.p[0]; O.v = 15; O.charge = k; if (s.go && ds > 2.1) step([b.rotY, s.go / w * dt]); if (!d.warn) d.warn = bossFxMesh('TyInkWarn', b.pos, 1); d.warn.userData.set(s.k, s.R, s.A); d.warn.position.set(b.pos.x, d.y, b.pos.z); d.warn.rotation.y = b.rotY; d.warn.userData.anim(k, Math.min(1, k * 5)); }
-      else { O.p = s.p[1]; O.v = 42; if (!d.hit) { d.hit = 1; d.warn = _mzRel(d.warn); _tyDuelStrike(s); if (!d.mv) return; } if (d.st > w + (s.k === 'line' ? 0.3 : 0.2)) { d.i++; d.st = 0; d.hit = 0; if (d.i >= d.mv.length) { d.mv = null; d.rest = 1.45 * (lo < 0.8 ? 0.85 : 1); d.hits = 0; } } }
-    } else if (d.rest > 0) { d.rest -= dt; O.p = 'down'; O.v = 6; turn(1.5); if (d.hits >= 5) { const a = want + Math.PI + (Math.random() - 0.5); d.rest = 0; d.inv = 0.45; d.ds = { sx: Math.sin(a), sz: Math.cos(a), t: 0, L: 7 }; d.hits = 0; d.wait = 9; d.next = 'c'; AUDIO.dash(); _tyFx('tyRipple', _tjV(b.pos.x, d.y, b.pos.z), 0.8, { s: 2.2 }); } }
+      else { O.p = s.p[1]; O.v = 42; if (!d.hit) { d.hit = 1; d.warn = _mzRel(d.warn); _tyDuelStrike(s); if (!d.mv) return; } if (d.st > w + (s.k === 'line' ? 0.3 : 0.2)) { d.i++; d.st = 0; d.hit = 0; if (d.i >= d.mv.length || ds > 16) { d.mv = null; d.rest = 1.45 * (lo < 0.8 ? 0.85 : 1); d.hits = 0; } } }
+    } else if (d.rest > 0) { d.rest -= dt * (ds > 16 ? 8 : 1); O.p = 'down'; O.v = 6; turn(1.5); if (d.hits >= 5) { const a = want + Math.PI + (Math.random() - 0.5); d.rest = 0; d.inv = 0.45; d.ds = { sx: Math.sin(a), sz: Math.cos(a), t: 0, L: 7 }; d.hits = 0; d.wait = 9; d.next = 'c'; AUDIO.dash(); _tyFx('tyRipple', _tjV(b.pos.x, d.y, b.pos.z), 0.8, { s: 2.2 }); } }
     else { // 對峙：舉劍防守、繞步、進逼
       turn(8); O.p = 'wind'; O.v = 8; d.wait += dt; const nr = d.bhp <= 20 ? 3 : d.bhp <= 50 ? 2 : 1; if (!d.next) { const L = [['a', 'b', 'c', 'd'], ['b', 'c', 'd', 'e'], ['c', 'e', 'f', 'f']][nr - 1].filter((q) => q !== d.last); d.next = L[Math.floor(Math.random() * L.length)]; d.side = Math.random() < 0.5 ? 1 : -1; }
-      const far = d.next === 'c' || d.next === 'e', goal = far ? 7 : 2.9, v = (ds > goal + 0.4 ? 1 : ds < goal - 1.2 && far ? -1 : 0) * 7.2 * dt; if (v) step([want, v]); step([want + Math.PI / 2, d.side * 2.2 * dt]); if (d.wait > 0.35 * lo && (far ? ds > 4 && ds < 12 : ds < 3.6) || d.wait > 2.2) { d.mv = TY_MOVES[d.next]; d.last = d.next; d.next = null; d.i = d.st = d.hit = d.wait = d.grd = 0; }
+      const far = d.next === 'c' || d.next === 'e', goal = far ? 7 : 2.9, v = (ds > goal + 0.4 ? 1 : ds < goal - 1.2 && far ? -1 : 0) * (ds > 13 ? 20 : ds > 6 ? 11 : 7.2) * dt; if (v) { step([want, v]); O.run = 1; } step([want + Math.PI / 2, d.side * 2.2 * dt]); if (d.wait > 0.35 * lo && (far ? ds > 4 && ds < 12 : ds < 3.6) || d.wait > 2.2 && ds < 12) { d.mv = TY_MOVES[d.next]; d.last = d.next; d.next = null; d.i = d.st = d.hit = d.wait = d.grd = 0; }
     }
-    _mamClampTo(b.pos, C, C.R - 1.2); b.pos.y = d.y; if (d.fl > 0) O.lean = -0.16; md.root.visible = true; md.root.position.copy(b.pos); md.root.rotation.set(0, b.rotY, 0); md.root.scale.setScalar(TY_MAN); md.pose(O);
-    if (tyWhite) { const m = tyWhite.mesh.userData; m.anim(90, tyWhite.o, 1); m.sh(0, P.x, P.z, 1.9, tyWhite.o); m.sh(1, b.pos.x, b.pos.z, 2.1, tyWhite.o); }
-    [['p', P], ['b', b.pos]].forEach(([k, q]) => { const o = d['r' + k] || (d['r' + k] = { x: q.x, z: q.z }); if (Math.hypot(q.x - o.x, q.z - o.z) > 1.3) { o.x = q.x; o.z = q.z; _tyFx('tyRipple', _tjV(q.x, d.y, q.z), 0.9, { s: 0.9 }); } });
+    b.pos.y = d.y; if (d.fl > 0) O.lean = -0.16; md.root.visible = true; md.root.position.copy(b.pos); md.root.rotation.set(0, b.rotY, 0); md.root.scale.setScalar(TY_MAN); md.pose(O);
+    if (tyWhite) { const m = tyWhite.mesh.userData; tyWhite.mesh.position.set(P.x, d.y, P.z); m.ring(1 - _sm((d.t - 0.4) / 1.6), d.x, d.z); m.anim(90, tyWhite.o, 1); m.sh(0, P.x, P.z, 1.9, tyWhite.o); m.sh(1, b.pos.x, b.pos.z, 2.1, tyWhite.o); }
+    [['p', P], ['b', b.pos]].forEach(([k, q]) => { const o = d['r' + k] || (d['r' + k] = { x: q.x, z: q.z }); if (Math.hypot(q.x - o.x, q.z - o.z) > 2.2) { o.x = q.x; o.z = q.z; _tyFx('tyRipple', _tjV(q.x, d.y, q.z), 0.7, { s: 0.6 }); } });
     b.hudT = (b.hudT || 0) - dt; if (b.hudT <= 0) { b.hudT = 0.06; updateBossHUD(); }
   }
 
@@ -38846,7 +38853,7 @@
       player.dashDir.set(Math.sin(player.rotY), 0, Math.cos(player.rotY));
     }
     spawnDashGhost(player.pos, player.rotY);
-    spawnRingVfx(player.pos, 0.4, 2.3, 0x99d9ff, 0.32, 0.15);
+    if (_tyBare()) _tyFx('tyRipple', _tjV(player.pos.x, player.pos.y, player.pos.z), 0.5, { s: 1.1 }); else spawnRingVfx(player.pos, 0.4, 2.3, 0x99d9ff, 0.32, 0.15);
     updateHUD();
   }
 

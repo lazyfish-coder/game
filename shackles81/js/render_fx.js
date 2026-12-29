@@ -23,10 +23,11 @@
     R.br = mat(`uniform sampler2D tC; uniform vec2 uPx; vec3 g(vec2 o) { vec3 c = min(texture2D(tC, v + o * uPx).rgb, vec3(4.0)); float m = max(c.r, max(c.g, c.b)); return c * smoothstep(0.62, 1.15, m); }
       void main() { gl_FragColor = vec4((g(vec2(-1.0)) + g(vec2(1.0, -1.0)) + g(vec2(-1.0, 1.0)) + g(vec2(1.0))) * 0.25, 1.0); }`, { tC: V(), uPx: P() });
     R.bl = mat(`uniform sampler2D tC; uniform vec2 uD; void main() { vec3 c = texture2D(tC, v).rgb * 0.227; c += (texture2D(tC, v + uD * 1.385).rgb + texture2D(tC, v - uD * 1.385).rgb) * 0.316; c += (texture2D(tC, v + uD * 3.231).rgb + texture2D(tC, v - uD * 3.231).rgb) * 0.0703; gl_FragColor = vec4(c, 1.0); }`, { tC: V(), uD: P() });
-    R.out = mat(`uniform sampler2D tC, tA, tB, tB2, tD; uniform vec2 uPx, uNF; uniform float uAo, uB, uW;
+    R.out = mat(`uniform sampler2D tC, tA, tB, tB2, tD; uniform vec2 uPx, uNF; uniform float uAo, uB, uW; uniform vec3 uPn;
       float lz(vec2 p) { float d = texture2D(tD, p).r * 2.0 - 1.0; return 2.0 * uNF.x * uNF.y / (uNF.y + uNF.x - d * (uNF.y - uNF.x)); }
       void main() {
-        vec3 c = texture2D(tC, v).rgb; vec3 rw = min(c, vec3(1.0));   // 純白領域（uW）：整張直接用原色，白就是白，淺色衣服的明暗也留得住
+        vec3 c = texture2D(tC, v).rgb; if (uPn.x > 0.0) { vec2 d = (v - uPn.yz) * uPn.x; for (int i = 1; i < 7; i++) c += min(texture2D(tC, v - d * float(i) / 6.0).rgb, vec3(3.0)); c /= 7.0; } // 重擊瞬間的放射模糊
+        vec3 rw = min(c, vec3(1.0));   // 純白領域（uW）：整張直接用原色，白就是白，淺色衣服的明暗也留得住
         if (uAo > 0.5) { float z = lz(v), s = 0.0, w = 0.0; for (int i = -1; i <= 2; i++) for (int j = -1; j <= 2; j++) { vec2 p = v + (vec2(float(i), float(j)) - 0.5) * uPx * 2.0; float k = exp(-abs(lz(p) - z) / (0.12 + z * 0.02)); s += texture2D(tA, p).r * k; w += k; }
           float ao = w > 0.01 ? s / w : 1.0, m = max(c.r, max(c.g, c.b)); c *= mix(vec3(1.0), mix(vec3(0.16, 0.18, 0.24), vec3(1.0), ao), 1.0 - smoothstep(0.7, 1.1, m)); }
         c += (texture2D(tB, v).rgb * 0.3 + texture2D(tB2, v).rgb * 0.34) * uB;
@@ -38,7 +39,7 @@
         vec2 q = v - 0.5; c *= 1.0 - dot(q, q) * 0.42; c = mix(c, rw, uW);
         c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0 * (1.0 - uW);
         gl_FragColor = vec4(c, 1.0);
-      }`, { tC: V(), tA: V(), tB: V(), tB2: V(), tD: V(), uPx: P(), uNF: P(), uAo: { value: 1 }, uB: { value: 1 }, uW: { value: 0 } });
+      }`, { tC: V(), tA: V(), tB: V(), tB2: V(), tD: V(), uPx: P(), uNF: P(), uAo: { value: 1 }, uB: { value: 1 }, uW: { value: 0 }, uPn: { value: new THREE.Vector3() } });
   }
   function size(w, h) {
     Object.values(R.rt).forEach((t) => { if (t.depthTexture) t.depthTexture.dispose(); t.dispose(); });
@@ -62,6 +63,7 @@
       pass(r, set(R.br, { tC: C, uPx: [1 / W, 1 / H] }), t.a);
       pass(r, set(R.bl, { tC: t.a.texture, uD: [4 / W, 0] }), t.b); pass(r, set(R.bl, { tC: t.b.texture, uD: [0, 4 / H] }), t.a);
       pass(r, set(R.bl, { tC: t.a.texture, uD: [16 / W, 0] }), t.c); pass(r, set(R.bl, { tC: t.c.texture, uD: [0, 16 / H] }), t.d); pass(r, set(R.bl, { tC: t.d.texture, uD: [32 / W, 0] }), t.c); pass(r, set(R.bl, { tC: t.c.texture, uD: [0, 32 / H] }), t.d);
+      const pn = F.punch; R.out.uniforms.uPn.value.set(pn ? pn[0] : 0, pn ? pn[1] : 0.5, pn ? pn[2] : 0.5);
       pass(r, set(R.out, { tC: C, tA: D ? t.ao.texture : t.a.texture, tB: t.a.texture, tB2: t.d.texture, tD: D || t.a.texture, uPx: [1 / W, 1 / H], uNF: NF, uAo: D && !(F.white > 0.5) ? 1 : 0, uB: F.bloom === undefined ? 1 : F.bloom, uW: F.white || 0 }), null);
     } catch (e) { fail = true; console.warn('後製關閉', e); r.setRenderTarget(null); r.render(scene, cam); }
   }

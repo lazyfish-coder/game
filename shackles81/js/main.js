@@ -1737,16 +1737,20 @@
     }, 3400);
   }
 
+  let frameRaw = 0; // 這一格的真實秒數（dt 會被命中停頓縮短）
+  // 傷害數字：算連擊，並依「幾倍基傷」決定命中份量（重招停頓、鏡頭推近、火花）
+  const _dmgRe = /^[^\d+]{0,6}-?([\d,]+)[!！]*$/;
+  function _hitNumber(p, text) {
+    const H = window.HitFeel, m = H && _dmgRe.exec(text); if (!m || !player || Math.abs(p.x - player.pos.x) + Math.abs(p.z - player.pos.z) < 0.7) return 0;
+    const r = H.number(Number(m[1].replace(/,/g, ''))), lv = H.level(r); if (!lv || mammothCine.active || tyDuel) return r;
+    let b = null; for (let i = 0; i < BOSS_IDS.length && !b; i++) { const q = guideBoss(BOSS_IDS[i]); if (q && q.alive && q.engaged && Math.hypot(q.pos.x - p.x, q.pos.z - p.z) < 26) b = q; }
+    const dx = p.x - player.pos.x, dz = p.z - player.pos.z, d = Math.hypot(dx, dz) || 1, h = b ? Math.max(2, p.y - b.pos.y) : 2, at = new THREE.Vector3(p.x - dx / d * Math.min(2, h * 0.2), b ? b.pos.y + h * 0.6 : p.y - 1, p.z - dz / d * Math.min(2, h * 0.2));
+    H.hit(lv, at, { color: state.saint ? 0xffcf50 : 0xffb25c, root: b && b.meshData && b.meshData.root, dx: dx / d, dz: dz / d, amp: h * 0.022 * lv, far: Math.max(0, d - 8) }); return r;
+  }
   function addFloatingText(worldPos, text, color = '#fff2cc', size = 18) {
     if (state.saint && _saintMark(worldPos, text)) color = '#ffd860';
-    floatingTexts.push({
-      pos: worldPos.clone(),
-      text,
-      color,
-      size,
-      life: 1.05,
-      maxLife: 1.05
-    });
+    const r = _hitNumber(worldPos, text);
+    floatingTexts.push({ pos: worldPos.clone(), text, color, size: r ? size * (1 + Math.min(0.55, Math.log2(1 + r) * 0.11)) : size, dx: r ? (Math.random() - 0.5) * 34 : 0, pop: r ? 0.55 + Math.min(0.9, r * 0.07) : 0, life: 1.05, maxLife: 1.05 });
   }
 
   // --------------------------------------------------------------------------
@@ -3412,6 +3416,7 @@
       world.resolveCollision(mob.pos, 0.65);
     }
 
+    if (window.HitFeel && mob.meshData && mob.meshData.root) { const dx = mob.pos.x - player.pos.x, dz = mob.pos.z - player.pos.z, d = Math.hypot(dx, dz) || 1; window.HitFeel.flinch(mob.meshData.root, dx / d, dz / d, 0.28); if (mob.hp <= 0) window.HitFeel.hit(2, new THREE.Vector3(mob.pos.x, mob.pos.y + (mob.cfg.height ? mob.cfg.height * 0.5 : 1.2), mob.pos.z), { kill: 1, color: 0xff9a4a, far: Math.max(0, d - 8) }); }
     if (mob.hp <= 0) {
       mob.hp = 0;
       mob.alive = false;
@@ -37554,6 +37559,7 @@
     }
 
     player.hp -= amount;
+    if (window.HitFeel) window.HitFeel.hurt(amount / Math.max(1, player.hp + amount));
     player.hurtFlash = 0.25;
     player.invulnTimer = Math.max(player.invulnTimer || 0, 0.35);
     AUDIO.playerHurt();
@@ -37803,7 +37809,7 @@
     }
 
     const reach = isThirdHit ? 4.4 : 3.7;
-    let hitAny = false;
+    let hitAny = false, hitAt = null, hitR = 1, hitRef = null;
 
     const wieldingIceSword = isPlayerWieldingIceSpecialSword();
     const checkHit = (targetPos, targetRadius, onHit, targetRef = null, isBoss = false) => {
@@ -37817,6 +37823,7 @@
           if (wieldingIceSword && targetRef && targetRef.alive) {
             applyIceSwordFrostHit(targetRef, isBoss, targetPos, targetRadius);
           }
+          if (!hitAt || isBoss) { hitAt = targetPos; hitR = targetRadius; hitRef = targetRef; }
           hitAny = true;
         }
       }
@@ -37946,6 +37953,11 @@
     summonedBloodWolves.forEach((sw) => {
       if (sw.alive) checkHit(sw.pos, 0.95, () => damageSummonedBloodWolf(sw, dmg, isThirdHit), sw, false);
     });
+
+    if (hitAny && hitAt && window.HitFeel) { // 命中：火花落在敵人身體靠玩家這一側
+      const dx = hitAt.x - player.pos.x, dz = hitAt.z - player.pos.z, d = Math.hypot(dx, dz) || 1, k = Math.max(0.6, d - hitR * 0.75), root = hitRef && hitRef.meshData && hitRef.meshData.root;
+      window.HitFeel.hit(isThirdHit ? 2 : 1, new THREE.Vector3(player.pos.x + dx / d * k, player.pos.y + 1.35, player.pos.z + dz / d * k), { color: state.saint ? 0xffcf50 : (md && md.weaponSlashColor) || 0xffc060, root, dx: dx / d, dz: dz / d, amp: Math.min(0.8, 0.1 + hitR * 0.05) * (isThirdHit ? 1.7 : 1) });
+    }
 
     updateHUD();
   }
@@ -39141,7 +39153,7 @@
       scpEl.classList.add('hidden');
     }
 
-    if (player.attackCooldown > 0) player.attackCooldown -= dt;
+    if (player.attackCooldown > 0) player.attackCooldown -= Math.max(dt, frameRaw); // 用真實時間：命中停頓不會吃掉玩家的連點
     if (player.attackTimer > 0) player.attackTimer -= dt;
     if (player.castingTimer > 0) player.castingTimer -= dt;
     if (player.flipTimer > 0) player.flipTimer = Math.max(0, player.flipTimer - dt);
@@ -41610,8 +41622,12 @@
   }
   const BOSS_IDS = ['scar', 'corpse', 'wolf', 'wolfgod', 'faces', 'widow', 'palm', 'turtle', 'water', 'zhao', 'nameless', 'array', 'golem', 'elder2', 'elder1', 'master', 'ape', 'scorpion', 'worm', 'garuda', 'leng', 'swamp', 'gold', 'laolao', 'roc', 'lava', 'empress', 'mammoth', 'witch', 'tank', 'mang', 'mozi', 'jingang', 'wuxiang', 'jian', 'ling'];
   const bossHpText = (id) => { const b = guideBoss(id); return b ? b.maxHp.toLocaleString() : '?'; };
-  const SETTINGS = { bgm: 1, sfx: 1, guide: true, shake: 1 };
+  const SETTINGS = { bgm: 1, sfx: 1, guide: true, shake: 1, stop: true };
   try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('shackles81_settings') || '{}')); } catch (e) {}
+  { // 震動強度：新的震動依設定縮放，衰減照舊
+    let raw = 0; Object.defineProperty(camCtrl, 'shakeIntensity', { get: () => raw, set: (v) => { raw = v > raw ? Math.max(raw, v * SETTINGS.shake) : v; }, enumerable: true });
+  }
+  if (window.HitFeel) { window.HitFeel.shake = (v) => { camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, v); }; window.HitFeel.touch = () => Boolean(window.GameTouch && window.GameTouch.on); }
   const saveSettings = () => { try { localStorage.setItem('shackles81_settings', JSON.stringify(SETTINGS)); } catch (e) {} };
   let guideTgt = null, guideAt = 0, guideY = 0; const _gv = new THREE.Vector3();
   function drawGuide() {
@@ -42570,7 +42586,7 @@
         const alpha = Math.min(1, ft.life / 0.35);
         overlayCtx.save();
         overlayCtx.globalAlpha = alpha;
-        overlayCtx.font = `800 ${ft.size}px "Noto Sans TC", sans-serif`;
+        const ftT = ft.maxLife - ft.life; p.x += ft.dx || 0; overlayCtx.font = `800 ${(ft.size * (ft.pop && ftT < 0.13 ? 1 + ft.pop * (1 - ftT / 0.13) : 1)).toFixed(1)}px "Noto Sans TC", sans-serif`;
         overlayCtx.textAlign = 'center';
         overlayCtx.strokeStyle = 'rgba(0,0,0,0.85)';
         overlayCtx.lineWidth = 3.5;
@@ -42583,6 +42599,7 @@
     }
 
     drawMoziOverlay(dt);
+    if (window.HitFeel && !activeModal && !player.dead) window.HitFeel.draw(overlayCtx, overlayCanvas.width, overlayCanvas.height, Boolean(window.GameTouch && window.GameTouch.on));
     minimapSyncTimer += dt;
     if (minimapSyncTimer >= 0.085) {
       minimapSyncTimer = 0;
@@ -42858,6 +42875,7 @@
   function updateHUD() {
     if (tpReset && !activeModal) { tpReset = false; resetEngagedBosses(700); }
     const stats = getComputedStats();
+    if (window.HitFeel) window.HitFeel.atk = stats.attack;
     const reqExp = DATA.getExpRequired(state.level);
     const realm = DATA.getRealmName(state.level);
 
@@ -45118,10 +45136,10 @@
 
   function renderSettings() {
     ['bgm', 'sfx', 'shake'].forEach((k) => { const r = document.getElementById('set-' + k), t = document.getElementById('set-' + k + '-val'), v = Math.round(SETTINGS[k] * 100); if (r) r.value = String(v); if (t) t.textContent = v ? `${v}%` : '關'; });
-    const g = document.getElementById('set-guide'); if (g) { g.textContent = SETTINGS.guide ? '開' : '關'; g.classList.toggle('active', SETTINGS.guide); }
+    ['guide', 'stop'].forEach((k) => { const g = document.getElementById('set-' + k); if (g) { g.textContent = SETTINGS[k] ? '開' : '關'; g.classList.toggle('active', SETTINGS[k]); } });
     const m = document.getElementById('btn-mute'); if (m) m.textContent = AUDIO.isMuted() ? '🔇 已靜音（點一下恢復）' : '🔊 全部靜音';
   }
-  function applySettings() { if (AUDIO.setVolumes) AUDIO.setVolumes(SETTINGS.bgm, SETTINGS.sfx); }
+  function applySettings() { if (window.HitFeel) window.HitFeel.on = SETTINGS.stop; if (AUDIO.setVolumes) AUDIO.setVolumes(SETTINGS.bgm, SETTINGS.sfx); }
 
   function openModal(name) {
     closeModals();
@@ -46959,7 +46977,7 @@
     document.getElementById('btn-mute').onclick = () => { AUDIO.setMuted(!AUDIO.isMuted()); renderSettings(); };
     document.getElementById('btn-open-settings').onclick = () => openModal('settings');
     ['bgm', 'sfx', 'shake'].forEach((k) => { const r = document.getElementById('set-' + k); if (r) r.oninput = () => { SETTINGS[k] = Math.max(0, Math.min(1, Number(r.value) / 100)); applySettings(); renderSettings(); }; if (r) r.onchange = () => { saveSettings(); if (k === 'sfx') AUDIO.uiClick(); }; });
-    const gBtn = document.getElementById('set-guide'); if (gBtn) gBtn.onclick = () => { SETTINGS.guide = !SETTINGS.guide; saveSettings(); renderSettings(); };
+    ['guide', 'stop'].forEach((k) => { const g = document.getElementById('set-' + k); if (g) g.onclick = () => { SETTINGS[k] = !SETTINGS[k]; applySettings(); saveSettings(); renderSettings(); }; });
     applySettings();
     const bgmBtn = document.getElementById('btn-bgm-toggle');
     if (bgmBtn) {
@@ -47470,7 +47488,7 @@
   }
 
   function init3D() {
-    scene = new THREE.Scene();
+    scene = new THREE.Scene(); if (window.HitFeel) window.HitFeel.bind(scene);
     bossVfx = typeof window.UnifiedBossVFX3D === 'function'
       ? new window.UnifiedBossVFX3D(scene, (x, z) => (world ? world.getHeightAt(x, z) : 0))
       : null;
@@ -47766,8 +47784,8 @@
 
   function animate() {
     requestAnimationFrame(animate);
-    const dt = Math.min(0.05, clock.getDelta());
-    tuneRenderScale(dt);
+    const rawDt = Math.min(0.05, clock.getDelta()), HF = window.HitFeel, dt = HF ? HF.step(rawDt) : rawDt; frameRaw = rawDt; // 命中停頓時遊戲時間變慢
+    tuneRenderScale(rawDt);
     shadowFrameToggle = (shadowFrameToggle + 1) & 3;
     if (renderer && (shadowFrameToggle & 1) === 0) {
       renderer.shadowMap.needsUpdate = true;
@@ -48127,7 +48145,9 @@
     }
 
     const warmed = _prewarmBuddhaFx();
+    if (HF) HF.pre(camera);
     if (window.RenderFX) window.RenderFX.render(renderer, scene, camera); else renderer.render(scene, camera);
+    if (HF) HF.post(camera);
     if (warmed) _releaseEmpressMesh(warmed);
   }
 

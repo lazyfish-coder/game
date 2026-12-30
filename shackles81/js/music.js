@@ -204,6 +204,16 @@
       C: ['3\':3 2\' 1\':2 2\':2|6:4 5:2 6:2|1\':3 2\' 1\':2 6:2|5:6 6:2|3\':3 5\' 3\':2 2\':2|1\':2 2\' 1\' 6:4|5:2 6 1\' 2\':2 1\' 6|1\':6 0:2', '1|6m|4|5|1|6m|1/5|1'],
       D: ['5\':4 3\':2 2\':2|1\':4 6:2 1\':2|2\':3 3\' 2\':2 5:2|3\':6 0:2|5\':4 6\':2 5\':2|3\':4 2\':2 1\':2|2\':2 3\' 5\' 2\':4|1\':6 0:2', '1|4|5|1|1|6m|5|1'] },
       form: [['A', 'suona', -12, 'dbl:erhu', 'choir', 'spic', 'drive', 'd:epic'], ['C', 'erhu', 0, 'dbl:horn', 'choir', 'strum', 'drive', 'd:war'], ['D', 'suona', -12, 'dbl:zheng', 'choir', 'spic', 'drive', 'd:epic'], ['A', 'zheng', 0, 'dbl:pipa', 'choir', 'pad', 'drive', 'd:war'], ['D', 'erhu', -12, 'dbl:horn', 'choir', 'spic', 'strum', 'drive', 'd:epic']] },
+    // 第二部・殘：碎掉的星空（地區曲）與五魔戰曲
+    can: { name: '碎星', key: 57, bpm: 60, mel: {
+      A: ['6:4 3\':4|2\':3 1\' 7:4|6:3 5 3:4|5:6 0:2|4:3 6 1\':4|7:3 5 2:4|3:4 #5:2 7:2|6:6 0:2', '6m|5|6m|3m|4|5|3|6m'],
+      B: ['3\':2 0:2 6\':2 0:2|5\':2 0 3\' 2\':4|1\':2 0:2 4\':2 3\':2|2\':6 0:2|1\':2 0 2\' 3\':4|6\':3 5\' 3\':4|2\':2 1\':2 7:4|6:6 0:2', '6m|1|4|5|6m|1|4/3|6m'] },
+      form: [['A', 'xiao', 0, 'ooh', 'pad'], ['B', 'bianz', 0, 'harp', 'ooh'], ['A', 'erhu', -12, 'harp', 'pad', 'bass'], ['B', 'chime', 0, 'harp', 'pad', 'bass', 'd:heart'], ['A', 'zheng', 0, 'lh', 'ooh']] },
+    b_can: { name: '破鎖者', boss: 1, key: 60, bpm: 142, mel: {
+      A: ['6:2 6 1\' 6:2 3\' 2\'|1\':2 7 1\' 7:2 5 3|4:2 4 6 4:2 1\' 7|6:2 #5 6 7:2 3:2|6:2 6 1\' 6:2 5\' 3\'|2\':2 3\' 2\' 1\':2 7 5|4\':2 3\' 1\' 2\':2 7 #5|6:6 0:2', '6m|5|4|3|6m|5|2m/3|6m'],
+      B: ['3\':3 1\' 6:4|2\':3 7 5:4|1\':3 6 4:2 6:2|7:6 0:2|3\':3 5\' 6\':4|5\':3 3\' 2\':4|4\':2 3\':2 2\':2 1\' 7|6:6 0:2', '6m|5|4|3|6m|1/5|2m/3|6m'],
+      C: ['6 1\' 3\' 1\' 6 1\' 3\' 6\'|5 7 2\' 7 5 7 2\' 5\'|4 6 1\' 6 4 6 1\' 4\'|3 #5 7 #5 3 #5 7 3\'|6 1\' 3\' 6\' 5\' 3\' 1\' 6|7 2\' 5\' 2\' 7 5 7 2\'|1\' 6 4 6 2\' 7 #5 7|6:2 6 6 6:2 0:2', '6m|5|4|3|6m|5|4/3|6m'] },
+      form: [['A', 'horn', -12, 'choir', 'spic', 'drive', 'd:war'], ['C', 'zheng', 0, 'dbl:pipa', 'bass', 'drive', 'd:tribal'], ['B', 'suona', -12, 'dbl:erhu', 'choir', 'spic', 'drive', 'd:epic'], ['A', 'erhu', 0, 'dbl:horn', 'choir', 'strum', 'spic', 'drive', 'd:war'], ['B', 'bianz', 0, 'dbl:horn', 'choir', 'pad', 'drive', 'd:epic']] },
     dawn: { name: '青石曉', key: 62, bpm: 66, mel: {
       A: ['5:2 3 2 1:2 2 3|5 6 1\':2 6 5:3|2\':2 1\' 6 5 3 2:2|3 5 6 5 3:2 2:2|6:2 5 3 2:2 1 6,|1 2 3 5 6:2 1\':2|3\':2 2\' 1\' 6 5 3:2|2 3 5 2 1:4', '1|6m/1|2m/1|1/5|6m/2m|1/6m|4/1|5/1'],
       C: ['3\':3 2\' 1\':2 2\':2|6:4 5:2 6:2|1\':3 2\' 1\':2 6:2|5:6 6:2|3\':3 5\' 3\':2 2\':2|1\':2 2\' 1\' 6:4|5:2 6 1\' 2\':2 1\' 6|1\':6 0:2', '1|6m|4|5|1|6m|1/5|1'],
@@ -339,6 +349,6 @@
     };
   }
   // 地區氛圍 → 曲子（domain＝Boss 領域內，沿用原曲）
-  const ZONE = { village: 'qingshi', market: 'qingshi', wolf: 'forest', cave: 'forest', tomb: 'forest', swamp: 'forest', lava: 'forest', mist: 'qingyun', sect: 'qingyun', desert: 'desert', ruins: 'desert', frost: 'ice', arctic: 'ice', tianji: 'jiguan', zhuxian: 'jiguan', palace: 'heaven', gold: 'heaven', peak: 'heaven', sea: 'heaven', sheng: 'heaven', leiyin: 'heaven', leidark: 'heaven', hmvoid: 'heaven' };
+  const ZONE = { village: 'qingshi', market: 'qingshi', wolf: 'forest', cave: 'forest', tomb: 'forest', swamp: 'forest', lava: 'forest', mist: 'qingyun', sect: 'qingyun', desert: 'desert', ruins: 'desert', frost: 'ice', arctic: 'ice', tianji: 'jiguan', zhuxian: 'jiguan', palace: 'heaven', gold: 'heaven', peak: 'heaven', sea: 'heaven', sheng: 'heaven', leiyin: 'heaven', leidark: 'heaven', hmvoid: 'heaven', mscan: 'can' }; // 第二部的場景名是「mscan_dao」這種，用底線前面那段找
   return { create, TUNES, INST, ZONE, barEvents };
 })();

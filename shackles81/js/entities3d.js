@@ -503,7 +503,7 @@ window.Entities3D = (() => {
     const wTier = wp ? (EQUIP_RARITY_PALETTES[wp.rarity] || EQUIP_RARITY_PALETTES.common).tier : 1, wShape = wp && wTier === 1 && /刀|刃/.test(wp.name || '') ? 'dao' : Math.min(6, wTier);
     for (const k in eq.swordModels) eq.swordModels[k].visible = k === String(wShape);
     for (const k in eq.bladeFlames) eq.bladeFlames[k].visible = Boolean(wp) && k === String(wTier);
-    md.swordGroup.visible = !isTrident && !isPanguAxe && !isWanHuoSword && !isIceSpecialSword && !(wp && (wp.isZhuxianSwords || wp.isLeiSword || wp.isFatherSword)); // 誅仙四劍的模型由 main.js 的 _zxHold 掛上
+    md.swordGroup.visible = !isTrident && !isPanguAxe && !isWanHuoSword && !isIceSpecialSword && !(wp && (wp.isZhuxianSwords || wp.isLeiSword || wp.isFatherSword || wp.isMsWeapon)); // 誅仙四劍的模型由 main.js 的 _zxHold 掛上
     if (!wp) {
       md.swordGroup.scale.set(1, 1, 1);
       md.bladeMat.color.setHex(0xeff7ff);
@@ -13919,6 +13919,7 @@ window.Entities3D = (() => {
         for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = base + j * (nu + 1) + i; I.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); }
         return api;
       },
+      count: () => P.length / 3,
       build() {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
@@ -16078,7 +16079,7 @@ window.Entities3D = (() => {
       f.g.userData.anim = (p, age, el, o) => { const s = (o.R || 7) / 7, q = _easeOut(age / 0.14), e = _sat((1 - p) * 3); f.g.scale.setScalar(s); sp.scale.set(1, Math.max(0.01, q * e), 1); v.scale.set(7, 13 * q + 0.1, 7); v.position.y = v.scale.y / 2; v.o(_sat(1 - p * 1.4)); _setRingR(r, 2 + _easeOut(p) * 11); r.material.opacity = 1 - p; fl.scale.set(24, 24, 1); fl.material.opacity = _sat(1 - age * 5); pt.scale.setScalar(3 + _easeOut(p) * 9); pt.position.y = 3; pt.material.opacity = 1 - p; deb(age); }; return f.g; }
   });
 
-  function createEmpressFx(kind) { return EMPRESS_FX[kind](); }
+  function createEmpressFx(kind) { if (!EMPRESS_FX[kind] && window.MS3D) { const q = /^ms[A-Z]\w*_(\w+)$/.exec(kind); if (q) window.MS3D.use(q[1]); } return EMPRESS_FX[kind](); } // 第二部的屬性特效沒登記過就補登記
 
   // 【九尾魂燈】魂火彈：白熱核心＋藍焰光暈＋雙螺旋拖尾
   function createFoxBlueLampBoltMesh() {

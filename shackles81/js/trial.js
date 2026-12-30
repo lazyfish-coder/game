@@ -10,6 +10,8 @@ window.TrialHall = (() => {
     ['mammoth', '第五章', -72, 0, 12500], ['witch', '第五章', -70, 0, 10000], ['tank', '第五章', -130, 0, 15000], ['mang', '第五章', -60, 0, 25000], ['mozi', '第五章', -90, 0, 35000],
     ['jingang', '第六章', -60, 0, 35000], ['wuxiang', '第六章', -100, 0, 32000], ['jian', '第六章', -110, 0, 40000], ['ling', '第六章', -110, 0, 45000], ['hong', '第六章', -174, 0, 600000]
   ];
+  // 第二部的魔神：登記在 MoShen.define 的 tr（[重招傷害, 要打掉幾倍攻擊力]），開打位置就是登場時站的地方
+  const MO = window.MoShen; if (MO) MO.IDS.forEach((id) => { const d = MO.DEF[id], r = d.ry || 0, k = d.stand || 46; if (d.tr) L.push([id, window.MSW.get(d.region).tch || '第二部', Math.round(Math.sin(r) * k), Math.round(Math.cos(r) * k), d.tr[0]]); });
   const N = { garuda: 420, worm: 300, mang: 300, laolao: 450, jingang: 170, array: 1, hong: 2600 }, LIVES = { ling: 3, hong: 3 };
   const MODES = [
     { id: 0, name: '全力', text: '用你現在的全部實力，看能多快打倒牠。' },
@@ -17,7 +19,7 @@ window.TrialHall = (() => {
     { id: 2, name: '逆天', n: 2, hits: 3.2, text: '壓得更低：挨三下重招就倒，而且要打兩倍久。' }
   ];
   const SIDE = { wolfgod: 'wolfGodDefeated', nameless: 'namelessSoulDefeated' };
-  const list = L.map(([id, ch, x, z, hit, name]) => { const s = window.Guide.STEPS.find((q) => q.id === id); return { id, ch, x, z, hit, n: N[id] || 600, lives: LIVES[id] || 1, name: name || s.name, beaten: s ? s.done : (st) => (st[SIDE[id]] || 0) > 0 }; });
+  const list = L.map(([id, ch, x, z, hit, name]) => { const s = window.Guide.STEPS.find((q) => q.id === id); return { id, ch, x, z, hit, n: N[id] || (MO && MO.DEF[id] && MO.DEF[id].tr[1]) || 600, lives: LIVES[id] || 1, name: name || s.name, beaten: s ? s.done : (st) => (st[SIDE[id]] || 0) > 0 }; });
   const get = (id) => list.find((b) => b.id === id);
   // 壓制後的攻擊與血量；全力模式回傳 null
   const sync = (id, mode, maxHp) => { const b = get(id), m = MODES[mode]; return m.n ? { atk: Math.max(1, Math.ceil(maxHp * b.lives / (b.n * m.n))), hp: Math.round(b.hit * m.hits) } : null; };

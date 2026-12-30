@@ -23,13 +23,13 @@
   function releaseAll() { endStick(); endAttack(); cams.clear(); Object.keys(held).forEach(release); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); }
   const usable = () => on && G() && G().started() && !G().modal();
 
-  const KEYS = [['KeyF', '🗡️ 御劍／飛行', 'F'], ['Digit0', '⚔️ 四劍型態', '0'], ['Digit6', '🌌 一劍開天', '6'], ['KeyH', '🌊 水上飄', 'H'], ['KeyC', '🫧 下潛', 'C'], ['KeyT', '📷 鎖定背後', 'T'], ['KeyL', '🐺 狼變身', 'L'], ['KeyY', '🩸 血氣斬', 'Y'], ['KeyI', '💧 大水刃', 'I'], ['KeyG', '🔥 玉佩火模式', 'G']];
+  const KEYS = [['KeyF', '🗡️ 御劍／飛行', 'F'], ['Digit0', '⚔️ 四劍型態', '0'], ['Digit6', '🌌 一劍開天', '6'], ['KeyH', '🌊 水上飄', 'H'], ['KeyC', '🫧 下潛', 'C'], ['KeyT', '📷 鎖定背後', 'T'], ['KeyL', '🐺 狼變身', 'L'], ['KeyY', '🩸 血氣斬', 'Y'], ['KeyI', '💧 大水刃', 'I'], ['KeyG', '🔥 玉佩火模式', 'G'], ['KeyZ', '⛓️ 壓制／解放力量', 'Z'], ['KeyX', '⛓️ 換壓制程度', 'X']];
   function build() {
     if (built) return; built = true; const hud = $('hud'), root = document.createElement('div'); root.id = 'tc';
     root.innerHTML = `<div id="tc-stick"><div id="tc-base"><div id="tc-knob"></div></div></div>
       <button class="tc-btn" id="tc-up" data-hold="Space">▲<small>上升</small></button><button class="tc-btn" id="tc-down" data-hold="KeyC">▼<small>下降</small></button>
       <button class="tc-btn" id="tc-fly" data-tap="KeyF">🕊️<small>飛行</small></button><button class="tc-btn" id="tc-use" data-tap="Digit9">9<small>互動</small></button>
-      <div id="tc-row"><button class="tc-btn" data-tap="Digit7">❤️<small>血丹</small></button><button class="tc-btn" data-tap="Digit8">💧<small>靈丹</small></button><button class="tc-btn" data-tap="Digit0">⚔️<small>型態</small></button></div>
+      <div id="tc-row"><button class="tc-btn" data-tap="Digit7">❤️<small>血丹</small></button><button class="tc-btn" data-tap="Digit8">💧<small>靈丹</small></button><button class="tc-btn" data-tap="Digit0">⚔️<small>型態</small></button><button class="tc-btn" id="tc-seal" data-tap="KeyZ">⛓️<small>壓制</small></button></div>
       <button class="tc-btn" id="tc-menu">☰<small>選單</small></button>`;
     hud.appendChild(root);
     const skip = document.createElement('button'); skip.id = 'tc-skip'; skip.textContent = '跳過動畫 ⏭'; skip.onclick = () => tap('Enter'); $('game-root').appendChild(skip);
@@ -72,7 +72,7 @@
     window.addEventListener('blur', () => on && releaseAll()); document.addEventListener('visibilitychange', () => on && document.hidden && releaseAll());
     for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) => on && e.preventDefault(), { passive: false });
     window.addEventListener('touchend', () => on && G() && G().unlock(), { passive: true }); // iOS 要在 touchend 才允許出聲
-    let was = false; setInterval(() => { if (!on || !G()) return; const m = G().modal(); if (m && !was) { releaseAll(); document.body.classList.remove('tc-menu-open'); } was = m; skip.classList.toggle('show', G().cine()); }, 150);
+    let was = false, seal = 0; setInterval(() => { if (!on || !G()) return; const m = G().modal(); if (m && !was) { releaseAll(); document.body.classList.remove('tc-menu-open'); } was = m; skip.classList.toggle('show', G().cine()); const sq = G().seal ? G().seal() : 0; if (sq !== seal) { seal = sq; const b = $('tc-seal'); b.classList.toggle('show', sq > 0); b.classList.toggle('full', sq === 3); b.querySelector('small').textContent = sq > 1 ? '解放' : '壓制'; } }, 150);
   }
 
   function choose(dev) {

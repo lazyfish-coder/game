@@ -41,6 +41,7 @@
     col: (i) => { const a = i * 2.39996, r = 0.25 + Math.sqrt(hs(i, 1)) * 0.75; return [[Math.cos(a) * r, hs(i, 3), Math.sin(a) * r], [(hs(i, 4) - 0.5) * 0.4, 0.5 + hs(i, 2) * 0.5, (hs(i, 5) - 0.5) * 0.4]]; },
     jet: (i) => { const a = i * 2.39996, r = hs(i, 1); return [[Math.cos(a) * r * 0.3, 0, Math.sin(a) * r * 0.3], [Math.cos(a) * r * 0.5, 0.55 + hs(i, 2) * 0.45, Math.sin(a) * r * 0.5]]; },
     beam: (i) => { const a = i * 2.39996, r = 0.5 + hs(i, 1) * 0.5; return [[Math.cos(a) * r, Math.sin(a) * r, hs(i, 3)], [Math.cos(a), Math.sin(a), 0.6 + hs(i, 2)]]; },
+    cone: (i) => { const r = 0.08 + 0.92 * Math.sqrt(hs(i, 1)), a = (hs(i, 2) - 0.5) * 2; return [[a * r, 0, r], [a * 0.35, 0.25 + hs(i, 3) * 0.6, 0.6 + 0.4 * hs(i, 4)]]; }, // 平躺的扇形，朝 +z
     line: (i) => { const s = i % 2 ? 1 : -1; return [[(hs(i, 1) - 0.5) * 0.12, 0, hs(i, 3)], [s * (0.35 + hs(i, 2) * 0.65), 0.35 + hs(i, 4) * 0.75, (hs(i, 5) - 0.5) * 0.5]]; }
   };
   const gP = (mode, n) => G(`x2p_${mode}_${n}`, () => {
@@ -53,27 +54,27 @@
     const g = new THREE.BufferGeometry(), at = (k, a, s) => g.setAttribute(k, new THREE.BufferAttribute(a, s)); at('position', P, 3); at('uv', U, 2); at('aP', A, 3); at('aV', V, 3); at('aR', R, 4); g.setIndex(I); return g;
   });
   const P_VS = `attribute vec3 aP, aV; attribute vec4 aR;
-    uniform float uT, uLife, uSize, uGrow, uG, uDrag, uSpd, uLoop, uSwirl, uSpin, uStr, uStag, uUp, uSuck, uFlip, uPull; uniform vec3 uSh;
-    varying vec2 vUv; varying vec4 vI; varying float vF;
+    uniform float uT, uLife, uSize, uGrow, uG, uDrag, uSpd, uLoop, uSwirl, uSpin, uStr, uStag, uUp, uSuck, uFlip, uPull, uNr, uGd; uniform vec3 uSh;
+    varying vec2 vUv; varying vec4 vI; varying float vF, vG;
     vec3 at(float a, float t) {
       float d = uDrag > 0.0 ? (1.0 - exp(-uDrag * a)) / uDrag : a; vec3 p = aP * uSh * mix(1.0, 1.0 - t * t, uSuck) + aV * uSpd * (0.5 + aR.y * 0.8) * d;
       p.y += uUp * a - 0.5 * uG * a * a; float s = uSwirl * a * (0.7 + 0.6 * aR.w), c = cos(s), n = sin(s); p.xz = vec2(c * p.x - n * p.z, n * p.x + c * p.z); return p; }
     void main() {
       float L = uLife * (0.55 + 0.45 * aR.y), tt = uT - aR.x * uStag, t = uLoop > 0.5 ? fract(uT / L + aR.x) : clamp(tt / L, 0.0, 1.0), a = t * L;
-      vec4 mv = modelViewMatrix * vec4(at(a, t), 1.0); float s = uSize * aR.z * (1.0 + uGrow * t); vec2 q = position.xy; vF = 1.0;
+      vec3 pw = at(a, t); vec4 mv = modelViewMatrix * vec4(pw, 1.0); vec2 mc = mv.xy; float s = uSize * aR.z * (1.0 + uGrow * t); vec2 q = position.xy; vF = 1.0;
       if (uFlip > 0.0) { float f = cos(uT * uFlip * (0.5 + aR.w) + aR.x * 6.28); q.x *= f; vF = 0.55 + 0.45 * abs(f); }
       if (uStr > 0.0) { vec4 m2 = modelViewMatrix * vec4(at(max(0.0, a - 0.03), max(0.0, t - 0.03 / L)), 1.0); vec2 dir = mv.xy - m2.xy; float l = length(dir); dir = l > 0.00001 ? dir / l : vec2(0.0, 1.0); mv.xy += dir * q.y * (s + l * uStr * 30.0) + vec2(-dir.y, dir.x) * q.x * s; }
       else { float r = aR.w * 6.28318 + uSpin * (aR.w - 0.5) * (uLoop > 0.5 ? a : uT), c = cos(r), n = sin(r); mv.xy += vec2(c * q.x - n * q.y, n * q.x + c * q.y) * s; }
-      mv.z += s * uPull; gl_Position = projectionMatrix * mv; vUv = uv; vI = vec4(t, aR.w, aR.x, uLoop > 0.5 ? 1.0 : step(0.0001, tt)); }`;
+      vG = uGd > 0.5 ? ((modelMatrix * vec4(pw, 1.0)).y - modelMatrix[3].y + dot(viewMatrix[1].xy, mv.xy - mc)) / (s * 0.26 + 0.5) : 2.0; float nr = uNr > 0.5 ? smoothstep(s * 0.35, s * 1.05 + 3.0, -mv.z) : 1.0; mv.z += s * uPull; gl_Position = projectionMatrix * mv; vUv = uv; vI = vec4(t, aR.w, aR.x, (uLoop > 0.5 ? 1.0 : step(0.0001, tt)) * nr); }`;
   // 體積煙：雜訊侵蝕邊緣、上亮下暗；heat 有值時先是火球、再冷卻成煙
-  const S_FS = `uniform sampler2D map; uniform vec3 c1, c2, h0, h1, uAmb; uniform float uO, uK, uIn, uOut, uDis, uSoft, uHeat, uT; varying vec2 vUv; varying vec4 vI; varying float vF;
+  const S_FS = `uniform sampler2D map; uniform vec3 c1, c2, h0, h1, uAmb; uniform float uO, uK, uIn, uOut, uDis, uSoft, uHeat, uT; varying vec2 vUv; varying vec4 vI; varying float vF, vG;
     void main() {
       vec2 p = vUv * 2.0 - 1.0; float r = length(p), t = vI.x; if (r > 1.0) discard;
       vec2 q = vUv * 0.5 + vI.yz * vec2(7.3, 3.7); float n = texture2D(map, q + vec2(0.0, -t * 0.12)).r, m = texture2D(map, q * 2.4 + vec2(t * 0.14, 0.0)).r, e = n * 0.62 + m * 0.38;
       float a = smoothstep(0.0, uSoft, 0.98 - r + (e - 0.5) * 1.9 - t * uDis) * smoothstep(1.0, 0.68, r) * smoothstep(0.0, uIn, t) * (1.0 - smoothstep(uOut, 1.0, t)) * vI.w;
       float lit = clamp(0.44 + p.y * 0.3 + (m - 0.5) * 1.3 + (n - 0.5) * 0.9, 0.0, 1.0); vec3 c = mix(c2, c1, lit) * uAmb; float k = uK;
       if (uHeat > 0.0) { float T = clamp((1.0 - t / uHeat) * 1.45 + (e - 0.5) * 1.8 - r * 0.6, 0.0, 1.3); c = mix(c, mix(h1, h0, smoothstep(0.35, 1.1, T)) * (0.55 + T), smoothstep(0.03, 0.5, T)); k *= mix(1.0, 0.45, smoothstep(0.2, 1.0, T)); }
-      a *= uO; gl_FragColor = vec4(c * a, clamp(a * k, 0.0, 1.0)); }`;
+      a *= uO * smoothstep(-0.1, 1.0, vG); gl_FragColor = vec4(c * a, clamp(a * k, 0.0, 1.0)); }`;
   // 有形狀的小東西
   const SHAPE = { dot: 0, streak: 1, leaf: 2, petal: 3, chip: 4, drop: 5, paper: 6, snow: 7, feather: 8 };
   const C_FS = `uniform sampler2D map; uniform vec3 c0, c1, uAmb; uniform float uO, uK, uIn, uOut, uShape, uT; varying vec2 vUv; varying vec4 vI; varying float vF;
@@ -90,14 +91,14 @@
       else { float w = 0.3 * pow(max(0.0, 1.0 - p.y * p.y), 0.6) * (1.0 - 0.3 * p.y), s = 0.8 + 0.2 * sin((p.y * 1.0 - abs(p.x) * 1.6) * 34.0); a = 1.0 - smoothstep(w - 0.05, w, abs(p.x)); c *= s * vF * (0.6 + 0.4 * smoothstep(0.0, 0.06, abs(p.x))); }
       if (uShape > 1.5 && uShape != 5.0) c *= uAmb * 0.75 + 0.3; a *= smoothstep(0.0, uIn, t) * (1.0 - smoothstep(uOut, 1.0, t)) * vI.w * uO; if (a < 0.003) discard; gl_FragColor = vec4(c * a, clamp(a * k, 0.0, 1.0)); }`;
   // part(f, { m 分佈, k 種類, n 數量, c 顏色, life, size, grow, spd, g, drag, up, swirl, spin, str 拉長, stag 錯開, suck 內吸, flip 翻轉, sh 範圍, loop })
-  // 回傳 mesh：m.at(秒, 亮度)；m.fx 可逐格改參數；m.sh(x, y, z)
+  // 回傳 mesh：m.at(秒, 亮度)；m.fx 可逐格改參數；m.sh(x, y, z)；m.sz(倍率)：粒子大小是公尺、不跟著 scale 走，整組放大時要自己乘上去（順便打開「貼近鏡頭就淡掉」）
   function part(f, o, parent) {
     const smoke = o.k === 'smoke' || o.k === 'fire', n = Math.max(4, Math.round((o.n || 40) * (MOB ? 0.55 : 1))), c = o.c || [0xffffff, 0xffc060], s = o.sh || [1, 1, 1];
-    const u = uni({ map: noi(), uO: 0, uLife: o.life || 1, uSize: o.size || 0.3, uGrow: o.grow || 0, uG: o.g || 0, uDrag: o.drag || 0, uSpd: o.spd || 0, uLoop: o.loop ? 1 : 0, uSwirl: o.swirl || 0, uSpin: o.spin === undefined ? 1 : o.spin, uStr: o.str || 0, uStag: o.stag || 0, uUp: o.up || 0, uSuck: o.suck || 0, uFlip: o.flip || 0, uPull: o.pull === undefined ? (smoke ? 0.35 : 0) : o.pull, uSh: new THREE.Vector3(s[0], s[1], s[2]), uIn: o.in === undefined ? 0.08 : o.in, uOut: o.out === undefined ? 0.5 : o.out, uK: o.K === undefined ? (smoke ? 1 : (o.k === 'dot' || o.k === 'streak' || !o.k ? 0.12 : 1)) : o.K });
+    const u = uni({ map: noi(), uO: 0, uLife: o.life || 1, uSize: o.size || 0.3, uGrow: o.grow || 0, uG: o.g || 0, uDrag: o.drag || 0, uSpd: o.spd || 0, uLoop: o.loop ? 1 : 0, uSwirl: o.swirl || 0, uSpin: o.spin === undefined ? 1 : o.spin, uStr: o.str || 0, uStag: o.stag || 0, uUp: o.up || 0, uSuck: o.suck || 0, uFlip: o.flip || 0, uPull: o.pull === undefined ? (smoke ? 0.35 : 0) : o.pull, uNr: 0, uGd: 0, uSh: new THREE.Vector3(s[0], s[1], s[2]), uIn: o.in === undefined ? 0.08 : o.in, uOut: o.out === undefined ? 0.5 : o.out, uK: o.K === undefined ? (smoke ? 1 : (o.k === 'dot' || o.k === 'streak' || !o.k ? 0.12 : 1)) : o.K });
     if (smoke) Object.assign(u, uni({ c1: col(c[0]), c2: col(c[1]), h0: col(c[2] || 0xffe0a0), h1: col(c[3] || 0xff5a10), uDis: o.dis === undefined ? 0.55 : o.dis, uSoft: o.soft || 0.5, uHeat: o.k === 'fire' ? (o.heat || 0.4) : 0, uT: 0 }));
     else Object.assign(u, uni({ c0: col(c[0]), c1: col(c[1] === undefined ? c[0] : c[1]), uShape: SHAPE[o.k || 'dot'], uT: 0 }));
     const m = new THREE.Mesh(gP(o.m || 'ball', n), mk(P_VS, smoke ? S_FS : C_FS, u)); m.frustumCulled = false; m.fx = u; m.visible = false; if (o.ro !== undefined) m.renderOrder = o.ro;
-    m.at = (t, v = 1) => { u.uT.value = t; u.uO.value = v; m.visible = v > 0.004; }; m.sh = (x, y, z) => { u.uSh.value.set(x, y === undefined ? x : y, z === undefined ? x : z); return m; };
+    m.at = (t, v = 1) => { u.uT.value = t; u.uO.value = v; m.visible = v > 0.004; }; m.sh = (x, y, z) => { u.uSh.value.set(x, y === undefined ? x : y, z === undefined ? x : z); return m; }; m.sz = (k) => { u.uSize.value = (o.size || 0.3) * k; u.uNr.value = 1; return m; }; m.gd = () => { u.uGd.value = 1; return m; }; // gd：貼地的煙，越靠近地面越淡，才不會被地板切出一條直線
     u.uAmb = amb; (parent || f.g).add(m); return m;
   }
 
@@ -132,21 +133,21 @@
   }
 
   // ── 刀光：u 沿弧、v 由外緣到內緣；head 掃到哪、w 拖尾長度、er 侵蝕 ──
-  const L_FS = `uniform sampler2D map; uniform vec3 c0, c1, c2; uniform float uO, uK, uHead, uW, uEr, uT, uSeed, uEdge, uDens; varying vec2 vUv; varying vec3 vN, vV;
+  const L_FS = `uniform sampler2D map; uniform vec3 c0, c1, c2; uniform float uO, uK, uHead, uW, uEr, uT, uSeed, uEdge, uDens, uNr; varying vec2 vUv; varying vec3 vN, vV;
     void main() {
       float u = vUv.x, v = vUv.y, h = (uHead - u) / uW, vis = smoothstep(-0.015, 0.02, h) * smoothstep(1.0, 0.25, h);
       float s = texture2D(map, vec2(u * 0.55 - uT * 0.75 + uSeed, v * 0.62 + uSeed)).b, n = texture2D(map, vec2(u * 1.5 - uT * 0.5 + uSeed, v * 0.8 + uT * 0.15)).r, g = texture2D(map, vec2(u * 2.0 - uT * 0.9, v * 0.7 + uSeed)).g;
       float body = pow(1.0 - v, 1.35), edge = smoothstep(0.0, 0.05, v) * smoothstep(0.2, 0.05, v), i = (body * (0.42 + 1.3 * smoothstep(0.22, 0.7, s)) + g * 0.45 * body) * uDens + edge * uEdge;
       i = max(0.0, i - (n * 0.9 + v * 0.55) * uEr - 0.12 * n) * vis * smoothstep(0.0, 0.1, u) * smoothstep(1.0, 0.95, u);
-      vec3 c = mix(mix(c2, c1, smoothstep(0.05, 0.42, i)), c0, smoothstep(0.6, 1.05, i)); i = clamp(i, 0.0, 1.25) * uO * smoothstep(1.5, 8.0, length(vV)); gl_FragColor = vec4(c * i, clamp(i * uK, 0.0, 1.0)); }`; // 貼近鏡頭的刀光自動淡掉，不擋畫面
+      vec3 c = mix(mix(c2, c1, smoothstep(0.05, 0.42, i)), c0, smoothstep(0.6, 1.05, i)); i = clamp(i, 0.0, 1.25) * uO * smoothstep(uNr * 0.19, uNr, length(vV)); gl_FragColor = vec4(c * i, clamp(i * uK, 0.0, 1.0)); }`; // 貼近鏡頭的刀光自動淡掉，不擋畫面
   const U_VS = `varying vec2 vUv; varying vec3 vN, vV, vP; void main() { vUv = uv; vP = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
   // 弧形面（半徑 1、朝 +z、躺在 xz 平面）；thick 為中段厚度、曲 bow 讓刀面微微鼓起
   const gArc = (span, thick, bow = 0.05) => G(`x2arc_${span}_${thick}_${bow}`, () => K._loftBuilder().surf(56, 6, (u, v) => { const a = (u - 0.5) * span, q = Math.pow(Math.sin(u * PI), 0.7), r = 1 - v * thick * q; return [Math.sin(a) * r, Math.sin(v * PI) * bow * q, Math.cos(a) * r, 0xffffff]; }).build());
   // 立起來的彎月：沿 x 展開、中央往 +z 鼓，劍氣用
   const gMoon = (w, bulge) => G(`x2moon_${w}_${bulge}`, () => K._loftBuilder().surf(48, 6, (u, v) => { const t = u * 2 - 1, q = Math.pow(Math.max(0, 1 - t * t), 0.8); return [t * (1 - v * 0.08), (v - 0.5) * 0.05 * q, Math.sqrt(Math.max(0, 1 - t * t * 0.86)) * bulge - v * w * q, 0xffffff]; }).build());
   function slash(f, geo, c, o = {}, parent) {
-    const u = uni({ map: noi(), uT: 0, uO: 0, uK: o.K === undefined ? 0.75 : o.K, uHead: 1, uW: o.w || 1, uEr: 0, uSeed: hs(o.seed || 1, 5), uEdge: o.edge === undefined ? 1.1 : o.edge, uDens: o.dens || 1, c0: col(c[0]), c1: col(c[1]), c2: col(c[2]) }), m = new THREE.Mesh(geo, mk(U_VS, L_FS, u)); m.fx = u; m.visible = false; m.frustumCulled = false;
-    m.at = (t, head, er, v) => { u.uT.value = t; u.uHead.value = head; u.uEr.value = er; u.uO.value = v; m.visible = v > 0.004; }; m.tint = (a, b, d) => { u.c0.value.set(a); u.c1.value.set(b); u.c2.value.set(d); }; (parent || f.g).add(m); return m;
+    const u = uni({ map: noi(), uT: 0, uO: 0, uK: o.K === undefined ? 0.75 : o.K, uHead: 1, uW: o.w || 1, uEr: 0, uSeed: hs(o.seed || 1, 5), uEdge: o.edge === undefined ? 1.1 : o.edge, uDens: o.dens || 1, uNr: 8, c0: col(c[0]), c1: col(c[1]), c2: col(c[2]) }), m = new THREE.Mesh(geo, mk(U_VS, L_FS, u)); m.fx = u; m.visible = false; m.frustumCulled = false;
+    m.at = (t, head, er, v) => { u.uT.value = t; u.uHead.value = head; u.uEr.value = er; u.uO.value = v; m.visible = v > 0.004; }; m.tint = (a, b, d) => { u.c0.value.set(a); u.c1.value.set(b); u.c2.value.set(d); }; m.nr = (d) => { u.uNr.value = d; return m; }; (parent || f.g).add(m); return m; // m.nr(公尺)：離鏡頭多近開始變淡
   }
 
   // ── 水：sea＝1 時頂點起伏（圓盤半徑 1）；其他形狀靠 uv 流動。foam 泡沫量、lip 前緣泡沫 ──

@@ -4,7 +4,7 @@
 
 window.World3D = (() => {
   const MAP_RADIUS = 152;
-  const WORLD_BOUNDS = { minX: -760, maxX: 25400, minZ: -9600, maxZ: 520 };
+  const WORLD_BOUNDS = { minX: -760, maxX: 72000, minZ: -9600, maxZ: 520 };
   const SPAWN_POINT = { x: 0, z: 92 };
   const PLAZA_CENTER = { x: 0, z: 58 };
 
@@ -119,7 +119,8 @@ window.World3D = (() => {
   const LEIYIN = { x: 14600, z: -7450, y: 215, R: 300 }, isInLeiyin = (x, z) => x >= 13500 && x < 15800; // 大雷音寺・金剛法壇（圓形）
   const ZIXIAO = { x: 17200, z: -7450, y: 260, R: 330 }, isInZixiao = (x, z) => x >= 15800 && x < 18600; // 紫霄聖地・紫霄劍臺（圓形）
   const TAIYI = { x: 20400, z: -7450, y: 320, R: 360 }, isInTaiyi = (x, z) => x >= 18600 && x < 22400; // 太一聖地・觀星臺（圓形）
-  const HONG = { x: 24000, z: -7450, y: 320, R: 190, riftX: 70 }, isInHong = (x, z) => x >= 22400; // 天外・鴻蒙道臺（圓形，會碎的地板規則在 js/hongmeng3d.js）；riftX＝太一聖地那道天裂的位置
+  const HONG = { x: 24000, z: -7450, y: 320, R: 190, riftX: 70 }, isInHong = (x, z) => x >= 22400 && x < 26000; // 天外・鴻蒙道臺（圓形，會碎的地板規則在 js/hongmeng3d.js）；riftX＝太一聖地那道天裂的位置
+  const msAt = (x) => (x >= 26000 && window.MSW ? window.MSW.at(x) : null); // 第二部・天外魔神（x ≥ 26000）：場景、地面、邊界都由 js/moshen.js 的 MSW 登記
   let hmMood = 'hmvoid';
   let zixDark = false, taiDark = 0;
   let leiDark = false;
@@ -197,6 +198,7 @@ window.World3D = (() => {
   // 地形高度函數（青石鎮 -> 大殿 -> 亂葬崗 -> 黑風山頂 -> 市集 -> 地下黑市 -> 破天登峰青雲古鐘 -> 青雲水鄉）
   // --------------------------------------------------------------------------
   function getHeightAt(x, z) {
+    if (x >= 26000) { const r = msAt(x); if (r) return r.h(x, z); }
     if (isInTianji(x, z)) return TIANJI.y;
     if (isInHong(x, z)) return HONG.y;
     if (isInTaiyi(x, z)) return TAIYI.y;
@@ -953,6 +955,7 @@ window.World3D = (() => {
   const WD_WET = { village: 0.55, wolf: 0.6, market: 0.5, cave: 0.8, mist: 0.6, sect: 0.75, tomb: 0.8, swamp: 1, tianji: 0.5, zhuxian: 0.45, sheng: 0.3, leiyin: 0.25, leidark: 0.5, zixiao: 0.55, zxdark: 0.7, taiyi: 0.45, tydark: 0.4, tyheaven: 0.5, tysaint: 0.3, hmvoid: 0.35, hmgold: 0.25, hmviolet: 0.4, hmsnow: 0.5, hmblood: 0.4, hmtown: 0.4, hmlight: 0.3, hmdawn: 0.3, domfire: 0.15, domsword: 0.55, domforest: 0.6 }; // 積水量
   const DOM_A = { fire: FIRE_PRISON_ARENA, sword: SWORD_PRISON_ARENA, forest: FOREST_DOMAIN_ARENA, world: WORLD_DOMAIN_ARENA }, domAt = (x, z) => { for (const k in DOM_A) if (Math.abs(x - DOM_A[k].x) <= 108 && Math.abs(z - DOM_A[k].z) <= 108) return k; return ''; };
   function wdMoodAt(x, z) {
+    if (x >= 26000) { const r = msAt(x), k = r && r.mood(x, z); if (k && WD_MOODS[k]) return k; }
     if (isInHong(x, z)) return hmMood;
     if (isInTaiyi(x, z)) return ['taiyi', 'taiyi', 'tydark', 'tyheaven', 'tysaint', 'tywhite'][taiDark];
     if (isInZixiao(x, z)) return zixDark ? 'zxdark' : 'zixiao';
@@ -7799,6 +7802,7 @@ window.World3D = (() => {
         for (let i = 0; i < snN; i++) { const j = i * 3, k = 0.6 + (i % 7) * 0.13; snP[j] = wrap(snP[j] - (15 + Math.sin(el * 0.4) * 7) * k * dt, fx, 75); snP[j + 1] = wrap(snP[j + 1] - 7.5 * k * dt, fy + 22, 30); snP[j + 2] = wrap(snP[j + 2] + Math.sin(el * 0.9 + i) * 3.4 * dt, fz, 75); }
         snG.attributes.position.needsUpdate = true; this.t = el;
         if (worldDomGroup && worldDomGroup.visible) worldDomGroup.userData.tick(el);
+        const ms = msAt(fx); if (ms) { if (ms.group) ms.group.userData.tick(el, dt, fx, fy, fz); return; }
         if (isInHong(fx, fz)) { if (hongGroup) hongGroup.userData.tick(el, dt); return; }
         if (isInTaiyi(fx, fz)) { if (taiyiGroup) taiyiGroup.userData.tick(el, dt); if (hongRift && hongRift.visible) hongRift.userData.tick(el); return; }
         if (isInZixiao(fx, fz)) { if (zixiaoGroup) zixiaoGroup.userData.tick(el, dt); if (taiGate && taiGate.visible) taiGate.userData.tick(el); return; }
@@ -8427,7 +8431,7 @@ window.World3D = (() => {
     });
     const wdBlocked = (x, z, mood) => {
       const ax = Math.abs(x);
-      if (mood === 'tianji' || mood === 'zhuxian' || mood === 'sheng' || mood === 'leiyin' || mood === 'leidark' || mood === 'zixiao' || mood === 'zxdark' || mood === 'taiyi' || mood.startsWith('ty') || mood.startsWith('hm')) return true;
+      if (mood === 'tianji' || mood === 'zhuxian' || mood === 'sheng' || mood === 'leiyin' || mood === 'leidark' || mood === 'zixiao' || mood === 'zxdark' || mood === 'taiyi' || mood.startsWith('ty') || mood.startsWith('hm') || mood.startsWith('ms')) return true;
       if (mood === 'village') { if (ax < (z > 102 ? 0 : 4.4) || (z < -20 && z > -142 && ax < 47) || Math.hypot(x - PLAZA_CENTER.x, z - PLAZA_CENTER.z) < 14 || Math.hypot(x, z - 98) < 4) return true; }
       else if (mood === 'wolf') { if (z > -352 && Math.abs(x - getMountainTrailCenterX(z)) < 5 || z <= -412 && ax < 7 || Math.hypot(x, z + 380) < 20 || (x < -24 && z < -350 && z > -410)) return true; }
       else if (mood === 'market') { if (ax < 62) return true; }
@@ -8455,9 +8459,12 @@ window.World3D = (() => {
       nearO = obstacles.filter((o) => Math.abs(o.x - x) < R + o.r && Math.abs(o.z - z) < R + o.r); nearB = boxWalls.filter(hit); nearW = nearB.length; nearB = nearB.concat(wdSlabs.filter(hit));
     };
     const wdPlants = wdCreatePlants(scene, wdGroundY, wdBlocked);
+    if (window.MSW) { Object.assign(WD_MOODS, window.MSW.moods); Object.assign(WD_WET, window.MSW.wet); }
     const wdMoodCol = {}; let wdFirst = true, villageAfter = null, villageDawn = false;
     const wdTint = (k) => ['fog', 'top', 'mid', 'glow', 'sky', 'gnd', 'sun'].forEach((c) => { if (wdMoodCol[k][c].setHex) wdMoodCol[k][c].setHex(WD_MOODS[k][c]); });
     for (const k in WD_MOODS) { wdMoodCol[k] = {}; ['fog', 'top', 'mid', 'glow', 'sky', 'gnd', 'sun'].forEach((c) => { wdMoodCol[k][c] = new THREE.Color(WD_MOODS[k][c]); }); }
+    // 第二部的地區第一次走進去才蓋；蓋好順便把星空烤成環境貼圖給海面反射
+    let msCur = null; function ensureMs(r) { if (r.group || r.none) return r.group; if (!r.build || !THREE.InstancedMesh) { r.none = 1; return null; } const g = r.group = r.build(scene); if (!g) { r.none = 1; return null; } if (!g.parent) scene.add(g); if (g.userData.sky && g.userData.sky.bake) g.userData.sky.bake(window.MSW.renderer); return g; }
     function wdUpdate(dt, elapsed, fx, fz) {
       const name = wdMoodAt(fx, fz), m = WD_MOODS[name], c = wdMoodCol[name], k = wdFirst ? 1 : Math.min(1, dt * 1.6); wdFirst = false;
       _wdU.uWDTime.value = elapsed; _wdU.uHQ.value = window.RenderFX && window.RenderFX.level < 2 ? 0 : 1; _wdU.uWet.value += ((WD_WET[name] || 0) - _wdU.uWet.value) * k;
@@ -8578,6 +8585,7 @@ window.World3D = (() => {
     function resolveCollision(posObj, radius = 0.65) {
       posObj.x = Math.max(WORLD_BOUNDS.minX, Math.min(WORLD_BOUNDS.maxX, posObj.x));
       posObj.z = Math.max(WORLD_BOUNDS.minZ, Math.min(WORLD_BOUNDS.maxZ, posObj.z));
+      if (posObj.x >= 26000) { const r = msAt(posObj.x); if (r) { r.clamp(posObj, radius); return; } }
 
       // 圓柱障礙物（先做 Z 軸快速剔除，加速 5 倍！）
       for (let i = 0; i < obstacles.length; i++) {
@@ -9021,7 +9029,7 @@ window.World3D = (() => {
       if (wdSky) wdUpdate(dt, elapsed, fx, fz);
 
       // 進入太古沙海盆地（250m 沙蟲王戰場）或【懸空山巔・金翅大鵬王戰場】時大幅拉遠能見度並放大天空穹頂！
-      const inIce = isInIceField(fx, fz) || isInAntarctic(fx, fz) || isInIcePalace(fx, fz), inSg = isInSheng(fx, fz) || isInLeiyin(fx, fz) || isInZixiao(fx, fz) || isInTaiyi(fx, fz) || isInHong(fx, fz), inTj = isInTianji(fx, fz) || inSg;
+      const inIce = isInIceField(fx, fz) || isInAntarctic(fx, fz) || isInIcePalace(fx, fz), inSg = isInSheng(fx, fz) || isInLeiyin(fx, fz) || isInZixiao(fx, fz) || isInTaiyi(fx, fz) || isInHong(fx, fz) || fx >= 26000, inTj = isInTianji(fx, fz) || inSg;
       const inSandwormBasin = (fz < -5150 && fz > -7200 && !inIce && !inTj);
       const inRocPeak = (fx >= 595 && fx < 945 && fz <= -8560 && fz >= -8880);
       const inVolcanoCore = (fx >= 960 && fx < 1560 && fz <= -8500 && fz >= -8940);
@@ -9031,7 +9039,7 @@ window.World3D = (() => {
       skyMesh.scale.setScalar(inEmpressPalace || inIce || inTj ? 3.8 : ((inRocPeak || inVolcanoCore || inKalpaFire || inTaixuDomain) ? 2.85 : (inSandwormBasin ? 2.45 : 1.0)));
       skyMesh.position.y = inRocPeak ? 65 : (inVolcanoCore ? -40 : (inEmpressPalace ? 12 : 0));
       if (scene.fog) {
-        const targetDensity = isInHong(fx, fz) ? 0.00024 : inSg ? 0.00042 : inTj ? 0.00062 : inIce ? 0.00105 : inEmpressPalace ? 0.0003 : ((inRocPeak || inVolcanoCore || inKalpaFire || inTaixuDomain) ? 0.0005 : ((fz < -6360 && fz > -7100) ? 0.0018 : (inSandwormBasin ? 0.00072 : 0.0074)));
+        const ms = msAt(fx), targetDensity = ms ? ms.fog || 0.0003 : isInHong(fx, fz) ? 0.00024 : inSg ? 0.00042 : inTj ? 0.00062 : inIce ? 0.00105 : inEmpressPalace ? 0.0003 : ((inRocPeak || inVolcanoCore || inKalpaFire || inTaixuDomain) ? 0.0005 : ((fz < -6360 && fz > -7100) ? 0.0018 : (inSandwormBasin ? 0.00072 : 0.0074)));
         scene.fog.density += (targetDensity - scene.fog.density) * Math.min(1, dt * 3.0);
       }
       const iwa = scene.userData.iceWorldAnim;
@@ -9250,7 +9258,8 @@ window.World3D = (() => {
       const sy = Math.round(fy / 4) * 4;
       const sz = Math.round(fz / 4) * 4;
       dirLight.target.position.set(sx, sy, sz);
-      dirLight.position.set(sx - 34, sy + 58, sz + 24);
+      const msR = window.MSW && window.MSW.at(fx, fz), msS = msR && msR.sun; // 第二部：光從天上的傷口照過來
+      if (msS) dirLight.position.set(sx + msS[0] * 74, sy + msS[1] * 74, sz + msS[2] * 74); else dirLight.position.set(sx - 34, sy + 58, sz + 24);
 
       // 每 0.14 秒執行一次精準 2D (X+Z) 空間距離剔除與室內遮擋隱藏，徹底消除核心廣場／大殿 GPU 過繪卡頓！
       cullTimer += dt;
@@ -9316,6 +9325,7 @@ window.World3D = (() => {
           _syncCh4(ch4.zixiaoGroup, isInZixiao(fx, fz));
           _syncCh4(ch4.taiyiGroup, taiDark !== 5 && isInTaiyi(fx, fz)); // 5＝純白領域，把場地整個藏起來
           _syncCh4(ch4.hongGroup, isInHong(fx, fz));
+          if (window.MSW) for (const r of window.MSW.L) { const on = msAt(fx) === r; if (on) { ensureMs(r); if (r.group && msCur !== r) { msCur = r; if (window.MS3D && window.MS3D.setSky) window.MS3D.setSky(r.group.userData.sky, r.sun, r.sunC); } } if (r.group) _syncCh4(r.group, on); }
           if (villageAfter) _syncCh4(villageAfter, villageDawn && fz > -320 && fz < 260 && Math.abs(fx) < 320);
           _syncCh4(ch4.worldDomGroup, Math.abs(fx - WORLD_DOMAIN_ARENA.x) <= 100 && Math.abs(fz - WORLD_DOMAIN_ARENA.z) <= 100);
           _syncCh4(ch4.neigeGroup, isInNeige(fx, fz));
@@ -9536,6 +9546,7 @@ window.World3D = (() => {
       // 最終戰：場景控制（phase／tint／sink／speed／calm／floor）、天色、天裂、打贏後的青石鎮
       hongStage: () => { const a = scene.userData.iceWorldAnim; return a && a.hongGroup ? a.hongGroup.userData : null; },
       setHongMood: (k) => { if (WD_MOODS[k]) hmMood = k; },
+      msAt, ensureMs, // 第二部地區
       snapMood: () => { wdFirst = true; }, ensureDomain: (k) => (scene.userData.ensureDomain ? scene.userData.ensureDomain(k) : null),
       setHongRift: (v) => { const a = scene.userData.iceWorldAnim; if (a && a.hongRift) a.hongRift.visible = Boolean(v); },
       setVillageDawn: (v) => { villageDawn = Boolean(v); Object.assign(WD_MOODS.village, villageDawn ? VILLAGE_DAWN : VILLAGE_NIGHT); wdTint('village'); if (villageDawn && !villageAfter && window.Hongmeng3D && window.Hongmeng3D.village) villageAfter = window.Hongmeng3D.village(scene, getHeightAt); if (villageAfter) villageAfter.visible = villageDawn; },

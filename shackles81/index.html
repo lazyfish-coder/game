@@ -13,9 +13,9 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261216gm" />
-  <link rel="stylesheet" href="css/mobile.css?v=20261216gm" />
-  <script src="js/three.min.js?v=20261216gm"></script>
+  <link rel="stylesheet" href="css/style.css?v=20261216gn" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261216gn" />
+  <script src="js/three.min.js?v=20261216gn"></script>
 </head>
 
 <body>
@@ -157,6 +157,9 @@
         </div>
         <div id="trial-bar" class="trial-bar hidden"><span id="trial-time">⚔️ 試煉</span><button id="trial-exit" class="hud-mini-btn">離開</button></div>
       </div>
+
+      <!-- 壓制力量：上鎖時的蓄勢條、解放後的倒數 -->
+      <div id="seal-hud" class="seal-hud hidden"><b>⛓️ 封五成</b><div class="seal-track"><i></i></div><small>Z 解放</small></div>
 
       <!-- 右上：仙俠小地圖與功能鈕 -->
       <div class="hud-top-right">
@@ -788,6 +791,30 @@
                 <span class="tp-title">👁️ 最終 Boss・天外・天道化身鴻蒙道祖（三階段 12 億血）</span>
                 <span class="tp-sub">蒼天大手／掃天／一指／合天／天眼｜翻天／還天／握碎｜天塌／滅鎮｜地板會碎、不能飛｜獲【蒼天大手】＋青石鎮天亮！</span>
               </button>
+              <button class="auth-tp-card" data-auth-tp="ms:can">
+                <span class="tp-title">🌌 第二部・殘（破碎的星空）</span>
+                <span class="tp-sub">打敗鴻蒙道祖後，從青石鎮村口的斷鎖往上爬｜一整片大地圖，路上全是一千萬血的「逆大千」</span>
+              </button>
+              <button class="auth-tp-card danger" data-auth-tp="ms:can/cdao">
+                <span class="tp-title">🗡️ 殘・刀魔（6 億血）</span>
+                <span class="tp-sub">亂刀／裂地／奔雷／刀月／迴刀／刀雨／斷界一刀／萬刀法相｜獲【斷界魔刀】＋招式【斷界一刀】</span>
+              </button>
+              <button class="auth-tp-card danger" data-auth-tp="ms:can/cbing">
+                <span class="tp-title">🧊 殘・冰魔（7 億血）</span>
+                <span class="tp-sub">冰林／凝視／冰潮／冰棺／爪擊／飄雪／絕對零度｜獲【永凍冰魄槍】＋招式【絕對零度】</span>
+              </button>
+              <button class="auth-tp-card danger" data-auth-tp="ms:can/chuo">
+                <span class="tp-title">🔥 殘・火魔（8 億血）</span>
+                <span class="tp-sub">熔拳／吐息／火柱／流星／鎖鏈／焚星｜獲【焚星重鎚】＋招式【焚星墜】</span>
+              </button>
+              <button class="auth-tp-card danger" data-auth-tp="ms:can/cjian">
+                <span class="tp-title">⚔️ 殘・劍魔（9 億血）</span>
+                <span class="tp-sub">瞬劍／十方劍／劍陣／一劍／劍牢／劍月／萬劍歸墟／十二劍主｜獲【歸墟劍】＋招式【萬劍歸墟】</span>
+              </button>
+              <button class="auth-tp-card danger" data-auth-tp="ms:can/cshi">
+                <span class="tp-title">⛰️ 殘・石魔（12 億血，身高 95 公尺）</span>
+                <span class="tp-sub">拍山／踏地／橫掃／擲山／石筍／崩山／崩山之怒｜獲【鎮嶽】＋招式【崩山】</span>
+              </button>
             </div>
           </div>
         </div>
@@ -1414,34 +1441,45 @@
   </div>
 
   <!-- 遊戲腳本依序載入 -->
-  <script src="js/data.js?v=20261216gm"></script>
-  <script src="js/music.js?v=20261216gm"></script>
-  <script src="js/audio.js?v=20261216gm"></script>
-  <script src="js/boss_vfx_sfx.js?v=20261216gm"></script>
-  <script src="js/boss_models3d.js?v=20261216gm"></script>
-  <script src="js/mobile.js?v=20261216gm"></script>
-  <script src="js/storyteller.js?v=20261216gm"></script>
-  <script src="js/render_fx.js?v=20261216gm"></script>
-  <script src="js/world3d.js?v=20261216gm"></script>
-  <script src="js/entities3d.js?v=20261216gm"></script>
-  <script src="js/figures3d.js?v=20261216gm"></script>
-  <script src="js/shengdi3d.js?v=20261216gm"></script>
-  <script src="js/leiyin3d.js?v=20261216gm"></script>
-  <script src="js/zixiao3d.js?v=20261216gm"></script>
-  <script src="js/taiyi3d.js?v=20261216gm"></script>
-  <script src="js/hongmeng3d.js?v=20261216gm"></script>
-  <script src="js/earlyfx3d.js?v=20261216gm"></script>
-  <script src="js/fxkit.js?v=20261216gm"></script>
-  <script src="js/heroskill3d.js?v=20261216gm"></script>
-  <script src="js/heroskill3d_b.js?v=20261216gm"></script>
-  <script src="js/heroskill3d_c.js?v=20261216gm"></script>
-  <script src="js/domain3d.js?v=20261216gm"></script>
-  <script src="js/heroskill3d_d.js?v=20261216gm"></script>
-  <script src="js/hitfeel.js?v=20261216gm"></script>
-  <script src="js/guide.js?v=20261216gm"></script>
-  <script src="js/trial.js?v=20261216gm"></script>
-  <script src="js/icons.js?v=20261216gm"></script>
-  <script src="js/main.js?v=20261216gm"></script>
+  <script src="js/data.js?v=20261216gn"></script>
+  <script src="js/music.js?v=20261216gn"></script>
+  <script src="js/audio.js?v=20261216gn"></script>
+  <script src="js/boss_vfx_sfx.js?v=20261216gn"></script>
+  <script src="js/boss_models3d.js?v=20261216gn"></script>
+  <script src="js/mobile.js?v=20261216gn"></script>
+  <script src="js/storyteller.js?v=20261216gn"></script>
+  <script src="js/render_fx.js?v=20261216gn"></script>
+  <script src="js/world3d.js?v=20261216gn"></script>
+  <script src="js/entities3d.js?v=20261216gn"></script>
+  <script src="js/figures3d.js?v=20261216gn"></script>
+  <script src="js/shengdi3d.js?v=20261216gn"></script>
+  <script src="js/leiyin3d.js?v=20261216gn"></script>
+  <script src="js/zixiao3d.js?v=20261216gn"></script>
+  <script src="js/taiyi3d.js?v=20261216gn"></script>
+  <script src="js/hongmeng3d.js?v=20261216gn"></script>
+  <script src="js/earlyfx3d.js?v=20261216gn"></script>
+  <script src="js/fxkit.js?v=20261216gn"></script>
+  <script src="js/heroskill3d.js?v=20261216gn"></script>
+  <script src="js/heroskill3d_b.js?v=20261216gn"></script>
+  <script src="js/heroskill3d_c.js?v=20261216gn"></script>
+  <script src="js/domain3d.js?v=20261216gn"></script>
+  <script src="js/heroskill3d_d.js?v=20261216gn"></script>
+  <script src="js/mscore3d.js?v=20261216gn"></script>
+  <script src="js/mshero3d.js?v=20261216gn"></script>
+  <script src="js/msworld3d.js?v=20261216gn"></script>
+  <script src="js/msrock3d.js?v=20261216gn"></script>
+  <script src="js/mschar3d.js?v=20261216gn"></script>
+  <script src="js/moshen.js?v=20261216gn"></script>
+  <script src="js/msgear.js?v=20261216gn"></script>
+  <script src="js/can3d.js?v=20261216gn"></script>
+  <script src="js/canboss3d.js?v=20261216gn"></script>
+  <script src="js/can.js?v=20261216gn"></script>
+  <script src="js/cangear.js?v=20261216gn"></script>
+  <script src="js/hitfeel.js?v=20261216gn"></script>
+  <script src="js/guide.js?v=20261216gn"></script>
+  <script src="js/trial.js?v=20261216gn"></script>
+  <script src="js/icons.js?v=20261216gn"></script>
+  <script src="js/main.js?v=20261216gn"></script>
 </body>
 
 </html>

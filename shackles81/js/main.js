@@ -717,6 +717,7 @@
     if (player.pos.x <= -54 && player.pos.z <= -2016 && player.pos.z >= -2054) return '青雲禁地小徑（通往萬古劍冢）';
     if (world.isInEmpressPalace(player.pos.x, player.pos.z)) return '萬妖聖殿・九尾女皇天宮（800×800）';
     if (world.isInAntarctic(player.pos.x, player.pos.z)) return '猛獁王領域・南極';
+    if (_inMs()) return world.msAt(player.pos.x).name(player.pos.x, player.pos.z);
     if (_inHong()) return '天外・鴻蒙道臺（天道化身・鴻蒙道祖）';
     if (_inTai()) return '九天十地・太一聖地（聖主・凌霄子）';
     if (_inZix()) return '九天十地・紫霄聖地（劍尊・獨孤敗）';
@@ -1208,6 +1209,11 @@
       const k = Math.min(1, trial.sync.hp / out.maxHp); out.attack = Math.min(out.attack, trial.sync.atk);
       if (k < 1) { out.maxHp = trial.sync.hp; out.hpRegen = +(out.hpRegen * k).toFixed(1); out.maxHpRegen = +(out.maxHpRegen * k).toFixed(1); out.healSkillValue = Math.max(1, Math.round(out.healSkillValue * k)); }
     }
+    const msK = MSH && MSH.H ? MSH.statMul() : null;
+    if (msK) { // 【壓制力量】：上鎖時攻擊與血量照比例壓低，解放後 12 秒攻擊提高
+      out.attack = Math.max(1, Math.round(out.attack * msK.atk));
+      if (msK.hp < 1) { out.maxHp = Math.max(1, Math.round(out.maxHp * msK.hp)); ['hpRegen', 'maxHpRegen'].forEach((k) => { out[k] = +(out[k] * msK.hp).toFixed(1); }); out.healSkillValue = Math.max(1, Math.round(out.healSkillValue * msK.hp)); }
+    }
     if (tyDuel) Object.assign(out, { maxHp: 100, attack: 5, moveSpeed: TY_MAN_SPEED, hpRegen: 0, maxHpRegen: 0, healSkillValue: 0 }); // 【萬法歸一】眾生平等
     return out;
   }
@@ -1320,6 +1326,7 @@
     else if (abilityId === 'forest_domain') performForestDomain();
     else if (abilityId === 'divine_palm') performDivinePalm();
     else if (abilityId === 'sky_palm') performSkyPalm();
+    else if (window.MsGear && window.MsGear.SK[abilityId]) window.MsGear.cast(abilityId);
     else if (abilityId === 'world_domain') _startPlayerDomain('world');
     else if (abilityId === 'sand_tornado') performSandTornado();
     else if (abilityId === 'sand_burrow') performSandBurrow();
@@ -1914,8 +1921,9 @@
     showToast(`✨ 成功於無主之城商鋪習得【${label}】！按 K 開啟能力背包裝備至快捷鍵！`, 'gold');
   }
 
+  const _msRe = () => (MSH && MSH.H ? MSH.reward() : 1); // 壓制力量：打倒敵人的經驗與靈石倍率
   function gainSpiritStones(amount, worldPos = null) {
-    const val = Math.max(0, Math.round(amount));
+    const val = Math.max(0, Math.round(amount * (worldPos ? _msRe() : 1)));
     if (val <= 0) return;
     state.spiritStones = (state.spiritStones || 0) + val;
     if (worldPos) {
@@ -2681,7 +2689,7 @@
   // 經驗、境界突破與仙氣點數
   // --------------------------------------------------------------------------
   function gainExp(amount, sourceLabel = '') {
-    if (amount <= 0) return;
+    if (amount <= 0) return; if (sourceLabel) amount = Math.round(amount * _msRe());
     state.exp += amount;
     let leveledUp = false;
     let hitBottleneckNow = false;
@@ -3231,8 +3239,10 @@
   function createMob(spawnCfg, enemyKey = 'gang_thug') {
     const baseCfg = DATA.ENEMIES[enemyKey] || DATA.ENEMIES.gang_thug;
     const cfg = spawnCfg.cfgOverrides ? Object.assign({}, baseCfg, spawnCfg.cfgOverrides) : baseCfg;
-    const meshData =
-      enemyKey === 'mountain_wolf_ch2'
+    const msMob = MSH && MSH.MOB[enemyKey];
+    const meshData = msMob && msMob.mesh
+        ? msMob.mesh(spawnCfg)
+        : enemyKey === 'mountain_wolf_ch2'
         ? window.Entities3D.createCh2WolfMesh()
         : enemyKey === 'mountain_wolf'
         ? window.Entities3D.createWolfMesh()
@@ -3390,6 +3400,7 @@
       mob.meshData.root.visible = false;
       if (mob.enemyKey === 'mob_ice_mammoth') { mob.st = 'idle'; spawnBossVfx('mamLand', mob.pos, 1.5, { scale: 0.4 }); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.8); }
       if (SG_MOB[mob.enemyKey]) { mob.st = 'idle'; if (mob.warn) mob.warn = _mzRel(mob.warn); spawnBossVfx('jgBlink', mob.pos, 0.7, { scale: 0.45 }); }
+      if (MSH && MSH.MOB[mob.enemyKey]) { mob.st = 'idle'; if (mob.warn) mob.warn = _mzRel(mob.warn); spawnBossVfx('msBurst_neg', mob.pos, 1.1, { ms: 1, R: (mob.cfg.height || 4) * 1.5 }); MSH.charge(0.05); }
       if (mob.isSandGangWave && !state.sandGangWavesCleared) {
         onSandGangThugKilled(mob);
       }
@@ -10274,7 +10285,7 @@
 
   function _getAllAliveCombatTargets() {
     const list = [];
-    mobs.forEach((m) => { if (m.alive) list.push({ pos: m.pos, ref: m, isBoss: false, radius: (m.enemyKey === 'desert_sandworm' ? 2.4 : 1.15) + _mobR(m), hit: (d, v = true) => damageMob(m, d, v), atk: (m.cfg && m.cfg.damage) || 80 }); });
+    mobs.forEach((m) => { if (m.alive && Math.abs(m.pos.x - player.pos.x) < 1500) list.push({ pos: m.pos, ref: m, isBoss: false, radius: (m.enemyKey === 'desert_sandworm' ? 2.4 : 1.15) + _mobR(m), hit: (d, v = true) => damageMob(m, d, v), atk: (m.cfg && m.cfg.damage) || 80 }); });
     elderClones.forEach((cl) => { if (cl.alive) list.push({ pos: cl.pos, ref: cl, isBoss: false, radius: 1.8, hit: (d, v = true) => damageElderClone(cl, d, v), atk: cl.damage || 500 }); });
     garudaSummonedGuards.forEach((gg) => { if (gg.alive) list.push({ pos: gg.pos, ref: gg, isBoss: false, radius: 2.2, hit: (d, v = true) => damageGarudaGuard(gg, d, v), atk: 1000 }); });
     laolaoShadows.forEach((sh) => { if (sh.alive) list.push({ pos: sh.pos, ref: sh, isBoss: false, radius: 2.2, hit: (d, v = true) => damageLaolaoShadow(sh, d, v), atk: 4500 }); });
@@ -10301,6 +10312,7 @@
     bosses.forEach(([b, fn, atk, radius]) => { if (b && b.alive && !b.vanished && !b.inSky && !b.underground) list.push({ pos: b.pos, ref: b, isBoss: true, radius, hit: (d, v = true, basic) => fn(d, v, basic), atk }); });
     if (mangBoss && mangBoss.alive) list.find((t) => t.ref === mangBoss).passive = (d) => damageMangBoss(d, false, 2); // 被動傷害不消耗他的閃避次數
     if (xuanwuBoss && xuanwuBoss.alive) list.push({ pos: xuanwuBoss.hitPos, ref: xuanwuBoss, isBoss: true, radius: 55 * xuanwuBoss.S, hit: (d, v = true) => damageXuanwuBoss(d, v), atk: 9000 });
+    if (MSH && MSH.H) MSH.targets(list); // 第二部魔神
     return list;
   }
   // 投射物碰到誰：xz 距離＋上下高度（大鵬王會飛，不看高度）
@@ -10708,6 +10720,7 @@
     fire_prison_domain: ['HkDomfire', 'hkDomPulse', 'hkDomBurn'], sword_prison_domain: ['HkDomsword', 'HkDomSword', 'hkDomCut'], forest_domain: ['HkDomforest', 'HkRootDrill'], world_domain: ['HkDomworld', 'hkDomPulse', 'hkDomCut'],
     sand_tornado: ['HkTornado', 'hkSandRise', 'hkSandCut'], sand_burrow: ['hkSandHole'], sand_blade_basic: ['HkSandBlade', 'hkSandBurst'], sand_blade_barrage: ['hkSandRise', 'HkSandBlade', 'hkSandCut'], summon_ice_dragon: ['hkFrostGate', 'HkIceDragon', 'hkIceBite', 'hkIceRow'], thousand_hands_vine_prison: ['HkVineHands'], time_slow: ['hkTimeStop', 'HkTimeField', 'hkTimeEnd'], giant_water_blade: ['HkWaterBlade', 'hkSplash'], water_beam: ['HkWaterJet', 'HkWaterHit'],
   };
+  if (window.MsGear) Object.assign(HK_WARM, window.MsGear.warm());
   // 場地蓋好後，趁空檔每張畫面偷偷畫三個零件：第一次進領域時就不用一次編譯全部
   let warmGrp = null;
   function _warmGroup(g) { if (!g || !g.traverse) return; const L = []; g.traverse((o) => { if (o.material) L.push(o); }); warmGrp = { g, L, i: 0 }; }
@@ -10827,6 +10840,7 @@
       if (!t || !t.ref || !t.ref.alive) return;
       // 千面鬼未開戰時保持中立市集商人，不強制綁架進領域
       if (t.ref === thousandFaces && !thousandFaces.engaged) return;
+      if (t.ref.noDrag || (t.ref.d && t.ref.d.region && !t.ref.engaged)) return; // 第二部：太大的魔神拖不動、還沒開打的不拖
       const d = Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z);
       if (d <= 74 || t.ref.engaged) {
         const origPos = ((clashedEnemyDomain || (t.pos.z <= -8900 && !world.isInEmpressPalace(t.pos.x, t.pos.z))) && t.ref.home) ? t.ref.home.clone() : t.pos.clone();
@@ -10900,6 +10914,7 @@
       return;
     }
 
+    { const mb = MSH && MSH.H && MSH.cur(); if (mb && mb.noDrag) { player[cfg.cdKey] = 2.2; player.castingTimer = 0.42; spawnDomainShatterVfx(player.pos, cfg.col, cfg.title); showToast(`💥 【${mb.d.name}】太過龐大，撐爆了結界——【${cfg.title}】剛一成形便寸寸碎裂！（已返還靈氣）`, 'warn'); updateHUD(); return; } }
     if (_inHong()) { // 天外：這裡本來就是別人的領域
       player[cfg.cdKey] = 2.2; player.castingTimer = 0.42; spawnDomainShatterVfx(player.pos, cfg.col, cfg.title); showToast(`💥 天外沒有天地可以借——【${cfg.title}】剛一成形便寸寸碎裂！（此處無法展開領域，已返還靈氣）`, 'warn'); updateHUD(); return;
     }
@@ -26382,7 +26397,7 @@
     woodPrisons.length = playerWoodSpikes.length = playerThousandHandsPrisons.length = 0; playerSandBarrage.active = false;
     [playerEarthfireMeteors, playerFirePatches, playerSandBladeProjs].forEach((L) => { L.forEach((q) => _releaseEmpressMesh(q.mesh)); L.length = 0; }); playerSandTornadoes.forEach(_endSandTornado); playerSandTornadoes.length = 0;
     playerSummonedIceDragons.forEach((q) => _releaseEmpressMesh(q.mesh)); playerSummonedIceDragons.length = 0;
-    if (all) { playerSwordArrayState.active = false; playerBloodQiStorm.active = false; player.waterBeamActive = false; }
+    if (all) { playerSwordArrayState.active = false; playerBloodQiStorm.active = false; player.waterBeamActive = false; if (window.MsGear) window.MsGear.clear(); }
   }
   // 半徑內所有目標（各章 Boss、分身、召喚物都算）；dy 為可容許的高低差
   function _hkHit(p, R, fn, dy = 1e4) { let n = 0; _getAllAliveCombatTargets().forEach((t) => { if (Math.hypot(t.pos.x - p.x, t.pos.z - p.z) <= R + t.radius && Math.abs(t.pos.y - p.y) <= dy + t.radius) { fn(t); n++; } }); return n; }
@@ -27034,6 +27049,7 @@
     if (kind.startsWith('jj')) _jjCineStart(kind);
     if (kind.startsWith('ty')) _tyCineStart(kind);
     if (kind.startsWith('hm')) _hmCineStart(kind);
+    if (kind.startsWith('ms')) MSH.cineStart(kind);
     if (kind === 'intro') { _cineText('📜 你已知道真相——體內八十一道金光，是「活體鑰匙」的封印。'); AUDIO.bossCharge(false); }
     if (kind === 'domain') { clearMammothKingEffects(); _mamIdle(1.4); _cineText('🦣 冰原猛獁王仰天長嘯，萬年寒氣自大地湧出……'); AUDIO.bossCharge(true); }
     if (kind === 'defeat' && b) {
@@ -27055,6 +27071,7 @@
     if (kind.startsWith('jj')) _jjCineEnd(kind);
     if (kind.startsWith('ty')) _tyCineEnd(kind);
     if (kind.startsWith('hm')) _hmCineEnd(kind);
+    if (kind.startsWith('ms')) MSH.cineEnd(kind);
     if (kind === 'intro') { state.iceFieldIntroSeen = true; showToast('❄️ 【第五章・極北冰原】（推薦 Lv.60～75）穿越 20 隻冰原猛獁象的雪原，東方冰湖盤踞著【冰原猛獁王】！', 'gold'); }
     if (kind === 'domain' && b && b.alive) {
       const ar = world.ANTARCTIC_ARENA;
@@ -27082,6 +27099,7 @@
     else if (c.kind.startsWith('jj')) _jjCineFrame(c.kind, t, dt, elapsed);
     else if (c.kind.startsWith('ty')) _tyCineFrame(c.kind, t, dt, elapsed);
     else if (c.kind.startsWith('hm')) _hmCineFrame(c.kind, t, dt, elapsed);
+    else if (c.kind.startsWith('ms')) MSH.cineFrame(c.kind, t, dt, elapsed);
     else if (c.kind === 'intro') {
       const F = world.ICE_FIELD, p = world.ICE_ENTRY_POS;
       if (t < 3.6) { const q = e(t / 3.6); camera.position.set(F.x - 330 + q * 190, 42 + q * 30, F.z + 90 - q * 60); camera.lookAt(F.x + 80, 34 + q * 60, F.z - 10); }
@@ -29293,7 +29311,7 @@
     if (A.d > 1.5 && !player.wolfForm && !player.swordFlight && !(player.flightAltOffset > 0.3)) { A.d = 0; A.s = -(A.s || 1); spawnBossVfx('tyLotus', _tjV(player.pos.x + Math.cos(player.rotY) * 0.22 * A.s, player.pos.y, player.pos.z - Math.sin(player.rotY) * 0.22 * A.s), 1.5, { rotY: Math.random() * 6 }); } // 步步生蓮
   }
   // 招式真的放出去了才算（能量或冷卻有變動）
-  const _saintSig = () => { let s = player.energy * 1.7; for (const k in player) if (typeof player[k] === 'number' && /cooldown|timer/i.test(k)) s += player[k]; for (const k in zxSkCd) s += zxSkCd[k]; return s; };
+  const _saintSig = () => { let s = player.energy * 1.7; for (const k in player) if (typeof player[k] === 'number' && /cooldown|timer/i.test(k)) s += player[k]; for (const k in zxSkCd) s += zxSkCd[k]; for (const k in player.msCd || {}) s += player.msCd[k]; return s; };
   function _saintCast() { spawnBossVfx('tySaintCast', _tjV(player.pos.x, player.pos.y, player.pos.z), 0.95, { rotY: player.rotY }); }
   function _saintMark(p, text) { if (_tyBare()) return false; // 傷害數字跳出來的地方，留一道金痕
     if (!/^[^\d+]{0,6}-?[\d,]+[!！]*$/.test(text) || Math.abs(p.x - player.pos.x) + Math.abs(p.z - player.pos.z) < 0.7) return false; if (saintCd <= 0) { saintCd = 0.08; const d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); spawnBossVfx('tyGold', _tjV(p.x, p.y - 1.2, p.z), 0.5, { a: Math.atan2(p.x - player.pos.x, p.z - player.pos.z), t: Math.random() * 2.4 - 1.2, scale: Math.min(2.6, 0.7 + d * 0.05) }); } return true;
@@ -29534,7 +29552,9 @@
   const _hmRift = () => ({ x: world.TAIYI.x + world.HONG.riftX, z: world.TAIYI.z });
   function enterHong(grab = true) { state.hongUnlocked = true; markUnsaved(); if (lingBoss && lingBoss.engaged) resetLingBoss(); if (grab) { startMammothCine('hmgrab'); return; } _landHong(); }
   function _landHong() { const H = world.HONG; if (hongBoss && !hongBoss.engaged) resetHongBoss(); hmSafe = hmFall = hmFly = null; _shengPut(H.x - 70, H.z, Math.PI * 0.5); if (player.meshData) player.meshData.root.rotation.set(0, player.rotY, 0); updateHUD(); }
-  function leaveHong() { const p = _hmRift(); if (hongBoss && hongBoss.engaged) resetHongBoss(); _shengPut(p.x - 44, p.z, -Math.PI * 0.5); AUDIO.bossCharge(false); updateHUD(); showToast('👑 已回到【太一聖地】。', 'info'); }
+  function leaveHong() { // 打贏之後直接落回青石鎮村口：第八十二道枷鎖就在老槐樹旁
+    const p = _hmRift(); if (hongBoss && hongBoss.engaged) resetHongBoss(); if (state.hongDefeated > 0) { const T = window.Hongmeng3D.TREE; _shengPut(T.x - 3, T.z + 16, Math.PI); showToast('🌳 已回到【青石鎮】村口。', 'info'); } else { _shengPut(p.x - 44, p.z, -Math.PI * 0.5); showToast('👑 已回到【太一聖地】。', 'info'); } AUDIO.bossCharge(false); updateHUD();
+  }
 
   // ── 過場 ──（hmC：m 道具、k 做過的步驟）
   const hmC = { m: {}, k: {} }, HM_CINE = { hmgrab: 5.6, hmintro: 13.6, hmfall: 9, hmtown: 9.8, hmlight: 10.6, hmdefeat: 48 }; Object.assign(MAM_CINE_LEN, HM_CINE);
@@ -29698,13 +29718,58 @@
   const _hmInVillage = () => Boolean(world && world.moodAt && world.moodAt(player.pos.x, player.pos.z) === 'village');
   function _hmLabels(L) {
     const b = hongBoss, P = player.pos, H = world.HONG; if (!H || !window.Hongmeng3D) return; if (_inTai() && _hongOpen() && !(lingBoss && lingBoss.engaged)) { const r = _hmRift(); if (Math.hypot(r.x - P.x, r.z - P.z) < 280) L(r.x, world.TAIYI.y + 44, r.z, '🌌 天裂：天外（靠近按 9）', '#d8b8ff', 17); }
-    if (_inHong()) { if (b && b.engaged && !player.dead) L(P.x, P.y + 5.5, P.z, '▼', '#7dffb0', 20); else if (b && b.alive && !player.dead) L(H.x + 150, H.y + 60, H.z, '👁️ 天道化身・鴻蒙道祖（三階段 HP 1,200,000,000）', '#ffe0a0', 16); if (!(b && b.engaged)) L(H.x - 150, H.y + 14, H.z, '👑 返回太一聖地（按 9）', '#9dffcf', 14); }
+    if (_inHong()) { if (b && b.engaged && !player.dead) L(P.x, P.y + 5.5, P.z, '▼', '#7dffb0', 20); else if (b && b.alive && !player.dead) L(H.x + 150, H.y + 60, H.z, '👁️ 天道化身・鴻蒙道祖（三階段 HP 1,200,000,000）', '#ffe0a0', 16); if (!(b && b.engaged)) L(H.x - 150, H.y + 14, H.z, state.hongDefeated > 0 ? '🌳 返回青石鎮（按 9）' : '👑 返回太一聖地（按 9）', '#9dffcf', 14); }
     if (state.hongDefeated > 0) { const T = window.Hongmeng3D.TREE; if (Math.hypot(T.x - P.x, T.z - P.z) < 50) L(T.x, world.getHeightAt(T.x, T.z) + 13.5, T.z, '🌳 村口的老槐樹（靠近按 9 重看結局）', '#d0ffb8', 14); }
   }
   function _hmKey9() {
     const P = player.pos; if (player.dead || trial || !window.Hongmeng3D || !world.HONG) return false; if (_inHong()) { if (hongBoss && hongBoss.engaged) return false; leaveHong(); return true; }
     if (_inTai() && _hongOpen() && !(lingBoss && lingBoss.engaged)) { const r = _hmRift(); if (Math.hypot(r.x - P.x, r.z - P.z) <= 34) { enterHong(); return true; } }
     if (state.hongDefeated > 0) { const T = window.Hongmeng3D.TREE; if (Math.hypot(T.x - P.x, T.z - P.z) <= 14) { _hmReplay(); return true; } } return false;
+  }
+
+  // ══ 第二部・天外魔神（x ≥ 26000）══
+  // 流程、Boss、小怪、壓制力量都在 js/moshen.js；場景與招式在各地區檔案（can3d.js／can.js…）。這裡只負責橋接（H）、進出、標示與按鍵。
+  const MSH = window.MoShen || null, _inMs = (p = player.pos) => Boolean(p.x >= 26000 && world && world.msAt && world.msAt(p.x)), _msOpen = () => (state.hongDefeated || 0) > 0 || Boolean(state.ms && state.ms.open), _msSealOpen = () => Boolean(MSH && MSH.H && (_msOpen() || _inMs()));
+  function _msAttach() {
+    if (!MSH || !window.MSW) return; window.MSW.renderer = renderer;
+    const H = {
+      LEN: MAM_CINE_LEN, AUDIO, cine: mammothCine, camCtrl, domain: playerDomainState, vel: sgVel, fxList: bossFxList, dragged: isDraggedInPlayerDomain, warm: _warmGroup, warmFx: _warmFx, fx: spawnBossVfx, mesh: bossFxMesh, rel: _mzRel, release: _releaseEmpressMesh,
+      dodge: _wxDodge, cue: _wxCue, damagePlayer, knock: _mamKnock, shake: _tyShake, text: addFloatingText, toast: showToast, hud: updateHUD, bossHud: updateBossHUD, cineStart: startMammothCine, cineText: _cineText, inScene: _setEntityInScene, fill: _fillVitals, exp: gainExp, stones: gainSpiritStones,
+      orb: (p) => spawnLootOrb(p, DATA.rollBossDrop()), giveWeapon: _msGive, unlock: unlockAbility, save: markUnsaved, refresh: updateHUD, stats: getComputedStats, targets: _getAllAliveCombatTargets, endDomain: () => endPlayerDomainExpansion(true), placeAt: _shengPut, clean: () => { while (iceOrbs.length) _releaseEmpressMesh(iceOrbs.pop().mesh); }, go: _msGo, black: _hmBlack, setCam: (c) => { hkCam = c; }, worn: _worn, syncGear: syncPlayerEquipmentVisuals, at: _hkAt, consume: consumeEnergy, zone: (p) => (world.moodAt ? world.moodAt(p.x, p.z) : '')
+    }, G = (k, f) => Object.defineProperty(H, k, { get: f, enumerable: true });
+    G('player', () => player); G('state', () => state); G('world', () => world); G('scene', () => scene); G('camera', () => camera); G('trial', () => trial); G('duel', () => tyDuel); G('el', () => simElapsed);
+    MSH.attach(H);
+  }
+  function _msGive(id) { // 專武：第一次拿到，比手上的強就直接換上
+    const w = DATA.createMsWeapon && DATA.createMsWeapon(id); if (!w) return; const e = state.equipped && state.equipped.weapon; if ((e && e.id === w.id) || state.inventory.some((it) => it && it.id === w.id)) return; state.inventory.push(w); if (!e || (e.bonus || 0) < w.bonus) equipItem(w.id); markUnsaved();
+  }
+  // 前往某個地區：第一次有過場，之後直接落地
+  let msGoQ = null; // 第一次去某區要現場造景：先黑畫面，把地形和魔神都捏好再進過場
+  function _msGo(id, cut = true) {
+    const r = window.MSW && window.MSW.get(id); if (!r || player.dead || msGoQ) return; if (cut && !r.group && !r.pre) { r.pre = 1; msGoQ = { id, n: 0 }; _hmBlack(1); return; } const m = MSH.rec(), first = !m.seen[id]; m.open = 1; MSH.resetAll(0); if (playerDomainState.active) endPlayerDomainExpansion(true); const L = r.land(), warm = !r.group; if (warm && world.ensureMs) world.ensureMs(r); _shengPut(L.x, L.z, L.ry); AUDIO.bossCharge(true); markUnsaved(); updateHUD();
+    if (cut && first && MSH.GO.some((g) => g.id === id)) startMammothCine('msgo:' + id); else { m.seen[id] = 1; showToast(`🌌 【${r.name(L.x, L.z)}】`, 'gold'); }
+  }
+  const _msTpTo = (dest) => { const [rid, bid] = dest.split('/'), r = window.MSW && window.MSW.get(rid); if (!r) return null; MSH.rec().open = 1; const b = bid && MSH.boss(bid); if (b) { const q = r.respawn(b.home.x, b.home.z); MSH.rec().seen[bid] = 1; return { x: q.x, z: q.z, ry: q.ry, msg: `${b.d.icon} 已傳送至【${r.name(b.home.x, b.home.z)}】！${b.maxHp.toLocaleString()} 血。` }; } const L = r.land(); return { x: L.x, z: L.z, ry: L.ry, msg: `🌌 已傳送至【${r.name(L.x, L.z)}】！` }; };
+  // 青石鎮村口那條斷鎖：打完道祖就一直垂在那裡
+  let msChain = null, msMobQ = [], msMobT = 0; const _msChainAt = () => { const T = window.Hongmeng3D && window.Hongmeng3D.TREE; return T ? { x: T.x - 10.4, z: T.z + 1.1 } : null; };
+  function _msTick(dt, elapsed) {
+    if (!MSH || !MSH.H) return; if (msGoQ && ++msGoQ.n > 2) { const q = msGoQ, r = window.MSW.get(q.id); msGoQ = null; if (world.ensureMs) world.ensureMs(r); MSH.IDS.forEach((k) => { if (MSH.DEF[k].region === q.id) MSH.ready(MSH.boss(k)); }); _hmBlack(0); _msGo(q.id); return; }
+    const c = _msChainAt(), on = Boolean(c && _msOpen() && Math.hypot(c.x - player.pos.x, c.z - player.pos.z) < 260);
+    if (on !== Boolean(msChain)) { if (on) { msChain = bossFxMesh('HmShackle', _tjV(c.x, world.getHeightAt(c.x, c.z), c.z), 1); msChain.rotation.y = -Math.PI / 2; } else msChain = _mzRel(msChain); }
+    if (msChain) { const q = elapsed % 7; msChain.userData.set(1, q < 0.75 ? Math.sin(q / 0.75 * Math.PI) : 0, elapsed); }
+    const r = _inMs() ? world.msAt(player.pos.x) : null; if (r && r.spawns && !r.queued) { r.queued = 1; msMobQ = r.spawns.map(([k, x, z]) => [k, r.x + x, r.z + z]); }
+    if (msMobQ.length && (msMobT -= dt) <= 0) { msMobT = 0.06; const P = player.pos; let bi = 0, bd = 1e9; msMobQ.forEach((q, i) => { const d = Math.hypot(q[1] - P.x, q[2] - P.z); if (d < bd) { bd = d; bi = i; } }); const q = msMobQ.splice(bi, 1)[0]; if (DATA.ENEMIES[q[0]]) mobs.push(createMob({ x: q[1], z: q[2], v: msMobQ.length % 5 }, q[0])); }
+    MSH.update(dt, elapsed); if (window.MsGear) window.MsGear.tick(dt, elapsed);
+  }
+  function _msLabels(L) {
+    if (!MSH || !MSH.H) return; const P = player.pos, c = _msChainAt(); if (c && msChain && Math.hypot(c.x - P.x, c.z - P.z) < 70) L(c.x, world.getHeightAt(c.x, c.z) + 7, c.z, '⛓️ 第八十二道枷鎖（靠近按 9，往上爬）', '#ffe0a0', 15);
+    const r = _inMs() ? world.msAt(P.x) : null; if (!r) return; const cur = MSH.cur(); if (cur) { if (!player.dead && (cur.d.h || 0) > 12) L(P.x, P.y + 5.5, P.z, '▼', '#7dffb0', 20); return; }
+    MSH.IDS.forEach((k) => { const b = MSH.boss(k); if (b.d.region !== r.id) return; const d = Math.hypot(b.home.x - P.x, b.home.z - P.z); if (d > 640) return; if (b.alive) L(b.home.x, b.home.y + (b.d.h || 16) + 8, b.home.z, `${b.d.icon} ${b.d.name}（HP ${b.maxHp.toLocaleString()}）`, b.d.color || '#ffd0a0', 16); else L(b.home.x, b.home.y + 12, b.home.z, `✔ ${b.d.name}已伏誅（${Math.max(1, Math.ceil(b.respawnTimer / 60))} 分後再現）`, '#9aa4b8', 13); });
+    if (r.doors) r.doors().forEach((o) => { if (Math.hypot(o.x - P.x, o.z - P.z) < 260) L(o.x, world.getHeightAt(o.x, o.z) + (o.y || 14), o.z, o.text, o.col || '#d8b8ff', 15); });
+  }
+  function _msKey9() {
+    if (!MSH || !MSH.H || player.dead || trial) return false; const P = player.pos, c = _msChainAt(); if (c && _msOpen() && Math.hypot(c.x - P.x, c.z - P.z) <= 9) { const seen = MSH.rec().seen, L = window.MSW.L.filter((q) => q.id === 'can' || seen[q.id]); _msGo(L[L.length - 1].id); return true; }
+    const r = _inMs() ? world.msAt(P.x) : null; if (!r) return false; if (MSH.cur()) return true; for (const o of r.doors ? r.doors() : []) if (Math.hypot(o.x - P.x, o.z - P.z) <= (o.r || 26)) { if (o.go) o.go(); else showToast(o.no || o.text, 'info'); return true; } return true;
   }
 
   // ── 玩家神通【神帝掌】：身後升起遮天巨掌，一路火花帶閃電推平前方 ──
@@ -35871,12 +35936,14 @@
 
   function respawnPlayer() {
     if (tyDuel || tyWhite) _tyDuelOff();
+    const msR = _inMs() ? world.msAt(player.pos.x) : null, msP = msR && msR.respawn ? msR.respawn(player.pos.x, player.pos.z) : null; // 第二部：在最近的魔神戰場外重生
     const stats = getComputedStats();
     player.dead = false;
     player.hp = stats.maxHp;
     player.energy = stats.maxEnergy;
     player.pos.set(world.SPAWN_POINT.x, world.getHeightAt(world.SPAWN_POINT.x, world.SPAWN_POINT.z), world.SPAWN_POINT.z);
     player.rotY = Math.PI;
+    if (msP) { player.pos.set(msP.x, world.getHeightAt(msP.x, msP.z), msP.z); player.rotY = msP.ry; camCtrl.yaw = msP.ry + Math.PI; }
     player.invulnTimer = 1.5;
     player.miasmaTimer = 0;
     player.miasmaTickTimer = 0;
@@ -35979,6 +36046,7 @@
     if (jianBoss && jianBoss.alive && jianBoss.engaged) resetJianBoss();
     if (lingBoss && lingBoss.alive && lingBoss.engaged) resetLingBoss();
     if (hongBoss && hongBoss.alive && hongBoss.engaged) resetHongBoss();
+    if (MSH && MSH.H) MSH.resetAll(0);
     if (xuanwuBoss && xuanwuBoss.alive && xuanwuBoss.engaged) resetXuanwuBoss();
     clearEnemyProjectilesAndPrisons(); clearHeroSkills();
 
@@ -37788,6 +37856,7 @@
 
       if (m.enemyKey === 'mob_ice_mammoth') { updateIceMammothMob(m, dt, elapsed); continue; }
       if (SG_MOB[m.enemyKey]) { updateShengMob(m, dt, elapsed); continue; }
+      if (MSH && MSH.MOB[m.enemyKey]) { if (_inMs() || playerDomainState.active || m.meshData.root.parent) MSH.mobTick(m, dt, elapsed); continue; }
 
       // 遠距小怪（距離玩家 > 95m）直接從 scene 卸載並跳過骨架動畫與碰撞（徹底消除千級無用矩陣計算！）
       if (Math.abs(m.pos.z - player.pos.z) > 95 || Math.abs(m.pos.x - player.pos.x) > 135 || (m.isInnerPlazaSquad && !innerPlazaBattleActive && player.pos.z < -2365)) {
@@ -38950,7 +39019,7 @@
     const summoningWorm = playerSummonedSandworms.length > 0;
     const castingPurpleMeteors = playerPurpleMeteors.length > 0 || playerPurpleExplosions.length > 0;
     camCtrl.maxDist = (inEmpressPalace || fightingEmpress || illusionSunActive) ? 68 : ((inSandwormBasin || inRocPeak || fightingRocKing || inVolcanoCore || fightingLavaBehemoth) ? 58 : 26);
-    if (!inSandwormBasin && !inRocPeak && !fightingRocKing && !inVolcanoCore && !fightingLavaBehemoth && !inEmpressPalace && !fightingEmpress && !illusionSunActive && !world.isInIceField(player.pos.x, player.pos.z) && !world.isInAntarctic(player.pos.x, player.pos.z) && !world.isInIcePalace(player.pos.x, player.pos.z) && !world.isInTianji(player.pos.x, player.pos.z) && !_inSheng() && !_inLei() && !_inZix() && !_inTai() && !_inHong() && camCtrl.distance > 26) camCtrl.distance = 26;
+    if (!inSandwormBasin && !inRocPeak && !fightingRocKing && !inVolcanoCore && !fightingLavaBehemoth && !inEmpressPalace && !fightingEmpress && !illusionSunActive && !world.isInIceField(player.pos.x, player.pos.z) && !world.isInAntarctic(player.pos.x, player.pos.z) && !world.isInIcePalace(player.pos.x, player.pos.z) && !world.isInTianji(player.pos.x, player.pos.z) && !_inSheng() && !_inLei() && !_inZix() && !_inTai() && !_inHong() && !_inMs() && camCtrl.distance > 26) camCtrl.distance = 26;
     let goalSwDist = summoningWorm ? Math.max(36.0, fightingSandworm ? 40.0 : 36.0) : (fightingSandworm ? 30.0 : (inSandwormBasin ? 11.0 : 0));
     let goalSwH = summoningWorm ? 15.5 : (fightingSandworm ? 12.0 : (inSandwormBasin ? 4.2 : 0));
     let goalFov = (fightingSandworm || summoningWorm) ? 64 : ((inSandwormBasin || inRocPeak || fightingRocKing) ? 62 : 56);
@@ -38994,6 +39063,7 @@
       const g = lingBoss, on = Boolean(g && g.alive && g.engaged), q = on ? Math.max(0.5, g.S) : 1, [cd, ch, cf] = tyDuel ? [1.4, 0.3, 58] : on ? TY_CAM[g.state] || (g.jie ? TY_CAM.jie : TY_CAM.idle) : [13, 3, 70], L3 = on && g.life === 3 && !tyDuel; camCtrl.maxDist = Math.max(camCtrl.maxDist, 60); goalSwDist = Math.max(goalSwDist, cd * q + (L3 ? 8 : 0)); goalSwH = Math.max(goalSwH, ch * q); goalFov = Math.max(goalFov, L3 ? Math.max(82, cf) : cf); goalFar = Math.max(goalFar, 3800);
     }
     if (_inHong()) { const q = _hmCam(); camCtrl.maxDist = Math.max(camCtrl.maxDist, 70); goalSwDist = Math.max(goalSwDist, q[0]); goalSwH = Math.max(goalSwH, q[1]); goalFov = Math.max(goalFov, q[2]); goalFar = Math.max(goalFar, 5200); }
+    const msC = MSH && MSH.H ? MSH.cam() : null; if (msC) { camCtrl.maxDist = Math.max(camCtrl.maxDist, 70); goalSwDist = Math.max(goalSwDist, msC[0]); goalSwH = Math.max(goalSwH, msC[1]); goalFov = Math.max(goalFov, msC[2]); goalFar = Math.max(goalFar, 6200); }
     if (_inDomA()) { goalSwDist = Math.max(goalSwDist, 9); goalSwH = goalSwH || -1.5; goalFov = Math.max(goalFov, 66); goalFar = Math.max(goalFar, 1500); }
     if (hkCam) { camCtrl.maxDist = Math.max(camCtrl.maxDist, 60); goalSwDist = Math.max(goalSwDist, hkCam.d); goalSwH = goalSwH ? Math.max(goalSwH, hkCam.h || 0) : hkCam.h || 0; goalFov = Math.max(goalFov, hkCam.f || 60); goalFar = Math.max(goalFar, hkCam.far || 900); }
     if (skyPalms.length && !_inHong()) { goalSwDist = Math.max(goalSwDist, 26); goalSwH = Math.max(goalSwH, 3); goalFov = Math.max(goalFov, 82); goalFar = Math.max(goalFar, 2600); }
@@ -39072,7 +39142,7 @@
     }
 
     // 玄武型高 130 公尺：視線抬高才看得到全身
-    { const w = xuanwuBoss && xuanwuBoss.alive && xuanwuBoss.engaged; camCtrl.tjLook = tyDuel ? 0.5 : _inHong() ? _hmCam()[3] : skyPalms.length ? 6 + _skyLook() : _inTai() ? (lingBoss && lingBoss.engaged ? ({ yin: 36, xing: 18, guang: 16, suo: 8, zhang: 24, shi: 12, zhai: 38, he: 26, jie: 20, chou: 26, zhu: 9 }[lingBoss.state] || 7) + (lingBoss.life === 3 && !['zhai', 'he', 'chou'].includes(lingBoss.state) ? 13 : 0) : 7) : _inZix() ? (jianBoss && jianBoss.engaged ? { zhan9: 40, kai: 30, wan: 16, tian: 12, long: 10 }[jianBoss.state] || (jianBoss.wan ? 13 : 7) : 6) : _inLei() ? ({ god: 34, rulai: 31, di: 38, mo: 8, dragon: 6 }[wuxiangBoss && wuxiangBoss.engaged ? wuxiangBoss.state : ''] || (wuxiangBoss && wuxiangBoss.engaged && wuxiangBoss.life === 2 ? 25 : 5)) : w ? (xuanwuBoss.state === 'ult' ? 26 : 17) * xuanwuBoss.S : world.isInZhuxian(player.pos.x, player.pos.z) ? (mzUlt ? 24 : mzStar ? 12 : 3) : world.isInNeige(player.pos.x, player.pos.z) ? (mgFingers.length ? 30 : 2.5) : world.isInTianji(player.pos.x, player.pos.z) ? 10 : _inSheng() ? (jingangBoss && jingangBoss.alive && jingangBoss.engaged ? 6 : 5) : 0; }
+    { const w = xuanwuBoss && xuanwuBoss.alive && xuanwuBoss.engaged; camCtrl.tjLook = tyDuel ? 0.5 : msC ? msC[3] : _inHong() ? _hmCam()[3] : skyPalms.length ? 6 + _skyLook() : _inTai() ? (lingBoss && lingBoss.engaged ? ({ yin: 36, xing: 18, guang: 16, suo: 8, zhang: 24, shi: 12, zhai: 38, he: 26, jie: 20, chou: 26, zhu: 9 }[lingBoss.state] || 7) + (lingBoss.life === 3 && !['zhai', 'he', 'chou'].includes(lingBoss.state) ? 13 : 0) : 7) : _inZix() ? (jianBoss && jianBoss.engaged ? { zhan9: 40, kai: 30, wan: 16, tian: 12, long: 10 }[jianBoss.state] || (jianBoss.wan ? 13 : 7) : 6) : _inLei() ? ({ god: 34, rulai: 31, di: 38, mo: 8, dragon: 6 }[wuxiangBoss && wuxiangBoss.engaged ? wuxiangBoss.state : ''] || (wuxiangBoss && wuxiangBoss.engaged && wuxiangBoss.life === 2 ? 25 : 5)) : w ? (xuanwuBoss.state === 'ult' ? 26 : 17) * xuanwuBoss.S : world.isInZhuxian(player.pos.x, player.pos.z) ? (mzUlt ? 24 : mzStar ? 12 : 3) : world.isInNeige(player.pos.x, player.pos.z) ? (mgFingers.length ? 30 : 2.5) : world.isInTianji(player.pos.x, player.pos.z) ? 10 : _inSheng() ? (jingangBoss && jingangBoss.alive && jingangBoss.engaged ? 6 : 5) : 0; }
     // 冰神降臨：視線抬高，讓天上的虛影與落下的拳頭都在畫面內
     if (hkCam && hkCam.up) camCtrl.tjLook = Math.max(camCtrl.tjLook || 0, hkCam.up); else if (_inDomA()) camCtrl.tjLook = Math.max(camCtrl.tjLook || 0, 4);
     camCtrl.xueTilt = (camCtrl.xueTilt || 0) + ((xueGod ? 8.5 : camCtrl.tjLook || 0) - (camCtrl.xueTilt || 0)) * Math.min(1, dt * 2.5);
@@ -39125,9 +39195,9 @@
 
   // ── 主線指引（js/guide.js）──
   function guideBoss(id) {
-    return { scar: boss, corpse: corpseDaoist, wolf: bloodWolfKing, wolfgod: bloodWolfGod, faces: thousandFaces, widow: poisonWidow, palm: ironPalmBoss, turtle: giantTurtleBoss, water: waterKingBoss, zhao: zhaoWujiBoss, nameless: namelessSoulBoss, array: arrayElderBoss, golem: gateGolemBoss, elder2: secondElderBoss, elder1: firstElderBoss, master: sectMasterBoss, ape: berserkApeBoss, scorpion: redScorpionBoss, worm: sandwormKingBoss, garuda: garudaPriestBoss, leng: lengWushuangBoss, swamp: swampDragonBoss, gold: goldGodBoss, laolao: laolaoBoss, roc: rocKingBoss, lava: lavaBehemothBoss, empress: nineTailEmpressBoss, mammoth: mammothKingBoss, witch: snowWitchBoss, tank: xuanwuBoss, mang: mangBoss, mozi: moziBoss, jingang: jingangBoss, wuxiang: wuxiangBoss, jian: jianBoss, ling: lingBoss, hong: hongBoss }[id] || null;
+    return { scar: boss, corpse: corpseDaoist, wolf: bloodWolfKing, wolfgod: bloodWolfGod, faces: thousandFaces, widow: poisonWidow, palm: ironPalmBoss, turtle: giantTurtleBoss, water: waterKingBoss, zhao: zhaoWujiBoss, nameless: namelessSoulBoss, array: arrayElderBoss, golem: gateGolemBoss, elder2: secondElderBoss, elder1: firstElderBoss, master: sectMasterBoss, ape: berserkApeBoss, scorpion: redScorpionBoss, worm: sandwormKingBoss, garuda: garudaPriestBoss, leng: lengWushuangBoss, swamp: swampDragonBoss, gold: goldGodBoss, laolao: laolaoBoss, roc: rocKingBoss, lava: lavaBehemothBoss, empress: nineTailEmpressBoss, mammoth: mammothKingBoss, witch: snowWitchBoss, tank: xuanwuBoss, mang: mangBoss, mozi: moziBoss, jingang: jingangBoss, wuxiang: wuxiangBoss, jian: jianBoss, ling: lingBoss, hong: hongBoss }[id] || (MSH && MSH.boss(id)) || null;
   }
-  const BOSS_IDS = ['scar', 'corpse', 'wolf', 'wolfgod', 'faces', 'widow', 'palm', 'turtle', 'water', 'zhao', 'nameless', 'array', 'golem', 'elder2', 'elder1', 'master', 'ape', 'scorpion', 'worm', 'garuda', 'leng', 'swamp', 'gold', 'laolao', 'roc', 'lava', 'empress', 'mammoth', 'witch', 'tank', 'mang', 'mozi', 'jingang', 'wuxiang', 'jian', 'ling', 'hong'];
+  const BOSS_IDS = ['scar', 'corpse', 'wolf', 'wolfgod', 'faces', 'widow', 'palm', 'turtle', 'water', 'zhao', 'nameless', 'array', 'golem', 'elder2', 'elder1', 'master', 'ape', 'scorpion', 'worm', 'garuda', 'leng', 'swamp', 'gold', 'laolao', 'roc', 'lava', 'empress', 'mammoth', 'witch', 'tank', 'mang', 'mozi', 'jingang', 'wuxiang', 'jian', 'ling', 'hong', ...(MSH ? MSH.IDS : [])];
   const _bossTotalHp = (id) => { const b = guideBoss(id); return b ? b.maxHp * ((b.cfg && b.cfg.lives) || 1) : 0; };
   const bossHpText = (id) => { const b = guideBoss(id); return b ? b.maxHp.toLocaleString() : '?'; };
   const SETTINGS = { bgm: 1, sfx: 1, guide: true, shake: 1, stop: true, cine: 0.7, pace: 1 };
@@ -39469,7 +39539,7 @@
       overlayCtx.font = `700 ${size}px "PingFang TC", "Microsoft JhengHei", sans-serif`; overlayCtx.textAlign = 'center';
       overlayCtx.fillStyle = 'rgba(0,0,0,0.88)'; overlayCtx.fillText(txt, lp.x + 1, lp.y + 1); overlayCtx.fillStyle = col; overlayCtx.fillText(txt, lp.x, lp.y);
     };
-    if (!mammothCine.active) _hmLabels(label3D);
+    if (!mammothCine.active) { _hmLabels(label3D); _msLabels(label3D); }
     if (!mammothCine.active && world.ICE_PORTAL_POS) {
       const ip = world.ICE_PORTAL_POS, ie = world.ICE_ENTRY_POS, km = mammothKingBoss;
       if (_iceFieldVisited() && Math.hypot(ip.x - player.pos.x, ip.z - player.pos.z) < 260) label3D(ip.x, 36, ip.z, '❄️ 天機齒輪門（靠近按 9 前往第五章・極北冰原）', '#a5f3fc');
@@ -40636,6 +40706,8 @@
         setSlotCd(player.skillDivinePalmCooldown, 45.0); if (costEl) costEl.textContent = '耗500·18倍·CD45s';
       } else if (abId === 'sky_palm') {
         setSlotCd(player.skillSkyPalmCooldown, SKY_PALM.cd); if (costEl) costEl.textContent = '耗800·24倍·CD60s';
+      } else if (window.MsGear && window.MsGear.SK[abId]) {
+        const q = window.MsGear.SK[abId]; setSlotCd(window.MsGear.cd(abId), q.cd); if (costEl) costEl.textContent = `耗${q.cost}·${q.mult}倍·CD${q.cd}s`;
       } else if (abId === 'world_domain') {
         const on = playerDomainState.active && playerDomainState.kind === 'world'; setSlotCd(player.skillWorldDomainCooldown, 60.0);
         if (costEl) costEl.textContent = on ? `世界中 ${(30 - playerDomainState.timer).toFixed(0)}s` : '30s萬象殺伐·CD60s'; if (btnEl) btnEl.classList.toggle('active-flight', on);
@@ -40835,6 +40907,8 @@
           extraInfo = `<div class="ab-extra">神帝掌：前方 260×120 範圍造成 <strong>${Math.round(getComputedStats().attack * 18).toLocaleString()} 傷害（18 倍基傷）</strong>｜ 冷卻 45 秒</div>`;
         } else if (ab.id === 'sky_palm' && unlocked) {
           extraInfo = `<div class="ab-extra">蒼天大手：半徑 ${SKY_PALM.R} 公尺，拍下 14.4 倍、握碎 9.6 倍，合計 <strong>${Math.round(getComputedStats().attack * SKY_PALM.mult).toLocaleString()} 傷害（${SKY_PALM.mult} 倍基傷）</strong>｜ 冷卻 60 秒</div>`;
+        } else if (window.MsGear && window.MsGear.SK[ab.id] && unlocked) {
+          extraInfo = window.MsGear.info(ab.id, getComputedStats().attack);
         } else if (ab.id === 'world_domain' && unlocked) {
           const a = getComputedStats().attack, f = (k) => Math.round(a * k).toLocaleString();
           extraInfo = `<div class="ab-extra">終極領域 <strong>30 秒</strong>：烈火每秒 <strong>${f(0.5)}</strong>｜飛劍每把 <strong>${f(1)}</strong>｜木刺每根 <strong>${f(1)}</strong>｜魚咬每口 <strong>${f(3)}</strong>｜三柱天光每 0.25 秒 <strong>${f(0.6)}</strong> ｜ 冷卻 60 秒</div>`;
@@ -40894,7 +40968,7 @@
     musicBoss = Boolean(hit);
     if (hit) AUDIO.setMusic(hit[2], hit[1].hp < hit[1].maxHp * 0.5);
     else {
-      const z = world && world.moodAt && player && window.GameMusic ? window.GameMusic.ZONE[world.moodAt(player.pos.x, player.pos.z)] || musicZone : musicZone, now = performance.now();
+      const z = world && world.moodAt && player && window.GameMusic ? (window.GameMusic.ZONE[world.moodAt(player.pos.x, player.pos.z)] || window.GameMusic.ZONE[String(world.moodAt(player.pos.x, player.pos.z)).split('_')[0]]) || musicZone : musicZone, now = performance.now();
       if (z !== musicWant) { musicWant = z; musicWantAt = now; }
       if (z !== musicZone && now - musicWantAt > 2500) musicZone = z;
       AUDIO.setMusic(musicZone === 'qingshi' && (state.hongDefeated || 0) > 0 && _hmInVillage() ? 'dawn' : musicZone, false);
@@ -40917,7 +40991,7 @@
     const showMozi = moziBoss && moziBoss.alive && moziBoss.engaged;
     const showWuxiang = wuxiangBoss && wuxiangBoss.alive && wuxiangBoss.engaged;
     const showLing = lingBoss && lingBoss.alive && lingBoss.engaged;
-    const showHong = hongBoss && hongBoss.alive && hongBoss.engaged;
+    const showHong = hongBoss && hongBoss.alive && hongBoss.engaged, showMs = MSH && MSH.H ? MSH.cur() : null;
     const showJian = jianBoss && jianBoss.alive && jianBoss.engaged;
     const showJingang = jingangBoss && jingangBoss.alive && jingangBoss.engaged;
     const showMang = mangBoss && mangBoss.alive && mangBoss.engaged;
@@ -40948,7 +41022,7 @@
     const showWolf = bloodWolfKing && bloodWolfKing.alive && bloodWolfKing.engaged;
     const showCorpse = corpseDaoist && corpseDaoist.alive && corpseDaoist.engaged;
     const showScar = boss && boss.alive && boss.engaged;
-    if (!showHong && !showLing && !showJian && !showWuxiang && !showJingang && !showMozi && !showMang && !showXuanwu && !showSnowWitch && !showMammothKing && !showNineTailEmpress && !showLavaBehemoth && !showRocKing && !showLaolao && !showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
+    if (!showMs && !showHong && !showLing && !showJian && !showWuxiang && !showJingang && !showMozi && !showMang && !showXuanwu && !showSnowWitch && !showMammothKing && !showNineTailEmpress && !showLavaBehemoth && !showRocKing && !showLaolao && !showGoldGod && !showSwampDragon && !showLeng && !showGaruda && !showSandwormKing && !showRedScorpion && !showBerserkApe && !showSectMaster && !showFirstElder && !showSecondElder && !showGateGolem && !showArrayElder && !showNameless && !showZhaoWuji && !showWaterKing && !showGiantTurtle && !showIronPalm && !showWolfGod && !showWidow && !showGhost && !showWolf && !showCorpse && !showScar) {
       barWrap.classList.add('hidden');
       syncMusic(null);
       return;
@@ -40957,7 +41031,7 @@
     barWrap.classList.remove('hidden');
     const DOOM = 'b_doom', MOON = 'b_moon', SAND = 'b_sand', BLADE = 'b_blade', ENGINE = 'b_engine', WAN = 'b_wan'; // 曲子見 js/music.js
     syncMusic([
-      [showHong, hongBoss, hongBoss && hongBoss.gold ? 'b_dawn' : 'b_hong'], [showLing, lingBoss, tyWhite ? WAN : DOOM], [showJian, jianBoss, BLADE], [showWuxiang, wuxiangBoss, DOOM], [showJingang, jingangBoss, DOOM], [showMozi, moziBoss, BLADE], [showMang, mangBoss, BLADE], [showXuanwu, xuanwuBoss, ENGINE], [showSnowWitch, snowWitchBoss, DOOM], [showMammothKing, mammothKingBoss, DOOM], [showNineTailEmpress, nineTailEmpressBoss, MOON], [showLavaBehemoth, lavaBehemothBoss, DOOM], [showRocKing, rocKingBoss, DOOM],
+      [showMs, showMs, showMs && MSH.music()], [showHong, hongBoss, hongBoss && hongBoss.gold ? 'b_dawn' : 'b_hong'], [showLing, lingBoss, tyWhite ? WAN : DOOM], [showJian, jianBoss, BLADE], [showWuxiang, wuxiangBoss, DOOM], [showJingang, jingangBoss, DOOM], [showMozi, moziBoss, BLADE], [showMang, mangBoss, BLADE], [showXuanwu, xuanwuBoss, ENGINE], [showSnowWitch, snowWitchBoss, DOOM], [showMammothKing, mammothKingBoss, DOOM], [showNineTailEmpress, nineTailEmpressBoss, MOON], [showLavaBehemoth, lavaBehemothBoss, DOOM], [showRocKing, rocKingBoss, DOOM],
       [showLaolao, laolaoBoss, MOON], [showGoldGod, goldGodBoss, DOOM], [showSwampDragon, swampDragonBoss, MOON], [showLeng, lengWushuangBoss, BLADE], [showGaruda, garudaPriestBoss, SAND], [showSandwormKing, sandwormKingBoss, SAND],
       [showRedScorpion, redScorpionBoss, SAND], [showBerserkApe, berserkApeBoss, SAND], [showNameless, namelessSoulBoss, BLADE], [showSectMaster, sectMasterBoss, BLADE], [showFirstElder, firstElderBoss, BLADE], [showSecondElder, secondElderBoss, BLADE],
       [showGateGolem, gateGolemBoss, BLADE], [showArrayElder, arrayElderBoss, BLADE], [showZhaoWuji, zhaoWujiBoss, BLADE], [showWaterKing, waterKingBoss, DOOM], [showGiantTurtle, giantTurtleBoss, BLADE], [showIronPalm, ironPalmBoss, BLADE],
@@ -40974,6 +41048,7 @@
       if (castWrap) { castWrap.classList.remove('hidden'); if (castName) castName.textContent = d.mv ? '🔴 閃開紅線！（同時出劍可以拼刀）' : d.rest > 0 ? '⚔️ 他收招了——砍！' : '🛡️ 他舉劍防守，等他先出手'; if (castFill) castFill.style.width = d.mv && !d.hit ? `${Math.min(100, d.st / Math.max(0.01, d.w) * 100)}%` : '100%'; }
       return;
     }
+    if (showMs && MSH.hud(tagEl, nameEl, castWrap, castName, castFill)) return;
     if (showHong) { _hmHud(tagEl, nameEl, castWrap, castName, castFill); return; }
     if (showLing) {
       const x = lingBoss, sk = x.cfg.skills, L = { yin: x.life > 1 ? 2.7 : 3.1, xing: 1.6, guang: 1.2, zhang: 1.6, lei: 0.6, zhu: 1.35, shi: 1.7, zhai: 4.1, he: x.n ? 1.7 : 2.6, jie: 1.4, rest: x.restT || 1 }, names = { yin: '🟨 【太一帝印】200×200！跑出去，或「❗閃」按 Shift！', xing: '🌌 【星河倒懸】30 顆流星，別停下腳步！', guang: '🔆 【太一神光】往旁邊閃開光柱，它會慢慢偏向你！', suo: '⛓️ 【抽光鎖鏈】打斷四根鏈柱！', zhang: '🫳 【奪・神帝掌】「❗閃」時按 Shift！', lei: '🫳 【奪・紫霄雷劍】他每揮一劍就落一道雷，一直跑！', zhu: '🫳 【奪・誅仙四劍】四面懸劍依序刺來，看地上的線！', shi: '⏳ 【時光倒流】拉回去後馬上閃開流星！', zhai: '🪐 【摘星】全場！「❗閃」時按 Shift！', he: '🙏 【天掌合擊】往前後跑，或「❗閃」按 Shift！', jie: '⚡ 【八十一道天劫】一直跑，別停！', chou: '💀 【抽乾】連按攻擊扯斷金線！', rest: x.stun ? '💥 反噬倒地——全力輸出！' : '💤 收招空檔——快打！' };
@@ -42068,7 +42143,7 @@
     qingyun: new Image(),
     desert: new Image()
   };
-  if (window.Guide) for (const k in window.Guide.REGIONS) { regionMapImages[k] = new Image(); regionMapImages[k].src = window.Guide.REGIONS[k].img + '?v=20261216gh'; }
+  if (window.Guide) for (const k in window.Guide.REGIONS) { const tabs = window.Guide.REGIONS[k].ms && document.getElementById('region-map-tabs'), pl = tabs && document.getElementById('region-current-pill'); if (pl && tabs.insertBefore) { const b = document.createElement('button'); b.className = 'author-tab-btn hidden'; b.dataset.regionTab = k; b.textContent = window.Guide.REGIONS[k].tab; tabs.insertBefore(b, pl); } regionMapImages[k] = new Image(); regionMapImages[k].src = window.Guide.REGIONS[k].img + '?v=20261216gh'; }
   regionMapImages.qingshi.src = 'assets/maps/region1_qingshi_map.jpg?v=20261216j';
   regionMapImages.qingyun.src = 'assets/maps/region2_qingyun_map.jpg?v=20261216j';
   regionMapImages.desert.src = 'assets/maps/region3_desert_map.jpg?v=20261216dg';
@@ -42094,7 +42169,7 @@
     const region = activeRegionMapTab;
 
     document.querySelectorAll('#region-map-tabs [data-region-tab]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.regionTab === region);
+      b.classList.toggle('active', b.dataset.regionTab === region); const gr = window.Guide && window.Guide.REGIONS[b.dataset.regionTab]; if (gr && gr.ms) b.classList.toggle('hidden', !_msOpen() && !_inMs());
     });
     const pill = document.getElementById('region-current-pill');
     if (pill) {
@@ -42548,6 +42623,7 @@
   // ── 試煉場（名單、難度與畫面在 js/trial.js）──
   let trialMode = 1, trialBarAt = 0;
   const TRIAL_RESET = { scar: resetBossForFight, corpse: resetCorpseDaoist, wolf: resetBloodWolfKing, wolfgod: resetBloodWolfGod, faces: resetThousandFaces, widow: resetPoisonWidow, palm: resetIronPalmBoss, turtle: resetGiantTurtleBoss, water: resetWaterKingBoss, zhao: resetZhaoWujiBoss, nameless: resetNamelessSoulBoss, array: resetArrayElderBoss, golem: resetGateGolemBoss, elder2: resetSecondElderBoss, elder1: resetFirstElderBoss, master: resetSectMasterBoss, ape: resetBerserkApeBoss, scorpion: resetRedScorpionBoss, worm: resetSandwormKingBoss, garuda: resetGarudaPriestBoss, leng: resetLengWushuangBoss, swamp: resetSwampDragonBoss, gold: resetGoldGodBoss, laolao: resetLaolaoBoss, roc: resetRocKingBoss, lava: resetLavaBehemothBoss, empress: resetNineTailEmpressBoss, mammoth: resetMammothKingBoss, witch: resetSnowWitchBoss, tank: resetXuanwuBoss, mang: resetMangBoss, mozi: resetMoziBoss, jingang: resetJingangBoss, wuxiang: resetWuxiangBoss, jian: resetJianBoss, ling: resetLingBoss, hong: resetHongBoss };
+  if (MSH) MSH.IDS.forEach((k) => { TRIAL_RESET[k] = () => MSH.reset(k); });
   function renderTrial() { const el = document.getElementById('trial-body'); if (el) { el.innerHTML = window.TrialHall.html(state, trialMode, bossHpText, trial && trial.res); el.scrollTop = 0; } }
   function openTrial() { if (player.dead || mammothCine.active || tyDuel) return; openModal('trial'); }
   function trialBar() {
@@ -42610,6 +42686,7 @@
     if (on(jianBoss)) resetJianBoss();
     if (on(lingBoss)) resetLingBoss();
     if (on(hongBoss)) resetHongBoss();
+    if (MSH && MSH.H) MSH.resetAll(minDist);
     if (on(xuanwuBoss)) resetXuanwuBoss();
   }
 
@@ -43337,7 +43414,7 @@
         return;
       }
       if (e.code === 'Digit9') {
-        if (_hmKey9()) return;
+        if (_msKey9() || _hmKey9()) return;
         if (world && world.ICE_PORTAL_POS && _iceFieldVisited() && Math.hypot(player.pos.x - world.ICE_PORTAL_POS.x, player.pos.z - world.ICE_PORTAL_POS.z) <= 26) { enterIceField(); return; }
         if (world && world.TIANJI) {
           const T = world.TIANJI, pl = world.ICE_PALACE, k = pl.radius * 0.62;
@@ -43531,6 +43608,8 @@
       } else if (e.code === 'KeyR') {
         if (state.abilitySlots.includes('metal_spikes')) performMetalSpikes();
         else showToast('請先按 K 開啟「能力背包」將《萬金飛刺》裝備至戰場 5 格之一！', 'warn');
+      } else if (_msSealOpen() && (e.code === 'KeyZ' || e.code === 'KeyX')) {
+        if (!e.repeat) MSH.sealKey(e.code === 'KeyZ' ? 'E' : 'Q');
       } else if (e.code === 'KeyZ') {
         if (state.abilitySlots.includes('summon_zombie')) performSummonZombie();
         else showToast('請先按 K 開啟「能力背包」將《召喚殭屍》裝備至戰場 5 格之一！', 'warn');
@@ -43571,6 +43650,7 @@
     const container = document.getElementById('webgl-container');
     // 手機操作橋接（js/mobile.js 使用）
     window.GameTouch = {
+      seal: () => (!_msSealOpen() ? 0 : MSH.SE.lv ? (MSH.SE.c >= 1 ? 3 : 2) : 1), // 0 還沒開放、1 可上鎖、2 上鎖中、3 蓄滿
       on: false, x: 0, y: 0, started: () => gameStarted, modal: () => Boolean(activeModal), cine: () => Boolean(mammothCine.active || empressTaixuDomainAnim.active || domainExpandAnim.active), unlock: () => AUDIO.unlock(),
       cam(dx, dy) { camCtrl.yaw -= dx * 0.0058; camCtrl.pitch = Math.max(-1.02, Math.min(1.15, camCtrl.pitch + dy * 0.0048)); },
       zoom(k) { camCtrl.distance = Math.max(camCtrl.minDist, Math.min(camCtrl.maxDist, camCtrl.distance + k)); },
@@ -44172,8 +44252,10 @@
           if (world && world.setMarketFloorBroken) world.setMarketFloorBroken(true);
           if (world && world.setUgCeilingBroken) world.setUgCeilingBroken(true);
         };
-        let tx = 0, tz = 92, rotY = Math.PI, yaw = 0, msg = '', col = 0xffd269;
-        if (dest === 'village') {
+        let tx = 0, tz = 92, rotY = Math.PI, yaw = 0, msg = '', label = '', col = 0xffd269; const msT = dest.startsWith('ms:') ? _msTpTo(dest.slice(3)) : null;
+        if (msT) {
+          tx = msT.x; tz = msT.z; rotY = msT.ry; yaw = msT.ry + Math.PI; msg = msT.msg; col = 0xb080ff;
+        } else if (dest === 'village') {
           tx = 0; tz = 92; msg = '🏚️ 已傳送回【青石鎮廢墟】出生點！';
         } else if (dest === 'hall') {
           resetBossForFight();
@@ -44461,7 +44543,7 @@
         spawnRingVfx(player.pos, 0.8, 4.5, col, 0.55, 0.22);
         markUnsaved();
         updateHUD();
-        showToast(msg, 'gold');
+        if (msg || label) showToast(msg || label, 'gold');
         return;
       }
       const quickSlot = e.target.closest('[data-auth-quick-equip]');
@@ -45266,6 +45348,7 @@
     initJianBoss();
     initLingBoss();
     initHongBoss();
+    _msAttach();
     spawnShengMobs();
     // 20 隻冰原猛獁象：四群散布在入口到冰湖之間
     for (let i = 0; i < 20; i++) {
@@ -45685,6 +45768,7 @@
         if (!mammothCine.active) updateLingFx(effDt, simElapsed);
         if (!mammothCine.active && _bossShouldTick(hongBoss, 900, 900)) updateHongBoss(effDt, simElapsed);
         if (!mammothCine.active) updateHongFx(effDt, simElapsed);
+        if (!mammothCine.active) _msTick(effDt, simElapsed);
         if (!mammothCine.active) updateWindPressure(effDt);
         updatePlayerLightSlashes(dt);
         updatePlayerLightJet(dt, simElapsed);

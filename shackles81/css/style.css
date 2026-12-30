@@ -3763,3 +3763,22 @@ body.mobile .domain-expand-overlay .de-skip { display: none !important; }
 
 /* 【萬法歸一】純白決鬥：只留雙方血條、普攻與閃避 */
 body.ty-wan .skill-cost, body.ty-wan .hud-top-right, body.ty-wan .hud-quest-box, body.ty-wan .player-resource-row, body.ty-wan .ability-slots-bar button, body.ty-wan .player-panel .bar-group:nth-of-type(n+4), body.ty-wan #tc-row, body.ty-wan #tc-fly, body.ty-wan #tc-use, body.ty-wan #tc-up, body.ty-wan #tc-down { display: none !important; }
+
+/* ── 第二部：壓制力量的蓄勢條、地區與魔神的大標題 ── */
+.seal-hud { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 14px; border-radius: 18px; border: 1px solid rgba(255, 196, 110, 0.55); background: rgba(16, 10, 8, 0.82); color: #ffdca0; font-size: 0.86rem; white-space: nowrap; pointer-events: none; }
+.seal-hud.hidden { display: none; }
+.seal-hud b { min-width: 158px; font-weight: 800; }
+.seal-hud small { color: #d8c4a0; font-size: 0.74rem; }
+.seal-track { width: 170px; height: 9px; border-radius: 6px; overflow: hidden; background: rgba(255, 220, 160, 0.16); }
+.seal-track i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #b8541c, #ffb040 60%, #fff0c0); transition: width 0.12s linear; }
+.seal-hud.full { border-color: #fff0b0; box-shadow: 0 0 22px rgba(255, 190, 80, 0.75); animation: sealFull 0.7s ease-in-out infinite alternate; }
+@keyframes sealFull { to { box-shadow: 0 0 40px rgba(255, 220, 130, 0.95); color: #fff6dc; } }
+#ms-title { position: fixed; z-index: 48; left: 0; right: 0; top: 24%; text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.5s; }
+#ms-title.on { opacity: 1; }
+#ms-title .t1 { font-family: "Songti TC", "Noto Serif TC", "STSong", serif; font-size: clamp(56px, 11vw, 150px); font-weight: 900; letter-spacing: 0.24em; margin-right: -0.24em; line-height: 1.08; text-shadow: 0 0 34px rgba(0, 0, 0, 0.85), 0 5px 0 rgba(0, 0, 0, 0.55), 0 0 90px currentColor; }
+#ms-title .t1 span { display: inline-block; opacity: 0; }
+#ms-title.on .t1 span { animation: msTitleIn 0.62s cubic-bezier(0.14, 0.9, 0.2, 1) forwards; }
+#ms-title .t2 { margin-top: 12px; color: #f2e8da; font-size: clamp(14px, 1.7vw, 23px); letter-spacing: 0.42em; margin-right: -0.42em; opacity: 0; text-shadow: 0 2px 12px #000; }
+#ms-title.on .t2 { animation: msSubIn 1s 0.75s ease forwards; }
+@keyframes msTitleIn { from { opacity: 0; transform: scale(3) rotate(-5deg); filter: blur(12px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes msSubIn { from { opacity: 0; letter-spacing: 1.1em; } to { opacity: 1; } }

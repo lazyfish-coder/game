@@ -1054,6 +1054,9 @@ button.tr-card:hover { border-color: var(--gold); background: rgba(232, 190, 99,
   filter: grayscale(1) contrast(3.8) brightness(1.18) sepia(1) hue-rotate(-52deg) saturate(7.5);
 }
 
+/* 最終戰過場用的黑幕（在字幕底下） */
+#hm-black { position: fixed; inset: 0; z-index: 47; background: #000; opacity: 0; display: none; pointer-events: none; }
+
 .cinema-overlay {
   position: fixed;
   inset: 0;

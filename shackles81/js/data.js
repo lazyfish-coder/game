@@ -2227,6 +2227,32 @@ window.GAME_DATA = (() => {
         chou: { name: '抽乾', damage: 90000, at: 0.2, time: 6, presses: 26 }
       }
     },
+    boss_hongmeng: {
+      id: 'boss_hongmeng',
+      name: '天道化身・鴻蒙道祖',
+      shortName: '鴻蒙道祖',
+      title: '【最終 Boss】維持舊秩序的偽天道。八十一道金光徹底解封，它親自伸手下來抹殺你',
+      maxHp: 400000000, // 每一階段；三階段共 12 億
+      exp: 400000000,
+      spiritStones: 800000000,
+      moveSpeed: 0,
+      aggroRange: 400,
+      respawnTime: 300,
+      height: 40,
+      lives: 3,
+      skills: {
+        palm: { name: '蒼天大手', damage: 600000, radius: 36 },
+        rake: { name: '掃天', damage: 450000 },
+        poke: { name: '一指', damage: 350000, radius: 15, count: 5 },
+        clap: { name: '合天', damage: 600000, half: 56 },
+        eye: { name: '天眼', damage: 400000, radius: 10 },
+        flip: { name: '翻天', air: 3.6 },
+        rocks: { name: '還天', damage: 150000, radius: 11, count: 16 },
+        cage: { name: '握碎', damage: 600000 },
+        shards: { name: '天塌', damage: 120000, radius: 9, count: 26 },
+        press: { name: '滅鎮', damage: 900000, time: 10, need: 26 } // need：十秒內要打出幾倍攻擊力
+      }
+    },
     boss_dugu: {
       id: 'boss_dugu',
       name: '紫霄聖地劍尊・獨孤敗',
@@ -2554,6 +2580,14 @@ window.GAME_DATA = (() => {
       costText: '耗500·18倍基傷·CD45s',
       desc: '擊敗大雷音寺首座・無相大師習得的掌法絕學！身後升起一隻遮天巨掌，一路火花帶閃電向前推平，對 260×120 範圍內所有敵人造成 18 倍基礎傷害。附近有敵人時會自動瞄準。冷卻 45 秒。'
     },
+    sky_palm: {
+      id: 'sky_palm',
+      name: '蒼天大手',
+      icon: '🖐️',
+      category: '掌法絕學',
+      costText: '耗800·24倍基傷·CD60s',
+      desc: '擊敗天道化身・鴻蒙道祖習得的掌法絕學！借來天外那隻手，從雲裡轟然拍下，再五指一收、當場握碎，對半徑 38 公尺內所有敵人合計造成 24 倍基礎傷害。附近有敵人時會自動瞄準。冷卻 60 秒。'
+    },
     world_domain: {
       id: 'world_domain',
       name: '世界領域',
@@ -2875,7 +2909,8 @@ window.GAME_DATA = (() => {
     { id: 'jingang', region: '第六章・九天十地', name: '登天台（大雷音寺護法・怒目金剛）', desc: '500 萬血體修巔峰【怒目金剛】，招式全擋，只有普攻有效', x: 12590, z: -7450, radius: 290 },
     { id: 'wuxiang', region: '第六章・九天十地', name: '大雷音寺（首座・無相大師）', desc: '3,500 萬血、屠村元兇之一【無相大師】，掌法通天', x: 14600, z: -7450, radius: 320 },
     { id: 'dugu', region: '第六章・九天十地', name: '紫霄聖地（劍尊・獨孤敗）', desc: '6,500 萬血、屠村元兇之二【獨孤敗】，紫霄劍道登峰造極', x: 17200, z: -7450, radius: 350 },
-    { id: 'lingxiao', region: '第六章・九天十地', name: '太一聖地（聖主・凌霄子）', desc: '三階段共 1.2 億血、屠村元兇之三【凌霄子】，會奪走你的神通；擊敗後正道成聖', x: 20400, z: -7450, radius: 380 }
+    { id: 'lingxiao', region: '第六章・九天十地', name: '太一聖地（聖主・凌霄子）', desc: '三階段共 1.2 億血、屠村元兇之三【凌霄子】，會奪走你的神通；擊敗後正道成聖', x: 20400, z: -7450, radius: 380 },
+    { id: 'hongmeng', region: '第六章・九天十地', name: '天外・鴻蒙道臺（天道化身・鴻蒙道祖）', desc: '【最終 Boss】三階段共 12 億血。頂天巨神，只能打他的手；地板會一塊塊碎掉，而且飛不起來', x: 23930, z: -7450, radius: 260 }
   ];
 
   // 體修丹遞減收益：第 1~5 顆分別 +10% / +8% / +6% / +4% / +2%（累計上限 +30%），第 6 顆起當點心吃 (+0%)

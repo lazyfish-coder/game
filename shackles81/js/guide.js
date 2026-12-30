@@ -38,9 +38,10 @@ window.Guide = (() => {
     { id: 'jingang', ch: '第六章', name: '怒目金剛', x: 12590, z: -7450, wp: 'jingang', done: n('jingangDefeated'), text: '誅仙臺東邊的金色巨門按 9 前往中州聖地，沿金色天階走到登天台。他只怕普攻。' },
     { id: 'wuxiang', ch: '第六章', name: '無相大師', x: 14600, z: -7450, wp: 'wuxiang', done: n('wuxiangDefeated'), text: '屠村元兇之一。登天台後方按 9，飛上大雷音寺。' },
     { id: 'jian', ch: '第六章', name: '劍尊獨孤敗', x: 17200, z: -7450, wp: 'dugu', done: n('jianDefeated'), text: '屠村元兇之二。大雷音寺東側按 9，御劍飛往紫霄聖地。' },
-    { id: 'ling', ch: '第六章', name: '太一聖主凌霄子', x: 20400, z: -7450, wp: 'lingxiao', done: n('lingDefeated'), text: '屠村元兇之三。紫霄聖地東側的登天星門按 9，前往太一聖地。' }
+    { id: 'ling', ch: '第六章', name: '太一聖主凌霄子', x: 20400, z: -7450, wp: 'lingxiao', done: n('lingDefeated'), text: '屠村元兇之三。紫霄聖地東側的登天星門按 9，前往太一聖地。' },
+    { id: 'hong', ch: '終章', name: '鴻蒙道祖', x: 24000, z: -7450, wp: 'hongmeng', done: n('hongDefeated'), text: '太一聖地的天上裂開了一道縫，站到底下按 9。那隻蒼天大手的主人，在天外等你。' }
   ];
-  const END = { id: 'end', ch: '第六章', name: '', text: '三大元兇都已伏誅，你也正道成聖。那隻蒼天大手的主人，還在天外等你。' };
+  const END = { id: 'end', ch: '第一部', name: '', text: '舊的天碎了，青石鎮天亮了。只是腳邊那圈斷鎖上刻著「第八十二」——天外的鎖鏈，還連著誰。' };
 
   // 目前進度＝「最後一個打完的」下一個；跳過的不會再倒回去
   function current(s) {
@@ -53,7 +54,7 @@ window.Guide = (() => {
   // 地圖分區；區與區之間只能走傳送點
   function zoneOf(w, x, z) {
     const q = (f) => w[f] && w[f](x, z);
-    if (q('isInTaiyi')) return 'taiyi'; if (q('isInZixiao')) return 'zixiao'; if (q('isInLeiyin')) return 'leiyin';
+    if (q('isInHong')) return 'hong'; if (q('isInTaiyi')) return 'taiyi'; if (q('isInZixiao')) return 'zixiao'; if (q('isInLeiyin')) return 'leiyin';
     if (w.SHENG && x >= 10200) return 'sheng';
     if (q('isInZhuxian')) return 'zhuxian'; if (q('isInNeige')) return 'neige'; if (q('isInTianji')) return 'tianji';
     if (q('isInIcePalace')) return 'icepalace'; if (q('isInIceField')) return 'ice'; if (q('isInEmpressPalace')) return 'palace';
@@ -68,7 +69,7 @@ window.Guide = (() => {
     ['ice', 'icepalace', 3686, -7450, '傳送門按 9'], ['icepalace', 'ice', 3207, -8525, '按 9 返回'], ['icepalace', 'tianji', 3362, -8463, '傳送門按 9'], ['tianji', 'icepalace', 4954, -7450, '按 9 返回'],
     ['tianji', 'neige', 6366, -7450, '大門按 9'], ['neige', 'tianji', 7079, -7450, '按 9 返回'], ['neige', 'zhuxian', 7521, -7450, '大門按 9'], ['zhuxian', 'neige', 8630, -7450, '按 9 返回'],
     ['zhuxian', 'sheng', 9356, -7450, '金色巨門按 9'], ['sheng', 'zhuxian', 10950, -7450, '按 9 返回'], ['sheng', 'leiyin', 12780, -7450, '按 9 飛上去'], ['leiyin', 'sheng', 14312, -7450, '按 9 返回'],
-    ['leiyin', 'zixiao', 14884, -7450, '按 9 御劍'], ['zixiao', 'leiyin', 16882, -7450, '按 9 返回'], ['zixiao', 'taiyi', 17514, -7450, '星門按 9'], ['taiyi', 'zixiao', 20052, -7450, '按 9 返回']
+    ['leiyin', 'zixiao', 14884, -7450, '按 9 御劍'], ['zixiao', 'leiyin', 16882, -7450, '按 9 返回'], ['zixiao', 'taiyi', 17514, -7450, '星門按 9'], ['taiyi', 'zixiao', 20052, -7450, '按 9 返回'], ['taiyi', 'hong', 20470, -7450, '天裂按 9'], ['hong', 'taiyi', 23850, -7450, '按 9 返回']
   ];
   // 從 a 區到 b 區的第一個傳送點（廣度優先）
   function firstLink(a, b) {
@@ -142,13 +143,13 @@ window.Guide = (() => {
     },
     sheng: {
       tab: '☁️ 第六域：九天十地', seal: '九天輿圖', title: '☁️ 第六域：九天十地・中州聖地', place: '第六域・九天十地', img: 'assets/maps/region6_sheng_map.jpg',
-      desc: '仙門所在的雲上世界。走完<strong>金色天階</strong>到<strong>登天台</strong>，再依序找三大元兇算帳：<strong>大雷音寺</strong>、<strong>紫霄聖地</strong>、<strong>太一聖地</strong>。',
-      pins: [R('登天台', 'jingang', 0.27, 0.8, 'right', '沿途有仙門弟子、大妖與各路天驕'), R('大雷音寺', 'wuxiang', 0.72, 0.6, 'left', '登天台後方按 9 飛上去'), R('紫霄聖地', 'jian', 0.28, 0.38, 'right', '大雷音寺東側按 9 御劍'), R('太一聖地', 'ling', 0.68, 0.15, 'left', '紫霄聖地東側的星門按 9')]
+      desc: '仙門所在的雲上世界。走完<strong>金色天階</strong>到<strong>登天台</strong>，再依序找三大元兇算帳：<strong>大雷音寺</strong>、<strong>紫霄聖地</strong>、<strong>太一聖地</strong>。最後從天裂上去，到<strong>天外</strong>找那隻手的主人。',
+      pins: [R('登天台', 'jingang', 0.27, 0.8, 'right', '沿途有仙門弟子、大妖與各路天驕'), R('大雷音寺', 'wuxiang', 0.72, 0.6, 'left', '登天台後方按 9 飛上去'), R('紫霄聖地', 'jian', 0.28, 0.38, 'right', '大雷音寺東側按 9 御劍'), R('太一聖地', 'ling', 0.68, 0.15, 'left', '紫霄聖地東側的星門按 9'), R('天外', 'hong', 0.2, 0.13, 'right', '太一聖地的天裂按 9')]
     }
   };
   function regionOf(w, x, z) {
     const a = zoneOf(w, x, z);
-    if (['sheng', 'leiyin', 'zixiao', 'taiyi'].includes(a)) return 'sheng';
+    if (['sheng', 'leiyin', 'zixiao', 'taiyi', 'hong'].includes(a)) return 'sheng';
     if (['ice', 'icepalace', 'tianji', 'neige', 'zhuxian'].includes(a)) return 'ice';
     if (['yaozu', 'peak', 'volcano', 'palace'].includes(a) || (a === 'north' && z <= -7525)) return 'yaozu';
     return null;

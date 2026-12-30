@@ -2,7 +2,7 @@
 // 《八十一道枷鎖》配樂引擎：樂器取樣在瀏覽器內合成一次後重複播放，不需下載音檔
 //   樂譜用簡譜寫：1~7 音級、b/# 升降、' 高八度、, 低八度、:n 為 n 個八分音符、0 休止
 //   每小節 8 個八分音符；和弦一小節一或兩個（用 / 分開），m 為小三和弦
-//   六首地區曲＋四首 Boss 曲；Boss 半血後進入 hi（速度與編制加強）
+//   地區曲＋Boss 曲＋最終戰三首（b_hong、b_dawn、dawn）；Boss 半血後進入 hi（速度與編制加強）
 // ============================================================================
 (typeof window === 'undefined' ? self : window).GameMusic = (() => {
   const IN_WORKER = typeof window === 'undefined', SRC = !IN_WORKER && typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
@@ -191,7 +191,24 @@
     b_wan: { name: '萬法歸一', boss: 1, key: 57, bpm: 66, mel: {
       A: ['6:6 0:2|3:6 0:2|5:4 3:4|2:6 0:2|1\':6 0:2|7:4 3:4|3:6 0:2|6:6 0:2', '6m|6m|1|5|4|3|6m|6m'],
       B: ['3\':6 0:2|2\':4 7:4|6:6 0:2|3:6 0:2|4:4 6:4|5:4 2:4|1\':6 0:2|6:6 0:2', '6m|5|4|3|4|5|6m|6m'] },
-      form: [['A', 'zheng', 0, 'd:heart'], ['B', 'xiao', 0, 'ooh', 'd:heart'], ['A', 'chime', 0, 'ooh', 'd:heart'], ['B', 'zheng', 0, 'ooh', 'd:heart'], ['A', 'xiao', 0, 'd:heart']] }
+      form: [['A', 'zheng', 0, 'd:heart'], ['B', 'xiao', 0, 'ooh', 'd:heart'], ['A', 'chime', 0, 'ooh', 'd:heart'], ['B', 'zheng', 0, 'ooh', 'd:heart'], ['A', 'xiao', 0, 'd:heart']] },
+    // 最終戰【鴻蒙道祖】；八十一道金光升起後換成 b_dawn（青石鎮的旋律），打完之後青石鎮放 dawn
+    b_hong: { name: '天道', boss: 1, key: 58, bpm: 136, mel: {
+      A: ['6:4 3\':3 2\'|1\':2 7:2 6:4|4:4 1\':3 6|3:6 0 3|6:4 3\':3 5\'|5\':2 2\' 1\' 2\':4|4\':2 3\' 2\' 1\':2 7:2|6:6 0:2', '6m|6m|4|3m|6m/1|5|2m/3|6m'],
+      B: ['3\':3 2\' 3\':2 5\':2|6\':4 4\':2 3\':2|2\':3 1\' 2\':2 5\':2|3\':6 0:2|1\':3 7 1\':2 3\':2|4\':3 3\' 2\':2 1\':2|7:2 1\' 2\' 3\':2 #5:2|6:6 0:2', '6m|4|5|3m|6m|2m|3|6m'],
+      C: ['6 3\' 2\' 3\' 1\' 3\' 6 3\'|6 3\' 2\' 3\' 5\' 3\' 2\' 1\'|4 1\' 6 1\' 4 1\' 4\' 1\'|3 7 #5 7 3\':2 2\' 7|6 3\' 1\' 3\' 6\' 5\' 3\' 1\'|5\' 2\' 7 2\' 5\' 2\' 1\' 7|1\' 4 6 1\' 7 3 #5 7|6:2 6 6 6:2 0:2', '6m|6m|4|3|6m|5|4/3|6m'],
+      D: ['6:4 1\':4|4\':4 1\':4|2\':4 5:4|3\':6 2\' 7|6:4 6\':4|5\':4 2\':4|3\':4 #5:4|6:6 0:2', '6m|4|5|3|6m|5|3|6m'] },
+      form: [['A', 'horn', -12, 'choir', 'spic', 'drive', 'd:epic'], ['C', 'zheng', 0, 'dbl:pipa', 'choir', 'drive', 'd:war'], ['B', 'suona', -12, 'dbl:erhu', 'choir', 'spic', 'drive', 'd:epic'], ['D', 'bianz', 0, 'choir', 'pad', 'drive', 'd:tribal'], ['A', 'erhu', 0, 'dbl:horn', 'choir', 'strum', 'spic', 'drive', 'd:war']] },
+    b_dawn: { name: '八十一盞燈', boss: 1, key: 62, bpm: 140, mel: {
+      A: ['5:2 3 2 1:2 2 3|5 6 1\':2 6 5:3|2\':2 1\' 6 5 3 2:2|3 5 6 5 3:2 2:2|6:2 5 3 2:2 1 6,|1 2 3 5 6:2 1\':2|3\':2 2\' 1\' 6 5 3:2|2 3 5 2 1:4', '1|6m/1|2m/1|1/5|6m/2m|1/6m|4/1|5/1'],
+      C: ['3\':3 2\' 1\':2 2\':2|6:4 5:2 6:2|1\':3 2\' 1\':2 6:2|5:6 6:2|3\':3 5\' 3\':2 2\':2|1\':2 2\' 1\' 6:4|5:2 6 1\' 2\':2 1\' 6|1\':6 0:2', '1|6m|4|5|1|6m|1/5|1'],
+      D: ['5\':4 3\':2 2\':2|1\':4 6:2 1\':2|2\':3 3\' 2\':2 5:2|3\':6 0:2|5\':4 6\':2 5\':2|3\':4 2\':2 1\':2|2\':2 3\' 5\' 2\':4|1\':6 0:2', '1|4|5|1|1|6m|5|1'] },
+      form: [['A', 'suona', -12, 'dbl:erhu', 'choir', 'spic', 'drive', 'd:epic'], ['C', 'erhu', 0, 'dbl:horn', 'choir', 'strum', 'drive', 'd:war'], ['D', 'suona', -12, 'dbl:zheng', 'choir', 'spic', 'drive', 'd:epic'], ['A', 'zheng', 0, 'dbl:pipa', 'choir', 'pad', 'drive', 'd:war'], ['D', 'erhu', -12, 'dbl:horn', 'choir', 'spic', 'strum', 'drive', 'd:epic']] },
+    dawn: { name: '青石曉', key: 62, bpm: 66, mel: {
+      A: ['5:2 3 2 1:2 2 3|5 6 1\':2 6 5:3|2\':2 1\' 6 5 3 2:2|3 5 6 5 3:2 2:2|6:2 5 3 2:2 1 6,|1 2 3 5 6:2 1\':2|3\':2 2\' 1\' 6 5 3:2|2 3 5 2 1:4', '1|6m/1|2m/1|1/5|6m/2m|1/6m|4/1|5/1'],
+      C: ['3\':3 2\' 1\':2 2\':2|6:4 5:2 6:2|1\':3 2\' 1\':2 6:2|5:6 6:2|3\':3 5\' 3\':2 2\':2|1\':2 2\' 1\' 6:4|5:2 6 1\' 2\':2 1\' 6|1\':6 0:2', '1|6m|4|5|1|6m|1/5|1'],
+      D: ['5\':4 3\':2 2\':2|1\':4 6:2 1\':2|2\':3 3\' 2\':2 5:2|3\':6 0:2|5\':4 6\':2 5\':2|3\':4 2\':2 1\':2|2\':2 3\' 5\' 2\':4|1\':6 0:2', '1|4|5|1|1|6m|5|1'] },
+      form: [['A', 'xiao', 0, 'harp', 'ooh'], ['C', 'erhu', -12, 'harp', 'pad', 'bass'], ['D', 'dizi', -12, 'harp', 'pad', 'bass', 'd:soft', 'gliss'], ['A', 'zheng', 0, 'lh', 'pad', 'bass', 'echo:xiao', 'd:soft'], ['C', 'chime', 0, 'harp', 'ooh']] }
   };
 
   // ── 樂譜解析 → 每小節的音符事件（純函式，可測試）─────────────
@@ -322,6 +339,6 @@
     };
   }
   // 地區氛圍 → 曲子（domain＝Boss 領域內，沿用原曲）
-  const ZONE = { village: 'qingshi', market: 'qingshi', wolf: 'forest', cave: 'forest', tomb: 'forest', swamp: 'forest', lava: 'forest', mist: 'qingyun', sect: 'qingyun', desert: 'desert', ruins: 'desert', frost: 'ice', arctic: 'ice', tianji: 'jiguan', zhuxian: 'jiguan', palace: 'heaven', gold: 'heaven', peak: 'heaven', sea: 'heaven', sheng: 'heaven', leiyin: 'heaven', leidark: 'heaven' };
+  const ZONE = { village: 'qingshi', market: 'qingshi', wolf: 'forest', cave: 'forest', tomb: 'forest', swamp: 'forest', lava: 'forest', mist: 'qingyun', sect: 'qingyun', desert: 'desert', ruins: 'desert', frost: 'ice', arctic: 'ice', tianji: 'jiguan', zhuxian: 'jiguan', palace: 'heaven', gold: 'heaven', peak: 'heaven', sea: 'heaven', sheng: 'heaven', leiyin: 'heaven', leidark: 'heaven', hmvoid: 'heaven' };
   return { create, TUNES, INST, ZONE, barEvents };
 })();

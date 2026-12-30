@@ -942,11 +942,16 @@ window.World3D = (() => {
     hmtown: { fog: 0x34100c, top: 0x080306, mid: 0x260a0c, glow: 0xff5a24, sky: 0xe0aca0, gnd: 0x6a301c, si: 0.98, sun: 0xffc8a0, li: 1.12, mtn: 0, cloud: 0.9, star: 0.4, aur: 0, moss: 0 },
     hmlight: { fog: 0x5a3414, top: 0x180c1c, mid: 0x4a2618, glow: 0xffc860, sky: 0xffe4b8, gnd: 0x8a6438, si: 1.0, sun: 0xffe8b8, li: 1.26, mtn: 0, cloud: 0.8, star: 0.6, aur: 0, moss: 0 },
     hmdawn: { fog: 0xffa65c, top: 0x2258b4, mid: 0x7cb0f0, glow: 0xff9c3c, sky: 0xe6e0f0, gnd: 0x9a7c58, si: 0.92, sun: 0xffd090, li: 1.3, mtn: 0, day: 1, cloud: 0.4, star: 0, aur: 0, moss: 0 },
+    domfire: { fog: 0x2e0c06, top: 0x070203, mid: 0x240807, glow: 0xff4a10, sky: 0xe0a488, gnd: 0x7a2c12, si: 0.98, sun: 0xffb27c, li: 1.0, mtn: 0, cloud: 1, star: 0, aur: 0, moss: 0 },
+    domsword: { fog: 0x1e3c4a, top: 0x040c18, mid: 0x143442, glow: 0x58e8d8, sky: 0xb4d8e8, gnd: 0x3a4a54, si: 0.92, sun: 0xe0f4ff, li: 1.12, mtn: 0, cloud: 0.9, star: 0.8, aur: 0.6, moss: 0 },
+    domforest: { fog: 0x34603c, top: 0x0c2a1c, mid: 0x3c7a4c, glow: 0xfff0a0, sky: 0xc8ecc0, gnd: 0x3e4e2a, si: 0.95, sun: 0xfff0c0, li: 1.16, mtn: 0, cloud: 0.6, star: 0, aur: 0, moss: 1 },
+    domworld: { fog: 0x3a4a78, top: 0x0a1230, mid: 0x2a4480, glow: 0xffd88a, sky: 0xc4d4f4, gnd: 0x5a5648, si: 0.92, sun: 0xffecc8, li: 1.12, mtn: 0, cloud: 0.5, star: 1, aur: 0.2, moss: 0.2 },
     domain: { fog: 0x151a26, top: 0x080c18, mid: 0x162035, glow: 0x613d30, sky: 0x90a4d0, gnd: 0x332820, si: 0.78, sun: 0xffd2a0, li: 0.98, mtn: 0, cloud: 0.3, star: 1, aur: 0, moss: 0 }
   };
   // 打贏最終 Boss 之後，青石鎮的夜永遠過去了：清晨的天色（見 setVillageDawn）
   const VILLAGE_NIGHT = Object.assign({ day: 0 }, WD_MOODS.village), VILLAGE_DAWN = { fog: 0xeec39c, top: 0x2c62b4, mid: 0x9cbce8, glow: 0xffb45c, sky: 0xdce4f6, gnd: 0x8a7652, si: 0.96, sun: 0xffd9a0, li: 1.44, mtn: 1, day: 1, cloud: 0.42, star: 0, aur: 0, moss: 1 };
-  const WD_WET = { village: 0.55, wolf: 0.6, market: 0.5, cave: 0.8, mist: 0.6, sect: 0.75, tomb: 0.8, swamp: 1, tianji: 0.5, zhuxian: 0.45, sheng: 0.3, leiyin: 0.25, leidark: 0.5, zixiao: 0.55, zxdark: 0.7, taiyi: 0.45, tydark: 0.4, tyheaven: 0.5, tysaint: 0.3, hmvoid: 0.35, hmgold: 0.25, hmviolet: 0.4, hmsnow: 0.5, hmblood: 0.4, hmtown: 0.4, hmlight: 0.3, hmdawn: 0.3 }; // 積水量
+  const WD_WET = { village: 0.55, wolf: 0.6, market: 0.5, cave: 0.8, mist: 0.6, sect: 0.75, tomb: 0.8, swamp: 1, tianji: 0.5, zhuxian: 0.45, sheng: 0.3, leiyin: 0.25, leidark: 0.5, zixiao: 0.55, zxdark: 0.7, taiyi: 0.45, tydark: 0.4, tyheaven: 0.5, tysaint: 0.3, hmvoid: 0.35, hmgold: 0.25, hmviolet: 0.4, hmsnow: 0.5, hmblood: 0.4, hmtown: 0.4, hmlight: 0.3, hmdawn: 0.3, domfire: 0.15, domsword: 0.55, domforest: 0.6 }; // 積水量
+  const DOM_A = { fire: FIRE_PRISON_ARENA, sword: SWORD_PRISON_ARENA, forest: FOREST_DOMAIN_ARENA, world: WORLD_DOMAIN_ARENA }, domAt = (x, z) => { for (const k in DOM_A) if (Math.abs(x - DOM_A[k].x) <= 108 && Math.abs(z - DOM_A[k].z) <= 108) return k; return ''; };
   function wdMoodAt(x, z) {
     if (isInHong(x, z)) return hmMood;
     if (isInTaiyi(x, z)) return ['taiyi', 'taiyi', 'tydark', 'tyheaven', 'tysaint', 'tywhite'][taiDark];
@@ -969,7 +974,7 @@ window.World3D = (() => {
     if (z > -6990) return 'ruins';
     if (z > -7530) return 'frost';
     if (isInEmpressPalace(x, z)) return 'palace';
-    if (z <= -8900) return 'domain';
+    if (z <= -8900) return domAt(x, z) ? 'dom' + domAt(x, z) : 'domain';
     if (x >= 960 && x < 1560 && z <= -8480) return 'lava';
     if (x >= 595 && x < 945 && z <= -8540) return 'peak';
     return 'swamp';
@@ -6416,309 +6421,8 @@ window.World3D = (() => {
       // 5d. 三大獨立領域空間戰場（z = -3120, y = 10.0m, r = 74m）：
       //     ① 【火獄領域】(0, -3120) ② 【劍獄領域】(-220, -3120) ③ 【森林領域】(+220, -3120)
       // ----------------------------------------------------------------------
-      function _makeDomainFloorTex(kind) {
-        const c = document.createElement('canvas'); c.width = c.height = 512;
-        const g = c.getContext('2d');
-        g.translate(256, 256);
-        if (kind === 'fire') {
-          const rad = g.createRadialGradient(0, 0, 12, 0, 0, 252);
-          rad.addColorStop(0, '#ff8a24'); rad.addColorStop(0.35, '#c92a0c');
-          rad.addColorStop(0.75, '#4a0d08'); rad.addColorStop(1, '#1c0504');
-          g.fillStyle = rad; g.fillRect(-256, -256, 512, 512);
-          for (let i = 0; i < 34; i++) {
-            const a = (i / 34) * Math.PI * 2;
-            g.strokeStyle = i % 2 === 0 ? 'rgba(255, 224, 96, 0.85)' : 'rgba(255, 92, 18, 0.72)';
-            g.lineWidth = i % 3 === 0 ? 4.5 : 2.2;
-            g.beginPath(); g.moveTo(Math.cos(a) * 18, Math.sin(a) * 18);
-            g.lineTo(Math.cos(a + 0.14) * 128, Math.sin(a + 0.14) * 128);
-            g.lineTo(Math.cos(a - 0.08) * 246, Math.sin(a - 0.08) * 246);
-            g.stroke();
-          }
-          [90, 175, 236].forEach((rr) => {
-            g.strokeStyle = 'rgba(255, 195, 65, 0.58)'; g.lineWidth = 3;
-            g.beginPath(); g.arc(0, 0, rr, 0, Math.PI * 2); g.stroke();
-          });
-        } else if (kind === 'sword') {
-          const rad = g.createRadialGradient(0, 0, 12, 0, 0, 252);
-          rad.addColorStop(0, '#1c4054'); rad.addColorStop(0.45, '#0e2234');
-          rad.addColorStop(0.85, '#08131f'); rad.addColorStop(1, '#040a12');
-          g.fillStyle = rad; g.fillRect(-256, -256, 512, 512);
-          [64, 132, 196, 240].forEach((rr, idx) => {
-            g.strokeStyle = idx % 2 === 0 ? 'rgba(110, 255, 223, 0.78)' : 'rgba(255, 218, 96, 0.65)';
-            g.lineWidth = idx === 3 ? 5 : 2.5;
-            g.beginPath(); g.arc(0, 0, rr, 0, Math.PI * 2); g.stroke();
-          });
-          for (let i = 0; i < 16; i++) {
-            const a = (i / 16) * Math.PI * 2;
-            g.strokeStyle = 'rgba(110, 255, 223, 0.5)'; g.lineWidth = 2;
-            g.beginPath(); g.moveTo(Math.cos(a) * 64, Math.sin(a) * 64);
-            g.lineTo(Math.cos(a) * 240, Math.sin(a) * 240); g.stroke();
-          }
-        } else {
-          const rad = g.createRadialGradient(0, 0, 12, 0, 0, 252);
-          rad.addColorStop(0, '#1d5e38'); rad.addColorStop(0.48, '#103b24');
-          rad.addColorStop(0.85, '#092216'); rad.addColorStop(1, '#04120b');
-          g.fillStyle = rad; g.fillRect(-256, -256, 512, 512);
-          for (let i = 0; i < 24; i++) {
-            const a = (i / 24) * Math.PI * 2;
-            g.strokeStyle = i % 2 === 0 ? 'rgba(84, 255, 146, 0.68)' : 'rgba(165, 255, 120, 0.42)';
-            g.lineWidth = 3;
-            g.beginPath(); g.moveTo(0, 0);
-            g.quadraticCurveTo(Math.cos(a + 0.3) * 120, Math.sin(a + 0.3) * 120, Math.cos(a) * 244, Math.sin(a) * 244);
-            g.stroke();
-          }
-          [85, 168, 238].forEach((rr) => {
-            g.strokeStyle = 'rgba(78, 255, 130, 0.55)'; g.lineWidth = 3;
-            g.beginPath(); g.arc(0, 0, rr, 0, Math.PI * 2); g.stroke();
-          });
-        }
-        return new THREE.CanvasTexture(c);
-      }
-
-      // ① 【火獄領域・焦炎煉獄】(0, -3120, r = 74m) —— 真實流動烈焰火海＋32處地板躍動火簇＋34m烈焰火牆＋220道上升火星！
-      const firePrisonArenaGroup = new THREE.Group();
-      firePrisonArenaGroup.position.set(FIRE_PRISON_ARENA.x, FIRE_PRISON_ARENA.y, FIRE_PRISON_ARENA.z);
-
-      // 程序化流動火焰貼圖（白金焰心→熾橙火舌→深紅飛焰→頂部透明，支援 UV 垂直捲動！）
-      function _makeRealFlameTex(tongues = 6) {
-        const fc = document.createElement('canvas');
-        fc.width = 256; fc.height = 512;
-        const fg = fc.getContext('2d');
-        fg.clearRect(0, 0, 256, 512);
-        // 底層熾熱白金→橙紅熱焰漸層
-        const baseG = fg.createLinearGradient(0, 512, 0, 60);
-        baseG.addColorStop(0.0, 'rgba(255, 252, 215, 0.96)');
-        baseG.addColorStop(0.22, 'rgba(255, 175, 42, 0.92)');
-        baseG.addColorStop(0.55, 'rgba(255, 68, 12, 0.72)');
-        baseG.addColorStop(0.84, 'rgba(180, 20, 4, 0.28)');
-        baseG.addColorStop(1.0, 'rgba(80, 4, 0, 0)');
-        for (let i = 0; i < tongues; i++) {
-          const cx = ((i + 0.5) / tongues) * 256 + Math.sin(i * 2.7) * 14;
-          const bw = (256 / tongues) * (0.78 + (i % 2) * 0.24);
-          const topY = 26 + ((i * 73) % 130);
-          fg.save();
-          fg.fillStyle = baseG;
-          fg.beginPath();
-          fg.moveTo(cx - bw * 0.65, 512);
-          fg.bezierCurveTo(cx - bw * 0.72, 360, cx - bw * 0.28 + Math.sin(i) * 18, 220, cx + Math.cos(i * 1.9) * 14, topY);
-          fg.bezierCurveTo(cx + bw * 0.34, 210, cx + bw * 0.72, 355, cx + bw * 0.65, 512);
-          fg.closePath();
-          fg.fill();
-          // 內層亮黃白核心焰舌
-          const coreG = fg.createLinearGradient(0, 512, 0, topY + 120);
-          coreG.addColorStop(0, 'rgba(255, 255, 235, 0.95)');
-          coreG.addColorStop(0.45, 'rgba(255, 215, 85, 0.78)');
-          coreG.addColorStop(1, 'rgba(255, 95, 18, 0)');
-          fg.fillStyle = coreG;
-          fg.beginPath();
-          fg.moveTo(cx - bw * 0.34, 512);
-          fg.quadraticCurveTo(cx - bw * 0.14, 340, cx, topY + 115);
-          fg.quadraticCurveTo(cx + bw * 0.16, 340, cx + bw * 0.34, 512);
-          fg.closePath();
-          fg.fill();
-          fg.restore();
-        }
-        // 散落火苗點綴
-        for (let s = 0; s < 36; s++) {
-          const sx = (s * 67 + 19) % 244 + 6;
-          const sy = 40 + ((s * 97) % 380);
-          const sr = 2.5 + (s % 4) * 1.6;
-          const sg = fg.createRadialGradient(sx, sy, 0, sx, sy, sr * 2.2);
-          sg.addColorStop(0, 'rgba(255, 245, 180, 0.92)');
-          sg.addColorStop(0.5, 'rgba(255, 120, 24, 0.55)');
-          sg.addColorStop(1, 'rgba(255, 40, 0, 0)');
-          fg.fillStyle = sg;
-          fg.beginPath(); fg.arc(sx, sy, sr * 2.2, 0, Math.PI * 2); fg.fill();
-        }
-        const tex = new THREE.CanvasTexture(fc);
-        tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.RepeatWrapping;
-        return tex;
-      }
-
-      const fpFloorFlameTex = _makeRealFlameTex(5);
-      const fpWallFlameTex = _makeRealFlameTex(8);
-      fpWallFlameTex.repeat.set(14, 1);
-
-      const fpFloor = new THREE.Mesh(new THREE.CircleGeometry(76, 40), new THREE.MeshBasicMaterial({ map: _makeDomainFloorTex('fire'), side: THREE.DoubleSide }));
-      fpFloor.rotation.x = -Math.PI / 2; fpFloor.position.y = 0.0;
-      const fpBase = new THREE.Mesh(new THREE.CylinderGeometry(77, 79, 4.0, 28), new THREE.MeshLambertMaterial({ color: 0x160504 }));
-      fpBase.position.y = -2.06;
-      const fpWallRing = new THREE.Mesh(
-        new THREE.CylinderGeometry(74.5, 76.5, 36, 32, 1, true),
-        new THREE.MeshBasicMaterial({ map: fpWallFlameTex, color: 0xff9a44, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-      );
-      fpWallRing.position.y = 17.5;
-      firePrisonArenaGroup.add(fpFloor, fpBase, fpWallRing);
-
-      const fpSpireGeo = new THREE.ConeGeometry(8.5, 42, 6);
-      const fpSpireMat = new THREE.MeshLambertMaterial({ name: 'd:rock', color: 0x260908, emissive: 0x7a1a08, emissiveIntensity: 0.55 });
-      const fpFlameSheetMat = new THREE.MeshBasicMaterial({
-        map: fpFloorFlameTex,
-        color: 0xffb35c,
-        transparent: true,
-        opacity: 0.92,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
-      });
-      const fpCoreSheetMat = new THREE.MeshBasicMaterial({
-        map: fpFloorFlameTex,
-        color: 0xffe896,
-        transparent: true,
-        opacity: 0.78,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
-      });
-      const fpScorchRingGeo = new THREE.RingGeometry(1.4, 4.2, 16);
-      const fpScorchRingMat = new THREE.MeshBasicMaterial({ color: 0xff5a12, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-      const fpAnimatedFlames = [];
-
-      // 外圍 16 座焦炎石峰＋16 道 24m 烈焰火柱（十字交叉真實火幕）
-      const fpEdgeSheetGeo = new THREE.PlaneGeometry(11.5, 24.0);
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2;
-        const sp = new THREE.Mesh(fpSpireGeo, fpSpireMat);
-        sp.position.set(Math.cos(a) * 76, 18 + (i % 3) * 5, Math.sin(a) * 76);
-        sp.rotation.set((i % 2 ? 0.14 : -0.14), a, 0.1);
-        firePrisonArenaGroup.add(sp);
-
-        const fg = new THREE.Group();
-        fg.position.set(Math.cos(a) * 67, 0.0, Math.sin(a) * 67);
-        const p1 = new THREE.Mesh(fpEdgeSheetGeo, fpFlameSheetMat); p1.position.y = 11.5; p1.rotation.y = a;
-        const p2 = new THREE.Mesh(fpEdgeSheetGeo, fpCoreSheetMat); p2.position.y = 11.5; p2.rotation.y = a + Math.PI * 0.5;
-        fg.add(p1, p2);
-        firePrisonArenaGroup.add(fg);
-        fpAnimatedFlames.push({ grp: fg, baseY: 1.0, phase: i * 0.75, amp: 0.18 });
-      }
-
-      // 全場地板 32 處真實燃燒火海（內／中／外三環均勻分佈，雙層十字火舌＋發光熔岩環！）
-      const fpFloorSheetGeo = new THREE.PlaneGeometry(6.8, 7.6);
-      const fpRingsSpec = [
-        { count: 6, rMin: 9, rVar: 5, scale: 0.85 },
-        { count: 12, rMin: 24, rVar: 9, scale: 1.08 },
-        { count: 14, rMin: 44, rVar: 11, scale: 1.28 }
-      ];
-      let fpIdx = 0;
-      fpRingsSpec.forEach((spec, rIdx) => {
-        for (let i = 0; i < spec.count; i++) {
-          const a = (i / spec.count) * Math.PI * 2 + rIdx * 0.42 + ((i % 3) - 1) * 0.08;
-          const r = spec.rMin + ((i * 37) % 10) * (spec.rVar / 10);
-          const fx0 = Math.cos(a) * r;
-          const fz0 = Math.sin(a) * r;
-          const sc = spec.scale * (0.85 + (fpIdx % 4) * 0.12);
-          const cl = new THREE.Group();
-          cl.position.set(fx0, 0.0, fz0);
-          const s1 = new THREE.Mesh(fpFloorSheetGeo, fpFlameSheetMat);
-          s1.position.y = 3.55 * sc; s1.scale.set(sc, sc, sc); s1.rotation.y = a;
-          const s2 = new THREE.Mesh(fpFloorSheetGeo, fpCoreSheetMat);
-          s2.position.y = 3.25 * sc; s2.scale.set(sc * 0.84, sc * 0.92, sc * 0.84); s2.rotation.y = a + Math.PI * 0.5;
-          const s3 = new THREE.Mesh(fpFloorSheetGeo, fpFlameSheetMat);
-          s3.position.y = 2.6 * sc; s3.scale.set(sc * 0.65, sc * 0.72, sc * 0.65); s3.rotation.y = a + Math.PI * 0.25;
-          cl.add(s1, s2, s3);
-          firePrisonArenaGroup.add(cl);
-          fpAnimatedFlames.push({ grp: cl, baseY: 1.0, phase: fpIdx * 1.13, amp: 0.22 });
-
-          const glowRing = new THREE.Mesh(fpScorchRingGeo, fpScorchRingMat);
-          glowRing.rotation.x = -Math.PI / 2;
-          glowRing.position.set(fx0, 0.08, fz0);
-          glowRing.scale.setScalar(sc * 0.9);
-          firePrisonArenaGroup.add(glowRing);
-          fpIdx++;
-        }
-      });
-
-      // 火獄全場 220 顆熾熱上升飛焰火星
-      const fpEmberCount = 220;
-      const fpEmberPos = new Float32Array(fpEmberCount * 3);
-      const fpEmberCol = new Float32Array(fpEmberCount * 3);
-      const fpEmberMeta = [];
-      for (let i = 0; i < fpEmberCount; i++) {
-        const ea = Math.random() * Math.PI * 2;
-        const er = Math.sqrt(Math.random()) * 70;
-        const ey = Math.random() * 34;
-        fpEmberPos[i * 3] = Math.cos(ea) * er;
-        fpEmberPos[i * 3 + 1] = ey;
-        fpEmberPos[i * 3 + 2] = Math.sin(ea) * er;
-        const hot = i % 3 === 0;
-        fpEmberCol[i * 3] = 1.0;
-        fpEmberCol[i * 3 + 1] = hot ? 0.92 : (0.38 + Math.random() * 0.35);
-        fpEmberCol[i * 3 + 2] = hot ? 0.45 : 0.08;
-        fpEmberMeta.push({ spd: 4.5 + Math.random() * 7.5, drift: (Math.random() - 0.5) * 2.4, phase: Math.random() * 6.28 });
-      }
-      const fpEmberGeo = new THREE.BufferGeometry();
-      fpEmberGeo.setAttribute('position', new THREE.BufferAttribute(fpEmberPos, 3));
-      fpEmberGeo.setAttribute('color', new THREE.BufferAttribute(fpEmberCol, 3));
-      const fpEmberPoints = new THREE.Points(
-        fpEmberGeo,
-        new THREE.PointsMaterial({ map: wdDotTexture(),  size: 0.85, vertexColors: true, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
-      );
-      firePrisonArenaGroup.add(fpEmberPoints);
-      scene.userData.firePrisonAnim = {
-        fpFloorFlameTex,
-        fpWallFlameTex,
-        fpWallRing,
-        fpAnimatedFlames,
-        fpEmberGeo,
-        fpEmberMeta,
-        fpEmberCount
-      };
-      scene.add(firePrisonArenaGroup);
-
-      // ② 【劍獄領域・萬劍煉獄】(-220, -3120, r = 74m)
-      const swordPrisonArenaGroup = new THREE.Group();
-      swordPrisonArenaGroup.position.set(SWORD_PRISON_ARENA.x, SWORD_PRISON_ARENA.y, SWORD_PRISON_ARENA.z);
-      const spFloor = new THREE.Mesh(new THREE.CircleGeometry(76, 40), new THREE.MeshBasicMaterial({ map: _makeDomainFloorTex('sword'), side: THREE.DoubleSide }));
-      spFloor.rotation.x = -Math.PI / 2; spFloor.position.y = 0.0;
-      const spBase = new THREE.Mesh(new THREE.CylinderGeometry(77, 79, 4.0, 28), new THREE.MeshLambertMaterial({ color: 0x050c16 }));
-      spBase.position.y = -2.06;
-      const spDomeRing = new THREE.Mesh(new THREE.TorusGeometry(68, 1.4, 8, 36), new THREE.MeshBasicMaterial({ color: 0x6effdf, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false }));
-      spDomeRing.rotation.x = Math.PI / 2; spDomeRing.position.y = 38;
-      swordPrisonArenaGroup.add(spFloor, spBase, spDomeRing);
-      const giantBladeGeo = new THREE.BoxGeometry(2.8, 38, 0.7);
-      const giantGuardGeo = new THREE.BoxGeometry(9.5, 1.6, 1.4);
-      const spBladeMat = new THREE.MeshLambertMaterial({ name: 'd:metal', color: 0xaef6ff, emissive: 0x186e7a, emissiveIntensity: 0.65 });
-      for (let i = 0; i < 20; i++) {
-        const a = (i / 20) * Math.PI * 2;
-        const sg = new THREE.Group();
-        sg.position.set(Math.cos(a) * 74, 0, Math.sin(a) * 74);
-        sg.rotation.y = -a + Math.PI / 2;
-        sg.rotation.x = (i % 2 === 0 ? 0.18 : -0.14);
-        const bl = new THREE.Mesh(giantBladeGeo, spBladeMat); bl.position.y = 19;
-        const gd = new THREE.Mesh(giantGuardGeo, bossGoldMat); gd.position.y = 35;
-        sg.add(bl, gd);
-        swordPrisonArenaGroup.add(sg);
-      }
-      scene.add(swordPrisonArenaGroup);
-
-      // ③ 【森林領域・太古神木林海】(+220, -3120, r = 74m)
-      const forestDomainArenaGroup = new THREE.Group();
-      forestDomainArenaGroup.position.set(FOREST_DOMAIN_ARENA.x, FOREST_DOMAIN_ARENA.y, FOREST_DOMAIN_ARENA.z);
-      const fdFloor = new THREE.Mesh(new THREE.CircleGeometry(76, 40), new THREE.MeshBasicMaterial({ map: _makeDomainFloorTex('forest'), side: THREE.DoubleSide }));
-      fdFloor.rotation.x = -Math.PI / 2; fdFloor.position.y = 0.0;
-      const fdBase = new THREE.Mesh(new THREE.CylinderGeometry(77, 79, 4.0, 28), new THREE.MeshLambertMaterial({ color: 0x05140b }));
-      fdBase.position.y = -2.06;
-      const fdHalo = new THREE.Mesh(new THREE.TorusGeometry(66, 1.2, 8, 36), new THREE.MeshBasicMaterial({ color: 0x4eff7a, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false }));
-      fdHalo.rotation.x = Math.PI / 2; fdHalo.position.y = 32;
-      forestDomainArenaGroup.add(fdFloor, fdBase, fdHalo);
-      const fdTrunkGeo = new THREE.CylinderGeometry(2.1, 3.4, 28, 7);
-      const fdCrown1Geo = new THREE.ConeGeometry(13.5, 18, 7);
-      const fdCrown2Geo = new THREE.ConeGeometry(9.5, 14, 7);
-      const fdTrunkMat = new THREE.MeshLambertMaterial({ name: 'd:wood', color: 0x3b2414, emissive: 0x102916, emissiveIntensity: 0.35 });
-      const fdLeafMat = new THREE.MeshLambertMaterial({ name: 'd:leaf', color: 0x186e3b, emissive: 0x145c2c, emissiveIntensity: 0.5 });
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2;
-        const r = 72 + (i % 2) * 5;
-        const tg = new THREE.Group();
-        tg.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-        const tr = new THREE.Mesh(fdTrunkGeo, fdTrunkMat); tr.position.y = 14;
-        const c1 = new THREE.Mesh(fdCrown1Geo, fdLeafMat); c1.position.y = 26;
-        const c2 = new THREE.Mesh(fdCrown2Geo, fdLeafMat); c2.position.y = 35;
-        tg.add(tr, c1, c2);
-        forestDomainArenaGroup.add(tg);
-      }
-      scene.add(forestDomainArenaGroup);
+      const domG = scene.userData.domG = {}; // 火獄／劍獄／森林：第一次用到才蓋（js/domain3d.js；main.js 閒置時也會先蓋好）
+      scene.userData.ensureDomain = (k) => domG[k] || (window.Domain3D && DOM_A[k] && k !== 'world' ? (domG[k] = window.Domain3D.build(k, scene, DOM_A[k])) : null);
 
       // ④ 【沙漠之海領域・無盡流沙煉獄】(+440, -5650, r = 76m)：赤蠍專屬領域升級版！
       //    翻湧流沙海＋滾動紋理 36m 沙暴巨壁＋220 顆飛舞金沙＋12 座巨型赤蠍岩拱＋天空血沙日輪！
@@ -8759,6 +8463,7 @@ window.World3D = (() => {
       _wdU.uWDTime.value = elapsed; _wdU.uHQ.value = window.RenderFX && window.RenderFX.level < 2 ? 0 : 1; _wdU.uWet.value += ((WD_WET[name] || 0) - _wdU.uWet.value) * k;
       scene.fog.color.lerp(c.fog, k); hemiLight.color.lerp(c.sky, k); hemiLight.groundColor.lerp(c.gnd, k); dirLight.color.lerp(c.sun, k);
       hemiLight.intensity += (m.si - hemiLight.intensity) * k; dirLight.intensity += (m.li - dirLight.intensity) * k; _wdMoss.value += (m.moss - _wdMoss.value) * k;
+      if (window.Entities3D && window.Entities3D._kit.fx2) window.Entities3D._kit.fx2.light(hemiLight, dirLight);
       const u = wdSky.userData.u; u.uFog.value.copy(scene.fog.color); u.uTop.value.lerp(c.top, k); u.uMid.value.lerp(c.mid, k); u.uGlow.value.lerp(c.glow, k);
       _wdU.uSkT.value.copy(u.uMid.value).lerp(u.uTop.value, 0.35); _wdU.uSkG.value.copy(u.uGlow.value); _wdU.uSkF.value.copy(scene.fog.color);
       [['uMtn', 'mtn'], ['uCloud', 'cloud'], ['uStar', 'star'], ['uAur', 'aur'], ['uDay', 'day']].forEach(([a, b]) => { u[a].value += ((m[b] || 0) - u[a].value) * k; });
@@ -9537,30 +9242,8 @@ window.World3D = (() => {
         if (dsa.dsMotes) dsa.dsMotes.rotation.y += dt * 0.48;
       }
 
-      // 身處【火獄領域】內時，即時驅動真實烈焰火海、34m 旋轉火牆與 220 顆熾熱上升火星（離開後零開銷！）
-      const fpa = scene.userData.firePrisonAnim;
-      if (fpa && Math.abs(fz - FIRE_PRISON_ARENA.z) < 115 && Math.abs(fx - FIRE_PRISON_ARENA.x) < 115) {
-        fpa.fpFloorFlameTex.offset.y = (fpa.fpFloorFlameTex.offset.y - dt * 1.15) % 1;
-        fpa.fpWallFlameTex.offset.y = (fpa.fpWallFlameTex.offset.y - dt * 0.95) % 1;
-        fpa.fpWallRing.rotation.y += dt * 0.14;
-        for (let i = 0; i < fpa.fpAnimatedFlames.length; i++) {
-          const af = fpa.fpAnimatedFlames[i];
-          const flick = af.baseY + Math.sin(elapsed * 9.5 + af.phase) * af.amp + Math.cos(elapsed * 15.2 + af.phase * 1.7) * (af.amp * 0.45);
-          af.grp.scale.set(1.0 + Math.sin(elapsed * 6.0 + af.phase) * 0.08, Math.max(0.62, flick), 1.0 + Math.cos(elapsed * 6.0 + af.phase) * 0.08);
-        }
-        const epAttr = fpa.fpEmberGeo.attributes.position;
-        if (epAttr && epAttr.array) {
-          const arr = epAttr.array;
-          for (let i = 0; i < fpa.fpEmberCount; i++) {
-            const em = fpa.fpEmberMeta[i];
-            let ny = arr[i * 3 + 1] + em.spd * dt;
-            if (ny > 34) ny = 0.4;
-            arr[i * 3 + 1] = ny;
-            arr[i * 3] += Math.sin(elapsed * 2.4 + em.phase) * em.drift * dt;
-          }
-          epAttr.needsUpdate = true;
-        }
-      }
+      // 三大領域：只有身在其中才顯示與更新
+      { const D = scene.userData.domG, k = fz < -8950 && fz > -9560 && Math.abs(fx) < 420 ? domAt(fx, fz) : ''; if (k && scene.userData.ensureDomain) scene.userData.ensureDomain(k); if (D) for (const q in D) { D[q].visible = q === k; if (q === k) D[q].userData.tick(elapsed); } }
 
       // 方向光陰影視錐對齊 4m 三維網格（含 Y 軸量化，徹底避免爬山斜坡時每幀重算陰影貼圖造成卡頓！）
       const sx = Math.round(fx / 4) * 4;
@@ -9853,7 +9536,7 @@ window.World3D = (() => {
       // 最終戰：場景控制（phase／tint／sink／speed／calm／floor）、天色、天裂、打贏後的青石鎮
       hongStage: () => { const a = scene.userData.iceWorldAnim; return a && a.hongGroup ? a.hongGroup.userData : null; },
       setHongMood: (k) => { if (WD_MOODS[k]) hmMood = k; },
-      snapMood: () => { wdFirst = true; },
+      snapMood: () => { wdFirst = true; }, ensureDomain: (k) => (scene.userData.ensureDomain ? scene.userData.ensureDomain(k) : null),
       setHongRift: (v) => { const a = scene.userData.iceWorldAnim; if (a && a.hongRift) a.hongRift.visible = Boolean(v); },
       setVillageDawn: (v) => { villageDawn = Boolean(v); Object.assign(WD_MOODS.village, villageDawn ? VILLAGE_DAWN : VILLAGE_NIGHT); wdTint('village'); if (villageDawn && !villageAfter && window.Hongmeng3D && window.Hongmeng3D.village) villageAfter = window.Hongmeng3D.village(scene, getHeightAt); if (villageAfter) villageAfter.visible = villageDawn; },
       villageAfter: () => (villageAfter ? villageAfter.userData : null),

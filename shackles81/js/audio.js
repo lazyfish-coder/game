@@ -980,6 +980,25 @@ window.GameAudio = (() => {
       playTempleBell(261.63, 2.2, 0.12, 0.04);
     },
 
+    // 時間緩速：指針飛轉的滴答
+    clockTick(i = 0) {
+      playMetalRing({ baseFreq: i % 2 ? 1560 : 1980, duration: 0.08, volume: 0.07, wet: 0.2 });
+      playCleanPunch({ startFreq: 900, endFreq: 460, duration: 0.03, volume: 0.09 });
+    },
+
+    // 火浪捲過全場
+    fireRoar() {
+      playSweptNoise({ duration: 1.5, startFreq: 150, endFreq: 950, Q: 0.9, volume: 0.2, pink: true, wet: 0.35 });
+      playCleanPunch({ startFreq: 88, endFreq: 38, duration: 0.8, volume: 0.2, wet: 0.3 });
+    },
+
+    // 太一冰龍：低沉龍吟＋碎冰
+    iceDragonRoar() {
+      playHowlVoice({ pitchStart: 98, pitchPeak: 230, pitchEnd: 82, duration: 1.3, filterFreq: 620, volume: 0.24 });
+      playCrystalChime([1568, 2093, 2637, 3136], 0.1, 0, 0.04, 0.6);
+      playSweptNoise({ duration: 0.9, startFreq: 3200, endFreq: 420, Q: 1.1, volume: 0.2, pink: true, wet: 0.35 });
+    },
+
     // 47. 水鬼製造水攤水花聲
     waterSplash() {
       if (!allowPlay('water_splash', 80)) return;

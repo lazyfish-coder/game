@@ -901,6 +901,16 @@ window.Entities3D = (() => {
         rShZ = 0.42 * (1 - wp) + 0.14;
         customFlowLift = 0.55 * (1 - wp) + 0.08;
       }
+    } else if (execPose === 'seal') {
+      // 領域展開・結印：沉腰，雙手在胸前合攏
+      hipsY = 0.82; spineX = 0.14; lHipX = -0.42; lKneeX = 0.62; rHipX = 0.36; rKneeX = 0.4;
+      lShX = -0.92; lShZ = 0.46; lElX = -1.42; rShX = -0.92; rShZ = -0.46; rElX = -1.42; swordX = Math.PI * 0.96;
+      customFlowLift = 0.16 + Math.sin(elapsed * 11) * 0.06;
+    } else if (execPose === 'unseal') {
+      // 領域展開・踏地：挺胸，雙臂向兩側猛然張開
+      hipsY = 0.8; spineX = -0.16; lHipX = -0.72; lKneeX = 0.92; rHipX = 0.5; rKneeX = 0.42;
+      lShX = -0.62; lShZ = -1.2; lElX = -0.22; rShX = -0.62; rShZ = 1.2; rElX = -0.22; swordX = Math.PI * 0.5;
+      customFlowLift = 0.95 + Math.sin(elapsed * 17) * 0.1;
     } else if (execPose === 'slash') {
       // 處決刀疤劉的居合疾閃斬姿勢
       hipsY = 0.84;
@@ -2562,6 +2572,7 @@ window.Entities3D = (() => {
   }
 
   function animateWolf(md, { moving, leaping, attackAnim }, dt, elapsed) {
+    if (md.hk) { md.hk(dt, elapsed, moving, leaping, attackAnim); return; } // 玩家的靈狼有自己的動作（heroskill3d_b.js）
     if (moving) md.walkPhase += dt * 13.5;
     const s = Math.sin(md.walkPhase);
 

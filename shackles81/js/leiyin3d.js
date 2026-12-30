@@ -183,5 +183,5 @@
   function tintChip() { return K._efxG('sg_chip', () => tint(new THREE.DodecahedronGeometry(1, 0), 0xa8987e)); }
 
   Object.assign(E, { createWuxiangMesh, createWxDemonMesh, createWxPalmMesh, createWxDarkMesh, createWxGodMesh, createWxQiMesh, createWxDragonMesh, createHeroDragonMesh, createWxMountMesh, createWxSquareMesh, createWxLaneMesh, createWxAuraMesh });
-  window.Leiyin3D = { build, kit: { motes, shell, dragon, glowM, SM, mkPalm } };
+  window.Leiyin3D = { build, kit: { motes, shell, dragon, drHead, drJaw, drSeg, glowM, SM, mkPalm } };
 })();

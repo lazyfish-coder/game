@@ -1100,7 +1100,7 @@ button.tr-card:hover { border-color: var(--gold); background: rgba(232, 190, 99,
 .cinema-overlay.late .cinema-bar.bottom { height: auto; min-height: 76px; padding: 10px 24px; border-top: none; }
 body.mobile .cinema-overlay.late .cinema-bar.top { height: 26px; }
 body.mobile .cinema-overlay.late .cinema-bar.bottom { min-height: 46px; padding: 6px 60px; }
-body.cine-late #hud, body.cine-late #tc { visibility: hidden; }
+body.cine-late #hud, body.cine-late #tc, body.cine-late #toast-container { visibility: hidden; }
 
 .execution-slash-overlay {
   position: fixed;
@@ -3519,6 +3519,21 @@ body.cine-late #hud, body.cine-late #tc { visibility: hidden; }
   text-shadow: 0 0 22px #ffb52e, 0 0 60px #2f9dff, 0 6px 24px rgba(0, 0, 0, 0.96);
 }
 .domain-expand-overlay.theme-empress .de-flash { background: #e4f6ff; }
+
+/* 新版領域展開：題字等天幕合攏後才浮現，直書於右側，不擋中間的畫面 */
+.domain-expand-overlay.hk { justify-content: flex-end; }
+.domain-expand-overlay.hk .de-ring { display: none; }
+.domain-expand-overlay.hk .de-skip { display: block; position: absolute; right: 26px; bottom: 3vh; z-index: 6; font-size: 0.95rem; letter-spacing: 0.2em; color: rgba(255, 244, 220, 0.72); }
+.domain-expand-overlay.hk .de-vignette { background: radial-gradient(circle at center, rgba(0, 0, 0, 0) 52%, rgba(2, 3, 8, 0.72) 100%); }
+.domain-expand-overlay.hk .de-center { writing-mode: vertical-rl; margin-right: 7vw; transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease; }
+.domain-expand-overlay.hk .de-caster { margin: 0 0 0 10px; }
+.domain-expand-overlay.hk .de-kicker { margin: 0 0 0 12px; padding: 0.7em 0 0; }
+.domain-expand-overlay.hk .de-title { letter-spacing: 0.1em; padding: 0; font-size: clamp(3rem, 17vh, 8.4rem); }
+.domain-expand-overlay.hk .de-sub { margin: 0 12px 0 0; }
+.domain-expand-overlay.hk:not(.title-on) .de-center { opacity: 0; transform: scale(1.5); }
+.domain-expand-overlay.hk.shatter .de-vignette { opacity: 0; transition: opacity 0.6s ease; }
+.domain-expand-overlay.theme-desert_sea .de-title { color: #fff2d0; text-shadow: 0 0 24px #ff9a2e, 0 0 64px #b85a10, 0 6px 24px rgba(0, 0, 0, 0.96); }
+body.mobile .domain-expand-overlay .de-skip { display: none !important; }
 
 /* ==========================================================================
    毒巨蠍 20 秒劇毒畫面泛紫特效層（每秒 -30 血量）

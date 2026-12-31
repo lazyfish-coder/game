@@ -214,6 +214,18 @@
       B: ['3\':3 1\' 6:4|2\':3 7 5:4|1\':3 6 4:2 6:2|7:6 0:2|3\':3 5\' 6\':4|5\':3 3\' 2\':4|4\':2 3\':2 2\':2 1\' 7|6:6 0:2', '6m|5|4|3|6m|1/5|2m/3|6m'],
       C: ['6 1\' 3\' 1\' 6 1\' 3\' 6\'|5 7 2\' 7 5 7 2\' 5\'|4 6 1\' 6 4 6 1\' 4\'|3 #5 7 #5 3 #5 7 3\'|6 1\' 3\' 6\' 5\' 3\' 1\' 6|7 2\' 5\' 2\' 7 5 7 2\'|1\' 6 4 6 2\' 7 #5 7|6:2 6 6 6:2 0:2', '6m|5|4|3|6m|5|4/3|6m'] },
       form: [['A', 'horn', -12, 'choir', 'spic', 'drive', 'd:war'], ['C', 'zheng', 0, 'dbl:pipa', 'bass', 'drive', 'd:tribal'], ['B', 'suona', -12, 'dbl:erhu', 'choir', 'spic', 'drive', 'd:epic'], ['A', 'erhu', 0, 'dbl:horn', 'choir', 'strum', 'spic', 'drive', 'd:war'], ['B', 'bianz', 0, 'dbl:horn', 'choir', 'pad', 'drive', 'd:epic']] },
+    // 第二部・神域：浮在雲海上的七座大殿（地區曲）與七神戰曲
+    shen: { name: '七殿鐘聲', key: 64, bpm: 68, mel: {
+      A: ['1\':4 5:4|6:3 1\' 2\':4|3\':3 2\' 1\':2 6:2|5:6 0:2|6:4 1\':4|2\':3 3\' 5\':4|3\':2 2\' 1\' 6:2 2\':2|1\':6 0:2', '1|4|6m|1/5|4|5/3m|2m/5|1'],
+      B: ['3\':2 5\' 3\' 2\':4|1\':2 2\' 1\' 6:4|5:2 6 1\' 2\':2 3\':2|2\':6 0:2|6\':3 5\' 3\':4|5\':2 3\' 2\' 1\':4|6:2 1\' 2\' 3\':2 2\':2|1\':6 0:2', '1/5|6m|1/5|5|6m/3m|4/1|2m/5|1'],
+      C: ['6:4 3\':3 2\'|1\':3 2\' 6:4|5:3 6 1\':2 3\':2|2\':6 0:2|6:4 3\':3 5\'|6\':3 5\' 3\':4|2\':2 3\' 2\' 1\':2 6:2|1\':6 0:2', '6m|4|1|5|6m|4/1|2m/4|1'] },
+      form: [['A', 'bianz', 0, 'ooh', 'pad'], ['B', 'xiao', 0, 'harp', 'ooh', 'bass'], ['C', 'erhu', -12, 'harp', 'pad', 'choir', 'bass', 'd:soft', 'gliss'], ['A', 'zheng', 0, 'lh', 'pad', 'bass', 'echo:chime'], ['B', 'dizi', 0, 'harp', 'pad', 'choir', 'bass', 'd:walk']] },
+    b_shen: { name: '七曜', boss: 1, key: 62, bpm: 138, mel: {
+      A: ['6:3 6 3\':4|5\':3 3\' 2\':4|1\':2 2\' 3\' 1\':2 6:2|7:3 1\' 2\':2 5:2|6:3 6 3\':2 5\':2|6\':3 5\' 4\':2 3\':2|2\':2 3\' 4\' 3\':2 #5:2|6:6 0:2', '6m|1/5|4|5|6m|4|2m/3|6m'],
+      B: ['5\':4 3\':2 5\':2|6\':3 5\' 3\':4|4\':3 3\' 2\':2 1\':2|2\':6 5:2|1\':3 2\' 3\':2 5\':2|6\':4 5\':2 3\':2|2\':2 3\' 2\' 1\':2 7:2|6:6 0:2', '1|6m|4|5|1|4/6m|2m/5|6m'],
+      C: ['6 1\' 2\' 3\' 6 1\' 2\' 3\'|5 7 2\' 3\' 5 7 2\' 5\'|4 6 1\' 2\' 4 6 1\' 3\'|3 5 7 2\' 3\':2 2\' 7|6 1\' 3\' 5\' 6\' 5\' 3\' 1\'|5\' 2\' 7 2\' 5\' 3\' 2\' 7|1\' 6 4 6 2\' 7 #5 7|6:2 6 6 6:2 0:2', '6m|5|4|3m|6m|5|4/3|6m'],
+      D: ['6:4 5:4|1\':4 2\':4|3\':6 2\' 1\'|2\':4 5:4|6:4 1\':4|3\':4 5\':4|4\':4 #5:4|6:6 0:2', '6m/1|4/5|6m|5|4|1|2m/3|6m'] },
+      form: [['A', 'horn', -12, 'choir', 'spic', 'drive', 'd:epic'], ['C', 'zheng', 0, 'dbl:pipa', 'pad', 'drive', 'd:war'], ['B', 'suona', -12, 'dbl:erhu', 'choir', 'spic', 'drive', 'd:epic'], ['D', 'bianz', 0, 'dbl:chime', 'choir', 'pad', 'drive', 'd:tribal'], ['B', 'erhu', 0, 'dbl:horn', 'choir', 'strum', 'spic', 'drive', 'd:war']] },
     dawn: { name: '青石曉', key: 62, bpm: 66, mel: {
       A: ['5:2 3 2 1:2 2 3|5 6 1\':2 6 5:3|2\':2 1\' 6 5 3 2:2|3 5 6 5 3:2 2:2|6:2 5 3 2:2 1 6,|1 2 3 5 6:2 1\':2|3\':2 2\' 1\' 6 5 3:2|2 3 5 2 1:4', '1|6m/1|2m/1|1/5|6m/2m|1/6m|4/1|5/1'],
       C: ['3\':3 2\' 1\':2 2\':2|6:4 5:2 6:2|1\':3 2\' 1\':2 6:2|5:6 6:2|3\':3 5\' 3\':2 2\':2|1\':2 2\' 1\' 6:4|5:2 6 1\' 2\':2 1\' 6|1\':6 0:2', '1|6m|4|5|1|6m|1/5|1'],
@@ -349,6 +361,6 @@
     };
   }
   // 地區氛圍 → 曲子（domain＝Boss 領域內，沿用原曲）
-  const ZONE = { village: 'qingshi', market: 'qingshi', wolf: 'forest', cave: 'forest', tomb: 'forest', swamp: 'forest', lava: 'forest', mist: 'qingyun', sect: 'qingyun', desert: 'desert', ruins: 'desert', frost: 'ice', arctic: 'ice', tianji: 'jiguan', zhuxian: 'jiguan', palace: 'heaven', gold: 'heaven', peak: 'heaven', sea: 'heaven', sheng: 'heaven', leiyin: 'heaven', leidark: 'heaven', hmvoid: 'heaven', mscan: 'can' }; // 第二部的場景名是「mscan_dao」這種，用底線前面那段找
+  const ZONE = { village: 'qingshi', market: 'qingshi', wolf: 'forest', cave: 'forest', tomb: 'forest', swamp: 'forest', lava: 'forest', mist: 'qingyun', sect: 'qingyun', desert: 'desert', ruins: 'desert', frost: 'ice', arctic: 'ice', tianji: 'jiguan', zhuxian: 'jiguan', palace: 'heaven', gold: 'heaven', peak: 'heaven', sea: 'heaven', sheng: 'heaven', leiyin: 'heaven', leidark: 'heaven', hmvoid: 'heaven', mscan: 'can', msshen: 'shen' }; // 第二部的場景名是「mscan_dao」這種，用底線前面那段找
   return { create, TUNES, INST, ZONE, barEvents };
 })();

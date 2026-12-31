@@ -833,6 +833,7 @@ class UnifiedBossSFX {
             _isAudioEnabled() {
                 if (!this.settings.enabled) return false;
                 if (window.GameAudio && typeof window.GameAudio.isMuted === 'function' && window.GameAudio.isMuted()) return false;
+                if (window.GameAudio && window.GameAudio.sfxVolume) { const v = window.GameAudio.sfxVolume(); if (!v) return false; if (this.masterGain) this.masterGain.gain.value = this.settings.masterVolume * v; } // 跟著設定面板的音效音量
                 return true;
             }
 

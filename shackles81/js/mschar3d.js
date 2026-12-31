@@ -11,7 +11,11 @@
 
   const VS_H = 'attribute float aK; uniform float uT, uSw; varying float vK; varying vec3 vSP, vSN, vMX, vMY, vMZ;\n';
   const VS_B = `#include <begin_vertex>
-    vK = aK; vSP = position; vSN = normal; { mat3 vm = mat3(viewMatrix) * mat3(modelMatrix); vMX = normalize(vm[0]); vMY = normalize(vm[1]); vMZ = normalize(vm[2]); }
+    vK = aK; vSP = position; vSN = normal; { mat3 vm = mat3(viewMatrix) * mat3(modelMatrix);
+    #ifdef USE_SKINNING
+      vm = vm * mat3(skinMatrix);
+    #endif
+      vMX = normalize(vm[0]); vMY = normalize(vm[1]); vMZ = normalize(vm[2]); }
     #ifdef CH_SWAY
       if (aK > 2.5) { float k = uv.y * uv.y * uSw; transformed += k * vec3(sin(uT * 1.7 - uv.y * 5.0 + position.x * 6.0), 0.35 * sin(uT * 1.3 - uv.y * 4.0 + position.z * 5.0), cos(uT * 1.4 - uv.y * 4.5 + position.x * 4.0 + position.z * 3.0)); }
       else if (aK > 1.95) { float k = aK > 2.1 ? uv.y : uv.y * 4.0; k *= k * uSw * 0.8; transformed += k * vec3(sin(uT * 1.6 - uv.y * 22.0 + position.x * 9.0), 0.3 * sin(uT * 1.2 - uv.y * 16.0), cos(uT * 1.3 - uv.y * 19.0 + position.x * 7.0)); }
@@ -26,7 +30,7 @@
   };
 
   // ── 布、皮膚、毛髮（一支材質畫整個人）──
-  // emb 刺繡色、hem 下擺刺繡量、body 身上刺繡量；vein 血脈光、vw 粗細、vm 範圍；hot/warm 血脈色；sk 皮膚光滑度、sss 透光色、blotch 斑駁色；hair 光澤、hairC 高光色；env:[布,皮,髮]
+  // sm 皮膚平滑 0~1（女神、少年用）、lit 皮膚自帶的亮度；emb 刺繡色、hem 下擺刺繡量、body 身上刺繡量；vein 血脈光、vw 粗細、vm 範圍；hot/warm 血脈色；sk 皮膚光滑度、sss 透光色、blotch 斑駁色；hair 光澤、hairC 高光色；env:[布,皮,髮]
   const SRC_C = (u) => (sh) => {
     Object.assign(sh.uniforms, u); sh.vertexShader = VS_H + sh.vertexShader.replace('#include <begin_vertex>', VS_B);
     sh.fragmentShader = FS_H + M.XR_H + 'uniform vec3 uS, uEm, uVc, uVw, uSs, uBl, uHc, uEnv; uniform vec4 uEk, uVn, uHr; float kS, kH, kC, mEmb, mVn, mVs, mSt;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', M.XR_F)
@@ -41,21 +45,21 @@
         vec4 n1 = texture2D(uNz, vSP.xy * 0.8 + vSP.zz * vec2(0.6, 0.35));
         float hem = vK > 2.5 ? smoothstep(0.30, 0.95, vUv.y) : 0.0; mEmb = clamp(ca.a * (uEk.x * hem + uEk.y * smoothstep(0.40, 0.58, n1.r)), 0.0, 1.0) * kC;
         vec3 cc = diffuseColor.rgb * mix(0.45, 1.25, smoothstep(0.2, 0.85, ca.b)) * mix(0.80, 1.16, cb.b) * (0.78 + 0.44 * n1.r); cc = mix(cc, uEm, mEmb);
-        vec3 sc = diffuseColor.rgb * mix(0.50, 1.24, smoothstep(0.2, 0.8, sa.b)) * mix(0.78, 1.18, sb.b); sc = mix(sc, sc * uBl, smoothstep(0.42, 0.72, n1.r) * 0.75);
+        vec3 sc = diffuseColor.rgb * mix(mix(0.50, 1.24, smoothstep(0.2, 0.8, sa.b)) * mix(0.78, 1.18, sb.b), 1.0, uHr.z); sc = mix(sc, sc * uBl, smoothstep(0.42, 0.72, n1.r) * 0.75 * (1.0 - uHr.z * 0.6)); d2 *= 1.0 - 0.72 * uHr.z;
         mSt = texture2D(uNz, vec2(vUv.x * 1.1 + vSP.x * 1.9 + vSP.z * 1.3, vUv.y * 1.2)).r * 0.6 + texture2D(uNz, vec2(vUv.x * 3.7 + vSP.x * 5.0 + vSP.z * 4.0, vUv.y * 1.7 + 0.3)).r * 0.4; vec3 hc = diffuseColor.rgb * mix(1.0 - uHr.y, 1.0 + uHr.y, smoothstep(0.25, 0.75, mSt));
         diffuseColor.rgb = cc * kC + sc * kS + hc * kH; mDN = d1 * kC + d2 * kS; mMet = mEmb * uEk.z; mRgh = kC * mix(uEk.w, 0.36, mEmb) + kS * uS.z * (0.75 + 0.5 * sb.b) + kH * 0.52;
-        mVs = sa.a * kS; mVn = smoothstep(1.0 - uVn.y, 1.0, sa.a) * smoothstep(0.98 - uVn.z, 1.22 - uVn.z, n1.r + n1.g * 0.35 + 0.12) * kS; if (!gl_FrontFacing) diffuseColor.rgb *= 0.5; }`)
+        mVs = sa.a * kS * (1.0 - uHr.z); mVn = smoothstep(1.0 - uVn.y, 1.0, sa.a) * smoothstep(0.98 - uVn.z, 1.22 - uVn.z, n1.r + n1.g * 0.35 + 0.12) * kS; if (!gl_FrontFacing) diffuseColor.rgb *= 0.5; }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(mRgh, 0.06, 1.0);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mMet;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + (vMX * mDN.x + vMY * mDN.y + vMZ * mDN.z) * uVn.w * (gl_FrontFacing ? 1.0 : -1.0));')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 vd = normalize(vViewPosition); float nv = max(0.0, dot(normal, vd)), fr = pow(1.0 - nv, 3.0); vec3 wn = inverseTransformDirection(normal, viewMatrix); float bk = max(0.0, dot(wn, uKD) * 0.75 + 0.25), w2 = pow(1.0 - nv, 2.0);
-        totalEmissiveRadiance += uRmC * fr * uRm * (0.25 + 0.95 * bk) + uKC * w2 * bk * bk * uBk + diffuseColor.rgb * uSs * kS * (w2 * 0.6 + 0.10 + 0.20 * bk) + diffuseColor.rgb * (kC * w2 * w2 * 0.5 + uFi * (0.35 + 0.65 * nv));
+        totalEmissiveRadiance += uRmC * fr * uRm * (0.25 + 0.95 * bk) + uKC * w2 * bk * bk * uBk + diffuseColor.rgb * uSs * kS * (w2 * 0.6 + 0.10 + 0.20 * bk) + diffuseColor.rgb * kS * uHr.w * (0.5 + 0.5 * nv) + diffuseColor.rgb * (kC * w2 * w2 * 0.5 + uFi * (0.35 + 0.65 * nv));
         totalEmissiveRadiance += (mix(uVw, uVc, mVn * mVn) * mVn * 1.6 + uVw * mVs * mVs * 0.10) * uVn.x * (0.75 + 0.25 * sin(uT * 1.9 - vSP.y * 5.0));
         if (kH > 0.01) { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); vec2 ux = dFdx(vUv), uy = dFdy(vUv); vec3 T = dx * uy.x - dy * ux.x; float tl = length(T); if (tl > 1e-10) { T /= tl; vec3 L = normalize((viewMatrix * vec4(uKD + vec3(0.0, 0.35, 0.0), 0.0)).xyz), H = normalize(L + vd); float sf = (mSt - 0.5) * 0.7, a = dot(normalize(T + normal * (sf + 0.12)), H), b = dot(normalize(T + normal * (sf - 0.18)), H); totalEmissiveRadiance += (uHc * pow(sqrt(max(0.0, 1.0 - a * a)), 90.0) * 0.30 + diffuseColor.rgb * pow(sqrt(max(0.0, 1.0 - b * b)), 24.0) * 0.8) * uHr.x * kH * (0.30 + 0.70 * bk) * (0.2 + mSt); } }
         vec3 wr = inverseTransformDirection(reflect(-vd, normal), viewMatrix), en = textureCube(uCube, wr, 1.5 + 5.0 * roughnessFactor).rgb * uOn; totalEmissiveRadiance += en * (uEnv.x * kC * (0.05 + 0.45 * fr) + uEnv.y * kS * (0.05 + 0.75 * fr * (1.2 - roughnessFactor)) + uEnv.z * kH * (0.06 + 0.4 * fr)) + en * uEm * mEmb * 1.1; }`);
   };
-  const charMat = (o = {}) => { const e = o.env || [0.5, 0.6, 0.5]; return base(o, { uTx: TX.cloth, uSk: TX.skin, uS: { value: V3(o.cs || 2.3, o.ss || 2.6, un(o.sk, 0.55)) }, uEm: { value: col(un(o.emb, 0xc89a50)) }, uEk: { value: V4(un(o.hem, 0.9), un(o.body, 0.35), un(o.em, 0.75), un(o.rough, 0.88)) }, uVn: { value: V4(o.vein || 0, un(o.vw, 0.5), un(o.vm, 0.5), un(o.n, 0.9)) }, uVc: { value: col(un(o.hot, 0xffe0a0)) }, uVw: { value: col(un(o.warm, 0xff3a10)) }, uSs: { value: col(un(o.sss, 0xc04020)) }, uBl: { value: col(un(o.blotch, 0xffb0a0)) }, uHr: { value: V4(un(o.hair, 1), un(o.strand, 0.6), 0, 0) }, uHc: { value: col(un(o.hairC, 0xffffff)) }, uEnv: { value: V3(e[0], e[1], e[2]) } }, SRC_C); };
+  const charMat = (o = {}) => { const e = o.env || [0.5, 0.6, 0.5]; return base(o, { uTx: TX.cloth, uSk: TX.skin, uS: { value: V3(o.cs || 2.3, o.ss || 2.6, un(o.sk, 0.55)) }, uEm: { value: col(un(o.emb, 0xc89a50)) }, uEk: { value: V4(un(o.hem, 0.9), un(o.body, 0.35), un(o.em, 0.75), un(o.rough, 0.88)) }, uVn: { value: V4(o.vein || 0, un(o.vw, 0.5), un(o.vm, 0.5), un(o.n, 0.9)) }, uVc: { value: col(un(o.hot, 0xffe0a0)) }, uVw: { value: col(un(o.warm, 0xff3a10)) }, uSs: { value: col(un(o.sss, 0xc04020)) }, uBl: { value: col(un(o.blotch, 0xffb0a0)) }, uHr: { value: V4(un(o.hair, 1), un(o.strand, 0.6), o.sm || 0, o.lit || 0) }, uHc: { value: col(un(o.hairC, 0xffffff)) }, uEnv: { value: V3(e[0], e[1], e[2]) } }, SRC_C); };
 
   // ── 盔甲、兵器 ──
   // s 花紋幾倍、n 凹凸、eng 刻紋深淺、metal、rough、env 映天、wear 稜邊磨亮、pat 鏽色 pk 鏽量、glow 刻紋發光 gm 範圍 hot/warm
@@ -96,7 +100,7 @@
     for (const s of [-1, 1]) { const e = at(s * 0.37 * w, 0.165, 0.90), e2 = at(s * 0.25 * w, 0.115, 0.99), e3 = at(s * 0.48 * w, 0.24, 0.80); g.loft([[...e2, R * 0.012, R * 0.012, eye], [...e, R * 0.075, R * 0.055, tone(eye, 1.5)], [...e3, R * 0.012, R * 0.012, eye]], { seg: 8, sub: 3 });
       if (fang) { m.tuft(at(s * 0.24 * w, -0.44, 1.18), at(s * 0.27 * w, -0.98, 1.16), R * 0.105, fang, tone(fang, 1.15)); m.tuft(at(s * 0.52 * w, -0.44, 0.92), at(s * 0.56 * w, -0.80, 0.92), R * 0.08, fang, tone(fang, 1.15)); m.tuft(at(s * 0.08 * w, -0.42, 1.24), at(s * 0.08 * w, -0.64, 1.24), R * 0.06, fang, fang); m.tuft(at(s * 0.72 * w, -0.38, 0.62), at(s * 0.78 * w, -0.62, 0.62), R * 0.06, fang, fang); }
       if (horns) { const h = horns; m.loft([[...at(s * 0.46 * w, 0.62, 0.62), R * 0.17, R * 0.15, tone(c, 0.7)], [...at(s * 0.72 * w, 1.02 * h, 0.42), R * 0.15, R * 0.13, c], [...at(s * 0.98 * w, 1.42 * h, 0.02), R * 0.095, R * 0.085, tone(c, 1.3)], [...at(s * 0.92 * w, 1.82 * h, -0.42), R * 0.008, R * 0.008, c2]], { seg: 12, sub: 7, lobes: 6, amp: 0.06 }); }
-      m.loft([[...at(s * 0.72 * w, 0.36, 0.55), R * 0.05, R * 0.10, c2], [...at(s * 1.05 * w, 0.52, 0.30), R * 0.05, R * 0.13, c], [...at(s * 1.32 * w, 0.62, 0.0), R * 0.006, R * 0.006, c2]], { seg: 8, sub: 4 }); }
+      if (o.ears !== 0) m.loft([[...at(s * 0.72 * w, 0.36, 0.55), R * 0.05, R * 0.10, c2], [...at(s * 1.05 * w, 0.52, 0.30), R * 0.05, R * 0.13, c], [...at(s * 1.32 * w, 0.62, 0.0), R * 0.006, R * 0.006, c2]], { seg: 8, sub: 4 }); }
     for (let i = 0; i < mane; i++) { const a = lerp(0.12, 0.88, i / Math.max(1, mane - 1)) * PI, L = (1.55 + 0.35 * Math.sin(a) + 0.18 * (i % 2)) * (1 + rag * (hs(i, 3) - 0.5)); m.loft([[...at(Math.cos(a) * 0.80 * w, Math.sin(a) * 0.80, 0.42), R * 0.10, R * 0.07, c], [...at(Math.cos(a) * 1.10 * w, Math.sin(a) * 1.12, 0.05), R * 0.12, R * 0.06, tone(c, 1.15)], [...at(Math.cos(a) * L * w, Math.sin(a) * L, -0.55), R * 0.006, R * 0.006, c2]], { seg: 7, sub: 4 }); }
   }
   // 獸面吞肩＋一層層的臂甲

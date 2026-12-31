@@ -39,12 +39,12 @@
   const later = (kind, f) => { const t = rockTex(kind); if (t) f(t); else (wait[kind] = wait[kind] || []).push(f); };
 
   // ══ 岩石材質：三面投影、兩種尺度的凹凸、縫隙陰影、只有某幾區會發光的裂縫、映出真正天空的光澤 ══
-  // o：{ kind, s 大紋理幾公尺一片, s2 細節幾公尺一片, n 凹凸, glow 裂光強度, gw 裂縫寬 0~1, gm 哪些地方發光（越大越多）, hot, warm, env 映天, sky, rough, metal, rim, rimC, emissive, ei, top:[顏色, 量], flow 光往外流, heat 幾何自帶熱度, side, loc 會動的東西用：斑紋跟著物體走（倍率） }
+  // o：{ kind, s 大紋理幾公尺一片, s2 細節幾公尺一片, n 凹凸, glow 裂光強度, gw 裂縫寬 0~1, gm 哪些地方發光（越大越多）, hot, warm, env 映天, sky, rough, metal, rim, rimC, emissive, ei, top:[顏色, 量], flow 光往外流, heat 幾何自帶熱度, side, loc 會動的東西用：斑紋跟著物體走（倍率）, xr 擋在你前面時自動挖洞, fd 可以整個變半透明（m.fx.uFd.value 0..1，要一件一份材質）, ao 明暗斑駁的程度（0 素面～1） }
   function rockMat(o = {}) {
     const m = new THREE.MeshStandardMaterial({ color: o.color || 0xffffff, vertexColors: true, metalness: o.metal || 0, roughness: o.rough === undefined ? 0.92 : o.rough, side: o.side === undefined ? THREE.FrontSide : o.side, emissive: o.emissive || 0, emissiveIntensity: o.ei === undefined ? 0.4 : o.ei }), top = o.top || [0, 0];
-    const u = { uRT: { value: null }, uNz: { value: noi() }, uSc: { value: V3(1 / (o.s || 24), 1 / (o.s2 || 5.3), o.n === undefined ? 1 : o.n) }, uGl: { value: V3(o.glow || 0, o.gw === undefined ? 0.35 : o.gw, o.gm === undefined ? 0.5 : o.gm) }, uFl: { value: o.flow || 0 }, uHot: { value: col(o.hot || 0xffe8c0) }, uWarm: { value: col(o.warm || 0xff5010) }, uCube: { value: null }, uEnv: { value: o.env || 0 }, uRm: { value: o.rim || 0 }, uRmC: { value: col(o.rimC || 0xffffff) }, uTop: { value: col(top[0]) }, uTopK: { value: top[1] }, uHeat: { value: o.heat || 0 }, uT: K._fxTime, uOn: { value: 0 } }, xr = o.loc && window.MS3D; if (xr) u.uXr = xr.XR;
+    const u = { uRT: { value: null }, uNz: { value: noi() }, uSc: { value: V3(1 / (o.s || 24), 1 / (o.s2 || 5.3), o.n === undefined ? 1 : o.n) }, uGl: { value: V3(o.glow || 0, o.gw === undefined ? 0.35 : o.gw, o.gm === undefined ? 0.5 : o.gm) }, uFl: { value: o.flow || 0 }, uHot: { value: col(o.hot || 0xffe8c0) }, uWarm: { value: col(o.warm || 0xff5010) }, uCube: { value: null }, uEnv: { value: o.env || 0 }, uRm: { value: o.rim || 0 }, uRmC: { value: col(o.rimC || 0xffffff) }, uTop: { value: col(top[0]) }, uTopK: { value: top[1] }, uHeat: { value: o.heat || 0 }, uT: K._fxTime, uOn: { value: 0 }, uAo: { value: o.ao === undefined ? 1 : o.ao } }, xr = (o.loc || o.xr) && window.MS3D; if (xr) u.uXr = xr.XR; if (o.fd) u.uFd = { value: 1 };
     later(o.kind || 'rock', (t) => { u.uRT.value = t; u.uOn.value = 1; }); if (o.sky) o.sky.use((t) => { u.uCube.value = t; }); m.fx = u; m.extensions = { derivatives: true };
-    m.defines = Object.assign(m.defines || {}, { USE_UV: '' }); if (o.sky && o.env) m.defines.MS_ENV = ''; if (o.glow) m.defines.MS_GLOW = ''; if (MOB) m.defines.MS_LOW = ''; if (o.loc) m.defines.MS_LOCAL = o.loc.toFixed(2);
+    m.defines = Object.assign(m.defines || {}, { USE_UV: '' }); if (o.sky && o.env) m.defines.MS_ENV = ''; if (o.glow) m.defines.MS_GLOW = ''; if (MOB) m.defines.MS_LOW = ''; if (o.loc) m.defines.MS_LOCAL = o.loc.toFixed(2); if (o.fd) m.defines.MS_FD = '';
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = 'varying vec3 vMP, vMN, vMX, vMY, vMZ; varying vec2 vWG;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -52,7 +52,11 @@
         #ifdef USE_INSTANCING
           mat3 im = mat3(instanceMatrix); mm = mm * im; q += instanceMatrix[3].xyz * 0.37 / max(0.001, length(im[0]));
         #endif
-          vec3 sc = vec3(length(mm[0]), length(mm[1]), length(mm[2])); vMP = q * sc; vMN = normalize(nn / sc); mat3 vm = mat3(viewMatrix) * mm; vMX = normalize(vm[0]); vMY = normalize(vm[1]); vMZ = normalize(vm[2]);
+          vec3 sc = vec3(length(mm[0]), length(mm[1]), length(mm[2])); vMP = q * sc; vMN = normalize(nn / sc); mat3 vm = mat3(viewMatrix) * mm;
+        #ifdef USE_SKINNING
+          vm = vm * mat3(skinMatrix);
+        #endif
+          vMX = normalize(vm[0]); vMY = normalize(vm[1]); vMZ = normalize(vm[2]);
           vec4 wg = vec4(position, 1.0);
         #ifdef USE_INSTANCING
           wg = instanceMatrix * wg;
@@ -62,7 +66,7 @@
           vWG = (vMP.xz + vMP.yy * vec2(0.63, 0.37)) * MS_LOCAL;
         #endif
         }`);
-      if (xr) sh.fragmentShader = xr.XR_H + sh.fragmentShader.replace('#include <clipping_planes_fragment>', xr.XR_F); sh.fragmentShader = `uniform sampler2D uRT, uNz; uniform samplerCube uCube; uniform vec3 uSc, uGl, uHot, uWarm, uRmC, uTop; uniform float uEnv, uRm, uTopK, uFl, uT, uHeat, uOn; varying vec3 vMP, vMN, vMX, vMY, vMZ; varying vec2 vWG; vec3 mDN; float mCk, mMk, mHg, mGw;
+      if (xr) sh.fragmentShader = `#ifdef MS_FD\nuniform float uFd;\n#endif\n` + xr.XR_H + sh.fragmentShader.replace('#include <clipping_planes_fragment>', xr.XR_F + `\n#ifdef MS_FD\n if (uFd < 0.99 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > uFd) discard;\n#endif`); sh.fragmentShader = `uniform sampler2D uRT, uNz; uniform samplerCube uCube; uniform vec3 uSc, uGl, uHot, uWarm, uRmC, uTop; uniform float uEnv, uRm, uTopK, uFl, uT, uHeat, uOn, uAo; varying vec3 vMP, vMN, vMX, vMY, vMZ; varying vec2 vWG; vec3 mDN; float mCk, mMk, mHg, mGw;
         vec4 mTri(vec3 p, vec3 w, float k) { vec4 a = vec4(0.5, 0.5, 0.5, 0.0), b = a, c = a; a = texture2D(uRT, p.zy); b = texture2D(uRT, p.xz); c = texture2D(uRT, p.xy); vec3 x = a.xyz * 2.0 - 1.0, y = b.xyz * 2.0 - 1.0, z = c.xyz * 2.0 - 1.0; mDN += k * (w.x * vec3(0.0, x.y, x.x) + w.y * vec3(y.x, 0.0, y.y) + w.z * vec3(z.x, z.y, 0.0)); return a * w.x + b * w.y + c * w.z; }
       ` + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
@@ -72,7 +76,7 @@
         #else
           vec4 tb = mTri(vMP * uSc.y + 0.31, tw, 0.75);
         #endif
-          mHg = ta.b; mCk = ta.a; float ao = mix(0.34, 1.24, smoothstep(0.12, 0.78, ta.b)) * mix(0.62, 1.2, smoothstep(0.15, 0.85, tb.b)); diffuseColor.rgb *= ao * (0.62 + 0.62 * mc.r) * (0.8 + 0.4 * md.r); diffuseColor.rgb *= 1.0 - 0.55 * smoothstep(0.5, 1.0, ta.a);
+          mHg = ta.b; mCk = ta.a; float ao = mix(0.34, 1.24, smoothstep(0.12, 0.78, ta.b)) * mix(0.62, 1.2, smoothstep(0.15, 0.85, tb.b)); diffuseColor.rgb *= mix(1.0, ao * (0.62 + 0.62 * mc.r) * (0.8 + 0.4 * md.r) * (1.0 - 0.55 * smoothstep(0.5, 1.0, ta.a)), uAo);
           float up = normalize(vMN).y * 0.5 + 0.5; diffuseColor.rgb = mix(diffuseColor.rgb, uTop * (0.7 + 0.6 * tb.b), uTopK * smoothstep(0.62, 0.95, up) * smoothstep(0.30, 0.62, ta.b * 0.6 + mc.r * 0.5));
           mMk = smoothstep(1.02 - uGl.z, 1.30 - uGl.z, mc.r * 0.75 + md.g * 0.35 + 0.1); vec4 me = texture2D(uNz, vWG * 0.031 + 0.7); mGw = uGl.y * (0.35 + 1.1 * me.r * me.r + 0.35 * mMk); mMk *= 0.25 + 1.1 * smoothstep(0.3, 0.68, me.r); }`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>

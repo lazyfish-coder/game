@@ -23,6 +23,7 @@ window.GameAudio = (() => {
   let whiteNoiseBuf = null;
   let pinkNoiseBuf = null;
   const lastPlayedAt = {};
+  let airBus = null, duckG = null; // 音效庫走 airBus；配樂經過 duckG，大爆炸時暫時壓低
 
   function jitter(val, amount = 0.06) {
     return val * (1 + (Math.random() * 2 - 1) * amount);
@@ -36,19 +37,19 @@ window.GameAudio = (() => {
     return true;
   }
 
-  function buildReverbImpulse(c, duration = 1.15, decay = 3.2) {
+  function buildReverbImpulse(c, duration = 1.9, decay = 3.2) {
     const rate = c.sampleRate;
-    const length = Math.floor(rate * duration);
+    const length = Math.floor(rate * duration), pre = Math.floor(rate * 0.014);
     const impulse = c.createBuffer(2, length, rate);
     for (let ch = 0; ch < 2; ch++) {
       const data = impulse.getChannelData(ch);
       let lp = 0;
-      for (let i = 0; i < length; i++) {
-        const n = Math.random() * 2 - 1;
-        lp = lp * 0.8 + n * 0.2;
-        const env = Math.pow(1 - i / length, decay);
-        data[i] = lp * env * 0.35;
+      for (let i = pre; i < length; i++) {
+        const t = (i - pre) / (length - pre);
+        lp += (Math.random() * 2 - 1 - lp) * (0.42 * (1 - t) + 0.05); // 越後面高音越少，像真的大殿
+        data[i] = lp * Math.pow(1 - t, decay) * 0.32;
       }
+      for (let k = 0; k < 7; k++) data[pre + Math.floor(rate * (0.005 + Math.random() * 0.06))] += (Math.random() < 0.5 ? -1 : 1) * (0.3 - k * 0.03); // 牆面的早期反射
     }
     return impulse;
   }
@@ -112,7 +113,7 @@ window.GameAudio = (() => {
       reverbBus = ctx.createGain();
       reverbBus.gain.value = 0.16;
       const convolver = ctx.createConvolver();
-      convolver.buffer = buildReverbImpulse(ctx, 1.15, 3.2);
+      convolver.buffer = buildReverbImpulse(ctx);
 
       // 配樂走自己的壓縮與殘響，不會被戰鬥音效壓得忽大忽小
       bgmBus = ctx.createGain();
@@ -125,7 +126,8 @@ window.GameAudio = (() => {
       lp.connect(comp);
       sfxGain = ctx.createGain(); sfxGain.gain.value = volSfx;
       comp.connect(sfxGain); sfxGain.connect(masterGain);
-      bgmBus.connect(masterGain);
+      duckG = ctx.createGain(); bgmBus.connect(duckG); duckG.connect(masterGain);
+      airBus = ctx.createGain(); airBus.connect(comp);
       const limiter = ctx.createDynamicsCompressor(); // 音效與配樂疊加時防爆音
       limiter.threshold.value = -4; limiter.knee.value = 2; limiter.ratio.value = 20; limiter.attack.value = 0.002; limiter.release.value = 0.12;
       const trim = ctx.createGain(); trim.gain.value = 0.77; // 抵銷限制器的自動增益
@@ -488,8 +490,9 @@ window.GameAudio = (() => {
 
   // --------------------------------------------------------------------------
   // 各動作專屬音效（乾淨俐落、層次分明、絕不破音）
+  // 這些是合成音的舊版本：音效庫（js/sfx.js）還沒算好的那一下才會用到
   // --------------------------------------------------------------------------
-  return {
+  const api = {
     unlock() {
       const c = ensureContext();
       if (c && bgmEnabled && !muted) {
@@ -1267,4 +1270,84 @@ window.GameAudio = (() => {
       playSweptNoise({ duration: 0.38, startFreq: jitter(3400, 0.16), endFreq: 180, filterType: 'bandpass', Q: 1.4, volume: 0.28, pink: true, wet: 0.32 });
     }
   };
+
+  // --------------------------------------------------------------------------
+  // 音效庫接線：同一個動作，不同元素播不同聲音
+  // --------------------------------------------------------------------------
+  const SB = window.SfxBank && !window.SfxBank.off() ? window.SfxBank : null;
+  const voices = [], loops = {}, VOL = { cast: 0.85, swing: 0.8, hit: 0.75, boom: 0.95, big: 1.1 }, GAP = { cast: 150, swing: 60, hit: 48, boom: 60, big: 130 };
+  let ear = null, hand = null, loopTimer = 0; // ear()→[x, z, 右方向x, 右方向z]；hand：玩家正在打的那一下帶什麼元素
+  const clampN = (a, b, v) => Math.max(a, Math.min(b, v));
+  // 聲音在畫面左邊就偏左耳，遠的比較小聲
+  function spat(x, z) {
+    if (x === undefined || !ear) return [0, 1];
+    const e = ear(), dx = x - e[0], dz = z - e[1], d = Math.hypot(dx, dz);
+    return [clampN(-0.75, 0.75, (dx * e[2] + dz * e[3]) / (d + 14)), clampN(0.3, 1, 1.15 - d / 260)];
+  }
+  function duck(to, hold = 0.3) { // 大爆炸時音樂讓路
+    if (!duckG || !ctx) return; const t = ctx.currentTime, g = duckG.gain; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, 0.03); g.setTargetAtTime(1, t + hold, 0.45);
+  }
+  function playBuf(b, o) {
+    const c = ensureContext(); if (!c || !airBus) return;
+    if (voices.length >= 26) { const q = voices.shift(); try { q.g.gain.setTargetAtTime(0, c.currentTime, 0.02); q.s.stop(c.currentTime + 0.1); } catch (e) {} }
+    const s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + (o.t || 0); s.buffer = b; s.playbackRate.value = o.rate || 1; g.gain.value = o.v; s.connect(g); let n = g;
+    if (o.pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clampN(-0.85, 0.85, o.pan); g.connect(p); n = p; }
+    n.connect(airBus); s.start(t); if (o.cut) { g.gain.setTargetAtTime(0, t + o.cut, 0.05); s.stop(t + o.cut + 0.35); }
+    const q = { s, g, kind: o.kind, at: performance.now() }; voices.push(q); s.onended = () => { const i = voices.indexOf(q); if (i >= 0) voices.splice(i, 1); };
+  }
+  // 播放一個元素的一種聲音。el 元素（'c'＝共用）；o：v 音量、rate 快慢、x z 位置、t 延遲、cut 幾秒收掉、i 指定第幾種。回傳 false＝還沒算好
+  function el(name, kind, o = {}) {
+    if (!SB || muted || !volSfx) return Boolean(muted); const e = name === 'c' || SB.has(name) ? name : 'c', id = e + kind; if (!o.t && !allowPlay('s_' + id, GAP[kind] || 55)) return true;
+    let k = kind; const now = performance.now(); if (e !== 'c' && k === 'big' && voices.some((q) => q.kind === 'big' && now - q.at < 420)) k = 'boom'; // 連續大爆炸：後面幾下換中型的，才不會糊成一團
+    if (e === 'c' && VOL[k] && !SB.COM.includes(k)) return false; const b = SB.get(e, k, o.i) || (k === 'big' ? SB.get(e, 'boom') : null); if (!b) return false;
+    const same = voices.reduce((n, q) => n + (q.kind === k ? 1 : 0), 0), [pan, far] = spat(o.x, o.z);
+    playBuf(b, { v: (o.v || 1) * (e === 'c' ? 0.9 : VOL[k] || 0.9) * far / (1 + 0.24 * same), rate: (o.rate || 1) * jitter(1, 0.045), pan: o.pan === undefined ? pan || (Math.random() - 0.5) * 0.24 : o.pan, t: o.t, cut: o.cut, kind: k });
+    if (k === 'big' || k === 'heaven') duck(0.45); else if (k === 'boom' || k === 'slam') duck(0.72, 0.15); return true;
+  }
+  // 持續的聲音（噴火、沙暴、光束）：每幀叫一次，停下來 0.15 秒後自己淡掉
+  function hold(name, v = 1) {
+    if (!SB || muted || !SB.has(name)) return; const now = performance.now(); let L = loops[name]; if (L) { L.at = now; L.v = v; return; }
+    const b = SB.get(name, 'loop'), c = b && ensureContext(); if (!c || !airBus) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; s.loopEnd = b.loopTo || b.duration; g.gain.value = 0; s.connect(g); g.connect(airBus); s.start(c.currentTime, Math.random() * 2); loops[name] = L = { s, g, at: now, v };
+    if (!loopTimer) loopTimer = setInterval(() => { const n = performance.now(), t = ctx.currentTime; let any = 0; Object.keys(loops).forEach((k) => { const q = loops[k]; if (n - q.at > 160 || muted) { q.g.gain.setTargetAtTime(0, t, 0.12); q.s.stop(t + 0.7); delete loops[k]; } else { any = 1; q.g.gain.setTargetAtTime(q.v * 0.8, t, 0.08); } }); if (!any) { clearInterval(loopTimer); loopTimer = 0; } }, 50);
+  }
+  // 爆炸：依範圍大小挑小、中、大（R 公尺）
+  const blast = (name, R = 12, x, z, v = 1) => (R < 7 ? el(name, 'hit', { x, z, v, rate: 0.85 }) : R < 24 ? el(name, 'boom', { x, z, v, rate: clampN(0.85, 1.2, 1.28 - R / 55) }) : el(name, 'big', { x, z, v, rate: clampN(0.82, 1.08, 1.16 - R / 220) }));
+  const has = (e) => Boolean(e && SB && SB.has(e)), lastBig = {}, bigNow = (e) => { const n = performance.now(); if (n - (lastBig[e] || 0) < 1300) return false; lastBig[e] = n; return true; }; // 連著來的重擊：第一下最大聲，後面用中型的
+  // 動作 → 音效庫。參數最後可以帶元素；回傳 false 就改用上面的舊合成音
+  const NEW = {
+    swordSwing: (n = 0) => (has(hand) && n % 3 === 2 ? el(hand, 'swing', { v: 0.85 }) : el('c', 'swing', { i: n % 3 })),
+    hit: (heavy, e) => { const q = has(e) ? e : hand; if (has(q)) el(q, 'hit', { v: heavy ? 0.85 : 0.6 }); return el('c', heavy ? 'crit' : 'hit', { v: has(q) ? 0.6 : 0.85 }); },
+    swordWave: (e) => (has(e) ? el(e, 'swing') : el('c', 'wave')),
+    dash: () => el('c', 'dash'), playerHurt: () => el('c', 'hurt'),
+    bossCharge: (spinning, e) => (has(e) ? el(e, 'cast') : el('c', spinning ? 'chargeSpin' : 'charge')),
+    bossHeavySlam: (e, o) => (has(e) ? el(e, bigNow(e) ? 'big' : 'boom', o) : el('c', voices.some((q) => q.kind === 'slam' && performance.now() - q.at < 380) ? 'slam2' : 'slam', o)),
+    bossSlam: (e) => (has(e) ? el(e, 'boom') : el('blade', 'big')), bossSpin: () => { el('blade', 'swing'); return el('blade', 'swing', { t: 0.16, i: 1 }); },
+    levelUp: () => el('c', 'levelup'), bossVictory: () => el('c', 'victory'), heal: () => el('c', 'healing'), bellToll: () => el('c', 'bell', { v: 0.85 }),
+    wallSmash: (e) => (has(e) ? el(e, 'big') : el('c', 'crumble')), floorSmash: (e) => (has(e) ? el(e, 'boom') : el('c', 'crumble', { v: 0.9 })),
+    shackleBreak: () => { el('light', 'big', { t: 0.12, v: 0.8 }); return el('c', 'chain'); },
+    heavenSplitExplosion: (charge, e) => (has(e) ? el(e, charge ? 'cast' : 'big', charge ? { rate: 0.85 } : { v: 1.05 }) : el('c', charge ? 'heavenCharge' : 'heaven')),
+    wolfHowl: (roar) => (has(roar) ? el(roar, 'cast') : roar ? el('c', 'roar') : el('c', 'howl')), clawSlash: (heavy) => { if (heavy) el('beast', 'hit', { t: 0.08, v: 0.7 }); return el('beast', 'swing'); },
+    wolfBlink: () => el('c', 'dash', { rate: 1.2 }), wolfShatter: () => el('c', 'shatter'), wolfGodAvatar: () => el('beast', 'big'), wolfFrenzyBite: () => el('beast', 'boom', { rate: 1.15 }), wolfTransform: (on) => (on === false ? el('illus', 'swing') : el('beast', 'cast')),
+    ironPrison: () => el('metal', 'boom'), metalSpikesSummon: () => el('metal', 'cast', { v: 0.8, rate: 1.25 }), metalSpikeLaunch: () => el('sword', 'hit', { v: 0.32, rate: 1.25 }), goldBlockLaunch: () => el('metal', 'swing', { rate: 0.85 }), goldBlockImpact: (p = 1) => el('metal', p > 0.45 ? 'big' : 'boom'),
+    executionSlash: () => el('blade', 'boom'), bloodQiSlash: () => el('blade', 'swing', { rate: 1.15 }), pierceStrike: () => { el('sword', 'hit', { t: 0.05 }); return el('sword', 'swing', { rate: 1.15 }); },
+    myriadSwordsSummon: () => el('sword', 'cast'), summonFlyingSword: () => el('c', 'flight'), swordFlight: (on = true) => el('c', 'flight', on ? { rate: 1.1 } : { rate: 0.85, v: 0.7 }),
+    punchHit: (up) => el('c', up ? 'crit' : 'hit', { rate: 0.92 }), oraPunch: () => el('c', 'hit', { rate: 1.12 }), palmStrike: () => el('holy', 'boom', { v: 0.85 }), buddhaPalmSlam: () => el('holy', 'big'), qiBurst: () => el('wind', 'boom'), pillEnrage: () => el('beast', 'big', { v: 0.85 }),
+    toxicCloud: () => el('poison', 'boom', { v: 0.6 }), blackMistHiss: () => el('poison', 'boom', { v: 0.7 }), poisonWindHowl: () => el('poison', 'cast'), flyingVenomShot: () => el('poison', 'swing'), darkQiBlast: () => el('neg', 'boom'), corpseRise: () => el('earth', 'boom', { v: 0.65 }), summonAllyZombie: () => el('neg', 'cast', { v: 0.9, rate: 1.15 }), disguisePoof: () => el('illus', 'swing'),
+    waterSplash: () => el('water', 'hit', { rate: 0.9 }), waterBlade: (big) => (big ? el('water', 'boom') : el('water', 'swing')), tsunamiRoar: () => el('water', 'big'), waterBeamPulse: () => (has('water') && SB.get('water', 'loop') ? true : false), waterBeamBoom: () => el('water', 'hit', { v: 0.55 }), diveUnderwater: () => el('water', 'boom', { rate: 0.8 }),
+    tridentThrow: () => el('metal', 'swing', { rate: 1.15 }), tridentThrust: () => { el('metal', 'hit', { t: 0.06, v: 0.8 }); return el('metal', 'swing', { rate: 1.2 }); }, tridentCatch: () => el('metal', 'hit', { v: 0.4, rate: 1.3 }),
+    zhaoSwordWhirl: () => el('sword', 'swing', { v: 0.8 }), zhaoRedCleave: (wind) => (wind ? el('blade', 'cast') : el('blade', 'big')), zhaoGiantSwordDrop: (up) => (up ? el('sword', 'swing') : el('sword', 'big')), blinkFlash: () => el('c', 'dash', { rate: 1.3 }),
+    namelessSkySlash: () => el('sword', 'boom'), namelessGodSlash: (land) => (land ? el('sword', 'big') : el('sword', 'cast')), namelessMultiSlash: (n = 1) => { if (n === 3) el('sword', 'hit', { v: 0.8 }); return el('sword', 'swing', { v: 0.8, rate: 0.95 + n * 0.08 }); },
+    clockTick: (i = 0) => el('c', 'tick', { i }), fireRoar: () => el('fire', 'big', { v: 0.7, rate: 0.9 }), iceDragonRoar: () => { el('ice', 'boom', { t: 0.05, v: 0.7 }); return el('c', 'roar', { rate: 1.12 }); }, lightningStrike: () => el('thunder', 'boom'), tribulationThunder: () => el('thunder', 'big')
+  };
+  Object.keys(NEW).forEach((k) => { const old = api[k]; api[k] = (...a) => { if (SB && !muted && NEW[k](...a) !== false) return; if (old) old(...a); }; });
+  const dom0 = api.empressDomain; api.empressDomain = (stage, i) => { if (stage === 'shatter' && el('c', 'shatter')) return; if (stage === 'title') el('illus', 'boom', { v: 0.6 }); dom0(stage, i); };
+  const un0 = api.unlock; api.unlock = () => { un0(); if (SB && !muted) SB.need('c'); };
+  const ARG = { bossCharge: 1, heavenSplitExplosion: 1, hit: 1, bossHeavySlam: 0, swordWave: 0, floorSmash: 0, wallSmash: 0, bossSlam: 0 };
+  return Object.assign(api, {
+    el, hold, blast, duck,
+    snd: (e, k, ...a) => { if (k in ARG && a[ARG[k]] === undefined) { if (ARG[k] && !a.length) a.push(false); a[ARG[k]] = e; } if (api[k]) api[k](...a); }, // 招式資料裡寫 snd('bossHeavySlam')，元素自動補上
+    need: (e, kinds) => { if (SB && !muted && ctx && has(e)) SB.need(e, kinds); }, // 先把某個元素的聲音算好（打 Boss 前、裝上招式時）
+    setEar: (fn) => { ear = fn; }, setHand: (e) => { hand = e || null; }, sfxVolume: () => (muted ? 0 : volSfx),
+    sfxStats: () => (SB ? Object.assign(SB.stats(), { voices: voices.length, loops: Object.keys(loops) }) : null)
+  });
 })();

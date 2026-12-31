@@ -23,7 +23,7 @@ window.GameAudio = (() => {
   let whiteNoiseBuf = null;
   let pinkNoiseBuf = null;
   const lastPlayedAt = {};
-  let airBus = null, duckG = null; // 音效庫走 airBus；配樂經過 duckG，大爆炸時暫時壓低
+  let airBus = null, duckG = null, tsLp = null, tsOn = false; // 音效庫走 airBus；配樂經過 duckG，大爆炸時暫時壓低
 
   function jitter(val, amount = 0.06) {
     return val * (1 + (Math.random() * 2 - 1) * amount);
@@ -126,7 +126,7 @@ window.GameAudio = (() => {
       lp.connect(comp);
       sfxGain = ctx.createGain(); sfxGain.gain.value = volSfx;
       comp.connect(sfxGain); sfxGain.connect(masterGain);
-      duckG = ctx.createGain(); bgmBus.connect(duckG); duckG.connect(masterGain);
+      duckG = ctx.createGain(); bgmBus.connect(duckG); if (ctx.createBiquadFilter) { tsLp = ctx.createBiquadFilter(); tsLp.type = 'lowpass'; tsLp.frequency.value = 19000; tsLp.Q.value = 0.4; duckG.connect(tsLp); tsLp.connect(masterGain); } else duckG.connect(masterGain); // tsLp：時停的時候音樂像悶在水裡
       airBus = ctx.createGain(); airBus.connect(comp);
       const limiter = ctx.createDynamicsCompressor(); // 音效與配樂疊加時防爆音
       limiter.threshold.value = -4; limiter.knee.value = 2; limiter.ratio.value = 20; limiter.attack.value = 0.002; limiter.release.value = 0.12;
@@ -1285,8 +1285,9 @@ window.GameAudio = (() => {
     return [clampN(-0.75, 0.75, (dx * e[2] + dz * e[3]) / (d + 14)), clampN(0.3, 1, 1.15 - d / 260)];
   }
   function duck(to, hold = 0.3) { // 大爆炸時音樂讓路
-    if (!duckG || !ctx) return; const t = ctx.currentTime, g = duckG.gain; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, 0.03); g.setTargetAtTime(1, t + hold, 0.45);
+    if (!duckG || !ctx) return; const t = ctx.currentTime, g = duckG.gain; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, 0.03); g.setTargetAtTime(tsOn ? 0.4 : 1, t + hold, 0.45);
   }
+  function timeStop(on) { tsOn = on; if (!duckG || !ctx) return; const t = ctx.currentTime, g = duckG.gain; g.cancelScheduledValues(t); g.setTargetAtTime(on ? 0.4 : 1, t, on ? 0.06 : 0.25); if (tsLp) { const f = tsLp.frequency; f.cancelScheduledValues(t); f.setTargetAtTime(on ? 260 : 19000, t, on ? 0.05 : 0.22); } }
   function playBuf(b, o) {
     const c = ensureContext(); if (!c || !airBus) return;
     if (voices.length >= 26) { const q = voices.shift(); try { q.g.gain.setTargetAtTime(0, c.currentTime, 0.02); q.s.stop(c.currentTime + 0.1); } catch (e) {} }
@@ -1344,7 +1345,7 @@ window.GameAudio = (() => {
   const un0 = api.unlock; api.unlock = () => { un0(); if (SB && !muted) SB.need('c'); };
   const ARG = { bossCharge: 1, heavenSplitExplosion: 1, hit: 1, bossHeavySlam: 0, swordWave: 0, floorSmash: 0, wallSmash: 0, bossSlam: 0 };
   return Object.assign(api, {
-    el, hold, blast, duck,
+    el, hold, blast, duck, timeStop,
     snd: (e, k, ...a) => { if (k in ARG && a[ARG[k]] === undefined) { if (ARG[k] && !a.length) a.push(false); a[ARG[k]] = e; } if (api[k]) api[k](...a); }, // 招式資料裡寫 snd('bossHeavySlam')，元素自動補上
     need: (e, kinds) => { if (SB && !muted && ctx && has(e)) SB.need(e, kinds); }, // 先把某個元素的聲音算好（打 Boss 前、裝上招式時）
     setEar: (fn) => { ear = fn; }, setHand: (e) => { hand = e || null; }, sfxVolume: () => (muted ? 0 : volSfx),

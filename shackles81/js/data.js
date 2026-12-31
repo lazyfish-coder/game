@@ -430,7 +430,9 @@ window.GAME_DATA = (() => {
     sp_fire: { key: 'sp_fire', name: '特級・火', tier: 7, minBonus: 320, maxBonus: 360, color: '#ff8a2a', glow: 'rgba(255, 138, 42, 0.95)', isSpecial: true, decomposeExp: 260 },
     sp_sword: { key: 'sp_sword', name: '特級・劍', tier: 7, minBonus: 340, maxBonus: 380, color: '#93a8ff', glow: 'rgba(147, 168, 255, 0.95)', isSpecial: true, decomposeExp: 260 },
     sp_stone: { key: 'sp_stone', name: '特級・石', tier: 7, minBonus: 360, maxBonus: 400, color: '#f0b44e', glow: 'rgba(240, 180, 78, 0.95)', isSpecial: true, decomposeExp: 260 },
-    sp_jie: { key: 'sp_jie', name: '特級・界', tier: 7, minBonus: 400, maxBonus: 460, color: '#5cf0cc', glow: 'rgba(92, 240, 204, 0.95)', isSpecial: true, decomposeExp: 300 }
+    sp_jie: { key: 'sp_jie', name: '特級・界', tier: 7, minBonus: 400, maxBonus: 460, color: '#5cf0cc', glow: 'rgba(92, 240, 204, 0.95)', isSpecial: true, decomposeExp: 300 },
+    sp_time: { key: 'sp_time', name: '特級・時', tier: 7, minBonus: 440, maxBonus: 480, color: '#ffe9b0', glow: 'rgba(255, 226, 150, 0.95)', isSpecial: true, decomposeExp: 340 },
+    sp_space: { key: 'sp_space', name: '特級・空', tier: 7, minBonus: 460, maxBonus: 500, color: '#b0a2ff', glow: 'rgba(150, 132, 255, 0.95)', isSpecial: true, decomposeExp: 340 }
   };
 
   const GEAR_NAMES = {

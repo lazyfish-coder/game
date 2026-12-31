@@ -26384,7 +26384,7 @@
     mesh.position.set(pos.x, pos.y, pos.z);
     mesh.rotation.y = opts.rotY || 0;
     mesh.scale.setScalar(opts.scale || 1);
-    const e = { mesh, age: 0, life, opts };
+    const e = { mesh, age: 0, life, opts, ts: tsOn ? tsN : 0 };
     if (opts.follow) opts.follow(e);
     mesh.userData.anim(0, 0, simElapsed, opts);
     list.push(e);
@@ -26394,7 +26394,7 @@
   function updateEmpressVfx(dt, elapsed, list = empressVfx) {
     for (let i = list.length - 1; i >= 0; i--) {
       const e = list[i];
-      e.age += dt;
+      e.age += tsDt && e.ts === tsN ? tsDt : dt;
       if (e.age >= e.life) { _releaseEmpressMesh(e.mesh); list.splice(i, 1); continue; }
       if (e.opts.follow) e.opts.follow(e);
       e.mesh.userData.anim(e.age / e.life, e.age, elapsed, e.opts);
@@ -26438,8 +26438,8 @@
     if (player.dead) { if (hkHold.length || hkLater.length) clearHeroSkills(); } else if (Math.hypot(player.pos.x - hkLast.x, player.pos.z - hkLast.z) > 130) clearHeroSkills(false); // 傳送：留在原地的招式收掉，跟著人的繼續
     hkLast.x = player.pos.x; hkLast.z = player.pos.z; if (hkCam && (hkCam.t -= dt) <= 0) hkCam = null;
     dashGhosts.forEach((g) => { if (g.life > 0) { g.life -= dt; const k = Math.max(0, g.life / 0.36); if (g.mat.uniforms) g.mat.uniforms.uO.value = k * k * 0.9; g.G.visible = g.life > 0; } });
-    for (let i = hkLater.length - 1; i >= 0; i--) { const q = hkLater[i]; q.t -= dt; if (q.t <= 0) { hkLater.splice(i, 1); if (!player.dead) q.fn(); } }
-    for (let i = hkHold.length - 1; i >= 0; i--) { const h = hkHold[i]; h.t += dt; if (h.upd(dt, h.t, h.m) === false) { hkHold.splice(hkHold.indexOf(h), 1); _releaseEmpressMesh(h.m); } }
+    for (let i = hkLater.length - 1; i >= 0; i--) { const q = hkLater[i]; if (!q) continue; q.t -= dt; if (q.t <= 0) { hkLater.splice(i, 1); if (!player.dead) q.fn(); } } // 這一下可能打倒 Boss、把排隊的招式全清掉
+    for (let i = hkHold.length - 1; i >= 0; i--) { const h = hkHold[i]; if (!h) continue; h.t += dt; if (h.upd(dt, h.t, h.m) === false) { const k = hkHold.indexOf(h); if (k >= 0) { hkHold.splice(k, 1); _releaseEmpressMesh(h.m); } } }
   }
   function clearHeroSkills(all = true) {
     hkLater.length = 0; hkCam = null; for (let i = hkHold.length - 1; i >= 0; i--) if (all || !hkHold[i].fol) { _releaseEmpressMesh(hkHold[i].m); hkHold.splice(i, 1); }
@@ -27088,7 +27088,7 @@
   const _cineText = (t) => { const s = document.getElementById('cinema-subtitle'); if (s) s.textContent = t; };
   function startMammothCine(kind) {
     clearHeldInputs(); closeModals(); clearPlayerIceHand(); clearPlayerVoidCannon(); clearWindPressure(); clearUltimateCannon(); clearSkyPalms(); clearHeroSkills();
-    Object.assign(mammothCine, { active: true, kind, timer: 0, step: 0 });
+    player.msHold = player.msStop = 0; _tsSet(0); Object.assign(mammothCine, { active: true, kind, timer: 0, step: 0 });
     _cineBars(true);
     const b = mammothKingBoss;
     if (kind.startsWith('xue')) _xueCineStart(kind);
@@ -28698,7 +28698,7 @@
     const b = wuxiangBoss, S = b.S, y = b.arena.y, a = camCtrl.yaw, m = bossFxMesh('WxMount', _tjV(player.pos.x - Math.sin(a) * 21 * S, y, player.pos.z - Math.cos(a) * 21 * S), 5.6 * S); m.rotation.y = a; m.userData.anim(0, 0); player.swordFlight = false; player.flightAltOffset = 0; player.dashTimer = 0; player.iceKnockTimer = 0;
     wxPin = { mesh: m, x: player.pos.x, z: player.pos.z, y, t: b.cfg.skills.rulai.pin, T: b.cfg.skills.rulai.pin, age: 0, a, n: 0 }; _wxState('seal'); clearHeldInputs(); showToast('⛰️ 【五指山】壓住了你！連按攻擊鍵或 Shift 掙扎，可以提早脫困！', 'warn'); AUDIO.bellToll();
   }
-  function _wxStruggle() { if (tyPin) return _tyPinPress(); if (!wxPin) return false; if (performance.now() - (wxPin.last || 0) > 70) { wxPin.last = performance.now(); wxPin.t -= 0.45; wxPin.n++; AUDIO.hit(wxPin.n % 5 === 0); _wxShake(0.5); if (wxPin.n % 4 === 0) addFloatingText(_tjV(wxPin.x, wxPin.y + 5, wxPin.z), '💪 掙扎！', '#ffe08a', 20); } return true; }
+  function _wxStruggle() { if (player.msHold > 0) return true; if (tyPin) return _tyPinPress(); if (!wxPin) return false; if (performance.now() - (wxPin.last || 0) > 70) { wxPin.last = performance.now(); wxPin.t -= 0.45; wxPin.n++; AUDIO.hit(wxPin.n % 5 === 0); _wxShake(0.5); if (wxPin.n % 4 === 0) addFloatingText(_tjV(wxPin.x, wxPin.y + 5, wxPin.z), '💪 掙扎！', '#ffe08a', 20); } return true; }
 
   function updateWuxiangFx(dt, elapsed) {
     updateDivinePalms(dt, elapsed); updateDragonShoes(dt, elapsed); const b = wuxiangBoss; if (!b || !b.engaged) return; const sk = b.cfg.skills, S = b.S, C = b.arena || _wxArena(), gy = C.y, P = player.pos, alt = P.y - gy;
@@ -29786,7 +29786,7 @@
     const H = {
       LEN: MAM_CINE_LEN, AUDIO, cine: mammothCine, camCtrl, domain: playerDomainState, vel: sgVel, fxList: bossFxList, dragged: isDraggedInPlayerDomain, warm: _warmGroup, warmFx: _warmFx, fx: spawnBossVfx, mesh: bossFxMesh, rel: _mzRel, release: _releaseEmpressMesh,
       dodge: _wxDodge, cue: _wxCue, damagePlayer, knock: _mamKnock, shake: _tyShake, text: addFloatingText, toast: showToast, hud: updateHUD, bossHud: updateBossHUD, cineStart: startMammothCine, cineText: _cineText, inScene: _setEntityInScene, fill: _fillVitals, exp: gainExp, stones: gainSpiritStones,
-      orb: (p) => spawnLootOrb(p, DATA.rollBossDrop()), giveWeapon: _msGive, unlock: unlockAbility, save: markUnsaved, refresh: updateHUD, stats: getComputedStats, targets: _getAllAliveCombatTargets, endDomain: () => endPlayerDomainExpansion(true), placeAt: _shengPut, clean: () => { while (iceOrbs.length) _releaseEmpressMesh(iceOrbs.pop().mesh); }, go: _msGo, black: _hmBlack, setCam: (c) => { hkCam = c; }, worn: _worn, syncGear: syncPlayerEquipmentVisuals, at: _hkAt, consume: consumeEnergy, zone: (p) => (world.moodAt ? world.moodAt(p.x, p.z) : '')
+      orb: (p) => spawnLootOrb(p, DATA.rollBossDrop()), giveWeapon: _msGive, unlock: unlockAbility, save: markUnsaved, refresh: updateHUD, stats: getComputedStats, targets: _getAllAliveCombatTargets, endDomain: () => endPlayerDomainExpansion(true), placeAt: _shengPut, clean: () => { while (iceOrbs.length) _releaseEmpressMesh(iceOrbs.pop().mesh); }, go: _msGo, black: _hmBlack, setCam: (c) => { hkCam = c; }, worn: _worn, syncGear: syncPlayerEquipmentVisuals, at: _hkAt, consume: consumeEnergy, freeze: (s) => { player.msHold = s; }, stopWorld: (s) => { player.msStop = s; }, unfreeze: () => { player.msHold = player.msStop = 0; _tsSet(0); }, zone: (p) => (world.moodAt ? world.moodAt(p.x, p.z) : '')
     }, G = (k, f) => Object.defineProperty(H, k, { get: f, enumerable: true });
     G('player', () => player); G('state', () => state); G('world', () => world); G('scene', () => scene); G('camera', () => camera); G('trial', () => trial); G('duel', () => tyDuel); G('el', () => simElapsed); G('foe', () => musicFoe); G('mobs', () => mobs); H.mkMob = (cfg, key) => { const m = createMob(cfg, key); mobs.push(m); return m; };
     MSH.attach(H);
@@ -29802,15 +29802,22 @@
   }
   const _msTpTo = (dest) => { const [rid, bid] = dest.split('/'), r = window.MSW && window.MSW.get(rid); if (!r) return null; MSH.rec().open = 1; const b = bid && MSH.boss(bid); if (b) { const q = r.respawn(b.home.x, b.home.z); MSH.rec().seen[bid] = 1; return { x: q.x, z: q.z, ry: q.ry, msg: `${b.d.icon} 已傳送至【${r.name(b.home.x, b.home.z)}】！${b.maxHp.toLocaleString()} 血。` }; } const L = r.land(); return { x: L.x, z: L.z, ry: L.ry, msg: `🌌 已傳送至【${r.name(L.x, L.z)}】！` }; };
   // 青石鎮村口那條斷鎖：打完道祖就一直垂在那裡
+  // ══ 時停：1＝魔神停住你（只有魔神會動）、2＝你停住全世界。世界和魔神各有自己的時鐘，停住的那幾秒不往前走；停住期間才放出來的特效照常播 ══
+  let tsOn = 0, tsN = 0, tsW = 0, tsM = 0, tsDt = 0;
+  function _tsSet(k) { if (k === tsOn) return; const was = tsOn; tsOn = k; if (k) tsN++; const g = document.getElementById('game-root'); if (g && g.classList) { g.classList.toggle('ms-stop', k > 0); g.classList.toggle('ms-stop2', k === 2); } if (AUDIO.timeStop) AUDIO.timeStop(k > 0); if (was === 2 && MSH && MSH.unstop) MSH.unstop(); }
+  function _holdFrame(dt) { // 你被停住：世界、你、你的招式全部不動，只有魔神和他這段期間放出來的東西會動
+    _tsSet(1); player.msHold = Math.max(0, player.msHold - dt); simElapsed += dt; tsW += dt; world.update(1e-5, simElapsed - tsW, player.pos); if (window.Entities3D.tickBossFx) window.Entities3D.tickBossFx(simElapsed); _msTick(dt, simElapsed - tsM, 1e-5);
+    tsDt = dt; if (bossFxList.length) updateEmpressVfx(1e-5, simElapsed, bossFxList); tsDt = 0; _sfxTick(dt); updateCamera(dt); render2DOverlay(dt); hudSyncTimer += dt; if (hudSyncTimer >= 0.08) { hudSyncTimer = 0; updateHUD(); } if (!(player.msHold > 0)) _tsSet(0);
+  }
   let msChain = null, msMobQ = [], msMobT = 0; const _msChainAt = () => { const T = window.Hongmeng3D && window.Hongmeng3D.TREE; return T ? { x: T.x - 10.4, z: T.z + 1.1 } : null; };
-  function _msTick(dt, elapsed) {
+  function _msTick(dt, elapsed, gdt = dt) {
     if (!MSH || !MSH.H) return; if (msGoQ && ++msGoQ.n > 2) { const q = msGoQ, r = window.MSW.get(q.id); msGoQ = null; if (world.ensureMs) world.ensureMs(r); MSH.IDS.forEach((k) => { if (MSH.DEF[k].region === q.id) MSH.ready(MSH.boss(k)); }); if (r.prep) r.prep(); _hmBlack(0); _msGo(q.id); return; }
     const c = _msChainAt(), on = Boolean(c && _msOpen() && Math.hypot(c.x - player.pos.x, c.z - player.pos.z) < 260);
     if (on !== Boolean(msChain)) { if (on) { msChain = bossFxMesh('HmShackle', _tjV(c.x, world.getHeightAt(c.x, c.z), c.z), 1); msChain.rotation.y = -Math.PI / 2; } else msChain = _mzRel(msChain); }
     if (msChain) { const q = elapsed % 7; msChain.userData.set(1, q < 0.75 ? Math.sin(q / 0.75 * Math.PI) : 0, elapsed); }
     const r = _inMs() ? world.msAt(player.pos.x) : null; if (r && r.spawns && !r.queued) { r.queued = 1; msMobQ = r.spawns.map(([k, x, z]) => [k, r.x + x, r.z + z]); }
     if (msMobQ.length && (msMobT -= dt) <= 0) { msMobT = 0.06; const P = player.pos; let bi = 0, bd = 1e9; msMobQ.forEach((q, i) => { const d = Math.hypot(q[1] - P.x, q[2] - P.z); if (d < bd) { bd = d; bi = i; } }); const q = msMobQ.splice(bi, 1)[0]; if (DATA.ENEMIES[q[0]]) mobs.push(createMob({ x: q[1], z: q[2], v: msMobQ.length % 5 }, q[0])); }
-    MSH.update(dt, elapsed); if (window.MsGear) window.MsGear.tick(dt, elapsed);
+    MSH.update(dt, elapsed, gdt); if (window.MsGear) window.MsGear.tick(gdt, simElapsed);
   }
   function _msLabels(L) {
     if (!MSH || !MSH.H) return; const P = player.pos, c = _msChainAt(); if (c && msChain && Math.hypot(c.x - P.x, c.z - P.z) < 70) L(c.x, world.getHeightAt(c.x, c.z) + 7, c.z, '⛓️ 第八十二道枷鎖（靠近按 9，往上爬）', '#ffe0a0', 15);
@@ -38952,9 +38959,9 @@
   }
 
   function updateProjectilesAndVfx(dt, elapsed) {
-    if (window.Entities3D.tickBossFx) window.Entities3D.tickBossFx(elapsed);
+    if (window.Entities3D.tickBossFx) window.Entities3D.tickBossFx(elapsed - tsM);
     if (bossFxList.length) updateEmpressVfx(dt, elapsed, bossFxList);
-    _hkTick(dt);
+    _hkTick(tsDt || dt);
     updateVastOceanAndPanguAxe(dt, elapsed);
     const shotFoes = projectiles.length ? _getAllAliveCombatTargets() : [];
     for (let i = projectiles.length - 1; i >= 0; i--) {
@@ -45804,20 +45811,24 @@
         updateDomainExpandCutscene(dt, simElapsed);
         updateProjectilesAndVfx(dt, simElapsed);
         overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+      } else if (player.msHold > 0 && !player.dead && !isWorldPaused()) {
+        _holdFrame(dt);
       } else if (!isWorldPaused()) {
         if (_cineBarOn) _cineBars(false);
         trackVisitedWaypoints(dt); _domPrep(dt);
-        let effDt = dt;
-        if (worldSlowMoTimer > 0) {
+        let effDt = dt; const stop = player.msStop > 0 && !player.dead; player.msHold = 0; _tsSet(stop ? 2 : 0); tsDt = 0;
+        if (stop) {
+          player.msStop = Math.max(0, player.msStop - dt); effDt = 1e-5; tsDt = dt; tsW += dt; tsM += dt; // 你停住全世界：除了你，什麼都不動
+        } else if (worldSlowMoTimer > 0) {
           worldSlowMoTimer = Math.max(0, worldSlowMoTimer - dt);
           effDt = dt * 0.3;
         } else if ((player.timeSlowTimer || 0) > 0) {
           player.timeSlowTimer = Math.max(0, player.timeSlowTimer - dt);
           effDt = dt * 0.5; // ⏳ 時間之力【時間緩速】：整個世界變成 0.5 倍速，唯有玩家全速行動！
         }
-        simElapsed += effDt;
-        world.update(effDt, simElapsed, player.pos);
-        updatePlayer(worldSlowMoTimer > 0 ? dt * 0.72 : dt, simElapsed); _wySee();
+        simElapsed += stop ? dt : effDt;
+        world.update(effDt, simElapsed - tsW, player.pos);
+        updatePlayer(worldSlowMoTimer > 0 && !stop ? dt * 0.72 : dt, simElapsed); _wySee();
         if (_inHong()) _hmPlayer(dt); _wyTick(dt);
         updateMobs(effDt, simElapsed);
         syncDistantBossCulling(dt);
@@ -45880,7 +45891,7 @@
         if (!mammothCine.active) updateLingFx(effDt, simElapsed);
         if (!mammothCine.active && _bossShouldTick(hongBoss, 900, 900)) updateHongBoss(effDt, simElapsed);
         if (!mammothCine.active) updateHongFx(effDt, simElapsed);
-        if (!mammothCine.active) _msTick(effDt, simElapsed);
+        if (!mammothCine.active) _msTick(effDt, simElapsed - tsM, stop ? dt : effDt);
         if (!mammothCine.active) updateWindPressure(effDt);
         updatePlayerLightSlashes(dt);
         updatePlayerLightJet(dt, simElapsed);

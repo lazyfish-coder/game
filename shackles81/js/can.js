@@ -56,7 +56,7 @@
     inFrame(C, t, dt, el, b) { if (!C.n) { C.n = 1; C.pose('kneel', 30, { kneel: 1 }); C.text('「……又一個。斷了鎖，就以為自己贏了的人。」'); C.ev(3.2, () => { C.text('「我那個世界有七十二道鎖。我一道一道，全砍光了。」'); }); C.ev(4.4, () => C.pose('idle', 3, { kneel: 0 })); C.ev(6.0, () => { C.pose('wind', 7); C.text('「然後我才知道——鎖不是用來關我們的。是把外面那些東西，關在外面的。」'); }); C.ev(7.5, () => { C.pose('sweep', 24); C.snd('swordWave'); C.snd('bossHeavySlam'); C.shake(4); MO.fx('msSlash_blade', b.pos.x, b.pos.y + 7, b.pos.z, 0.8, { R: 34, rotY: b.rotY, tilt: 0.3 }); MO.fx('msRing_blade', b.pos.x, b.pos.y, b.pos.z, 1.2, { R: 90 }); C.title('刀魔', '砍光了自己世界的人', '#ff8a6a'); }); C.ev(9.2, () => C.pose('guard', 6)); } },
     outLen: 10.5, outCam: [[0, 0.3, 30, 5, 10], [4.2, -0.2, 20, 7, 8], [4.2, 0.9, 26, 3, 7, 1], [8, 0.5, 36, 9, 8], [10.5, 0.4, 60, 30, 6]],
     outFrame(C, t, dt, el, b) { if (!C.n) { C.n = 1; C.pose('roar', 10); C.text('「哈……好刀。」'); C.ev(1.2, () => { C.pose('kneel', 4); C.snd('bossHeavySlam'); C.shake(3); }); C.ev(3.0, () => C.text('「我砍到最後，什麼都沒剩下。你還有想守的東西嗎？」')); C.ev(5.6, () => { C.text('「……那就替我，砍下去。」'); C.snd('bellToll'); }); C.ev(7.4, () => { MO.fx('msPillar_blade', b.pos.x, b.pos.y, b.pos.z, 2.6, { R: 10, H: 130 }); C.snd('bossHeavySlam'); C.shake(3); }); } b.P.kneel = t < 1.2 ? 0 : C.sm((t - 1.2) / 0.6); if (t > 7.6) b.md.root.scale.setScalar(Math.max(0.01, 1 - C.sm((t - 7.6) / 1.6))); },
-    win: { exp: 2.4e8, stones: 5e8, weapon: 'can_dao', skill: 'ms_duanjie', text: '獲得專武【斷界魔刀】與招式【斷界一刀】！' }
+    win: { exp: 2.4e8, stones: 5e8, weapon: 'can_dao', skill: 'ms_duanjie', text: '獲得【特級・刀】專武【斷界魔刀】與招式【斷界一刀】！' }
   });
 
   // ══ 冰魔：飄在空中，用冰錐、鏡光、凍浪把你困住 ══
@@ -78,7 +78,7 @@
     inFrame(C, t, dt, el, b) { if (!C.n) { C.n = 1; C.pose('lotus', 30); C.text('一整片海，連浪都凍在半空。中間抱著膝蓋的那個影子，抬起了頭。'); C.ev(3.4, () => { C.pose('float', 3); C.text('「別怕冷。冷到底……就不會痛了。」'); }); C.ev(6.4, () => C.text('「我那個世界最後一個人，是在我懷裡凍住的。」')); C.ev(7.8, () => { C.pose('roar', 9); C.snd('bossHeavySlam'); C.shake(3); MO.fx('msRing_ice', b.pos.x, b.pos.y, b.pos.z, 1.4, { R: 110 }); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; MO.fx('msSpike_ice', b.pos.x + Math.cos(a) * 24, b.pos.y, b.pos.z + Math.sin(a) * 24, 2.4, { R: 8, H: 24 }); } C.title('冰魔', '抱著最後一個人，凍住的神', '#c8f0ff'); }); C.ev(9.4, () => C.pose('float', 4)); } },
     outLen: 10.5, outCam: [[0, 0.3, 36, 14, 18], [4.2, -0.1, 22, 14, 14], [4.2, 0.6, 18, 8, 12, 1], [8, 0.3, 30, 12, 12], [10.5, 0.2, 60, 34, 8]],
     outFrame(C, t, dt, el, b) { if (!C.n) { C.n = 1; C.pose('roar', 8); C.text('「……你的手，是熱的。」'); C.ev(1.4, () => { C.pose('limp', 2); C.snd('bellToll'); }); C.ev(3.4, () => C.text('「原來……還會暖啊。」')); C.ev(6.2, () => { C.text('她化成一場很輕的雪，落在你肩上，沒有融化。'); MO.fx('msBurst_ice', b.pos.x, b.pos.y + 8, b.pos.z, 2.4, { R: 26 }); MO.fx('msPillar_ice', b.pos.x, b.pos.y, b.pos.z, 2.8, { R: 9, H: 120 }); }); } b.P.fly = 0; b.air = -4.5 * C.sm((t - 1.4) / 1.6); if (t > 6.4) b.md.root.scale.setScalar(Math.max(0.01, 1 - C.sm((t - 6.4) / 1.8))); },
-    win: { exp: 2.8e8, stones: 6e8, weapon: 'can_bing', skill: 'ms_lingdu', text: '獲得專武【永凍冰魄】與招式【絕對零度】！' }
+    win: { exp: 2.8e8, stones: 6e8, weapon: 'can_bing', skill: 'ms_lingdu', text: '獲得【特級・冰】專武【永凍冰魄槍】與招式【絕對零度】！' }
   });
 
   // ══ 火魔：又大又重，跳過來砸、噴火、甩鎚、拉太陽下來 ══
@@ -100,7 +100,7 @@
     inFrame(C, t, dt, el, b) { if (!C.n) { C.n = 1; C.pose('kneel', 30, { kneel: 1 }); C.text('八條鎖鏈吊著一顆小太陽。底下跪著的人，在用胸口的火替它取暖。'); C.ev(3.4, () => C.text('「看見沒有！這是我世界的太陽！最後一顆！」')); C.ev(4.2, () => C.pose('idle', 4, { kneel: 0 })); C.ev(6.6, () => C.text('「我把天燒了，才換到這麼一點亮——誰都不准碰！」')); C.ev(8.2, () => { C.pose('roar', 12); C.snd('bossHeavySlam'); C.shake(5); MO.fx('msRing_fire', b.pos.x, b.pos.y, b.pos.z, 1.4, { R: 120 }); MO.fx('msPillar_fire', b.pos.x, b.pos.y, b.pos.z, 2, { R: 18, H: 120 }); C.title('火魔', '燒掉自己那片天的人', '#ffb870'); }); C.ev(10, () => C.pose('guard', 6)); } },
     outLen: 10.5, outCam: [[0, 0.3, 48, 8, 16], [4.4, -0.2, 34, 12, 13], [4.4, 0.8, 34, 5, 14, 1], [8, 0.4, 50, 14, 14], [10.5, 0.3, 80, 44, 20]],
     outFrame(C, t, dt, el, b) { if (!C.n) { C.n = 1; C.pose('roar', 10); C.text('「亮……再亮一點……」'); C.ev(1.3, () => { C.pose('kneel', 4); C.snd('bossHeavySlam'); C.shake(5); }); C.ev(3.6, () => C.text('「外面那麼黑……你走的時候，帶著它。」')); C.ev(6.4, () => { C.text('他把最後一團火塞進你手裡，自己慢慢暗了下去。'); MO.fx('msPillar_fire', b.pos.x, b.pos.y, b.pos.z, 2.8, { R: 12, H: 150 }); C.snd('bellToll'); }); } b.P.kneel = t < 1.3 ? 0 : C.sm((t - 1.3) / 0.7); if (t > 7) b.md.root.scale.setScalar(Math.max(0.01, 1 - C.sm((t - 7) / 1.8))); },
-    win: { exp: 3.2e8, stones: 7e8, weapon: 'can_huo', skill: 'ms_fenxing', text: '獲得專武【焚星重鎚】與招式【焚星墜】！' }
+    win: { exp: 3.2e8, stones: 7e8, weapon: 'can_huo', skill: 'ms_fenxing', text: '獲得【特級・火】專武【焚星重鎚】與招式【焚星墜】！' }
   });
 
   // ══ 劍魔：跟你差不多高，快到看不清 ══
@@ -124,7 +124,7 @@
     inFrame(C, t, dt, el, b) { if (!C.n) { C.n = 1; C.pose('idle', 30); C.text('滿山的斷劍裡，只有一個人還站著。他沒有回頭。'); C.ev(3.0, () => C.text('「拔劍。」')); C.ev(4.4, () => C.text('「這裡每一柄劍，都是跟我打過的人留下的。」')); C.ev(5.6, () => { C.pose('draw', 5); C.text('「三萬年了。你別太快倒下。」'); }); C.ev(7.0, () => { C.pose('sweep', 40); C.snd('swordWave'); C.snd('bossHeavySlam'); C.shake(3); [0, 1, 2].forEach((k) => MO.fx('msSlash_sword', b.pos.x, b.pos.y + 2.5 + k, b.pos.z, 0.8, { R: 30 - k * 5, rotY: b.rotY + k * 2, dir: k % 2 ? 1 : -1 })); MO.fx('msRing_sword', b.pos.x, b.pos.y, b.pos.z, 1.1, { R: 90 }); C.title('劍魔', '三萬年，沒有對手', '#c8d4ff'); }); C.ev(8.8, () => C.pose('guard', 6)); } },
     outLen: 10, outCam: [[0, 0.3, 15, 4, 4.6], [4, -0.2, 9, 4, 4], [4, 0.7, 11, 2.2, 3.8, 1], [8, 0.4, 16, 5, 4], [10, 0.3, 40, 24, 4]],
     outFrame(C, t, dt, el, b) { if (!C.n) { C.n = 1; C.pose('thrust', 14); C.text('他的劍停在你喉嚨前一寸。你的劍，已經到了。'); C.ev(1.8, () => { C.pose('kneel', 4); C.snd('bellToll'); }); C.ev(3.6, () => C.text('「……好。」')); C.ev(5.2, () => C.text('「這柄劍，從今天起，換你來等下一個人。」')); C.ev(7.2, () => { MO.fx('msPillar_sword', b.pos.x, b.pos.y, b.pos.z, 2.4, { R: 6, H: 130 }); C.snd('swordWave'); }); } b.P.kneel = t < 1.8 ? 0 : C.sm((t - 1.8) / 0.6); if (t > 7.4) b.md.root.scale.setScalar(Math.max(0.01, 1 - C.sm((t - 7.4) / 1.4))); },
-    win: { exp: 3.6e8, stones: 8e8, weapon: 'can_jian', skill: 'ms_guixu', text: '獲得專武【歸墟劍】與招式【萬劍歸墟】！' }
+    win: { exp: 3.6e8, stones: 8e8, weapon: 'can_jian', skill: 'ms_guixu', text: '獲得【特級・劍】專武【歸墟劍】與招式【萬劍歸墟】！' }
   });
 
   // ══ 石魔：九十五公尺的山。打腳、打他拍在地上的手；跪下來的時候打頭 ══
@@ -150,7 +150,7 @@
     outLen: 12, outCam: [[0, 0.3, 130, 20, 50], [4.6, -0.1, 90, 30, 40], [4.6, 0.85, 104, 9, 30, 1], [9, 0.5, 110, 30, 26], [12, 0.2, 180, 80, 20]],
     outFrame(C, t, dt, el, b) { if (!C.n) { C.n = 1; C.pose('roar', 5); C.text('（轟隆隆——）'); C.shake(6); C.ev(1.6, () => { C.pose('kneel', 2.4); }); C.ev(2.6, () => { C.shake(9); C.snd('bossHeavySlam'); MO.fx('msRing_stone', b.pos.x, b.pos.y, b.pos.z, 1.8, { R: 180, h: 7 }); }); C.ev(4.6, () => C.text('「……交……給……你……了……」')); C.ev(7.4, () => { C.text('山垮了。碎石底下，長出一株很小的草。'); C.shake(7); C.snd('bossHeavySlam'); for (let i = 0; i < 9; i++) C.ev(7.4 + i * 0.25, () => { const a = i * 2.4; MO.fx('msBurst_stone', b.pos.x + Math.cos(a) * 26, b.pos.y, b.pos.z + Math.sin(a) * 26, 2.2, { R: 24 }); }); }); } b.P.kneel = t < 1.6 ? 0 : C.sm((t - 1.6) / 1.4); if (t > 7.4) { b.air = -62 * Math.pow(C.sat((t - 7.4) / 3), 1.6); } else b.air = 0; },
     outEnd: (b) => { b.air = 0; },
-    win: { exp: 4.4e8, stones: 1e9, weapon: 'can_shi', skill: 'ms_bengshan', text: '獲得專武【鎮嶽】與招式【崩山】！' }
+    win: { exp: 4.4e8, stones: 1e9, weapon: 'can_shi', skill: 'ms_bengshan', text: '獲得【特級・石】專武【鎮嶽】與招式【崩山】！' }
   });
 
   // ══ 逆大千 ══

@@ -27157,7 +27157,7 @@
     spawnBossVfx('mamQuake', f, life, { mam: 1, r0: 8, v: sk.speed });
     mammothQuakes.push({ x: f.x, z: f.z, age: 0, life, hit: false }); AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.7);
   }
-  function _mamKnock(x, z, v) { const dx = player.pos.x - x, dz = player.pos.z - z, d = Math.hypot(dx, dz) || 1; player.iceKnockVel = player.iceKnockVel || new THREE.Vector3(); player.iceKnockVel.set(dx / d * v, 0, dz / d * v); player.iceKnockTimer = 0.4; }
+  function _mamKnock(x, z, v) { if (window.MsGear && window.MsGear.steady && window.MsGear.steady()) v *= 0.12; const dx = player.pos.x - x, dz = player.pos.z - z, d = Math.hypot(dx, dz) || 1; player.iceKnockVel = player.iceKnockVel || new THREE.Vector3(); player.iceKnockVel.set(dx / d * v, 0, dz / d * v); player.iceKnockTimer = 0.4; }
 
   // 場上持續物件（震波、冰面、裂冰、虎鯨、落海）；Boss 被冰封或暫停出招時也要更新
   function updateMammothKingFx(dt, elapsed) {
@@ -29737,7 +29737,7 @@
       dodge: _wxDodge, cue: _wxCue, damagePlayer, knock: _mamKnock, shake: _tyShake, text: addFloatingText, toast: showToast, hud: updateHUD, bossHud: updateBossHUD, cineStart: startMammothCine, cineText: _cineText, inScene: _setEntityInScene, fill: _fillVitals, exp: gainExp, stones: gainSpiritStones,
       orb: (p) => spawnLootOrb(p, DATA.rollBossDrop()), giveWeapon: _msGive, unlock: unlockAbility, save: markUnsaved, refresh: updateHUD, stats: getComputedStats, targets: _getAllAliveCombatTargets, endDomain: () => endPlayerDomainExpansion(true), placeAt: _shengPut, clean: () => { while (iceOrbs.length) _releaseEmpressMesh(iceOrbs.pop().mesh); }, go: _msGo, black: _hmBlack, setCam: (c) => { hkCam = c; }, worn: _worn, syncGear: syncPlayerEquipmentVisuals, at: _hkAt, consume: consumeEnergy, zone: (p) => (world.moodAt ? world.moodAt(p.x, p.z) : '')
     }, G = (k, f) => Object.defineProperty(H, k, { get: f, enumerable: true });
-    G('player', () => player); G('state', () => state); G('world', () => world); G('scene', () => scene); G('camera', () => camera); G('trial', () => trial); G('duel', () => tyDuel); G('el', () => simElapsed);
+    G('player', () => player); G('state', () => state); G('world', () => world); G('scene', () => scene); G('camera', () => camera); G('trial', () => trial); G('duel', () => tyDuel); G('el', () => simElapsed); G('foe', () => musicFoe);
     MSH.attach(H);
   }
   function _msGive(id) { // 專武：第一次拿到，比手上的強就直接換上
@@ -35883,6 +35883,7 @@
       return;
     }
 
+    if (amount > 0 && window.MsGear && window.MsGear.guard) amount = window.MsGear.guard(amount); // 專武的特級屬性：減傷、挨打後的變化
     player.hp -= amount;
     if (window.HitFeel) window.HitFeel.hurt(amount / Math.max(1, player.hp + amount));
     player.hurtFlash = 0.25;
@@ -40963,9 +40964,10 @@
 
   // 選曲：Boss 戰依 Boss 換曲、半血後加強；平時依所在地區換曲（待滿 2.5 秒才換，避免在邊界來回切）
   let musicZone = 'qingshi', musicWant = '', musicWantAt = 0, musicLabel = '', musicBoss = false;
+  let musicFoe = null; // 目前交戰的 Boss
   function syncMusic(hit) {
     if (!AUDIO.setMusic) return;
-    musicBoss = Boolean(hit);
+    musicBoss = Boolean(hit); musicFoe = hit ? hit[1] : null;
     if (hit) AUDIO.setMusic(hit[2], hit[1].hp < hit[1].maxHp * 0.5);
     else {
       const z = world && world.moodAt && player && window.GameMusic ? (window.GameMusic.ZONE[world.moodAt(player.pos.x, player.pos.z)] || window.GameMusic.ZONE[String(world.moodAt(player.pos.x, player.pos.z)).split('_')[0]]) || musicZone : musicZone, now = performance.now();
@@ -41947,6 +41949,7 @@
     const fixIt = (it) => {
       if (!it) return;
       if (it.rarity === 'rainbow') it.rarity = 'artifact';
+      if (it.isMsWeapon && DATA.createMsWeapon) { const n = DATA.createMsWeapon(it.isMsWeapon); if (n) { it.rarity = n.rarity; it.desc = n.desc; it.name = n.name; } } // 舊存檔的專武是彩色，換成各自的特級
       if (!it.rarity || !_getRarity(it.rarity)) it.rarity = 'common';
       if (!DATA.EQUIP_SLOTS[it.slot]) it.slot = 'accessory';
       if (typeof it.bonus !== 'number') it.bonus = 10;
@@ -42024,6 +42027,7 @@
           </div>
         </div>
         ${item.isRelic || item.isZhuxianSwords ? `<div class="gear-desc">${item.desc}</div>` : ''}
+        ${item.isMsWeapon && window.MsGear ? window.MsGear.card(item.isMsWeapon) : ''}
         ${item.slot === 'weapon' && item.rarity === 'mythic' && !item.isTrident ? `<div class="gear-desc" style="color:#ff8f8f;">⚡ 神話劍技：每次揮劍必斬出赤金劍氣貫穿敵人 ｜ ✨ 背後浮現護道小金人（純特效）</div>` : ''}
         ${item.slot === 'weapon' && item.rarity === 'legendary' ? `<div class="gear-desc" style="color:#ffe27a;">✨ 傳說外觀：裝備後背後浮現【護道小金人】（純特效）</div>` : ''}
         <div class="gear-actions">${actions}</div>

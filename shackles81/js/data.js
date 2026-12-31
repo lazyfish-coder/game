@@ -423,7 +423,13 @@ window.GAME_DATA = (() => {
       glow: 'rgba(255, 106, 43, 0.96)',
       isFireSpecial: true,
       decomposeExp: 200
-    }
+    },
+    // 第二部專武：一把一種元素、一種顏色（樣式在 css/style.css 的 rarity-sp_*，外觀色表在 entities3d.js）
+    sp_blade: { key: 'sp_blade', name: '特級・刀', tier: 7, minBonus: 300, maxBonus: 330, color: '#ff5a3c', glow: 'rgba(255, 90, 60, 0.95)', isSpecial: true, decomposeExp: 260 },
+    sp_ice: { key: 'sp_ice', name: '特級・冰', tier: 7, minBonus: 300, maxBonus: 340, color: '#6fd4ff', glow: 'rgba(111, 212, 255, 0.95)', isSpecial: true, decomposeExp: 260 },
+    sp_fire: { key: 'sp_fire', name: '特級・火', tier: 7, minBonus: 320, maxBonus: 360, color: '#ff8a2a', glow: 'rgba(255, 138, 42, 0.95)', isSpecial: true, decomposeExp: 260 },
+    sp_sword: { key: 'sp_sword', name: '特級・劍', tier: 7, minBonus: 340, maxBonus: 380, color: '#93a8ff', glow: 'rgba(147, 168, 255, 0.95)', isSpecial: true, decomposeExp: 260 },
+    sp_stone: { key: 'sp_stone', name: '特級・石', tier: 7, minBonus: 360, maxBonus: 400, color: '#f0b44e', glow: 'rgba(240, 180, 78, 0.95)', isSpecial: true, decomposeExp: 260 }
   };
 
   const GEAR_NAMES = {
@@ -518,7 +524,7 @@ window.GAME_DATA = (() => {
   function rollEquipment(rarityKey, forcedSlot) {
     const r = RARITIES[rarityKey] || RARITIES.common;
     const slot = forcedSlot || SLOT_KEYS[randInt(0, SLOT_KEYS.length - 1)];
-    const pool = GEAR_NAMES[slot][r.key];
+    const pool = GEAR_NAMES[slot][r.key] || GEAR_NAMES[slot].mythic; // 神器、特級沒有隨機名單，借神話的
     const name = pool[randInt(0, pool.length - 1)];
     const bonus = randInt(r.minBonus, r.maxBonus);
     return {

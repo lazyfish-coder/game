@@ -185,7 +185,7 @@
     const e = document.getElementById('seal-hud'); if (e) { const on = SE.lv > 0 || SE.buff > 0; if (e._on !== on) { e._on = on; e.classList.toggle('hidden', !on); } if (on) { const a = e.querySelector('b'), i = e.querySelector('i'), t = SE.lv ? `⛓️ ${LV[SE.lv].n}　蓄勢 ${Math.round(SE.c * 100)}%` : `💥 解放中　${SE.buff.toFixed(0)} 秒`; if (a && a.textContent !== t) a.textContent = t; if (i) i.style.width = `${Math.round((SE.lv ? SE.c : SE.buff / 12) * 100)}%`; e.classList.toggle('full', SE.lv > 0 && SE.c >= 1); } }
   }
   // 給 getComputedStats 用
-  const statMul = () => (SE.lv ? { atk: LV[SE.lv].atk, hp: LV[SE.lv].hp } : SE.buff > 0 ? { atk: SE.bk, hp: 1 } : null), reward = () => (SE.lv ? LV[SE.lv].re : SE.buff > 0 ? 1.5 : 1);
+  const statMul = () => { const g = window.MsGear && window.MsGear.spAtk ? window.MsGear.spAtk() : 1, s = SE.lv ? { atk: LV[SE.lv].atk, hp: LV[SE.lv].hp } : SE.buff > 0 ? { atk: SE.bk, hp: 1 } : null; return g === 1 ? s : { atk: (s ? s.atk : 1) * g, hp: s ? s.hp : 1 }; }, reward = () => (SE.lv ? LV[SE.lv].re : SE.buff > 0 ? 1.5 : 1);
 
   // ══ 過場：msin:<Boss> 登場、msout:<Boss> 倒下、msgo:<地區> 抵達 ══
   // 鏡頭用關鍵影格：[秒, 方位角, 距離, 高, 看向的高度, 1＝直接切]，以 C.o 為中心，方位角 0＝在他正前方
@@ -209,7 +209,7 @@
   }
   function win(b) {
     const m = rec(), first = !m.d[b.id], w = b.d.win || {}; m.d[b.id] = (m.d[b.id] || 0) + 1; H.fill(); if (w.exp) H.exp(w.exp, b.d.name); if (w.stones) H.stones(w.stones, b.home); for (let i = 0; i < 3; i++) H.orb(V(b.home.x + rnd(-6, 6), b.home.y + 1, b.home.z + rnd(-6, 6)));
-    if (first && w.weapon) H.giveWeapon(w.weapon); if (first && w.skill) H.unlock(w.skill, true); H.toast(`🏆 擊敗【${b.d.name}】！${first && w.text ? w.text : `獲得 ${(w.exp || 0).toLocaleString()} 經驗`}`, 'gold'); if (w.on) w.on(first); H.save(); H.hud(); if (first) H.refresh();
+    if (first && w.weapon) H.giveWeapon(w.weapon); if (first && w.skill) H.unlock(w.skill, true); H.toast(`🏆 擊敗【${b.d.name}】！${first && w.text ? w.text : `獲得 ${(w.exp || 0).toLocaleString()} 經驗`}`, 'gold'); const g = first && w.weapon && window.MsGear && window.MsGear.W[w.weapon]; if (g && g.sp) H.toast(`◆ ${window.GAME_DATA.RARITIES[window.GAME_DATA.createMsWeapon(g.id).rarity].name}【${g.name}】特級屬性・${g.sp.n}：${g.sp.d}`, 'gold'); if (w.on) w.on(first); H.save(); H.hud(); if (first) H.refresh();
   }
 
   // ══ 每格 ══

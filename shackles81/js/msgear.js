@@ -5,9 +5,9 @@
   const W = {}, SK = {}; let H = null; const use = (el) => { if (window.MS3D && window.MS3D.use && el) window.MS3D.use(el); };
 
   // ══ 登記 ══
-  // 武器：{ id, name, bonus, from 出處, desc, el, build()→Object3D（沿 +z、握點在原點）, scale, y, slash:[外,內], anim(o,秒,揮), swing(C,n) }
-  const weapon = (d) => { W[d.id] = d; return d; };
-  D.createMsWeapon = (id) => { const d = W[id]; return d ? { id: 'relic_' + id, name: d.name, slot: 'weapon', rarity: 'artifact', bonus: d.bonus, isMsWeapon: id, locked: true, desc: `【魔神專武・彩色】擊敗【${d.from}】獲得（攻擊 +${d.bonus}%）！${d.desc}` } : null; };
+  // 武器：{ id, name, bonus, from 出處, desc, el, build()→Object3D（沿 +z、握點在原點）, scale, y, slash:[外,內], anim(o,秒,揮), swing(C,n), sp 特級屬性（見下方） }
+  const weapon = (d) => { W[d.id] = d; return d; }, rk = (d) => (D.RARITIES['sp_' + d.el] ? 'sp_' + d.el : 'artifact'); // 專武都是「特級・元素」
+  D.createMsWeapon = (id) => { const d = W[id]; return d ? { id: 'relic_' + id, name: d.name, slot: 'weapon', rarity: rk(d), bonus: d.bonus, isMsWeapon: id, locked: true, desc: `【${D.RARITIES[rk(d)].name}・魔神專武】擊敗【${d.from}】獲得（攻擊 +${d.bonus}%）！${d.sp ? `【${d.sp.n}】${d.sp.d}` : ''}${d.desc}` } : null; };
   // 招式：{ id, name, icon, cat, cost, cd, mult, desc, info, el, dur, cam:{d,h,f,up,far}, shout, col, warm:[特效], ghost:{mesh:'CanDao',S}, start(C), tick(C,t,dt), end(C) }
   const skill = (d) => { SK[d.id] = d; D.ABILITIES[d.id] = { id: d.id, name: d.name, icon: d.icon, category: d.cat || '魔神絕學', costText: `耗${d.cost}·${d.mult}倍基傷·CD${d.cd}s`, desc: d.desc }; return d; };
 
@@ -31,8 +31,22 @@
     const d = worn(), pl = H.player, md = pl.meshData, elb = md && md.armR && md.armR.elbow, on = Boolean(d && !pl.dead && elb && !H.duel); if (hand && (!on || hand.d !== d || hand.elb !== elb)) { hand.g.visible = false; if (hand.elb) hand.elb.remove(hand.g); if (hand.d.off) hand.d.off(); hand = null; if (H.syncGear) H.syncGear(); }
     if (!on) { last = pl.attackTimer || 0; return; } if (!hand) { use(d.el); let o = built[d.id]; if (!o) { o = built[d.id] = d.build(); } const g = new THREE.Group(), t = new THREE.Group(); t.rotation.y = PI / 2; o.rotation.set(-PI / 2, 0, 0); o.scale.setScalar(d.scale || 2.2); o.position.set(0, d.y || 0.36, 0); t.add(o); g.add(t); elb.add(g); hand = { d, g, o, elb }; }
     const sg = md.swordGroup, sw = pl.attackTimer > 0 ? 1 : 0; hand.g.visible = true; if (sg) { hand.g.position.copy(sg.position); hand.g.rotation.set(sg.rotation.x, 0, 0); } HIDE.forEach((k) => { if (md[k]) md[k].visible = false; }); md.weaponSlashColor = d.slash[0]; md.weaponSlashInnerColor = d.slash[1]; if (d.anim) d.anim(hand.o, el, sw, dt);
-    const swing = pl.attackTimer > last; last = pl.attackTimer || 0; if (!swing || H.cine.active) return; nSw++; d.swing(ctx(d), nSw);
+    const swing = pl.attackTimer > last; last = pl.attackTimer || 0; if (!swing || H.cine.active) return; nSw++; const C = ctx(d), q = d.sp; if (q && q.cut) q.cut(C); d.swing(C, nSw);
+    if (q && q.hit) { const L = near(q.R || 14); if (L.length) { spT = 6; q.hit(L, C); } }
   }
+
+  // ══ 特級屬性：每把專武一種，拿在手上就有效 ══
+  // 武器的 sp：{ n 名稱, d 說明, R 揮一下算打中多遠以內, cut(C) 出手前, hit(L, C) 打中（L 由近到遠，魔神優先）, atk(H, 對手)→攻擊倍率, guard(傷害)→實際傷害, hurt() 挨打後, steady 打不退, tick(dt, H), hud(攻擊倍率)→[文字, 0~1], off() 收起武器 }
+  let spT = 0, spOn = null, spHud = ''; const sp = () => { if (!MO.H) return null; H = MO.H; const w = H.duel ? null : worn(); return w && w.sp ? w.sp : null; }, foe = () => MO.cur() || (H.foe && H.foe.alive ? H.foe : null);
+  const spAtk = () => { const q = sp(); return q && q.atk ? q.atk(H, foe()) : 1; }, steady = () => { const q = sp(); return Boolean(q && q.steady); };
+  const guard = (d) => { const q = sp(); if (!q) return d; spT = 6; const v = q.guard ? Math.max(1, Math.round(q.guard(d))) : d; if (q.hurt) q.hurt(); return v; };
+  function spTick(dt) {
+    const q = sp(); if (q !== spOn) { if (spOn && spOn.off) spOn.off(); spOn = q; } if (q && q.tick) q.tick(dt, H); spT -= dt; const e = document.getElementById('sp-hud'); if (!e) return;
+    const on = Boolean(q && q.hud && !H.player.dead && !H.cine.active && (spT > 0 || foe())), w = on ? worn() : null, h = on ? q.hud(q.atk ? q.atk(H, foe()) : 1) : null, k = on ? h[0] + Math.round(h[1] * 40) : ''; if (k === spHud) return; spHud = k; e.classList.toggle('hidden', !on); if (!on) return;
+    const b = e.querySelector('b'), i = e.querySelector('i'); if (b) b.textContent = h[0]; if (i) i.style.width = `${Math.round(sat(h[1]) * 100)}%`; if (e.style && e.style.setProperty) e.style.setProperty('--c', D.RARITIES[rk(w)].color); e.classList.toggle('full', h[1] >= 1);
+  }
+  // 行囊卡片上的說明
+  const card = (id) => { const d = W[id]; return d ? `<div class="gear-desc gear-sp">${d.sp ? `<b>◆ 特級屬性【${d.sp.n}】</b><span>${d.sp.d}</span>` : ''}<b>◆ 專武招式</b><span>${d.desc}</span></div>` : ''; };
   const ctx = (d) => { const p = H.player.pos, a = H.player.rotY, atk = H.stats().attack; return { H, d, x: p.x, y: p.y, z: p.z, a, atk, near, hurt, freeze, fx, gy, shoot, straight, V, sm, sat, at: H.at, fwd: (k, b = 0) => ({ x: p.x + Math.sin(a + b) * k, z: p.z + Math.cos(a + b) * k }), snd: (k, ...q) => H.AUDIO[k] && H.AUDIO[k](...q), shake: (v) => H.shake(v), area: (x, z, R, k, soft = 1, f) => near(R, 99, x, z).forEach((T) => { hurt(T, atk * k, soft); if (f) f(T); }) }; };
 
   // ══ 招牌招式 ══
@@ -52,9 +66,9 @@
   let lx = 0, lz = 0, prep = 3;
   function tick(dt, el) {
     if (!MO.H) return; H = MO.H; const pl = H.player, c = cds(); for (const k in c) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt); if (pl.dead || Math.hypot(pl.pos.x - lx, pl.pos.z - lz) > 220) clear(); lx = pl.pos.x; lz = pl.pos.z; if (H.duel) { if (run.length || fly.length) clear(); }
-    holdTick(dt, el); for (let i = fly.length - 1; i >= 0; i--) { const o = fly[i]; if (!o) continue; o.t += dt; if ((o.upd || straight)(o, dt) === false) { const k = fly.indexOf(o); if (k >= 0) { H.rel(o.mesh); fly.splice(k, 1); } } } // 打中的瞬間可能觸發過場而整批清掉
+    holdTick(dt, el); spTick(dt); for (let i = fly.length - 1; i >= 0; i--) { const o = fly[i]; if (!o) continue; o.t += dt; if ((o.upd || straight)(o, dt) === false) { const k = fly.indexOf(o); if (k >= 0) { H.rel(o.mesh); fly.splice(k, 1); } } } // 打中的瞬間可能觸發過場而整批清掉
     for (let i = run.length - 1; i >= 0; i--) { const o = run[i]; if (!o) continue; const C = o.C; C.t += dt; while (C.q.length && C.q[0].t <= C.t) C.q.shift().fn(); if (C.dead) continue; if (o.d.tick) o.d.tick(C, C.t, dt, el); if (C.dead) continue; if (C.G) C.G.sync(); if (C.t >= o.d.dur) { stop(o); run.splice(run.indexOf(o), 1); } }
     if ((prep -= dt) <= 0) { prep = 1.4; const id = (H.state.abilitySlots || []).find((k) => SK[k] && SK[k].ghost && !ghosts[k]); if (id && !run.length && !MO.cur()) { const g = ghost(SK[id]); if (g && H.warm) { g.o(0.02); H.warm(g.root); g.root.visible = false; } } } // 裝在技能欄的，趁空檔先把法相捏好
   }
-  const api = window.MsGear = { W, SK, weapon, skill, cast, tick, clear, worn: () => (MO.H ? (H = MO.H, worn()) : null), cd: (id) => (MO.H ? (MO.H.player.msCd || {})[id] || 0 : 0), ghosts, warm: () => { const o = {}; for (const k in SK) if (SK[k].warm) o[k] = SK[k].warm; return o; }, info: (id, atk) => { const d = SK[id]; return d ? `<div class="ab-extra">${d.info ? d.info(atk) : ''}合計 <strong>${Math.round(atk * d.mult).toLocaleString()} 傷害（${d.mult} 倍基傷）</strong>｜ 冷卻 ${d.cd} 秒</div>` : ''; } }; void api;
+  const api = window.MsGear = { W, SK, weapon, skill, cast, tick, clear, spAtk, guard, steady, card, worn: () => (MO.H ? (H = MO.H, worn()) : null), cd: (id) => (MO.H ? (MO.H.player.msCd || {})[id] || 0 : 0), ghosts, warm: () => { const o = {}; for (const k in SK) if (SK[k].warm) o[k] = SK[k].warm; return o; }, info: (id, atk) => { const d = SK[id]; return d ? `<div class="ab-extra">${d.info ? d.info(atk) : ''}合計 <strong>${Math.round(atk * d.mult).toLocaleString()} 傷害（${d.mult} 倍基傷）</strong>｜ 冷卻 ${d.cd} 秒</div>` : ''; } }; void api;
 })();

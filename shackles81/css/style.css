@@ -3216,6 +3216,22 @@ body.cine-late #hud, body.cine-late #tc, body.cine-late #toast-container { visib
   box-shadow: 0 0 12px rgba(255, 106, 43, 0.88);
 }
 
+/* 特級（第二部專武）：一種元素一種顏色 */
+.rarity-sp_blade, .rarity-tag.sp_blade, .gear-rarity.sp_blade { --s1: #ff5a3c; --s2: #ffc0a4; --s3: rgba(66, 12, 8, 0.92); --s4: rgba(196, 46, 24, 0.46); --s5: rgba(255, 150, 110, 0.24); }
+.rarity-sp_ice, .rarity-tag.sp_ice, .gear-rarity.sp_ice { --s1: #6fd4ff; --s2: #eefcff; --s3: rgba(8, 36, 66, 0.92); --s4: rgba(40, 128, 190, 0.46); --s5: rgba(170, 236, 255, 0.24); }
+.rarity-sp_fire, .rarity-tag.sp_fire, .gear-rarity.sp_fire { --s1: #ff8a2a; --s2: #fff0a8; --s3: rgba(66, 24, 4, 0.92); --s4: rgba(200, 84, 10, 0.46); --s5: rgba(255, 200, 80, 0.24); }
+.rarity-sp_sword, .rarity-tag.sp_sword, .gear-rarity.sp_sword { --s1: #93a8ff; --s2: #f2f5ff; --s3: rgba(18, 22, 66, 0.92); --s4: rgba(66, 84, 200, 0.46); --s5: rgba(196, 208, 255, 0.24); }
+.rarity-sp_stone, .rarity-tag.sp_stone, .gear-rarity.sp_stone { --s1: #f0b44e; --s2: #fff0cc; --s3: rgba(50, 34, 12, 0.92); --s4: rgba(150, 104, 36, 0.46); --s5: rgba(255, 220, 150, 0.24); }
+@keyframes spShimmer {
+  0%, 100% { box-shadow: 0 0 16px var(--s4), inset 0 0 12px var(--s5); border-color: var(--s1); }
+  50% { box-shadow: 0 0 30px var(--s1), inset 0 0 22px var(--s4); border-color: var(--s2); }
+}
+[class*="rarity-sp_"] { border-color: var(--s1) !important; background: linear-gradient(135deg, var(--s3), var(--s4), var(--s5)) !important; animation: spShimmer 2s ease-in-out infinite; }
+.rarity-tag[class*=" sp_"], .gear-rarity[class*=" sp_"] { background: linear-gradient(120deg, var(--s2), var(--s1) 55%, var(--s2)); color: #140804 !important; font-weight: 900; letter-spacing: 0.5px; }
+.gear-desc.gear-sp { max-height: none; line-height: 1.5; color: #f4ece0; background: rgba(0, 0, 0, 0.42); }
+.gear-sp b { display: block; color: var(--s2, #ffe0a0); font-size: 0.78rem; }
+.gear-sp b + span { display: block; margin-bottom: 4px; }
+
 #frost-freeze-overlay {
   position: fixed;
   inset: 0;
@@ -3769,6 +3785,12 @@ body.ty-wan .skill-cost, body.ty-wan .hud-top-right, body.ty-wan .hud-quest-box,
 .seal-hud.hidden { display: none; }
 .seal-hud b { min-width: 158px; font-weight: 800; }
 .seal-hud small { color: #d8c4a0; font-size: 0.74rem; }
+.sp-hud { position: absolute; left: 50%; bottom: 123px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 4px 13px; border-radius: 15px; border: 1px solid var(--c, #ffc46e); background: rgba(10, 10, 14, 0.78); color: #fff6e8; font-size: 0.82rem; white-space: nowrap; pointer-events: none; }
+.sp-hud.hidden { display: none; }
+.sp-hud b { font-weight: 800; }
+.sp-hud .sp-track { width: 96px; height: 6px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.16); }
+.sp-hud .sp-track i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--c, #ffc46e); transition: width 0.12s linear; }
+.sp-hud.full { box-shadow: 0 0 20px var(--c, #ffc46e); }
 .seal-track { width: 170px; height: 9px; border-radius: 6px; overflow: hidden; background: rgba(255, 220, 160, 0.16); }
 .seal-track i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #b8541c, #ffb040 60%, #fff0c0); transition: width 0.12s linear; }
 .seal-hud.full { border-color: #fff0b0; box-shadow: 0 0 22px rgba(255, 190, 80, 0.75); animation: sealFull 0.7s ease-in-out infinite alternate; }

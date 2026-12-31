@@ -36129,6 +36129,7 @@
     if (_wxStruggle()) return;
     if (tyDuel) { _tyDuelSwing(); return; }
     if (_hmLastSwing()) return;
+    if (window.MoShen && window.MoShen.press && window.MoShen.press()) return; // 魔神的某些招式要在對的瞬間按攻擊（接槍、把字劃掉）
     if (player.dead || activeModal) return;
     // 若裝備【海皇・傳奇三叉戟】，連點兩下（340ms 內）直接將三叉戟猛擲出去並自動迴旋飛回！
     const nowMs = performance.now();

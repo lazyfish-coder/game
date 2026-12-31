@@ -142,4 +142,46 @@
       C.at(T1 + 1.36, () => { C.fx('saShatter', C.tx, C.g0 + 12, C.tz, 1.4, { R: 44 }); C.fx('msRing_space', C.tx, C.g0, C.tz, 1.0, { R: 100, h: 6 }); C.shake(8); boom(C); C.hit('y', foes(C, 74), 7); });
     },
     tick(C, t, dt, el) { if (t < 4.0) C.follow(); C.fl = Math.max(0, (C.fl || 0) - dt * 4.5); show(C, t, 5.3, 0.9); pose(C, t < 0.6 ? 'open' : t < 2.3 ? 'fold' : t < 3.4 ? 'lift' : t < 4.2 ? 'lift' : 'press', t < 4.0 ? 7 : 22, el, dt); if (C.G && C.G.md.ym) C.G.md.ym.rate = 1.6; if (t > 0.6 && t < 5.7) drag(C, 100, t < 2.4 ? 34 : 14, dt); if (t > 3.5 && t < 4.35) C.shake(0.8 + (t - 3.5) * 2.4); } });
+
+  // ══════════ 弒神：殺過神的那桿槍。打中敵人會攢殺意，攢滿了，下一槍就會自己飛出去 ══════════
+  const KW = { n: 0, t: 0, full: 0 }, KMAX = 12, BLO = [0xffdccc, 0xff2030, 0x34060c];
+  const thrust = (C, a, L, k, o = {}) => { const x = C.x + Math.sin(a) * 1.2, z = C.z + Math.cos(a) * 1.2; C.fx('saStab', x, C.gy(x, z), z, 0.85, { L, w: o.w || 2.6, rotY: a, y: 1.7 }); C.H.targets().forEach((T) => { if (T.ref.alive === false || T.ref.gone) return; const dx = T.pos.x - x, dz = T.pos.z - z, f = dx * Math.sin(a) + dz * Math.cos(a), s = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)), r = Math.min(16, T.radius || 1); if (f > -2 - r && f < L + r && s < (o.w || 2.6) + r) C.hurt(T, C.atk * k, 1); }); };
+  const SP_SHEN = {
+    n: '殺意', R: 24, d: `每打中一下攢一層殺意，每層攻擊 +2.5%（最多 ${KMAX} 層、+30%），6 秒沒打中才會開始散。攢滿之後，下一槍會自己飛出去：一百公尺內一路貫穿，10 倍基傷！`,
+    atk: () => 1 + 0.025 * KW.n, hud: (k) => [KW.n >= KMAX ? '殺意　滿了！下一槍弒神！' : `殺意 ${KW.n} 層　攻擊 +${Math.round((k - 1) * 100)}%`, KW.n / KMAX], off() { KW.n = 0; KW.t = 0; },
+    tick(dt) { if (KW.n && (KW.t -= dt) <= 0) { KW.n--; KW.t = 0.6; } }, hit() { if (KW.full) { KW.full = 0; return; } KW.n = Math.min(KMAX, KW.n + 1); KW.t = 6; },
+    cut(C) { // 攢滿：把這桿槍丟出去
+      if (KW.n < KMAX) return; KW.n = 0; KW.full = 1; const T = C.near(100, 1)[0], a = T ? Math.atan2(T.pos.x - C.x, T.pos.z - C.z) : C.a, L = 100, seen = new Set(), y0 = C.y + 2.0; C.H.text(C.V(C.x, C.y + 6.4, C.z), '弒神！', '#ff9aa0', 40); C.snd('bossHeavySlam'); C.snd('swordWave'); C.shake(4);
+      C.shoot('SanSpear', { x: C.x, y: y0, z: C.z, life: 0.62, scale: 5, upd: (q, dt) => { const u = sat(q.t / 0.34), d = L * u; q.x = C.x + Math.sin(a) * d; q.z = C.z + Math.cos(a) * d; q.mesh.position.set(q.x, y0, q.z); q.mesh.rotation.set(0, a, 0); q.mesh.userData.anim(q.t, 1 - sat((q.t - 0.42) / 0.2), { hot: 1, tr: 1 - sat((q.t - 0.32) * 6), roll: q.t * 26 }); C.near(9 + L * dt * 3, 99, q.x, q.z, seen).forEach((o) => { seen.add(o.ref); C.hurt(o, C.atk * 10, 1); C.fx('msBurst_ruin', o.pos.x, C.gy(o.pos.x, o.pos.z), o.pos.z, 1.2, { R: 9 + Math.min(12, o.radius || 1) }); C.shake(5); }); return q.t < q.life; } });
+      C.fx('saStab', C.x, C.gy(C.x, C.z), C.z, 1.2, { L, w: 5, rotY: a, y: 2.2 });
+    }
+  };
+  MG.weapon({ id: 'san_shen', sp: SP_SHEN, name: '弒神', bonus: 500, from: '羅睺', el: 'ruin', slash: [0xff2436, 0xffe4d8], scale: 1.9, desc: '一桿殺過神的槍。你揮的每一下都會往前刺出二十六公尺的血色槍芒，一路貫穿（0.9 倍基傷）；每第五槍「開蓮」，腳下炸開一朵業火紅蓮（半徑 20 公尺、2.6 倍基傷）！',
+    build: ok ? () => {
+      const g = arms('psshen', (b, m, q) => SB.spearG(b, m, q, { b: -0.52, f: 0.72, t: 1 }), { s: 5.0, metal: 0.92, rough: 0.20, env: 0.9, pat: 0x6a0c18, pk: 0.16, wear: 1, glow: 1.7, gm: 0.46, hot: 0xffe0d0, warm: 0xff1c30, rim: 0.95, rimC: 0xff9088 }), A = g.userData.A = { k: 0 }, f = K._efx(); g.add(f.g);
+      A.s0 = f.sprite(0xff2838, 0, 0.7); A.s0.position.z = 1.18; A.s1 = f.sprite(0xffd8c8, 0, 0.35, K._texRays()); A.s1.position.z = 1.55; A.em = X.part(f, { m: 'beam', k: 'dot', n: MOB ? 14 : 30, c: [0xffc0b0, 0xff2030], loop: 1, life: 0.7, stag: 0.7, size: 0.016, spd: 0.25, sh: [0.07, 0.07, 0.9] }, f.g); A.em.position.z = 0.75; A.fi = X.part(f, { m: 'disc', k: 'fire', n: MOB ? 8 : 16, c: [0x5a1018, 0x120406, 0xff9070, 0xc01414], loop: 1, life: 0.55, stag: 0.55, size: 0.075, grow: 1.0, up: 0.28, dis: 0.5, heat: 0.5, sh: [0.03, 0.03, 0.34] }, f.g); A.fi.position.z = 1.14; return g;
+    } : none,
+    anim(o, el, sw, dt) { const A = o.userData.A; if (!A) return; const h = KW.n / KMAX; A.k = Math.max(0, A.k - dt * 3, sw ? 1 : 0); A.s0.scale.setScalar(0.45 + 0.35 * h + 0.3 * A.k); A.s0.material.opacity = 0.10 + 0.34 * h + 0.3 * A.k + (h >= 1 ? 0.14 * Math.sin(el * 14) : 0); A.s1.material.opacity = (h >= 1 ? 0.55 : 0.10 * h) + 0.35 * A.k; A.s1.material.rotation = el * 1.6; A.em.at(el + 1, 0.35 + 0.65 * h); A.fi.at(el + 1, sat(h * 1.3 - 0.25)); },
+    swing(C, n) {
+      const T = C.near(40, 1)[0], a = T ? Math.atan2(T.pos.x - C.x, T.pos.z - C.z) : C.a; C.snd('swordWave'); thrust(C, a, 26, 0.9); if (n % 5) return;
+      const q = T && T.d < 22 ? T.pos : C.fwd(12), y = C.gy(q.x, q.z); C.snd('bossCharge', true); C.fx('saBloom', q.x, y, q.z, 1.4, { R: 20 }); C.fx('msRing_ruin', q.x, y, q.z, 0.9, { R: 34, h: 3 }); C.at(0.06, () => { C.shake(3); C.snd('bossHeavySlam'); C.area(q.x, q.z, 20, 2.6, 1); });
+    } });
+
+  // ══ 滅世黑蓮：一朵蓋得住整座山的黑蓮在敵人腳下開，再合起來——合起來的時候，什麼都沒有了 ══
+  MG.skill({ id: 'ms_lian', name: '滅世黑蓮', icon: '🪷', from: '羅睺', cat: '三千魔神・毀滅', el: 'ruin', cost: 1550, cd: 75, mult: 63, dur: 6.6, col: '#ff9aa0', shout: '🪷 滅・世・黑・蓮！！', minD: 30, dist: 54, cam: { d: 44, h: 18, f: 85, up: 20 }, warm: ['msBurst_ruin', 'msRing_ruin', 'msPillar_ruin', 'saBloom', 'saRend', 'saStab', 'saRain', 'SanLotus', 'SanEclipse', 'SanSpear', 'SanZhu', 'SanPit'], ghost: { mesh: 'SanLuo', z: 1 }, info: () => '黑日升起、四把劍各 3 倍、蓮瓣合攏 6 段各 1.5 倍、弒神一槍 14 倍、滅世炸開 28 倍，',
+    desc: '擊敗羅睺習得！羅睺的法相在敵人背後坐起來，天上的太陽變黑，誅、戮、陷、絕四把劍依序劈落；敵人腳下開出一朵一百公尺寬的黑蓮，花瓣一層一層合起來把他關在裡面，弒神槍從天上釘下去，黑蓮連著裡面的東西一起炸開，合計 63 倍基礎傷害。' + FR + '冷卻 75 秒。',
+    start(C) {
+      C.g0 = C.gy(C.tx, C.tz); const LR = 50, a = C.a; loom(C, 62, 0, -4, 2.3, 'spread'); C.snd('bossCharge', true); C.op = 0; if (C.G && C.G.md.lu) { C.G.md.lu.kt = 1; C.G.md.lu.k = 1; }
+      { const e = at(C, a, 330); prop(C, 'SanEclipse', 6.2, (m, t) => { m.position.set(e.x, C.g0 + 190 - 40 * (1 - ez(t / 1.2)), e.z); m.userData.anim(t, fade(t, 6.2, 0.9, 0.5), 1.4); }, 78); }
+      // 黑蓮：開 → 一層一層合 → 被槍釘穿 → 炸
+      const T0 = 0.35, T1 = 4.15, T2 = 4.75; C.at(T0, () => { C.fx('msRing_ruin', C.tx, C.g0, C.tz, 1.2, { R: 80, h: 5 }); prop(C, 'SanPit', T2 - T0 + 0.1, (m, t) => { if (t === 0 && m.userData.set) m.userData.set(BLO); m.position.set(C.tx, C.g0 + 0.12, C.tz); m.userData.anim(t, fade(t, T2 - T0 + 0.1, 0.5, 0.15) * 0.8, 40); }, 1); prop(C, 'SanLotus', T2 - T0, (m, t) => { const s = t + T0; C.op = s < 2.5 ? ez(t / 1.0, 2.2) : Math.max(0, 1 - Math.pow(sat((s - 2.5) / (T1 - 2.5)), 1.5)); m.position.set(C.tx, C.g0 + 0.15, C.tz); m.rotation.set(0, a + t * 0.10, 0); m.userData.anim(t, sat(t * 5), 0.02 + 0.98 * C.op, 0.25 + 0.75 * sat((s - 2.4) / 1.9)); }, LR); });
+      // 四把劍
+      [0, 1, 2, 3].forEach((i) => C.at(0.85 + i * 0.36, () => { const w = a + PI / 4 + i * PI / 2, q = at(C, w, 17), c = FX3.ZC ? FX3.ZC[i] : BLO; C.snd('swordWave'); if (C.G && C.G.md.lu && C.G.md.lu.hit) C.G.md.lu.hit(i); prop(C, 'SanZhu', 0.7, (m, t) => { if (t === 0) m.userData.set(i, c[1]); m.position.set(q.x, C.g0 + 34, q.z); m.userData.anim(t, fade(t, 0.7, 0.08, 0.25)); }, 9); C.fx('saRain', q.x, C.g0, q.z, 1.4, { R: 15, s: 9, H: 90, T: 0.02, F: 0.16, c }); C.at(0.85 + i * 0.36 + 0.20, () => { C.shake(3 + i); C.snd('bossHeavySlam'); C.fx('msRing_ruin', q.x, C.g0, q.z, 0.8, { R: 34, h: 3 }); C.hit('s' + i, foes(C, 40), 3); }); }));
+      for (let i = 0; i < 6; i++) C.at(2.65 + i * 0.24, () => { C.snd('uiClick'); C.shake(1.2 + i * 0.5); C.fx('saRend', C.tx, C.g0, C.tz, 1.0, { n: 6, L: 46 - i * 5, w: 3, rotY: a + i * 0.5, H: 6 }); C.hit('c' + i, foes(C, 48), 1.5, (T) => C.freeze(T, 0.6)); });
+      // 弒神一槍，從天上釘下去
+      C.at(T1 - 0.40, () => { C.snd('bossCharge', true); prop(C, 'SanSpear', T2 - T1 + 0.9, (m, t) => { const u = sat((t - 0.18) / 0.22), y = lerp(150, 34, u * u); m.position.set(C.tx, C.g0 + y, C.tz); m.rotation.set(PI / 2, a, 0); m.userData.anim(t, fade(t, T2 - T1 + 0.9, 0.12, 0.2), { hot: 1, tr: 1 - sat((t - 0.40) * 5), roll: t * 9 }); }, 26); });
+      C.at(T1, () => { C.shake(12); C.snd('bossHeavySlam'); C.fx('msPillar_ruin', C.tx, C.g0, C.tz, 1.1, { R: 13, H: 150 }); C.fx('msRing_ruin', C.tx, C.g0, C.tz, 1.0, { R: 90, h: 6 }); C.hit('n', foes(C, 50), 14); });
+      C.at(T2, () => { C.shake(16); boom(C, 2); C.snd('bellToll'); C.fx('saBloom', C.tx, C.g0, C.tz, 2.0, { R: 62 }); C.fx('msBurst_ruin', C.tx, C.g0, C.tz, 2.0, { R: 74 }); C.fx('msRing_ruin', C.tx, C.g0, C.tz, 1.5, { R: 150, h: 11 }); C.fx('saRend', C.tx, C.g0, C.tz, 1.9, { n: 12, L: 95, w: 6, rotY: a, H: 13 }); C.hit('z', foes(C, 86), 28); });
+    },
+    tick(C, t, dt, el) { if (t < 4.0) C.follow(); show(C, t, 5.7, 1.0); pose(C, t < 0.8 ? 'spread' : t < 2.4 ? 'call' : t < 3.7 ? 'seize' : t < 4.1 ? 'toss' : 'slam', t < 3.7 ? 7 : 20, el, dt); if (t > 0.5 && t < 4.6) drag(C, 100, 26, dt); if (t > 2.6 && t < 4.7) C.shake(0.5 + (t - 2.6) * 0.8); } });
 })();

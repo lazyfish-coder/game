@@ -21,7 +21,7 @@
     wind: { c: [0xf6fff8, 0x8af0c8, 0x1c7a68], dust: [0xe8f8f0, 0x88b8a8], rk: [0xb8c8c0, 0x4a5a54], pk: 'feather', ch: '風', sp: 'sword' },
     time: { c: [0xfffbe0, 0xf0c060, 0x3a2a78], dust: [0xe0d0f0, 0x584a80], rk: [0xd8b868, 0x4a3468], pk: 'dot', ch: '時', sp: 'sword', kind: 'shard' },
     space: { c: [0xf8f0ff, 0xb060ff, 0x2a0868], dust: [0xb090d8, 0x2c1448], rk: [0x6a4a98, 0x180828], hot: 0xc060ff, pk: 'streak', ch: '空', sp: 'ice', kind: 'shard' },
-    ruin: { c: [0xffd8e0, 0xe01040, 0x28000c], dust: [0x5a2030, 0x140408], rk: [0x3a1a22, 0x0c0406], hot: 0xff1040, pk: 'streak', ch: '滅', sp: 'blade' },
+    ruin: { c: [0xffcfc2, 0xe0121e, 0x2a0006], dust: [0x5a2030, 0x140408], rk: [0x3a1a22, 0x0c0406], hot: 0xff1040, pk: 'streak', ch: '滅', sp: 'blade' },
     fate: { c: [0xf4fff8, 0x50e8c0, 0x0c4a60], dust: [0xc0f0e0, 0x3a7a78], rk: [0x8ad8c8, 0x1c4a54], pk: 'paper', ch: '命', sp: 'sword' },
     chaos: { c: [0xffffff, 0xd8c8ff, 0x30304a], dust: [0xd0d0e0, 0x383850], rk: [0x8a88a0, 0x26243a], hot: 0xe0d0ff, pk: 'dot', ch: '混', sp: 'rock' },
     jie: { c: [0xeafff8, 0x4fe6c4, 0x0a4a48], dust: [0xa8c4bc, 0x33443f], rk: [0x8aa09a, 0x2a3633], hot: 0x50ffd8, pk: 'streak', ch: '界', sp: 'blade' },

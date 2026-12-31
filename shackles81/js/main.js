@@ -1299,6 +1299,7 @@
   function _triggerAbility(abilityId) {
     if (_wxStruggle()) return;
     if (!abilityId) return;
+    if (!/^(light_speed|sand_burrow|sword_flight)$/.test(abilityId)) _lockFace(); // 移動類的招式照自己走的方向
     if (xueWall && abilityId !== 'ice_force_field') xueWallHit(3); // 冰城牆：出招算三下
     if (AUDIO.setHand) { const e = _skillEl(abilityId); AUDIO.setHand(e); if (e) AUDIO.need(e, ['cast', 'hit', 'boom', 'big']); } // 之後打中敵人的聲音跟著這招的元素
     if (abilityId === 'sword_wave') performSwordWave();
@@ -1595,16 +1596,64 @@
   function toggleCameraLockBehind() {
     camCtrl.lockBehind = !camCtrl.lockBehind;
     AUDIO.uiClick();
-    const btn = document.getElementById('btn-cam-lock');
-    if (btn) {
-      btn.textContent = camCtrl.lockBehind ? '📷 視角：鎖定背後 [T]' : '📷 視角：自由 [T]';
-      btn.classList.toggle('active', camCtrl.lockBehind);
-    }
+    _camBtn();
     showToast(
       camCtrl.lockBehind ? '📷 視角已鎖定於玩家背後（可按右鍵暫時轉動，再按 T 解除）' : '📷 已切換回自由視角（按住滑鼠右鍵自由旋轉）',
       'info'
     );
   }
+
+  // ── 鎖定 Boss：附近有 Boss 時按 T（或滑鼠中鍵），鏡頭一直對著牠；按住右鍵可以暫時轉開。沒有 Boss 時 T 照舊是鎖定背後 ──
+  const bossLock = { ref: null, free: 0, tilt: 0, k: 3, z: 0 }, _lockV = new THREE.Vector3();
+  function _camBtn() {
+    const btn = document.getElementById('btn-cam-lock'), on = Boolean(bossLock.ref); if (!btn) return;
+    btn.textContent = on ? '🎯 視角：鎖定 Boss [T]' : camCtrl.lockBehind ? '📷 視角：鎖定背後 [T]' : '📷 視角：自由 [T]'; btn.classList.toggle('active', on || camCtrl.lockBehind);
+  }
+  // 鎖在身體中段；道祖太大，鎖他的胸口，不跟著拍下來的手甩
+  function _lockAim(r) { if (r === hongBoss) return _lockV.copy(_hmV(300, 70, 0)); const q = r.meshData && r.meshData.root; return _lockV.set(r.pos.x, (q ? q.position.y : r.pos.y) + bossLock.k, r.pos.z); }
+  function _lockSet(r) { // 身體中段有多高：有寫身高的直接用，沒寫的量一次模型（不算光和特效）
+    const L = bossLock, root = r && r.meshData && r.meshData.root, c = (r && r.cfg && r.cfg.height) || 0; L.ref = r; L.free = 0; L.k = (c || 5) * 0.55; _camBtn(); if (!r || c || !root || !root.traverse || !THREE.Matrix4) return;
+    const B = new THREE.Box3(), y0 = root.position.y; let lo = 99, hi = 0; root.updateMatrixWorld(true);
+    root.traverse((o) => { const g = o.isMesh && o.visible && o.geometry, m = g && (Array.isArray(o.material) ? o.material[0] : o.material); if (!m || m.transparent || m.isShaderMaterial) return; if (!g.boundingBox) g.computeBoundingBox(); B.copy(g.boundingBox).applyMatrix4(o.matrixWorld); lo = Math.min(lo, B.min.y - y0); hi = Math.max(hi, B.max.y - y0); });
+    if (hi > 1) { lo = Math.max(0, lo); L.k = lo + (Math.min(hi, 60) - lo) * 0.55; }
+  }
+  function _lockFind(range) { // 正在打的優先，其次看誰近、誰在畫面前方；range：還沒開打的 Boss 最遠多遠鎖得到（體型小的要更近）
+    const fx = -Math.sin(camCtrl.yaw), fz = -Math.cos(camCtrl.yaw); let best = null, bs = Infinity;
+    for (const T of _getAllAliveCombatTargets()) {
+      const r = T.ref; if (!r || !r.pos || !(T.isBoss || (r.eb && r.eb.cap)) || r.alive === false || r.gone || (r === thousandFaces && !r.engaged)) continue;
+      const dx = r.pos.x - player.pos.x, dz = r.pos.z - player.pos.z, d = Math.hypot(dx, dz), e = Math.max(0, d - T.radius), on = r.engaged === true; if (e > (on ? 620 : Math.min(range, 60 + ((r.cfg && r.cfg.height) || 5) * 4))) continue;
+      const s = e * (d > 1 ? 1.5 - 0.5 * (dx * fx + dz * fz) / d : 1) + (on ? 0 : 1e4); if (s < bs) { bs = s; best = r; }
+    }
+    return best;
+  }
+  function toggleCameraLock(only) { // only：只管鎖 Boss（滑鼠中鍵）
+    if (bossLock.ref) { _lockSet(null); AUDIO.uiClick(); showToast('📷 已解除鎖定，換回自由視角', 'info'); return; }
+    const r = player.dead || tyDuel ? null : _lockFind(180); if (!r) { if (only === true) showToast('🎯 附近沒有 Boss 可以鎖定', 'info'); else toggleCameraLockBehind(); return; }
+    const n = (r.cfg && (r.cfg.shortName || r.cfg.name)) || (r.d && r.d.name) || 'Boss'; _lockSet(r); AUDIO.uiClick();
+    showToast(window.GameTouch && window.GameTouch.on ? `🎯 視角鎖定【${n}】（再點一次解除）` : `🎯 視角鎖定【${n}】（按住右鍵可以暫時轉開，再按 T 解除）`, 'info');
+  }
+  function _lockYaw(dt) {
+    const L = bossLock; let r = L.ref; const far = Math.hypot(r.pos.x - player.pos.x, r.pos.z - player.pos.z);
+    if (r.alive === false || r.gone || far > (r.engaged === true ? 900 : 280)) { r = player.dead ? null : _lockFind(0); _lockSet(r); if (!r) return; } // 倒下或離太遠：還有別的 Boss 在打就換過去，沒有就放開
+    if (camCtrl.isDragging || keys.KeyQ || keys.KeyE) L.free = 0.45; else if (L.free > 0) L.free -= dt;
+    const a = _lockAim(r), dx = a.x - player.pos.x, dz = a.z - player.pos.z, d = Math.hypot(dx, dz); if (L.free > 0 || d < 1.5 || tyDuel || player.dead) return;
+    const v = 5.5 * dt; camCtrl.yaw += Math.max(-v, Math.min(v, _wrapAng(Math.atan2(dx, dz) + Math.PI - camCtrl.yaw) * Math.min(1, dt * 7))) * Math.min(1, (d - 1.5) / 7); // 貼身時轉慢一點，才不會亂甩
+  }
+  function _lockTilt(target, dt) { // 高的、會飛的 Boss：視線跟著抬，留在血條下面；人一定留在畫面裡，兩個塞不下就慢慢拉遠
+    const L = bossLock, C = camera.position, hd = Math.hypot(target.x - C.x, target.z - C.z) || 1, e0 = Math.atan2(target.y - C.y, hd), mid = (v, a, b) => Math.max(a, Math.min(b, v)); let want = 0, over = -1;
+    if (L.ref && !tyDuel) {
+      const h = camera.fov * Math.PI / 360, a = _lockAim(L.ref), P = player.pos, bd = Math.hypot(a.x - C.x, a.z - C.z) || 1, eB = Math.atan2(a.y - C.y, bd), eP = Math.atan2(P.y + 1.2 - C.y, Math.hypot(P.x - C.x, P.z - C.z) || 1);
+      const lo = eB - Math.max(0.04, 0.5 - Math.atan(L.k * 0.8 / bd) / h) * h; over = (lo - eP) / h - 0.6; want = mid(mid(e0, lo, Math.max(lo, eB + h * 0.6)), eP - h * 0.6, eP + h * 0.6) - e0;
+    }
+    L.z = mid(L.z + (L.ref && over > 0.03 ? 16 : !L.ref || over < -0.14 ? -9 : 0) * dt, 0, 22);
+    L.tilt += (want - L.tilt) * Math.min(1, dt * 5); if (Math.abs(L.tilt) > 0.002) target.y = C.y + Math.tan(mid(e0 + L.tilt, -1.35, 1.35)) * hd;
+  }
+  function _lockMark() { // 鎖定圈；開遊戲後第一次打 Boss 提示一次
+    if (!bossLock.tip && musicFoe && !player.dead && !mammothCine.active) { bossLock.tip = 1; if (!(window.GameTouch && window.GameTouch.on)) showToast('🎯 按 T（或滑鼠中鍵）可以把視角鎖定在 Boss 身上', 'info'); }
+    const r = bossLock.ref; if (!r || mammothCine.active || player.dead || tyDuel) return; const q = projectToScreen(_lockAim(r)); if (!q) return; const c = overlayCtx, t = simElapsed, R = 17 + Math.sin(t * 4) * 1.5;
+    c.save(); c.translate(q.x, q.y); c.lineCap = 'round'; for (const [w, s] of [[5, 'rgba(20, 8, 0, 0.55)'], [2.4, 'rgba(255, 214, 120, 0.95)']]) { c.lineWidth = w; c.strokeStyle = s; for (let i = 0; i < 4; i++) { const a = t * 0.8 + i * Math.PI / 2; c.beginPath(); c.arc(0, 0, R, a + 0.32, a + 1.25); c.stroke(); } } c.fillStyle = 'rgba(255, 236, 180, 0.95)'; c.beginPath(); c.arc(0, 0, 2.6, 0, Math.PI * 2); c.fill(); c.restore();
+  }
+  const _lockFace = () => { const r = bossLock.ref; if (!r) return; const p = r.hitAt || r.hitPos || r.pos; player.rotY = Math.atan2(p.x - player.pos.x, p.z - player.pos.z); }; // 鎖定時普攻、招式自動朝向牠
 
   const keys = {};
   const mobs = [];
@@ -36088,7 +36137,7 @@
       showToast(`能量不足（揮劍需要 ${atkCost} 點能量）`, 'warn');
       return;
     }
-    AUDIO.unlock();
+    AUDIO.unlock(); _lockFace();
 
     const stats = getComputedStats();
     player.attackCooldown = xueWall ? 0.24 : 0.34; // 冰城牆內揮劍加快，5 秒 15 下才打得完
@@ -38974,7 +39023,8 @@
 
   function updateCamera(dt) {
     // 若開啟 T 背後鎖定且目前沒按住右鍵，鏡頭自動平滑對齊玩家正後方
-    if (camCtrl.lockBehind && !camCtrl.isDragging) {
+    if (bossLock.ref) _lockYaw(dt);
+    else if (camCtrl.lockBehind && !camCtrl.isDragging) {
       const targetYaw = player.rotY + Math.PI;
       let diff = targetYaw - camCtrl.yaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
@@ -39106,7 +39156,7 @@
 
     const inHall = world.isInsideGrandHall(player.pos.x, player.pos.z, -1.0);
     const baseDist = inHall ? Math.min(camCtrl.distance, 19.0) : (camCtrl.distance + camCtrl.sandwormExtraDist);
-    const effectiveDist = baseDist + (inHall ? Math.min(heavenCamZoom.extraDist, 10.0) : heavenCamZoom.extraDist);
+    const effectiveDist = baseDist + (inHall ? Math.min(heavenCamZoom.extraDist, 10.0) : heavenCamZoom.extraDist + bossLock.z);
     let effectivePitch = inHall ? Math.min(camCtrl.pitch, 0.56) : camCtrl.pitch;
     if (heavenCamZoom.extraDist > 1.5 && !inHall) {
       const wideRatio = Math.min(1, heavenCamZoom.extraDist / 26.0);
@@ -39167,6 +39217,7 @@
     if (camSafe.occluded) {
       camera.position.set(camSafe.x, camSafe.y, camSafe.z);
     }
+    if (bossLock.ref || bossLock.z > 0 || Math.abs(bossLock.tilt) > 0.002) _lockTilt(target, dt);
     camera.lookAt(target);
     if (player.miasmaTimer > 0 && !player.dead) {
       const swayStrength = Math.min(1, player.miasmaTimer / 0.8);
@@ -39248,6 +39299,7 @@
       bossVfx.update(vfxDt, camera);
     }
 
+    _lockMark();
     if (!mammothCine.active) mobs.forEach((m) => {
       if (!m.alive) return;
       if (m.enemyKey === 'desert_sandworm' && m.wormState === 'burrowed') return;
@@ -43643,7 +43695,7 @@
       } else if (e.code === 'KeyG') {
         goToBossTemple();
       } else if (e.code === 'KeyT') {
-        toggleCameraLockBehind();
+        if (!e.repeat) toggleCameraLock();
       }
     });
 
@@ -43671,7 +43723,8 @@
     window.GameTouch = {
       seal: () => (!_msSealOpen() ? 0 : MSH.SE.lv ? (MSH.SE.c >= 1 ? 3 : 2) : 1), // 0 還沒開放、1 可上鎖、2 上鎖中、3 蓄滿
       on: false, x: 0, y: 0, started: () => gameStarted, modal: () => Boolean(activeModal), cine: () => Boolean(mammothCine.active || empressTaixuDomainAnim.active || domainExpandAnim.active), unlock: () => AUDIO.unlock(),
-      cam(dx, dy) { camCtrl.yaw -= dx * 0.0058; camCtrl.pitch = Math.max(-1.02, Math.min(1.15, camCtrl.pitch + dy * 0.0048)); },
+      lock: () => (bossLock.ref ? 2 : musicFoe && !player.dead ? 1 : 0), // 0 附近沒在打 Boss、1 可以鎖、2 鎖定中
+      cam(dx, dy) { bossLock.free = 0.6; camCtrl.yaw -= dx * 0.0058; camCtrl.pitch = Math.max(-1.02, Math.min(1.15, camCtrl.pitch + dy * 0.0048)); },
       zoom(k) { camCtrl.distance = Math.max(camCtrl.minDist, Math.min(camCtrl.maxDist, camCtrl.distance + k)); },
       attack() { if (this.cine()) return; const T = _touchTarget(11); if (T && !player.dead) player.rotY = Math.atan2(T.pos.x - player.pos.x, T.pos.z - player.pos.z); performBasicAttack(); }, // 自動面向身邊的敵人
       dash() { if (!this.cine()) performDash(); },
@@ -43693,7 +43746,7 @@
         camCtrl.isDragging = true;
         camCtrl.lastX = e.clientX;
         camCtrl.lastY = e.clientY;
-      }
+      } else if (e.button === 1) { e.preventDefault(); toggleCameraLock(true); }
     });
 
     container.addEventListener('mousedown', (e) => {
@@ -43745,7 +43798,7 @@
       camCtrl.distance = Math.max(camCtrl.minDist, Math.min(camCtrl.maxDist, camCtrl.distance + e.deltaY * 0.01));
     }, { passive: true });
 
-    document.getElementById('btn-cam-lock').onclick = () => toggleCameraLockBehind();
+    document.getElementById('btn-cam-lock').onclick = () => toggleCameraLock();
 
     document.getElementById('btn-open-cultivation').onclick = () => openModal('cultivation');
     document.getElementById('btn-open-bag').onclick = () => openModal('bag');

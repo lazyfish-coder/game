@@ -29,6 +29,7 @@
   const flat = (T, x, z) => Math.hypot(T.P.x - x, T.P.z - z);
   const sig = (id) => (b, k) => { const n = ND[id]; if (n && n.sig) n.sig.o([0.3, 0.75, 1.25, 0.15][k]); };
   const halo = (b, dt, el) => { const m = b.md; if (m.halo) m.halo(el, b.engaged ? (b.ph > 1 ? 1 : 0.8) : 0.55); };
+  MO.U = { V, sat, sm, lerp, ez, hs, prop, rootRing, clr, swoop, seg, open, camIn, chord, fade, line, aim, hit, pull, flat, halo, MOB }; // 後面的地區（世界壁壘、三千魔神）也用這一套
   // 倒下的收尾：光柱沖天，北斗亮一顆
   const CN = ['零', '一', '二', '三', '四', '五', '六', '七'], star = (C, b, col) => { const n = Rg.bosses.filter((k) => MO.beat(k) || k === b.id).length; C.snd('bellToll'); C.snd('bossHeavySlam'); C.shake(3); MO.fx('msPillar_' + b.d.el, b.pos.x, b.pos.y, b.pos.z, 3.4, { R: 13, H: 240 }); MO.fx('msRing_' + b.d.el, b.pos.x, b.pos.y, b.pos.z, 1.8, { R: 170, h: 5 }); C.text(n >= 7 ? '北斗七星，全亮了。天鎖臺上那把鎖，發出很長的一聲嘆息。' : `北斗的第${CN[n]}顆星，亮了起來。`); if (col) C.title(`星・${CN[n]}`, n >= 7 ? '七星齊亮，天鎖將開' : `還差 ${7 - n} 顆`, col); };
 

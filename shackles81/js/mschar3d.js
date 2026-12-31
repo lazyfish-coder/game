@@ -84,7 +84,8 @@
       }`);
   };
   const armorMat = (o = {}) => { const m = base(Object.assign({ sway: 0 }, o), { uTx: TX.armor, uSk: TX.skin, uS: { value: V3(o.s || 4.6, un(o.n, 0.9), un(o.eng, 1)) }, uMk: { value: V4(un(o.metal, 0.88), un(o.rough, 0.38), un(o.env, 0.9), un(o.wear, 0.8)) }, uGl: { value: V4(o.glow || 0, un(o.gm, 0.5), 0, un(o.pk, 0.2)) }, uPt: { value: col(un(o.pat, 0x3a2a20)) }, uVc: { value: col(un(o.hot, 0xffe0a0)) }, uVw: { value: col(un(o.warm, 0xff3a10)) } }, SRC_A); if (o.glow) m.defines.CH_GLOW = ''; return m; };
-  let gw = null; const glowMat = () => gw || (gw = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }));
+  let gw = null; const glowMat = () => { if (gw) return gw; gw = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }); // 發光的零件也要跟著身體一起挖洞，不然會剩一顆圓盤浮在鏡頭前
+    if (M.XR_F) gw.onBeforeCompile = (sh) => { sh.uniforms.uXr = M.XR; sh.vertexShader = 'varying vec3 vViewPosition;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vViewPosition = -mvPosition.xyz;'); sh.fragmentShader = 'varying vec3 vViewPosition;\n' + M.XR_H + sh.fragmentShader.replace('#include <clipping_planes_fragment>', M.XR_F); }; return gw; };
 
   // ══ 盔甲零件（人體座標：肩高 1.41、頭心 1.612、臉朝 +z）══
   const G2 = (x, y, a, b) => Math.exp(-(x * x) / (a * a) - (y * y) / (b * b)), nz = (v) => { const l = Math.hypot(...v) || 1; return v.map((q) => q / l); }, cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

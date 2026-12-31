@@ -3411,13 +3411,14 @@
     if (mob.isInnerPlazaSquad && !innerPlazaBattleActive && !state.innerPlazaCleared) {
       triggerInnerPlazaSquadAggro();
     }
+    if (mob.eb && !((dmg = MSH.mobHurt(mob, dmg, isCrit)) > 0)) return; // 菁英：護盾、力竭加成、破勢
     mob.hp -= dmg;
     mob.hitFlash = 0.16;
     AUDIO.hit(isCrit);
     spawnSparkBurst(mob.pos, isCrit ? 0xffd25a : 0xff7b47, isCrit ? 10 : 6, 5.5);
     addFloatingText(
       new THREE.Vector3(mob.pos.x, mob.pos.y + (mob.cfg.height ? mob.cfg.height * 0.75 : 2.35), mob.pos.z),
-      `${dmg}`,
+      mob.eb ? dmg.toLocaleString() : `${dmg}`,
       isCrit ? '#ffd859' : '#fff5d6',
       isCrit ? 22 : 17
     );
@@ -3450,7 +3451,7 @@
       mob.meshData.root.visible = false;
       if (mob.enemyKey === 'mob_ice_mammoth') { mob.st = 'idle'; spawnBossVfx('mamLand', mob.pos, 1.5, { scale: 0.4 }); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 0.8); }
       if (SG_MOB[mob.enemyKey]) { mob.st = 'idle'; if (mob.warn) mob.warn = _mzRel(mob.warn); spawnBossVfx('jgBlink', mob.pos, 0.7, { scale: 0.45 }); }
-      if (MSH && MSH.MOB[mob.enemyKey]) { mob.st = 'idle'; if (mob.warn) mob.warn = _mzRel(mob.warn); spawnBossVfx('msBurst_neg', mob.pos, 1.1, { ms: 1, R: (mob.cfg.height || 4) * 1.5 }); MSH.charge(0.05); }
+      if (MSH && MSH.MOB[mob.enemyKey]) { mob.st = 'idle'; if (mob.warn) mob.warn = _mzRel(mob.warn); if (mob.eb && MSH.mobDie(mob)) mob.meshData.root.visible = true; else spawnBossVfx('msBurst_neg', mob.pos, 1.1, { ms: 1, R: (mob.cfg.height || 4) * 1.5 }); MSH.charge(0.05); }
       if (mob.isSandGangWave && !state.sandGangWavesCleared) {
         onSandGangThugKilled(mob);
       }
@@ -3483,7 +3484,7 @@
       gainExp(mob.cfg.exp, mob.cfg.name);
       gainSpiritStones(Math.max(12, mob.cfg.exp * 3), mob.pos);
 
-      const drop = DATA.rollMobDrop();
+      const drop = mob.eb ? null : DATA.rollMobDrop(); // 菁英不掉小裝備，打贏一關才給寶珠
       if (drop) {
         spawnLootOrb(mob.pos, drop);
       }
@@ -29787,7 +29788,7 @@
       dodge: _wxDodge, cue: _wxCue, damagePlayer, knock: _mamKnock, shake: _tyShake, text: addFloatingText, toast: showToast, hud: updateHUD, bossHud: updateBossHUD, cineStart: startMammothCine, cineText: _cineText, inScene: _setEntityInScene, fill: _fillVitals, exp: gainExp, stones: gainSpiritStones,
       orb: (p) => spawnLootOrb(p, DATA.rollBossDrop()), giveWeapon: _msGive, unlock: unlockAbility, save: markUnsaved, refresh: updateHUD, stats: getComputedStats, targets: _getAllAliveCombatTargets, endDomain: () => endPlayerDomainExpansion(true), placeAt: _shengPut, clean: () => { while (iceOrbs.length) _releaseEmpressMesh(iceOrbs.pop().mesh); }, go: _msGo, black: _hmBlack, setCam: (c) => { hkCam = c; }, worn: _worn, syncGear: syncPlayerEquipmentVisuals, at: _hkAt, consume: consumeEnergy, zone: (p) => (world.moodAt ? world.moodAt(p.x, p.z) : '')
     }, G = (k, f) => Object.defineProperty(H, k, { get: f, enumerable: true });
-    G('player', () => player); G('state', () => state); G('world', () => world); G('scene', () => scene); G('camera', () => camera); G('trial', () => trial); G('duel', () => tyDuel); G('el', () => simElapsed); G('foe', () => musicFoe);
+    G('player', () => player); G('state', () => state); G('world', () => world); G('scene', () => scene); G('camera', () => camera); G('trial', () => trial); G('duel', () => tyDuel); G('el', () => simElapsed); G('foe', () => musicFoe); G('mobs', () => mobs); H.mkMob = (cfg, key) => { const m = createMob(cfg, key); mobs.push(m); return m; };
     MSH.attach(H);
   }
   function _msGive(id) { // 專武：第一次拿到，比手上的強就直接換上
@@ -29803,7 +29804,7 @@
   // 青石鎮村口那條斷鎖：打完道祖就一直垂在那裡
   let msChain = null, msMobQ = [], msMobT = 0; const _msChainAt = () => { const T = window.Hongmeng3D && window.Hongmeng3D.TREE; return T ? { x: T.x - 10.4, z: T.z + 1.1 } : null; };
   function _msTick(dt, elapsed) {
-    if (!MSH || !MSH.H) return; if (msGoQ && ++msGoQ.n > 2) { const q = msGoQ, r = window.MSW.get(q.id); msGoQ = null; if (world.ensureMs) world.ensureMs(r); MSH.IDS.forEach((k) => { if (MSH.DEF[k].region === q.id) MSH.ready(MSH.boss(k)); }); _hmBlack(0); _msGo(q.id); return; }
+    if (!MSH || !MSH.H) return; if (msGoQ && ++msGoQ.n > 2) { const q = msGoQ, r = window.MSW.get(q.id); msGoQ = null; if (world.ensureMs) world.ensureMs(r); MSH.IDS.forEach((k) => { if (MSH.DEF[k].region === q.id) MSH.ready(MSH.boss(k)); }); if (r.prep) r.prep(); _hmBlack(0); _msGo(q.id); return; }
     const c = _msChainAt(), on = Boolean(c && _msOpen() && Math.hypot(c.x - player.pos.x, c.z - player.pos.z) < 260);
     if (on !== Boolean(msChain)) { if (on) { msChain = bossFxMesh('HmShackle', _tjV(c.x, world.getHeightAt(c.x, c.z), c.z), 1); msChain.rotation.y = -Math.PI / 2; } else msChain = _mzRel(msChain); }
     if (msChain) { const q = elapsed % 7; msChain.userData.set(1, q < 0.75 ? Math.sin(q / 0.75 * Math.PI) : 0, elapsed); }
@@ -29814,12 +29815,12 @@
   function _msLabels(L) {
     if (!MSH || !MSH.H) return; const P = player.pos, c = _msChainAt(); if (c && msChain && Math.hypot(c.x - P.x, c.z - P.z) < 70) L(c.x, world.getHeightAt(c.x, c.z) + 7, c.z, '⛓️ 第八十二道枷鎖（靠近按 9，往上爬）', '#ffe0a0', 15);
     const r = _inMs() ? world.msAt(P.x) : null; if (!r) return; const cur = MSH.cur(); if (cur) { if (!player.dead && (cur.d.h || 0) > 12) L(P.x, P.y + 5.5, P.z, '▼', '#7dffb0', 20); return; }
-    MSH.IDS.forEach((k) => { const b = MSH.boss(k); if (b.d.region !== r.id) return; const d = Math.hypot(b.home.x - P.x, b.home.z - P.z); if (d > 640) return; if (b.alive) L(b.home.x, b.home.y + (b.d.h || 16) + 8, b.home.z, `${b.d.icon} ${b.d.name}（HP ${b.maxHp.toLocaleString()}）`, b.d.color || '#ffd0a0', 16); else L(b.home.x, b.home.y + 12, b.home.z, `✔ ${b.d.name}已伏誅（${Math.max(1, Math.ceil(b.respawnTimer / 60))} 分後再現）`, '#9aa4b8', 13); });
+    MSH.IDS.forEach((k) => { const b = MSH.boss(k); if (b.d.region !== r.id) return; const d = Math.hypot(b.home.x - P.x, b.home.z - P.z); if (d > (b.d.tagR || 640)) return; if (b.alive) L(b.home.x, b.home.y + (b.d.h || 16) + 8, b.home.z, `${b.d.icon} ${b.d.name}（HP ${b.maxHp.toLocaleString()}）`, b.d.color || '#ffd0a0', 16); else L(b.home.x, b.home.y + 12, b.home.z, `✔ ${b.d.name}已伏誅（${Math.max(1, Math.ceil(b.respawnTimer / 60))} 分後再現）`, '#9aa4b8', 13); });
     if (r.doors) r.doors().forEach((o) => { if (Math.hypot(o.x - P.x, o.z - P.z) < 260) L(o.x, world.getHeightAt(o.x, o.z) + (o.y || 14), o.z, o.text, o.col || '#d8b8ff', 15); });
   }
   function _msKey9() {
     if (!MSH || !MSH.H || player.dead || trial) return false; const P = player.pos, c = _msChainAt(); if (c && _msOpen() && Math.hypot(c.x - P.x, c.z - P.z) <= 9) { const seen = MSH.rec().seen, L = window.MSW.L.filter((q) => q.id === 'can' || seen[q.id]); _msGo(L[L.length - 1].id); return true; }
-    const r = _inMs() ? world.msAt(P.x) : null; if (!r) return false; if (MSH.cur()) return true; for (const o of r.doors ? r.doors() : []) if (Math.hypot(o.x - P.x, o.z - P.z) <= (o.r || 26)) { if (o.go) o.go(); else showToast(o.no || o.text, 'info'); return true; } return true;
+    const r = _inMs() ? world.msAt(P.x) : null; if (!r) return false; if (MSH.fight()) return true; for (const o of r.doors ? r.doors() : []) if (Math.hypot(o.x - P.x, o.z - P.z) <= (o.r || 26)) { if (o.go) o.go(); else showToast(o.no || o.text, 'info'); return true; } return true;
   }
 
   // ── 玩家神通【神帝掌】：身後升起遮天巨掌，一路火花帶閃電推平前方 ──
@@ -35933,7 +35934,7 @@
       return;
     }
 
-    if (amount > 0 && window.MsGear && window.MsGear.guard) amount = window.MsGear.guard(amount); // 專武的特級屬性：減傷、挨打後的變化
+    if (amount > 0 && window.MsGear && window.MsGear.guard) { amount = window.MsGear.guard(amount); if (!amount) { player.invulnTimer = Math.max(player.invulnTimer || 0, 0.5); return; } } // 專武的特級屬性：減傷、整下擋掉、挨打後的變化
     player.hp -= amount;
     if (window.HitFeel) window.HitFeel.hurt(amount / Math.max(1, player.hp + amount));
     player.hurtFlash = 0.25;
@@ -39342,9 +39343,10 @@
       if (!m.alive) return;
       if (m.enemyKey === 'desert_sandworm' && m.wormState === 'burrowed') return;
       const dist = Math.hypot(m.pos.x - player.pos.x, m.pos.z - player.pos.z);
-      if (dist > (m.cfg.height ? 75 : 34)) return;
+      if (dist > (m.eb ? 130 : m.cfg.height ? 75 : 34)) return;
+      if (m.eb && m.eb.hideBar) return;
       const p = projectToScreen(new THREE.Vector3(m.pos.x, m.pos.y + (m.cfg.height ? m.cfg.height + 1.6 : 2.45), m.pos.z));
-      if (!p) return;
+      if (!p) return; if (m.eb) { MSH.mobBar(overlayCtx, m, p); return; }
 
       const w = 64;
       const h = 6;
@@ -41098,7 +41100,7 @@
     const showMozi = moziBoss && moziBoss.alive && moziBoss.engaged;
     const showWuxiang = wuxiangBoss && wuxiangBoss.alive && wuxiangBoss.engaged;
     const showLing = lingBoss && lingBoss.alive && lingBoss.engaged;
-    const showHong = hongBoss && hongBoss.alive && hongBoss.engaged, showMs = MSH && MSH.H ? MSH.cur() : null;
+    const showHong = hongBoss && hongBoss.alive && hongBoss.engaged, showMs = MSH && MSH.H ? MSH.fight() : null;
     const showJian = jianBoss && jianBoss.alive && jianBoss.engaged;
     const showJingang = jingangBoss && jingangBoss.alive && jingangBoss.engaged;
     const showMang = mangBoss && mangBoss.alive && mangBoss.engaged;
@@ -42509,11 +42511,11 @@
       ctx.save(); ctx.strokeStyle = 'rgba(96, 40, 18, 0.62)'; ctx.lineWidth = 2.6; ctx.setLineDash([7, 6]); ctx.beginPath(); // 主線路徑
       gReg.pins.filter((p) => p.step !== 'gold').forEach((p, i) => { if (i) ctx.lineTo(p.nx * W, p.ny * H); else ctx.moveTo(p.nx * W, p.ny * H); }); ctx.stroke(); ctx.restore();
       const rows = gReg.pins.map((p) => { const st = G.STEPS.find((q) => q.id === p.step), done = st.done(state), next = cur.id === st.id; return { p, st, done, next }; });
-      rows.forEach(({ p, st, done, next }) => drawScrollPin(p.nx, p.ny, done ? 'rgba(92, 224, 148, 1)' : next ? 'rgba(255, 214, 90, 1)' : 'rgba(255, 92, 72, 1)', next ? 8 : 6.5, p.name, `${done ? '✅' : next ? '⭐ 下一站・' : 'Boss・'}${st.name}`, p.side));
+      rows.forEach(({ p, st, done, next }) => drawScrollPin(p.nx, p.ny, done ? 'rgba(92, 224, 148, 1)' : next ? 'rgba(255, 214, 90, 1)' : 'rgba(255, 92, 72, 1)', next ? 8 : 6.5, p.name, `${done ? '✅' : next ? '⭐ 下一站・' : st.pk ? '關卡・' : 'Boss・'}${st.name}`, p.side));
       if (curRegion === region) { const q = G.pinPos(region, world, player.pos.x, player.pos.z); if (q) drawPlayerMarker(q.nx, q.ny); }
       if (listEl) listEl.innerHTML = rows.map(({ p, st, done, next }) => `
           <div class="region-lm-row">
-            <div class="region-lm-head"><span class="region-lm-name">${p.name}・${st.name}</span><span class="region-lm-tag ${done ? 'done' : next ? 'info' : 'alive'}">${done ? '✅ 已擊敗' : next ? '⭐ 下一站' : `👹 ${G.big(_bossTotalHp(st.id))}血`}</span></div>
+            <div class="region-lm-head"><span class="region-lm-name">${p.name}・${st.name}</span><span class="region-lm-tag ${done ? 'done' : next ? 'info' : 'alive'}">${done ? '✅ 已擊敗' : next ? '⭐ 下一站' : st.pk ? '⚔️ 三波敵人' : `👹 ${G.big(_bossTotalHp(st.id))}血`}</span></div>
             <div class="region-lm-sub">${p.sub}</div>
           </div>`).join('');
       return;

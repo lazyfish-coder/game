@@ -226,6 +226,22 @@
       C: ['6 1\' 2\' 3\' 6 1\' 2\' 3\'|5 7 2\' 3\' 5 7 2\' 5\'|4 6 1\' 2\' 4 6 1\' 3\'|3 5 7 2\' 3\':2 2\' 7|6 1\' 3\' 5\' 6\' 5\' 3\' 1\'|5\' 2\' 7 2\' 5\' 3\' 2\' 7|1\' 6 4 6 2\' 7 #5 7|6:2 6 6 6:2 0:2', '6m|5|4|3m|6m|5|4/3|6m'],
       D: ['6:4 5:4|1\':4 2\':4|3\':6 2\' 1\'|2\':4 5:4|6:4 1\':4|3\':4 5\':4|4\':4 #5:4|6:6 0:2', '6m/1|4/5|6m|5|4|1|2m/3|6m'] },
       form: [['A', 'horn', -12, 'choir', 'spic', 'drive', 'd:epic'], ['C', 'zheng', 0, 'dbl:pipa', 'pad', 'drive', 'd:war'], ['B', 'suona', -12, 'dbl:erhu', 'choir', 'spic', 'drive', 'd:epic'], ['D', 'bianz', 0, 'dbl:chime', 'choir', 'pad', 'drive', 'd:tribal'], ['B', 'erhu', 0, 'dbl:horn', 'choir', 'strum', 'spic', 'drive', 'd:war']] },
+    // 第二部・世界壁壘：一道牆、一盞燈、一個人（地區曲），烽火（五關守將）與守界人
+    bi: { name: '長夜一燈', key: 57, bpm: 62, mel: {
+      A: ['6:4 1\':2 2\':2|2\':3 1\' 7:2 5:2|6:3 5 4:2 6:2|3:6 0:2|3\':4 2\':2 1\':2|1\':2 5\' 3\' 2\':4|4\':2 3\' 2\' 1\':2 7:2|6:6 0:2', '6m|5|4|3|6m|1/5|2m/3|6m'],
+      B: ['1\':3 2\' 4\':2 3\':2|3\':3 2\' 1\':4|2\':3 3\' 4\':2 6\':2|5\':3 3\' 7:4|1\':2 7 1\' 3\':4|2\':2 1\' 2\' 5\':4|4\':2 3\' 1\' 7:2 #5:2|6:6 0:2', '4|1|2m|3m|6m|5|4/3|6m'],
+      C: ['5:2 1\' 2\' 3\':4|2\':2 3\' 2\' 7:4|1\':2 7 1\' 6:4|5:6 0:2|6:2 1\' 2\' 4\':4|3\':2 5\' 3\' 1\':4|2\':3 3\' 2\':2 7:2|1\':6 0:2', '1|5|6m|3m|4|1|2m/5|1'] },
+      form: [['A', 'xiao', 0, 'drone', 'ooh'], ['B', 'erhu', -12, 'harp', 'pad', 'bass', 'd:heart'], ['C', 'zheng', 0, 'lh', 'pad', 'ooh'], ['A', 'horn', -12, 'pad', 'choir', 'bass', 'd:soft'], ['C', 'xiao', 0, 'harp', 'pad', 'bass', 'echo:bianz', 'd:heart']] },
+    b_bi: { name: '烽火', boss: 1, key: 59, bpm: 146, mel: {
+      A: ['6 6 1\' 6 3\' 3\' 2\' 1\'|2\':2 7 5 2\':2 1\' 7|1\':2 6 4 6 1\' 4\' 3\'|3\':2 2\' 7 #5:2 7:2|6 6 1\' 3\' 6\':2 5\' 3\'|5\':2 3\' 1\' 2\' 3\' 5\' 2\'|4\':2 3\' 2\' 3\' 2\' 7 #5|6:4 6 6 6:2', '6m|5|4|3|6m|1/5|2m/3|6m'],
+      B: ['6\':3 5\' 4\':2 1\':2|5\':3 4\' 2\':4|3\':3 5\' 7\':2 5\':2|6\':6 5\' 3\'|4\':3 3\' 4\':2 6\':2|5\':2 4\' 2\' 5\':4|3\':2 #5\' 3\' 7:2 #5:2|6:6 0:2', '4|5|3m|6m|4|5|3|6m'],
+      C: ['6 1\' 3\' 6 1\' 3\' 6 3\'|4 6 1\' 4 6 1\' 4 1\'|5 7 2\' 5 7 2\' 5 2\'|3 #5 7 3 #5 7 3\' 7|6 3\' 1\' 3\' 6\' 3\' 1\' 3\'|4\' 1\' 6 1\' 4\' 6\' 4\' 1\'|2\' 4\' 6\' 4\' 3\' 7 #5 7|6:2 6 6 3\':2 0:2', '6m|4|5|3|6m|4|2m/3|6m'] },
+      form: [['A', 'horn', -12, 'choir', 'spic', 'drive', 'd:war'], ['C', 'pipa', 0, 'dbl:zheng', 'bass', 'drive', 'd:tribal'], ['B', 'suona', -12, 'dbl:erhu', 'choir', 'spic', 'drive', 'd:epic'], ['A', 'suona', -12, 'dbl:horn', 'choir', 'strum', 'spic', 'drive', 'd:war'], ['B', 'horn', -12, 'dbl:erhu', 'choir', 'pad', 'drive', 'd:epic']] },
+    b_jie: { name: '守界人', boss: 1, key: 57, bpm: 132, mel: {
+      A: ['6:3 6 1\':2 2\':2|2\':3 1\' 7:2 5:2|6:3 5 4 5 6 1\'|7:3 #5 3:4|3\':3 3\' 5\':2 6\':2|5\':3 3\' 2\':4|4\':3 3\' 2\':2 7:2|6:6 0:2', '6m|5|4|3|6m|1/5|2m/3|6m'],
+      B: ['1\':3 2\' 4\':2 6\':2|5\':3 4\' 2\':4|3\':3 5\' 7\':2 5\':2|6\':6 0:2|6\':3 5\' 4\':2 3\':2|5\':3 3\' 1\':4|2\':2 4\' 3\' 2\':2 7:2|1\':2 7:2 6:4', '4|5|1/3m|6m|4|1|2m/5|6m'],
+      C: ['6 3\' 2\' 1\' 6 3\' 2\' 1\'|4 3\' 2\' 1\' 4 4\' 3\' 1\'|5 2\' 1\' 7 5 5\' 4\' 2\'|3 3\' 2\' 7 #5 7 3\' #5\'|6 6\' 5\' 3\' 1\' 3\' 5\' 6\'|1\' 5\' 3\' 1\' 7 2\' 5\' 7\'|6\' 4\' 1\' 6 #5 7 3\' #5\'|6\':2 3\' 1\' 6:2 0:2', '6m|4|5|3|6m|1/5|4/3|6m'] },
+      form: [['A', 'erhu', -12, 'choir', 'bass', 'drive', 'd:tribal'], ['C', 'zheng', 0, 'dbl:bianz', 'choir', 'spic', 'drive', 'd:war'], ['B', 'suona', -12, 'dbl:horn', 'choir', 'spic', 'drive', 'd:epic'], ['A', 'horn', -12, 'dbl:erhu', 'choir', 'strum', 'spic', 'drive', 'd:war'], ['B', 'erhu', 0, 'dbl:suona', 'choir', 'pad', 'strum', 'drive', 'd:epic']] },
     dawn: { name: '青石曉', key: 62, bpm: 66, mel: {
       A: ['5:2 3 2 1:2 2 3|5 6 1\':2 6 5:3|2\':2 1\' 6 5 3 2:2|3 5 6 5 3:2 2:2|6:2 5 3 2:2 1 6,|1 2 3 5 6:2 1\':2|3\':2 2\' 1\' 6 5 3:2|2 3 5 2 1:4', '1|6m/1|2m/1|1/5|6m/2m|1/6m|4/1|5/1'],
       C: ['3\':3 2\' 1\':2 2\':2|6:4 5:2 6:2|1\':3 2\' 1\':2 6:2|5:6 6:2|3\':3 5\' 3\':2 2\':2|1\':2 2\' 1\' 6:4|5:2 6 1\' 2\':2 1\' 6|1\':6 0:2', '1|6m|4|5|1|6m|1/5|1'],
@@ -361,6 +377,6 @@
     };
   }
   // 地區氛圍 → 曲子（domain＝Boss 領域內，沿用原曲）
-  const ZONE = { village: 'qingshi', market: 'qingshi', wolf: 'forest', cave: 'forest', tomb: 'forest', swamp: 'forest', lava: 'forest', mist: 'qingyun', sect: 'qingyun', desert: 'desert', ruins: 'desert', frost: 'ice', arctic: 'ice', tianji: 'jiguan', zhuxian: 'jiguan', palace: 'heaven', gold: 'heaven', peak: 'heaven', sea: 'heaven', sheng: 'heaven', leiyin: 'heaven', leidark: 'heaven', hmvoid: 'heaven', mscan: 'can', msshen: 'shen' }; // 第二部的場景名是「mscan_dao」這種，用底線前面那段找
+  const ZONE = { village: 'qingshi', market: 'qingshi', wolf: 'forest', cave: 'forest', tomb: 'forest', swamp: 'forest', lava: 'forest', mist: 'qingyun', sect: 'qingyun', desert: 'desert', ruins: 'desert', frost: 'ice', arctic: 'ice', tianji: 'jiguan', zhuxian: 'jiguan', palace: 'heaven', gold: 'heaven', peak: 'heaven', sea: 'heaven', sheng: 'heaven', leiyin: 'heaven', leidark: 'heaven', hmvoid: 'heaven', mscan: 'can', msshen: 'shen', msbi: 'bi' }; // 第二部的場景名是「mscan_dao」這種，用底線前面那段找
   return { create, TUNES, INST, ZONE, barEvents };
 })();

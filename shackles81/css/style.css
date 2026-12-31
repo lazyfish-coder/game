@@ -3233,6 +3233,7 @@ body.cine-late #hud, body.cine-late #tc, body.cine-late #toast-container { visib
 .rarity-sp_fire, .rarity-tag.sp_fire, .gear-rarity.sp_fire { --s1: #ff8a2a; --s2: #fff0a8; --s3: rgba(66, 24, 4, 0.92); --s4: rgba(200, 84, 10, 0.46); --s5: rgba(255, 200, 80, 0.24); }
 .rarity-sp_sword, .rarity-tag.sp_sword, .gear-rarity.sp_sword { --s1: #93a8ff; --s2: #f2f5ff; --s3: rgba(18, 22, 66, 0.92); --s4: rgba(66, 84, 200, 0.46); --s5: rgba(196, 208, 255, 0.24); }
 .rarity-sp_stone, .rarity-tag.sp_stone, .gear-rarity.sp_stone { --s1: #f0b44e; --s2: #fff0cc; --s3: rgba(50, 34, 12, 0.92); --s4: rgba(150, 104, 36, 0.46); --s5: rgba(255, 220, 150, 0.24); }
+.rarity-sp_jie, .rarity-tag.sp_jie, .gear-rarity.sp_jie { --s1: #5cf0cc; --s2: #ecfff9; --s3: rgba(6, 44, 40, 0.92); --s4: rgba(30, 140, 118, 0.46); --s5: rgba(160, 255, 228, 0.24); }
 @keyframes spShimmer {
   0%, 100% { box-shadow: 0 0 16px var(--s4), inset 0 0 12px var(--s5); border-color: var(--s1); }
   50% { box-shadow: 0 0 30px var(--s1), inset 0 0 22px var(--s4); border-color: var(--s2); }

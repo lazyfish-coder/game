@@ -120,6 +120,7 @@
     void main() {
       float a = max(0.0, uT - aR.y * uStag); vec3 v = vec3(aV.x * uSpd, aV.y * uUp, aV.z * uSpd); float tl = 2.0 * v.y / uG, b = min(a, tl), s = uSize * aR.z * smoothstep(0.0, 0.05, a);
       vec3 c = aP * uSh + v * b; c.y += uSh.y - 0.5 * uG * b * b - smoothstep(uLife - 0.55, uLife, a) * uSize * 2.6 + (1.0 - step(tl, a)) * 0.0;
+      float nd = length((modelViewMatrix * vec4(c, 1.0)).xyz); s *= min(1.0, mix(0.065, 3.0, smoothstep(26.0, 62.0, nd)) * nd / max(0.001, s * length(modelMatrix[0].xyz)));
       vec3 k = normalize(vec3(aR.x - 0.5, aR.w - 0.5, fract(aR.x * 7.3) - 0.5) + 0.001); float an = b * uSpin * (0.4 + aR.w) + aR.x * 6.0;
       vec3 q = rt(position * s, k, an) + c; vN = rt(normal, k, an); vP = position * 1.3 + aR.x * 9.0; vS = aS; vT = clamp(a / uLife, 0.0, 1.0); vec4 mv = modelViewMatrix * vec4(q, 1.0); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
   const R_FS = `uniform sampler2D map; uniform vec3 c0, c1, uHotC, uAmb; uniform float uHot, uO; varying vec3 vN, vP, vV; varying float vS, vT;

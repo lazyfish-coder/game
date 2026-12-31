@@ -30,6 +30,7 @@ body.mobile #tc { display: block; }
 #tc-up { left: calc(12px + env(safe-area-inset-left)); bottom: 122px; }
 #tc-down { left: calc(12px + env(safe-area-inset-left)); bottom: 72px; }
 #tc-fly { right: calc(12px + env(safe-area-inset-right)); bottom: 196px; }
+#tc-fly.nofly { opacity: 0.35; }
 #tc-use { right: calc(108px + env(safe-area-inset-right)); bottom: 188px; }
 #tc-row { position: absolute; left: 50%; bottom: 8px; transform: translateX(-60%); display: flex; gap: 8px; }
 #tc-row .tc-btn { position: static; }

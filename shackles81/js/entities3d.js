@@ -916,6 +916,10 @@ window.Entities3D = (() => {
       hipsY = 0.8; spineX = -0.16; lHipX = -0.72; lKneeX = 0.92; rHipX = 0.5; rKneeX = 0.42;
       lShX = -0.62; lShZ = -1.2; lElX = -0.22; rShX = -0.62; rShZ = 1.2; rElX = -0.22; swordX = Math.PI * 0.5;
       customFlowLift = 0.95 + Math.sin(elapsed * 17) * 0.1;
+    } else if (execPose === 'press') {
+      // 被威壓壓跪：單膝著地、左手撐地、劍拄在身側，頭抬不起來
+      hipsY = 0.5; spineX = 0.74; spineY = 0.16; lHipX = -1.42; lKneeX = 1.46; rHipX = 0.02; rKneeX = 1.62;
+      lShX = -0.98; lShZ = -0.16; lElX = -0.06; rShX = -0.3; rShZ = 0.55; rElX = -0.5; swordX = Math.PI * 0.62; customFlowLift = 0.02;
     } else if (execPose === 'slash') {
       // 處決刀疤劉的居合疾閃斬姿勢
       hipsY = 0.84;

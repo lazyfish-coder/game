@@ -13,9 +13,9 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261216gq" />
-  <link rel="stylesheet" href="css/mobile.css?v=20261216gq" />
-  <script src="js/three.min.js?v=20261216gq"></script>
+  <link rel="stylesheet" href="css/style.css?v=20261216gr" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261216gr" />
+  <script src="js/three.min.js?v=20261216gr"></script>
 </head>
 
 <body>
@@ -144,6 +144,7 @@
         <div class="boss-header">
           <span class="boss-tag">區域頭目</span>
           <span class="boss-name">野狗幫幫主・刀疤劉</span>
+          <span id="boss-nofly" class="boss-nofly hidden" title="威壓：在他面前飛起來，會立刻被壓回地面">禁空</span>
           <span id="boss-hp-text" class="boss-hp-text">1200 / 1200</span>
         </div>
         <div class="boss-hp-track">
@@ -1442,52 +1443,52 @@
   </div>
 
   <!-- 遊戲腳本依序載入 -->
-  <script src="js/data.js?v=20261216gq"></script>
-  <script src="js/music.js?v=20261216gq"></script>
-  <script src="js/sfx.js?v=20261216gq"></script>
-  <script src="js/audio.js?v=20261216gq"></script>
-  <script src="js/boss_vfx_sfx.js?v=20261216gq"></script>
-  <script src="js/boss_models3d.js?v=20261216gq"></script>
-  <script src="js/mobile.js?v=20261216gq"></script>
-  <script src="js/storyteller.js?v=20261216gq"></script>
-  <script src="js/render_fx.js?v=20261216gq"></script>
-  <script src="js/world3d.js?v=20261216gq"></script>
-  <script src="js/entities3d.js?v=20261216gq"></script>
-  <script src="js/figures3d.js?v=20261216gq"></script>
-  <script src="js/shengdi3d.js?v=20261216gq"></script>
-  <script src="js/leiyin3d.js?v=20261216gq"></script>
-  <script src="js/zixiao3d.js?v=20261216gq"></script>
-  <script src="js/taiyi3d.js?v=20261216gq"></script>
-  <script src="js/hongmeng3d.js?v=20261216gq"></script>
-  <script src="js/earlyfx3d.js?v=20261216gq"></script>
-  <script src="js/fxkit.js?v=20261216gq"></script>
-  <script src="js/heroskill3d.js?v=20261216gq"></script>
-  <script src="js/heroskill3d_b.js?v=20261216gq"></script>
-  <script src="js/heroskill3d_c.js?v=20261216gq"></script>
-  <script src="js/domain3d.js?v=20261216gq"></script>
-  <script src="js/heroskill3d_d.js?v=20261216gq"></script>
-  <script src="js/mscore3d.js?v=20261216gq"></script>
-  <script src="js/mshero3d.js?v=20261216gq"></script>
-  <script src="js/msworld3d.js?v=20261216gq"></script>
-  <script src="js/msrock3d.js?v=20261216gq"></script>
-  <script src="js/mschar3d.js?v=20261216gq"></script>
-  <script src="js/msdragon3d.js?v=20261216gq"></script>
-  <script src="js/moshen.js?v=20261216gq"></script>
-  <script src="js/msgear.js?v=20261216gq"></script>
-  <script src="js/can3d.js?v=20261216gq"></script>
-  <script src="js/canboss3d.js?v=20261216gq"></script>
-  <script src="js/can.js?v=20261216gq"></script>
-  <script src="js/cangear.js?v=20261216gq"></script>
-  <script src="js/shen3d.js?v=20261216gq"></script>
-  <script src="js/shenboss3d.js?v=20261216gq"></script>
-  <script src="js/shenfx3d.js?v=20261216gq"></script>
-  <script src="js/shen.js?v=20261216gq"></script>
-  <script src="js/shengear.js?v=20261216gq"></script>
-  <script src="js/hitfeel.js?v=20261216gq"></script>
-  <script src="js/guide.js?v=20261216gq"></script>
-  <script src="js/trial.js?v=20261216gq"></script>
-  <script src="js/icons.js?v=20261216gq"></script>
-  <script src="js/main.js?v=20261216gq"></script>
+  <script src="js/data.js?v=20261216gr"></script>
+  <script src="js/music.js?v=20261216gr"></script>
+  <script src="js/sfx.js?v=20261216gr"></script>
+  <script src="js/audio.js?v=20261216gr"></script>
+  <script src="js/boss_vfx_sfx.js?v=20261216gr"></script>
+  <script src="js/boss_models3d.js?v=20261216gr"></script>
+  <script src="js/mobile.js?v=20261216gr"></script>
+  <script src="js/storyteller.js?v=20261216gr"></script>
+  <script src="js/render_fx.js?v=20261216gr"></script>
+  <script src="js/world3d.js?v=20261216gr"></script>
+  <script src="js/entities3d.js?v=20261216gr"></script>
+  <script src="js/figures3d.js?v=20261216gr"></script>
+  <script src="js/shengdi3d.js?v=20261216gr"></script>
+  <script src="js/leiyin3d.js?v=20261216gr"></script>
+  <script src="js/zixiao3d.js?v=20261216gr"></script>
+  <script src="js/taiyi3d.js?v=20261216gr"></script>
+  <script src="js/hongmeng3d.js?v=20261216gr"></script>
+  <script src="js/earlyfx3d.js?v=20261216gr"></script>
+  <script src="js/fxkit.js?v=20261216gr"></script>
+  <script src="js/heroskill3d.js?v=20261216gr"></script>
+  <script src="js/heroskill3d_b.js?v=20261216gr"></script>
+  <script src="js/heroskill3d_c.js?v=20261216gr"></script>
+  <script src="js/domain3d.js?v=20261216gr"></script>
+  <script src="js/heroskill3d_d.js?v=20261216gr"></script>
+  <script src="js/mscore3d.js?v=20261216gr"></script>
+  <script src="js/mshero3d.js?v=20261216gr"></script>
+  <script src="js/msworld3d.js?v=20261216gr"></script>
+  <script src="js/msrock3d.js?v=20261216gr"></script>
+  <script src="js/mschar3d.js?v=20261216gr"></script>
+  <script src="js/msdragon3d.js?v=20261216gr"></script>
+  <script src="js/moshen.js?v=20261216gr"></script>
+  <script src="js/msgear.js?v=20261216gr"></script>
+  <script src="js/can3d.js?v=20261216gr"></script>
+  <script src="js/canboss3d.js?v=20261216gr"></script>
+  <script src="js/can.js?v=20261216gr"></script>
+  <script src="js/cangear.js?v=20261216gr"></script>
+  <script src="js/shen3d.js?v=20261216gr"></script>
+  <script src="js/shenboss3d.js?v=20261216gr"></script>
+  <script src="js/shenfx3d.js?v=20261216gr"></script>
+  <script src="js/shen.js?v=20261216gr"></script>
+  <script src="js/shengear.js?v=20261216gr"></script>
+  <script src="js/hitfeel.js?v=20261216gr"></script>
+  <script src="js/guide.js?v=20261216gr"></script>
+  <script src="js/trial.js?v=20261216gr"></script>
+  <script src="js/icons.js?v=20261216gr"></script>
+  <script src="js/main.js?v=20261216gr"></script>
 </body>
 
 </html>

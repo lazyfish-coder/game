@@ -24054,7 +24054,7 @@
       player.flightAltOffset = player.wingsAlt;
       AUDIO.dash();
       spawnRingVfx(player.pos, 1.0, 7.5, 0xffd23f, 0.85, 0.25);
-      showToast('🦅✨ 【金鵬神翼】展翅絲滑起飛！零耗氣高速自由飛翔（按 Space 上升、C 下降、F 收翅落地）！', 'gold');
+      _flyToast('🦅✨ 【金鵬神翼】展翅絲滑起飛！零耗氣高速自由飛翔（按 Space 上升、C 下降、F 收翅落地）！', 'gold');
     } else {
       player.wingsAlt = 0;
       showToast('🦅 收起【金鵬神翼】，平順落回地面！', 'info');
@@ -25540,8 +25540,8 @@
     player.wingsFlight = false;
     AUDIO.dash();
     AUDIO.bellToll();
-    spawnBossVfx('heroLightBurst', player.pos, 1.0);
-    showToast('✨⚡ 【光之力・光速遁行】啟動！化身聖光以 200 光速自由飛翔 12 秒（按 Space 急升、C 下降、再按提前落地）！！', 'gold');
+    if (!_wyBoss()) spawnBossVfx('heroLightBurst', player.pos, 1.0);
+    _flyToast('✨⚡ 【光之力・光速遁行】啟動！化身聖光以 200 光速自由飛翔 12 秒（按 Space 急升、C 下降、再按提前落地）！！', 'gold');
     updateHUD();
   }
 
@@ -29406,7 +29406,7 @@
   }
 
   // ── 玩家：飛不起來；走路停在邊緣；腳下碎了、被打飛、衝刺沒過去才會掉，掉下去金光拉回來 ──
-  const _hmCanFly = () => { if (!_inHong()) return true; const n = performance.now(); if (n - hmNoFly > 1500) { hmNoFly = n; showToast('🌌 天外沒有風，也沒有靈氣可以托著你——在這裡飛不起來！', 'info'); } return false; };
+  const _hmCanFly = () => { if (!_inHong() || _wyBoss()) return true; const n = performance.now(); if (n - hmNoFly > 1500) { hmNoFly = n; showToast('🌌 天外沒有風，也沒有靈氣可以托著你——在這裡飛不起來！', 'info'); } return false; };
   function _hmDropCost() { if (state.authorOverrides && state.authorOverrides.godMode) return; const d = Math.round(getComputedStats().maxHp * 0.1); player.hp = Math.max(1, player.hp - d); player.hurtFlash = 0.25; AUDIO.playerHurt(); addFloatingText(_tjV(player.pos.x, player.pos.y + 4, player.pos.z), `-${d.toLocaleString()}`, '#ff5555', 22); updateHUD(); }
   function _hmPlayer(dt) { // 接在 updatePlayer 之後，改寫位置
     if (!hmT) _hmFloorNew(); const F = _hF(), P = player.pos, H = world.HONG, L = _hmL(); if (player.swordFlight || player.goldBootsFlight || player.wingsFlight || player.lightSpeedTimer > 0) { player.swordFlight = player.goldBootsFlight = player.wingsFlight = false; player.lightSpeedTimer = 0; _hmCanFly(); }
@@ -36796,6 +36796,44 @@
     }
   }
 
+  // ══ 威壓：中州聖地以後的 Boss（怒目金剛起、第二部全部）面前飛不起來。一離地就被整片天壓回地面、單膝跪地 ══
+  // 御劍、金靴、金鵬神翼、光速遁行都算飛；光速遁行會退還靈氣。Boss 想自己寫台詞：define 裡加 press:'…'
+  const WY_C = { boss_jingang: [0xfff0c0, 0xffb020, 0x5a2400], boss_wuxiang: [0xfff4d0, 0xffc850, 0x4a2a00], boss_dugu: [0xf0e0ff, 0xa050ff, 0x2a0a5a], boss_lingxiao: [0xf0f4ff, 0x70a0ff, 0x101a5a], boss_hongmeng: [0xffe8ff, 0xc070ff, 0x2a0a50] };
+  const WY_SAY = {
+    boss_jingang: '佛門重地，豈容你凌空！下來！', boss_wuxiang: '眾生平等，都在地上。施主，下來。', boss_dugu: '我的劍上面，不准有人。', boss_lingxiao: '這片天是本座的，輪不到你飛。', boss_hongmeng: '天，不是給你靠近的。',
+    cdao: '下來。躲在天上，算什麼接刀。', cbing: '別往上飛……上面更冷。', chuo: '我那片天早就燒光了。你也別想用！', cjian: '別走。我等了三萬年，你得站著打。', cshi: '山，不讓任何東西從頭頂過去。',
+    sjin: '天刑之下，不准騰空。', sshui: '天柱是我撞斷的。天上，早就沒有路了。', smu: '樹長得再高，根也沒有離開過地。', shuo: '鐵，要在砧上打。給我下來！', stu: '孩子，別飛了。地上才接得住你。', sguang: '我的孩子，就是從那麼高的地方掉下來的。', sfeng: '天上的路是我的。你，走地上。'
+  };
+  const wyS = { a: null, last: -99, say: -99, who: null, hud: 0 }, _wyGy = () => (_inHong() ? world.HONG.y : world.getHeightAt(player.pos.x, player.pos.z));
+  function _wyBoss() { // 正在打的 Boss 會不會放威壓；沒有就回傳 null
+    const m = MSH && MSH.H ? (MSH.fight || MSH.cur)() : null; if (m) return m;
+    for (const b of [jingangBoss, wuxiangBoss, jianBoss, lingBoss, hongBoss]) if (b && b.alive && b.engaged) return b; return null;
+  }
+  const _wyFlying = () => player.swordFlight || player.goldBootsFlight || player.wingsFlight || player.lightSpeedTimer > 0, _flyToast = (...a) => { if (!_wyBoss()) showToast(...a); }, _wyTired = () => simElapsed - wyS.last < 3; // 剛被壓過：連點空白鍵只當普攻，不會一直被壓
+  function _wySee() { // 接在 updatePlayer 之後：看到人離地就開始壓
+    if (!_wyFlying() || player.dead || mammothCine.active || tyDuel) return; const b = _wyBoss(); if (!b) return;
+    if (player.lightSpeedTimer > 11) { player.energy = Math.min(getComputedStats().maxEnergy, player.energy + 120); player.skillLightSpeedCooldown = Math.min(player.skillLightSpeedCooldown, 2); }
+    player.swordFlight = player.goldBootsFlight = player.wingsFlight = false; player.lightSpeedTimer = 0; player.goldBootsAlt = player.wingsAlt = player.lightSpeedAlt = player.wingsVelY = 0; if (playerLightSpeedAura) playerLightSpeedAura.visible = false; updateHUD();
+    if (wyS.a || tyPin || wxPin || hmFall || hmFly) return; const h = Math.max(0, player.flightAltOffset), low = h < 12, top = low ? Math.min(9, h + 4) : h;
+    wyS.a = { b, t: 0, h, top, up: low ? 0.19 : 0.04, hang: low ? 0.1 : 0.05, dn: 0.13 + Math.min(0.3, top * 0.004), x: player.pos.x, z: player.pos.z, s: 0 }; wyS.last = simElapsed;
+  }
+  function _wyTick(dt) { // 衝上去 → 被按住 → 砸回地面 → 單膝跪地
+    const boss = _wyBoss(), hud = boss ? 1 : 0; if (hud !== wyS.hud) { wyS.hud = hud; const e = document.getElementById('boss-nofly'), f = document.getElementById('tc-fly'); if (e) e.classList.toggle('hidden', !hud); if (f) f.classList.toggle('nofly', Boolean(hud)); }
+    if (boss !== wyS.who) { wyS.who = boss; wyS.say = -99; } if (!wyS.warm && player.pos.x > 9500) { wyS.warm = 1; _warmFx(['wyPress', 'wyGaze']); } // 走到中州聖地就先暖機，第一次被壓不會頓
+    const a = wyS.a, P = player.pos; if (!a) return; if (player.dead || mammothCine.active || tyDuel || tyPin || wxPin || hmFall || hmFly) { wyS.a = null; return; }
+    a.t += dt; const t1 = a.up + a.hang, t2 = t1 + a.dn, gy = _wyGy(), t = a.t; let y = 0;
+    if (t < t2) { y = t < a.up ? a.h + (a.top - a.h) * (1 - Math.pow(1 - t / a.up, 2)) : t < t1 ? a.top + Math.sin(t * 95) * 0.12 : a.top * (1 - Math.pow((t - t1) / a.dn, 2)); player.dashTimer = 0; player.flipTimer = 0; }
+    if (t < t2 + 0.22 && !(player.dashTimer > 0)) { P.x = a.x; P.z = a.z; }
+    if (a.s < 1 && t >= a.up) { a.s = 1; // 天壓下來
+      const b = a.b, id = b.id || (b.cfg && b.cfg.id), c = WY_C[id] || (window.MS3D && b.d && b.d.el !== 'light' && window.MS3D.EL[b.d.el] && window.MS3D.EL[b.d.el].c) || WY_C.boss_jingang, h = (b.cfg && b.cfg.height) || 8, css = `#${c[1].toString(16).padStart(6, '0')}`, r = b.meshData && b.meshData.root;
+      _hk('wyPress', new THREE.Vector3(P.x, gy, P.z), 2, { c, T: a.hang + a.dn, H: a.top + 16, rotY: camCtrl.yaw, keep: 1 }); if (r) _hk('wyGaze', b === hongBoss ? _hmV(300, 150, 0) : new THREE.Vector3(b.pos.x, r.position.y + h * 0.9, b.pos.z), 0.8, { c, s: Math.min(46, h) }); AUDIO.bellToll(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 1.2);
+      addFloatingText(new THREE.Vector3(P.x, gy + a.top + 4, P.z), '威　壓', css, 44); if (simElapsed - wyS.say > 14) { wyS.say = simElapsed; const n = (b.cfg && (b.cfg.shortName || b.cfg.name)) || (b.d && b.d.name) || '', s = (b.d && b.d.press) || WY_SAY[id]; showToast(`💢 ${s ? `【${n}】「${s}」` : `【${n}】的煞氣封住了這片天！`}（威壓之下，飛不起來）`, 'warn'); }
+    }
+    if (a.s < 2 && t >= t2) { a.s = 2; y = 0; AUDIO.bossHeavySlam(); AUDIO.bossHeavySlam(); camCtrl.shakeIntensity = Math.max(camCtrl.shakeIntensity, 3.4); if (window.HitFeel) window.HitFeel.hurt(0.2); }
+    if (t < t2 + 0.6) { player.flightAltOffset = y; P.y = gy + y; if (player.meshData) player.meshData.root.position.copy(P); } if (t > t2 + 0.62 || (t > t2 && player.dashTimer > 0)) wyS.a = null;
+  }
+  const _wyPose = () => { const a = wyS.a; if (!a || a.t < a.up) return null; return a.t < a.up + a.hang + a.dn + 0.2 || !(player.attackTimer > 0 || player.castingTimer > 0) ? 'press' : null; };
+
   // --------------------------------------------------------------------------
   // 武功《御劍術》：翻身召喚巨型飛劍踩踏飛行（飛20次熟練3/s -> 50次精熟2/s -> 80次大成1/s）
   // --------------------------------------------------------------------------
@@ -36840,7 +36878,7 @@
     player.flightAltOffset = Math.max(3.6, player.flightAltOffset); // 起飛即升空 3.6m，脫離地面敵人近戰範圍！
     _hk('hkFlyUp', _hkGround(player.pos), 1.3, { rotY: player.rotY, h: 3.4 });
     _hkFlyTrail();
-    addFloatingText(
+    if (tierUp || !_wyBoss()) addFloatingText(
       new THREE.Vector3(player.pos.x, player.pos.y + 2.8, player.pos.z),
       tierUp ? `御劍術晉升【${newTier.name}】！` : `御劍術（第 ${state.swordFlightUses} 次）`,
       '#ffe17d',
@@ -36849,7 +36887,7 @@
     if (tierUp) {
       showToast(`✨ 累計御劍 ${state.swordFlightUses} 次！《御劍術》晉升【${newTier.name}】，每秒消耗降至 ${newTier.costPerSec} 能量！`, 'gold');
     } else {
-      showToast(`⚔️ 翻身踏劍騰空！（第 ${state.swordFlightUses} 次 · 【${newTier.name}】${newTier.costPerSec}/秒 · Space 上升 · C 下降）`, 'gold');
+      _flyToast(`⚔️ 翻身踏劍騰空！（第 ${state.swordFlightUses} 次 · 【${newTier.name}】${newTier.costPerSec}/秒 · Space 上升 · C 下降）`, 'gold');
     }
     updateHUD();
   }
@@ -37793,7 +37831,7 @@
           castingTimer: player.castingTimer,
           swordFlight: player.swordFlight,
           flipTimer: player.flipTimer,
-          execPose: null
+          execPose: _wyPose()
         },
         dt,
         elapsed
@@ -43581,7 +43619,7 @@
             if (player.wingsFlight) return;
             if (!e.repeat) {
               const nowTapW = performance.now();
-              if (nowTapW - (player.lastSpaceTapTime || 0) <= 380) {
+              if (nowTapW - (player.lastSpaceTapTime || 0) <= 380 && !_wyTired()) {
                 player.lastSpaceTapTime = 0;
                 toggleRocWingsFlight();
                 return;
@@ -43604,7 +43642,7 @@
             }
             if (!e.repeat) {
               const nowTap = performance.now();
-              if (nowTap - (player.lastSpaceTapTime || 0) <= 380) {
+              if (nowTap - (player.lastSpaceTapTime || 0) <= 380 && !_wyTired()) {
                 player.lastSpaceTapTime = 0;
                 if (!_hmCanFly()) return;
                 player.goldBootsFlight = true;
@@ -43613,7 +43651,7 @@
                 const footY = world.getHeightAt(player.pos.x, player.pos.z) + player.flightAltOffset;
                 _spawnGoldBootSkyTile(player.pos.x, footY, player.pos.z);
                 AUDIO.dash();
-                showToast('🥾✨ 【金靴踏空】連按兩下空格騰空而起！繼續按空白鍵可踏金階越飛越高，按 C 下降落地（左鍵仍可揮劍）！', 'gold');
+                _flyToast('🥾✨ 【金靴踏空】連按兩下空格騰空而起！繼續按空白鍵可踏金階越飛越高，按 C 下降落地（左鍵仍可揮劍）！', 'gold');
                 return;
               }
               player.lastSpaceTapTime = nowTap;
@@ -45777,8 +45815,8 @@
         }
         simElapsed += effDt;
         world.update(effDt, simElapsed, player.pos);
-        updatePlayer(worldSlowMoTimer > 0 ? dt * 0.72 : dt, simElapsed);
-        if (_inHong()) _hmPlayer(dt);
+        updatePlayer(worldSlowMoTimer > 0 ? dt * 0.72 : dt, simElapsed); _wySee();
+        if (_inHong()) _hmPlayer(dt); _wyTick(dt);
         updateMobs(effDt, simElapsed);
         syncDistantBossCulling(dt);
         if (!(boss && boss.iceFreezeTimer > 0) && _bossShouldTick(boss)) updateBoss(effDt, simElapsed);

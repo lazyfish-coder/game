@@ -544,10 +544,21 @@ button.tr-card:hover { border-color: var(--gold); background: rgba(232, 190, 99,
 }
 
 .boss-name {
+  word-break: keep-all; /* 名字只在「・」斷行 */
   font-family: "Noto Serif TC", serif;
   font-size: 1rem;
   font-weight: 900;
   color: #ffcf9e;
+}
+
+.boss-nofly {
+  flex: none;
+  font-size: 0.66rem;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 170, 120, 0.55);
+  color: #ffc8a0;
+  white-space: nowrap;
 }
 
 .boss-hp-text {

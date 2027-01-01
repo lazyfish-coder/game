@@ -3241,6 +3241,7 @@ body.cine-late #hud, body.cine-late #tc, body.cine-late #toast-container { visib
 .rarity-sp_time, .rarity-tag.sp_time, .gear-rarity.sp_time { --s1: #ffe2a0; --s2: #fffaea; --s3: rgba(24, 20, 62, 0.94); --s4: rgba(196, 146, 58, 0.44); --s5: rgba(255, 236, 184, 0.26); }
 .rarity-sp_space, .rarity-tag.sp_space, .gear-rarity.sp_space { --s1: #b0a2ff; --s2: #f8f6ff; --s3: rgba(20, 12, 62, 0.94); --s4: rgba(98, 78, 220, 0.46); --s5: rgba(206, 196, 255, 0.26); }
 .rarity-sp_ruin, .rarity-tag.sp_ruin, .gear-rarity.sp_ruin { --s1: #ff4a5c; --s2: #fff0ea; --s3: rgba(48, 4, 12, 0.94); --s4: rgba(214, 26, 52, 0.48); --s5: rgba(255, 176, 160, 0.26); }
+.rarity-sp_fate, .rarity-tag.sp_fate, .gear-rarity.sp_fate { --s1: #c8fff0; --s2: #ffffff; --s3: rgba(4, 30, 30, 0.94); --s4: rgba(80, 232, 200, 0.42); --s5: rgba(220, 255, 246, 0.28); }
 @keyframes spShimmer {
   0%, 100% { box-shadow: 0 0 16px var(--s4), inset 0 0 12px var(--s5); border-color: var(--s1); }
   50% { box-shadow: 0 0 30px var(--s1), inset 0 0 22px var(--s4); border-color: var(--s2); }
@@ -3842,13 +3843,17 @@ body.ty-wan .skill-cost, body.ty-wan .hud-top-right, body.ty-wan .hud-quest-box,
 #sm-end .c2 i { transform: rotate(-3deg); }
 #sm-end .c3 i { width: 0.15em; margin-left: -0.075em; transform: rotate(28deg); top: -10%; height: 120%; }
 #sm-end.x1 .c1 i, #sm-end.x2 .c2 i, #sm-end.x3 .c3 i { animation: smCut 0.15s linear forwards; }
-#sm-end p { position: absolute; left: 0; right: 0; bottom: 9%; margin: 0; text-align: center; font-size: clamp(14px, 2.6vmin, 24px); letter-spacing: 0.16em; color: #6a1610; text-shadow: 0 0 10px rgba(255, 236, 190, 0.9), 0 0 3px rgba(255, 236, 190, 0.9); animation: smBlink 0.9s ease-in-out infinite alternate; }
+#sm-end p { position: absolute; left: 0; right: 0; bottom: 2.4%; margin: 0; text-align: center; font-size: clamp(14px, 2.6vmin, 24px); letter-spacing: 0.16em; color: #6a1610; text-shadow: 0 0 10px rgba(255, 236, 190, 0.9), 0 0 3px rgba(255, 236, 190, 0.9); animation: smBlink 0.9s ease-in-out infinite alternate; }
 #sm-end.tear { background: transparent; }
 #sm-end.tear p { display: none; }
 #sm-end.tear .sm-h { transition: transform 1.15s cubic-bezier(0.55, 0, 0.9, 0.55), opacity 1.1s 0.15s ease-in; opacity: 0; }
 #sm-end.tear .sm-h.l { transform: translate(-46%, 16%) rotate(-11deg); }
 #sm-end.tear .sm-h.r { transform: translate(46%, 22%) rotate(13deg); }
 body.sm-ending #hud > *:not(#tc), body.sm-ending #toast-container { opacity: 0; transition: opacity 0.35s; }
+/* 手機：攻擊鈕得留著，不然沒得劃；提示搬到左上空白處 */
+body.mobile.sm-ending #hud > .skill-bar:not(#tc) { opacity: 1; }
+body.mobile.sm-ending #hud > .skill-bar .skill-slot:not(#skill-btn-atk), body.mobile.sm-ending #tc-row, body.mobile.sm-ending #tc-up, body.mobile.sm-ending #tc-down, body.mobile.sm-ending #tc-fly, body.mobile.sm-ending #tc-use { opacity: 0; transition: opacity 0.35s; }
+body.mobile #sm-end p { left: 5%; right: 64%; top: 13%; bottom: auto; text-align: left; line-height: 1.7; font-size: 16px; font-weight: 700; }
 @keyframes smIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes smWrite { to { clip-path: inset(0 -20% -6% -20%); } }
 @keyframes smCut { to { clip-path: inset(-5% -80% -5% -80%); } }

@@ -433,7 +433,8 @@ window.GAME_DATA = (() => {
     sp_jie: { key: 'sp_jie', name: '特級・界', tier: 7, minBonus: 400, maxBonus: 460, color: '#5cf0cc', glow: 'rgba(92, 240, 204, 0.95)', isSpecial: true, decomposeExp: 300 },
     sp_time: { key: 'sp_time', name: '特級・時', tier: 7, minBonus: 440, maxBonus: 480, color: '#ffe9b0', glow: 'rgba(255, 226, 150, 0.95)', isSpecial: true, decomposeExp: 340 },
     sp_space: { key: 'sp_space', name: '特級・空', tier: 7, minBonus: 460, maxBonus: 500, color: '#b0a2ff', glow: 'rgba(150, 132, 255, 0.95)', isSpecial: true, decomposeExp: 340 },
-    sp_ruin: { key: 'sp_ruin', name: '特級・滅', tier: 7, minBonus: 480, maxBonus: 520, color: '#ff4a5c', glow: 'rgba(255, 40, 64, 0.95)', isSpecial: true, decomposeExp: 360 }
+    sp_ruin: { key: 'sp_ruin', name: '特級・滅', tier: 7, minBonus: 480, maxBonus: 520, color: '#ff4a5c', glow: 'rgba(255, 40, 64, 0.95)', isSpecial: true, decomposeExp: 360 },
+    sp_fate: { key: 'sp_fate', name: '特級・命', tier: 7, minBonus: 500, maxBonus: 540, color: '#c8fff0', glow: 'rgba(150, 255, 226, 0.95)', isSpecial: true, decomposeExp: 380 }
   };
 
   const GEAR_NAMES = {

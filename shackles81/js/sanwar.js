@@ -534,6 +534,8 @@ const sp = (sw) => part(f, { m: 'ball', k: 'dot', n: 1100, c: [0xfff0c0, 0xffb04
   W.key9 = () => { if (!W.on || MO.H.cine.active) return false; if (W.callAlly) W.callAlly(); return true; };
   // 主線最後一步、地圖上的點、打完之後的結語
   { const l = land(); Rg.after = [{ id: 'war', war: 1, ch: '第二部・終章', name: '獨戰三千魔神', x: l.x, z: l.z, wp: 'xshi', done: (s) => Boolean(s.ms && s.ms.war && s.ms.war.win > 0), text: '三千魔神全都到了界外荒原。走到荒原正中央，按 9。' }]; if (Rg.end) Rg.end.text = '第二部・天外魔神，完。三千雙眼睛都閉上了，天亮了，牆頭的燈也還亮著。守界人的燈留在界外荒原中央：靠近燈按 9 可以重看結局，站開一點按 9 可以再打一次。'; if (Rg.map && Rg.map.pins) Rg.map.pins.push(['界外荒原', 'war', 0.115, 0.945, 'right', '牆外的第一片地。五位魔神都打完之後，三千魔神會在這裡等你。']); }
-  const ready5 = () => Rg.bosses.length >= 5 && Rg.done();
-  { const d0 = Rg.doors; Rg.doors = () => { const D = d0(); if (!ready5() || W.on) return D; const n = land(), r = rec(); if (r.win) D.push({ x: n.x + LP.x, z: n.z, r: 4.2, y: 3.6, text: '🏮 守界人的燈還亮著。重看結局（按 9）', col: '#a8f0e0', go: () => W.replay() }); D.push({ x: n.x, z: n.z, r: 22, y: 24, text: r.ph > 1 ? '⚔️ 接著打【三千魔神】第 ' + r.ph + ' 幕（按 9）' : r.win ? '⚔️ 再打一次【三千魔神】（按 9）' : '⚔️ 三千魔神都到齊了。獨戰三千魔神（按 9）', col: '#ffb8a0', go: () => W.begin() }); return D; }; }
+  const ready5 = () => Boolean(rec().open) || (Rg.bosses.length >= 5 && Rg.done());
+  // 作者面板：不用先打完五位魔神，直接站到荒原正中央，從第幾幕開始都可以
+  W.authTp = (ph) => { if (W.on) W.fail(1); const n = land(), r = rec(); r.open = 1; r.ph = ph; MO.rec().open = 1; return { x: n.x - 8, z: n.z, ry: PI / 2, msg: `⚔️ 三千魔神都到齊了，第 ${ph} 幕。按 9 開打！` }; };
+  { const d0 = Rg.doors; Rg.doors = () => { const D = d0(); if (!ready5() || W.on) return D; const n = land(), r = rec(); if (r.win) D.push({ x: n.x + LP.x, z: n.z, r: 4.2, y: 3.6, text: '🏮 守界人的燈還亮著。重看結局（按 9）', col: '#a8f0e0', go: () => W.replay() }); D.push({ x: n.x, z: n.z, r: 22, y: 9.5, text: r.ph > 1 ? '⚔️ 接著打【三千魔神】第 ' + r.ph + ' 幕（按 9）' : r.win ? '⚔️ 再打一次【三千魔神】（按 9）' : '⚔️ 三千魔神都到齊了。獨戰三千魔神（按 9）', col: '#ffb8a0', go: () => W.begin() }); return D; }; }
 })();

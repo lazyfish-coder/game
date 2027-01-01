@@ -29801,7 +29801,7 @@
     const r = window.MSW && window.MSW.get(id); if (!r || player.dead || msGoQ) return; if (cut && !r.group && !r.pre) { r.pre = 1; msGoQ = { id, n: 0 }; _hmBlack(1); return; } const m = MSH.rec(), first = !m.seen[id]; m.open = 1; MSH.resetAll(0); if (playerDomainState.active) endPlayerDomainExpansion(true); const L = r.land(), warm = !r.group; if (warm && world.ensureMs) world.ensureMs(r); _shengPut(L.x, L.z, L.ry); AUDIO.bossCharge(true, 'space'); markUnsaved(); updateHUD();
     if (cut && first && MSH.GO.some((g) => g.id === id)) startMammothCine('msgo:' + id); else { m.seen[id] = 1; showToast(`🌌 【${r.name(L.x, L.z)}】`, 'gold'); }
   }
-  const _msTpTo = (dest) => { const [rid, bid] = dest.split('/'), r = window.MSW && window.MSW.get(rid); if (!r) return null; MSH.rec().open = 1; const b = bid && MSH.boss(bid); if (b) { const q = r.respawn(b.home.x, b.home.z); MSH.rec().seen[bid] = 1; return { x: q.x, z: q.z, ry: q.ry, msg: `${b.d.icon} 已傳送至【${r.name(b.home.x, b.home.z)}】！${b.maxHp.toLocaleString()} 血。` }; } const L = r.land(); return { x: L.x, z: L.z, ry: L.ry, msg: `🌌 已傳送至【${r.name(L.x, L.z)}】！` }; };
+  const _msTpTo = (dest) => { const [rid, bid] = dest.split('/'); if (rid === 'war') return window.SanWar && window.SanWar.authTp ? window.SanWar.authTp(Number(bid) || 1) : null; const r = window.MSW && window.MSW.get(rid); if (!r) return null; MSH.rec().open = 1; const b = bid && MSH.boss(bid), w = bid && !b && DATA.SPIRIT_BOAT_WAYPOINTS.find((q) => q.id === bid); if (w) { const q = r.respawn(w.x, w.z); return { x: q.x, z: q.z, ry: q.ry, msg: `⚔️ 已傳送至【${w.name}】！` }; } if (b) { const q = r.respawn(b.home.x, b.home.z); MSH.rec().seen[bid] = 1; return { x: q.x, z: q.z, ry: q.ry, msg: `${b.d.icon} 已傳送至【${r.name(b.home.x, b.home.z)}】！${b.maxHp.toLocaleString()} 血。` }; } const L = r.land(); return { x: L.x, z: L.z, ry: L.ry, msg: `🌌 已傳送至【${r.name(L.x, L.z)}】！` }; };
   // 青石鎮村口那條斷鎖：打完道祖就一直垂在那裡
   // ══ 時停：1＝魔神停住你（只有魔神會動）、2＝你停住全世界。世界和魔神各有自己的時鐘，停住的那幾秒不往前走；停住期間才放出來的特效照常播 ══
   let tsOn = 0, tsN = 0, tsW = 0, tsM = 0, tsDt = 0;
@@ -43134,7 +43134,17 @@
     return lv;
   }
 
+  // 作者面板的第二部傳送卡（殘的寫在 index.html，神域之後的照資料自動產生，加新地區不用再改這裡）
+  function renderAuthorMsTp() {
+    const el = document.getElementById('auth-ms-tp'); if (!el || !MSH || !window.MSW || el.msDone) return; el.msDone = 1;
+    const wp = (id) => DATA.SPIRIT_BOAT_WAYPOINTS.find((w) => w.id === id), card = (to, name, sub, boss) => `<button class="auth-tp-card${boss ? ' danger' : ''}" data-auth-tp="ms:${to}"><span class="tp-title">${name}</span><span class="tp-sub">${sub}</span></button>`, sec = (t, L) => `<div class="author-section"><div class="bag-section-title">${t}</div><div class="auth-tp-grid">${L.join('')}</div></div>`;
+    const bossCard = (r, id) => { const d = MSH.DEF[id], w = d.win || {}, g = [w.weapon && `【${DATA.createMsWeapon(w.weapon).name}】`, w.skill && MSH.SKILL[w.skill] && `招式【${MSH.SKILL[w.skill].name}】`].filter(Boolean).join('＋'); return card(`${r.id}/${id}`, `${d.icon} ${d.name}（${+(d.hp / 1e8).toFixed(1)} 億血）`, `${[...new Set(Object.values(d.acts).map((a) => a.n))].join('／')}${g ? `｜獲${g}` : ''}`, 1); };
+    el.innerHTML = window.MSW.L.filter((r) => r.id !== 'can').map((r) => { const e = wp(r.id) || { name: r.ch, desc: '' }; return sec(`🌌 ${r.ch}`, [card(r.id, `🌌 ${e.name}`, e.desc), ...(r.steps || []).filter((s) => wp(s.wp)).map((s) => card(`${r.id}/${s.wp}`, `⚔️ ${wp(s.wp).name}`, wp(s.wp).desc, 1)), ...r.bosses.map((k) => bossCard(r, k))]); }).join('')
+      + (window.SanWar && window.SanWar.authTp ? sec('⚔️ 第二部・終章：獨戰三千魔神（不用先打完五位魔神；建議總攻 60 萬、血 90 萬以上）', [card('war/1', '👁️ 第一幕・從頭開打', '一個人打三千魔神，血條就是剩下幾個', 1), card('war/2', '⚔️ 第二幕・天外大決戰', '五魔、七神站到你這邊，合擊條滿了按 9', 1), card('war/3', '🌑 第三幕・混沌（46 億血）', '七竅一個一個鑿開，最後一擊，接結局', 1)]) : '');
+  }
+
   function renderAuthorModal() {
+    renderAuthorMsTp();
     const stats = getComputedStats();
     const ov = state.authorOverrides;
     document.getElementById('auth-level').value = state.level;
@@ -44295,7 +44305,7 @@
           AUDIO.loot(5);
           markUnsaved();
           updateHUD();
-          showToast('⛵ 已賜予【青雲神舟】並解鎖全部 19 個星圖航點！（按 V 開啟神舟傳送）', 'gold');
+          showToast(`⛵ 已賜予【青雲神舟】並解鎖全部 ${state.visitedWaypoints.length} 個星圖航點！（按 V 開啟神舟傳送）`, 'gold');
         };
       }
       const replayGateSmashBtn = document.getElementById('btn-auth-replay-gate-smash');

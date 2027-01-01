@@ -962,6 +962,10 @@ window.Entities3D = (() => {
       // 結局：把面罩摘下來、站在爹娘面前（兵器收著）
       const up = execPose === 'unmask'; hipsY = 0.9; spineX = up ? 0.10 : 0.03; lHipX = -0.02; lKneeX = 0.04; rHipX = 0.02; rKneeX = 0.04;
       lShX = up ? -1.32 : 0.02; lShZ = up ? 0.34 : -0.10; lElX = up ? -1.92 : -0.20; rShX = 0.04; rShZ = 0.10; rElX = -0.18; swordX = Math.PI * 0.5; customFlowLift = 0.05;
+    } else if (execPose === 'pierce') {
+      // 最後一劍：整個人往前撲，劍跟手臂拉成一直線
+      hipsY = 1.0; hipsRotX = 0.92; directHipsRotX = true; spineX = 0.10; spineY = -0.22; lHipX = 0.34; lKneeX = 0.30; rHipX = -0.12; rKneeX = 0.62;
+      lShX = 0.95; lShZ = -0.42; lElX = -0.25; rShX = -2.55; rShY = 0; rShZ = 0.04; rElX = -0.02; swordX = Math.PI * 0.985; customFlowLift = 0.95 + Math.sin(elapsed * 15) * 0.07;
     } else if (execPose === 'slash') {
       // 處決刀疤劉的居合疾閃斬姿勢
       hipsY = 0.84;
@@ -16878,7 +16882,7 @@ window.Entities3D = (() => {
   }
 
   return {
-    _kit: { _fxTime, _loftBuilder, _sculptMat, _efx, _fxAdd, _texSeal, _texRing, _efxG, _gFlat, _gCyl, _gBall, _gFace, _gSpike, _gPipe, _gHelix, _gRock, _texGlow, _texRays, _texCrack, _texFlow, _texRift, _texWan, _fxDebris, _heroBlast, _setRingR, EMPRESS_FX, _hardBuilder, _zxBlade, _gZxWave },
+    _kit: { _heroMask: (k) => _plTex.mask(k), _fxTime, _loftBuilder, _sculptMat, _efx, _fxAdd, _texSeal, _texRing, _efxG, _gFlat, _gCyl, _gBall, _gFace, _gSpike, _gPipe, _gHelix, _gRock, _texGlow, _texRays, _texCrack, _texFlow, _texRift, _texWan, _fxDebris, _heroBlast, _setRingR, EMPRESS_FX, _hardBuilder, _zxBlade, _gZxWave },
     createPlayerMesh,
     updatePlayerEquipmentVisuals,
     animatePlayer,

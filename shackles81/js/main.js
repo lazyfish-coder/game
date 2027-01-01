@@ -35986,6 +35986,7 @@
         updateHUD();
         return;
       }
+      if (window.SanWar && window.SanWar.saveMe && window.SanWar.saveMe()) { updateHUD(); return; } // 大決戰第四幕：守界人的燈替你擋一次
       player.hp = 0;
       player.dead = true;
       player.respawnTimer = 2.8;
@@ -43140,7 +43141,7 @@
     const wp = (id) => DATA.SPIRIT_BOAT_WAYPOINTS.find((w) => w.id === id), card = (to, name, sub, boss) => `<button class="auth-tp-card${boss ? ' danger' : ''}" data-auth-tp="ms:${to}"><span class="tp-title">${name}</span><span class="tp-sub">${sub}</span></button>`, sec = (t, L) => `<div class="author-section"><div class="bag-section-title">${t}</div><div class="auth-tp-grid">${L.join('')}</div></div>`;
     const bossCard = (r, id) => { const d = MSH.DEF[id], w = d.win || {}, g = [w.weapon && `【${DATA.createMsWeapon(w.weapon).name}】`, w.skill && MSH.SKILL[w.skill] && `招式【${MSH.SKILL[w.skill].name}】`].filter(Boolean).join('＋'); return card(`${r.id}/${id}`, `${d.icon} ${d.name}（${+(d.hp / 1e8).toFixed(1)} 億血）`, `${[...new Set(Object.values(d.acts).map((a) => a.n))].join('／')}${g ? `｜獲${g}` : ''}`, 1); };
     el.innerHTML = window.MSW.L.filter((r) => r.id !== 'can').map((r) => { const e = wp(r.id) || { name: r.ch, desc: '' }; return sec(`🌌 ${r.ch}`, [card(r.id, `🌌 ${e.name}`, e.desc), ...(r.steps || []).filter((s) => wp(s.wp)).map((s) => card(`${r.id}/${s.wp}`, `⚔️ ${wp(s.wp).name}`, wp(s.wp).desc, 1)), ...r.bosses.map((k) => bossCard(r, k))]); }).join('')
-      + (window.SanWar && window.SanWar.authTp ? sec('⚔️ 第二部・終章：獨戰三千魔神（不用先打完五位魔神；建議總攻 60 萬、血 90 萬以上）', [card('war/1', '👁️ 第一幕・一個人', '四波有名字的魔神，最後是六十公尺高的崩天', 1), card('war/2', '⚔️ 第二幕・兩軍對撞', '帶著大軍把戰線往前推：荒原、地裂、天塌', 1), card('war/3', '🌑 第三幕・混沌（46 億血）', '七竅一個一個鑿開，最後一擊，接結局', 1)]) : '');
+      + (window.SanWar && window.SanWar.authTp ? sec('⚔️ 第二部・終章：獨戰三千魔神（不用先打完五位魔神；建議總攻 60 萬、血 90 萬以上）', [card('war/1', '👁️ 第一幕・一個人', '四波有名字的魔神，最後是六十公尺高的崩天', 1), card('war/2', '⚔️ 第二幕・兩軍對撞', '帶著大軍把戰線往前推：荒原、地裂、天塌', 1), card('war/3', '🌑 第三幕・混沌', '血跟著你的總攻走；每開一竅，他多一種本事', 1), card('war/4', '🌗 第四幕・混沌真身', '單挑長成你的樣子的混沌；【大千】滿了就輸', 1), card('war/4.1', '🏮 第四幕・守界人倒下之後', '從半血接著打，打完接結局', 1)]) + sec('🌑 第三幕直達各竅', ['眼・看得見你', '眼・凝視', '耳・聽得見你', '耳・把招式震回來', '鼻・吸氣', '鼻・吐息', '口・吞掉你的招'].map((s, i) => card(`war/3.${i + 1}`, `🌑 已經開到第 ${i + 1} 竅`, `他剛多了：${s}`, 1))) : '');
   }
 
   function renderAuthorModal() {

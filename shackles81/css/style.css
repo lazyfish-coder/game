@@ -3242,6 +3242,7 @@ body.cine-late #hud, body.cine-late #tc, body.cine-late #toast-container { visib
 .rarity-sp_space, .rarity-tag.sp_space, .gear-rarity.sp_space { --s1: #b0a2ff; --s2: #f8f6ff; --s3: rgba(20, 12, 62, 0.94); --s4: rgba(98, 78, 220, 0.46); --s5: rgba(206, 196, 255, 0.26); }
 .rarity-sp_ruin, .rarity-tag.sp_ruin, .gear-rarity.sp_ruin { --s1: #ff4a5c; --s2: #fff0ea; --s3: rgba(48, 4, 12, 0.94); --s4: rgba(214, 26, 52, 0.48); --s5: rgba(255, 176, 160, 0.26); }
 .rarity-sp_fate, .rarity-tag.sp_fate, .gear-rarity.sp_fate { --s1: #c8fff0; --s2: #ffffff; --s3: rgba(4, 30, 30, 0.94); --s4: rgba(80, 232, 200, 0.42); --s5: rgba(220, 255, 246, 0.28); }
+.rarity-sp_chaos, .rarity-tag.sp_chaos, .gear-rarity.sp_chaos { --s1: #f6f0ff; --s2: #ffe2a0; --s3: rgba(26, 18, 34, 0.95); --s4: rgba(255, 200, 96, 0.46); --s5: rgba(246, 240, 255, 0.30); }
 @keyframes spShimmer {
   0%, 100% { box-shadow: 0 0 16px var(--s4), inset 0 0 12px var(--s5); border-color: var(--s1); }
   50% { box-shadow: 0 0 30px var(--s1), inset 0 0 22px var(--s4); border-color: var(--s2); }
@@ -3820,7 +3821,7 @@ body.ty-wan .skill-cost, body.ty-wan .hud-top-right, body.ty-wan .hud-quest-box,
 #ms-title .t1 { font-family: "Songti TC", "Noto Serif TC", "STSong", serif; font-size: clamp(56px, 11vw, 150px); font-weight: 900; letter-spacing: 0.24em; margin-right: -0.24em; line-height: 1.08; text-shadow: 0 0 34px rgba(0, 0, 0, 0.85), 0 5px 0 rgba(0, 0, 0, 0.55), 0 0 90px currentColor; }
 #ms-title .t1 span { display: inline-block; opacity: 0; }
 #ms-title.on .t1 span { animation: msTitleIn 0.62s cubic-bezier(0.14, 0.9, 0.2, 1) forwards; }
-#ms-title .t2 { margin-top: 12px; color: #f2e8da; font-size: clamp(14px, 1.7vw, 23px); letter-spacing: 0.42em; margin-right: -0.42em; opacity: 0; text-shadow: 0 2px 12px #000; }
+#ms-title .t2 { margin-top: 12px; color: #f2e8da; font-size: clamp(14px, 1.7vw, 23px); letter-spacing: 0.42em; margin-right: -0.42em; opacity: 0; text-shadow: 0 0 4px #000, 0 2px 10px #000, 0 0 22px rgba(0, 0, 0, 0.85); }
 #ms-title.on .t2 { animation: msSubIn 1s 0.75s ease forwards; }
 @keyframes msTitleIn { from { opacity: 0; transform: scale(3) rotate(-5deg); filter: blur(12px); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes msSubIn { from { opacity: 0; letter-spacing: 1.1em; } to { opacity: 1; } }

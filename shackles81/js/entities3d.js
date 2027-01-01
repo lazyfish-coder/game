@@ -44,6 +44,25 @@ window.Entities3D = (() => {
   const _plScroll = (g, x, y, r, k = 1, n = 2.2) => { g.beginPath(); for (let i = 0; i <= 40; i++) { const t = i / 40, a = t * Math.PI * n, q = r * (1 - t * 0.86); const px = x + k * Math.cos(a) * q, py = y - Math.sin(a) * q; if (i) g.lineTo(px, py); else g.moveTo(px, py); } g.stroke(); };
   const _plCloud = (g, x, y, r, k = 1) => { _plScroll(g, x, y, r, k); _plScroll(g, x - k * r * 1.5, y + r * 0.25, r * 0.72, -k); g.beginPath(); g.moveTo(x + k * r, y); g.quadraticCurveTo(x + k * r * 2.4, y + r * 1.1, x + k * r * 4.4, y + r * 0.9); g.quadraticCurveTo(x + k * r * 1.8, y + r * 1.7, x - k * r * 2.1, y + r * 1.05); g.stroke(); };
   const _plTex = {
+    // 面罩（單位同五官：毫米，原點在頭心、y 向下）。k：0 顏色、1 凹凸、2 發光
+    mask: (k) => _efxCanvasTex('heromask' + k, 1024, (g, s) => {
+      const C = (a, b, c) => [a, b, c][k]; g.fillStyle = C('#8e99ae', '#8c8c8c', '#12151b'); g.fillRect(0, 0, s, s); g.save(); g.scale(s / 180, s / 180); g.translate(90, 65); g.lineCap = g.lineJoin = 'round';
+      if (!k) { const r = g.createLinearGradient(0, -65, 0, 115); r.addColorStop(0, '#c6cfdd'); r.addColorStop(0.36, '#98a3b8'); r.addColorStop(0.62, '#7c879e'); r.addColorStop(1, '#454f66'); g.fillStyle = r; g.fillRect(-90, -65, 180, 180); for (let i = 0; i < 260; i++) { g.globalAlpha = 0.05; g.strokeStyle = i % 2 ? '#fff' : '#101624'; g.lineWidth = 0.15; const x = Math.sin(i * 12.9) * 70, y = Math.sin(i * 7.7) * 90 + 20; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 5 * Math.sin(i), y + 9); g.stroke(); } g.globalAlpha = 1; }
+      const gold = C('#e8b654', '#e4e4e4', '#3a2a10'), dark = C('#0b0f18', '#3a3a3a', '#030406'), two = (f) => { for (const m of [-1, 1]) { g.save(); g.scale(m, 1); f(m); g.restore(); } };
+      const band = () => { g.beginPath(); g.moveTo(3.5, -1); g.bezierCurveTo(9, -13, 24, -17, 40, -19); g.bezierCurveTo(52, -21, 64, -30, 78, -40); g.lineTo(78, -4); g.bezierCurveTo(62, 2, 54, 13, 38, 14); g.bezierCurveTo(24, 14.500, 12, 11, 7, 20); g.bezierCurveTo(5, 14, 3, 6, 3.5, -1); g.closePath(); };
+      two(() => { band(); g.fillStyle = dark; g.fill(); g.strokeStyle = gold; g.lineWidth = 1.5; g.stroke(); });
+      // 眼縫：往外上挑的兩道光
+      const slit = (o = 0) => { g.beginPath(); g.moveTo(12 - o, 4.2); g.bezierCurveTo(20, -3.600 - o, 36, -7.500 - o, 54 + o * 2, -11); g.bezierCurveTo(44, -0.500 + o, 28, 5.800 + o, 12 - o, 4.2); g.closePath(); };
+      two(() => { if (k === 2) { for (const [b, al] of [[7, 0.35], [3.5, 0.5], [1.2, 0.8]]) { g.save(); g.shadowColor = `rgba(96,214,255,${al})`; g.shadowBlur = b * s / 180; g.fillStyle = `rgba(120,226,255,${al})`; slit(); g.fill(); g.restore(); } const r = g.createLinearGradient(12, 0, 54, 0); r.addColorStop(0, '#9fe8ff'); r.addColorStop(0.45, '#ffffff'); r.addColorStop(1, '#8fdcff'); g.fillStyle = r; slit(-0.5); g.fill(); } else { slit(1.2); g.fillStyle = C('#04060a', '#101010', ''); g.fill(); slit(-0.3); g.fillStyle = C('#dff8ff', '#2a2a2a', ''); g.fill(); } });
+      // 額心：一顆玉、三瓣焰，鼻樑一道稜線往下到下巴
+      g.strokeStyle = gold; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -18); g.lineTo(0, 34); g.stroke(); g.lineWidth = 1.0; g.beginPath(); g.moveTo(0, 44); g.lineTo(0, 104); g.stroke(); two(() => { g.lineWidth = 1.4; g.beginPath(); g.moveTo(0, -52); g.bezierCurveTo(8, -44, 9, -34, 0, -24); g.stroke(); g.lineWidth = 1.2; g.beginPath(); g.moveTo(6, -46); g.bezierCurveTo(17, -44, 20, -32, 9, -25); g.stroke(); g.beginPath(); g.moveTo(16, -42); g.bezierCurveTo(28, -42, 34, -33, 46, -31); g.stroke(); });
+      g.beginPath(); g.moveTo(0, -43); g.bezierCurveTo(5, -38, 5, -34, 0, -29); g.bezierCurveTo(-5, -34, -5, -38, 0, -43); g.closePath(); if (k === 2) { g.shadowColor = '#5cf0cc'; g.shadowBlur = 4 * s / 180; } g.fillStyle = C('#4ad8b4', '#f4f4f4', '#3cc8a4'); g.fill(); g.shadowBlur = 0;
+      // 臉頰：三道往下顎收的刻痕、一朵雲
+      two(() => { [[60, 16, 52, 40, 24, 66], [63, 28, 55, 52, 20, 80], [62, 42, 52, 64, 16, 92]].forEach(([x, y, a, b, c, d], i) => { g.strokeStyle = C('#1a2030', '#404040', '#04050a'); g.lineWidth = 2.1 - i * 0.3; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(a, b, c, d); g.stroke(); g.strokeStyle = C('rgba(255,255,255,0.42)', 'rgba(255,255,255,0.5)', 'rgba(0,0,0,0)'); g.lineWidth = 0.5; g.beginPath(); g.moveTo(x - 0.6, y + 1.6); g.quadraticCurveTo(a - 0.6, b + 1.6, c, d + 1.5); g.stroke(); }); g.strokeStyle = gold; g.lineWidth = 0.9; _plCloud(g, 26, 34, 5.2, 1); });
+      // 右頰一道補過的裂痕：斷過，用金子接回去
+      g.strokeStyle = C('#ffd880', '#ffffff', '#6a4a14'); g.lineWidth = 1.05; g.beginPath(); [[-58, -24], [-50, -22], [-46, -12], [-40, 16], [-44, 26], [-34, 40], [-37, 52], [-28, 66], [-30, 78], [-20, 92]].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.lineWidth = 0.6; for (const [x, y, a, b] of [[-34, 40, -22, 44], [-44, 26, -56, 30], [-28, 66, -40, 72]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(a, b); g.stroke(); }
+      g.restore();
+    }),
     // 單位為毫米（1024 px = 180 mm），原點在頭心、y 向下；與 facePt 的五官位置對齊
     face: () => _efxCanvasTex('heroface', 1024, (g, s) => {
       g.clearRect(0, 0, s, s); g.save(); g.scale(s / 180, s / 180); g.translate(90, 65);
@@ -216,6 +235,12 @@ window.Entities3D = (() => {
       b.surf(64, 48, (u, v) => { const t = u - 0.5, th = 2 * PI * (t - 0.085 * Math.sin(2 * PI * t)), p = facePt(th, v * PI), y = p[1] - HC, a = Math.abs(p[0]), f = ss(0.02, 0.06, p[2]); return [...p, mixc(mixc(S0, 0xd08a70, 0.35 * f * (G2(a - 0.045, y + 0.024, 0.02, 0.016) + 0.7 * G2(p[0], y + 0.03, 0.011, 0.011))), 0xc08868, 0.45 * ss(-0.085, -0.12, y) + 0.25 * ss(0.05, 0.07, a) * ss(-0.02, -0.07, y))]; });
       for (const s of [-1, 1]) { b.loft(_plSteps(14, (v) => { const a = -0.5 + v * 5.0; return [s * (0.0785 + 0.005 * Math.sin(v * PI)), HC - 0.004 + Math.cos(a) * 0.026 * (1 - v * 0.25), -0.006 - Math.sin(a) * 0.0145 * (1 - v * 0.2), 0.0042, 0.0045, 0xe8b698]; }), { seg: 6, sub: 1 }); b.orb(s * 0.0775, HC - 0.004, -0.008, 0.004, 0.02, 0.012, 0xd89e80, 8); b.orb(s * 0.079, HC - 0.029, -0.001, 0.0045, 0.007, 0.006, 0xe8b698, 8); } add(headGroup, b, skinMat, true); }
     { const g = B().surf(48, 40, (u, v) => [...facePt((u - 0.5) * 2.5, 2.8 - v * 1.95, 0.0009), W]).build(); reuv(g, (u, v, x, y) => [x / 0.18 + 0.5, 1 - (0.065 - (y - HC)) / 0.18]); add(headGroup, g, new THREE.MeshLambertMaterial({ map: _plTex.face(), color: 0xd8d4d0, transparent: true, emissive: 0xffffff, emissiveMap: _plTex.face(), emissiveIntensity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); }
+
+    // ── 面罩：沒有嘴，只有兩道眼縫。從髮際一路蓋到下巴 ──
+    { const TH = 1.16, top = (th) => 1.02 - 0.13 * G2(th, 0, 0.16, 1) + 0.10 * Math.pow(Math.abs(th) / TH, 2.2), bot = (th) => 2.70 - 0.60 * Math.pow(Math.abs(th) / TH, 1.7), pt = (th, v, o = 0) => { const ph = top(th) + v * (bot(th) - top(th)), p = facePt(th, ph), x = p[0], y = p[1] - HC, a = Math.abs(x), f = ss(0.3, 0.75, Math.cos(th)); // 抹掉嘴唇，加上眉骨、鼻樑稜線、顴骨的折面
+        p[2] += f * (-0.0062 * G2(x, y + 0.0572, 0.016, 0.0036) - 0.0072 * G2(x, y + 0.0662, 0.014, 0.0046) + 0.003 * G2(x, y + 0.0615, 0.02, 0.0016) + 0.0060 * G2(x, y + 0.060, 0.030, 0.020) + 0.0030 * G2(x, y - 0.006, 0.0040, 0.044) + 0.0042 * G2(a - 0.034, y - 0.0235, 0.024, 0.006) - 0.0050 * G2(a - 0.034, y - 0.002, 0.020, 0.0085) + 0.0040 * G2(a - 0.050, y + 0.022, 0.012, 0.010)); const l = Math.hypot(p[0], y, p[2]) || 1, k = 0.0082 + o; return [p[0] + p[0] / l * k, p[1] + y / l * k, p[2] + p[2] / l * k]; };
+      const q = reuv(B().surf(72, 60, (u, v) => [...pt((u * 2 - 1) * TH, 1 - v), W]).build(), (u, v, x, y) => [x / 0.18 + 0.5, 1 - (0.065 - (y - HC)) / 0.18]), mk = new THREE.MeshStandardMaterial({ map: _plTex.mask(0), bumpMap: _plTex.mask(1), bumpScale: 0.0016, metalness: 0.46, roughness: 0.33, emissive: 0xffffff, emissiveMap: _plTex.mask(2), emissiveIntensity: 1.05, side: THREE.DoubleSide }); add(headGroup, q, mk, true);
+      const t = B(), rim = (n, f) => t.loft(_plSteps(n, (u) => [...f(u), 0.0026, 0.0026, 0xf0c058]), { seg: 7, sub: 1 }); rim(60, (u) => pt((u * 2 - 1) * TH, 0, 0.0008)); rim(60, (u) => pt((u * 2 - 1) * TH, 1, 0.0008)); for (const e of [-1, 1]) rim(26, (u) => pt(e * TH, u, 0.0008)); add(headGroup, t, trimGoldMat); }
 
     // ── 髮：梳攏的髮絲、龍鬚瀏海、披肩長髮、束冠馬尾 ──
     const H0 = 0x101119, H1 = 0x1f2233, H2 = 0x2b3046, KN = [0, HC + 0.112, -0.074], sk = (th, ph, m) => { const p = facePt(th, ph); return [p[0] * m, HC + (p[1] - HC) * m, p[2] * m - 0.003]; };
@@ -473,7 +498,8 @@ window.Entities3D = (() => {
     sp_time: _pal(7, 0xe0b868, 0xfffae4, 0x2a2660, 0.7, 0xffe0a0, 0xffffff, 0x282450, 0xc89a48),
     sp_space: _pal(7, 0xa8a4e0, 0xf8f6ff, 0x2a1c80, 0.6, 0x9a88ff, 0xf0ecff, 0x2a2460, 0x7ce0c0),
     sp_ruin: _pal(7, 0x8a5a5e, 0xffe4dc, 0x7a0818, 0.6, 0xff2c40, 0xffd8c8, 0x2a0a10, 0xff7a40),
-    sp_fate: _pal(7, 0xdceee4, 0xffffff, 0x0c3a38, 0.5, 0x58f0cc, 0xe8fffa, 0x06201e, 0xd0a450)
+    sp_fate: _pal(7, 0xdceee4, 0xffffff, 0x0c3a38, 0.5, 0x58f0cc, 0xe8fffa, 0x06201e, 0xd0a450),
+    sp_chaos: _pal(7, 0xe8e0ee, 0xffffff, 0x3a2c44, 0.55, 0xffc860, 0xfff6e0, 0x1c1424, 0xffb040)
   };
 
   function updatePlayerEquipmentVisuals(md, equipped) {
@@ -925,6 +951,10 @@ window.Entities3D = (() => {
       // 被威壓壓跪：單膝著地、左手撐地、劍拄在身側，頭抬不起來
       hipsY = 0.5; spineX = 0.74; spineY = 0.16; lHipX = -1.42; lKneeX = 1.46; rHipX = 0.02; rKneeX = 1.62;
       lShX = -0.98; lShZ = -0.16; lElX = -0.06; rShX = -0.3; rShZ = 0.55; rElX = -0.5; swordX = Math.PI * 0.62; customFlowLift = 0.02;
+    } else if (execPose === 'hold') {
+      // 撐著天：雙臂往上頂、兩腿打開微蹲，全身在抖
+      const q = Math.sin(elapsed * 31) * 0.02; hipsY = 0.74; spineX = -0.06 + q; lHipX = -0.62; lKneeX = 0.98; rHipX = 0.18; rKneeX = 0.62;
+      lShX = -2.86 + q; lShZ = -0.24; lElX = -0.34; rShX = -2.86 - q; rShZ = 0.24; rElX = -0.34; swordX = Math.PI * 0.5; customFlowLift = 0.10 + q * 3;
     } else if (execPose === 'slash') {
       // 處決刀疤劉的居合疾閃斬姿勢
       hipsY = 0.84;

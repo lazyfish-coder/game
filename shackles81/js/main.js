@@ -37843,7 +37843,7 @@
           castingTimer: player.castingTimer,
           swordFlight: player.swordFlight,
           flipTimer: player.flipTimer,
-          execPose: _wyPose()
+          execPose: _wyPose() || (window.MoShen && window.MoShen.exec) || null
         },
         dt,
         elapsed

@@ -14,7 +14,7 @@
   const plan = (b, dt, fn) => { if (!b.act) return; b.act.q.push({ t: b.act.t + dt, fn }); b.act.q.sort((x, y) => x.t - y.t); }; // 招式進行中才決定的下一步
   const edge = (T, x, z, a) => { const A = T.A(), vx = x - A.x, vz = z - A.z, p = vx * Math.sin(a) + vz * Math.cos(a); return Math.max(8, -p + Math.sqrt(Math.max(1, p * p - vx * vx - vz * vz + A.R * A.R))); };
   const ud = (k) => (A3 && A3.UD && A3.UD[k]) || {}; // 島上的機關
-  const sky = (k, now) => { md0 = k || ''; if (A3 && A3.day) A3.day(md0, now); if (now && MO.H.world.snapMood) MO.H.world.snapMood(); };
+  const sky = (k, now) => { md0 = k || Rg.rest || ''; if (A3 && A3.day) A3.day(md0, now); if (now && MO.H.world.snapMood) MO.H.world.snapMood(); }; Rg.sky = sky; /* 大決戰也用這一支換天色 */
   const NOW = [0xfff2cc, 0xff7c22, 0x5a1c02], PAST = [0xe8f4ff, 0x3c84ff, 0x081a58], VOID = [0xf0ecff, 0x8a5cff, 0x1c0a58]; // 預警的顏色：現在＝金橘、過去＝藍、空間＝紫
   // 飄在半空的字（0–11 十二時辰、12–21 一到十、22 終、23 換）
   const num = (T, b, x, z, i, c, life, o = {}) => prop(b, 'SanNum', x, T.gy(x, z) + (o.y || 8), z, life, (m, t) => { if (t === 0) m.userData.set(i, c, o.w); m.position.set(x, T.gy(x, z) + (o.y || 8) + Math.sin(t * 3) * 0.3, z); m.userData.anim(t, fade(t, life, 0.15, 0.25) * (o.v || 1)); }, o.s || 5);

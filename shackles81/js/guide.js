@@ -43,7 +43,7 @@ window.Guide = (() => {
   ];
   // 第二部：Boss、連結與地圖都登記在各地區自己的檔案裡（MoShen.define 的 guide、MSW.add 的 links／map／end），這裡只接上去
   const MO = window.MoShen, RG = MO && window.MSW ? window.MSW.L : [];
-  RG.forEach((r) => { if (r.steps) STEPS.push(...r.steps); MO.IDS.forEach((id) => { const d = MO.DEF[id]; if (d.region !== r.id || !d.guide) return; const p = d.at(r); STEPS.push({ id, ch: r.ch || '第二部', name: d.name, x: p.x, z: p.z, wp: id, done: (s) => Boolean(s.ms && s.ms.d && s.ms.d[id]), text: d.guide }); }); }); // r.steps＝沒有 Boss 的關卡（世界壁壘的五座關）
+  RG.forEach((r) => { if (r.steps) STEPS.push(...r.steps); MO.IDS.forEach((id) => { const d = MO.DEF[id]; if (d.region !== r.id || !d.guide) return; const p = d.at(r); STEPS.push({ id, ch: r.ch || '第二部', name: d.name, x: p.x, z: p.z, wp: id, done: (s) => Boolean(s.ms && s.ms.d && s.ms.d[id]), text: d.guide }); }); if (r.after) STEPS.push(...r.after); }); // r.steps＝沒有 Boss 的關卡（世界壁壘的五座關）；r.after＝打完那一區的 Boss 之後的（三千魔神大決戰）
   const last = RG.filter((r) => r.end).pop(), END = Object.assign({ id: 'end', name: '' }, last ? last.end : { ch: '第一部', text: '舊的天碎了，青石鎮天亮了。只是腳邊那圈斷鎖上刻著「第八十二」——天外的鎖鏈，還連著誰。' });
 
   // 目前進度＝「最後一個打完的」下一個；跳過的不會再倒回去

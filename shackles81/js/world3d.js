@@ -9325,7 +9325,7 @@ window.World3D = (() => {
           _syncCh4(ch4.zixiaoGroup, isInZixiao(fx, fz));
           _syncCh4(ch4.taiyiGroup, taiDark !== 5 && isInTaiyi(fx, fz)); // 5＝純白領域，把場地整個藏起來
           _syncCh4(ch4.hongGroup, isInHong(fx, fz));
-          if (window.MSW) for (const r of window.MSW.L) { const on = msAt(fx) === r; if (on) { ensureMs(r); if (r.group && msCur !== r) { msCur = r; if (window.MS3D && window.MS3D.setSky) window.MS3D.setSky(r.group.userData.sky, r.sun, r.sunC); } } if (r.group) _syncCh4(r.group, on); }
+          if (window.MSW) for (const r of window.MSW.L) { const on = msAt(fx) === r; if (on) { ensureMs(r); if (r.group && msCur !== r) { msCur = r; if (window.MS3D && window.MS3D.setSky) window.MS3D.setSky(r.group.userData.sky, r.sun, r.sunC); } } if (r.group) _syncCh4(r.group, on && !r.off); } /* off：過場時整區先收起來 */
           if (villageAfter) _syncCh4(villageAfter, villageDawn && fz > -320 && fz < 260 && Math.abs(fx) < 320);
           _syncCh4(ch4.worldDomGroup, Math.abs(fx - WORLD_DOMAIN_ARENA.x) <= 100 && Math.abs(fz - WORLD_DOMAIN_ARENA.z) <= 100);
           _syncCh4(ch4.neigeGroup, isInNeige(fx, fz));

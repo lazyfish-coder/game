@@ -3860,3 +3860,17 @@ body.mobile #sm-end p { left: 5%; right: 64%; top: 13%; bottom: auto; text-align
 @keyframes smCut { to { clip-path: inset(-5% -80% -5% -80%); } }
 @keyframes smSeal { from { opacity: 0; transform: scale(2.4) rotate(-8deg); } to { opacity: 1; transform: rotate(-3deg); } }
 @keyframes smBlink { from { opacity: 0.45; } to { opacity: 1; } }
+
+/* 大決戰：演員名牌、合擊條 */
+#war-card { position: fixed; z-index: 48; bottom: 21%; display: none; flex-direction: column; gap: 4px; pointer-events: none; font-family: "Kaiti TC", "STKaiti", "BiauKai", "KaiTi", serif; }
+#war-card.on { display: flex; animation: wcIn 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; } #war-card.l { left: 7%; align-items: flex-start; } #war-card.r { right: 7%; align-items: flex-end; }
+#war-card b { font-size: clamp(38px, 7.4vw, 104px); line-height: 1; letter-spacing: 0.06em; font-weight: 900; text-shadow: 0 0 5px #000, 0 4px 18px #000, 0 0 40px rgba(0, 0, 0, 0.8); }
+#war-card i { font-style: normal; color: #f2e8da; font-size: clamp(14px, 1.7vw, 24px); letter-spacing: 0.4em; padding: 2px 10px; background: linear-gradient(90deg, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0)); text-shadow: 0 1px 6px #000; } #war-card.r i { background: linear-gradient(270deg, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0)); }
+@keyframes wcIn { from { opacity: 0; transform: scale(1.5); filter: blur(7px); } to { opacity: 1; transform: none; filter: none; } }
+/* 合擊條放在技能欄右上角：第三幕鏡頭抬高，正中央是主角站的地方 */
+#war-gauge { --c: #ffe08a; position: absolute; left: calc(50% + 158px); bottom: 138px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none; z-index: 30; } #war-gauge.hidden { display: none; }
+#war-gauge b { color: var(--c); font-size: 15px; letter-spacing: 0.12em; text-shadow: 0 0 4px #000, 0 1px 6px #000; } #war-gauge span { width: 230px; height: 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.62); border: 1px solid rgba(255, 255, 255, 0.3); overflow: hidden; } #war-gauge i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, rgba(255, 255, 255, 0.25), var(--c)); }
+#war-gauge.full b { font-size: 20px; animation: smBlink 0.45s ease-in-out infinite alternate; } #war-gauge.full span { box-shadow: 0 0 14px var(--c); }
+#war-load { position: fixed; z-index: 48; left: 0; right: 0; top: 46%; display: flex; flex-direction: column; align-items: center; gap: 16px; pointer-events: none; } #war-load b { color: #ffc8b0; font-family: "Songti TC", "Noto Serif TC", "STSong", serif; font-size: clamp(17px, 2.1vw, 28px); font-weight: 700; letter-spacing: 0.16em; text-align: center; padding: 0 16px; } #war-load span { width: min(340px, 62vw); height: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; border-radius: 2px; } #war-load i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7a2a18, #ffb088); }
+/* 手機：放在右上的【互動】鈕旁邊，不擋到人 */
+body.mobile #war-gauge { left: auto; right: 76px; top: 116px; bottom: auto; transform: none; align-items: flex-end; } body.mobile #war-gauge span { width: 118px; height: 7px; } body.mobile #war-gauge b { font-size: 12px; letter-spacing: 0.06em; } body.mobile #war-gauge.full b { font-size: 13px; }

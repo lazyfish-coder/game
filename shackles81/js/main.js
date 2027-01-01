@@ -10936,6 +10936,7 @@
   }
 
   function _startPlayerDomain(kind) {
+    if (window.SanWar && window.SanWar.on) { showToast('⚔️ 整片天都在打，領域展不開！', 'warn'); return; }
     if (player.dead || activeModal || tribulationAnim.active || domainExpandAnim.active) return;
     const cfgMap = {
       fire: { unlockKey: 'firePrisonDomainUnlocked', abId: 'fire_prison_domain', cdKey: 'skillFirePrisonCooldown', cost: 300, arena: world && world.FIRE_PRISON_ARENA, title: '🔥 領域展開・火獄', desc: '全地板 30 秒灼燒所有敵人（每秒 1/5 基傷）！', col: 0xff4512 },
@@ -29826,7 +29827,7 @@
     if (r.doors) r.doors().forEach((o) => { if (Math.hypot(o.x - P.x, o.z - P.z) < 260) L(o.x, world.getHeightAt(o.x, o.z) + (o.y || 14), o.z, o.text, o.col || '#d8b8ff', 15); });
   }
   function _msKey9() {
-    if (!MSH || !MSH.H || player.dead || trial) return false; const P = player.pos, c = _msChainAt(); if (c && _msOpen() && Math.hypot(c.x - P.x, c.z - P.z) <= 9) { const seen = MSH.rec().seen, L = window.MSW.L.filter((q) => q.id === 'can' || seen[q.id]); _msGo(L[L.length - 1].id); return true; }
+    if (!MSH || !MSH.H || player.dead || trial) return false; if (window.SanWar && window.SanWar.key9 && window.SanWar.key9()) return true; const P = player.pos, c = _msChainAt(); if (c && _msOpen() && Math.hypot(c.x - P.x, c.z - P.z) <= 9) { const seen = MSH.rec().seen, L = window.MSW.L.filter((q) => q.id === 'can' || seen[q.id]); _msGo(L[L.length - 1].id); return true; }
     const r = _inMs() ? world.msAt(P.x) : null; if (!r) return false; if (MSH.fight()) return true; for (const o of r.doors ? r.doors() : []) if (Math.hypot(o.x - P.x, o.z - P.z) <= (o.r || 26)) { if (o.go) o.go(); else showToast(o.no || o.text, 'info'); return true; } return true;
   }
 
@@ -37914,7 +37915,7 @@
     }
 
     // 動態顯示當前區域地名（僅地名改變時才寫入 DOM）
-    if (!musicBoss) syncMusic(null); // 走到別的地區就換曲
+    if (!musicBoss || (window.SanWar && window.SanWar.song)) syncMusic(null); // 走到別的地區就換曲
     const curLoc = getCurrentLocationName();
     if (curLoc !== lastLocLabel) {
       lastLocLabel = curLoc;
@@ -39316,7 +39317,7 @@
   function drawGuide() {
     const G = window.Guide; if (!G || !world || !player || !camera) return;
     const now = performance.now();
-    if (now >= guideAt) { guideAt = now + 250; guideTgt = G.target(state, world, player.pos); if (guideTgt) guideY = world.getHeightAt(guideTgt.x, guideTgt.z) + 5; }
+    if (now >= guideAt) { guideAt = now + 250; guideTgt = window.SanWar && window.SanWar.on ? null : G.target(state, world, player.pos); if (guideTgt) guideY = world.getHeightAt(guideTgt.x, guideTgt.z) + 5; }
     if (!SETTINGS.guide || !guideTgt || guideTgt.hide || player.dead || activeModal || musicBoss || mammothCine.active || tyDuel || spiritBoatSailAnim.active) return;
     if (Math.abs(guideY) > 5000 || !isFinite(guideY)) return;
     guideTgt.dist = Math.hypot(guideTgt.x - player.pos.x, guideTgt.z - player.pos.z);
@@ -41085,7 +41086,8 @@
   function syncMusic(hit) {
     if (!AUDIO.setMusic) return;
     musicBoss = Boolean(hit); musicFoe = hit ? hit[1] : null;
-    if (hit) { AUDIO.setMusic(hit[2], hit[1].hp < hit[1].maxHp * 0.5); const e = SB.BOSS && hit[1].cfg && SB.BOSS[hit[1].cfg.id]; if (e && sfxBoss !== hit[1]) e.forEach((k) => AUDIO.need(k)); sfxBoss = hit[1]; }
+    const sg = window.SanWar && window.SanWar.song; if (sg) { AUDIO.setMusic(sg, false); musicFoe = null; } // 大決戰的過場自己點歌
+    else if (hit) { AUDIO.setMusic(hit[2], hit[1].hp < hit[1].maxHp * 0.5); const e = SB.BOSS && hit[1].cfg && SB.BOSS[hit[1].cfg.id]; if (e && sfxBoss !== hit[1]) e.forEach((k) => AUDIO.need(k)); sfxBoss = hit[1]; }
     else {
       sfxBoss = null;
       const z = world && world.moodAt && player && window.GameMusic ? (window.GameMusic.ZONE[world.moodAt(player.pos.x, player.pos.z)] || window.GameMusic.ZONE[String(world.moodAt(player.pos.x, player.pos.z)).split('_')[0]]) || musicZone : musicZone, now = performance.now();
@@ -42520,13 +42522,13 @@
       if (titleEl) titleEl.textContent = gReg.title;
       if (descEl) descEl.innerHTML = gReg.desc;
       ctx.save(); ctx.strokeStyle = 'rgba(96, 40, 18, 0.62)'; ctx.lineWidth = 2.6; ctx.setLineDash([7, 6]); ctx.beginPath(); // 主線路徑
-      gReg.pins.filter((p) => p.step !== 'gold').forEach((p, i) => { if (i) ctx.lineTo(p.nx * W, p.ny * H); else ctx.moveTo(p.nx * W, p.ny * H); }); ctx.stroke(); ctx.restore();
+      gReg.pins.filter((p) => p.step !== 'gold' && p.step !== 'war').forEach((p, i) => { if (i) ctx.lineTo(p.nx * W, p.ny * H); else ctx.moveTo(p.nx * W, p.ny * H); }); ctx.stroke(); ctx.restore();
       const rows = gReg.pins.map((p) => { const st = G.STEPS.find((q) => q.id === p.step), done = st.done(state), next = cur.id === st.id; return { p, st, done, next }; });
-      rows.forEach(({ p, st, done, next }) => drawScrollPin(p.nx, p.ny, done ? 'rgba(92, 224, 148, 1)' : next ? 'rgba(255, 214, 90, 1)' : 'rgba(255, 92, 72, 1)', next ? 8 : 6.5, p.name, `${done ? '✅' : next ? '⭐ 下一站・' : st.pk ? '關卡・' : 'Boss・'}${st.name}`, p.side));
+      rows.forEach(({ p, st, done, next }) => drawScrollPin(p.nx, p.ny, done ? 'rgba(92, 224, 148, 1)' : next ? 'rgba(255, 214, 90, 1)' : 'rgba(255, 92, 72, 1)', next ? 8 : 6.5, p.name, `${done ? '✅' : next ? '⭐ 下一站・' : st.pk ? '關卡・' : st.war ? '終章・' : 'Boss・'}${st.name}`, p.side));
       if (curRegion === region) { const q = G.pinPos(region, world, player.pos.x, player.pos.z); if (q) drawPlayerMarker(q.nx, q.ny); }
       if (listEl) listEl.innerHTML = rows.map(({ p, st, done, next }) => `
           <div class="region-lm-row">
-            <div class="region-lm-head"><span class="region-lm-name">${p.name}・${st.name}</span><span class="region-lm-tag ${done ? 'done' : next ? 'info' : 'alive'}">${done ? '✅ 已擊敗' : next ? '⭐ 下一站' : st.pk ? '⚔️ 三波敵人' : `👹 ${G.big(_bossTotalHp(st.id))}血`}</span></div>
+            <div class="region-lm-head"><span class="region-lm-name">${p.name}・${st.name}</span><span class="region-lm-tag ${done ? 'done' : next ? 'info' : 'alive'}">${done ? '✅ 已擊敗' : next ? '⭐ 下一站' : st.pk ? '⚔️ 三波敵人' : st.war ? '⚔️ 三幕大決戰' : `👹 ${G.big(_bossTotalHp(st.id))}血`}</span></div>
             <div class="region-lm-sub">${p.sub}</div>
           </div>`).join('');
       return;

@@ -463,13 +463,39 @@
     outEnd(b) { b.md.root.visible = true; b.x.free = 0; b.P.noSword = false; lu(b).kt = 0; swReset(); sky('', 1); },
     win: { exp: 2.3e9, stones: 4.5e9, weapon: 'san_shen', skill: 'ms_lian', text: '羅睺把【滅世黑蓮】和【弒神】留給了你！', on(first) { grown(3); if (first && MO.H.toast) MO.H.toast('⚔️ 天上那四把劍記住你了。下次你叫，它們就來。', 'gold'); } }
   });
+  // ══ 青雲古鐘：掛在滅世蓮臺邊上的這一口，和第一部山頂那口是一對。平常敲得響；打羅睺的時候，鐘聲能把他震住，一場三聲 ══
+  const ZHP = [-95, -80], ZSAY = ['一聲，有人來。', '二聲，有人在。', '三聲，還活著。'], ZREP = ['……這口鐘。', '別敲了。', '……還活著？'], ZMAX = 3, ZGAP = 30, zNow = () => MO.H.el || 0; let zt1 = -9, zn = 0; // 冷卻都用遊戲時間算
+  const zAt = () => { const n = node('luo'); return { x: n.x + ZHP[0], z: n.z + ZHP[1] }; }, zB = () => ud('luo').bell || null, zRec = (b) => b.x.zh || (b.x.zh = { n: 0, t: -9, n0: Math.max(0, (MO.H.state && MO.H.state.bellStrikeCount) || 0) }), luoOn = () => { const b = MO.cur(); return b && b.id === 'xluo' && b.engaged && b.alive ? b : null; };
+  // 打羅睺的時候敲：站著的招式直接打斷；鎖血的大場面打不斷，但地上的紅圈會被震散、劍門也會裂
+  const shock = (b) => {
+    const H = MO.H, z = zRec(b), ak = b.act && b.act.k, P = H.player.pos, T = b.T; if (ak === 'catch') return false; if (z.n >= ZMAX) { H.toast('🔔 鐘上的三行字都亮過了。這一場，它不會再幫你。', 'info'); return false; } if (zNow() < z.t) { H.toast(`🔔 餘音還沒停，再等 ${Math.ceil(z.t - zNow())} 秒。`, 'info'); return false; }
+    z.n++; z.t = zNow() + ZGAP; const k = z.n, big = b.lock, sec = k === ZMAX ? 5 : 3.2; H.text(V(P.x, P.y + 9, P.z), ZSAY[k - 1], '#ffe9a8', 50); MO.hz.forEach((o) => { if (o.dmg > 0) { o.end = null; MO.I.hzOff(o); } });
+    if (big) { if (b.x.men && b.x.men.on) b.x.men.forEach((g) => { if (!g.dead) { g.hp = Math.max(1, g.hp - g.m * 0.2); g.hit = 1; } }); H.toast('🔔 鐘聲把地上的紅圈全震散了！', 'gold'); } else { [0, 1, 2, 3].forEach((i) => swHome(b, i, 1.0)); MO.stagger(b, sec, `🔔 鐘聲震住了他——傷害 ×1.5！`); b.P.p = k === ZMAX ? 'fallen' : 'kneel'; }
+    if (T) { T.text(ZREP[k - 1], '#ffc0b0', 40, 40); if (k === 1 && !big) { let t = 1.3; const a = b.x; a.zt = { t, s: z.n0 > 0 ? `三千年，它自己響過 ${z.n0.toLocaleString()} 次。原來是你。` : '三千年，沒有人敲過它。' }; } }
+    if (k === ZMAX) { const m = H.stats().maxHp; H.player.hp = Math.max(H.player.hp, Math.min(m, H.player.hp + m * 0.5)); H.text(V(P.x, P.y + 5, P.z), '＋一半血量', '#8dffb8', 30); H.refresh(); } return true;
+  };
+  const toll = () => {
+    const H = MO.H, S = H.state, P = H.player.pos, q = zAt(), y = gyA(q.x, q.z), b = luoOn(), bell = zB(), n0 = S ? S.bellStrikeCount || 0 : 0; if (zNow() < zt1) return false; zt1 = zNow() + 1.6; if (S) { S.bellStrikeCount = n0 + 1; S.bellResonanceUnlocked = true; } if (H.save) H.save();
+    if (bell) bell.hit(q.x - P.x, q.z - P.z); const A = H.AUDIO; A.bellToll(); if (A.el) { A.el('c', 'bell', { v: 1, rate: 0.6, x: q.x, z: q.z }); A.el('metal', 'boom', { v: 0.45, rate: 0.55, x: q.x, z: q.z }); } if (A.duck) A.duck(0.28, 1.1); H.shake(3.4); EF('saZhong', q.x, y, q.z, 2.3, { R: 150, y: 9 });
+    if (b) { const ok = shock(b); if (!ok) H.text(V(q.x, y + 12, q.z), '鐺——', '#ffe9a8', 40); return true; }
+    H.text(V(q.x, y + 12, q.z), '鐺——！', '#ffe9a8', 52); zn++; const won = MO.beat('xluo') > 0, c = (n0 + 1).toLocaleString();
+    H.toast(zn === 1 ? (n0 > 0 ? `🔔 這口鐘，你認得。你在青雲山頂敲過它的另一半——你敲的每一下，這裡都跟著響。（累計敲鐘 ${c} 次）` : '🔔 青雲山頂也掛著一口一模一樣的鐘。你路過的時候，沒有敲它。') : zn === 2 ? '🔔 鐘腰刻著三句話：一聲，有人來。二聲，有人在。三聲，還活著。' : zn === 3 ? (won ? '🔔 很遠很遠的地方，青雲山頂那一口，也跟著響了。' : '🔔 蓮臺那邊，擦槍的聲音停了一下。') : `🔔 「鐺——！」（累計敲鐘 ${c} 次）`, 'gold'); if (zn <= 3 && bell) bell.lit(zn); return true;
+  };
+  const zUp = (q) => { const p = MO.H.player.pos; return Math.hypot(p.x - q.x, p.z - q.z) < 46 ? 19 : 36; }; // 站近了，牌子要低一點才看得到
+  const gyA = (x, z) => (MO.H.world && MO.H.world.getHeightAt ? MO.H.world.getHeightAt(x, z) : C.y);
+  // 揮劍敲響：要站得夠近，而且朝著它揮
+  Rg.swing = (p, a) => { const q = zAt(), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > 15 || zNow() < zt1 || Math.abs((p.y || 0) - gyA(q.x, q.z)) > 20) return false; const b = luoOn(); if (b && Math.hypot(b.pos.x - p.x, b.pos.z - p.z) < d) return false; if (d > 5 && Math.abs(wrap(Math.atan2(dx, dz) - a)) > 1.1) return false; return toll(); };
+  // 戰鬥中頭上的提示
+  Rg.cue = () => { const b = luoOn(); if (!b || (b.act && b.act.k === 'catch')) return null; const z = zRec(b), q = zAt(); if (z.n >= ZMAX) return null; return { x: q.x, z: q.z, y: zUp(q), text: zNow() < z.t ? `🔔 餘音未停 ${Math.ceil(z.t - zNow())} 秒` : `🔔 敲鐘震住他（剩 ${ZMAX - z.n} 聲）`, col: zNow() < z.t ? '#a89878' : '#ffe08a' }; };
+  const zTick = (dt) => { const b = luoOn(), bell = zB(); if (!b) { if (bell && bell.fight) { bell.fight = 0; bell.lit(Math.min(3, zn)); } return; } const z = zRec(b); if (bell) { bell.fight = 1; bell.lit(z.n); } const q = b.x.zt; if (q && (q.t -= dt) <= 0) { b.x.zt = null; if (b.T) b.T.text(q.s, '#ffd8c0', 34, 46); } };
+  { const D0 = MO.DEF.xluo, st = D0.stage; D0.stage = (b, s) => { st(b, s); if (s === 1) { zRec(b); Rg.say = [7.5, '🔔 場邊那口鐘也敲得響。靠近它揮劍，鐘聲能震住羅睺——一場三聲。']; } }; }
 
   // ══ 地區資料：神舟航點、連結、地圖、門 ══
   const BK = { shi: 'xshi', yang: 'xyang', luo: 'xluo', ming: 'xming', pan: 'xpan' }, BG = Object.values(BK).filter((k) => MO.DEF[k]), YI = (k) => `${MO.DEF[k] ? Math.round(MO.DEF[k].hp / 1e8) : '?'} 億血`, biR = () => window.MSW.get('bi'), WIN = () => { let n = 0; while (n < BG.length && MO.beat(BG[n]) > 0) n++; return n; }; // 照順序打贏了幾位
   { const GD = window.GAME_DATA, wp = (id, k, name, desc) => { const n = node(k); GD.SPIRIT_BOAT_WAYPOINTS.push({ id, region: '第二部・混沌天外', name, desc, x: Math.round(n.x), z: Math.round(n.z), radius: n.R + 6 }); };
     if (GD && GD.SPIRIT_BOAT_WAYPOINTS) { wp('san', 'land', '界外荒原（牆的外面）', '出了牆，什麼都還沒有。只有三千雙眼睛'); [['xshi', 'shi', '光陰渡（時辰道人）', YI('xshi') + '【時辰道人】。管時間的魔神，絕學【時停】'], ['xyang', 'yang', '空心界（揚眉大仙）', YI('xyang') + '【揚眉大仙】。管空間的魔神，絕學【須彌芥子】'], ['xluo', 'luo', '滅世蓮臺（羅睺）', YI('xluo') + '【羅睺】。管毀滅的魔神，絕學【滅世黑蓮】'], ['xming', 'ming', '命簿臺（命運魔神）', YI('xming') + '【命運魔神】。管生死的魔神，絕學【一筆勾銷】'], ['xpan', 'pan', '混沌蛋（盤古）', YI('xpan') + '【盤古】。開天的人，絕學【開天闢地】']].forEach((a) => { if (MO.DEF[a[0]]) wp(...a); }); } }
   let gv = -1; Rg.tick = (dt) => {
-    if (Rg.say && (Rg.say[0] -= dt) <= 0) { MO.H.toast(Rg.say[1], 'gold'); Rg.say = null; }
+    zTick(dt); if (Rg.say && (Rg.say[0] -= dt) <= 0) { MO.H.toast(Rg.say[1], 'gold'); Rg.say = null; }
     if (!A3 || !Rg.group) return; const k = WIN(); if (k === gv) return; const now = gv < 0; gv = k; for (let i = 1; i <= k; i++) if (!A3.SEG[i] || !A3.SEG[i].on) grown(i, now); if (now) { const c = Rg.group.userData.crowd; if (c && c.set) c.set(Math.min(1, k * 0.2), true); }
   };
   Rg.spawns = []; Rg.at0 = at0; Rg.node = node; Rg.bosses = BG; Rg.done = () => BG.length > 0 && BG.every((k) => MO.beat(k) > 0); Rg.land = () => { const n = node('land'); return { x: n.x - 208, z: n.z, ry: PI / 2 }; };
@@ -481,6 +507,7 @@
   Rg.doors = () => {
     const l = node('land'), b = biR(), D = [{ x: l.x - 238, z: l.z, r: 26, y: 30, text: '🧱 回牆裡面【世界壁壘】（按 9）', col: '#ffe0a0', go: () => { const w = b && b.node ? b.node('wall') : null; if (!w) return; MO.H.placeAt(w.x + 92, w.z, -PI / 2); MO.H.toast('🧱 你從裂縫退回了牆裡。守界人的燈還亮著。', 'info'); } }];
     if (A3) for (let i = 1; i < A3.SEG.length; i++) { const s = A3.SEG[i], a = ORD[i]; if (s.on) continue; const f = s.a.R + s.a.rm - 9; D.push({ x: C.x + s.a.x + s.ux * f, z: C.z + s.a.z + s.uz * f, r: 24, y: 11, text: `🌫️ 前面沒有路。打贏【${nm(a)}】，路才會長出來`, col: '#b8b0c8', no: '🌫️ 腳尖前面就是混沌，什麼都沒有。' }); break; }
+    { const q = zAt(); D.push({ x: q.x, z: q.z, r: 15, y: zUp(q), text: '🔔 青雲古鐘（靠近揮劍，就能敲響）', col: '#ffe08a', go: () => toll() }); }
     if (BG.length < 5 && Rg.done()) { const k = ORD[BG.length + 1], n = node(k); D.push({ x: n.x, z: n.z, r: 40, y: 34, text: { luo: '🪷 黑蓮開著，蓮臺上沒有人。提槍的那個人，還在路上……', ming: '📜 桌上攤著一本沒寫完的簿子。寫字的人還沒回來……', pan: '🥚 蛋殼裡有很慢、很重的心跳聲。他還沒醒……' }[k] || '……', col: '#ff9ca8', no: '🌫️ 再等等。' }); }
     return D;
   };

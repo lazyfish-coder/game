@@ -29821,7 +29821,7 @@
   }
   function _msLabels(L) {
     if (!MSH || !MSH.H) return; const P = player.pos, c = _msChainAt(); if (c && msChain && Math.hypot(c.x - P.x, c.z - P.z) < 70) L(c.x, world.getHeightAt(c.x, c.z) + 7, c.z, '⛓️ 第八十二道枷鎖（靠近按 9，往上爬）', '#ffe0a0', 15);
-    const r = _inMs() ? world.msAt(P.x) : null; if (!r) return; const cur = MSH.cur(); if (cur) { if (!player.dead && (cur.d.h || 0) > 12) L(P.x, P.y + 5.5, P.z, '▼', '#7dffb0', 20); return; }
+    const r = _inMs() ? world.msAt(P.x) : null; if (!r) return; const cur = MSH.cur(); if (cur) { if (!player.dead && (cur.d.h || 0) > 12) L(P.x, P.y + 5.5, P.z, '▼', '#7dffb0', 20); const q = r.cue && !player.dead ? r.cue() : null; if (q) L(q.x, world.getHeightAt(q.x, q.z) + q.y, q.z, q.text, q.col, 17); return; }
     MSH.IDS.forEach((k) => { const b = MSH.boss(k); if (b.d.region !== r.id) return; const d = Math.hypot(b.home.x - P.x, b.home.z - P.z); if (d > (b.d.tagR || 640)) return; if (b.alive) L(b.home.x, b.home.y + (b.d.h || 16) + 8, b.home.z, `${b.d.icon} ${b.d.name}（HP ${b.maxHp.toLocaleString()}）`, b.d.color || '#ffd0a0', 16); else L(b.home.x, b.home.y + 12, b.home.z, `✔ ${b.d.name}已伏誅（${Math.max(1, Math.ceil(b.respawnTimer / 60))} 分後再現）`, '#9aa4b8', 13); });
     if (r.doors) r.doors().forEach((o) => { if (Math.hypot(o.x - P.x, o.z - P.z) < 260) L(o.x, world.getHeightAt(o.x, o.z) + (o.y || 14), o.z, o.text, o.col || '#d8b8ff', 15); });
   }
@@ -32421,7 +32421,9 @@
     spawnSparkBurst(bellCenter, 0xffe480, 26, 11.5);
     addFloatingText(new THREE.Vector3(bc.x, bellCenter.y + 3.2, bc.z), '🔔 鐺——！！', '#ffe88f', 28);
 
-    if (state.bellStrikeCount === 1) {
+    if (MSH && MSH.H && MSH.beat('xluo') > 0) {
+      showToast(`🔔 「鐺——！」很遠很遠的地方，牆外那一口也跟著響了。（累計敲鐘 ${state.bellStrikeCount} 次）`, 'gold');
+    } else if (state.bellStrikeCount === 1) {
       showToast('🔔 「鐺——！」青雲古鐘悠揚巨響震盪山河！遠方雲海深處隱約傳來一陣古老回音……（累計敲鐘 1 次）', 'gold');
     } else if (state.bellStrikeCount === 3) {
       showToast('🔔 三聲鐘鳴貫徹九霄！古鐘表面青金古篆微亮，彷彿正等待著未來的重大契機……（累計敲鐘 3 次）', 'gold');
@@ -36220,6 +36222,7 @@
         strikeQingyunBell(player.pos);
       }
     }
+    { const r = MSH && MSH.H && _inMs() ? world.msAt(player.pos.x) : null; if (r && r.swing) r.swing(player.pos, player.rotY); } // 第二部：場景裡敲得響的東西（滅世蓮臺的古鐘）
     if (hitAny && hitAt && window.HitFeel) { // 命中：火花落在敵人身體靠玩家這一側
       const dx = hitAt.x - player.pos.x, dz = hitAt.z - player.pos.z, d = Math.hypot(dx, dz) || 1, k = Math.max(0.6, d - hitR * 0.75), root = hitRef && hitRef.meshData && hitRef.meshData.root;
       window.HitFeel.hit(isThirdHit ? 2 : 1, new THREE.Vector3(player.pos.x + dx / d * k, player.pos.y + 1.35, player.pos.z + dz / d * k), { color: state.saint ? 0xffcf50 : (md && md.weaponSlashColor) || 0xffc060, root, dx: dx / d, dz: dz / d, amp: Math.min(0.8, 0.1 + hitR * 0.05) * (isThirdHit ? 1.7 : 1) });

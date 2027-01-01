@@ -566,6 +566,7 @@ button.tr-card:hover { border-color: var(--gold); background: rgba(232, 190, 99,
   font-size: 0.82rem;
   font-weight: 700;
   color: #ffb8b8;
+  white-space: nowrap;
 }
 
 .boss-hp-track {

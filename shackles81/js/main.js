@@ -1645,7 +1645,7 @@
       const h = camera.fov * Math.PI / 360, a = _lockAim(L.ref), P = player.pos, bd = Math.hypot(a.x - C.x, a.z - C.z) || 1, eB = Math.atan2(a.y - C.y, bd), eP = Math.atan2(P.y + 1.2 - C.y, Math.hypot(P.x - C.x, P.z - C.z) || 1);
       const lo = eB - Math.max(0.04, 0.5 - Math.atan(L.k * 0.8 / bd) / h) * h; over = (lo - eP) / h - 0.6; want = mid(mid(e0, lo, Math.max(lo, eB + h * 0.6)), eP - h * 0.6, eP + h * 0.6) - e0;
     }
-    L.z = mid(L.z + (L.ref && over > 0.03 ? 16 : !L.ref || over < -0.14 ? -9 : 0) * dt, 0, 22);
+    L.z = mid(L.z + (L.ref && over > 0.03 ? 16 : !L.ref || over < -0.14 ? -9 : 0) * dt, 0, window.SanWar && window.SanWar.close && window.SanWar.close() ? 5 : 22);
     L.tilt += (want - L.tilt) * Math.min(1, dt * 5); if (Math.abs(L.tilt) > 0.002) target.y = C.y + Math.tan(mid(e0 + L.tilt, -1.35, 1.35)) * hd;
   }
   function _lockMark() { // 鎖定圈；開遊戲後第一次打 Boss 提示一次

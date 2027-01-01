@@ -53,7 +53,9 @@
     }
     const g = new THREE.BufferGeometry(), at = (k, a, s) => g.setAttribute(k, new THREE.BufferAttribute(a, s)); at('position', P, 3); at('uv', U, 2); at('aP', A, 3); at('aV', V, 3); at('aR', R, 4); g.setIndex(I); return g;
   });
-  const P_VS = `attribute vec3 aP, aV; attribute vec4 aR;
+  // 透視洞：擋在鏡頭和你中間的煙、碎石會化開，才看得到自己（mscore3d.js 每幀更新；w＝0 就是關）。v＝從這一點看回鏡頭的向量
+  const XR = { value: THREE.Vector4 ? new THREE.Vector4(0, 0, 0, 0) : { x: 0, y: 0, z: 0, w: 0 } }, XRK = 'uniform vec4 uXr; float xrK(vec3 v, float e) { if (uXr.w <= 0.0 || v.z > uXr.z + e) return 1.0; float w = uXr.w - 2.0 * floor(uXr.w * 0.5); return smoothstep(w * 0.35, w * 1.05, length(-v.xy / max(v.z, 0.1) - uXr.xy)); }\n', XRD = 'float kx = xrK(vV, -0.5); if (kx < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > kx) discard;';
+  const P_VS = `attribute vec3 aP, aV; attribute vec4 aR; varying vec3 vX;
     uniform float uT, uLife, uSize, uGrow, uG, uDrag, uSpd, uLoop, uSwirl, uSpin, uStr, uStag, uUp, uSuck, uFlip, uPull, uNr, uGd; uniform vec3 uSh;
     varying vec2 vUv; varying vec4 vI; varying float vF, vG;
     vec3 at(float a, float t) {
@@ -65,16 +67,16 @@
       if (uFlip > 0.0) { float f = cos(uT * uFlip * (0.5 + aR.w) + aR.x * 6.28); q.x *= f; vF = 0.55 + 0.45 * abs(f); }
       if (uStr > 0.0) { vec4 m2 = modelViewMatrix * vec4(at(max(0.0, a - 0.03), max(0.0, t - 0.03 / L)), 1.0); vec2 dir = mv.xy - m2.xy; float l = length(dir); dir = l > 0.00001 ? dir / l : vec2(0.0, 1.0); mv.xy += dir * q.y * (s + l * uStr * 30.0) + vec2(-dir.y, dir.x) * q.x * s; }
       else { float r = aR.w * 6.28318 + uSpin * (aR.w - 0.5) * (uLoop > 0.5 ? a : uT), c = cos(r), n = sin(r); mv.xy += vec2(c * q.x - n * q.y, n * q.x + c * q.y) * s; }
-      vG = uGd > 0.5 ? ((modelMatrix * vec4(pw, 1.0)).y - modelMatrix[3].y + dot(viewMatrix[1].xy, mv.xy - mc)) / (s * 0.26 + 0.5) : 2.0; float nr = uNr > 0.5 ? smoothstep(s * 0.35, s * 1.05 + 3.0, -mv.z) : 1.0; mv.z += s * uPull; gl_Position = projectionMatrix * mv; vUv = uv; vI = vec4(t, aR.w, aR.x, (uLoop > 0.5 ? 1.0 : step(0.0001, tt)) * nr); }`;
+      vG = uGd > 0.5 ? ((modelMatrix * vec4(pw, 1.0)).y - modelMatrix[3].y + dot(viewMatrix[1].xy, mv.xy - mc)) / (s * 0.26 + 0.5) : 2.0; float nr = uNr > 0.5 ? smoothstep(s * 0.35, s * 1.05 + 3.0, -mv.z) : 1.0; mv.z += s * uPull; vX = -mv.xyz; gl_Position = projectionMatrix * mv; vUv = uv; vI = vec4(t, aR.w, aR.x, (uLoop > 0.5 ? 1.0 : step(0.0001, tt)) * nr); }`;
   // 體積煙：雜訊侵蝕邊緣、上亮下暗；heat 有值時先是火球、再冷卻成煙
-  const S_FS = `uniform sampler2D map; uniform vec3 c1, c2, h0, h1, uAmb; uniform float uO, uK, uIn, uOut, uDis, uSoft, uHeat, uT; varying vec2 vUv; varying vec4 vI; varying float vF, vG;
+  const S_FS = `varying vec3 vX; ${XRK} uniform sampler2D map; uniform vec3 c1, c2, h0, h1, uAmb; uniform float uO, uK, uIn, uOut, uDis, uSoft, uHeat, uT; varying vec2 vUv; varying vec4 vI; varying float vF, vG;
     void main() {
       vec2 p = vUv * 2.0 - 1.0; float r = length(p), t = vI.x; if (r > 1.0) discard;
       vec2 q = vUv * 0.5 + vI.yz * vec2(7.3, 3.7); float n = texture2D(map, q + vec2(0.0, -t * 0.12)).r, m = texture2D(map, q * 2.4 + vec2(t * 0.14, 0.0)).r, e = n * 0.62 + m * 0.38;
       float a = smoothstep(0.0, uSoft, 0.98 - r + (e - 0.5) * 1.9 - t * uDis) * smoothstep(1.0, 0.68, r) * smoothstep(0.0, uIn, t) * (1.0 - smoothstep(uOut, 1.0, t)) * vI.w;
       float lit = clamp(0.44 + p.y * 0.3 + (m - 0.5) * 1.3 + (n - 0.5) * 0.9, 0.0, 1.0); vec3 c = mix(c2, c1, lit) * uAmb; float k = uK;
       if (uHeat > 0.0) { float T = clamp((1.0 - t / uHeat) * 1.45 + (e - 0.5) * 1.8 - r * 0.6, 0.0, 1.3); c = mix(c, mix(h1, h0, smoothstep(0.35, 1.1, T)) * (0.55 + T), smoothstep(0.03, 0.5, T)); k *= mix(1.0, 0.45, smoothstep(0.2, 1.0, T)); }
-      a *= uO * smoothstep(-0.1, 1.0, vG); gl_FragColor = vec4(c * a, clamp(a * k, 0.0, 1.0)); }`;
+      a *= uO * smoothstep(-0.1, 1.0, vG) * (0.10 + 0.90 * xrK(vX, 1.5)); gl_FragColor = vec4(c * a, clamp(a * k, 0.0, 1.0)); }`;
   // 有形狀的小東西
   const SHAPE = { dot: 0, streak: 1, leaf: 2, petal: 3, chip: 4, drop: 5, paper: 6, snow: 7, feather: 8 };
   const C_FS = `uniform sampler2D map; uniform vec3 c0, c1, uAmb; uniform float uO, uK, uIn, uOut, uShape, uT; varying vec2 vUv; varying vec4 vI; varying float vF;
@@ -99,7 +101,7 @@
     else Object.assign(u, uni({ c0: col(c[0]), c1: col(c[1] === undefined ? c[0] : c[1]), uShape: SHAPE[o.k || 'dot'], uT: 0 }));
     const m = new THREE.Mesh(gP(o.m || 'ball', n), mk(P_VS, smoke ? S_FS : C_FS, u)); m.frustumCulled = false; m.fx = u; m.visible = false; if (o.ro !== undefined) m.renderOrder = o.ro;
     m.at = (t, v = 1) => { u.uT.value = t; u.uO.value = v; m.visible = v > 0.004; }; m.sh = (x, y, z) => { u.uSh.value.set(x, y === undefined ? x : y, z === undefined ? x : z); return m; }; m.sz = (k) => { u.uSize.value = (o.size || 0.3) * k; u.uNr.value = 1; return m; }; m.gd = () => { u.uGd.value = 1; return m; }; // gd：貼地的煙，越靠近地面越淡，才不會被地板切出一條直線
-    u.uAmb = amb; (parent || f.g).add(m); return m;
+    u.uAmb = amb; if (smoke) u.uXr = XR; (parent || f.g).add(m); return m;
   }
 
   // ── 立體碎石：整批一次畫完，落地會停住再沉下去；hot 有值時裂縫發光、慢慢變冷 ──
@@ -123,12 +125,12 @@
       float nd = length((modelViewMatrix * vec4(c, 1.0)).xyz); s *= min(1.0, mix(0.065, 3.0, smoothstep(26.0, 62.0, nd)) * nd / max(0.001, s * length(modelMatrix[0].xyz)));
       vec3 k = normalize(vec3(aR.x - 0.5, aR.w - 0.5, fract(aR.x * 7.3) - 0.5) + 0.001); float an = b * uSpin * (0.4 + aR.w) + aR.x * 6.0;
       vec3 q = rt(position * s, k, an) + c; vN = rt(normal, k, an); vP = position * 1.3 + aR.x * 9.0; vS = aS; vT = clamp(a / uLife, 0.0, 1.0); vec4 mv = modelViewMatrix * vec4(q, 1.0); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
-  const R_FS = `uniform sampler2D map; uniform vec3 c0, c1, uHotC, uAmb; uniform float uHot, uO; varying vec3 vN, vP, vV; varying float vS, vT;
-    void main() { vec3 n = normalize(vN); float l = max(0.0, dot(n, normalize(vec3(0.45, 0.8, 0.35)))), g = texture2D(map, vP.xy * 0.35 + vP.z * 0.21).r; vec3 c = mix(c1, c0, g) * vS * (0.34 + 0.82 * l + 0.12 * max(0.0, n.y)) * uAmb;
+  const R_FS = `${XRK} uniform sampler2D map; uniform vec3 c0, c1, uHotC, uAmb; uniform float uHot, uO; varying vec3 vN, vP, vV; varying float vS, vT;
+    void main() { ${XRD} vec3 n = normalize(vN); float l = max(0.0, dot(n, normalize(vec3(0.45, 0.8, 0.35)))), g = texture2D(map, vP.xy * 0.35 + vP.z * 0.21).r; vec3 c = mix(c1, c0, g) * vS * (0.34 + 0.82 * l + 0.12 * max(0.0, n.y)) * uAmb;
       if (uHot > 0.0) { float k = texture2D(map, vP.xy * 0.42 + vP.zx * 0.3).g; c += uHotC * smoothstep(0.32, 0.75, k) * uHot * (1.0 - vT) * 1.6; } gl_FragColor = vec4(c, uO); }`;
   // rocks(f, { n, c:[亮, 暗], hot, size, spd 水平, up 上拋, g, life, sh })：m.at(秒, 不透明度)
   function rocks(f, o = {}, parent) {
-    const c = o.c || [0x8a7458, 0x3c2c20], s = o.sh || [0.4, 0.1, 0.4], u = uni({ map: noi(), uT: 0, uLife: o.life || 2, uSize: o.size || 0.3, uSpd: o.spd || 6, uUp: o.up || 9, uG: o.g || 24, uSpin: o.spin || 7, uStag: o.stag || 0, uSh: new THREE.Vector3(s[0], s[1], s[2]), c0: col(c[0]), c1: col(c[1]), uHotC: col(o.hot || 0), uHot: o.hot ? 1 : 0, uO: 0 }); u.uAmb = amb;
+    const c = o.c || [0x8a7458, 0x3c2c20], s = o.sh || [0.4, 0.1, 0.4], u = uni({ map: noi(), uT: 0, uLife: o.life || 2, uSize: o.size || 0.3, uSpd: o.spd || 6, uUp: o.up || 9, uG: o.g || 24, uSpin: o.spin || 7, uStag: o.stag || 0, uSh: new THREE.Vector3(s[0], s[1], s[2]), c0: col(c[0]), c1: col(c[1]), uHotC: col(o.hot || 0), uHot: o.hot ? 1 : 0, uO: 0 }); u.uAmb = amb; u.uXr = XR;
     const m = new THREE.Mesh(gR(Math.max(4, Math.round((o.n || 16) * (MOB ? 0.6 : 1))), o.kind || ''), mk(R_VS, R_FS, u, { premultipliedAlpha: false, depthWrite: true })); m.frustumCulled = false; m.fx = u; m.visible = false;
     m.at = (t, v = 1) => { u.uT.value = t; u.uO.value = v; m.visible = v > 0.01 && t > 0; }; m.sh = (x, y, z) => { u.uSh.value.set(x, y, z); return m; }; (parent || f.g).add(m); return m;
   }
@@ -224,5 +226,5 @@
 
   const vivid = (c, k = 1.5) => { const a = [c >> 16 & 255, c >> 8 & 255, c & 255], l = (a[0] + a[1] + a[2]) / 3, b = a.map((v) => Math.round(Math.max(0, Math.min(255, l + (v - l) * k)))); return b[0] << 16 | b[1] << 8 | b[2]; }; // 後製會把中間調洗淡，光效的主色要先加飽和
 
-  K.fx2 = { amb, light, vivid, sat, ease, pulse, lerp, ss, back, hs, col, tone, MOB, noi, part, rocks, slash, gArc, gMoon, water, gSea, vortex, gFunnel, shell, gDome, decal, tex, solid, can, mk, uni, U_VS };
+  K.fx2 = { XR, XRK, XRD, amb, light, vivid, sat, ease, pulse, lerp, ss, back, hs, col, tone, MOB, noi, part, rocks, slash, gArc, gMoon, water, gSea, vortex, gFunnel, shell, gDome, decal, tex, solid, can, mk, uni, U_VS };
 })();

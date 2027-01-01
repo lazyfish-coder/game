@@ -228,5 +228,5 @@
     root.scale.setScalar(S); return { root, S, mat, curl(v) { kn.rotation.x = v * 1.15; mid.rotation.x = 0.10 + v * 1.25; tip.rotation.x = 0.10 + v * 0.95; th.rotation.set(v * 0.6, s * v * 0.7, 0); t2.rotation.set(v * 0.5, s * v * 0.6, 0); } };
   }
   Object.assign(E, { createBiDaoMesh: biDao, createBiGongMesh: biGong, createBiJuMesh: biJu, createBiJiMesh: biJi, createBiShouMesh: biShou, createBjGeMesh: bjGe, createBjDiMesh: bjDi, createBjDengMesh: bjDeng, createBjSuiMesh: bjSui, createBjKouMesh: bjKou, createBiJieMesh: biJie });
-  window.BiBoss3D = { boneHand, demonHand, jieBlade, skull, femur, burn };
+  window.BiBoss3D = { boneHand, demonHand, jieBlade, skull, femur, burn, parts: { helm, hood, chainOn, cres, stuck, flag, shard, lampG, CH, AR, both, mv, live, axes, ICE, bow } };
 })();

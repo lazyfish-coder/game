@@ -20,7 +20,7 @@ function norm(o) { const OPT = { ...BASE, ...o }; delete OPT.plane;
 const OPT = norm(readF(cur));
 function loadF(i) { const { sens, vm, vs } = OPT; cur = i; for (const k in OPT) delete OPT[k]; Object.assign(OPT, norm({ ...readF(i), sens, vm, vs })); try { localStorage.setItem('g1945_cur', i + 1); } catch (e) {} }
 // 每等加「這顆星的基礎」的 10%；升星後以上一星滿等（1.9 倍）當新的基礎
-const pow = (st, lv) => 1.9 ** (st - 1) * (1 + 0.1 * (lv - 1)), gm = (id) => (id ? pow(...OPT.own[id]) : 0), M = (i) => gm(P.cfg[i]), upGold = (st) => 100 * st, starGold = (st) => 1000 + 100 * (st - 1), starMod = (st) => 100 * 2 ** (st - 1);
+const pow = (st, lv) => 1.9 ** (st - 1) * (1 + 0.1 * (lv - 1)), gm = (id) => (id ? pow(...OPT.own[id]) : 0), M = (i) => gm(P.cfg[i]), upGold = (st) => 100 * st, starGold = (st) => 1000 + 100 * (st - 1), starMod = (st) => 100 * st;
 const save = () => { try { OPT.t = Date.now(); localStorage.setItem(FK[cur], JSON.stringify(OPT)); } catch (e) {} };
 
 // ── 畫面 ──
@@ -285,7 +285,7 @@ const at3 = (o, x, y, z) => { o.position.set(x, y, z); o.s.position.y = (SEA + 0
 const dot = new T.Mesh(new T.PlaneGeometry(0.42, 0.42), new T.MeshBasicMaterial({ map: LT, color: 0x60ffe0, transparent: true, depthTest: false, depthWrite: false, fog: false })); dot.renderOrder = 13; scene.add(dot); dot.visible = false;
 const AT = tex((g, s) => { g.lineWidth = 7; g.strokeStyle = '#fff'; const a = 10, b = s - 10, c = 30; g.beginPath(); for (const [x, y, u, v] of [[a, a, 1, 1], [b, a, -1, 1], [a, b, 1, -1], [b, b, -1, -1]]) { g.moveTo(x + u * c, y); g.lineTo(x, y); g.lineTo(x, y + v * c); } g.stroke(); }, 128), aimS = [30, 75].map((z) => { const m = new T.Sprite(new T.SpriteMaterial({ map: AT, color: 0x80ffd8, transparent: true, depthTest: false, fog: false, toneMapped: false })); m.renderOrder = 11; m.z = -z; m.visible = false; scene.add(m); return m; });
 const S3 = (i) => !!P.cfg[i] && OPT.own[P.cfg[i]][0] >= 3, later = (t, f) => G.Q.push({ t, f }), dk = () => DF[OPT.diff][1] * (1 + Math.min(G.n, 40) * 0.018), fK = () => 0.75 + 0.25 * DF[OPT.diff][1];
-// 合理戰力：一路過關領到的模塊，照升星要求（100、200、400…）換算，第 n 關大概該有幾倍攻擊和血量。敵人的血和攻擊都跟著它走
+// 合理戰力：一路過關領到的模塊，照升星要求（100、200、300…）換算，第 n 關大概該有幾倍攻擊和血量。敵人的血和攻擊都跟著它走
 const ep = (n = G.n) => (1 + 0.34 * n) ** 0.93, late = (n = G.n) => Math.min(n, 30), hpK = (big) => ep() * (big ? 1 + Math.min(late(), 15) * 0.09 + Math.max(0, late() - 15) * 0.03 : 1.3 + Math.min(late(), 15) * 0.42 + Math.max(0, late() - 15) * 0.1) * fK(), atkK = () => DF[OPT.diff][2] * ep() * (1 + Math.min(late(), 15) * 0.055 + Math.max(0, late() - 15) * 0.02);
 let mT = 0; const msg = (a, b = '', t = 2.2, w = 0) => { $('msg').innerHTML = a + (b ? `<small>${b}</small>` : ''); $('msg').className = w ? 'warn' : ''; mT = t; };
 const prp = (p) => (JET.has(p) ? [] : p === 'p1' ? [[-1.05, -2.05, 0.85], [1.05, -2.05, 0.85]] : p === 'p5' ? [[-1.45, -2.45, 0.95], [1.45, -2.45, 0.95]] : [[0, -2.1, 1.05]]), JET = new Set(['p7', 'p8', 'p9', 'p10', 'p11']);

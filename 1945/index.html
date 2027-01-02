@@ -17,7 +17,7 @@ button{font:inherit;color:#fff;cursor:pointer;border:0}
 #pBtn{position:absolute;right:14px;top:max(12px,env(safe-area-inset-top));width:42px;height:42px;border-radius:9px;pointer-events:auto;background:#0009;border:1px solid #fff6;font-size:15px}
 #boss{position:absolute;left:50%;top:66px;transform:translateX(-50%);width:min(560px,86vw);text-align:center;font-weight:800;font-size:14px}
 #boss div{height:10px;margin-top:4px;background:#0009;border:1px solid #ffffff80}#boss i{display:block;height:100%;background:linear-gradient(90deg,#c3200f,#ffad2b)}
-#msg{position:absolute;left:0;right:0;top:36%;text-align:center;font-size:clamp(28px,6vw,54px);font-weight:900;letter-spacing:.08em;color:#ffe2a0;-webkit-text-stroke:1px #4a1a00}
+#msg{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:clamp(28px,6vw,54px);font-weight:900;letter-spacing:.08em;color:#ffe2a0;-webkit-text-stroke:1px #4a1a00}
 #msg small{display:block;font-size:.42em;color:#fff;margin-top:8px;-webkit-text-stroke:0}#msg.warn{color:#ff5a3c}
 .panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:16px;padding:20px;background:#050c18b8;text-align:center;overflow:auto}
 .panel h1{font-size:clamp(40px,9vw,84px);font-weight:900;line-height:1;color:#ffcf5c;text-shadow:0 4px 0 #8c2d08,0 9px 18px #000}
@@ -36,9 +36,9 @@ button{font:inherit;color:#fff;cursor:pointer;border:0}
 <button id="bBtn"></button><button id="pBtn">❚❚</button></div>
 <div id="title" class="panel"><h1><span>3D版</span>1945</h1><div class="row" id="planes"></div><div class="row" id="diffs"></div>
 <button class="go" id="start">出擊</button>
-<div class="tip">子彈自動發射，只要閃和打！機身中間的小亮點才是會中彈的地方<br>電腦：滑鼠或 WASD／方向鍵移動，空白鍵或右鍵放炸彈，P 暫停<br>手機：手指在哪裡拖都可以，右下角放炸彈</div></div>
+<div class="tip">上下左右飛！子彈自動發射，也會自動瞄準準星附近的敵人<br>身邊出現小圈圈，就是子彈要打到那裡，快閃開<br>電腦：滑鼠或 WASD／方向鍵飛（W 上升、S 下降），空白鍵或右鍵放炸彈，P 暫停<br>手機：手指在哪裡拖都可以，右下角放炸彈</div></div>
 <div id="pause" class="panel hide"><h1 id="pT">暫停</h1><div class="tip" id="pS"></div>
 <div class="set">靈敏度 <input type="range" id="sens" min="50" max="250" step="10"><b id="sensV"></b></div>
 <div class="set">音樂 <input type="range" id="vm" min="0" max="100" step="5"></div><div class="set">音效 <input type="range" id="vs" min="0" max="100" step="5"></div>
 <button class="go" id="resume">繼續</button><button class="go b" id="quit">回主選單</button></div>
-<script src="three.min.js"></script><script src="game.js"></script></body></html>
+<script src="three.min.js"></script><script src="game.js?v=2"></script></body></html>

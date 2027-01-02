@@ -25,22 +25,21 @@ button{font:inherit;color:#fff;cursor:pointer;border:0}
 .panel h1{font-size:clamp(40px,9vw,84px);font-weight:900;line-height:1;color:#ffcf5c;text-shadow:0 4px 0 #8c2d08,0 9px 18px #000}
 .panel h1 span{font-size:.45em;color:#fff;display:block;margin-bottom:6px;letter-spacing:.3em;text-indent:.3em}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.pl{width:150px;padding:10px 8px;border-radius:8px;background:#0e2138e6;border:2px solid #36597c}.pl b{font-size:18px;display:block}.pl small{color:#bcd2ea;font-size:12.5px;line-height:1.45;display:block;margin-top:3px}
 .sel{border-color:#ffc64a!important;background:#4a2c0ce6!important}
 .df{padding:8px 18px;border-radius:6px;background:#0e2138e6;border:2px solid #36597c;font-weight:700}
 .go{padding:13px 46px;border-radius:8px;background:#d9481c;font-size:22px;font-weight:900;border-bottom:5px solid #84250a}.go.b{background:#35516f;border-color:#1c3048;font-size:17px;padding:10px 28px}
 .set{display:flex;gap:10px;align-items:center;font-size:14px}.set input{width:150px;accent-color:#ffb52e}.tip{font-size:13px;color:#c4d4e6;line-height:1.7}
-@media(max-height:480px){.panel{gap:8px;padding:8px}.panel h1{font-size:34px}.pl small{display:none}.pl{width:110px;padding:6px}.tip{font-size:11px;line-height:1.4}.go{padding:8px 36px;font-size:18px}#boss{top:12px;width:44vw}}
+@media(max-height:480px){.panel{gap:8px;padding:8px}.panel h1{font-size:34px}.tip{font-size:11px;line-height:1.4}.go{padding:8px 36px;font-size:18px}#boss{top:12px;width:44vw}}
 </style></head><body>
 <div id="red"></div><div id="hud" class="hide"><div id="score">0</div><div id="hi"></div><div id="stage"></div>
 <div id="boss" class="hide"><span></span><div><i></i></div></div><div id="msg"></div>
 <div id="low"><div id="lv"></div><small>血量 </small><span id="hp"><i></i></span><span id="hpV"></span><br><small>火力 </small><span id="pw"></span></div>
 <button id="bBtn"></button><button id="pBtn">❚❚</button></div>
-<div id="title" class="panel"><h1><span>3D版</span>1945</h1><div class="row" id="planes"></div><div class="row" id="diffs"></div>
+<div id="title" class="panel"><h1><span>3D版</span>1945</h1><div class="row" id="diffs"></div>
 <button class="go" id="start">出擊</button>
 <div class="tip">上下左右飛！子彈自動發射，也會自動瞄準準星附近的敵人<br>身邊出現小圈圈，就是子彈要打到那裡，快閃開<br>電腦：滑鼠或 WASD／方向鍵飛（W 上升、S 下降），空白鍵或右鍵放絕招，P 暫停<br>手機：手指在哪裡拖都可以，右下角放絕招<br>絕招：無人機發射雷球，冷卻 30 秒</div></div>
 <div id="pause" class="panel hide"><h1 id="pT">暫停</h1><div class="tip" id="pS"></div>
 <div class="set">靈敏度 <input type="range" id="sens" min="50" max="250" step="10"><b id="sensV"></b></div>
 <div class="set">音樂 <input type="range" id="vm" min="0" max="100" step="5"></div><div class="set">音效 <input type="range" id="vs" min="0" max="100" step="5"></div>
 <button class="go" id="resume">繼續</button><button class="go b" id="quit">回主選單</button></div>
-<script src="three.min.js"></script><script src="game.js?v=4"></script></body></html>
+<script src="three.min.js"></script><script src="game.js?v=5"></script></body></html>

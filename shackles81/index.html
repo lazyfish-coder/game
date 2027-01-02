@@ -13,9 +13,9 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261216hd" />
-  <link rel="stylesheet" href="css/mobile.css?v=20261216hd" />
-  <script src="js/three.min.js?v=20261216hd"></script>
+  <link rel="stylesheet" href="css/style.css?v=20261216he" />
+  <link rel="stylesheet" href="css/mobile.css?v=20261216he" />
+  <script src="js/three.min.js?v=20261216he"></script>
 </head>
 
 <body>
@@ -229,7 +229,7 @@
           </div>
           <div class="mini-row">
             <button id="btn-replay-story" class="hud-mini-btn">📜 序章</button>
-            <button id="btn-open-settings" class="hud-mini-btn" title="音量、鏡頭震動、指引箭頭">⚙️ 設定</button>
+            <button id="btn-open-settings" class="hud-mini-btn" title="音量、視角靈敏度、鏡頭震動、指引箭頭">⚙️ 設定</button>
             <button id="btn-open-author" class="hud-mini-btn author-mini-btn" title="開啟作者面板（快捷鍵 ` 或 F9）">🛠️ 作者</button>
           </div>
         </div>
@@ -1301,6 +1301,7 @@
         </div>
         <label class="set-row"><span>🎶 配樂音量</span><input id="set-bgm" type="range" min="0" max="100" step="5" value="100"><b id="set-bgm-val">100%</b></label>
         <label class="set-row"><span>⚔️ 音效音量</span><input id="set-sfx" type="range" min="0" max="100" step="5" value="100"><b id="set-sfx-val">100%</b></label>
+        <label class="set-row"><span>🖱️ 視角靈敏度</span><input id="set-sens" type="range" min="20" max="300" step="10" value="100"><b id="set-sens-val">100%</b></label>
         <label class="set-row"><span>📳 鏡頭震動</span><input id="set-shake" type="range" min="0" max="100" step="5" value="100"><b id="set-shake-val">100%</b></label>
         <div class="set-row"><span>💥 打擊停頓與特效</span><button id="set-stop" class="hud-mini-btn active">開</button></div>
         <div class="set-row"><span>🎬 過場動畫速度</span><button id="set-cine" class="hud-mini-btn">適中</button></div>
@@ -1445,66 +1446,66 @@
   </div>
 
   <!-- 遊戲腳本依序載入 -->
-  <script src="js/data.js?v=20261216hd"></script>
-  <script src="js/music.js?v=20261216hd"></script>
-  <script src="js/sfx.js?v=20261216hd"></script>
-  <script src="js/audio.js?v=20261216hd"></script>
-  <script src="js/boss_vfx_sfx.js?v=20261216hd"></script>
-  <script src="js/boss_models3d.js?v=20261216hd"></script>
-  <script src="js/mobile.js?v=20261216hd"></script>
-  <script src="js/storyteller.js?v=20261216hd"></script>
-  <script src="js/render_fx.js?v=20261216hd"></script>
-  <script src="js/world3d.js?v=20261216hd"></script>
-  <script src="js/entities3d.js?v=20261216hd"></script>
-  <script src="js/figures3d.js?v=20261216hd"></script>
-  <script src="js/shengdi3d.js?v=20261216hd"></script>
-  <script src="js/leiyin3d.js?v=20261216hd"></script>
-  <script src="js/zixiao3d.js?v=20261216hd"></script>
-  <script src="js/taiyi3d.js?v=20261216hd"></script>
-  <script src="js/hongmeng3d.js?v=20261216hd"></script>
-  <script src="js/earlyfx3d.js?v=20261216hd"></script>
-  <script src="js/fxkit.js?v=20261216hd"></script>
-  <script src="js/heroskill3d.js?v=20261216hd"></script>
-  <script src="js/heroskill3d_b.js?v=20261216hd"></script>
-  <script src="js/heroskill3d_c.js?v=20261216hd"></script>
-  <script src="js/domain3d.js?v=20261216hd"></script>
-  <script src="js/heroskill3d_d.js?v=20261216hd"></script>
-  <script src="js/mscore3d.js?v=20261216hd"></script>
-  <script src="js/mshero3d.js?v=20261216hd"></script>
-  <script src="js/msworld3d.js?v=20261216hd"></script>
-  <script src="js/msrock3d.js?v=20261216hd"></script>
-  <script src="js/mschar3d.js?v=20261216hd"></script>
-  <script src="js/msdragon3d.js?v=20261216hd"></script>
-  <script src="js/moshen.js?v=20261216hd"></script>
-  <script src="js/msgear.js?v=20261216hd"></script>
-  <script src="js/can3d.js?v=20261216hd"></script>
-  <script src="js/canboss3d.js?v=20261216hd"></script>
-  <script src="js/can.js?v=20261216hd"></script>
-  <script src="js/cangear.js?v=20261216hd"></script>
-  <script src="js/shen3d.js?v=20261216hd"></script>
-  <script src="js/shenboss3d.js?v=20261216hd"></script>
-  <script src="js/shenfx3d.js?v=20261216hd"></script>
-  <script src="js/shen.js?v=20261216hd"></script>
-  <script src="js/shengear.js?v=20261216hd"></script>
-  <script src="js/bi3d.js?v=20261216hd"></script>
-  <script src="js/biboss3d.js?v=20261216hd"></script>
-  <script src="js/bifx3d.js?v=20261216hd"></script>
-  <script src="js/mspack.js?v=20261216hd"></script>
-  <script src="js/bi.js?v=20261216hd"></script>
-  <script src="js/bigear.js?v=20261216hd"></script>
-  <script src="js/sancrowd3d.js?v=20261216hd"></script>
-  <script src="js/san3d.js?v=20261216hd"></script>
-  <script src="js/sanboss3d.js?v=20261216hd"></script>
-  <script src="js/sanfx3d.js?v=20261216hd"></script>
-  <script src="js/san.js?v=20261216hd"></script>
-  <script src="js/sangear.js?v=20261216hd"></script>
-  <script src="js/warboss3d.js?v=20261216hd"></script>
-  <script src="js/sanwar.js?v=20261216hd"></script>
-  <script src="js/hitfeel.js?v=20261216hd"></script>
-  <script src="js/guide.js?v=20261216hd"></script>
-  <script src="js/trial.js?v=20261216hd"></script>
-  <script src="js/icons.js?v=20261216hd"></script>
-  <script src="js/main.js?v=20261216hd"></script>
+  <script src="js/data.js?v=20261216he"></script>
+  <script src="js/music.js?v=20261216he"></script>
+  <script src="js/sfx.js?v=20261216he"></script>
+  <script src="js/audio.js?v=20261216he"></script>
+  <script src="js/boss_vfx_sfx.js?v=20261216he"></script>
+  <script src="js/boss_models3d.js?v=20261216he"></script>
+  <script src="js/mobile.js?v=20261216he"></script>
+  <script src="js/storyteller.js?v=20261216he"></script>
+  <script src="js/render_fx.js?v=20261216he"></script>
+  <script src="js/world3d.js?v=20261216he"></script>
+  <script src="js/entities3d.js?v=20261216he"></script>
+  <script src="js/figures3d.js?v=20261216he"></script>
+  <script src="js/shengdi3d.js?v=20261216he"></script>
+  <script src="js/leiyin3d.js?v=20261216he"></script>
+  <script src="js/zixiao3d.js?v=20261216he"></script>
+  <script src="js/taiyi3d.js?v=20261216he"></script>
+  <script src="js/hongmeng3d.js?v=20261216he"></script>
+  <script src="js/earlyfx3d.js?v=20261216he"></script>
+  <script src="js/fxkit.js?v=20261216he"></script>
+  <script src="js/heroskill3d.js?v=20261216he"></script>
+  <script src="js/heroskill3d_b.js?v=20261216he"></script>
+  <script src="js/heroskill3d_c.js?v=20261216he"></script>
+  <script src="js/domain3d.js?v=20261216he"></script>
+  <script src="js/heroskill3d_d.js?v=20261216he"></script>
+  <script src="js/mscore3d.js?v=20261216he"></script>
+  <script src="js/mshero3d.js?v=20261216he"></script>
+  <script src="js/msworld3d.js?v=20261216he"></script>
+  <script src="js/msrock3d.js?v=20261216he"></script>
+  <script src="js/mschar3d.js?v=20261216he"></script>
+  <script src="js/msdragon3d.js?v=20261216he"></script>
+  <script src="js/moshen.js?v=20261216he"></script>
+  <script src="js/msgear.js?v=20261216he"></script>
+  <script src="js/can3d.js?v=20261216he"></script>
+  <script src="js/canboss3d.js?v=20261216he"></script>
+  <script src="js/can.js?v=20261216he"></script>
+  <script src="js/cangear.js?v=20261216he"></script>
+  <script src="js/shen3d.js?v=20261216he"></script>
+  <script src="js/shenboss3d.js?v=20261216he"></script>
+  <script src="js/shenfx3d.js?v=20261216he"></script>
+  <script src="js/shen.js?v=20261216he"></script>
+  <script src="js/shengear.js?v=20261216he"></script>
+  <script src="js/bi3d.js?v=20261216he"></script>
+  <script src="js/biboss3d.js?v=20261216he"></script>
+  <script src="js/bifx3d.js?v=20261216he"></script>
+  <script src="js/mspack.js?v=20261216he"></script>
+  <script src="js/bi.js?v=20261216he"></script>
+  <script src="js/bigear.js?v=20261216he"></script>
+  <script src="js/sancrowd3d.js?v=20261216he"></script>
+  <script src="js/san3d.js?v=20261216he"></script>
+  <script src="js/sanboss3d.js?v=20261216he"></script>
+  <script src="js/sanfx3d.js?v=20261216he"></script>
+  <script src="js/san.js?v=20261216he"></script>
+  <script src="js/sangear.js?v=20261216he"></script>
+  <script src="js/warboss3d.js?v=20261216he"></script>
+  <script src="js/sanwar.js?v=20261216he"></script>
+  <script src="js/hitfeel.js?v=20261216he"></script>
+  <script src="js/guide.js?v=20261216he"></script>
+  <script src="js/trial.js?v=20261216he"></script>
+  <script src="js/icons.js?v=20261216he"></script>
+  <script src="js/main.js?v=20261216he"></script>
 </body>
 
 </html>

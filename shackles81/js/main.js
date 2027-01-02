@@ -37474,8 +37474,8 @@
     }
 
     if (!activeModal) {
-      if (keys['KeyQ']) camCtrl.yaw += 1.9 * dt;
-      if (keys['KeyE']) camCtrl.yaw -= 1.9 * dt;
+      if (keys['KeyQ']) camCtrl.yaw += 1.9 * camSens() * dt;
+      if (keys['KeyE']) camCtrl.yaw -= 1.9 * camSens() * dt;
     }
 
     let moving = false;
@@ -39306,8 +39306,11 @@
   const BOSS_IDS = ['scar', 'corpse', 'wolf', 'wolfgod', 'faces', 'widow', 'palm', 'turtle', 'water', 'zhao', 'nameless', 'array', 'golem', 'elder2', 'elder1', 'master', 'ape', 'scorpion', 'worm', 'garuda', 'leng', 'swamp', 'gold', 'laolao', 'roc', 'lava', 'empress', 'mammoth', 'witch', 'tank', 'mang', 'mozi', 'jingang', 'wuxiang', 'jian', 'ling', 'hong', ...(MSH ? MSH.IDS : [])];
   const _bossTotalHp = (id) => { const b = guideBoss(id); return b ? b.maxHp * ((b.cfg && b.cfg.lives) || 1) : 0; };
   const bossHpText = (id) => { const b = guideBoss(id); return b ? b.maxHp.toLocaleString() : '?'; };
-  const SETTINGS = { bgm: 1, sfx: 1, guide: true, shake: 1, stop: true, cine: 0.7, pace: 1 };
+  const SETTINGS = { bgm: 1, sfx: 1, guide: true, shake: 1, stop: true, cine: 0.7, pace: 1, sens: 1 };
   try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('shackles81_settings') || '{}')); } catch (e) {}
+  // 視角靈敏度：滑鼠拖曳、手機滑動、Q/E 轉視角都乘上它
+  const camSens = () => Math.max(0.2, Math.min(3, Number(SETTINGS.sens) || 1));
+  const turnCam = (dx, dy) => { const s = camSens(); camCtrl.yaw -= dx * 0.0058 * s; camCtrl.pitch = Math.max(-1.02, Math.min(1.15, camCtrl.pitch + dy * 0.0048 * s)); };
   { // 震動強度：新的震動依設定縮放，衰減照舊
     let raw = 0; Object.defineProperty(camCtrl, 'shakeIntensity', { get: () => raw, set: (v) => { raw = v > raw ? Math.max(raw, v * SETTINGS.shake) : v; }, enumerable: true });
   }
@@ -42897,7 +42900,7 @@
   }
 
   function renderSettings() {
-    ['bgm', 'sfx', 'shake'].forEach((k) => { const r = document.getElementById('set-' + k), t = document.getElementById('set-' + k + '-val'), v = Math.round(SETTINGS[k] * 100); if (r) r.value = String(v); if (t) t.textContent = v ? `${v}%` : '關'; });
+    ['bgm', 'sfx', 'shake', 'sens'].forEach((k) => { const r = document.getElementById('set-' + k), t = document.getElementById('set-' + k + '-val'), v = Math.round((k === 'sens' ? camSens() : SETTINGS[k]) * 100); if (r) r.value = String(v); if (t) t.textContent = v ? `${v}%` : '關'; });
     ['guide', 'stop'].forEach((k) => { const g = document.getElementById('set-' + k); if (g) { g.textContent = SETTINGS[k] ? '開' : '關'; g.classList.toggle('active', SETTINGS[k]); } });
     for (const k in PACES) { const g = document.getElementById('set-' + k), q = PACES[k].find((o) => o[0] === SETTINGS[k]); if (g) g.textContent = q ? q[1] : PACES[k][1][1]; }
     const m = document.getElementById('btn-mute'); if (m) m.textContent = AUDIO.isMuted() ? '🔇 已靜音（點一下恢復）' : '🔊 全部靜音';
@@ -43788,7 +43791,7 @@
       seal: () => (!_msSealOpen() ? 0 : MSH.SE.lv ? (MSH.SE.c >= 1 ? 3 : 2) : 1), // 0 還沒開放、1 可上鎖、2 上鎖中、3 蓄滿
       on: false, x: 0, y: 0, started: () => gameStarted, modal: () => Boolean(activeModal), cine: () => Boolean(mammothCine.active || empressTaixuDomainAnim.active || domainExpandAnim.active), unlock: () => AUDIO.unlock(),
       lock: () => (bossLock.ref ? 2 : musicFoe && !player.dead ? 1 : 0), // 0 附近沒在打 Boss、1 可以鎖、2 鎖定中
-      cam(dx, dy) { bossLock.free = 0.6; camCtrl.yaw -= dx * 0.0058; camCtrl.pitch = Math.max(-1.02, Math.min(1.15, camCtrl.pitch + dy * 0.0048)); },
+      cam(dx, dy) { bossLock.free = 0.6; turnCam(dx, dy); },
       zoom(k) { camCtrl.distance = Math.max(camCtrl.minDist, Math.min(camCtrl.maxDist, camCtrl.distance + k)); },
       attack() { if (this.cine()) return; const T = _touchTarget(11); if (T && !player.dead) player.rotY = Math.atan2(T.pos.x - player.pos.x, T.pos.z - player.pos.z); performBasicAttack(); }, // 自動面向身邊的敵人
       dash() { if (!this.cine()) performDash(); },
@@ -43842,8 +43845,7 @@
       const dy = e.clientY - camCtrl.lastY;
       camCtrl.lastX = e.clientX;
       camCtrl.lastY = e.clientY;
-      camCtrl.yaw -= dx * 0.0058;
-      camCtrl.pitch = Math.max(-1.02, Math.min(1.15, camCtrl.pitch + dy * 0.0048));
+      turnCam(dx, dy);
     });
 
     window.addEventListener('mouseup', (e) => {
@@ -44770,7 +44772,7 @@
     };
     document.getElementById('btn-mute').onclick = () => { AUDIO.setMuted(!AUDIO.isMuted()); renderSettings(); };
     document.getElementById('btn-open-settings').onclick = () => openModal('settings');
-    ['bgm', 'sfx', 'shake'].forEach((k) => { const r = document.getElementById('set-' + k); if (r) r.oninput = () => { SETTINGS[k] = Math.max(0, Math.min(1, Number(r.value) / 100)); applySettings(); renderSettings(); }; if (r) r.onchange = () => { saveSettings(); if (k === 'sfx') AUDIO.uiClick(); }; });
+    ['bgm', 'sfx', 'shake', 'sens'].forEach((k) => { const r = document.getElementById('set-' + k), sens = k === 'sens'; if (r) r.oninput = () => { SETTINGS[k] = Math.max(sens ? 0.2 : 0, Math.min(sens ? 3 : 1, Number(r.value) / 100)); applySettings(); renderSettings(); }; if (r) r.onchange = () => { saveSettings(); if (k === 'sfx') AUDIO.uiClick(); }; });
     for (const k in PACES) { const g = document.getElementById('set-' + k); if (g) g.onclick = () => { const L = PACES[k], i = L.findIndex((o) => o[0] === SETTINGS[k]); SETTINGS[k] = L[(i + 1) % L.length][0]; saveSettings(); renderSettings(); AUDIO.uiClick(); }; }
     ['guide', 'stop'].forEach((k) => { const g = document.getElementById('set-' + k); if (g) g.onclick = () => { SETTINGS[k] = !SETTINGS[k]; applySettings(); saveSettings(); renderSettings(); }; });
     applySettings();

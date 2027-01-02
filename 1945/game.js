@@ -3,16 +3,22 @@
 'use strict';
 const T = THREE, $ = (i) => document.getElementById(i), PI = Math.PI, TAU = PI * 2, SEA = -13;
 const R = (a, b) => a + Math.random() * (b - a), cl = (v, a, b) => Math.max(a, Math.min(b, v)), pick = (a) => a[Math.random() * a.length | 0];
-const OPT = { sens: 100, vm: 50, vs: 70, hi: 0, diff: 1 };
-try { Object.assign(OPT, JSON.parse(localStorage.getItem('g1945') || '{}')); } catch (e) {} delete OPT.plane;
-// 存檔：金幣、鑽石、三種模塊、三件裝備的 [星, 等]、打到第幾關
-{ const n = (v, d = 0) => (Number.isFinite(v) && v >= d ? Math.floor(v) : d), a = (v) => (Array.isArray(v) ? v : []); OPT.gold = n(OPT.gold); OPT.dia = n(OPT.dia); OPT.clr = n(OPT.clr); OPT.mod = [0, 1, 2].map((i) => n(a(OPT.mod)[i])); OPT.it = [0, 1, 2].map((i) => { const q = a(a(OPT.it)[i]); return [n(q[0], 1), Math.min(10, n(q[1], 1))]; }); if (![0, 1, 2].includes(OPT.diff)) OPT.diff = 1;
+// 三個存檔，各有自己的進度；靈敏度和音量三個檔案共用
+const BASE = { sens: 100, vm: 50, vs: 70, hi: 0, diff: 1 }, FK = ['g1945', 'g1945_2', 'g1945_3'];
+const readF = (i) => { try { const o = JSON.parse(localStorage.getItem(FK[i])); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } };
+let cur = 0; try { cur = cl((+localStorage.getItem('g1945_cur') || 1) - 1 | 0, 0, 2); } catch (e) {}
+// 把讀進來的存檔補齊：金幣、鑽石、三種模塊、裝備、打到第幾關
+function norm(o) { const OPT = { ...BASE, ...o }; delete OPT.plane;
+  const n = (v, d = 0) => (Number.isFinite(v) && v >= d ? Math.floor(v) : d), a = (v) => (Array.isArray(v) ? v : []); OPT.gold = n(OPT.gold); OPT.dia = n(OPT.dia); OPT.clr = n(OPT.clr); OPT.mod = [0, 1, 2].map((i) => n(a(OPT.mod)[i])); OPT.it = [0, 1, 2].map((i) => { const q = a(a(OPT.it)[i]); return [n(q[0], 1), Math.min(10, n(q[1], 1))]; }); if (![0, 1, 2].includes(OPT.diff)) OPT.diff = 1;
   // 擁有的裝備 own：代號 → [星, 等]；四格編隊 sl：每格 [飛機, 小飛機, 絕招器]；open：開了幾格。舊存檔自動換過來
   const src = OPT.own && typeof OPT.own === 'object' ? OPT.own : { p0: OPT.it[0], w0: OPT.it[1], u0: OPT.it[2] }, own = {}; for (const k of 'pwu') for (let i = 0; i < 7; i++) { const q = src[k + i]; if (Array.isArray(q) || !i) own[k + i] = [n(a(q)[0], 1), Math.min(10, n(a(q)[1], 1))]; } OPT.own = own; delete OPT.it; OPT.open = cl(n(OPT.open, 1), 1, 4);
-  const seen = {}, sl = a(OPT.sl).length ? OPT.sl : [['p0', 'w0', 'u0']]; OPT.sl = [0, 1, 2, 3].map((i) => [...'pwu'].map((k, j) => { const id = a(sl[i])[j]; if (i >= OPT.open || typeof id !== 'string' || id[0] !== k || !own[id] || seen[id]) return null; seen[id] = 1; return id; })); if (!OPT.sl.some((q) => q[0])) OPT.sl[0][0] = 'p0'; }
+  const seen = {}, sl = a(OPT.sl).length ? OPT.sl : [['p0', 'w0', 'u0']]; OPT.sl = [0, 1, 2, 3].map((i) => [...'pwu'].map((k, j) => { const id = a(sl[i])[j]; if (i >= OPT.open || typeof id !== 'string' || id[0] !== k || !own[id] || seen[id]) return null; seen[id] = 1; return id; })); if (!OPT.sl.some((q) => q[0])) OPT.sl[0][0] = 'p0';
+  return OPT; }
+const OPT = norm(readF(cur));
+function loadF(i) { const { sens, vm, vs } = OPT; cur = i; for (const k in OPT) delete OPT[k]; Object.assign(OPT, norm({ ...readF(i), sens, vm, vs })); try { localStorage.setItem('g1945_cur', i + 1); } catch (e) {} }
 // 每等加「這顆星的基礎」的 10%；升星後以上一星滿等（1.9 倍）當新的基礎
 const pow = (st, lv) => 1.9 ** (st - 1) * (1 + 0.1 * (lv - 1)), gm = (id) => (id ? pow(...OPT.own[id]) : 0), M = (i) => gm(P.cfg[i]), upGold = (st) => 100 * st, starGold = (st) => 1000 + 100 * (st - 1), STARM = 100;
-const save = () => { try { localStorage.setItem('g1945', JSON.stringify(OPT)); } catch (e) {} };
+const save = () => { try { OPT.t = Date.now(); localStorage.setItem(FK[cur], JSON.stringify(OPT)); } catch (e) {} };
 
 // ── 畫面 ──
 const ren = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); document.body.prepend(ren.domElement);
@@ -433,7 +439,7 @@ function loop(t) { requestAnimationFrame(loop); const raw = (t - l) / 1000; if (
 
 // ── 選單與操作 ──
 function panel(t, s, b, f) { $('pT').textContent = t; $('pS').innerHTML = s; $('resume').textContent = b; $('quit').textContent = OPT.clr ? '回基地' : '回主選單'; $('resume').onclick = () => { audio(); $('pause').classList.add('hide'); f(); }; $('sens').value = OPT.sens; $('sensV').textContent = OPT.sens + '%'; $('vm').value = OPT.vm; $('vs').value = OPT.vs; $('pause').classList.remove('hide'); }
-function pause() { if (G.st !== 'play') return; G.st = 'pause'; for (const k in keys) keys[k] = 0; ptr = null; panel('暫停', '', '繼續', () => { G.st = 'play'; }); }
+function pause() { if (G.st !== 'play') return; save(); G.st = 'pause'; for (const k in keys) keys[k] = 0; ptr = null; panel('暫停', '', '繼續', () => { G.st = 'play'; }); }
 function over() { G.st = 'over'; save(); const n = G.n; panel('任務失敗', `撿到的 ${G.gold.toLocaleString()} 金幣已經存起來了<br>去升級再回來打！`, '從這一關再來', () => start(n)); }
 // 過關獎勵：第一次打過是兩倍；重打減半（簡單和中等就沒有鑽石）
 const reward = (n) => { const d = DF[OPT.diff][3], f = n >= OPT.clr; return { f, dia: f ? d.dia * 2 : d.dia > 1 ? d.dia / 2 : 0, mod: f ? d.mod * 2 : Math.ceil(d.mod / 2), t: d.t }; };
@@ -447,7 +453,7 @@ function thumbs() { if (GEAR.p0.img) return; const n = 256, rt = new T.WebGLRend
 function openBase(tab) { clearAll(); mus = null; G.st = 'title'; [P.o, P.dr, ...(P.w || [])].forEach(gone); ['hud', 'pause', 'title', 'rw'].forEach((i) => $(i).classList.add('hide')); B.sel = Math.min(B.sel, OPT.clr); look(B.sel % 10); thumbs(); $('base').classList.remove('hide'); B.tab = tab; drawBase(); if (tab === 'lv') toSel(); }
 const toSel = () => { const e = document.querySelector('#lvs .sel'); if (e) e.scrollIntoView({ block: 'center' }); };
 function drawBase() {
-  $('res').innerHTML = `<span><i class="ic g"></i>${OPT.gold.toLocaleString()}</span><span><i class="ic d"></i>${OPT.dia.toLocaleString()}</span>`; for (const k of ['lv', 'up', 'sh']) { $('t_' + k).classList.toggle('sel', B.tab === k); $('p_' + k).classList.toggle('hide', B.tab !== k); }
+  $('res').innerHTML = `<button id="fileB">存檔 ${cur + 1}</button><span><i class="ic g"></i>${OPT.gold.toLocaleString()}</span><span><i class="ic d"></i>${OPT.dia.toLocaleString()}</span>`; for (const k of ['lv', 'up', 'sh']) { $('t_' + k).classList.toggle('sel', B.tab === k); $('p_' + k).classList.toggle('hide', B.tab !== k); }
   if (B.tab === 'up') {
     $('slots').innerHTML = OPT.sl.map((q, i) => { const c = `data-s="${i}" class="slot ${i === B.s ? 'sel' : ''} `; if (i >= OPT.open) return `<button ${c} no"><span>未解鎖<br><i class="ic d"></i>${SLOT[i]}</span></button>`; if (!q[0]) return `<button ${c} no"><span>第 ${i + 1} 格<br>還沒放飛機</span></button>`; return `<button ${c} ${cellC(q[0])}"><img src="${GEAR[q[0]].img}" alt=""><em>${star(OPT.own[q[0]][0])}</em><b>${GEAR[q[0]].t}</b><u>${OPT.own[q[0]][1]} 等</u><span class="mini">${[1, 2].map((k) => (q[k] ? `<img class="${cellC(q[k])}" src="${GEAR[q[k]].img}" alt="">` : '<i>無</i>')).join('')}</span></button>`; }).join('');
     if (B.s >= OPT.open) { const nx = B.s === OPT.open, ok = nx && OPT.dia >= SLOT[B.s]; $('det').innerHTML = `<div class="lockp"><h2>第 ${B.s + 1} 格</h2><p>解鎖後可以再放一台飛機。<br>前一台被擊落，下一台就會接著上場。</p><p class="cost"><span class="${OPT.dia >= SLOT[B.s] ? '' : 'bad'}"><i class="ic d"></i>${OPT.dia} / ${SLOT[B.s]}</span></p><button class="go" id="opB" ${ok ? '' : 'disabled'}>${nx ? '解鎖' : `先解鎖第 ${OPT.open + 1} 格`}</button></div>`; return; }
@@ -465,10 +471,19 @@ function equip(id) { const k = KI.indexOf(id[0]), to = OPT.sl[B.s], f = OPT.sl.f
 let tT = 0; const toast = (t) => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tT); tT = setTimeout(() => $('toast').classList.remove('on'), 2600); };
 function buy(id) { const t = GEAR[id]; if (!t || !t.pr || OPT.own[id] || OPT.dia < t.pr) return; OPT.dia -= t.pr; OPT.own[id] = [1, 1]; const k = KI.indexOf(id[0]), i = OPT.sl.findIndex((q, j) => j < OPT.open && !q[k] && (!k || q[0])); if (i >= 0) { OPT.sl[i][k] = id; toast(`買到 ${t.t}！已經裝到第 ${i + 1} 格`); } else toast(k ? `買到 ${t.t}！到升級頁換上` : `買到 ${t.t}！解鎖新的格子，或到升級頁換上`); snd('up'); save(); drawBase(); }
 function openSlot() { if (OPT.open > 3 || B.s !== OPT.open || OPT.dia < SLOT[B.s]) return; OPT.dia -= SLOT[B.s]; OPT.open++; const p = Object.keys(OPT.own).find((q) => q[0] === 'p' && !OPT.sl.some((e) => e[0] === q)); if (p) OPT.sl[B.s][0] = p; B.k = 0; snd('up'); save(); drawBase(); }
-$('base').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; audio(); const d = b.dataset; if (b.id === 'upB') return upgrade(); if (b.id === 'goB') { save(); return start(B.sel); } if (b.id === 'rwB') { $('rw').classList.add('hide'); snd('coin'); return; } if (b.id === 'opB') return openSlot(); if (b.id === 'toSh') { B.tab = 'sh'; drawBase(); } if (b.id === 't_lv' || b.id === 't_up' || b.id === 't_sh') { B.tab = b.id.slice(2); drawBase(); if (B.tab === 'lv') toSel(); } if (d.b) return buy(d.b); if (d.s) { B.s = +d.s; drawBase(); } if (d.k) { B.k = +d.k; drawBase(); } if (d.e) equip(d.e); if (d.n) { B.sel = +d.n; look(B.sel % 10); const y = $('lvs').scrollTop; drawBase(); $('lvs').scrollTop = y; } if (d.d) { OPT.diff = +d.d; save(); const y = $('lvs').scrollTop; drawBase(); $('lvs').scrollTop = y; } snd('coin'); });
+$('base').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; audio(); const d = b.dataset; if (b.id === 'fileB') { save(); snd('coin'); return files(true); } if (b.id === 'upB') return upgrade(); if (b.id === 'goB') { save(); return start(B.sel); } if (b.id === 'rwB') { $('rw').classList.add('hide'); snd('coin'); return; } if (b.id === 'opB') return openSlot(); if (b.id === 'toSh') { B.tab = 'sh'; drawBase(); } if (b.id === 't_lv' || b.id === 't_up' || b.id === 't_sh') { B.tab = b.id.slice(2); drawBase(); if (B.tab === 'lv') toSel(); } if (d.b) return buy(d.b); if (d.s) { B.s = +d.s; drawBase(); } if (d.k) { B.k = +d.k; drawBase(); } if (d.e) equip(d.e); if (d.n) { B.sel = +d.n; look(B.sel % 10); const y = $('lvs').scrollTop; drawBase(); $('lvs').scrollTop = y; } if (d.d) { OPT.diff = +d.d; save(); const y = $('lvs').scrollTop; drawBase(); $('lvs').scrollTop = y; } snd('coin'); });
 function title() { clearAll(); mus = null; G.st = 'title'; [P.o, P.dr, ...(P.w || [])].forEach(gone); look(0); ['hud', 'pause', 'base'].forEach((i) => $(i).classList.add('hide')); $('title').classList.remove('hide'); menu(); }
-function menu() { $('diffs').innerHTML = DF.map((d, i) => `<button class="df ${i === OPT.diff ? 'sel' : ''}" data-d="${i}">${d[0]}</button>`).join(''); }
-$('title').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; audio(); if (b.dataset.d) OPT.diff = +b.dataset.d; save(); menu(); snd('coin'); if (b.id === 'start') { if (OPT.clr) { B.sel = OPT.clr; openBase('lv'); } else start(0); } });
+function menu() { $('diffs').innerHTML = DF.map((d, i) => `<button class="df ${i === OPT.diff ? 'sel' : ''}" data-d="${i}">${d[0]}</button>`).join(''); $('start').textContent = OPT.clr ? '繼續' : '出擊'; $('tFile').textContent = `存檔 ${cur + 1}　換檔案`; }
+// 存檔頁：三個檔案，可以繼續、開新檔案、刪除
+let delI = -1;
+function files(saved) { delI = -1; $('fN').textContent = saved ? '已經存好了，平常也會自動存檔' : '平常會自動存檔'; drawFiles(); $('files').classList.remove('hide'); }
+function drawFiles() { $('fL').innerHTML = FK.map((_, i) => { const f = readF(i), o = f && norm(f), d = o && o.t ? new Date(o.t) : null, z = (v) => String(v).padStart(2, '0');
+  return `<div class="fc ${i === cur ? 'sel' : ''}"><h2>檔案 ${i + 1}${i === cur ? '<small>使用中</small>' : ''}</h2>` + (o ? `<p>打到第 ${o.clr + 1} 關　${lvName(o.clr).replace(/^第 \d+ 關\s*/, '')}</p><p><i class="ic g"></i>${o.gold.toLocaleString()}　<i class="ic d"></i>${o.dia.toLocaleString()}</p><p>飛機 ${Object.keys(o.own).filter((k) => k[0] === 'p').length} 台${d ? `　${d.getMonth() + 1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}` : ''}</p><button class="go" data-l="${i}">繼續</button><button class="del ${delI === i ? 'on' : ''}" data-x="${i}">${delI === i ? '確定刪除？刪了救不回來' : '刪除'}</button>` : `<p class="em">空的</p><button class="go" data-w="${i}">開新檔案</button>`) + '</div>'; }).join(''); }
+$('files').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; audio(); snd('coin'); const d = b.dataset;
+  if (d.x) { const i = +d.x; if (delI !== i) { delI = i; return drawFiles(); } delI = -1; try { localStorage.removeItem(FK[i]); } catch (e) {} if (i === cur) { loadF(i); B.s = B.k = B.sel = 0; title(); } return drawFiles(); }
+  if (b.id === 'fX') return $('files').classList.add('hide');
+  const i = +(d.l || d.w); loadF(i); if (d.w) save(); B.s = B.k = 0; B.sel = OPT.clr; $('files').classList.add('hide'); if (OPT.clr) openBase('lv'); else title(); });
+$('title').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; audio(); if (b.id === 'tFile') { snd('coin'); return files(); } if (b.dataset.d) OPT.diff = +b.dataset.d; save(); menu(); snd('coin'); if (b.id === 'start') { if (OPT.clr) { B.sel = OPT.clr; openBase('lv'); } else start(0); } });
 $('quit').onclick = () => { save(); if (OPT.clr) { B.sel = G.n; openBase('up'); } else title(); }; $('pBtn').onclick = pause; $('bBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); bomb(); });
 [['sens', (v) => { $('sensV').textContent = v + '%'; }], ['vm', vol], ['vs', vol]].forEach(([k, f]) => { $(k).oninput = () => { OPT[k] = +$(k).value; f(OPT[k]); save(); }; });
 addEventListener('keydown', (e) => { if (e.code === 'KeyP' || e.code === 'Escape') { if (G.st === 'pause') $('resume').click(); else pause(); return; } if (/^Arrow|Space/.test(e.code)) { if (G.st === 'play') e.preventDefault(); } if (!e.repeat && (e.code === 'Space' || e.code === 'KeyB')) bomb(); keys[e.code] = 1; }); addEventListener('keyup', (e) => { keys[e.code] = 0; });

@@ -102,14 +102,14 @@ button{font:inherit;color:#fff;cursor:pointer;border:0}
 .c18{--a:#1f8a7a;--b:#062824;--e:#70f0d0}.c19{--a:#8a5426;--b:#2a1408;--e:#ffa860}.c20{--a:#c04a80;--b:#3a0e24;--e:#ff90c0}.c21{--a:#2c5498;--b:#0a1830;--e:#60b0ff}.c22{--a:#5c3a80;--b:#1a0e26;--e:#b8f050}.c23{--a:#c83a18;--b:#3a0a06;--e:#ff9a50}.slot.c18,.slot.c19,.slot.c20,.slot.c21,.slot.c22,.slot.c23{border-color:var(--e);background:radial-gradient(var(--a),var(--b))!important}
 @media(max-aspect-ratio:1/1){#sB3{right:23px;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 172px)}#p_fu{padding:12px}.fuG{grid-template-columns:1fr;gap:10px}#tabs button{font-size:16px!important;padding:16px 0!important}#tabs em{font-size:11px}#toFu{margin:8px 0 0}}@media(max-height:480px){#p_fu{padding:8px 14px}#sB2,#sB3{width:54px;height:54px;font-size:14px}.fu p{font-size:12px}}
 #suS.s0 i{color:#ff5a46!important}#suS.s1 i{color:#58b0ff!important}#suS.s2 i{color:#ffdc3c!important}#suS.s3 i{color:#ff2a3c!important}
-</style></head><body>
+@media(hover:hover) and (pointer:fine){#sBtn::after,#sB2::after,#sB3::after{content:'E';position:absolute;left:-3px;top:-3px;width:22px;height:22px;border-radius:6px;background:#ffdca0;color:#2a1208;font:800 14px/22px system-ui;text-align:center}#sB2::after{content:'R'}#sB3::after{content:'T'}}</style></head><body>
 <div id="red"></div><div id="hud" class="hide"><div id="score">0</div><div id="hi"></div><div id="gl"><i class="ic g"></i><span id="gold">0</span></div><div id="stage"></div>
 <div id="boss" class="hide"><span></span><div><i></i></div></div><div id="msg"></div>
 <div id="low"><div id="sq"></div><small>血量 </small><span id="hp"><i></i></span><span id="hpV"></span></div>
 <button id="bBtn"></button><button id="sBtn" class="rdy">本命</button><button id="sB2" class="rdy"></button><button id="sB3" class="rdy"></button><button id="pBtn">❚❚</button></div>
 <div id="title" class="panel"><h1><span>3D版</span>1945</h1><div class="row" id="diffs"></div>
 <button class="go" id="start">出擊</button><button class="go b" id="tFile"></button><button class="auB" id="auB1">作者面板</button>
-<div class="tip">上下左右飛！子彈自動發射，也會自動瞄準準星附近的敵人<br>身邊出現小圈圈，就是子彈要打到那裡，快閃開<br>電腦：滑鼠或 WASD／方向鍵飛（W 上升、S 下降），空白鍵放絕招，右鍵放本命技能（飛機 3 星後，合體機有好幾招，也可以按 1、2、3），P 暫停<br>手機：手指在哪裡拖都可以，右下角放絕招<br>絕招：無人機發射雷球，冷卻 30 秒</div></div>
+<div class="tip">上下左右飛！子彈自動發射，也會自動瞄準準星附近的敵人<br>身邊出現小圈圈，就是子彈要打到那裡，快閃開<br>電腦：滑鼠或 WASD／方向鍵飛（W 上升、S 下降），空白鍵放絕招，E 放本命技能（飛機 3 星後；合體機有好幾招，用 E、R、T 分別放），P 暫停<br>手機：手指在哪裡拖都可以，右下角放絕招<br>絕招：無人機發射雷球，冷卻 30 秒</div></div>
 <div id="base" class="hide"><div id="res"></div><div id="mid"><div id="p_up"><div id="slots"></div><div id="det"></div></div><div id="p_sh" class="hide"><div id="shL"></div></div><div id="p_ms" class="hide"><div id="msL"></div><div id="msT"></div></div><div id="p_fu" class="hide"><div id="fuL"></div></div><div id="p_lv" class="hide"><div id="lvs"></div><div id="lvD"></div></div></div><div id="tabs"><button id="t_lv">關卡</button><button id="t_up">升級</button><button id="t_fu">合成</button><button id="t_ms">使命</button><button id="t_sh">商店</button></div>
 <div id="toast"></div><div id="rw" class="hide"><div><h2 id="rwT"></h2><div id="rwL"></div><button class="go" id="rwB">收下</button></div></div></div>
 <div id="su" class="hide"><div id="suH"><div id="suN"></div><div id="suS"></div></div><div id="suB"><h1 id="suT"></h1><div id="suA"></div><div id="suK"></div><small id="suE">點一下繼續</small></div></div>
@@ -119,4 +119,4 @@ button{font:inherit;color:#fff;cursor:pointer;border:0}
 <div class="set">音樂 <input type="range" id="vm" min="0" max="100" step="5"></div><div class="set">音效 <input type="range" id="vs" min="0" max="100" step="5"></div>
 <button class="go" id="resume">繼續</button><button class="go b" id="quit">回主選單</button><button class="auB" id="auB3">作者面板</button></div>
 <div id="au" class="panel hide"><h2>作者面板</h2><div id="auB0"></div><button class="go b" id="auX">關閉</button></div>
-<script src="three.min.js"></script><script src="boss.js?v=25"></script><script src="game.js?v=25"></script></body></html>
+<script src="three.min.js"></script><script src="boss.js?v=26"></script><script src="game.js?v=26"></script></body></html>

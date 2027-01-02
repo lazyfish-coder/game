@@ -102,7 +102,13 @@ button{font:inherit;color:#fff;cursor:pointer;border:0}
 .c18{--a:#1f8a7a;--b:#062824;--e:#70f0d0}.c19{--a:#8a5426;--b:#2a1408;--e:#ffa860}.c20{--a:#c04a80;--b:#3a0e24;--e:#ff90c0}.c21{--a:#2c5498;--b:#0a1830;--e:#60b0ff}.c22{--a:#5c3a80;--b:#1a0e26;--e:#b8f050}.c23{--a:#c83a18;--b:#3a0a06;--e:#ff9a50}.slot.c18,.slot.c19,.slot.c20,.slot.c21,.slot.c22,.slot.c23{border-color:var(--e);background:radial-gradient(var(--a),var(--b))!important}
 @media(max-aspect-ratio:1/1){#sB3{right:23px;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 172px)}#p_fu{padding:12px}.fuG{grid-template-columns:1fr;gap:10px}#tabs button{font-size:16px!important;padding:16px 0!important}#tabs em{font-size:11px}#toFu{margin:8px 0 0}}@media(max-height:480px){#p_fu{padding:8px 14px}#sB2,#sB3{width:54px;height:54px;font-size:14px}.fu p{font-size:12px}}
 #suS.s0 i{color:#ff5a46!important}#suS.s1 i{color:#58b0ff!important}#suS.s2 i{color:#ffdc3c!important}#suS.s3 i{color:#ff2a3c!important}
-@media(hover:hover) and (pointer:fine){#sBtn::after,#sB2::after,#sB3::after{content:'E';position:absolute;left:-3px;top:-3px;width:22px;height:22px;border-radius:6px;background:#ffdca0;color:#2a1208;font:800 14px/22px system-ui;text-align:center}#sB2::after{content:'R'}#sB3::after{content:'T'}}</style></head><body>
+@media(hover:hover) and (pointer:fine){#sBtn::after,#sB2::after,#sB3::after{content:'E';position:absolute;left:-3px;top:-3px;width:22px;height:22px;border-radius:6px;background:#ffdca0;color:#2a1208;font:800 14px/22px system-ui;text-align:center}#sB2::after{content:'R'}#sB3::after{content:'T'}}
+/* 警告字的動畫 */
+.an .wt{animation:wPul .5s .45s ease-in-out infinite alternate}.an .wt b{display:inline-block;animation:wSlam .26s calc(var(--i)*.035s) cubic-bezier(.2,1.5,.5,1) both}.an small{animation:wUp .3s .25s ease-out both}
+#msg.an .wt{color:#ff6a3a;-webkit-text-stroke:6px #2a0600;paint-order:stroke fill}.bigw .wt{font-size:1.25em}.hz{display:block;height:14px;margin:10px 0;background:repeating-linear-gradient(-45deg,#e8341c 0 20px,#1a0a08 20px 40px) 0 0/56.57px 100%;opacity:.85;animation:wIn .35s ease-out both,wRun .7s linear infinite}.hz.r{animation:wInR .35s ease-out both,wRun .7s linear infinite reverse}
+#msg.out{opacity:0;transform:scale(1.15);transition:opacity .2s,transform .2s}
+@keyframes wSlam{from{opacity:0;transform:translateY(-.5em) scale(2.6) rotate(-10deg)}}@keyframes wUp{from{opacity:0;transform:translateY(16px)}}@keyframes wPul{from{transform:scale(1);opacity:1}to{transform:scale(1.07);opacity:.9}}@keyframes wIn{from{transform:translateX(-100%)}}@keyframes wInR{from{transform:translateX(100%)}}@keyframes wRun{to{background-position:56.57px 0}}
+</style></head><body>
 <div id="red"></div><div id="hud" class="hide"><div id="score">0</div><div id="hi"></div><div id="gl"><i class="ic g"></i><span id="gold">0</span></div><div id="stage"></div>
 <div id="boss" class="hide"><span></span><div><i></i></div></div><div id="msg"></div>
 <div id="low"><div id="sq"></div><small>血量 </small><span id="hp"><i></i></span><span id="hpV"></span></div>
@@ -119,4 +125,4 @@ button{font:inherit;color:#fff;cursor:pointer;border:0}
 <div class="set">音樂 <input type="range" id="vm" min="0" max="100" step="5"></div><div class="set">音效 <input type="range" id="vs" min="0" max="100" step="5"></div>
 <button class="go" id="resume">繼續</button><button class="go b" id="quit">回主選單</button><button class="auB" id="auB3">作者面板</button></div>
 <div id="au" class="panel hide"><h2>作者面板</h2><div id="auB0"></div><button class="go b" id="auX">關閉</button></div>
-<script src="three.min.js"></script><script src="boss.js?v=28"></script><script src="game.js?v=28"></script></body></html>
+<script src="three.min.js"></script><script src="boss.js?v=29"></script><script src="game.js?v=29"></script></body></html>
